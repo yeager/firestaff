@@ -4096,6 +4096,69 @@ static void check_csb_f0337_hand_order(void)
 
 int main(int argc, char **argv)
 {
+    /* F7002 normalizes display fields after admitting the CMP header.
+     * Exercise the production loader before the original-media gate. */
+    {
+        CSB_V1_FmtownsUtilityPortraitCatalog *catalog = calloc(1, sizeof(*catalog));
+        CSB_V1_FmtownsStartupPortraitReceipt *portraits = calloc(1, sizeof(*portraits));
+        CSB_V1_PartyState *party = calloc(1, sizeof(*party));
+        uint8_t raw[CSB_FMTOWNS_PORTRAIT_FILE_SIZE] = {0};
+        CHECK(catalog && portraits && party, "F7002 fixture allocation");
+        if (catalog && portraits && party) {
+            raw[0] = 0x91; raw[1] = 0xa7; raw[7] = 1;
+            memset(raw + 16, 'A', 8);
+            memset(raw + 24, 'T', 20);
+            raw[16] = '7'; raw[24] = 0x82;
+            catalog->valid = 1; catalog->entry_count = 1;
+            catalog->entries[0].portrait.valid = 1;
+            catalog->entries[0].source_bytes = raw;
+            catalog->entries[0].source_bytes_size = sizeof(raw);
+            portraits->valid = 1; party->ChampionCount = 1;
+            catalog->entries[0].source_fnv1a = fnv1a(raw, sizeof(raw));
+            CHECK(csb_v1_fmtowns_utility_load_portrait(
+                      catalog, 0u, party, 0u, portraits, NULL) &&
+                      !party->Champions[0].Name[0] && !party->Champions[0].Title[0],
+                  "F7002 clears non-letter initial bytes");
+            raw[16] = 'a'; raw[24] = 't';
+            catalog->entries[0].source_fnv1a = fnv1a(raw, sizeof(raw));
+            CHECK(csb_v1_fmtowns_utility_load_portrait(
+                      catalog, 0u, party, 0u, portraits, NULL) &&
+                      memcmp(party->Champions[0].Name, "aAAAAAA", 7u) == 0 &&
+                      !party->Champions[0].Name[7] &&
+                      party->Champions[0].Title[0] == 't' &&
+                      party->Champions[0].Title[18] == 'T' &&
+                      !party->Champions[0].Title[19],
+                  "F7002 preserves case and terminates fixed-width fields");
+        }
+        free(party); free(portraits); free(catalog);
+    }
+    /* F7076 compares complete first names as case-sensitive byte strings.
+     * This check runs before the original-media gate. */
+    {
+        CSB_V1_PartyState party = {0};
+        party.ChampionCount = 2;
+        strcpy(party.Champions[0].Name, "ALEX");
+        strcpy(party.Champions[1].Name, "ALEX");
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects duplicate first names");
+        strcpy(party.Champions[1].Name, "Alex");
+        CHECK(csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 compares case-sensitive names");
+        party.Champions[1].Name[0] = '\0';
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an empty nonselected name");
+        memset(party.Champions[1].Name, 'X', sizeof(party.Champions[1].Name));
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an unterminated host name");
+        memset(party.Champions[1].Name, 0, sizeof(party.Champions[1].Name));
+        memcpy(party.Champions[0].Name, "\x82\xa0", 3u);
+        memcpy(party.Champions[1].Name, "\x82\xa0", 3u);
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 compares Japanese source bytes");
+        party.ChampionCount = CSB_V1_MAX_CHAMPIONS + 1;
+        CHECK(!csb_v1_fmtowns_utility_champion_names_unique(&party),
+              "F7076 rejects an out-of-range host party");
+    }
     /* F7034 centers in logical coordinates before the 2x presentation.
      * A synthetic ANK device makes the pixel phase test independent of ROMs. */
     {
@@ -6771,8 +6834,40 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 150, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  !view.csbFmtownsUtilitySaveDialogActive,
+                  view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+              "F31E F7001 CANCEL retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+              "F31E F7001 waits four VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilitySaveDialogActive,
               "F31E C06 save-dialog cancel restores the editor");
+        {
+            CSB_V1_PartyState saved_party = view.csbFmtownsUtilityParty;
+            CSB_V1_FmtownsUtilityLoadStatusReceipt error;
+            uint16_t selected = view.csbFmtownsUtilitySelectedChampion;
+            CHECK(csb_v1_fmtowns_utility_english_empty_name_status_open(
+                      &view.csbFmtownsUtilityHandoffReceipt, &error) && error.valid &&
+                      memcmp(error.damaged, "\nEACH CHAMPION MUST\nHAVE A UNIQUE FIRST NAME!", 45u) == 0,
+                  "F31E G7081 comes from the original utility");
+            view.csbFmtownsUtilityParty.Champions[selected].Name[0] = '\0';
+            (void)M11_GameView_HandlePointerButton(&view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(view.csbFmtownsUtilitySaveDialogActive == 2,
+                  "F31E F7001 rejects an empty selected name");
+            result = M11_GameView_HandlePointerButton(&view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsUtilitySaveDialogActive == 4,
+                  "F31E F7074 retains inverted OK");
+            (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+            CHECK(view.csbFmtownsUtilitySaveDialogActive == 4,
+                  "F31E F7074 waits five VBlanks");
+            (void)M11_GameView_TickSessionTimerMs(&view, 17u);
+            CHECK(!view.csbFmtownsUtilitySaveDialogActive,
+                  "F31E F7074 restores the editor");
+            view.csbFmtownsUtilityParty = saved_party;
+        }
 #ifndef _WIN32
         /* C06 F7001 choice GAME must construct its own F7052 transaction
          * from MINI.DAT, rather than borrowing this test's active C03
@@ -6798,6 +6893,8 @@ int main(int argc, char **argv)
                     &view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 result = M11_GameView_HandlePointerButton(
                     &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
                 created = result == M11_GAME_INPUT_REDRAW &&
                     strcmp(view.lastOutcome, "GAME SAVED") == 0;
                 CHECK(created,
@@ -6836,6 +6933,8 @@ int main(int argc, char **argv)
                     &view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 result = M11_GameView_HandlePointerButton(
                     &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                (void)M11_GameView_AdvanceIdleTick(&view);
                 CHECK(created && result == M11_GAME_INPUT_REDRAW &&
                           strcmp(view.lastOutcome, "GAME SAVED") == 0,
                       "F31E C06 F7052 updates an existing native M746 slot");
@@ -6907,7 +7006,17 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+              "F31E F7004 GAME retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+              "F31E F7004 waits four VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityGameSourceDialogActive &&
                   view.csbFmtownsUtilitySourceFromEditor,
               "F31E F7004 GAME asks which saved game to load");
         (void)M11_GameView_HandlePointerButton(
@@ -6922,9 +7031,25 @@ int main(int argc, char **argv)
         (void)M11_GameView_HandlePointerButton(
             &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
+            &view, 150, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityLoadDialogActive == 4,
+              "F31E F7004 CANCEL retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilityLoadDialogActive,
+              "F31E F7004 CANCEL restores the editor");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        result = M11_GameView_HandlePointerButton(
             &view, 200, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  !view.csbFmtownsUtilityLoadDialogActive &&
+                  view.csbFmtownsUtilityLoadDialogActive == 3 &&
+                  !view.csbFmtownsUtilityFilePickerActive,
+              "F31E F7004 PORTRAIT retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
                   view.csbFmtownsUtilityFilePickerActive,
               "F31E C06 F7004 PORTRAIT enters the source-owned file picker");
         memset(framebuffer, 0, sizeof(framebuffer));
@@ -7157,18 +7282,237 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              !view.csbFmtownsUtilitySaveDialogActive,
+                              view.csbFmtownsUtilitySaveDialogActive == 7 &&
+                              view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                          "F31J F7001 CANCEL retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilitySaveDialogActive,
                           "F31J F7001 cancel returns to the editor");
+                    {
+                        char name[sizeof(view.csbFmtownsUtilityParty.Champions[0].Name)];
+                        CSB_V1_FmtownsUtilityLoadStatusReceipt error;
+                        memcpy(name, view.csbFmtownsUtilityParty.Champions[0].Name,
+                               sizeof(name));
+                        view.csbFmtownsUtilityParty.Champions[0].Name[0] = '\0';
+                        CHECK(csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+                                  &view.csbFmtownsUtilityHandoffReceipt, &error) &&
+                                  error.valid,
+                              "F31J G7081 and G7060 bind to the original utility");
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilitySaveDialogActive == 2,
+                              "F31J F7001 rejects an empty selected name before GAME/PORTRAIT");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(view.csbFmtownsUtilitySaveDialogActive == 2,
+                              "F31J G7081 ignores clicks outside OK");
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilitySaveDialogActive == 4 &&
+                                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                              "F31J G7081 OK is inverted during acknowledgement");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+                        CHECK(view.csbFmtownsUtilitySaveDialogActive == 4 &&
+                                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+                              "F31J G7081 retains OK through four VBlanks");
+                        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+                        CHECK(!view.csbFmtownsUtilitySaveDialogActive &&
+                                  !view.csbFmtownsUtilityAckVblanksRemaining,
+                              "F31J G7081 restores the editor after five VBlanks");
+                        memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, name,
+                               sizeof(name));
+                    }
+#ifndef _WIN32
+                    /* F7001 GAME uses a private M746 destination. Original
+                     * MINI.DAT and the editor's admitted media stay read-only. */
+                    {
+                        char dir[] = "firestaff-csb-f31j-game-XXXXXX";
+                        char path[FSP_PATH_MAX], backup[FSP_PATH_MAX];
+                        const char *old_path = getenv("FIRESTAFF_QUICKSAVE_PATH");
+                        char *saved_path = old_path ? strdup(old_path) : NULL;
+                        int ready = (!old_path || saved_path) && mkdtemp(dir) != NULL;
+                        CHECK(ready, "F31J GAME allocates a private save medium");
+                        if (ready) {
+                            CSB_V1_FmtownsGameHandoffReceipt game;
+                            CSB_V1_FmtownsUserSaveReceipt save;
+                            CSB_V1_FmtownsStartupState loaded;
+                            const CSB_V1_BootProfile *bp =
+                                (const CSB_V1_BootProfile *)view.csbBootProfile;
+                            int n = snprintf(path, sizeof(path), "%s/CSBGAME.DAT", dir);
+                            int m = snprintf(backup, sizeof(backup), "%s/CSBGAME.BAK", dir);
+                            int selected = n > 0 && (size_t)n < sizeof(path) &&
+                                m > 0 && (size_t)m < sizeof(backup) &&
+                                test_set_env("FIRESTAFF_QUICKSAVE_PATH", path);
+                            CHECK(selected, "F31J GAME binds only the private save slot");
+                            memset(&game, 0, sizeof(game));
+                            memset(&save, 0, sizeof(save));
+                            memset(&loaded, 0, sizeof(loaded));
+                            if (selected) {
+                                /* F7052 checks the whole party before opening M746.
+                                 * This remains independent of F7074's OK timing. */
+                                CSB_V1_PartyState saved_party = view.csbFmtownsUtilityParty;
+                                view.csbFmtownsUtilityParty.ChampionCount = 2;
+                                strcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "DUP");
+                                strcpy(view.csbFmtownsUtilityParty.Champions[1].Name, "DUP");
+                                (void)M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive == 3 &&
+                                          !FSP_FileExists(path),
+                                      "F31J F7076 rejects duplicate names before opening M746");
+                                view.csbFmtownsUtilityParty = saved_party;
+                                view.csbFmtownsUtilitySaveDialogActive = 0;
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive,
+                                      "F31J F7001 opens before GAME");
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          !view.csbFmtownsUtilitySaveDialogActive &&
+                                          strcmp(view.lastOutcome, "GAME SAVED") == 0,
+                                      "F31J F7001 GAME executes F7052");
+                                CHECK(csb_v1_fmtowns_game_handoff_open(
+                                          bp, CSB_FMTOWNS_SWITCH_JAPANESE, &game) &&
+                                          csb_v1_fmtowns_game_user_save_open(
+                                              bp, &game, path, &save) &&
+                                          save.valid && save.platform == 8u &&
+                                          csb_v1_fmtowns_game_load_user_save_state(
+                                              &save, &loaded) && loaded.valid &&
+                                          memcmp(loaded.party.Champions[0].Name,
+                                              view.csbFmtownsUtilityParty.Champions[0].Name,
+                                              sizeof(loaded.party.Champions[0].Name)) == 0,
+                                      "F31J GAME is a Japanese F0435-readable save with the edited name");
+                                csb_v1_fmtowns_game_startup_state_free(&loaded);
+                            }
+                            (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", saved_path);
+                            if (selected) {
+                                remove(path);
+                                remove(backup);
+                            }
+                            rmdir(dir);
+                        }
+                        free(saved_path);
+                    }
+                    {
+                        char dir[] = "firestaff-csb-f31j-portrait-XXXXXX";
+                        char root[FSP_PATH_MAX], path[FSP_PATH_MAX], portraits[FSP_PATH_MAX];
+                        char original_name[sizeof(view.csbFmtownsUtilityParty.Champions[0].Name)];
+                        const char *old_root = getenv("FIRESTAFF_ORIGINALS_DIR");
+                        char *saved_root = old_root ? strdup(old_root) : NULL;
+                        int ready = (!old_root || saved_root) && mkdtemp(dir) != NULL;
+                        CHECK(ready, "F31J portrait test allocates a private medium");
+                        if (ready) {
+                            snprintf(root, sizeof(root), "%s/data", dir);
+                            snprintf(portraits, sizeof(portraits), "%s/portraits", dir);
+                            snprintf(path, sizeof(path), "%s/TESTNAME.CMP", portraits);
+                            ready = test_set_env("FIRESTAFF_ORIGINALS_DIR", root);
+                            CHECK(ready, "F31J portrait test selects its private medium");
+                            if (ready) {
+                                memcpy(original_name, view.csbFmtownsUtilityParty.Champions[0].Name,
+                                       sizeof(original_name));
+                                memset(view.csbFmtownsUtilityParty.Champions[0].Name, 0,
+                                       sizeof(original_name));
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name, "TESTNAME", 8u);
+                                csb_v1_fmtowns_utility_cmp_header_init(
+                                    1u, 8u, &view.csbFmtownsUtilityCmpHeader);
+                                view.csbFmtownsUtilitySelectedChampion = 0u;
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                          view.csbFmtownsUtilitySaveDialogActive,
+                                      "F31J F7001 opens before saving a portrait");
+                                result = M11_GameView_HandlePointerButton(
+                                    &view, 400, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                                (void)M11_GameView_AdvanceIdleTick(&view);
+                                {
+                                    FILE *file = fopen(path, "rb");
+                                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                              !view.csbFmtownsUtilitySaveDialogActive && file,
+                                          "F31J F7001 PORTRAIT writes the private medium");
+                                    if (file) fclose(file);
+                                }
+                                memcpy(view.csbFmtownsUtilityParty.Champions[0].Name,
+                                       original_name, sizeof(original_name));
+                                (void)test_set_env("FIRESTAFF_ORIGINALS_DIR", saved_root);
+                            }
+                            remove(path);
+                            rmdir(portraits);
+                            rmdir(dir);
+                        }
+                        free(saved_root);
+                    }
+#endif
                     result = M11_GameView_HandlePointerButton(
                         &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
                               view.csbFmtownsUtilityLoadDialogActive,
                           "F31J F7004 owns the native load dialog");
                     result = M11_GameView_HandlePointerButton(
+                        &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                              !view.csbFmtownsUtilityGameSourceDialogActive,
+                          "F31J F7004 GAME retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
+                              view.csbFmtownsUtilityGameSourceDialogActive &&
+                              view.csbFmtownsUtilitySourceFromEditor,
+                          "F31J F7004 GAME asks which saved game to load");
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(view.csbFmtownsUtilityJapaneseEditorActive &&
+                              !view.csbFmtownsUtilitySourceFromEditor &&
+                              !view.csbFmtownsUtilityGameSourceDialogActive,
+                          "F31J F7051 cancel returns to the editor");
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilityLoadDialogActive,
+                          "F31J F7004 resumes after source cancel");
+                    result = M11_GameView_HandlePointerButton(
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              !view.csbFmtownsUtilityLoadDialogActive,
+                              view.csbFmtownsUtilityLoadDialogActive == 4 &&
+                              view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                          "F31J F7004 CANCEL retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilityLoadDialogActive,
                           "F31J F7004 cancel returns to the editor");
+                    if (view.csbFmtownsUtilityPortraitCatalog.valid) {
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 400, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilityLoadDialogActive == 3 &&
+                                  !view.csbFmtownsUtilityFilePickerActive,
+                              "F31J F7004 PORTRAIT retains its inverted choice");
+                        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                        (void)M11_GameView_AdvanceIdleTick(&view);
+                        CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
+                                  view.csbFmtownsUtilityFilePickerActive,
+                              "F31J F7004 PORTRAIT opens the picker after five VBlanks");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    }
                 }
                 result = M11_GameView_HandlePointerButton(
                     &view, 580, 134, DM1_V1_MOUSE_MASK_LEFT_PC34);

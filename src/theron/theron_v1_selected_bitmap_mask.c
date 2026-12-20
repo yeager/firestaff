@@ -18,11 +18,13 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     bool low=s && (s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b));
-    unsigned shift=low?8u:glyph?(unsigned)((int)glyph_sp-0xdf):
+    uint16_t sprite=low ? (s->jp ? theron_v1_startup_jp_c100_bitmap_caller(b) :
+        theron_v1_startup_us_c100_bitmap_caller(b)):0;
+    unsigned shift=low?(sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     uint8_t lo=0,hi=0;
     if (low && (!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi))) return false;
-    uint16_t caller=low?(uint16_t)(lo|((unsigned)hi<<8)):glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint16_t caller=sprite?sprite:low?(uint16_t)(lo|((unsigned)hi<<8)):glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     static const uint8_t tables[]={0xff,0x7f,0x3f,0x1f,0x0f,0x07,0x03,0x01,
         0x80,0xc0,0xe0,0xf0,0xf8,0xfc,0xfe,0xff};
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||

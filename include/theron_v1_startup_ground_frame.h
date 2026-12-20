@@ -38,4 +38,19 @@ static inline bool theron_v1_startup_low_jp_frame(
    (uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)),&v) || v!=expected[i]) return false;
  return true;
 }
+/* Raw $DA90 and the selected US low-bitmap caller frame. */
+static inline bool theron_v1_startup_low_us_frame(
+    TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned depth)
+{
+ static const uint8_t expected[]={0x90,0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,
+  0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ uint8_t v;
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[7]!=0 ||
+    !theron_v1_scene_cold_bus_read(b,0x4036,&v) || v!=0x50) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(!theron_v1_scene_cold_bus_read(b,
+   (uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)),&v) || v!=expected[i]) return false;
+ return true;
+}
 #endif

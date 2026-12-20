@@ -361,6 +361,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   fprintf(stderr,"PRISONER actual resident transport C04%d final%d,%d active%d HP%u/%u physicalOwner1 AIowner1 sourceSlot%d preservedHistory C37due%u\n",gi,x,y,s->world.things->groups[gi].count+1,s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],oldSlot[k],deathT+2);
  }
  dm1p_frontier(s,6,8,2);fprintf(stderr,"PRISONER actual deathT%u seven departure effects and four resident releases; map4 not yet claimed\n",deathT);
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY"))
+  return pose(s,3,7,3,2)&&dm1wt_poison(s);
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
  for(int rest=0;rest<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4;rest++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
  if(!s->resting||s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4||M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting)return 0;

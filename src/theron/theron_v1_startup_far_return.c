@@ -2,6 +2,15 @@
 
 
 #include "theron_v1_startup_far_return.h"
+static bool low_us_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
+{
+ static const uint8_t expected[]={0x90,0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,
+  0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(b->peek(b->context,0x4036)!=0x50) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)))!=expected[i]) return false;
+ return true;
+}
 static bool low_jp_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
 {
  static const uint8_t expected[]={0x7d,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
@@ -113,7 +122,27 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         c->core.sp==(off<=2u?0xe8u:0xe9u) &&
         b->peek(b->context,s->jp?0x4957u:0x495du)==0x60u &&
         theron_v1_startup_selected_c7_frame(b,c->core.sp,nested_depth+1u,s->jp);
-    if (low_direct) {
+    bool low_us_direct=!s->jp && saved==0x6au &&
+        (pair(b,c->core.sp,off<=2?2u:1u,0xda39u) ||
+         pair(b,c->core.sp,off<=2?2u:1u,0xda46u));
+    if (low_us_direct) {
+        static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+            0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        bool second=pair(b,c->core.sp,off<=2?2u:1u,0xda46u);
+        uint16_t call=second?0xda42u:0xda35u;
+        const uint8_t code[]={0x20,0xe3,0x45,0x31,0x0e};
+        if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 || mpr[5]!=0x70 ||
+           mpr[7]!=0 || mpr[6]!=(off<=3?0x69u:0x6au) ||
+           c->core.sp!=(off<=2?0xebu:0xecu) ||
+           (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6a) ||
+           b->peek(b->context,0x4036)!=0x50) return THERON_START_FRET_INVALID;
+        for(unsigned i=0;i<sizeof outer;i++)
+            if(b->peek(b->context,(uint16_t)(0x21efu+i))!=outer[i])
+                return THERON_START_FRET_INVALID;
+        for(unsigned i=0;off>=5 && i<sizeof code;i++)
+            if(b->peek(b->context,(uint16_t)(call+i))!=code[i])
+                return THERON_START_FRET_INVALID;
+    } else if (low_direct) {
         unsigned d=off<=2?2u:1u;
         static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
             0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
@@ -164,7 +193,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
                 return THERON_START_FRET_INVALID;
         }
     }
-    if (low_direct || glyph_far || glyph_direct) {
+    if (low_direct || low_us_direct || glyph_far || glyph_direct) {
         /* The glyph caller and its enclosing mapper frames were checked above. */
     } else if (command_draw) {
         unsigned d=off<=2?2u:1u;
@@ -189,7 +218,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (low_direct || glyph_far || glyph_direct) {
+    if (low_direct || low_us_direct || glyph_far || glyph_direct) {
         /* Caller and mapper source were validated above. */
     } else if (command_draw) {
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,0x24,0xce};
@@ -257,6 +286,13 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             b->peek(b->context,stack(sp,depth+13u))!=0x69u ||
             !pair(b,sp,depth+14u,s->jp?0x4204u:0x4207u) ||
             !pair(b,sp,depth+16u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if (deep && !s->jp && saved==0x6au &&
+        pair(b,sp,depth+2u,0xda90u)) {
+        if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !low_us_host_frame(b,sp,depth+1u) ||
+            b->peek(b->context,0x5d99)!=0x20 || b->peek(b->context,0x5d9a)!=0xe3 ||
+            b->peek(b->context,0x5d9b)!=0x45 || b->peek(b->context,0x5d9c)!=0xb3 ||
+            b->peek(b->context,0x5d9d)!=0xdd) return THERON_START_FRET_INVALID;
     } else if (deep && s->jp && saved==0x6au &&
         pair(b,sp,depth+2u,0xda7du)) {
         if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||

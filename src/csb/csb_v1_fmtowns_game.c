@@ -1694,6 +1694,23 @@ done:
     return ok;
 }
 
+int csb_v1_fmtowns_utility_champion_names_unique(const CSB_V1_PartyState *party)
+{
+    int i, j;
+    if (!party || party->ChampionCount <= 0 ||
+        party->ChampionCount > CSB_V1_MAX_CHAMPIONS) return 0;
+    for (i = 0; i < party->ChampionCount; ++i) {
+        const char *name = party->Champions[i].Name;
+        if (!name[0] || !memchr(name, '\0', sizeof(party->Champions[i].Name)))
+            return 0;
+    }
+    for (i = 0; i < party->ChampionCount; ++i)
+        for (j = i + 1; j < party->ChampionCount; ++j)
+            if (strcmp(party->Champions[i].Name, party->Champions[j].Name) == 0)
+                return 0;
+    return 1;
+}
+
 int csb_v1_fmtowns_game_write_user_save(
     CSB_V1_BootProfile *profile,
     const CSB_V1_FmtownsGameHandoffReceipt *game_receipt,
@@ -3126,6 +3143,55 @@ int csb_v1_fmtowns_utility_load_status_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_english_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_ENGLISH ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x117d8u,
+            out_receipt->damaged, 46u) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x118feu,
+            out_receipt->ok, 3u) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged, 46u) != 0x3853a96eu ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok, 3u) != 0xf60df1fdu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0x3853a96eu ^ 0xf60df1fdu;
+    out_receipt->valid = 1;
+    return 1;
+}
+
+int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt)
+{
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!handoff || !handoff->valid ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x118e0u,
+            out_receipt->damaged, 35u) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11668u,
+            out_receipt->ok, sizeof(out_receipt->ok)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->damaged, 35u) != 0x9beedf9fu ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out_receipt->ok,
+            sizeof(out_receipt->ok)) != 0x7405f6dbu) {
+        memset(out_receipt, 0, sizeof(*out_receipt));
+        return 0;
+    }
+    out_receipt->source_fnv1a = 0x9beedf9fu ^ 0x7405f6dbu;
+    out_receipt->valid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_missing_csb_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityMissingCsbReceipt *out_receipt)
@@ -3625,14 +3691,30 @@ int csb_v1_fmtowns_utility_load_portrait(
         out_header->valid = 1;
     }
     champion = &party->Champions[selected_champion];
+    /* F7002_ReadCMP (CEDT001.C:199-224) clears a field whose first
+     * byte is not an ASCII letter, then terminates Name[7]/Title[19].
+     * F31E/J do not use the X31J/AU F2055 character conversion. Preserve
+     * the raw header and bitmap independently of these display fields. */
     memset(champion->Name, 0, sizeof(champion->Name));
-    memcpy(champion->Name, entry->portrait.name,
-           sizeof(champion->Name) - 1u < sizeof(entry->portrait.name) ?
-               sizeof(champion->Name) - 1u : sizeof(entry->portrait.name));
     memset(champion->Title, 0, sizeof(champion->Title));
-    memcpy(champion->Title, entry->portrait.title,
-           sizeof(champion->Title) - 1u < sizeof(entry->portrait.title) ?
-               sizeof(champion->Title) - 1u : sizeof(entry->portrait.title));
+    {
+        unsigned char first = source[16u];
+        size_t n = 0u;
+        if ((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z')) {
+            while (n < 7u && source[16u + n]) {
+                champion->Name[n] = (char)source[16u + n];
+                ++n;
+            }
+        }
+        first = source[24u];
+        n = 0u;
+        if ((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z')) {
+            while (n < 19u && source[24u + n]) {
+                champion->Title[n] = (char)source[24u + n];
+                ++n;
+            }
+        }
+    }
     memcpy(portraits->source_bytes[selected_champion],
            source + CSB_FMTOWNS_PORTRAIT_HEADER_SIZE,
            CSB_FMTOWNS_PORTRAIT_DATA_SIZE);

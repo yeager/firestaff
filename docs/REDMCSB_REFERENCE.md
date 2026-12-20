@@ -34,6 +34,15 @@ state transition with a synthetic equivalent when the corresponding original
 data can be decoded. DMweb is used to cross-check byte layout, palette/frame
 ownership, and wait units; it is not a substitute for ReDMCSB control flow.
 
+## Greatstone format cross-check
+
+The [Greatstone item-format notes](http://greatstone.free.fr/dm/d_items.html)
+describe IMG5 as four separate planes, with pixels read most-significant bit
+first within each byte. Use the format-specific source routine for other
+layouts. ReDMCSB PORTRAIT.C F7251 handles F31 Atari ST planar
+16-pixel groups, whose four words are adjacent. The IMG5 plane stride does
+not apply to that portrait representation.
+
 ## Original player documentation
 
 - [Hall of Light manual collection](https://amiga.abime.net/games/view/dungeon-master#manuals)

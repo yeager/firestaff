@@ -13,4 +13,10 @@ bool theron_v1_startup_5be4_pose_owns(TheronV1SceneColdMappedBus *,
 /* Validate the selected-scene decode/project entry and its full caller chain. */
 bool theron_v1_startup_5be4_child_frame(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool jp);
+/* Pose-specific decode and its nested type leaf. Other branches stop at
+ * the next comparison; project and downstream type cases remain boundaries. */
+bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp);
+bool theron_v1_startup_5be4_pose_child_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
 #endif

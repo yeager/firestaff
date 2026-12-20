@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Firestaff VERSION 3.0.500 LANGUAGES C)
+project(Firestaff VERSION 3.0.600 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
@@ -4770,6 +4770,17 @@ if(BUILD_TESTING)
         # rows, so retain a bounded ten-minute allowance instead of
         # misclassifying normal archive I/O as a CI regression.
         TIMEOUT 600
+    )
+    add_test(
+        NAME dm2_v1_dos_wall_object_occlusion_real_media
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dos_wall_object_occlusion_real_media.sh"
+            "$<TARGET_FILE:firestaff>"
+    )
+    set_tests_properties(dm2_v1_dos_wall_object_occlusion_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "dm2;dos;wall;item;occlusion;real-media;native;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        TIMEOUT 30
     )
     add_test(
         NAME dm2_v1_explicit_zip_ownership
@@ -14340,6 +14351,24 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
         LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;door;skip-safe")
     unset(dm1_pc34_normal_door54_archive)
+    set(dm1_pc34_normal_release_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_release_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_prisoner_release_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_prisoner_release.json"
+            --archive "${dm1_pc34_normal_release_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-prisoner-release"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_prisoner_release_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;prisoner;skip-safe")
+    unset(dm1_pc34_normal_release_archive)
     add_test(NAME m11_dm1_pc34_level9_d_chamber_route_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     # Exercise the original Ruster, spinner, button doors and D-wall route
@@ -20522,6 +20551,20 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;push-pull;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_speed_aura_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-speed-aura 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_speed_aura_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;speed-aura;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_spell_flask_failure_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --spell-flask-failure-real-media-only)
+    set_tests_properties(dm2_v1_dos_m11_spell_flask_failure_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;spell;flask;hud;resume;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_wall_generator_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media
             --wall-generator-real-media-only)
@@ -60463,6 +60506,10 @@ if(BUILD_TESTING AND
     endif()
     add_test(NAME m11_gamepad_csb_input_bridge
              COMMAND test_m11_gamepad_csb_input_bridge)
+    add_test(NAME csb_keyboard_motion_cadence
+             COMMAND test_m11_gamepad_csb_input_bridge --csb-controls)
+    set_tests_properties(csb_keyboard_motion_cadence PROPERTIES
+        LABELS "csb;input;regression")
     set_tests_properties(m11_gamepad_csb_input_bridge PROPERTIES
         LABELS "csb;theron;input;gamepad;steamdeck")
 endif()
@@ -67429,6 +67476,13 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PROPER
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;strengthened-fixture")
+add_test(NAME test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media
+    COMMAND test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media --retail-stats)
+set_tests_properties(test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;retail-stats-fixture")
 
 add_executable(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
     tests/test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media.c)

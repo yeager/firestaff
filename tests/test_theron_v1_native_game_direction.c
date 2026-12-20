@@ -16,6 +16,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool test_vdc_read(void *ctx,uint32_t physical,uint8_t *value)
+{
+    if ((physical&0x1ffffcu)!=0x1fe000u) return false;
+    return theron_v1_vdc_device_read_vrr(ctx,(uint8_t)(physical&3u),value);
+}
+
+static bool test_vdc_write(void *ctx,uint32_t physical,uint8_t value)
+{
+    if ((physical&0x1ffffcu)!=0x1fe000u) return false;
+    (void)theron_v1_vdc_device_write(ctx,(uint8_t)(physical&3u),value,NULL);
+    return true;
+}
+
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
 
@@ -69,13 +82,46 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)len,md5,banks));
     TheronV1SceneColdBanks6CTo6F *more=malloc(sizeof *more); assert(more);
     assert(theron_v1_scene_cold_banks6c_6f_read(track,(size_t)len,md5,more));
+    /* Retain the original bank used by the pose draw's MPR5 mapper.
+     * Raw Track02 includes its region's pregap and sector headers. */
+    uint8_t pose_bank[8192];
+    bool raw=strcmp(md5,THERON_TRACK02_MD5_JP_BIN)==0 ||
+             strcmp(md5,THERON_TRACK02_MD5_US_BIN)==0;
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x21800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(pose_bank+sector*2048u,track+off,2048u);
+    }
+    /* The bitmap builder maps bank $74 before its second table read.
+     * Retain its original user sectors rather than zero-filled CD RAM. */
+    uint8_t product_bank[8192];
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x29800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(product_bank+sector*2048u,track+off,2048u);
+    }
+    uint8_t glyph_bank[8192];
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x23800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(glyph_bank+sector*2048u,track+off,2048u);
+    }
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(ram && cd && vdc);
     memcpy(cd,banks->bytes,sizeof banks->bytes); free(banks);
     memcpy(cd+4u*8192u,more->bytes,sizeof more->bytes); free(more);
+    memcpy(cd+8u*8192u,pose_bank,sizeof pose_bank);
+    memcpy(cd+9u*8192u,glyph_bank,sizeof glyph_bank);
+    memcpy(cd+12u*8192u,product_bank,sizeof product_bank);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    storage.read_other=test_vdc_read;
+    storage.write_other=test_vdc_write;
+    storage.other_context=vdc;
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
     TheronV1SceneColdHost host={0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false)); host.bound=true;
@@ -1497,6 +1543,695 @@ static void check(const char *path,const char *md5)
                         }
                         assert(host.cpu.sp==0xe1);
                         expected=source.jp?0x53ef:0x53f1;
+                        /* The decode's first JSR enters the authentic type leaf.
+                         * The leaf returns before the decode tests type 7. */
+                        assert(theron_v1_startup_5be4_pose_child_owns(&host.bus,&host.cpu,source.jp));
+                        /* Alternate project caller retains the same outer frame. */
+                        {
+                            TheronV1ColdCpu saved=host.cpu, project=host.cpu;
+                            uint16_t sub=source.jp?0x5bc6:0x5bc8;
+                            uint8_t lo=ram[0x1e2],hi=ram[0x1e3];
+                            ram[0x1e2]=(uint8_t)(sub+21u); ram[0x1e3]=(uint8_t)((sub+21u)>>8);
+                            project.pc=source.jp?0x5434:0x5436;
+                            uint8_t mpr=host.bus.mpr[3];
+                            host.cpu=project;
+                            uint16_t end=source.jp?0x543a:0x543c;
+                            for (unsigned n=0;host.cpu.pc!=end;n++) {
+                                assert(n<12);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            assert(host.cpu.a==13 && host.cpu.sp==0xe1 && host.bus.mpr[3]==(uint8_t)(13u+ram[0]));
+                            for (unsigned n=0;host.cpu.pc!=(source.jp?0x5bdcu:0x5bdeu);n++) {
+                                assert(n<24);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            assert(host.cpu.sp==0xe3);
+                            /* The real project return resumes the lookup's
+                             * LDY/indirect read/RTS and wrapper comparison. */
+                            uint16_t draw_end=(source.jp?0xdbfau:0xdc0du)+36u;
+                            uint16_t nested=source.jp?0x52bb:0x52c0;
+                            for (unsigned n=0;host.cpu.pc!=draw_end && host.cpu.pc!=nested;n++) {
+                                assert(n<20);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            if(host.cpu.pc==draw_end) {
+                                assert(host.cpu.sp==0xe7);
+                                TheronV1ColdCpu probe=host.cpu;
+                                uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+                                for(unsigned n=0;probe.pc!=draw_end+13u &&
+                                    probe.pc!=(source.jp?0x5c73u:0x5c75u);n++) {
+                                    unsigned cycles=0; assert(n<5);
+                                    assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                        &game.pose_far,&cycles) && cycles>0);
+                                }
+                                if(probe.pc==(source.jp?0x5c73u:0x5c75u)) {
+                                    uint8_t mpr5=host.bus.mpr[5];
+                                    uint16_t endpoint=source.jp?0xb920u:0xb9a3u;
+                                    for(unsigned n=0;probe.pc!=endpoint;n++) {
+                                        unsigned cycles=0; assert(n<15);
+                                        bool ok=theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles);
+                                        assert(ok && cycles>0);
+                                    }
+                                    assert(probe.sp==0xe1 && host.bus.mpr[5]==(uint8_t)(8u+ram[0]));
+                                    TheronV1NativeLoadedTia tii={0};
+                                    assert(theron_v1_native_pose_draw_tii_begin(&tii,&host.bus,&probe,
+                                        source.jp,&game.pose_far,3));
+                                    assert(tii.src==0x20a7 && tii.dst==(source.jp?0x2f2c:0x2f09) &&
+                                        tii.len==21 && tii.mode==3 && tii.left==51);
+                                    probe.pc+=7;
+                                    unsigned cycles=0;
+                                    assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                        &game.pose_far,&cycles) && cycles==7 &&
+                                        probe.pc==(source.jp?0x5981:0x5983) && probe.sp==0xdf);
+                                    uint8_t oldlo=ram[1],oldhi=ram[2];
+                                    for(unsigned n=0;probe.pc!=endpoint+10u;n++) {
+                                        assert(n<24); cycles=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles) && cycles>0);
+                                    }
+                                    for(unsigned n=0;probe.pc!=endpoint+10u+91u &&
+                                        probe.pc!=endpoint+10u+28u;n++) {
+                                        assert(n<40); cycles=0;
+                                        bool ok=theron_v1_native_pose_draw_step(&host.bus,&probe,source.jp,
+                                            &game.pose_far,&cycles);
+                                        assert(ok && cycles>0);
+                                    }
+                                    assert(probe.sp==0xe1 && ram[3]==(uint8_t)(endpoint+10u) &&
+                                        ram[4]==(uint8_t)((endpoint+10u)>>8) &&
+                                        ram[0x1e2]==oldlo && ram[0x1e3]==oldhi);
+                                    /* A nonempty rectangle returns to the relative BSR.
+                                     * Exercise its real stack write independently of
+                                     * the empty branch's clocked RAM transfer. */
+                                    {
+                                        TheronV1ColdCpu call=probe;
+                                        call.pc=(uint16_t)(endpoint+10u+28u);
+                                        unsigned n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,&call,
+                                            source.jp,&game.pose_far,&n) && n==8);
+                                        assert(call.pc==(source.jp?0xb8dfu:0xb962u) &&
+                                            call.sp==0xdfu);
+                                        assert(ram[0x1e0]==(uint8_t)(endpoint+10u+29u) &&
+                                            ram[0x1e1]==(uint8_t)((endpoint+10u+29u)>>8));
+                                        call=probe; call.pc=(uint16_t)(endpoint+10u+91u);
+                                        uint8_t expected[21];
+                                        for(unsigned i=0;i<21;i++)
+                                            expected[i]=ram[(source.jp?0x2f2cu:0x2f09u)-0x2000u+i];
+                                        TheronV1NativeLoadedTia transfer={0};
+                                        assert(theron_v1_native_pose_draw_tii_begin(&transfer,
+                                            &host.bus,&call,source.jp,&game.pose_far,3));
+                                        assert(transfer.mode==3 && transfer.len==21 &&
+                                            transfer.dst==0x20a7 && transfer.left==51);
+                                        for(unsigned i=0;;i++) {
+                                            assert(i<100);
+                                            TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
+                                                &transfer,&host.bus,&call,&bridge,1000000);
+                                            assert(r!=THERON_NATIVE_TIA_ERROR);
+                                            if(r==THERON_NATIVE_TIA_DONE) break;
+                                        }
+                                        assert(!memcmp(ram+0xa7,expected,21));
+                                        assert(call.pc==(source.jp?0xb98cu:0xba0fu) &&
+                                            call.sp==0xe1);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==2 && call.a==6);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==4 &&
+                                            call.pc==(source.jp?0x59a3u:0x59a5u));
+                                        /* The inline exit restores the saved caller pointer
+                                         * and returns through the live $5C73/$5C75 frame. */
+                                        for(unsigned i=0;call.pc!=(source.jp?0x5c76u:0x5c78u);i++) {
+                                            assert(i<16); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &call,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"inline pc=%04x sp=%02x p=%02x ram=%02x%02x %02x%02x\n",
+                                                call.pc,call.sp,call.p,ram[2],ram[1],ram[4],ram[3]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(call.sp==0xe5 && ram[1]==oldlo && ram[2]==oldhi &&
+                                            ram[3]==(uint8_t)(source.jp?0x5ccbu:0x5ccdu) && ram[4]==0x5c);
+                                        n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==7 &&
+                                            call.pc==(source.jp?0x5be4u:0x5be6u) && call.sp==0xe3);
+                                        n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==7 &&
+                                            call.pc==(source.jp?0x5bc6u:0x5bc8u) && call.sp==0xe1);
+                                        assert(ram[0x1e2]==(source.jp?0xe6:0xe8) &&
+                                            ram[0x1e3]==0x5b);
+                                        /* Reuse the lookup through the bitmap's second
+                                         * caller, preserving the additional JSR word. */
+                                        assert(theron_v1_startup_5be4_pose_owns(
+                                            &host.bus,&call,source.jp));
+                                        ram[0x36]=0; ram[0x37]=0;
+                                        for(unsigned i=0;call.pc!=(source.jp?0x53efu:0x53f1u);i++) {
+                                            assert(i<12); n=0;
+                                            assert(theron_v1_startup_5be4_step(
+                                                &host.bus,&call,&n,source.jp) && n>0);
+                                        }
+                                        assert(call.sp==0xdfu &&
+                                            theron_v1_startup_5be4_pose_child_owns(
+                                                &host.bus,&call,source.jp));
+                                        for(unsigned i=0;call.pc!=(source.jp?0x5c79u:0x5c7bu);i++) {
+                                            assert(i<160); n=0;
+                                            bool child=theron_v1_startup_5be4_pose_child_owns(
+                                                &host.bus,&call,source.jp);
+                                            bool ok=child ? theron_v1_startup_5be4_pose_child_step(
+                                                &host.bus,&call,&n,source.jp) :
+                                                theron_v1_startup_5be4_step(
+                                                &host.bus,&call,&n,source.jp);
+                                            if(!ok) fprintf(stderr,"lookup pc=%04x sp=%02x child=%d\n",
+                                                call.pc,call.sp,child);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(call.sp==0xe5u);
+                                        /* Both comparison outcomes retain the
+                                         * original pose frame. The equal path
+                                         * pushes the real nested JSR return. */
+                                        TheronV1ColdCpu branch=call;
+                                        branch.a=0x40; n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==2);
+                                        assert(branch.p&2u);
+                                        TheronV1ColdCpu unequal=branch;
+                                        unequal.p&=(uint8_t)~2u; n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &unequal,source.jp,&game.pose_far,&n) && n==4 &&
+                                            unequal.pc==(source.jp?0x5c8cu:0x5c8eu));
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==2);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x52fcu:0x5301u) &&
+                                            branch.sp==0xe3u);
+                                        assert(ram[0x1e4]==(source.jp?0x7fu:0x81u) &&
+                                            ram[0x1e5]==0x5c);
+                                        branch.x=0x5a;
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5142u:0x5147u);i++) {
+                                            assert(i<6); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xddu && branch.a==3 &&
+                                            ram[0x1de]==(source.jp?0xc9u:0xceu) &&
+                                            ram[0x1df]==0x51 && ram[0x1e0]==0x5a &&
+                                            ram[0x1e1]==3 && ram[0x1e2]==(source.jp?0u:5u) &&
+                                            ram[0x1e3]==0x53);
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x514bu:0x5150u);i++) {
+                                            assert(i<24); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xddu &&
+                                            host.bus.mpr[3]==(uint8_t)(ram[0]+12u) &&
+                                            branch.x==(uint8_t)((ram[0x37]&0x3cu)>>2) &&
+                                            branch.a==0x0c);
+                                        uint8_t saved_x=branch.x, table;
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x69e3u:0x69b7u)+saved_x),&table));
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x59b9u:0x59bbu);i++) {
+                                            assert(i<12); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xdau && ram[0xdd]==saved_x &&
+                                            ram[0x16]==table && ram[0x17]==0 &&
+                                            ram[0x14]==ram[0x36] && ram[0x15]==(ram[0x37]&3u));
+                                        unsigned lhs=ram[0x16]|((unsigned)ram[0x17]<<8);
+                                        unsigned rhs=ram[0x14]|((unsigned)ram[0x15]<<8);
+                                        unsigned product=lhs*rhs;
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5160u:0x5165u);i++) {
+                                            assert(i<2000); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"product pc=%04x sp=%02x p=%02x\n",
+                                                branch.pc,branch.sp,branch.p);
+                                            if(!ok) fprintf(stderr,"ptr=%02x%02x bank=%02x mpr3=%02x y=%02x stack=%02x%02x %02x%02x %02x%02x\n",
+                                                ram[0x3b],ram[0x3a],ram[0x3c],host.bus.mpr[3],branch.y,
+                                                ram[0x1e3],ram[0x1e2],ram[0x1e5],ram[0x1e4],ram[0x1e7],ram[0x1e6]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(branch.sp==0xdcu &&
+                                            ((ram[0x1a]|((unsigned)ram[0x1b]<<8)|
+                                             ((unsigned)ram[0x1c]<<16)|((unsigned)ram[0x1d]<<24)))==product);
+                                        uint8_t x=ram[0xdd], l,h,k;
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x69f3u:0x69c7u)+x),&l));
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x6a03u:0x69d7u)+x),&h));
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x6a13u:0x69e7u)+x),&k));
+                                        unsigned ptr=(l|((unsigned)h<<8))+
+                                            (ram[0x1a]|((unsigned)ram[0x1b]<<8));
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5c80u:0x5c82u);i++) {
+                                            assert(i<80); n=0;
+                                            bool ok=theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n);
+                                            if(!ok) fprintf(stderr,"tail pc=%04x sp=%02x p=%02x\n",
+                                                branch.pc,branch.sp,branch.p);
+                                            if(!ok) fprintf(stderr,"ptr=%02x%02x bank=%02x mpr3=%02x y=%02x stack=%02x%02x %02x%02x %02x%02x\n",
+                                                ram[0x3b],ram[0x3a],ram[0x3c],host.bus.mpr[3],branch.y,
+                                                ram[0x1e3],ram[0x1e2],ram[0x1e5],ram[0x1e4],ram[0x1e7],ram[0x1e6]);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(branch.sp==0xe5u && ram[0x3a]==(uint8_t)ptr &&
+                                            ram[0x3b]==(uint8_t)(ptr>>8) && ram[0x3c]==k &&
+                                            host.bus.mpr[3]==(uint8_t)(ram[0]+k));
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x5d97u:0x5d99u) &&
+                                            branch.sp==0xe3u);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x45ddu:0x45e3u) &&
+                                            branch.sp==0xe1u);
+                                        assert(ram[0x1e2]==(source.jp?0x99u:0x9bu) &&
+                                            ram[0x1e3]==0x5d &&
+                                            ram[0x1e4]==(source.jp?0x82u:0x84u) &&
+                                            ram[0x1e5]==0x5c);
+                                        /* Real timed nested gateway, $6E child and
+                                         * restore. Controlled empty pointers
+                                         * select the short authentic return. */
+                                        host.cpu=branch;
+                                        ram[0x36]=ram[0x37]=0xff;
+                                        for(unsigned k=0;host.cpu.pc!=
+                                            (source.jp?0x5d9cu:0x5d9eu);k++) {
+                                            assert(k<100);
+                                            uint64_t before=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if ((z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME) || line.master.elapsed_master==before)
+                                                fprintf(stderr,"nested fail jp=%d k=%u pc=%04x sp=%02x mpr6=%02x phase=%u result=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,host.bus.mpr[6],game.pose_nested_far.phase,z);
+                                            assert((z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME) &&
+                                                line.master.elapsed_master>before);
+                                        }
+                                        assert(!game.pose_nested_far.phase &&
+                                            host.bus.mpr[6]==0x6a && host.cpu.sp==0xe3);
+                                        assert(theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                            THERON_NATIVE_GAME_TIMED_STEP);
+                                        assert(host.cpu.pc==(source.jp?0x5c83u:0x5c85u) &&
+                                            host.cpu.sp==0xe5);
+                                        uint16_t data=source.jp?0x5cb7u:0x5cb9u;
+                                        uint8_t inline_expected[2]={ram[0x8a],ram[0x8b]},v;
+                                        uint16_t render=source.jp?0x5e93u:0x5e60u;
+                                        for(unsigned k=0;host.cpu.pc!=render;k++) {
+                                            assert(k<15);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        for(unsigned k=0;k<2;k++) {
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,data+k,&v));
+                                            assert(v==inline_expected[k]);
+                                        }
+                                        assert(host.cpu.sp==0xe3 && host.cpu.a==12 &&
+                                            host.cpu.x==0x80 && ram[7]==12 && ram[9]==0x80);
+                                        uint16_t glyph=source.jp?0xa47du:0xa30au;
+                                        for(unsigned k=0;host.cpu.pc!=glyph;k++) {
+                                            assert(k<55);
+                                            uint64_t before=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"renderer fail jp=%d k=%u pc=%04x sp=%02x mpr5=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,host.bus.mpr[5],z);
+                                            assert((z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME) &&
+                                                line.master.elapsed_master>before);
+                                        }
+                                        assert(host.cpu.sp==0xdd && host.bus.mpr[5]==(uint8_t)(ram[0]+9u));
+                                        uint8_t glyph_bytes[24];
+                                        memcpy(glyph_bytes,ram+0x8e,24);
+                                        unsigned corrupt=9u*8192u+(glyph&8191u);
+                                        cd[corrupt]^=1u;
+                                        TheronV1NativeLoadedTia probe={0};
+                                        assert(!theron_v1_native_pose_draw_tii_begin(&probe,
+                                            &host.bus,&host.cpu,source.jp,&game.pose_far,3));
+                                        cd[corrupt]^=1u;
+                                        uint64_t glyph_ticks=line.master.elapsed_master;
+                                        for(unsigned k=0;host.cpu.pc!=glyph+7u;k++) {
+                                            assert(k<1000);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"tii fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(line.master.elapsed_master==glyph_ticks+(17u+6u*24u)*3u);
+                                        assert(!memcmp(ram+(source.jp?0xf2c:0xf09),glyph_bytes,24));
+                                        for(unsigned k=0;host.cpu.pc!=render+24u;k++) {
+                                            assert(k<500);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"glyph fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==0xdf);
+                                        uint16_t second=source.jp?0xa48cu:0xa319u;
+                                        uint64_t return_ticks=line.master.elapsed_master;
+                                        for(unsigned k=0;host.cpu.pc!=second;k++) {
+                                            assert(k<8);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==0xdd);
+                                        assert(line.master.elapsed_master==return_ticks+
+                                            (source.jp?26u:7u)*3u);
+                                        if(source.jp) assert(ram[0xa0]==0x10 &&
+                                            (ram[0xa3]&1u) && ram[0x9f]==0x14);
+                                        uint16_t raw=(uint16_t)(render+(source.jp?36u:26u));
+                                        assert(ram[0x1de]==(uint8_t)raw &&
+                                            ram[0x1df]==(uint8_t)(raw>>8));
+
+                                        unsigned code_off=9u*8192u+(second&8191u);
+                                        TheronV1ColdCpu probe_cpu=host.cpu;
+                                        unsigned probe_cycles=0;
+                                        cd[code_off]^=1u;
+                                        assert(!theron_v1_native_pose_draw_step(&host.bus,
+                                            &probe_cpu,source.jp,&game.pose_far,&probe_cycles));
+                                        cd[code_off]^=1u;
+                                        uint64_t first_ticks=line.master.elapsed_master;
+                                        int first=theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                        assert(first==THERON_NATIVE_GAME_TIMED_STEP &&
+                                            line.master.elapsed_master==first_ticks+
+                                                (source.jp?7u:8u)*3u);
+                                        if(!source.jp) assert(host.cpu.pc==0xa2feu &&
+                                            host.cpu.sp==0xdbu && ram[0x1dc]==0x1a &&
+                                            ram[0x1dd]==0xa3);
+                                        uint16_t nested=source.jp?0xa120u:0xa110u;
+                                        uint16_t direct=source.jp?0xa415u:0xa291u;
+                                        uint16_t finished=(uint16_t)(render+(source.jp?37u:27u));
+                                        for(unsigned k=0;host.cpu.pc!=nested &&
+                                            host.cpu.pc!=direct && host.cpu.pc!=finished;k++) {
+                                            assert(k<100);
+                                            /* Exercise the nested address branch with controlled
+                                             * RAM data; instruction bytes remain original. */
+                                            if(host.cpu.pc==(source.jp?0xa496u:0xa31bu)) {
+                                                ram[0x99]=0; ram[0x9a]=0x2b;
+                                                ram[0xb00]=0x20; ram[0xb20]=2; ram[0xb21]=3;
+                                                ram[7]=0;
+                                            }
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"extra fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.pc==nested && host.cpu.sp==0xdau);
+                                        uint16_t block=source.jp?0xa135u:0xa123u;
+                                        for(unsigned k=0;host.cpu.pc!=block;k++) {
+                                            assert(k<20 && host.cpu.pc!=direct);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        uint8_t a=ram[0x93], b=ram[0x94];
+                                        uint64_t ticks=line.master.elapsed_master;
+                                        uint16_t handoff=source.jp?0xa144u:0xa132u;
+                                        for(unsigned k=0;host.cpu.pc!=handoff;k++) {
+                                            assert(k<30);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"nested fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            if(host.cpu.pc==block+7u) {
+                                                assert(line.master.elapsed_master==ticks+29u*3u);
+                                                assert(ram[0x95]==a && ram[0x96]==b);
+                                            }
+                                        }
+                                        assert(host.cpu.sp==0xdau);
+                                        if(source.jp) { host.cpu.x=0; ram[0xa3]|=1u; }
+                                        uint16_t endpoint=source.jp?0xa190u:0x44f7u;
+                                        for(unsigned k=0;host.cpu.pc!=endpoint;k++) {
+                                            assert(k<40);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"dispatch fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==(source.jp?0xdau:0xd8u));
+                                        if(!source.jp) assert(ram[0x1d9]==0x55 && ram[0x1da]==0xa1);
+                                        if(source.jp) {
+                                            uint8_t lo,hi;
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,0x411d,&lo));
+                                            assert(theron_v1_scene_cold_bus_read(&host.bus,0x411e,&hi));
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa197u;k++) {
+                                                assert(k<110);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                    z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(line.master.elapsed_master==ticks+(17u+6u*32u)*3u);
+                                            for(unsigned j=0;j<32;j++)
+                                                assert(ram[0xf54+j]==(j&1u?hi:lo));
+                                            assert(theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                                THERON_NATIVE_GAME_TIMED_STEP);
+                                            assert(host.cpu.pc==0xe060u && host.cpu.sp==0xd8u &&
+                                                ram[0x1d9]==0x99 && ram[0x1da]==0xa1);
+                                            assert(theron_v1_native_pose_jp_bios_frame(&host.bus,host.cpu.sp,0));
+                                            ram[0x1d9]^=1u;
+                                            assert(!theron_v1_native_pose_jp_bios_frame(&host.bus,host.cpu.sp,0));
+                                            ram[0x1d9]^=1u;
+                                            cd[9u*8192u+0x4a7u]^=1u;
+                                            assert(!theron_v1_native_pose_jp_bios_frame(&host.bus,host.cpu.sp,0));
+                                            cd[9u*8192u+0x4a7u]^=1u;
+                                        } else {
+                                            uint8_t old=host.bus.mpr[4], bank=ram[0];
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa156u;k++) {
+                                                assert(k<12);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                    z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xdau && host.bus.mpr[4]==(uint8_t)(bank+12u));
+                                            assert(line.master.elapsed_master==ticks+32u*3u);
+                                            assert(old!=0);
+                                        }
+                                        if(source.jp) {
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                   z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            assert(host.cpu.pc==0xf124u && host.cpu.sp==0xd8u);
+                                            assert(line.master.elapsed_master==ticks+4u*3u);
+                                            z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                   z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            assert(host.cpu.pc==0xf1e3u && host.cpu.sp==0xd6u);
+                                            assert(ram[0x1d7]==0x26u && ram[0x1d8]==0xf1u);
+                                            const char *cardpath=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+                                            if(cardpath) {
+                                                FILE *f=fopen(cardpath,"rb"); assert(f);
+                                                uint8_t *card=malloc(262656u); assert(card);
+                                                assert(fread(card,1,262656u,f)==262656u); fclose(f);
+                                                TheronV1JpFontAsset font={0};
+                                                assert(theron_v1_jp_font_asset_bind(&font,card+512u+0x10000u,THERON_V1_JP_FONT_BYTES));
+                                                assert(theron_v1_jp_font_asset_bind_small(&font,card+512u+0x30000u,THERON_V1_JP_SMALL_FONT_BYTES));
+                                                host.bus.jp_font=&font;
+                                                for(unsigned k=0;host.cpu.pc!=0xa19au;k++) {
+                                                    assert(k<20000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"bios fail k=%u pc=%04x sp=%02x z=%d mpr=%02x,%02x,%02x,%02x\n",
+                                                            k,host.cpu.pc,host.cpu.sp,z,host.bus.mpr[3],host.bus.mpr[4],host.bus.mpr[5],host.bus.mpr[6]);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xdau && host.bus.mpr[5]==0x71u && host.bus.mpr[6]==0x6au);
+                                                uint64_t ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa209u;k++) {
+                                                    assert(k<20000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"jp normalize fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xdau && line.master.elapsed_master>ticks);
+                                                uint64_t copy_ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa357u;k++) {
+                                                    assert(k<20000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"jp copy fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xd8u && ram[0x1d9]==0x38 && ram[0x1da]==0xa2 &&
+                                                       line.master.elapsed_master>copy_ticks);
+                                                uint64_t tile_ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa37du;k++) {
+                                                    assert(k<40u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                uint8_t lo=ram[0x93],hi=ram[0x94];
+                                                for(unsigned k=0;host.cpu.pc!=0xa384u;k++) {
+                                                    assert(k<20u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(vdc->ports.registers[1]==(uint16_t)(lo|((unsigned)hi<<8)));
+                                                assert(line.master.elapsed_master>tile_ticks && host.cpu.sp==0xd8u);
+                                                uint64_t vdc_ticks=line.master.elapsed_master;
+                                                for(unsigned k=0;host.cpu.pc!=0xa239u;k++) {
+                                                    assert(k<3000u);
+                                                    z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                    if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                        fprintf(stderr,"jp vdc fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                    assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                                }
+                                                assert(host.cpu.sp==0xdau && line.master.elapsed_master>vdc_ticks);
+                                                host.bus.jp_font=NULL; free(card);
+                                            }
+                                        } else {
+                                            uint8_t orig[6];
+                                            uint16_t ptr=(uint16_t)(ram[0x9b]|((unsigned)ram[0x9c]<<8));
+                                            for(unsigned j=0;j<6;j++)
+                                                assert(theron_v1_scene_cold_bus_read(&host.bus,ptr+j,&orig[j]));
+                                            uint64_t ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa172u;k++) {
+                                                assert(k<500);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                       z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            for(unsigned j=0;j<6;j++) {
+                                                uint8_t v=0;
+                                                for(unsigned bit=0;bit<8;bit++)
+                                                    v|=((orig[j]>>bit)&1u)<<(7u-bit);
+                                                assert(ram[0xf03+j]==v);
+                                            }
+                                            assert(line.master.elapsed_master>ticks);
+                                            assert(host.cpu.sp==0xdau);
+                                            for(unsigned k=0;host.cpu.pc!=0xa1d3u;k++) {
+                                                assert(k<4);
+                                                int z=theron_v1_native_game_timed_step(&game,
+                                                    THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                       z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xd8u && ram[0x1d9]==0x79u &&
+                                                   ram[0x1da]==0xa1u);
+                                            uint64_t setup_ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa1f7u;k++) {
+                                                assert(k<40u);
+                                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                    fprintf(stderr,"us setup fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xd8u && line.master.elapsed_master>setup_ticks);
+                                            uint64_t select_ticks=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            assert(host.cpu.pc==0xa1f9u && host.cpu.sp==0xd8u &&
+                                                   line.master.elapsed_master==select_ticks+12u);
+                                            uint8_t lo=ram[0x93],hi=ram[0x94];
+                                            for(unsigned k=0;host.cpu.pc!=0xa200u;k++) {
+                                                assert(k<20u);
+                                                z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(vdc->ports.registers[1]==(uint16_t)(lo|((unsigned)hi<<8)) &&
+                                                   line.master.elapsed_master==select_ticks+(4u+31u)*3u);
+                                            uint64_t vdc_ticks=line.master.elapsed_master;
+                                            for(unsigned k=0;host.cpu.pc!=0xa17au;k++) {
+                                                assert(k<3000u);
+                                                z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                                if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                    fprintf(stderr,"us vdc fail k=%u pc=%04x sp=%02x z=%d\n",k,host.cpu.pc,host.cpu.sp,z);
+                                                assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                            }
+                                            assert(host.cpu.sp==0xdau && line.master.elapsed_master>vdc_ticks);
+                                        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                    }
+                                    assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,mpr5));
+                                }
+                                memcpy(ram,saved_ram,sizeof saved_ram);
+                            }
+                            assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,mpr));
+                            ram[0x1e2]=lo; ram[0x1e3]=hi; host.cpu=saved;
+                        }
+                        ram[0x1e2]^=1u;
+                        assert(!theron_v1_startup_5be4_pose_child_owns(&host.bus,&host.cpu,source.jp));
+                        ram[0x1e2]^=1u;
+                        uint16_t leaf=source.jp?0x510c:0x5111;
+                        before=line.master.elapsed_master;
+                        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                            &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+                        assert(host.cpu.pc==leaf && host.cpu.sp==0xdf &&
+                            line.master.elapsed_master==before+21u);
+                        for (unsigned k=0;host.cpu.pc!=expected+3u;k++) {
+                            assert(k<6);
+                            int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                            assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                        }
+                        assert(host.cpu.sp==0xe1);
+                        for (unsigned k=0;host.cpu.pc!=expected+11u && host.cpu.pc!=(source.jp?0x5bd5u:0x5bd7u);k++) {
+                            assert(k<5);
+                            int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                            assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                        }
+                        /* Zero type falls through the comparisons and returns
+                         * to the lookup; other types stop at their JSR. */
+                        for (unsigned k=0;host.cpu.pc!=0x5bd5u && host.cpu.pc!=0x5bd7u &&
+                            host.cpu.pc!=expected+15u && host.cpu.pc!=expected+26u &&
+                            host.cpu.pc!=expected+37u && host.cpu.pc!=expected+48u &&
+                            host.cpu.pc!=expected+59u;k++) {
+                            assert(k<24);
+                            int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                            assert(z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME);
+                        }
+                        goto draw_test_done;
                     }
                     before=line.master.elapsed_master;
                     assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,

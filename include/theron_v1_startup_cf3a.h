@@ -15,6 +15,8 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp
 /* JP selected bitmap dispatch through the MPR5 mapper. */
 bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_jp_c100_bitmap_frame(TheronV1SceneColdMappedBus *);
+uint16_t theron_v1_startup_jp_c100_bitmap_caller(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_b920_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_b920_begin(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,unsigned);
@@ -63,6 +65,8 @@ bool theron_v1_startup_4e44_rect_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_rect_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_bb42_owns(TheronV1SceneColdMappedBus *, const TheronV1ColdCpu *);
+bool theron_v1_startup_bb42_step(TheronV1SceneColdMappedBus *, TheronV1ColdCpu *, unsigned *);
 bool theron_v1_startup_baf7_owns(TheronV1SceneColdMappedBus *, const TheronV1ColdCpu *);
 bool theron_v1_startup_baf7_step(TheronV1SceneColdMappedBus *, TheronV1ColdCpu *, unsigned *);
 bool theron_v1_startup_bad9_owns(TheronV1SceneColdMappedBus *, const TheronV1ColdCpu *);
@@ -100,4 +104,51 @@ bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_4e44_post_tii(TheronV1NativeLoadedTia *,
     TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_ba56_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_ba56_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+
+bool theron_v1_startup_ba74_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_ba74_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_jp_outline_next_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_jp_post_outline_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bb52_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb52_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bb68_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb09_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb09_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bbe0_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bbe0_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_bc09_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb37_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_bb37_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_bb37_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* US selected bitmap caller after $4628 restores bank $6A. */
+bool theron_v1_startup_da3a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* Selected US bitmap dispatch, stopping at its next external handoff. */
+bool theron_v1_startup_da90_return(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da9e_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_daac_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da95_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da91_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da6e_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_jp_c100_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_jp_c100_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_us_c100_owns(TheronV1SceneColdMappedBus *, const TheronV1ColdCpu *);
+bool theron_v1_startup_us_c100_step(TheronV1SceneColdMappedBus *, TheronV1ColdCpu *,unsigned *);
+uint16_t theron_v1_startup_us_c100_bitmap_caller(TheronV1SceneColdMappedBus *);
+bool theron_v1_startup_us_c100_outer(TheronV1SceneColdMappedBus *);
+/* Restore the low-bank sprite's saved MPR5 and return to the JP
+ * outline dispatcher after the inline descriptor. */
+bool theron_v1_startup_jp_c100_return_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da7e_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da85_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da8b_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_da99_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

@@ -1,4 +1,66 @@
-## 2026-12-20 — verify private gameplay provenance
+## 2026-12-20 — extend composed JP sprite regression
+
+The original-media bridge test now follows the alternate JP draw branch
+through the second sprite and mapper restoration. Strict cold replay
+remains partial at $59A3 in JP and $DA8E in US.
+
+## 2026-12-20 — extend low-bank sprite and pose paths
+
+Strict native replay reaches JP $59A3 and US $DA8E with zero position
+changes. Original-media tests cover the regional sprite draw and return
+frames, pose arithmetic and nested calls, and ISO/BIN disassembly parity.
+Native movement and game-driven stage saves remain unverified.
+
+## 2026-12-20 — extend regional native replay
+
+Original-media tests cover the regional bitmap and inline paths and the
+separately timed pose transfers. Strict replay reaches JP $C3F8 and US
+$C515 with zero native position changes. Native movement and game-driven
+stage save and reload remain unverified. CDDA tests cover resuming with a
+passed endpoint in normal, interrupt and loop modes.
+
+## 2026-12-20 — extend regional cold replay and pose transfers
+
+The JP sprite setup reaches $B92A through its distinct caller frame.
+The US selected far call now receives its instruction cycles and reaches
+$4E7A. Strict replay remains partial with zero native position changes.
+
+Clocked vertical and outline transfers now share the device timing path.
+Original-media tests cover the regional caller returns, JP sprite setup,
+US selected bitmap dispatch and the separate timed pose path. Strict replay
+reaches JP $C12D and US $4E7A with zero native position changes.
+
+## 2026-12-20 — clock the regional horizontal writers
+
+The native bridge resumes horizontal video transfers through the shared
+device clock. Strict replay reaches JP $BA86 and US $BB09 with zero
+position changes. Original-media tests cover the selected caller frames.
+
+## 2026-12-20 — reach the regional horizontal writers
+
+Strict replay reaches JP $BAE5 and US $BB68. Original-media tests cover
+the descriptor return, selected row frames and pose wrapper return.
+The native horizontal writers and movement remain open.
+
+## 2026-12-20 — extend regional row handoffs
+
+Strict replay reaches JP $BAC8 and US $BB4B. The source-qualified row
+owners execute their nested transfers in original-media tests. Native
+position changes remain unverified.
+
+## 2026-12-20 — extend cold descriptors and pose projection
+
+Strict replay reaches JP $BA74 and US $BB42. Original-media tests cover
+the bounded descriptor paths and the timed pose projection. Debug
+receipts retain live pointer and owner context. Native movement remains
+unverified.
+
+## 2026-12-20 — advance the strict cold helper handoffs
+
+The JP bitmap helper no longer claims the selected sprite helper's
+shared instructions. The US helper restores the previous pointer
+independently of the current inline descriptor. Strict replay reaches
+JP $BA56 and US $4E5A with zero position changes.
 
 ## 2026-12-20 — extend pose lookup and regional gateway returns
 

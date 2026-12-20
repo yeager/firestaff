@@ -1,7 +1,7 @@
 #ifndef THERON_V1_NATIVE_SCENE_MAIN_GATE_H
 #define THERON_V1_NATIVE_SCENE_MAIN_GATE_H
 
-#include "theron_v1_scene_cold_host.h"
+#include "theron_v1_native_loaded_entry.h"
 
 /* Authenticated game-owned main-loop and display entry instructions. */
 typedef struct {
@@ -36,4 +36,25 @@ TheronV1NativeSceneMainResult theron_v1_native_scene_main_step(
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_native_scene_main_owns(const TheronV1NativeSceneMainSource *,
     const TheronV1SceneColdMappedBus *,uint16_t pc);
+/* The horizontal drawing subroutine is also called by startup. The caller
+ * validates its own stack frame and clocks block transfers separately. */
+TheronV1NativeSceneMainResult theron_v1_native_scene_horizontal_step(
+    const TheronV1NativeSceneMainSource *,TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_scene_horizontal_transfer_begin(
+    const TheronV1NativeSceneMainSource *,TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
+TheronV1NativeSceneMainResult theron_v1_native_scene_vertical_step(
+    const TheronV1NativeSceneMainSource *,TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_scene_vertical_transfer_begin(
+    const TheronV1NativeSceneMainSource *,TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
+bool theron_v1_native_scene_surface_transfer_begin(
+    const TheronV1NativeSceneMainSource *,TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
+/* Clock the source-owned final outline copy before its indirect dispatch. */
+bool theron_v1_native_scene_outline_transfer_begin(
+    const TheronV1NativeSceneMainSource *,TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
 #endif

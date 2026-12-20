@@ -8214,6 +8214,59 @@ static void test_f0377_door_button_requires_front_aspect(void)
                       (raw[real_format_square_offset(1, 1)] & 7u) == 3u,
                   "ST F0377 dispatches C10 on the first resumed source pass");
         }
+        if (front && door_state == 4 && dir == 0) {
+            /* F0377 ends the input wait. F0002 advances G0313 before
+             * the next F0261 pass. M11's boot bridge already holds T+1
+             * after the displayed frame. F31 retains its separate clock. */
+            static const int variants[] = {
+                CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+                CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+                CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+                CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+            };
+            CSB_V1_BootProfile *boot = calloc(1u, sizeof(*boot));
+            CHECK(boot != NULL, "F0377 boot-bridge fixture allocated");
+            if (boot) {
+                for (size_t v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+                    const int native_wait = v < 6u;
+                    memset(boot, 0, sizeof(*boot));
+                    csb_v1_runtime_init(&boot->runtime, NULL);
+                    boot->variant_id = variants[v];
+                    boot->runtime.dungeon_handle = &dungeon;
+                    boot->runtime.current_level = 0;
+                    boot->runtime.party_x = 1 - dx[dir];
+                    boot->runtime.party_y = 1 - dy[dir];
+                    boot->runtime.party_dir = dir;
+                    boot->runtime.champion_count = 1;
+                    boot->runtime.leader_index = 0;
+                    boot->runtime.party_state.LeaderHandThing = THING_NONE;
+                    boot->runtime.game_time = 101u;
+                    boot->runtime.timeline_queue.gameTick = 101u;
+                    raw[real_format_square_offset(1, 1)] =
+                        (uint8_t)((4u << 5) | 0x10u | (orientation << 3) | 4u);
+                    CHECK(csb_v1_runtime_trigger_front_door_button_click_from_boot_profile_pc34(
+                              boot, THING_NONE) == 1 &&
+                              boot->runtime.timeline_queue.eventCount == 1,
+                          "F0377 boot bridge queues one door event");
+                    if (boot->runtime.timeline_queue.eventCount == 1) {
+                        const int slot = boot->runtime.timeline_queue.timeline[0];
+                        CHECK(DM1_MAP_TIME_TIME(boot->runtime.timeline_queue.events[slot].map_time) ==
+                                  (native_wait ? 101u : 102u),
+                              "F0377 boot bridge selects the source clock boundary");
+                    }
+                    CHECK(csb_v1_runtime_tick_v1(&boot->runtime) == 1 &&
+                              (raw[real_format_square_offset(1, 1)] & 7u) ==
+                                  (native_wait ? 3u : 4u),
+                          "F0377 boot bridge dispatches on the correct first pass");
+                    if (!native_wait) {
+                        CHECK(csb_v1_runtime_tick_v1(&boot->runtime) == 1 &&
+                                  (raw[real_format_square_offset(1, 1)] & 7u) == 3u,
+                              "F31 retains its separate door event boundary");
+                    }
+                }
+                free(boot);
+            }
+        }
         dungeon.raw_data = NULL;
         csb_v1_dungeon_set_current(NULL);
     }
@@ -14082,6 +14135,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
         }
     }
 
+    for (int lethal = 0; lethal < 2; ++lethal) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 3;
     dungeon.level_widths[2] = 3;
@@ -14099,6 +14153,12 @@ static void test_c37_group_approach_teleporter_rotation(void)
     dungeon.thing_type_counts[1] = 1;
     dungeon.thing_data_bases[4] = 152;
     dungeon.thing_type_counts[4] = 1;
+    if (lethal) {
+        dungeon.thing_data_bases[10] = 170;
+        dungeon.thing_type_counts[10] = 1;
+        test_put_le16(raw, 170, 0xfffeu);
+        test_put_le16(raw, 172, 1u);
+    }
     raw[dungeon.level_offsets[0] + real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[dungeon.level_offsets[0] + real_format_square_offset(0, 1)] =
@@ -14123,10 +14183,10 @@ static void test_c37_group_approach_teleporter_rotation(void)
                              (1u << 13)));
     test_put_le16(raw, 140, (uint16_t)(1u << 8));
     test_put_le16(raw, 152, 0xfffeu);
-    test_put_le16(raw, 154, 0u);
-    raw[156] = 9u;
+    test_put_le16(raw, 154, lethal ? (uint16_t)(10u << 10) : 0u);
+    raw[156] = lethal ? 0u : 9u;
     raw[157] = 0u;
-    test_put_le16(raw, 158, 40u);
+    test_put_le16(raw, 158, lethal ? 1u : 40u);
     test_put_le16(raw, 160, 0u);
     test_put_le16(raw, 162, 0u);
     test_put_le16(raw, 164, 0u);
@@ -14160,6 +14220,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 teleported pit fixture queues the approach event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 teleported pit fixture dispatches the approach event");
+    if (!lethal) {
     CHECK(test_get_le16(raw, 126) == (uint16_t)(4u << 10),
           "C37 teleported group falls to the next map");
     CHECK(test_get_le16(raw, 158) >= 18u && test_get_le16(raw, 158) <= 23u,
@@ -14169,6 +14230,20 @@ static void test_c37_group_approach_teleporter_rotation(void)
     CHECK(profile.csbwin_random_seed == UINT32_C(0xe3bb57cb),
           "C37 teleported group retains the F0191 random stream");
 
+    } else {
+        int smoke = find_live_explosion_type(&profile, C040_EXPLOSION_SMOKE);
+        int dropped = csb_v1_dungeon_get_first_thing(&dungeon, 2, 1, 1);
+        CHECK(dropped >= 0 && ((unsigned)dropped & 0x3fffu) == (10u << 10),
+              "lethal fall drops the carried object at the destination");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 0) == 0xfffe,
+              "lethal fall leaves no group or dropped object at the source");
+        CHECK(smoke >= 0 &&
+              profile.explosions.entries[smoke].mapIndex == 0 &&
+              profile.explosions.entries[smoke].mapX == 0 &&
+              profile.explosions.entries[smoke].mapY == 0,
+              "F0267 fall creates death smoke on the original source square");
+    }
+    }
     for (int pit_case = 0; pit_case < 2; ++pit_case) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 2;
@@ -19424,6 +19499,84 @@ static void test_csb_melee_miss_publishes_f0308_luck(void)
     CHECK(profile.csbwin_random_seed == expected, "F0308 miss preserves source random order");
 }
 
+static void test_csb_melee_party_adjacent_reaction(void)
+{
+    /* F0231 -> F0209 queues C31 after a hit or miss, except when the
+     * whole group dies or Freeze Life suppresses a non-archenemy. */
+    for (int scenario = 0; scenario < 5; ++scenario) {
+        int verified = 0;
+        for (uint32_t seed = 1u; seed < 256u && !verified; ++seed) {
+            CSB_V1_RuntimeProfile profile;
+            CSB_V1_DungeonData dungeon;
+            CSB_V1_RuntimeMeleeActionResult result;
+            uint8_t raw[160];
+            int count = 0, valid = 1;
+            make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+            dm1v1_event_queue_init(&profile.timeline_queue, profile.game_time);
+            raw[87] = 0u;
+            raw[86] = scenario == 3 ? 23u : 2u; /* Lord Chaos is freeze-immune. */
+            test_put_le16(raw, 88u, scenario == 4 ? 1u : 39u);
+            test_put_le16(raw, 90u, 43u);
+            test_put_le16(raw, 96u, scenario == 4 ? 6u :
+                scenario == 0 ? 0x0220u : 0x0226u);
+            profile.party_x = 1;
+            profile.party_y = 2;
+            profile.party_dir = 0;
+            profile.active_group_state_count = 1u;
+            profile.active_group_state[0].valid = 1;
+            profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+            profile.active_group_state[0].map_index = 0;
+            profile.active_group_state[0].map_x = 1;
+            profile.active_group_state[0].map_y = 1;
+            profile.active_group_state[0].cells = scenario == 4 ? 0u : 0x0cu;
+            profile.party_state.FreezeLifeTicks = (scenario == 2 || scenario == 3) ? 5 : 0;
+            profile.party_state.Champions[0].SkillExperienceValid = 1;
+            profile.csbwin_random_seed = seed;
+            for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+                profile.party_state.Champions[0].Slots[i] = 0xffffu;
+            for (int i = 0; i < CSB_V1_STAT_COUNT; ++i)
+                for (int j = 0; j < 3; ++j)
+                    profile.party_state.Champions[0].Statistics[i][j] = 60;
+            int action_ok = csb_v1_runtime_perform_melee_action(
+                    &profile, 0, DM1_ACTION_PUNCH, &result);
+            if (!action_ok || !result.performed ||
+                !result.hit_group || (scenario == 0 && result.damage <= 0) ||
+                (scenario == 1 && (result.damage != 0 ||
+                 profile.party_state.Champions[0].SkillExperience[9] != 0)) ||
+                (scenario == 4 && (!result.killed_group || result.damage <= 0))) continue;
+            for (int i = 0; i < profile.timeline_queue.maxEvents; ++i) {
+                const struct DM1_Event_V1 *event = &profile.timeline_queue.events[i];
+                if (event->type != DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) continue;
+                ++count;
+                valid &= DM1_MAP_TIME_TIME(event->map_time) == 101u &&
+                    DM1_MAP_TIME_MAP(event->map_time) == 0u &&
+                    event->priority == (scenario == 3 ? 243u : 252u) &&
+                    event->b_mapX == 1u && event->b_mapY == 1u;
+            }
+            verified = valid && count == ((scenario == 2 || scenario == 4) ? 0 : 1);
+            if (scenario == 0 && verified) {
+                /* Exercise the complete F0231 -> C31 -> C6 -> C38
+                 * path, including the intervening source tick. */
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 0u,
+                      "C31 does not run before its scheduled tick");
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 6u,
+                      "Melee reaction changes wandering group to C6");
+                CHECK(count_queued_event_type(&profile,
+                          DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+                      "Melee reaction schedules the first C38 attack");
+                CHECK(profile.active_group_state[0].target_map_x == 1 &&
+                      profile.active_group_state[0].target_map_y == 2,
+                      "Melee reaction targets the party");
+            }
+            break;
+        }
+        if (!verified) printf("  F0231 reaction scenario %d failed\n", scenario);
+        CHECK(verified, "F0231 queues C31 after surviving hit/miss with Freeze Life rules");
+    }
+}
+
 static void test_csb_melee_action_returns_native_hp_receipt(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23115,6 +23268,7 @@ int main(void)
     test_csb_f0402_facing_and_action_skill();
     test_csb_f0231_f0311_source_gate();
     test_csb_melee_miss_publishes_f0308_luck();
+    test_csb_melee_party_adjacent_reaction();
     test_csb_melee_action_returns_native_hp_receipt();
     test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();

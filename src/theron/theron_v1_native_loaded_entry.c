@@ -2126,6 +2126,32 @@ static TheronV1LoadedEntryResult loaded_record_jp_small(
 static bool loaded_jp_nested_bios_frame(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned depth)
 {
+    if (theron_v1_native_pose_jp_bios_frame(b,sp,depth)) return true;
+    /* The low-JP wrapper retains $6F in MPR3 and saves its own
+     * MPR4. System Card may temporarily replace the font windows. */
+    if (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && b->mpr[7]==0 && dir_frame(b,sp,depth,0xa199)) {
+        uint8_t m4,lo,hi;
+        if (theron_v1_scene_cold_bus_read(b,0x21eb,&m4) &&
+            (b->mpr[3]==0x6f || (b->mpr[3]<0x20 &&
+             theron_v1_scene_cold_bus_read(b,0x22b8,&lo) && lo==0x6f)) &&
+            (b->mpr[4]==m4 || (b->mpr[4]<0x20 &&
+             theron_v1_scene_cold_bus_read(b,0x22b9,&lo) && lo==m4)) &&
+            ((b->mpr[5]==0x71 && b->mpr[6]==0x6a) ||
+             ((b->mpr[5]<0x20 || b->mpr[5]==0x71) &&
+              (b->mpr[6]<0x20 || b->mpr[6]==0x6a) &&
+              theron_v1_scene_cold_bus_read(b,0x22ba,&lo) &&
+              theron_v1_scene_cold_bus_read(b,0x22bb,&hi) &&
+              lo==0x71 && hi==0x6a))) {
+            TheronV1SceneColdMappedBus view=*b;
+            view.mpr[3]=0x6f; view.mpr[4]=m4;
+            view.mpr[5]=0x71; view.mpr[6]=0x6a;
+            uint8_t entry=(uint8_t)(sp+depth+5u);
+            if (gr_nested_glyph_frame(&view,true,entry) &&
+                gr_code(&view,0xa197,(const uint8_t[]){0x20,0x60,0xe0},3))
+                return true;
+        }
+    }
     if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
         b->mpr[2]!=0x68 || b->mpr[3]!=0x6b || b->mpr[7]!=0 ||
         !dir_frame(b,sp,depth,0xa199)) return false;
@@ -2167,7 +2193,7 @@ static TheronV1LoadedEntryResult loaded_record_jp_font(
             !dir_frame(b,cpu->sp,6,0x5103) || !dir_frame(b,cpu->sp,12,0x505c) ||
             !loaded_loop_record_parent(&caller_view,cpu->sp,14,true))
             return THERON_LOADED_ENTRY_INVALID;
-    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || b->mpr[6]!=0x6b))
+    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || (b->mpr[6]!=0x6b && b->mpr[6]!=0x6a)))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
 #define READ(a,out) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(out))) return THERON_LOADED_ENTRY_INVALID; } while (0)
@@ -2420,6 +2446,9 @@ static TheronV1LoadedEntryResult loaded_record_jp_coordinates(
     case 0xf127:
         c.pc=(c.p&1u) ? 0xf129 : 0xf12c; n=(c.p&1u) ? 2 : 4; break;
     case 0xf129: c.a=1; nz(&c,c.a); c.pc=0xf12b; n=2; break;
+    case 0xf12b:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
     default: return THERON_LOADED_ENTRY_INVALID;
     }
 #undef READ
@@ -21718,6 +21747,27 @@ static bool loaded_startup_d2b7_product_frame(TheronV1SceneColdMappedBus *b,bool
         loaded_startup_d73b_frame(b,jp);
 }
 
+/* The bitmap builder's product keeps its own nested pose frame. */
+static bool loaded_pose_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,bool jp)
+{
+    uint16_t builder=jp?0x5142u:0x5147u, helper=jp?0x51c5u:0x51cau,
+        type=jp?0x52fcu:0x5301u, sub=jp?0x5c73u:0x5c75u,
+        draw=jp?0xdbfau:0xdc0du, target=jp?0xd8ecu:0xd8ffu;
+    uint8_t v,bank;
+    return b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+        b->mpr[2]==0x68u && b->mpr[6]==0x6au && b->mpr[7]==0 &&
+        theron_v1_scene_cold_bus_read(b,0x2000,&bank) &&
+        b->mpr[5]==(uint8_t)(bank+8u) && b->mpr[5]>=0x68u && b->mpr[5]<=0x87u &&
+        dir_frame(b,sp,0,builder+29u) && dir_frame(b,sp,3,helper+4u) &&
+        dir_frame(b,sp,7,type+4u) && dir_frame(b,sp,9,sub+12u) &&
+        dir_frame(b,sp,11,draw+48u) && dir_frame(b,sp,13,jp?0x4577u:0x457du) &&
+        dir_frame(b,sp,15,target+49u) && dir_frame(b,sp,17,jp?0x4621u:0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+20u)),&v) &&
+        v==0x6eu && dir_frame(b,sp,20,0xc2d9u) &&
+        loaded_cd_code_matches(b,builder+27u,
+            (const uint8_t[]){0x20,jp?0xb9:0xbb,0x59},3);
+}
+
 /* The source product routine uses four zero-page accumulator bytes.
  * Each instruction is a separate IRQ sampling point. */
 static TheronV1LoadedEntryResult loaded_startup_first_product(
@@ -21740,6 +21790,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     };
     uint16_t base=jp?0x59b9u:0x59bbu;
     unsigned off=(uint16_t)(cpu->pc-base);
+    bool pose=loaded_pose_product_frame(b,cpu->sp,jp);
     bool direction=cpu->sp==0xd1u && b->mpr[6]==0x6au &&
         loaded_startup_d2b7_product_frame(b,jp);
     bool first=cpu->sp==0xeau && b->mpr[6]==0x6du &&
@@ -21757,7 +21808,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
         dir_frame(b,cpu->sp,0,jp?0x515fu:0x5164u) &&
         theron_v1_startup_cf91_nested_frame(b,jp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -21822,6 +21873,14 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u) {
+        uint8_t region;
+        if (theron_v1_scene_cold_bus_read(b,0x4036,&region) &&
+            (region==0x4au || region==0x50u) &&
+            loaded_pose_product_frame(b,cpu->sp,region==0x4au))
+            return loaded_startup_first_product(b,cpu,cycles,region==0x4au);
+    }
+
     if (b && b->bound && cpu && b->mpr[6]==0x6du &&
         ((cpu->pc>=0xde21u && cpu->pc<=0xdf2au) ||
          (cpu->pc>=0xdc6fu && cpu->pc<=0xdd78u)) &&
@@ -24679,7 +24738,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         return loaded_record_jp_small(b,cpu,cycles);
     if (cpu && b && cpu->pc>=0xf12cu && cpu->pc<=0xf1e2u)
         return loaded_record_jp_font(b,cpu,cycles);
-    if (cpu && b && (b->mpr[3]==0x68 || (b->mpr[2]==0x68 && b->mpr[3]==0x6b)) &&
+    if (cpu && b && (b->mpr[3]==0x68 || (b->mpr[2]==0x68 && b->mpr[3]==0x6b) ||
+         loaded_jp_nested_bios_frame(b,cpu->sp,
+             (cpu->pc>=0xf1e3u && cpu->pc<=0xf27du)?2u:0u)) &&
         (cpu->pc==0xe060u || cpu->pc==0xf124u || cpu->pc==0xf127u ||
          cpu->pc==0xf129u || cpu->pc==0xf12bu ||
          (cpu->pc>=0xf1e3u && cpu->pc<=0xf27du)))

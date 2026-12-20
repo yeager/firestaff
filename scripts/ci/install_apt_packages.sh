@@ -12,6 +12,15 @@ apt_options=(
   -o Acquire::https::Timeout=90
 )
 
+# GitHub's Ubuntu runners include optional third-party apt sources. A failure
+# in one of them must not block packages that come from Ubuntu itself.
+if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+  apt_options+=(
+    -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+    -o Dir::Etc::sourceparts=-
+  )
+fi
+
 for attempt in 1 2 3; do
   echo "Installing apt packages (attempt ${attempt}/3): $*"
   if timeout --kill-after=10s 4m sudo apt-get "${apt_options[@]}" update &&

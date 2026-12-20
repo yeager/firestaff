@@ -3447,12 +3447,12 @@ static int csb_v1_runtime_move_group_thing_to_square(
 static int csb_v1_runtime_apply_group_consequences_at_square(
     CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
-    int *out_group_alive);
+    int *out_group_alive, int source_level, int source_x, int source_y);
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
     int *out_group_alive, int *out_move_deferred,
-    int synchronize_active_group);
+    int synchronize_active_group, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_delete_group_events_at_square(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
 static int csb_v1_runtime_c7_direction_is_possible(
@@ -3539,7 +3539,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
                     (void)csb_v1_runtime_apply_group_consequences_at_square_internal(
                         profile, &group_thing, &moved_map_index,
                         &moved_x, &moved_y, &group_alive,
-                        &move_deferred, 0);
+                        &move_deferred, 0, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive || move_deferred) {
                         /* F0209 returns when F0267 owns a deferred move or
                          * removes the group. Do not retain source C29-C41
@@ -4512,23 +4512,22 @@ static int csb_v1_runtime_party_destination_is_blocked(
     return csb_v1_runtime_square_has_group(dungeon, level, map_x, map_y);
 }
 
-static void csb_v1_runtime_schedule_party_bump_group_reaction(
+static int csb_v1_runtime_schedule_party_adjacent_group_reaction(
     CSB_V1_RuntimeProfile *profile,
     int level,
     int map_x,
-    int map_y,
-    CSB_V1_InputCommandRuntimeResult *result)
+    int map_y)
 {
     struct DM1_Event_V1 event;
     int thing, guard, movement_ticks;
     const struct CreatureBehaviorProfile_Compat *creature = NULL;
 
-    if (!profile || !result || !profile->dungeon_handle ||
+    if (!profile || !profile->dungeon_handle ||
         level != profile->current_level || level < 0 || level > 255 ||
-        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) return;
+        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) return 0;
 
-    /* CLIKMENU.C F0366 calls F0209 with the negative C31 creation
-     * request. GROUP.C resolves the group and rejects that request while
+    /* CLIKMENU.C F0366 and PROJEXPL.C F0231 call F0209 with the
+     * negative C31 request. GROUP.C rejects it while
      * Freeze Life is active, except for an archenemy. */
     thing = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
                                            level, map_x, map_y);
@@ -4538,7 +4537,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
         int type, size;
         data = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
             (uint16_t)thing, &type, NULL, &size);
-        if (!data || size < 2) return;
+        if (!data || size < 2) return 0;
         if (type == 4 && size >= 16) {
             creature = CREATURE_GetProfile_Compat((int)data[4]);
             movement_ticks = csb_v1_runtime_creature_movement_ticks(
@@ -4550,7 +4549,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
     }
     if (!creature || (profile->party_state_valid &&
         profile->party_state.FreezeLifeTicks &&
-        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return;
+        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return 0;
 
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(level, profile->game_time + 1u);
@@ -4558,9 +4557,7 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
     event.priority = (uint8_t)(255 - movement_ticks);
     event.b_mapX = (uint8_t)map_x;
     event.b_mapY = (uint8_t)map_y;
-    if (dm1v1_event_add(&profile->timeline_queue, &event) >= 0) {
-        result->movement_group_reaction_scheduled = 1;
-    }
+    return dm1v1_event_add(&profile->timeline_queue, &event) >= 0;
 }
 
 static int csb_v1_runtime_sample_destination_square(
@@ -8231,7 +8228,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y);
+    int map_y, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_sync_active_group_state_from_record(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -8354,7 +8351,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int *inout_map_y,
     int *out_group_alive,
     int *out_move_deferred,
-    int synchronize_active_group)
+    int synchronize_active_group, int source_level, int source_x, int source_y)
 {
     CSB_V1_DungeonData *dungeon;
     int moved_count = 0;
@@ -8461,7 +8458,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     group_thing,
                     target_map_index,
                     target_x,
-                    target_y) == 2) {
+                    target_y, source_level, source_x, source_y) == 2) {
                 if (out_group_alive) *out_group_alive = 0;
                 break;
             }
@@ -8699,11 +8696,11 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
     int *inout_map_index,
     int *inout_map_x,
     int *inout_map_y,
-    int *out_group_alive)
+    int *out_group_alive, int source_level, int source_x, int source_y)
 {
     return csb_v1_runtime_apply_group_consequences_at_square_internal(
         profile, inout_group_thing, inout_map_index, inout_map_x, inout_map_y,
-        out_group_alive, NULL, 1);
+        out_group_alive, NULL, 1, source_level, source_x, source_y);
 }
 
 /* ReDMCSB BASE.C F0027/F0028/F0029 owns one process-wide G0349 stream.
@@ -9625,7 +9622,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
                 profile, (int)thing_record[4], moved_map_x, moved_map_y);
             (void)csb_v1_runtime_apply_group_consequences_at_square(
                 profile, &group_thing, &moved_map_index,
-                &moved_map_x, &moved_map_y, &group_alive);
+                &moved_map_x, &moved_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
             if (!group_alive) return;
             thing_record = csb_v1_runtime_mutable_thing_record(
                 dungeon, group_thing, &thing_type, &thing_size);
@@ -9804,7 +9801,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], moved_x, moved_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing, &moved_map, &moved_x, &moved_y,
-                        &group_alive);
+                        &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10137,7 +10134,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], wander_x, wander_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing,
-                        &w_map, &wander_x, &wander_y, &group_alive);
+                        &w_map, &wander_x, &wander_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10202,7 +10199,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], flee_x, flee_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing,
-                        &flee_map_index, &flee_x, &flee_y, &group_alive);
+                        &flee_map_index, &flee_x, &flee_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10492,7 +10489,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             csb_v1_runtime_apply_group_consequences_at_square(
                                 profile, &group_thing,
                                 &target_map_index, &target_x, &target_y,
-                                &group_alive);
+                                &group_alive, record->mapIndex, record->mapX, record->mapY);
                         if (!group_alive) return;
                         thing_record = csb_v1_runtime_mutable_thing_record(
                             dungeon, group_thing, &thing_type, &thing_size);
@@ -10588,7 +10585,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             &target_map_index,
                             &target_x,
                             &target_y,
-                            &group_alive);
+                            &group_alive, record->mapIndex, record->mapX, record->mapY);
                         if (!group_alive) {
                             return;
                         }
@@ -10767,7 +10764,7 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         &target_level,
         &target_x,
         &target_y,
-        &group_alive);
+        &group_alive, source_level, source_x, source_y);
     /* MOVESENS.C F0267 requests movement audio on the final destination
      * map after traversing teleporters, pits and stairs. */
     if (group_alive && target_level == profile->current_level) {
@@ -14697,7 +14694,7 @@ static void csb_v1_runtime_end_f0190_death_transaction(
     memset(transaction, 0, sizeof(*transaction));
 }
 
-static int csb_v1_runtime_pack_dead_group_creature(
+static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint8_t *group_record,
@@ -14706,7 +14703,7 @@ static int csb_v1_runtime_pack_dead_group_creature(
     int map_x,
     int map_y,
     int creature_index,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng, int smoke_level, int smoke_x, int smoke_y)
 {
     uint16_t flags;
     int raw_count;
@@ -14750,9 +14747,9 @@ static int csb_v1_runtime_pack_dead_group_creature(
         profile,
         creature_type,
         killed_cell,
-        level,
-        map_x,
-        map_y);
+        smoke_level,
+        smoke_x,
+        smoke_y);
     if (!csb_v1_runtime_drop_creature_fixed_possessions(
         profile,
         dungeon,
@@ -14878,12 +14875,22 @@ rollback:
     return 0;
 }
 
+static int csb_v1_runtime_pack_dead_group_creature(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint8_t *group_record, uint16_t group_thing, int level, int map_x,
+    int map_y, int creature_index, struct RngState_Compat *rng)
+{
+    return csb_v1_runtime_pack_dead_group_creature_at_smoke(
+        profile, dungeon, group_record, group_thing, level, map_x, map_y,
+        creature_index, rng, level, map_x, map_y);
+}
+
 static int csb_v1_runtime_apply_group_fall_damage(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y)
+    int map_y, int source_level, int source_x, int source_y)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *group_record;
@@ -14962,7 +14969,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
             if (creature && creature->baseDefense == 255) continue;
         }
         if (damage >= (int)hp) {
-            if (!csb_v1_runtime_pack_dead_group_creature(
+            if (!csb_v1_runtime_pack_dead_group_creature_at_smoke(
                 profile,
                 dungeon,
                 group_record,
@@ -14971,7 +14978,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
                 map_x,
                 map_y,
                 i,
-                &rng)) {
+                &rng, source_level, source_x, source_y)) {
                 result = killed_some ? 1 : 0;
                 goto finish;
             }
@@ -26148,6 +26155,13 @@ int csb_v1_runtime_perform_melee_action(
             csb_v1_runtime_decrement_stamina_f0325(
                 profile, champion_index, stamina_cost);
         }
+        /* PROJEXPL.C F0231:1546-1549 requests C31 after a hit or
+         * miss unless the entire group died. F0209 schedules it one tick
+         * later and suppresses it during Freeze Life except for archenemies. */
+        if (combat.outcome != COMBAT_OUTCOME_NO_ACTION &&
+            !(combat.damageApplied >= (int)hp && creature_count == 1))
+            (void)csb_v1_runtime_schedule_party_adjacent_group_reaction(
+                profile, profile->current_level, target_x, target_y);
         if (out_result) {
             out_result->hit_group = 1;
             out_result->group_thing = (uint16_t)thing;
@@ -29918,7 +29932,7 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
 
                 (void)csb_v1_runtime_apply_group_consequences_at_square(
                     profile, &group_receipt.group_thing, &group_map_index,
-                    &group_map_x, &group_map_y, &group_alive);
+                    &group_map_x, &group_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
             }
             csb_v1_runtime_move_open_square_objects(
                 profile, record->mapIndex, record->mapX, record->mapY);
@@ -31875,8 +31889,8 @@ int csb_v1_runtime_trigger_front_door_button_click_pc34(
     return csb_v1_trigger_front_door_button_at_tick(profile, 1u);
 }
 
-/* CLIKVIEW.C F0377 queues C10 for G0313+1. The Atari host has
- * already advanced its clock after displaying F0128 (GAMELOOP.C F0002). */
+/* CLIKVIEW.C F0377 queues C10 for G0313+1. The Atari and Amiga
+ * hosts have already advanced the clock after displaying F0128. */
 int csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
     CSB_V1_RuntimeProfile *profile)
 {
@@ -44320,12 +44334,11 @@ int csb_v1_runtime_process_input_queue(
                                    local_result.movement_destination_x,
                                    local_result.movement_destination_y)) {
                         local_result.movement_blocked_by_group = 1;
-                        csb_v1_runtime_schedule_party_bump_group_reaction(
-                            profile,
-                            local_result.old_party_level,
-                            local_result.movement_destination_x,
-                            local_result.movement_destination_y,
-                            &local_result);
+                        local_result.movement_group_reaction_scheduled =
+                            csb_v1_runtime_schedule_party_adjacent_group_reaction(
+                                profile, local_result.old_party_level,
+                                local_result.movement_destination_x,
+                                local_result.movement_destination_y);
                     }
                     csb_v1_runtime_discard_input_pc34(profile, queue);
                 }

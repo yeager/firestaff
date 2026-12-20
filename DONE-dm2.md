@@ -1638,8 +1638,9 @@ SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
-body after eight runtime ticks and reduces eligible heroes' stamina. Five
-other arrow previews are blocked in this map pose without moving the party or
+body on exactly the eighth runtime tick, with no partial earlier move, and
+reduces eligible heroes' stamina. Five other arrow previews are blocked in
+this map pose without moving the party or
 body or changing stamina. A separate pending transaction is cancelled when
 the party pose changes before reentry; the DB4 body remains in place after 16
 ticks. Eleven authentic-media tests and the data-free pending-state test pass.
@@ -1648,7 +1649,7 @@ to onscreen y=160. A second in-memory party pose beside the same authentic
 DB4 body verifies pull arrows 3 and 4: each moves the body into the party's
 old tile, steps the party to the source direction, and lowers eligible hero
 stamina after eight ticks. The fixture does not establish a campaign route,
-command-4 pull success, exact source countdown, RNG parity or complete
+command-4 pull success, other countdown branches, RNG parity or complete
 record-chain integrity.
 An additional authentic-save test selects pull arrow 2 in that pose. After
 16 ticks, the blocked party step has left party position, facing and both
@@ -1660,6 +1661,30 @@ and DB4 cells unchanged and charging the source five-point stamina cost to
 each eligible living hero, clamped to zero. The unchanged-save baseline test
 still verifies the successful arrow-1 move. This fixture does not establish
 an unchanged-retail-seed failure rate or full RNG parity.
+
+## DM2 DOS push/pull two-cell chain ownership (2026-12-20)
+
+The authentic SKSAVE0 arrow-1 transaction checks the source and destination
+tile chains before and after the eight-tick move. Starting from each dungeon
+tile root, the live decoded-pool and raw-dungeon next links agree when their
+terminal NULL and END markers are interpreted as exhausted links. The fixture
+contains both terminal forms. The DB4 handle leaves the source and enters the
+destination, and the complete set of handles in those two cells is conserved.
+An in-memory nonterminal link mismatch is rejected, and the original bytes
+are restored before the click.
+All eleven push/pull original-media tests and three nearby DOS floor/chest
+checks pass. This does not prove other cells, save/reload persistence or a
+command-4 pull success.
+
+## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
+
+An isolated authentic SKSAVE0 fixture raises one hero's spell skill and mana
+only in memory, then casts Aura of Speed through the committed runtime spell
+path. Arrow 1 moves the party and DB4 body on the click with zero runtime
+ticks, while the two affected tile chains conserve their record handles.
+The unchanged-save baseline still completes after exactly eight ticks. This
+checks the source Aura of Speed walk-delay branch in this pose; it does not
+establish natural spell availability or other immediate movement branches.
 
 ## DM2 DOS WIELD positive-hit fixture (2026-12-19)
 
@@ -1673,6 +1698,18 @@ combat-window and map-scale rules. This verifies the bound positive-hit,
 pending-damage, HP and XP paths for the fixture. It does not verify natural
 CAII activation, unchanged retail RNG,
 level-up behavior, or the combat UI.
+
+## DM2 DOS WIELD retail-stat positive hit (2026-12-20)
+
+The SKSAVE1 WIELD fixture also runs with hero 3's saved abilities, skills,
+stamina and the saved RNG seed unchanged. The source moverec candidate owner
+still activates the authentic map-25 DB4, and the fixture selects hero 3,
+swaps its hand item and sets the adjacent party pose in memory. The WIELD
+calculation hits for two damage, which becomes DB4 HP 1000 to 998 on the
+scheduled think tick. Aggregate skill 0 and learned skill 5 each gain 18 XP.
+The baseline miss and strengthened hit tests also pass. This proves one
+retail-stat hit under the stated fixture conditions, not natural CAII
+activation, continuous campaign input or complete combat parity.
 
 ## DM2 DOS wall creature generator (2026-12-19)
 
@@ -2252,6 +2289,17 @@ receipt. The ordinary SKSAVE1 spell test remains unchanged. This establishes
 the bounded failure transaction; M11 pixel presentation and source panel
 lifetime remain open.
 
+## DM2 DOS no-flask spell image in M11 (2026-12-20)
+
+The M11 caster now consumes the runtime's class-0x30 failure image and
+source-computed panel window. Its accepted DM2 frame draws the original
+INTERFACE_GENERAL/5 field `0x0b` with the GDAT palette at RAW4 rect `0x5c`,
+without a synthetic failure status string. A new authentic SKSAVE1 fixture
+casts YA–YA–BRO through M11, matches every visible image pixel to the local
+original media, and confirms the image disappears at window expiry. The
+existing runtime no-flask test and DOS M11 spell/new-game tests pass. Exact
+source right-panel refresh cadence and other platforms remain unverified.
+
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
 Viewport floor pickup now places the detached object in the cursor for all
@@ -2494,6 +2542,12 @@ the test checks the wound receipt. The original save and retail
 spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
 path for this strengthened fixture, not a successful unmodified retail cast.
 
+The viewport-plan extension of this fixture now confirms that its live DB14
+also reaches the center-tile source current-slot draw call at pass 20. Two
+other visible DB4 roots in the loaded save have `0xffff` next links, so the
+viewport marks their source-chain scans partial while retaining the valid
+Fireball event. This does not yet prove any projectile pixels were drawn.
+
 ## Amiga original potion healing and clamp fixture, 2026-12-20
 
 A separate New Game original-media fixture uses the authentic map-24 kind-8
@@ -2511,3 +2565,78 @@ injury after one draw; seed 227 retains it after nine draws and ends at
 limit: an extra first draw would clear that injury. The existing M11
 original-media test separately proves the full-HP mouth click. A naturally
 injured M11 route and other Amiga potion powers remain open.
+
+## DOS intro held-frame palette, 2026-12-20
+
+The local `--game dm2` ten-second capture reproduced a bright yellow/blue
+palette on the moving INTRO film. A direct decoder capture of the same original
+MVE stream retained its dark source colors. M11 reset the indexed palette to
+SKULL's interface table at the start of every draw, then skipped the movie
+palette setter when the MVE presentation index had not advanced. The held-page
+path now restores the MVE DAC palette without recopying its pixels. The
+authentic DOS M12-to-M11 regression verifies that a second draw at the same
+source presentation index preserves both the indexed page and all 256 RGB6
+palette entries. A local ten-second `--game dm2` capture after the fix shows
+the expected dark film colors. This verifies the held-frame palette bug, not
+pixel parity for every film frame or the separate dungeon artwork report.
+
+## DOS start-corridor wall/object occlusion, 2026-12-20
+
+At authentic map 0 `(1,7,north)`, a temporary read-only diagnostic of the
+renderer plans found 13 source-keyed object events at tile passes 11–13 and
+nearer wall panels at passes 15, 18 and 19. Firestaff had drawn every wall
+before every object, letting the distant blue artwork cover the cave wall in
+the user's screenshot. SKProject `skguivwp.cpp::DM2_DRAW_DUNGEON_TILES` walks
+the tile passes in source order. The indoor renderer now retains each admitted
+wall panel's material for the current frame. After each source-keyed object
+group, opaque pixels of panels at or after that pass restore the composited
+pre-object frame. This retains existing door and ornament art under those
+panels without counting an additional wall material or light receipt. The
+original-media M11 capture at `(1,7,north)` removed the large blue overdraw,
+retained the smaller visible floor objects, and still
+reported an accepted frame with zero fallback draws. A focused presented-RGB
+crop regression protects that exact pose; the existing wall, item, creature
+and M11 real-media tests pass. The result establishes the wall/object order
+for this pose, not complete per-tile ordering of doors, ornaments, missiles
+or pixel parity with an original DOS executable capture.
+
+## DOS start-corridor wall ornament occlusion, 2026-12-20
+
+The accepted authentic DOS start frame at map 0 `(1,8,north)` still showed a
+large blue distant wall ornament over the nearer cave wall. A temporary
+diagnostic without wall ornaments isolated that pass; it was removed. Source
+wall ornaments now follow their SKProject tile pass order, and nearer opaque
+wall pixels are restored after each ornament using the pre-ornament frame.
+The legacy path without a source wall replay retains its previous square
+order. Presented RGB crops at `(1,8,north)` and `(1,7,north)` pass with zero
+fallback draws, as do the DOS M11 and source wall/scene-plan tests. A local
+original DOSBox-X entry capture corroborates the cave layout, but the original
+coordinate was not instrumented, so exact pixel parity remains unproven.
+
+The authentic DOS presented-screen regression now also hashes the complete
+224×136 dungeon viewport at both `(1,8,north)` and `(1,7,north)`, beyond its
+original left-wall crops. Fresh local full-screen captures show the large
+blue overdraw absent at both poses, and the expanded regression passes. These
+are Firestaff stability baselines; an aligned original-executable frame is
+still needed to establish pixel parity.
+
+## DOS live Fireball source pixels, 2026-12-20
+
+SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the
+timer direction, 5x5 position and available animation fields, masks its
+flip with GDAT word field 1, scales by missile energy, and applies the
+`QUERY_TEMP_PICST` placement adjustment before drawing. The renderer now
+uses those source inputs for the bounded center-cell current-slot case.
+It loads and verifies the selected GDAT image and palette, scales and flips
+the indexed pixels, and records the source material separately from legacy
+map-chip projectiles. Frame class 3 and 1 core receipts are now valid.
+
+The original DOS SKSAVE1 in-memory Fireball fixture verifies field 10,
+flip 1, scale 8/64 and destination (65,34,4,3) for its source DB14. Its
+rendered 320x200 frame reports one source-material blit and changed pixels
+inside that rectangle after RAW4 rect 7 presentation. Every opaque output
+pixel in the 4x3 rectangle matches the selected GDAT image after sampled
+scale, flip and local-palette mapping. The source core, Fireball fixture and
+DOS M11 new-game test pass locally. This establishes that this missile's selected
+pixels reach the screen; it does not establish exact pixel parity with an
+original executable capture or coverage for other source cells.

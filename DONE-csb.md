@@ -1,3 +1,19 @@
+## CSB Atari freeze and chest ownership (2026-12-20)
+
+STARTUP2.C F0456/F0457 and PANEL.C F0347 distinguish the normal action-hand chest from the eye overlay. S20 and S21 retain their different close conditions. A synthetic DB9/DB8 test exercises close and reopen across both editions, including the eye overlay. The isolated A/B test on trv2 found four failures before the change and none after it. Original interactive captures and held-eye modal ownership remain unverified.
+
+## CSB F31J GAME save source (2026-12-20)
+
+CEDTINCE F7001 invokes F7052 for GAME in both F31 editions. The shared transaction now opens the matching language handoff and returns the source RNG state after a successful save. The original-media test uses a private save directory and checks the Japanese platform and edited name. Full original-media execution remains pending.
+
+## CSB Amiga rest keys and F31J utility transitions (2026-12-20)
+
+COMMAND.C G0460 limits resting input to wake and freeze. CEDT001 F7001/F7004 and CEDTINCD F7051 govern the F31J portrait write and return to the editor after source cancellation. The portrait write uses the existing language-bound writable medium. The Amiga input regression runs without media. The F31J integrated test requires the original CD and font ROM and remains unverified on the build host.
+
+## CSB native inventory and F31J load transitions (2026-12-20)
+
+COMMAND.C F0380 rejects C007..C011 while G0299 owns a candidate. The CSB inventory-key route now preserves the candidate across Amiga, Atari and FM Towns. C145 closes G0423 before rest on Atari as on the other editions. CEDT001 F7004 choice GAME enters F7051 on F31J as on F31E. Focused source tests cover the inventory transitions. The F31J integrated media test requires the original CD and font ROM, and remains unverified on the build host.
+
 ## CSB Amiga movement right-click (2026-12-20)
 
 COMMAND.C G0447/G0448/G0449 separates status boxes from movement and inventory secondary input. Movement-mode right-clicks outside the status boxes no longer reach the PC34 shortcut. The focused Amiga inventory test passes for A31/A35 English and multilingual variants on trv2. Original interactive input remains unverified.
@@ -5904,3 +5920,131 @@ Atari Ctrl+S now reaches the existing disk menu only when COMMAND.C C140 admits 
 Atari COMMAND.C G0447/G0448/G0449 route right-clicks to the status inventory or leader inventory according to the active panel. Public pointer tests cover opening, switching and closing on ST20/ST21.
 
 F31 CEDT006.C G2305 binds F10 to Quit and Ctrl+F4 to Undo. The SDL route now preserves modifiers and keeps host quicksave, speed and quickload shortcuts from firing while the utility owns input. Focused mapping tests cover modified and unmodified keys. Interactive keyboard timing remains unverified.
+
+## CSB F31J empty champion name (2026-12-20)
+
+CEDTDATA.C G2263 and F7001 require a selected champion name before saving.
+The Japanese editor now presents the bound G7081/G7060 error and returns to
+its editor through OK or Return. Pointer and keyboard share the same route.
+The original-media integration test covers the empty-name guard, but still
+requires the private Japanese utility media to run.
+
+## CSB Atari message expiry during scrolling (2026-12-20)
+
+TEXT.C F0044 waits for scrolling only in A20ED. The S20/S21 message
+area now clears expired rows immediately while VBlank continues the scroll.
+The focused regression exercises expiry during an active scroll.
+
+## CSB Amiga eye and mouth holds (2026-12-20)
+
+PANEL.C F0352/F0353 displays C203 after eight VBlanks and C202 on
+release. The Amiga inventory now preserves those states. F0349/F0350
+also owns the empty-hand mouth hold and restores the normal panel on
+release. Public input tests cover four Amiga variants. Original-frame
+comparison remains open.
+
+## CSB F31J name validation and acknowledgement (2026-12-20)
+
+CEDTINC7.C F7076 checks every loaded first name for emptiness and exact
+byte duplicates before F7052 opens M746. The Japanese editor now presents
+G7081 on failure. F7074 keeps the inverted OK button for five VBlanks
+before restoring the editor. The F7001 selected-name check also calls
+F7074 on F31J. Source-independent name checks pass, while the
+original-media editor integration still needs a matching Japanese ROM.
+
+## CSB F31E name validation and acknowledgement (2026-12-20)
+
+The English editor now uses the same F7001/F7076 validation and F7074
+five-VBlank acknowledgement as F31J, with G7081/G7060 read from UTILE.EXP.
+The original-media integration test covers the English error path. A short
+local production-function check verified G7081/G7060 against both original
+UTILE.EXP and UTILJ.EXP. Full editor interaction remains unverified.
+
+## CSB F31 utility choice acknowledgement (2026-12-20)
+
+CEDT001.C F7001 keeps the selected GAME, PORTRAIT or CANCEL button
+inverted for five VBlanks, then restores the editor before continuing.
+The English and Japanese routes now defer file operations until that
+acknowledgement completes. Original-media interaction remains unverified.
+
+## CSB Amiga front-door clock boundary (2026-12-20)
+
+CLIKVIEW.C F0377 queues C10 for the next source pass after the input
+wait. The Amiga bridge now accounts for the clock already advanced by
+F0002 and resumes the source pass immediately. A synthetic boot-bridge
+regression covers Atari, Amiga and FM Towns clock boundaries.
+
+## CSB F31 load choice acknowledgement (2026-12-20)
+
+CEDT001.C F7004 inverts the selected GAME, PORTRAIT or CANCEL box,
+waits five VBlanks and restores the editor before continuing. Both F31
+languages now share the choice clock and defer the next dialog. Full
+original-media interaction remains unverified.
+
+## CSB F31 portrait name normalization (2026-12-20)
+
+CEDT001.C F7002 clears a name or title whose first byte is not an ASCII
+letter and terminates the fixed-width fields at seven and nineteen bytes.
+The F31 import now preserves the raw portrait separately from these fields.
+The media-backed regression covers invalid initials and full-width names.
+A short local production-loader check also passed with an in-memory copy
+of an original CMP record. Full UI interaction remains unverified.
+
+## CSB falling-group death smoke position (2026-12-20)
+
+F0267 invokes F0191 on the original source map before dropping the
+fallen group's possessions at the destination. The runtime now carries
+that source position to the smoke effect separately from the drop and
+unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
+
+## CSB Atari D0C ceiling pit (2026-12-20)
+
+DUNVIEW.C F0127 calls F0112 after the floor/stairs pass and before F0115.
+The Atari live viewport now draws the nearest ceiling pit at that boundary.
+The application build and focused host test pass on trv2. Original-frame
+comparison remains open.
+
+## CSB simultaneous held movement keys (2026-12-20)
+
+The CSB host sampler rotates among held movement keys once per source wait.
+Holding forward no longer indefinitely suppresses a held turn or strafe.
+A data-free test checks rotation and wraparound. Interactive feel remains
+unverified.
+
+## CSB native held turn keys (2026-12-20)
+
+Held Home, Insert and Amiga Delete/Help now use the same native mapping as
+keydown. This preserves CSB's Home-to-turn-right behavior across repeats.
+The native keyboard mapping test and application build pass on trv2.
+
+## CSB held keyboard movement (2026-12-20)
+
+ReDMCSB GAMELOOP.C:150-219 owns CSB's input wait. Held movement now
+samples on the CSB idle tick, and SDL autorepeat no longer independently
+dispatches movement or turns. The focused cadence and default WASD/QE
+mapping test passes on trv2. Interactive keyboard timing remains unverified.
+
+## CSB Atari foreground door frame and pit (2026-12-20)
+
+DUNVIEW.C F0127 now draws the side-facing door frame and open floor pit
+before the ceiling pit and object pass. The frame uses the native wall-set
+graphic and composites the Thieves Eye hole before the transparent blit.
+The original-media test covers the normal frame and pit; interactive and
+Thieves Eye comparisons remain unverified.
+
+## CSB Atari foreground stairs (2026-12-20)
+
+DUNVIEW.C F0127 C19 now draws the two native stair halves at D0C
+before the ceiling and object layers. The original-media fixture checks
+up and down projections. Interactive comparison remains open.
+
+## CSB melee group reaction (2026-12-20)
+
+PROJEXPL.C F0231 now requests the GROUP.C F0209 C31 reaction after
+physical hits and misses when the group survives. The shared adjacent
+reaction scheduler preserves the one-tick delay, source priority and
+Freeze Life exception for archenemies. Focused tests cover hits, misses,
+frozen groups, archenemies and the last creature's death. Interactive
+combat timing remains unverified. A follow-up fixture also exercises the
+real melee action through C31 dispatch, C6 attack entry and the first C38
+event, including the intervening tick and party target.

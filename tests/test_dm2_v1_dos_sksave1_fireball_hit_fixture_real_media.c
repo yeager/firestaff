@@ -2,11 +2,13 @@
  * The retail Fireball rejection baseline remains a separate test. The
  * original DB4 0x1091 absorbs missiles, so use woundable DB4 0x1106. */
 #include "dm2_v1_boot.h"
+#include "dm2_v1_asset_loader.h"
 #include "dm2_v1_caii_alloc_pc34_compat.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_spell.h"
+#include "dm2_v1_viewport_renderer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +37,17 @@ int main(void)
     DM2_V1_G1DirectMissileReceipt missile = {0};
     DM2_V1_G1FlyingItemSelectorReceipt selector = {0};
     DM2_V1_G1MissileTimerReceipt timer = {0};
+    DM2_V1_ViewportState viewport = {0};
+    DM2_V1_IndoorLiveMissilePlan live_plan = {0};
+    DM2_V1_IndoorLiveMissileDrawPlan live_draw_plan = {0};
+    DM2_V1_IndoorLiveMissilePicstPlan picst = {0};
+    DM2_V1_BootRuntimeRenderReceipt render = {0};
+    DM2_V1_BootExpandedRectReceipt rect7 = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    uint8_t frame_before[320u * 200u];
+    uint8_t frame_after[320u * 200u];
+    uint8_t creature_draw_success[DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
+                                 [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT] = {{0}};
     uint8_t runes[4] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
     int stage = 0, ok = 0;
     uint16_t ai_flags = 0;
@@ -76,6 +89,9 @@ int main(void)
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 3;
     dm2_v1_runtime_set_position(2, 15, 8, 0);
+    REQUIRE(dm2_v1_boot_runtime_render_frame(launch.profile,
+        frame_before, 320, 320, 200, NULL, NULL, &render) &&
+        render.v1_succeeded);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
         dm2_v1_runtime_set_spell_runes(3, runes, 3) &&
         dm2_v1_runtime_cast_spell_player(3, 0, &cast) &&
@@ -86,6 +102,101 @@ int main(void)
         dm2_v1_runtime_live_missile_timer_receipt(
             cast.missile_record, &timer));
     stage = 4;
+    viewport.party_x = 15;
+    viewport.party_y = 8;
+    viewport.party_dir = 0;
+    viewport.dungeon_level = 2;
+    viewport.asset_loader = dm2_v1_boot_asset_loader(launch.profile);
+    viewport.asset_profile = launch.profile;
+    REQUIRE(dm2_v1_viewport_build_indoor_live_missile_plan(
+        &viewport, &live_plan) && live_plan.valid && live_plan.partial &&
+        dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+            &live_plan, creature_draw_success, &live_draw_plan) &&
+        live_draw_plan.valid && live_draw_plan.partial);
+    {
+        int found = 0;
+        for (int i = 0; i < live_draw_plan.event_count; ++i) {
+            const DM2_V1_IndoorLiveMissileDrawEvent *draw =
+                &live_draw_plan.events[i];
+            const DM2_V1_IndoorLiveMissileEvent *event =
+                &live_plan.events[draw->missile_event_index];
+            if (event->live.source.object_id == (uint16_t)cast.missile_record &&
+                draw->draw_kind == DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT &&
+                event->source_cell == 0 && event->source_pass == 20 &&
+                event->selector.identity_hash == selector.identity_hash) {
+                REQUIRE(dm2_v1_viewport_plan_indoor_live_missile_picst(
+                    &viewport, event, &picst) && picst.valid &&
+                    picst.missile_object_id == (uint16_t)cast.missile_record &&
+                    picst.category == 0x0du && picst.index == 0u &&
+                    picst.field == 10u && picst.frame_class == 1u &&
+                    picst.flip_flags == 1u && picst.color_key == 10u &&
+                    picst.base_scale64 == 64u && picst.scale64 == 8u &&
+                    picst.rect_id == 5006u &&
+                    picst.source_width == 39u &&
+                    picst.source_height == 28u &&
+                    picst.destination.x == 65 &&
+                    picst.destination.y == 34 &&
+                    picst.destination.w == 4 &&
+                    picst.destination.h == 3 &&
+                    picst.source_offset_x == 0 &&
+                    picst.source_offset_y == 0 &&
+                    picst.raw_material_hash != 0u &&
+                    picst.decoded_pixel_hash != 0u &&
+                    picst.palette_hash != 0u);
+                found = 1;
+                break;
+            }
+        }
+        REQUIRE(found);
+    }
+    REQUIRE(dm2_v1_boot_runtime_render_frame(launch.profile,
+        frame_after, 320, 320, 200, NULL, NULL, &render) &&
+        render.v1_succeeded &&
+        dm2_v1_runtime_last_frame_ownership(&ownership));
+    REQUIRE(ownership.live_missile_picst_gdat_blits > 0 &&
+        ownership.live_missile_picst_material_hash == picst.raw_material_hash &&
+        dm2_v1_boot_query_expanded_rect_receipt(launch.profile, 7u, &rect7) &&
+        rect7.valid);
+    {
+        int changed = 0;
+        int source_pixels = 0, source_width = 0, source_height = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *source = dm2_v1_asset_load_image_field(
+            viewport.asset_loader, picst.category, picst.index, picst.field,
+            &source_width, &source_height, &format);
+        REQUIRE(source && source_width == picst.source_width &&
+            source_height == picst.source_height &&
+            dm2_v1_asset_load_image_local_palette(viewport.asset_loader,
+                picst.category, picst.index, picst.field, palette,
+                &palette_hash) && palette_hash == picst.palette_hash);
+        for (int y = picst.destination.y + rect7.rect.y;
+             y < picst.destination.y + rect7.rect.y +
+                     picst.destination.h; ++y)
+            for (int x = picst.destination.x + rect7.rect.x;
+                 x < picst.destination.x + rect7.rect.x +
+                     picst.destination.w; ++x) {
+                int dx = x - picst.destination.x - rect7.rect.x;
+                int dy = y - picst.destination.y - rect7.rect.y;
+                int sx = (dx * source_width) / picst.destination.w;
+                int sy = (dy * source_height) / picst.destination.h;
+                uint8_t pixel;
+                if (picst.flip_flags & 1u) sx = source_width - 1 - sx;
+                if (picst.flip_flags & 2u) sy = source_height - 1 - sy;
+                pixel = source[sy * source_width + sx];
+                if (pixel != picst.color_key) {
+                    ++source_pixels;
+                    REQUIRE(frame_after[y * 320 + x] ==
+                        (pixel >= 16u ? pixel : palette[pixel]));
+                }
+                changed += frame_before[y * 320 + x] !=
+                           frame_after[y * 320 + x];
+            }
+        dm2_v1_asset_free_pixels(source);
+        REQUIRE(source_pixels > 0 && changed > 0);
+    }
+    stage = 5;
     REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1106, &before) &&
         before.valid && before.caii_slot != 255 && before.hp == 30);
     REQUIRE(dm2_v1_runtime_schedule_creature_at(2, 15, 7, &schedule) &&

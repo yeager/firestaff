@@ -6739,17 +6739,20 @@ static void test_skwin_core_symbol_batch_cycle13(void)
         CHECK(dm2_v1_skproject_query_48ae_011a(
                   0x0c00u, &pools, cycle13_loadable_fn,
                   (void *)loadable_8_only, &frame_class, &q48ae011a) == 1 &&
-                  frame_class == 3,
+                  frame_class == 3 && q48ae011a.valid &&
+                  q48ae011a.frame_class == 3,
               "DM2_query_48ae_011a returns 3 when only entry 8 is loadable");
         CHECK(dm2_v1_skproject_query_48ae_011a(
                   0x0c00u, &pools, cycle13_loadable_fn,
                   (void *)loadable_8_9_c, &frame_class, &q48ae011a) == 1 &&
-                  frame_class == 0,
+                  frame_class == 0 && q48ae011a.valid &&
+                  q48ae011a.frame_class == 0,
               "DM2_query_48ae_011a returns 0 when entries 8/9/c loadable");
         CHECK(dm2_v1_skproject_query_48ae_011a(
                   0x0c00u, &pools, cycle13_loadable_fn, (void *)loadable_all,
                   &frame_class, &q48ae011a) == 1 &&
-                  frame_class == 1,
+                  frame_class == 1 && q48ae011a.valid &&
+                  q48ae011a.frame_class == 1,
               "DM2_query_48ae_011a returns 1 when entry 0xa is also loadable");
     }
 

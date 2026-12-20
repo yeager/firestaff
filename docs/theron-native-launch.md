@@ -2,41 +2,29 @@
 
 ## Current verification status
 
-Private Mednafen JP and US gameplay snapshots and physical BRAM can be checked
-with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The
-[JP motion receipt](THERON_JP_MOTION_TRACE.md) checks an observed position
-change against the original transfer source. The original
-[manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
+Strict native replay reaches JP $59A3 at frame 3378 and US $DA9E at
+frame 3141. Both remain partial with zero native position changes.
+Complete native movement and game-driven stage save and reload remain
+unverified.
 
-Strict replay reaches JP $59A0 at frame 3377 and US $59A5 at frame 3140.
-Both remain partial with zero native position changes. The JP low-bank bitmap
-returns through its source-qualified far frame. Address ownership checks
-reject unrelated executions of the same CPU address. Original-media tests
-cover the regional paths, composed BRAM roundtrips and SDL inventory pointer
-mapping.
+The regional bitmap and inline paths execute their qualified nested
+returns and clocked horizontal and vertical video transfers in original-media
+tests. The selected pose draw, lookup, projection and regional tile caller paths
+have separate timed native tests, including the JP second-tile branch and
+clocked transfer. The JP caller reaches the third tile and the US caller reaches the next
+tile boundary in the composed tests. Strict cold replay has yet to reach the pose paths.
 
-An isolated Mednafen 1.32.1 capture reached a visible dungeon in both regions.
-Keyboard input changed the JP dungeon position. Complete native movement and
-game-driven stage save and reload remain unverified.
+Private Mednafen JP and US gameplay snapshots and physical BRAM can be
+checked with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md).
+The [JP motion receipt](THERON_JP_MOTION_TRACE.md) checks an observed
+position change against the original transfer source. The original
+[manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes
+stage-completion saves.
 
-The selected pose draw path executes the source-qualified classifier and
-its register restore through the timed native adapter. The JP low-bank
-bitmap continuation and US inline prefix have bounded source owners.
-The strict cold replay still stops at JP $59A0 and US $59A5. These
-additional paths have original-media tests and have yet to be reached
-by the strict cold replay.
-
-The pose draw adapter also executes the short copy tail and dispatches
-the selected lookup call. The JP bitmap continuation covers the $DA7B
-gateway and its alternate branches. The US inline prefix and rectangle
-return have original-media tests. Strict cold replay has not yet reached
-these later owners.
-
-The selected pose lookup wrapper reaches its first nested child. The JP
-$DA7B gateway returns through its qualified far frame, and the US $BAF7
-comparison has bounded source ownership. These paths are verified with
-original media in controlled tests. Strict cold replay still stops before
-these paths.
+An isolated Mednafen 1.32.1 capture reached a visible dungeon in both
+regions. Keyboard input changed the JP dungeon position. Debug replay
+receipts retain the bridge mapping, registers, zero-page pointer and
+active startup owners.
 
 ## Stage dispatch and current play status
 
@@ -2336,7 +2324,7 @@ remains unverified.
 ## Disassembling an original stage-two bank
 
 The optional cc65 `da65` tool can disassemble a bounded HuC6280 window
-from either authenticated raw Track 02. Supply an existing private
+from an authenticated raw or 2048-byte ISO Track 02. Supply an existing private
 scratch directory for the temporary window.
 
 ```sh

@@ -146,7 +146,8 @@ static inline bool theron_v1_startup_selected_caller_step(
   case 16: c.p=(uint8_t)((c.p&~1u)|(c.a==0xff)); dc_nz(&c,(uint8_t)(c.a-0xff));
    c.pc+=2; n=2; break;
   case 20: if(!dc_r(b,0x208d,&v)) return false; --v;
-   if(!dc_w(b,0x208d,v)) return false; dc_nz(&c,v); c.pc+=2; n=6; break;
+   if(!dc_w(b,0x208d,v)) return false;
+   dc_nz(&c,v); c.pc+=2; n=6; break;
   case 22: { bool take=!(c.p&0x80u); c.pc=take?(uint16_t)(body+32u):(uint16_t)(c.pc+2u);
    n=take?4:2; break; }
   case 26: c.a&=0x7f; dc_nz(&c,c.a); c.pc+=2; n=2; break;

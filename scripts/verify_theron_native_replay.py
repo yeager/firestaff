@@ -58,6 +58,20 @@ def replay_receipt(log):
     stopped_mapping = re.compile(
         r"WORLD code pc=([0-9a-fA-F]{4}) a=[0-9a-fA-F]{2} x=[0-9a-fA-F]{2} "
         r"y=[0-9a-fA-F]{2} mpr=([0-9a-fA-F]{2}(?:,[0-9a-fA-F]{2}){7})")
+    bridge_boundary = re.compile(
+        r"WORLD bridge boundary phase=(\d+) startup=(\d+) pc=([0-9a-fA-F]{4}) "
+        r"sp=([0-9a-fA-F]{2}) p=([0-9a-fA-F]{2}) mpr3=([0-9a-fA-F]{2}) "
+        r"mpr6=([0-9a-fA-F]{2}) irq=(\d+) ram-graphics=(\d+) vector=([0-9a-fA-F]{4})")
+    bridge_registers = re.compile(
+        r"WORLD bridge registers a=([0-9a-fA-F]{2}) x=([0-9a-fA-F]{2}) "
+        r"y=([0-9a-fA-F]{2}) mpr=((?:[0-9a-fA-F]{2} ){7}[0-9a-fA-F]{2})")
+    bridge_zero_page = re.compile(
+        r"WORLD bridge zero-page 01\.\.04=((?:[0-9a-fA-F]{2} ){3}[0-9a-fA-F]{2}) "
+        r"sprite-far=([01]) c7-sprite=([01]) scene=([01]) low-jp=([01])")
+    bridge_continuation = re.compile(
+        r"WORLD bridge continuation ba-dispatch=([01]) target=([0-9a-fA-F]{4}) "
+        r"transfer=([01]) src=([0-9a-fA-F]{4}) dst=([0-9a-fA-F]{4}) "
+        r"index=(\d+) len=(\d+)")
     trace = re.compile(r"WORLD loaded trace \d+ pc=([0-9a-fA-F]+)")
     cd_irq = re.compile(r"WORLD cd-irq mask=([0-9a-fA-F]+) status=([0-9a-fA-F]+) "
                         r"latch=([0-9a-fA-F]+) service=([0-9a-fA-F]+),"
@@ -109,6 +123,33 @@ def replay_receipt(log):
             match = stopped_mapping.search(line)
             if match and "stop" in receipt and match[1].upper() == receipt["stop"]["pc"]:
                 receipt["stop"]["mpr"] = match[2].upper().split(",")
+            match = bridge_boundary.search(line)
+            if match:
+                receipt["bridge"] = {
+                    "phase": int(match[1]), "startup": int(match[2]),
+                    "pc": match[3].upper(), "sp": match[4].upper(),
+                    "p": match[5].upper(), "mpr3": match[6].upper(),
+                    "mpr6": match[7].upper(), "irq": int(match[8]),
+                    "ram_graphics": int(match[9]), "vector": match[10].upper(),
+                }
+            match = bridge_registers.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["registers"] = dict(zip(("a", "x", "y"),
+                                                          (v.upper() for v in match.groups()[:3])))
+                receipt["bridge"]["mpr"] = match[4].upper().split()
+            match = bridge_zero_page.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["zero_page_01_04"] = match[1].upper().split()
+                receipt["bridge"]["owners"] = dict(zip(
+                    ("sprite_far", "c7_sprite", "scene", "low_jp"),
+                    (bool(int(v)) for v in match.groups()[1:])))
+            match = bridge_continuation.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["continuation"] = {
+                    "ba_dispatch": bool(int(match[1])), "target": match[2].upper(),
+                    "transfer": bool(int(match[3])), "src": match[4].upper(),
+                    "dst": match[5].upper(), "index": int(match[6]), "len": int(match[7]),
+                }
             match = cd_irq.search(line)
             if match:
                 receipt["cd_irq"] = {"mask": match[1].upper(), "status": match[2].upper(),

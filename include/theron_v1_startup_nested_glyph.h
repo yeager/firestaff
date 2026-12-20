@@ -2,19 +2,23 @@
 #define THERON_V1_STARTUP_NESTED_GLYPH_H
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_ground_second_renderer.h"
+#include "theron_v1_startup_low_jp_tile.h"
+#include "theron_v1_startup_low_us_glyph_copy.h"
 
 /* The second selected wrapper shares the first wrapper's entry SP, but
  * has a different inline descriptor and enclosing stack. */
 static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
                                           uint8_t sp)
 {
- return sp==0xdfu ? (gr_outer(b,jp) || gr_second_renderer_outer(b,jp)) :
+ return sp==0xe6u ? (jp ? gr_low_jp_frame(b,false) : lus_copy_outer(b)) :
+        sp==0xdfu ? (gr_outer(b,jp) || gr_second_renderer_outer(b,jp)) :
         sp==0xddu && gr_cont_outer(b,jp);
 }
 static inline uint16_t gr_nested_glyph_raw(TheronV1SceneColdMappedBus *b,bool jp,
                                             uint8_t sp)
 {
- return sp==0xddu ? (jp?0xc847u:0xc855u) :
+ return sp==0xe6u ? (jp?0xdaa2u:0xdab5u) :
+        sp==0xddu ? (jp?0xc847u:0xc855u) :
         gr_second_renderer_outer(b,jp) ? (jp?0xc893u:0xc8a1u) :
                                          (jp?0xc76du:0xc77bu);
 }
@@ -24,7 +28,7 @@ static inline uint16_t gr_nested_glyph_raw(TheronV1SceneColdMappedBus *b,bool jp
 static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
                                          uint8_t entry_sp)
 {
- if(entry_sp!=0xdfu && entry_sp!=0xddu) return false;
+ if(entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u) return false;
  uint16_t raw=jp?0xa4aau:0xa331u;
  uint16_t w=jp?0x5e3au:0x5e60u;
  return gr_nested_glyph_outer(b,jp,entry_sp) &&

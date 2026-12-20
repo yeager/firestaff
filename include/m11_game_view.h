@@ -2253,6 +2253,8 @@ typedef struct M11_GameViewState {
         uint32_t leader_hand_object;
         uint32_t champion_inventory_objects[4][30];
     } dm2State;
+    int dm2SpellFailureImageActive;
+    int dm2SpellFailureImageExpiresTick;
     int dm2ShopSelectedStockIndex;
     int dm2ShopSelectedInventoryIndex;
 

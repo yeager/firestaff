@@ -52,7 +52,8 @@ SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
 An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
 failed lift: the party and body stay put and each eligible hero pays the
 source five-point cost, clamped to zero. Command 4 pull success, unmodified
-retail RNG outcomes, and complete record-chain integrity remain open.
+retail RNG outcomes, and record-chain integrity outside the verified arrow-1
+source/destination cells remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
@@ -73,8 +74,10 @@ a valid miss; that test added no successful-hit, creature-HP, or XP proof.
 Local verification used the
 original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
 The separate strengthened SKSAVE1 fixture in DONE-dm2.md now proves a
-positive hit with creature HP and hero XP postconditions. A positive hit with
-unmodified retail hero stats, CAII activation and RNG remains unverified.
+positive hit with creature HP and hero XP postconditions. A second fixture
+keeps the saved hero stats and RNG seed, and proves the same HP/XP outcome
+after in-memory CAII activation, hero selection, hand swap and party pose.
+Natural CAII activation and a continuous retail input/RNG trace remain open.
 
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
@@ -1258,10 +1261,17 @@ activation, level-up RNG, or UI postconditions. Keep full combat XP parity open.
 slots found no active, damageable CAII owner immediately after resume; SKSAVE1
 has 205 DB4 materials with no active slot, and SKSAVE3 has two active
 high-defense records. Scheduling a think timer alone does not allocate CAII.
+The authentic SKSAVE0 push/pull body at map 11 `(7,10)` is not an activation
+witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
+after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
 The positive-hit fixture explicitly invokes the source moverec activation on
-the authentic map-25 DB4 record in the retained in-memory candidate, and
-strengthens only hero 3 before commit. Find an unmodified campaign route to
-the same activation and compare its RNG, level-up and UI postconditions.
+the authentic map-25 DB4 record in the retained in-memory candidate. Separate
+tests use strengthened and unchanged saved hero stats. The timer-driven
+production `MOVE_RECORD_TO` path already invokes the CAII activation helper
+after relocation (`dm2_v1_runtime.c:10710-10734`); find an authentic moving
+DB4 with AI flags bit 0 clear and no initial slot, then verify allocation,
+timer and RNG postconditions through that path. Natural campaign activation,
+level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
@@ -1377,6 +1387,38 @@ the canonical retail ZIP is not staged, and no original DOS/Mac screenshot was
 available for visual comparison. Keep the reported PC viewport/HUD and full
 intro-palette symptoms open until a same-state original capture and the reported
 MacBook Pro M5 display are checked; these tests do not prove pixel parity.
+
+2026-12-20 DOS intro follow-up: The reported moving-film palette corruption
+was reproduced at ten seconds on the local `--game dm2` path. The indexed MVE
+page was retained between source presentations while M11 reset the DAC to the
+SKULL interface palette on each host draw. The held-page path now reapplies
+the MVE palette, with an original-media redraw regression. The first captured
+frame had passed its RGB digest before this fix, so that gate did not cover
+held frames. Dungeon artwork artifacts reported on the same DOS path remain
+open pending a same-pose screenshot and source comparison.
+
+2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
+and a local map-0 `(1,7,north)` capture exposed distant source objects over a
+nearer cave wall. The renderer now restores the pre-object composited frame
+through opaque pixels of source-keyed nearer wall panels after each object
+pass, and the original-media RGB crop regression covers that pose.
+This closes the demonstrated wall/object layering defect at the captured pose.
+The next authentic-media capture at the start pose `(1,8,north)` exposed a
+second overdraw: a distant blue wall ornament covered the nearer cave wall.
+The ornament pass now sorts source cells by tile pass and restores nearer
+opaque wall pixels after each ornament. The start and one-step-forward RGB
+crop regressions pass with accepted frames and zero fallback draws. A local
+DOSBox-X original entry capture shows the cave layout without the large
+ornament, but its source map coordinate was not instrumented; this is visual
+corroboration, not a certified pixel-parity pair. Doors, teleporter fields and
+missiles still run in separate whole-frame passes. The complete
+`DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
+remain open.
+
+The corridor regression now covers the full 224×136 dungeon viewport at
+both poses. The next visual parity check needs an original DOS capture with
+instrumented map coordinate and direction; compare corresponding full
+viewports, then isolate any mismatch by source pass.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
@@ -1495,13 +1537,31 @@ DM2 tests, including the movement collision gate and shared runtime weather
 test, pass. With the local original DOS archive, all six authentic push/pull
 tests pass: arrow 1 moves both party and DB4 body, while arrows 0, 2, 3, 4,
 and 5 reject blocked destinations without changing party, body, or stamina.
-The arrow-1 transaction completes after eight runtime ticks, exercising
-the delayed handoff, but the test does not assert the exact source countdown.
+The arrow-1 transaction completes on exactly the eighth runtime tick in the
+fixed SKSAVE0 in-memory pose and hero fixture, with no partial earlier move.
 An additional authentic test changes the party pose while the transaction is
 pending; after 16 ticks, the party stays at the new pose and the DB4 body
-stays at its source. Add original-media tests for exact countdown,
+stays at its source. Add original-media tests for other countdown branches,
 stale creature, command 3 versus 4–6 ordering, stamina/RNG, turning and
 DB4 ownership before calling the handoff fully verified.
+An isolated SKSAVE0 Aura of Speed spell fixture now verifies arrow 1's
+immediate move with zero runtime ticks; natural spell availability and other
+immediate branches remain unverified.
+The authentic arrow-1 fixture now verifies the decoded and raw next links
+from both affected dungeon tile roots before and after relocation. The
+decoded DB4 pool ends this SKSAVE0 chain in NULL,
+while the mounted dungeon uses END; both are terminal in Firestaff's bounded
+creature lookup. The live mirror check now admits that terminal equivalence,
+and the fixture checks body membership plus conservation of every record
+handle across the two cells. It rejects a temporary in-memory nonterminal
+link mismatch and restores the original bytes before input. The alternate
+`(8,10,W)` command-4 pose has no
+opaque front-body hit; `(7,9,S)` renders the body but rejects arrow 2 at
+preview. A diagnostic `(7,11,N)` pose also has no admitted opaque front-body
+hit in the authentic SKSAVE0 viewport. A command-4 success fixture therefore
+needs a different saved body or a route with a suitable party step; it remains
+open, as do other
+record chains and source-to-runtime save persistence.
 
 2026-12-19 DM2 movement RNG order (source-backed, original-media check open):
 SKProject v5 `skmove.cpp::DM2_PERFORM_MOVE` calls
@@ -1517,7 +1577,9 @@ now makes both source calls and applies the DOS aura mutation; Aura of Speed
 skips the delay-pass query. The DOS helper has a data-free regression, and the
 local app and DM2 integration target build. The local DM2 archive is now
 available; the specific enchanted-hero and Aura of Speed cases have not been
-run against it. Verify live RNG,
+run against it for RNG and stamina receipts. An isolated SKSAVE0 spell fixture
+does verify Aura of Speed's immediate push/pull movement, without those
+receipts. Verify live RNG,
 stamina and movement receipts with a strength-enchanted hero and Aura of Speed
 before calling gameplay parity for these branches.
 
@@ -2101,6 +2163,31 @@ pixel parity open until the special TEMP_PICST and ordinary flying-item
 material routes are consumed with their verified source transforms and checked
 against original DM2 media. The
 separate legacy projectile drain cache remains unpopulated.
+
+2026-12-20 DOS live Fireball render probe: the existing original SKSAVE1
+map-2 `(15,8,north)` fixture casts an authenticated DB14 Fireball and later
+proves its hit reduces creature HP from 30 to 26. A temporary pre/post-cast
+`dm2_v1_boot_runtime_render_frame` probe accepted both frames but reported no
+projectile render receipt or asset blit immediately after casting. The probe
+was removed after the observation; the committed combat test is unchanged.
+`g_dm2_projectile_drain_count` is only reset and read in the current runtime,
+so the legacy viewport projectile plan cannot supply these live DB14 pixels.
+Consume the authenticated live-missile source draw plan through the source
+`TEMP_PICST` or `DRAW_ITEM` transform, then extend the fixture to verify
+post-cast viewport pixels and source order. The existing hit test alone proves
+gameplay state, not projectile rendering.
+
+2026-12-20 DOS live missile viewport-plan follow-up: the strengthened
+SKSAVE1 Fireball fixture has a valid center-tile DB14, but two neighboring
+DB4 roots in that loaded map have `0xffff` next links. The strict batched G1
+snapshot rejects those cells and previously discarded the entire viewport
+missile plan. The viewport now snapshots each source-visible cell separately,
+keeps valid events, and marks the plan partial when a cell is rejected; the
+lower-level graph validator remains atomic. The DOS fixture proves that the
+Fireball reaches a source current-slot draw call at pass 20 while the plan is
+partial. The FMTowns current-slot and lower-level invalid-graph tests pass.
+This is scheduling evidence only: the source `TEMP_PICST` image choice and
+transform are still needed before the missile becomes visible.
 
 2026-10-28 live DB14 source selector binding: each indoor missile event now
 retains the selector resolved from its active record pool and linked object.
@@ -4210,7 +4297,7 @@ summary (including the class-1 raw-bit-0x08 `v1e03d4` route), highlight/minion f
 GDAT chip composition, and M11 panel binding remain absent. Do not treat its
 receipt as a drawn map; callback-only probes are not production coverage.
 
-2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. A separate original-media DOS SKSAVE1 in-memory candidate now proves potion runes YA–YA–BRO (`0x00667000`) reach live failure class `0x30` without a flask, retain the rune tail and DB8 pool, and resolve the exact GDAT image/RAW4 rect as a no-draw receipt. M11 does not yet render that image/status; its source panel lifetime, cast-chance/RNG, other spell execution and edition/platform caller ownership remain open.
+2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. A separate original-media DOS SKSAVE1 in-memory candidate now proves potion runes YA–YA–BRO (`0x00667000`) reach live failure class `0x30` without a flask, retain the rune tail and DB8 pool, and resolve the exact GDAT image/RAW4 rect as a no-draw receipt. M11 now renders the image with its GDAT palette at the source RAW4 placement while the source-computed panel window is active, then removes it at runtime-tick expiry. An authentic SKSAVE1 M11 fixture verifies live frame pixels and expiry, not the exact original right-panel refresh cadence. Cast-chance/RNG, other spell execution and edition/platform caller ownership remain open.
 
 2026-11-02 SKProject `SKW_CALC_PLAYER_WALK_DELAY` runtime variant: the movement owner now selects DOS's fixed `8*2 > 5*max_load` normal-load test for PC English, PC French, and JewelCase profiles. FM Towns, Macintosh, and Amiga retain the SPX shared helper pending native caller evidence. The full movement transaction, delayed-pose rules, and platform route coverage remain partial.
 
@@ -4823,6 +4910,32 @@ TRV2. The
 capture artifacts and temporary DOSBox-X process remained local; no game data
 was copied.
 
+2026-12-20 local DOSBox-X reference capture: a user-space DOSBox-X 2026.08.02
+under private Xvfb reached the original DOS New Game dungeon from the local
+archive. The host XGetImage backend produced a healthy 320x200 first view
+after the visible New menu selection at `(110,69)` and a later view after a
+held forward-button press at `(274,140)`. A quick arrow-key tap and a short
+click did not prove movement; the held press changed the cave artwork, and a
+short reverse press changed it again. The original first view and Firestaff's
+accepted map-0 `(1,8,north)` frame show the same cave layout, but the original
+action-hand area at the upper right contains item/panel graphics absent from
+Firestaff's first frame. The original executable's map coordinate, tick,
+panel mode and active light were not instrumented, so these captures are a
+visual reference, not a certified same-pose pixel pair. Keep the right-panel
+`DM2_UPDATE_RIGHT_PANEL` path and exact wall/object parity open. Captures and
+the extracted media stayed in ignored local scratch; the emulator and Xvfb
+processes were stopped.
+The reproducible capture route was `wait:60000 click:110,69 wait:15000
+shot:entry press:274,140 wait:500 release wait:2000 shot:forward` at fixed
+50,000 DOSBox cycles; both frames passed the raw 320x200 health gate. The
+button's held-input repeat count and final source party coordinate remain
+unverified, so `shot:forward` is a route label, not a map-coordinate claim.
+The selected-hand branch depends on `party.curacthero` and right-panel refresh
+state in SKProject `skguidrw.cpp::DM2_UPDATE_RIGHT_PANEL`. Firestaff has a
+selected-hand source collector, but New Game clears its active-hero state.
+Trace the original entry event that selects the hand before changing that
+state; the panel difference alone does not justify forcing a hero selection.
+
 2026-12-16 DM2 DOS right-panel refresh audit: `DM2_ACTIVATE_ACTION_HAND`
 synchronously calls `DM2_UPDATE_RIGHT_PANEL` in the source; Firestaff's
 `dm2_v1_UPDATE_RIGHT_PANEL` helper only maps a transmitted UI event to a mode
@@ -5033,3 +5146,9 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
+2026-12-20 live missile pixels: extend source-order drawing beyond the
+verified center-cell current-slot Fireball case. The creature replay branch,
+other tile passes, clipping and animation variants remain partial. Compare
+indexed/RGB output with an instrumented original executable before claiming
+full projectile or dungeon pixel parity. The two malformed neighboring DB4
+chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.

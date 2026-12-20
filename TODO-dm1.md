@@ -8,19 +8,20 @@ portrait-over-ornament case explicitly concerns custom dungeons; the
 original DM walls lack the competing sensors in that example. It is a
 reference for sensor ordering, not a matching original-media pixel oracle.
 
-## Normal-resource PC34 continuation after map 3 west food (2026-12-20)
+## Normal-resource PC34 continuation after prisoner release (2026-12-20)
 
 The focused original-media replay now passes the previous map 3 west-food
-checkpoint, the generated Door55 Worm's two native deaths, and the original
-Door54 button with all three champions alive. Normal input changes formation
-through F0070 and pays for one antivenin and one Vi after the crush; the
+checkpoint, the generated Door55 Worm's two native deaths, the original
+Door54 button and the original prisoner release with all three champions alive.
+Normal input changes formation through F0070 and pays for one antivenin
+and one Vi after the crush; the
 source-owned food drops and flask are preserved. The continuous normal run
 then reaches the resident Worm combat near map3 `(10,6)` but cannot yet
 complete it with finite food, stamina, and HP. A separate local trial brewed
 a paid Vi at `(3,3,E)` and reached tick31129 with IAIDO alive, but the
 resident groups still blocked the stair route. Find a surviving native route
-past this frontier before claiming prisoner release or map 4 handoff. The
-local original-media profile reports fear resistance 10 for Magenta Worm;
+past this frontier before claiming the map 4 handoff. The local
+original-media profile reports fear resistance 10 for Magenta Worm;
 ReDMCSB MENU.C F0401:947-987 permits a War Cry to frighten it only when
 the real random draw reaches that resistance. At the observed Influence
 levels 2/3/3, War Cry has a range of only 5/6/6; Teowand's Calm reaches

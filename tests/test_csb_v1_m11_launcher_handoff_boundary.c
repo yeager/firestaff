@@ -7144,6 +7144,161 @@ extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
 extern int M11_GameView_TestPresentCsbAtariCachedViewport(
     M11_GameViewState *, unsigned char *);
 
+/* ReDMCSB DUNVIEW.C F0127 calls F0112 after the current square's
+ * geometry and before F0115. Exercise the actual Atari source-frame owner
+ * with the same original graphics as the surrounding fixture. Synthetic
+ * maps isolate the one upper square without altering original media. */
+static void expect_atari_f0c_geometry(M11_GameViewState *view,
+                                          CSB_V1_BootProfile *profile,
+                                          const CSB_V1_DungeonData *original)
+{
+    CSB_V1_DungeonData *fixture;
+    CSB_V1_RuntimeProfile saved;
+    CSB_V1_CSBWinViewportLayout022e layout;
+    uint8_t squares[242], closed[224 * 136];
+    const CSB_V1_CSBWinViewportProjectionRectangle *rect;
+    int changed = 0, old_inventory;
+
+    if (!view || !profile || !original ||
+        !csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
+            profile->graphics_path, &layout) || !layout.valid) {
+        expect_true(0, "Atari F0C original graphics layout is available");
+        return;
+    }
+    fixture = malloc(sizeof(*fixture));
+    if (!fixture) {
+        expect_true(0, "Atari F0C fixture allocation");
+        return;
+    }
+    *fixture = *original; /* Borrow metadata; never free its owned members. */
+    memset(squares, 0x20, 121);      /* current map: corridor */
+    memset(squares + 121, 0x40, 121); /* upper map: closed pit */
+    fixture->raw_data = squares;
+    fixture->raw_size = sizeof(squares);
+    fixture->square_bytes = 1;
+    fixture->level_count = 2;
+    for (int i = 0; i < 2; ++i) {
+        fixture->level_offsets[i] = i * 121;
+        fixture->level_widths[i] = fixture->level_heights[i] = 11;
+        fixture->map_levels[i] = 1 - i;
+        fixture->map_offset_x[i] = fixture->map_offset_y[i] = 0;
+        fixture->map_floor_set[i] = original->map_floor_set[0];
+        fixture->map_wall_set[i] = original->map_wall_set[0];
+        fixture->map_floor_ornament_count[i] = 0;
+        fixture->map_random_floor_ornament_count[i] = 0;
+        fixture->map_wall_ornament_count[i] = 0;
+        fixture->map_random_wall_ornament_count[i] = 0;
+    }
+    saved = profile->runtime;
+    old_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.dungeon_handle = fixture;
+    profile->runtime.current_level = 0;
+    profile->runtime.party_x = profile->runtime.party_y = 5;
+    profile->runtime.party_dir = 0;
+    profile->runtime.party_state.Event73CountThievesEye = 0;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    if (!view->csbAtariStSourceViewportValid) {
+        expect_true(0, "Atari F0C closed source frame is admitted");
+        goto done;
+    }
+    memcpy(closed, view->csbAtariStSourceViewport, sizeof(closed));
+    /* One open upper pit directly above the party, no other upper pits. */
+    squares[121 + 5 * 11 + 5] = 0x48;
+    profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+    profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    expect_true(view->csbAtariStSourceViewportValid,
+                "Atari F0C open source frame is admitted");
+    rect = &layout.ceiling_pit_rectangles[1]; /* native C068, F0C */
+    if (view->csbAtariStSourceViewportValid) {
+        for (int y = rect->y1; y <= rect->y2 && y < 136; ++y)
+            for (int x = rect->x1; x <= rect->x2 && x < 224; ++x)
+                changed += closed[y * 224 + x] !=
+                           view->csbAtariStSourceViewport[y * 224 + x];
+    }
+    expect_true(changed > 0, "Atari F0C open upper pit paints C068");
+    /* The only difference was above F0C; no other view may change. */
+    if (changed > 0) {
+        for (int y = 0; y < 136; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (x < rect->x1 || x > rect->x2 ||
+                    y < rect->y1 || y > rect->y2)
+                    if (closed[y * 224 + x] !=
+                        view->csbAtariStSourceViewport[y * 224 + x])
+                        changed = -1;
+        expect_true(changed > 0, "Atari F0C changes stay inside C068");
+    }
+    if (changed > 0) {
+        int frame_changed = 0, outside = 0;
+        squares[121 + 5 * 11 + 5] = 0x40;
+        squares[5 * 11 + 5] = 0x80; /* door side, axis matches direction 0 */
+        profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+        profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+        view->csbAtariStSourceViewportValid = 0;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        expect_true(view->csbAtariStSourceViewportValid,
+                    "Atari F0C side-door source frame is admitted");
+        if (view->csbAtariStSourceViewportValid) {
+            for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x)
+                    if (closed[y * 224 + x] !=
+                        view->csbAtariStSourceViewport[y * 224 + x]) {
+                        if (x >= 96 && x <= 127 && y <= 122) ++frame_changed;
+                        else ++outside;
+                    }
+            expect_true(frame_changed > 0 && outside == 0,
+                        "Atari F0C side-door paints only G0172");
+        }
+    }
+    squares[5 * 11 + 5] = 0x48; /* open, visible pit under the party */
+    profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+    profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    expect_true(view->csbAtariStSourceViewportValid,
+                "Atari F0C floor-pit source frame is admitted");
+    if (view->csbAtariStSourceViewportValid) {
+        int pit_changed = 0;
+        rect = &layout.floor_pit_rectangles[1];
+        for (int y = rect->y1; y <= rect->y2 && y < 136; ++y)
+            for (int x = rect->x1; x <= rect->x2 && x < 224; ++x)
+                pit_changed += closed[y * 224 + x] !=
+                               view->csbAtariStSourceViewport[y * 224 + x];
+        expect_true(pit_changed > 0, "Atari F0C open pit paints G0150");
+    }
+    for (int up = 0; up <= 1; ++up) {
+        int left_changed = 0, right_changed = 0, outside = 0;
+        squares[5 * 11 + 5] = up ? 0x6c : 0x68;
+        profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+        profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+        view->csbAtariStSourceViewportValid = 0;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        expect_true(view->csbAtariStSourceViewportValid,
+                    "Atari F0C front-stair source frame is admitted");
+        if (!view->csbAtariStSourceViewportValid) continue;
+        for (int y = 0; y < 136; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (closed[y * 224 + x] !=
+                    view->csbAtariStSourceViewport[y * 224 + x]) {
+                    if (y >= (up ? 58 : 76) && y <= (up ? 101 : 135) && x < 32)
+                        ++left_changed;
+                    else if (y >= (up ? 58 : 76) && y <= (up ? 101 : 135) && x >= 192)
+                        ++right_changed;
+                    else ++outside;
+                }
+        expect_true(left_changed && right_changed && !outside,
+                    "Atari F0C front stairs paint both native halves");
+    }
+done:
+    profile->runtime = saved;
+    view->inventoryPanelActive = old_inventory;
+    view->csbAtariStSourceViewportValid = 0;
+    free(fixture);
+}
+
 static void expect_atari_mini_teleporter_field(
     M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
     CSB_V1_BootProfile *profile)
@@ -7387,6 +7542,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     if (profile) {
+        expect_atari_f0c_geometry(view, profile, candidate);
         expect_atari_mini_teleporter_field(view, candidate, profile);
         expect_atari_mini_random_wall_ornament(view, candidate, profile);
     } else {
@@ -11677,6 +11833,110 @@ static void test_csb_atari_right_inventory_without_media(void)
     free(profile); free(view);
 }
 
+/* COMMAND.C C145 closes G0423 via F0355 before resting. */
+static void test_csb_atari_rest_closes_inventory_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari rest fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->resting = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                    "Atari C007 opens inventory before rest");
+        (void)M11_GameView_HandlePointerButton(view, 195, 40, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        expect_true(view->resting && !view->inventoryPanelActive &&
+                    !view->dm1InventoryChampionOrdinal,
+                    "Atari C145 closes the native inventory owner before rest");
+    }
+    free(profile); free(view);
+}
+
+/* STARTUP2.C F0456 closes G0426 on freeze. F0457 redraws
+ * G0423 through F0355/F0347, reopening only the action-hand container.
+ * Use synthetic DB9/DB8 records to exercise the real close/write/reopen
+ * path. A separate eye-open chest must stay closed after unfreeze. */
+static void test_csb_atari_freeze_chest_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData dungeon = {0};
+    uint8_t records[16] = {0};
+    const uint16_t chest = 9u << 10, item = 8u << 10;
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari freeze chest fixture");
+        free(view); free(profile); return;
+    }
+    dungeon.raw_data = records;
+    dungeon.raw_size = sizeof(records);
+    dungeon.thing_type_counts[9] = dungeon.thing_type_counts[8] = 1;
+    dungeon.thing_data_bases[9] = 0;
+    dungeon.thing_data_bases[8] = 8;
+    records[2] = (uint8_t)item;
+    records[3] = (uint8_t)(item >> 8);
+    records[8] = 0xfe; records[9] = 0xff;
+    profile->runtime.dungeon_handle = &dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = chest;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->csbGameFrozen = 0;
+        view->inventoryPanelActive = 0;
+        view->dm1InventoryChampionOrdinal = 0;
+        view->v1OpenChestThing = THING_NONE;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->v1OpenChestThing == chest,
+                    "Atari action-hand chest opens before freeze");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(view->csbGameFrozen && view->inventoryPanelActive &&
+                    view->v1OpenChestThing == THING_NONE &&
+                    records[2] == (uint8_t)item && records[3] == (uint8_t)(item >> 8),
+                    "Atari F0456 closes and writes back the chest without closing inventory");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(!view->csbGameFrozen && view->v1OpenChestThing == chest &&
+                    view->v1OpenChestSlotsValid && view->v1OpenChestSlots[0] == item,
+                    "Atari F0457 reopens the action-hand chest");
+        /* F0352/F0342 can overlay a leader-hand chest on a normal
+         * FOOD panel without changing S20 G0424. Model that reachable
+         * state explicitly; S21 closes regardless of G0424. */
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        view->v1EyePressActive = 1;
+        view->v1OpenChestOpenedByEye = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(view->csbGameFrozen &&
+                    view->v1OpenChestThing ==
+                        (variants[i] == CSB_V1_VARIANT_ST20_EN ? chest : THING_NONE),
+                    "Atari F0456 respects the edition's normal-panel chest guard");
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_FREEZE_TOGGLE);
+        expect_true(!view->csbGameFrozen &&
+                    view->v1OpenChestThing ==
+                        (variants[i] == CSB_V1_VARIANT_ST20_EN ? chest : THING_NONE),
+                    "Atari F0457 does not reopen a closed eye-only chest");
+        DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
+        view->v1EyePressActive = 0;
+        view->v1OpenChestOpenedByEye = 0;
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = chest;
+    }
+    free(view); free(profile);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -12156,6 +12416,8 @@ int main(void) {
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
+    test_csb_atari_rest_closes_inventory_without_media();
+    test_csb_atari_freeze_chest_without_media();
     test_csb_atari_right_inventory_without_media();
     test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
