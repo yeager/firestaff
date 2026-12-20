@@ -51,13 +51,13 @@ static int check_case(const char *archive, int16_t initial_hp, int power,
         (candidate->record_pools.source_words_big_endian ?
          (record[2] != 0x14u || record[3] != 0u) :
          (record[2] != 0u || record[3] != 0x14u))) goto done;
-    /* kind 8: ((8 + 6) << 9) | power. */
+    /* kind 8: ((8 + 6) << 8) | power. */
     if (candidate->record_pools.source_words_big_endian) {
-        record[2] = raw_record[2] = 0x1cu;
+        record[2] = raw_record[2] = 0x0eu;
         record[3] = raw_record[3] = (uint8_t)power;
     } else {
         record[2] = raw_record[2] = (uint8_t)power;
-        record[3] = raw_record[3] = 0x1cu;
+        record[3] = raw_record[3] = 0x0eu;
     }
     candidate->party.hero[1].item[9] = -1;
     candidate->leader_hand_record = 0x2000;

@@ -9,8 +9,8 @@
 #include <string.h>
 
 /* SKWINDOS/dm2byf.cpp::SKW_PLAYER_CONSUME_OBJECT and
- * dm2byg.cpp::SKW_2c1d_1bb5. The potion is an original SKSAVE2.BAK DB8;
- * only the candidate is altered to make its effect observable. */
+ * dm2byg.cpp::SKW_2c1d_1bb5. The original SKSAVE2.BAK DB8 is an empty
+ * flask; only a private candidate is re-encoded as a potion. */
 static int check_case(const char *archive, int mode)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -52,6 +52,17 @@ static int check_case(const char *archive, int mode)
     stage = 2;
     old_raw = (uint16_t)(old_record[2] | ((uint16_t)old_record[3] << 8));
     if (old_raw != 0x1400u) goto done;
+    raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        (DM2_V1_DungeonData *)launch.profile->dungeon_data,
+        0x2000u, NULL, NULL, NULL);
+    if (!raw_record) goto done;
+    /* The original 0x1400 is source kind 14 and must reject. Positive
+     * antidote cases use source kind 4: (4 + 6) << 8 = 0x0a00. The
+     * poisoned case also checks that the high record flag is ignored. */
+    if (mode != 2) {
+        old_record[2] = raw_record[2] = 0x00u;
+        old_record[3] = raw_record[3] = mode == 1 ? 0x8au : 0x0au;
+    }
 
     /* No original archive byte is changed. Remove the dead owner's link,
      * then publish the exact DB8 handle in the living hero's cursor hand. */
@@ -87,7 +98,7 @@ static int check_case(const char *archive, int mode)
             0x2000u, pools, &cls1, &cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
             0x2000u, pools, &cls2, &cls2_receipt)) goto done;
-    if (cls1 != 19u || cls2 != 20u) goto done;
+    if (cls1 != 19u || cls2 != (mode == 2 ? 20u : 10u)) goto done;
     stage = 4;
     hero = dm2_v1_runtime_get_active_champion_index();
     hand = dm2_v1_runtime_get_active_hand();
@@ -106,12 +117,8 @@ static int check_case(const char *archive, int mode)
         record_size = dm2_v1_record_pool_record_size(8);
         if (!old_record || record_size < 4 ||
             record_size > (int)sizeof(record_before)) goto done;
-        /* Change kind 4 to out-of-range kind 10 in this temporary fixture.
-         * Preserve the same big/little-endian representation in both owners. */
-        old_record[2] = raw_record[2] = pools->source_words_big_endian ?
-            0x20u : 0x00u;
-        old_record[3] = raw_record[3] = pools->source_words_big_endian ?
-            0x00u : 0x20u;
+        /* Original SKSAVE2 W2=0x1400 is source kind 14; reject it before
+         * any record or poison-timer mutation. */
         memcpy(record_before, old_record, (size_t)record_size);
         memcpy(raw_before, raw_record, (size_t)record_size);
         if (dm2_v1_runtime_consume_potion_from_leader_hand() ||
@@ -125,7 +132,7 @@ static int check_case(const char *archive, int mode)
             !dm2_v1_runtime_get_poison_timer_summary(
                 0, &live_timers, &remaining) ||
             live_timers != 2 || remaining != 10) goto done;
-        printf("PASS: invalid in-memory potion kind preserved hand, hero, records and poison timers\n");
+        printf("PASS: original source-invalid W2 preserved hand, hero, records and poison timers\n");
         if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
             equipped_before) goto done;
         ok = 1;
@@ -166,7 +173,7 @@ static int check_case(const char *archive, int mode)
             surviving_slot != (uint16_t)second_timer_slot ||
             surviving_amount != 2) goto done;
     }
-    printf("PASS: authentic DOS kind4 potion became empty flask; poison=%d timers=%d\n",
+    printf("PASS: in-memory source-kind4 DOS potion became empty flask; poison=%d timers=%d\n",
            after.poison, live_timers);
     if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
         equipped_before) goto done;

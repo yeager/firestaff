@@ -50,6 +50,8 @@ typedef struct CSB_V1_FmtownsUtilityFilePicker {
     uint16_t first_index;
     uint16_t selected_index;
     uint32_t catalog_fnv1a;
+    uint32_t hold_vblank_phase;
+    int hold_command;
     const CSB_V1_FmtownsUtilityPortraitCatalog *catalog;
     const char *source_evidence;
 } CSB_V1_FmtownsUtilityFilePicker;
@@ -68,6 +70,10 @@ int csb_v1_fmtowns_utility_file_picker_input(
     CSB_V1_FmtownsUtilityFilePicker *picker,
     int16_t source_x, int16_t source_y,
     int *out_command, int *out_catalog_index);
+
+/* F7084 repeats a held arrow after each F7323 video blank. */
+int csb_v1_fmtowns_utility_file_picker_hold_advance(
+    CSB_V1_FmtownsUtilityFilePicker *picker, uint32_t elapsed_ms);
 
 /* Render the native C06 file-picker surface from the authenticated
  * executable's arrow bitmap, interface font and portrait catalogue. */

@@ -8,7 +8,8 @@
 #include <string.h>
 
 /* SKWINDOS/dm2byf.cpp:7093-7103,7188-7207. The record comes from the
- * original DOS save; only this in-memory candidate changes potion kind. */
+ * original DOS save as an empty flask; only this in-memory candidate is
+ * re-encoded as a potion. */
 static int check_case(const char *archive, int16_t initial_water)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -44,14 +45,14 @@ static int check_case(const char *archive, int16_t initial_water)
     if ((uint16_t)(record[2] | ((uint16_t)record[3] << 8)) != 0x1400u &&
         (uint16_t)(record[3] | ((uint16_t)record[2] << 8)) != 0x1400u)
         goto done;
-    /* kind 9, power 0: ((9 + 6) << 9) = 0x1e00. Keep pool and raw mirrors
+    /* kind 9, power 0: ((9 + 6) << 8) = 0x0f00. Keep pool and raw mirrors
      * in their original byte order; neither source archive is modified. */
     if (candidate->record_pools.source_words_big_endian) {
-        record[2] = raw_record[2] = 0x1eu;
+        record[2] = raw_record[2] = 0x0fu;
         record[3] = raw_record[3] = 0u;
     } else {
         record[2] = raw_record[2] = 0u;
-        record[3] = raw_record[3] = 0x1eu;
+        record[3] = raw_record[3] = 0x0fu;
     }
     candidate->party.hero[1].item[9] = -1;
     candidate->leader_hand_record = 0x2000;

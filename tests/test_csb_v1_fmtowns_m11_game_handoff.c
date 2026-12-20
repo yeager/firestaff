@@ -5703,6 +5703,30 @@ int main(void)
                     if (csb_v1_fmtowns_utility_file_picker_open(
                             &view.csbFmtownsUtilityPortraitCatalog, 0u,
                             &view.csbFmtownsUtilityFilePicker)) {
+                        /* F31J uses a doubled native C06 surface. The last
+                         * physical pixel remains in the source arrow box. */
+                        int previous_japanese_editor =
+                            view.csbFmtownsUtilityJapaneseEditorActive;
+                        view.csbFmtownsUtilityJapaneseEditorActive = 1;
+                        view.csbFmtownsUtilityFilePicker.hold_command =
+                            CSB_V1_FMTOWNS_FILE_PICKER_UP;
+                        (void)M11_GameView_HandlePointerMove(&view, 303, 197);
+                        CHECK(view.csbFmtownsUtilityFilePicker.hold_command ==
+                                  CSB_V1_FMTOWNS_FILE_PICKER_UP,
+                              "F31J held arrow retains its doubled boundary");
+                        (void)M11_GameView_HandlePointerMove(&view, 304, 197);
+                        CHECK(!view.csbFmtownsUtilityFilePicker.hold_command,
+                              "F31J leaving the arrow cancels hold");
+                        view.csbFmtownsUtilityJapaneseEditorActive =
+                            previous_japanese_editor;
+                        view.csbFmtownsUtilityFilePicker.hold_command =
+                            CSB_V1_FMTOWNS_FILE_PICKER_DOWN;
+                        view.csbFmtownsUtilityFilePicker.hold_vblank_phase = 123u;
+                        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 1);
+                        CHECK(!view.csbFmtownsUtilityFilePicker.hold_command &&
+                                  !view.csbFmtownsUtilityFilePicker.hold_vblank_phase,
+                              "focus pause cancels a held C06 arrow");
+                        M11_GameView_SetPauseReason(&view, M11_GAME_PAUSE_REASON_FOCUS, 0);
                         disk_result = M11_GameView_HandlePointerButton(
                             &view, 200, 110, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(disk_result == M11_GAME_INPUT_REDRAW &&
@@ -6643,6 +6667,23 @@ int main(void)
                   view.csbFmtownsUtilityLoadDialogActive &&
                   !view.csbFmtownsUtilityFilePickerActive,
               "F31E C06 LOAD CHAMPIONS opens its source GAME/PORTRAIT/CANCEL dialog");
+        result = M11_GameView_HandlePointerButton(
+            &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilitySourceFromEditor,
+              "F31E F7004 GAME asks which saved game to load");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityBound &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  !view.csbFmtownsUtilitySourceFromEditor &&
+                  !view.csbFmtownsSwitchBound,
+              "F31E F7051 cancel returns to the editor after F7004");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 200, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&

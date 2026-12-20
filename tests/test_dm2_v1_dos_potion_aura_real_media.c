@@ -9,7 +9,8 @@
 #include <string.h>
 
 /* SKWINDOS/dm2byf.cpp:815-877,7137-7145. Original DB8 0x2000 becomes
- * kind 6 only in the candidate's in-memory pool and dungeon mirror. */
+ * kind 6 only in the candidate's in-memory pool and dungeon mirror. The
+ * original W2 0x1400 denotes an empty flask (class 2 = 20). */
 static int check_case(const char *archive, int mode)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -51,13 +52,13 @@ static int check_case(const char *archive, int mode)
         (candidate->record_pools.source_words_big_endian ?
          (record[2] != 0x14u || record[3] != 0u) :
          (record[2] != 0u || record[3] != 0x14u))) goto done;
-    /* kind 6, power 0: ((6 + 6) << 9) = 0x1800. */
+    /* Source kind 6, power 0: ((6 + 6) << 8) = 0x0c00. */
     if (candidate->record_pools.source_words_big_endian) {
-        record[2] = raw_record[2] = 0x18u;
+        record[2] = raw_record[2] = 0x0cu;
         record[3] = raw_record[3] = 0u;
     } else {
         record[2] = raw_record[2] = 0u;
-        record[3] = raw_record[3] = 0x18u;
+        record[3] = raw_record[3] = 0x0cu;
     }
     candidate->party.hero[1].item[9] = -1;
     candidate->leader_hand_record = 0x2000;

@@ -49,7 +49,7 @@ static int check_case(const char *archive, int kind, int power,
         (candidate->record_pools.source_words_big_endian ?
          (record[2] != 0x14u || record[3] != 0u) :
          (record[2] != 0u || record[3] != 0x14u))) goto done;
-    word = (uint16_t)(((kind + 6) << 9) | power);
+    word = (uint16_t)(((kind + 6) << 8) | power);
     if (candidate->record_pools.source_words_big_endian) {
         record[2] = raw_record[2] = (uint8_t)(word >> 8);
         record[3] = raw_record[3] = (uint8_t)word;

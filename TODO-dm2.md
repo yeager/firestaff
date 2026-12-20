@@ -1547,14 +1547,22 @@ path checks the equipped slot through pickup and mouth consumption. Campaign
 navigation to that tile, food animation and other editions remain open.
 DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
-and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
-only in memory, transfer it from its dead owner to a living cursor hand, consume it,
+and water. A source audit corrected the kind field: SKWINDOS
+`ulrshift(W2, 1, 9) - 6` reads W2 bits 8–14, whereas Firestaff previously
+read bits 9–15. Original SKSAVE2.BAK DB8 `0x2000` has W2 `0x1400`, source
+class-2 value 20: it is an empty flask, not an antidote potion. The earlier
+kind-4 interpretation and fixture encoding were incorrect. Direct runtime
+tests re-encode that record only in private candidate memory, transfer it
+from its dead owner to a living cursor hand, consume it,
 and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
 tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
 A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
-opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
-10 is rejected without changing hand, hero, timers or records. A separate
+opposite tick order, leaving poison 2 and one timer of value 2. The original
+empty flask is rejected as source kind 14 without changing hand, hero,
+timers or records. An independent SKSAVE2 private-candidate M11 event-70
+mouth test also rejects that unmodified W2 with IGNORED and preserves cursor,
+hero/snapshot and each original DB8 owner. A separate
 in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
 same flask replacement. Both original archives and the baseline save remain
 unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and
@@ -4081,7 +4089,7 @@ summary (including the class-1 raw-bit-0x08 `v1e03d4` route), highlight/minion f
 GDAT chip composition, and M11 panel binding remain absent. Do not treat its
 receipt as a drawn map; callback-only probes are not production coverage.
 
-2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. It remains partial because M11 does not render that image/status, cast-chance/RNG and spell execution coverage are incomplete, and edition/platform caller ownership remains open.
+2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. A separate original-media DOS SKSAVE1 in-memory candidate now proves potion runes YA–YA–BRO (`0x00667000`) reach live failure class `0x30` without a flask, retain the rune tail and DB8 pool, and resolve the exact GDAT image/RAW4 rect as a no-draw receipt. M11 does not yet render that image/status; its source panel lifetime, cast-chance/RNG, other spell execution and edition/platform caller ownership remain open.
 
 2026-11-02 SKProject `SKW_CALC_PLAYER_WALK_DELAY` runtime variant: the movement owner now selects DOS's fixed `8*2 > 5*max_load` normal-load test for PC English, PC French, and JewelCase profiles. FM Towns, Macintosh, and Amiga retain the SPX shared helper pending native caller evidence. The full movement transaction, delayed-pose rules, and platform route coverage remain partial.
 

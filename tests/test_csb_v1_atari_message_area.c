@@ -20,21 +20,22 @@ int main(void)
     assert(a.row == 3 && a.column == 0 && a.scrolling_lines == -1);
     /* F0045 starts scrolling; F0046 writes the staging row. */
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nAB", 13, 10));
-    assert(a.row == 3 && a.column == 2 && a.scrolling_lines == 0 && a.scroll_pending);
+    assert(a.row == 3 && a.column == 2 && a.scrolling_lines == 0 && !a.scroll_pending);
     assert(a.new_row[1][0] == 13 && a.new_row[6][10] == 13);
     assert(a.screen[22][0] == 0 && a.expires[3] == 80);
     for (int i = 1; i <= 7; ++i) {
         csb_atari_message_vblank(&a);
         for (int y = 0; y < i; ++y)
             assert(!memcmp(a.screen[28-i+y], a.new_row[y], 320));
-        assert(a.scroll_pending);
+        assert(!a.scroll_pending);
         assert(a.scrolling_lines == (i == 7 ? -1 : i));
     }
     assert(a.screen[22][0] == 13 && a.screen[27][10] == 13);
+    before = a;
     csb_atari_message_vblank(&a);
-    assert(!a.scroll_pending && a.screen[22][0] == 13);
-    /* Direct output sets G0355 without requesting shifts. If the seven
-     * shifts have finished, F0046 waits for the final injection first. */
+    assert(!a.scroll_pending && !memcmp(a.screen, before.screen, sizeof(a.screen)));
+    /* Direct output sets G0355 without requesting shifts. The seven
+     * scrolling blanks leave no extra injection to wait for. */
     csb_atari_message_init(&a);
     a.row = 0;
     assert(csb_atari_message_print(&a, font, sizeof(font), "A", 9, 20));
@@ -44,14 +45,10 @@ int main(void)
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     for (int i = 0; i < 7; ++i) csb_atari_message_vblank(&a);
-    assert(a.scrolling_lines == -1 && a.scroll_pending);
+    assert(a.scrolling_lines == -1 && !a.scroll_pending);
     assert(csb_atari_message_print(&a, font, sizeof(font), "B", 7, 20));
-    assert(a.prepaid_vblanks == 1 && a.scroll_pending);
+    assert(a.prepaid_vblanks == 0 && a.scroll_pending);
     assert(a.screen[27][10] == 7);
-    before = a;
-    csb_atari_message_vblank(&a);
-    assert(!a.prepaid_vblanks && a.scroll_pending);
-    assert(!memcmp(a.screen, before.screen, sizeof(a.screen)));
     csb_atari_message_vblank(&a);
     assert(!a.scroll_pending);
     /* F0040 clears only the five glyph pixels, leaving the sixth
@@ -85,14 +82,14 @@ int main(void)
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     csb_atari_message_vblank(&a);
     csb_atari_message_expire(&a, 90);
-    assert(a.scrolling_lines == -1 && !a.scroll_pending && a.prepaid_vblanks == 7);
+    assert(a.scrolling_lines == -1 && !a.scroll_pending && a.prepaid_vblanks == 6);
     assert(!a.expiry_valid[3] && a.screen[22][0] == 0);
-    for (int i = 0; i < 7; ++i) csb_atari_message_vblank(&a);
+    for (int i = 0; i < 6; ++i) csb_atari_message_vblank(&a);
     assert(!a.prepaid_vblanks && a.screen[22][0] == 0);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nB", 7, 20));
-    assert(a.prepaid_vblanks == 8 && a.scrolling_lines == 0 && a.scroll_pending);
+    assert(a.prepaid_vblanks == 7 && a.scrolling_lines == 0 && !a.scroll_pending);
     /* F0304's separate F0047 calls matter because F0046 waits at
      * fragment boundaries. Compare the helper with the source sequence. */
     csb_atari_message_init(&a);

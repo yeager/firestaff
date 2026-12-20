@@ -1226,6 +1226,33 @@ int csb_v1_fmtowns_utility_file_picker_input(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_file_picker_hold_advance(
+    CSB_V1_FmtownsUtilityFilePicker *picker, uint32_t elapsed_ms)
+{
+    uint64_t phase, ticks;
+    uint16_t before;
+    int command, index;
+    if (!picker || !picker->valid ||
+        (picker->hold_command != CSB_V1_FMTOWNS_FILE_PICKER_UP &&
+         picker->hold_command != CSB_V1_FMTOWNS_FILE_PICKER_DOWN)) return 0;
+    phase = (uint64_t)picker->hold_vblank_phase + (uint64_t)elapsed_ms * 60u;
+    ticks = phase / 1000u;
+    picker->hold_vblank_phase = (uint32_t)(phase % 1000u);
+    before = picker->first_index;
+    /* At most one list length of movement is possible before reaching
+     * an edge. Avoid looping over a long suspended host interval. */
+    if (!picker->catalog) return 0;
+    if (ticks > picker->catalog->entry_count) ticks = picker->catalog->entry_count;
+    while (ticks--) {
+        uint16_t previous = picker->first_index;
+        if (!csb_v1_fmtowns_utility_file_picker_input(
+                picker, 140,
+                picker->hold_command == CSB_V1_FMTOWNS_FILE_PICKER_UP ? 80 : 115,
+                &command, &index) || previous == picker->first_index) break;
+    }
+    return before != picker->first_index;
+}
+
 int csb_v1_fmtowns_utility_render_japanese_file_picker(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityFontReceipt *font,

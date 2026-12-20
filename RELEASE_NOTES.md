@@ -1,5 +1,18 @@
 # Unreleased development notes
 
+- Preserve CSB FM Towns portrait undo across a load and restore the name cursor.
+
+- Cancel CSB FM Towns picker holds when focus or pointer ownership is lost.
+- Correct original-media CSB Amiga clipped-edge test expectations and skip absent media.
+
+- Repeat held arrows at the CSB FM Towns utility file picker’s native video-blank cadence.
+
+- Correct CSB Amiga D0C door-frame presentation order.
+
+- Correct native CSB Amiga D2C and D1C door frame geometry.
+
+- Restore native CSB Amiga D3 door frame placement and side-panel composition.
+
 - Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
 
 - Restore CSB Amiga center-view door-panel composition.
@@ -9297,3 +9310,7 @@ does not switch to a neighboring copy.
 - CSB: route the FM Towns Entrance Resume button to the native save loader.
 - CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.
 - Correct CSB Amiga D2L door placement and message-wrap timing, and preserve the full F31J side inscription plaque.
+- Correct CSB Amiga D2R door placement, Atari message scrolling, F31J inscription backgrounds and the F31E utility editor's game selection route.
+- Restore CSB Amiga D1L door placement and clipping.
+- Preserve the spacing column in CSB Amiga message glyphs.
+- Restore CSB Amiga D1R door placement and replace overlapping ENDA audio cues on the same playback pair.
