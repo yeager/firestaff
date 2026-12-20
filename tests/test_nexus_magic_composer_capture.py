@@ -68,6 +68,22 @@ def main():
         return int(result), (row, int(mana), int(attributes), condition, mode), int(cost)
 
     initial_state = captures["control-down-captures"]
+    row, mana, attributes, condition, mode = initial_state
+
+    def select_input(value):
+        return subprocess.check_output(
+            [sys.argv[1], "--select", dm, row, value, str(mode), str(condition),
+             "0", str(mana), str(attributes)], text=True).strip()
+
+    centers = ((285, 79), (297, 85), (303, 97), (297, 109),
+               (285, 115), (273, 109), (267, 97), (273, 85))
+    directions = (1, 3, 2, 6, 4, 12, 8, 9)
+    for slot, ((x, y), mask) in enumerate(zip(centers, directions)):
+        expected = select_input(str(slot))
+        if select_input(f"p:{x}:{y}") != expected or select_input(f"d:{mask}") != expected:
+            raise SystemExit(f"Ring input differs from direct selection {slot}")
+    if select_input("p:0:0").split()[0] != "0" or select_input("d:5").split()[0] != "0":
+        raise SystemExit("Unrecognized ring input was accepted")
     initial = initial_state[0]
     names = ("up-a-capture", "diag-up-right-a-capture", "right-a-capture",
              "diag-down-right-a-capture", "down-a-capture", "diag-down-left-a-capture")

@@ -197,3 +197,12 @@ mode, flags, saved mode, object address and active state. A wider Ymir
 write trace checks the final value of each field for entry and exit.
 The caller supplies the entry object and auxiliary exit flag. Other
 handler calls, object mutations and context flag updates remain separate.
+
+## Host ring input
+
+`nexus_v1_magic_composer_input` resolves a direction edge or pointer click
+and delegates to the same source-bound composer selection. The pointer
+uses the host hit policy described above. Unrecognized input leaves the
+composer and selection unchanged. The caller owns active-window admission,
+physical key mapping and presentation. The capture test compares both
+input paths with direct selection for all eight slots.

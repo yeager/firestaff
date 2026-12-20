@@ -78,4 +78,26 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
     uint16_t row_condition, int resource_bypass, int32_t *mana,
     uint32_t *attributes, int32_t *cost);
 
+typedef enum {
+    NEXUS_MAGIC_RING_DIRECTION,
+    NEXUS_MAGIC_RING_POINTER
+} Nexus_V1_MagicRingInputKind;
+
+typedef struct {
+    Nexus_V1_MagicRingInputKind kind;
+    unsigned directions;
+    int x;
+    int y;
+} Nexus_V1_MagicRingInput;
+
+/* Resolve a direction edge or pointer click and apply the ring selection.
+ * An unrecognized input returns REJECTED without changing selection or
+ * composer state. A resolved selection is reported even if mana is rejected.
+ * Pointer coordinates use the host's 320x224 display space. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_input(
+    Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicRingInput *input,
+    unsigned *selection, uint8_t saved[5], const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost);
+
 #endif

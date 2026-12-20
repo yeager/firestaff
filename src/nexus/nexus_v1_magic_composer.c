@@ -1,4 +1,5 @@
 #include "nexus_v1_magic_composer.h"
+#include "nexus_v1_magic_surface.h"
 #include <limits.h>
 
 int nexus_v1_magic_direction_selection(unsigned directions, unsigned *selection)
@@ -200,4 +201,30 @@ Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
     result = nexus_v1_magic_composer_clear(composer, saved);
     if (result == NEXUS_MAGIC_COMPOSER_CLEARED) *cost = 0;
     return result;
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_input(
+    Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicRingInput *input,
+    unsigned *selection, uint8_t saved[5], const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost)
+{
+    unsigned slot;
+    int resolved;
+    if (!composer || !input || !selection || !dm || !mana || !attributes || !cost)
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    switch (input->kind) {
+    case NEXUS_MAGIC_RING_DIRECTION:
+        resolved = nexus_v1_magic_direction_selection(input->directions, &slot);
+        break;
+    case NEXUS_MAGIC_RING_POINTER:
+        resolved = nexus_v1_magic_ring_hit(input->x, input->y, &slot);
+        break;
+    default:
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    }
+    if (!resolved) return NEXUS_MAGIC_COMPOSER_REJECTED;
+    *selection = slot;
+    return nexus_v1_magic_composer_select(composer, slot, saved, dm, dm_size,
+        mode_flags, row_condition, resource_bypass, mana, attributes, cost);
 }
