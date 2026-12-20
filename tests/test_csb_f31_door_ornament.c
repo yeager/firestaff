@@ -303,6 +303,50 @@ int main(void)
             }
         }
     }
+    /* F0110 is shared by the Amiga MEDIA720 variants. The panel is
+     * deliberately open so this exercises only the live button transaction. */
+    {
+        static const int variants[] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+            CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+            CSB_V1_VARIANT_ST21_EN
+        };
+        static const int x[] = {197, 137, 150, 167};
+        static const int y[] = {39, 41, 42, 43};
+        static const int color[] = {0x1c, 0x1c, 0x11, 0x12};
+        uint8_t raw_button[256] = {0};
+        raw_button[70] = 0x98;
+        raw_button[92] = 0x40;
+        dungeon->raw_data = raw_button;
+        dungeon->raw_size = sizeof(raw_button);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        runtime->party_dir = 0;
+        memset(button, 2, sizeof(button));
+        for (size_t v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+            runtime->variant_id = variants[v];
+            for (int view = 0; view < 4; ++view) {
+                memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+                csb_v1_viewport_f31_door_front_transaction_pc34(cfg, 0, 0, view);
+                int expected = variants[v] == CSB_V1_VARIANT_ST21_EN
+                    ? 0xee : color[view];
+                if (page[y[view] * DM1_VIEWPORT_WIDTH + x[view]] != expected) {
+                    fprintf(stderr, "Native F0110 variant %d view %d mismatch\n",
+                            variants[v], view);
+                    ++failures;
+                }
+            }
+        }
+        runtime->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        raw_button[92] = 0;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(cfg, 0, 0, 3);
+        if (page[43 * DM1_VIEWPORT_WIDTH + 167] != 0xee) ++failures;
+    }
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;
 }

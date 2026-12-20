@@ -5,6 +5,10 @@
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
 - Correct the exterior frame of the CSB FM Towns utility zoom portrait.
 
+- Restore the CSB Amiga native door-button layer.
+
+- Correct CSB FM Towns utility box geometry, including dialog borders and selected color swatches.
+
 - Correct the CSB FM Towns Japanese source chooser background and Atari message expiration during scrolling.
 
 - Correct the CSB FM Towns Japanese utility dialog background color.

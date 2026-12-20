@@ -457,8 +457,15 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
     uint16_t door_word;
     int door_state;
 
-    if (!cfg || !(runtime = cfg->runtime_profile) ||
-        (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+    int amiga_button_only;
+    if (!cfg || !(runtime = cfg->runtime_profile)) return;
+    amiga_button_only =
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+    if ((!amiga_button_only &&
+         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
         !(dungeon = runtime->dungeon_handle) || runtime->current_level < 0 ||
         runtime->current_level >= dungeon->level_count) return;
@@ -485,6 +492,10 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 cfg->viewport_pixels, cfg->viewport_stride);
         }
     }
+    /* MEDIA720 Amiga and FM Towns share F0110's C1950..53 anchors,
+     * 8x9 source button and G0198/G0199 maps. The Amiga F0111 panel
+     * has a separate, still incomplete composition path. */
+    if (amiga_button_only) return;
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
         view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];
