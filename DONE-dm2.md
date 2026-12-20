@@ -2394,7 +2394,14 @@ toggles the same hero closed. M11 now routes Amiga F1 to the corresponding
 runtime status-owner transaction. The original-media map-24 fixture opens
 and closes the CHARSHEET with F1 and Back and checks the owner after each
 command; Mac's
-separate F1 route still passes its original-media tests. Amiga mouth clicks
-remain unverified.
+separate F1 route still passes its original-media tests. SPX v4
+`kskval1.h::_4976_0d9e[58]` maps mouth event `0x46` to input rectangle
+`0x8221` with left-button flag 2; `skuievnt.cpp:854-855` dispatches it
+to `CHAMPION_CONSUME_OBJECT`. Authentic Amiga GRAPHICS.DAT resolves RAW4
+`0x221` to `(112,32,16,16)`. The map-24 original-media fixture clicks
+that rectangle after F1, verifies a full-HP clamp and an empty flask in
+the cursor, and compares its record-pool and raw-dungeon bytes. Adjacent
+and right-button clicks leave the potion untouched. The test does not
+measure positive healing because the original hero begins at full HP.
 The generic host inventory toggles are rejected for Amiga so they cannot
 leave the panel and native owner out of sync.

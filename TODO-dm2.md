@@ -323,7 +323,8 @@ open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
 draws. The Amiga test now continues to `(3,1)` and picks up original DB8
 `0x601e` through an M11 viewport click, checking cursor, floor-chain detach
-and session snapshot. Amiga potion consumption remains open. The FM Towns
+and session snapshot. The Amiga kind-8 mouth route and full-HP flask
+postconditions are now verified below. The FM Towns
 test now follows the same pose and picks up original
 DB8 `0x601e` through M11 at `(115,125)`, checking cursor, floor-chain detach
 and snapshot. The authenticated SKULL.EXP event-80 Rect 7 is already in the
@@ -360,10 +361,12 @@ placement, as verified in DONE-dm2.md. Amiga F1 now selects the native
 CHARSHEET owner and a second F1 closes it in the original-media fixture.
 The host inventory toggle and leader-inventory commands remain unbound on
 Amiga, since their source event ownership has not been established.
-The kind-8 potion's Amiga mouth event and HP/flask postconditions remain
-unverified. SPX v4 uses event `0x46` and painted Rect 545 for the mouth;
-RAW4 rectangle `0x46` is an action hand, so an Amiga-specific input owner
-still needs to resolve the mouth hit before claiming potion consumption.
+The original kind-8 potion's Amiga mouth event now consumes it through the
+source `0x8221` input record; full HP remains clamped and the cursor holds
+an empty flask with pool/raw agreement. SPX v4 event `0x46` is distinct
+from RAW4 rectangle `0x46`, which is an action hand. The original hero starts
+at full HP, so numerical healing for an injured hero, injury RNG, food/water,
+other potion kinds and other Amiga inventory slots remain unverified.
 An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
 830 to 730 before NEW GAME commit, then reused the original DB8 and M11
 pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves

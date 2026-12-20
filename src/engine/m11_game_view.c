@@ -57773,6 +57773,37 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->inventoryPanelActive &&
+        m11_dm2_is_amiga_profile(
+            (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        DM2_V1_BootExpandedRectReceipt mouth_rect;
+        memset(&mouth_rect, 0, sizeof(mouth_rect));
+        /* SPX v4 kskval1.h::_4976_0d9e[58] maps event 0x46 to
+         * 0x8221 with left-button flag 2. skuievnt.cpp dispatches it to
+         * CHAMPION_CONSUME_OBJECT. RAW4 0x221, not action-hand 0x46,
+         * is the mouth input rectangle in this source table. */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            dm2_v1_runtime_get_inventory_eye_champion_index() >= 0 &&
+            dm2_v1_boot_query_expanded_rect_receipt(
+                profile, 0x0221u, &mouth_rect) && mouth_rect.valid &&
+            mouth_rect.rect.x == 112 && mouth_rect.rect.y == 32 &&
+            mouth_rect.rect.w == 16 && mouth_rect.rect.h == 16 &&
+            m11_point_in_rect(x, y, mouth_rect.rect.x,
+                mouth_rect.rect.y, mouth_rect.rect.w,
+                mouth_rect.rect.h)) {
+            if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
+                !dm2_v1_runtime_drink_water_from_leader_hand() &&
+                !dm2_v1_runtime_consume_potion_from_leader_hand())
+                return M11_GAME_INPUT_IGNORED;
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->inventoryPanelActive &&
         m11_dm2_is_mac_profile(
             (const DM2_V1_BootProfile *)state->dm2BootProfile)) {
         DM2_V1_BootProfile *profile =
