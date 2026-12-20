@@ -750,3 +750,10 @@ directory and `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the
 pitch-release evidence directory. The command trace and WRAM come from
 separate captures of the same input sequence. Their matching frame geometry
 and depth are checked by the diagnostic.
+
+The hand pointer owns directional input while active. Opening it during a
+camera tilt still allows the pitch to return to neutral on video edges.
+The optional `tests/test_nexus_v1_runtime_pitch_pointer.sh` regression uses
+Xvfb and xdotool to send physical keyboard events to the debug retail scene.
+It requires the same capture variables as the runtime camera input test and
+checks the pitch at both pointer toggles.
