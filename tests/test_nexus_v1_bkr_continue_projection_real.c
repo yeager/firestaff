@@ -125,7 +125,8 @@ static int check_moved_cards(const Nexus_V1_Level *level)
 }
 
 static int check_entity_pairs(const uint8_t *section, size_t size, size_t count,
-    const uint8_t *states, size_t state_size, size_t state_count)
+    const uint8_t *states, size_t state_size, size_t state_count,
+    const uint8_t *level_states, size_t level_size, size_t level_count)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
     static uint8_t wram[0x100000], table[512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
@@ -166,8 +167,22 @@ static int check_entity_pairs(const uint8_t *section, size_t size, size_t count,
             state_count, table, 20U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES) ||
         memcmp(table, expected, sizeof(table))) return 0;
     /* All 46 saved states already agree with the captured live slots. */
-    return nexus_v1_bkr_continue_project_entity_states(states, state_size,
-        state_count, table, sizeof(table)) && !memcmp(table, expected, sizeof(table));
+    if (!nexus_v1_bkr_continue_project_entity_states(states, state_size,
+            state_count, table, sizeof(table)) || memcmp(table, expected, sizeof(table))) return 0;
+    {
+        uint8_t entries[9U * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES], before[sizeof(entries)];
+        if (level_count != 8) return 0;
+        /* Context +0x30 points to 0x060d1b44 in the captured WorkRAM. */
+        memcpy(entries, wram + 0xd1b44U, sizeof(entries));
+        memcpy(before, entries, sizeof(entries));
+        if (nexus_v1_bkr_continue_project_level_states(level_states, level_count - 1U,
+                level_count, entries, sizeof(entries)) ||
+            nexus_v1_bkr_continue_project_level_states(level_states, level_size,
+                level_count, entries, sizeof(entries) - NEXUS_V1_BKR_LEVEL_ENTRY_BYTES) ||
+            memcmp(entries, before, sizeof(entries))) return 0;
+        return nexus_v1_bkr_continue_project_level_states(level_states, level_size,
+            level_count, entries, sizeof(entries)) && !memcmp(entries, before, sizeof(entries));
+    }
 }
 
 static int check_object_headers(const uint8_t *part, size_t span,
@@ -357,7 +372,9 @@ static int check_card(const char *root, const Corpus *c)
         if (c == &corpus[0] && !check_entity_pairs(bytes + level->offset + layout.parts[1].offset,
                 layout.parts[1].span, layout.parts[1].count,
                 bytes + level->offset + layout.parts[2].offset,
-                layout.parts[2].span, layout.parts[2].count)) return 0;
+                layout.parts[2].span, layout.parts[2].count,
+                bytes + level->offset + layout.parts[3].offset,
+                layout.parts[3].span, layout.parts[3].count)) return 0;
         if (!check_slot_bytes(bytes + level->offset + layout.parts[7].offset,
                 layout.parts[7].span, layout.parts[7].count, c == &corpus[0])) return 0;
         {

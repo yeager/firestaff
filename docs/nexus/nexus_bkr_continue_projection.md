@@ -526,6 +526,13 @@ or +7 of each type-0x22 slot. The type-0x12 callback remains unbound.
 All 46 saved bytes match the corresponding fields in the paired gameplay
 WorkRAM. The test verifies the full table remains identical after projection.
 
+`nexus_v1_bkr_continue_project_level_states` follows the part-3 stores
+in `FUN_06021ac4`. It updates the high nibble at +2 and the four bytes at +8
+in each 16-byte entry, preserving the low nibble. The 0xff terminator
+must follow the supplied entries. The 0x60 branch is rejected pending
+its indirect callback binding. All eight observed entries agree with
+the captured WorkRAM table at 0x060d1b44.
+
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
 The image was produced by changing the party leader and saving through the

@@ -125,6 +125,12 @@ int nexus_v1_bkr_continue_project_entity_pairs(const uint8_t *section, size_t si
 int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t size,
     size_t count, uint8_t *table, size_t table_size);
 
+/* FUN_06021ac4 updates 16-byte entries preceding the 0xff terminator.
+ * The 0x60 source branch requires an indirect callback and is rejected. */
+#define NEXUS_V1_BKR_LEVEL_ENTRY_BYTES 16U
+int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

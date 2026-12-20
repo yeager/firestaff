@@ -266,6 +266,33 @@ int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t s
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots;
+    if (!section || !table || count > size ||
+        table_size % NEXUS_V1_BKR_LEVEL_ENTRY_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_LEVEL_ENTRY_BYTES;
+    if (count >= slots || table[count * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES] != 0xffU) return 0;
+    for (size_t i = 0; i < count; ++i)
+        if (table[i * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES] == 0xffU ||
+            (section[i] & 0xf0U) == 0x60U) return 0;
+    if (!count) return 1;
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES;
+        uint8_t state = source[i] & 0xf0U;
+        slot[2] = state | (slot[2] & 0x0fU);
+        slot[8] = state == 0x10U ? 1U : 0U;
+        slot[9] = slot[10] = slot[11] = 0;
+    }
+    free(source);
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)
