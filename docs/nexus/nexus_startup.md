@@ -3816,6 +3816,10 @@ The first descriptor determines the reserved suffix above the bank. Every
 generated descriptor must match RAM. Contents of earlier allocations and
 command lists remain outside this reconstruction. The integration test renders
 the menu using the rebuilt bank and rejects a changed descriptor.
+`nexus_v1_title_session_install_initial_from_engine` loads the retail sources
+through the active engine file owner and runs the same initialization and
+installation path. Its integration test exercises source reconstruction and
+preservation of the previous session on an unsupported entry state.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data

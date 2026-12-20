@@ -4603,6 +4603,22 @@ int main(int argc, char **argv)
                                                                             memcmp(actual, expected, sizeof(actual)))
                                                                             return 232;
                                                                         {
+                                                                            Nexus_V1_TitleSceneHardware generated = hw;
+                                                                            struct Nexus_V1_TitleSession *prior = owned.owned_scene_session;
+                                                                            generated.vdp1_vram = NULL;
+                                                                            generated.vdp1_vram_size = 0;
+                                                                            if (nexus_v1_title_session_install_initial_from_engine(
+                                                                                    &owned, engine, 2, ram, 0x100000U, 1,
+                                                                                    &generated, parent, parent, &state, limits) ||
+                                                                                owned.owned_scene_session != prior ||
+                                                                                !nexus_v1_title_session_install_initial_from_engine(
+                                                                                    &owned, engine, 1, ram, 0x100000U, 1,
+                                                                                    &generated, parent, parent, &state, limits) ||
+                                                                                !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                                    &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                                memcmp(actual, expected, sizeof(actual))) return 257;
+                                                                        }
+                                                                        {
                                                                             const char *capture_dir =
                                                                                 getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
                                                                             if (capture_dir && *capture_dir &&

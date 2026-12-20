@@ -70,6 +70,16 @@ int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state,
     Nexus_V1_GameplayWorkspaceCapacity capacity);
 
+/* Load retail assets through the active engine source, initialize the title
+ * at the supplied loader boundary and install the owned scene. Null VDP1 VRAM
+ * requests source texture reconstruction. Failure preserves the session. */
+int nexus_v1_title_session_install_initial_from_engine(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, uint32_t entry_state, const uint8_t *ram, size_t ram_size,
+    int scene_verified, const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
 /* Update an owned session at a verified active title RAM boundary. Hardware
  * and source assets must still describe the same scene. The new RAM is copied
  * and the supplied menu frame is validated before publication. Failure leaves
