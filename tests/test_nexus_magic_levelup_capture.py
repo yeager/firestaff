@@ -7,6 +7,8 @@ import subprocess
 import sys
 
 HASHES = {
+    "rng-write-trace.csv": "de088669ffb60d04872f93342e6d858454cde7d76ac21d4a6b6770dffb8164fd",
+    "rng-write-trace-bundle.txt": "647f45f389a5a3bb0495674f13681b69e96e6413dd7b790b8870d2cabb15c543",
     "initial-row.bin": "ff2664a9fce4d4b7cdacaa8c64e5839e4e04a1754b30e1ee8457c299899d4d1e",
     "sh2-memory-write-trace.csv": "434496c54bd03c7ffd519a064a7d9c970aaa2b53a002a214eb781144229d3fe0",
     "sh2-memory-write-trace-bundle.txt": "0de1e28acdb40cd50b8b470262c7ed4dc42eeba2d1b3e842c64f7153546426d6",
@@ -48,7 +50,33 @@ def main():
     assert int.from_bytes(selected[:2], "big") == 4
     assert int.from_bytes(selected[4:], "big") == 32
     assert int.from_bytes(parent[4:], "big") == 531
-    print("Retail parent level transition agrees")
+    with (evidence / "rng-write-trace.csv").open(newline="") as stream:
+        states = [int(r["value"], 0) for r in csv.DictReader(stream)
+                  if "0x603a094" in r["caller_stack_targets"]]
+    assert len(states) == 8
+    mask = (1 << 32) - 1
+    seed = ((states[0] - 11) * pow(0xbb40e62d, -1, 1 << 32)) & mask
+    state = seed
+    for expected in states:
+        state = (state * 0xbb40e62d + 11) & mask
+        assert state == expected
+    output = subprocess.check_output(
+        [sys.argv[1], str(root / "RHIFIX.BIN"), "dae0e980", "--priest-level",
+         str(evidence / "initial-row.bin"), "0", "16", "1", str(seed), "0xc56"],
+        text=True).split()
+    assert int(output[0]) == states[-1]
+    row = bytes.fromhex(output[1])
+    for pc, offset, width in (
+        (0x603a1c2, 0x66, 1), (0x603a1da, 0x6c, 1),
+        (0x603a298, 0x63, 1), (0x603a2ba, 0x14, 4),
+        (0x603a2d4, 0x69, 1), (0x603a2f0, 0x04, 4),
+        (0x603a314, 0x0c, 4), (0x603a32e, 0x33, 1),
+    ):
+        address, value = writes[pc]
+        assert address == 0x607fba0 + offset
+        assert int.from_bytes(row[offset:offset + width], "big") == value, hex(pc)
+    assert int.from_bytes(row[0x54:0x58], "big") & 0x100
+    print("Retail parent level transition and priest writes agree")
     return 0
 
 

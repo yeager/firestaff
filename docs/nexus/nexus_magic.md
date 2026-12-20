@@ -437,7 +437,7 @@ checkpoint with the parent skill 2 XP changed from 0 to 499. This
 instrumented state was prepared solely to trigger the original level-up
 path. The failed cast awarded 16 before the retail multiplier, producing
 32 XP and a parent level change from 1 to 2. The trace also records the
-subsequent level-up writes, whose full implementation remains open.
+subsequent level-up writes. The priest branch is now covered below.
 
 The private `spell-levelup` bundle includes the initial row, complete
 bounded SH-2 write trace, input trace and final high work RAM. The trace
@@ -445,3 +445,15 @@ SHA-256 is `434496c54bd03c7ffd519a064a7d9c970aaa2b53a002a214eb781144229d3fe0`.
 Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the parent evidence directory
 and run `nexus_magic_levelup_capture` to verify the initial writes and
 level comparison against the captured execution.
+
+### Priest level-up writes
+
+`nexus_v1_magic_priest_level_up` applies the parent-2 row writes after a
+reported level increase. It advances the shared retail random state and
+uses the low bit of the source word at 0604b98c. The caller owns the
+external notification at 0603a320 and the rest of the spell lifecycle.
+
+The instrumented level-up capture also records all eight random-state
+writes used by this branch. `nexus_magic_levelup_capture` compares the
+resulting state and the priest's stat and attribute writes with the trace.
+The other parent branches and live gameplay integration remain open.

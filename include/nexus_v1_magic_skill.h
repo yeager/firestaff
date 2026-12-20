@@ -34,6 +34,14 @@ int nexus_v1_magic_skill_award_levels(const Nexus_V1_MagicSpellRecord *record,
     uint8_t *row, size_t row_size, uint8_t multiplier, uint16_t skill_value,
     uint8_t fixed_level, Nexus_V1_MagicAwardLevels *levels);
 
+/* Apply the row writes of the priest level-up branch at 0603a18a.
+ * The caller supplies the shared random state and the low bit of the
+ * word at 0604b98c. External notifications at 0603a320 remain caller-owned.
+ * Invoke only after a parent-2 level increase. Invalid input is unchanged. */
+int nexus_v1_magic_priest_level_up(uint8_t *row, size_t row_size,
+    const Nexus_V1_MagicAwardLevels *levels, uint32_t *random_state,
+    uint32_t random_bias);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,

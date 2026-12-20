@@ -138,6 +138,60 @@ int nexus_v1_magic_skill_award_levels(const Nexus_V1_MagicSpellRecord *record,
     return 1;
 }
 
+static uint32_t award_random(uint32_t *state)
+{
+    /* 06027fe6, 06028006 and 06027fce advance the same state. */
+    *state = *state * UINT32_C(0xbb40e62d) + 11u;
+    return *state >> 8;
+}
+
+int nexus_v1_magic_priest_level_up(uint8_t *row, size_t row_size,
+    const Nexus_V1_MagicAwardLevels *levels, uint32_t *random_state,
+    uint32_t random_bias)
+{
+    uint8_t next[0x70];
+    uint32_t state, health, stamina, mana, level, gain, health_gain, extra;
+    unsigned bit1, bit2, bit3, draw;
+    if (!row || row_size < sizeof(next) || !levels || !random_state ||
+        levels->previous_level < 1 || levels->current_level <= levels->previous_level ||
+        levels->current_level > 24) return 0;
+    health = skill_be32(row + 0x0c);
+    stamina = skill_be32(row + 0x14);
+    mana = skill_be32(row + 0x04);
+    if (health > 9999u || stamina > 900u || mana > 999u) return 0;
+    memcpy(next, row, sizeof(next));
+    state = *random_state;
+    level = (uint32_t)levels->current_level;
+    (void)award_random(&state);
+    bit1 = (award_random(&state) + random_bias) & 1u;
+    bit2 = (award_random(&state) + random_bias) & 1u;
+    bit3 = (award_random(&state) + random_bias) & 1u;
+    next[0x66] = (uint8_t)(next[0x66] + bit2);
+    next[0x6c] = (uint8_t)(next[0x6c] + bit3);
+    next[0x63] = (uint8_t)(next[0x63] + bit1);
+    stamina += level;
+    draw = award_random(&state) & 3u;
+    extra = level - 1u;
+    if (draw < extra) extra = award_random(&state) & 3u;
+    stamina += extra;
+    if (stamina > 900u) stamina = 900u;
+    skill_put32(next + 0x14, stamina);
+    next[0x69] = (uint8_t)(next[0x69] + award_random(&state) % 3u);
+    gain = level + (level + 1u) / 2u;
+    mana += gain + award_random(&state) % (gain / 2u + 1u);
+    if (mana > 999u) mana = 999u;
+    skill_put32(next + 0x04, mana);
+    health_gain = health / 25u;
+    health += health_gain + award_random(&state) % (health_gain / 2u + 1u);
+    if (health > 9999u) health = 9999u;
+    skill_put32(next + 0x0c, health);
+    next[0x33] = 0x7f;
+    skill_put32(next + 0x54, skill_be32(next + 0x54) | 0x100u);
+    memcpy(row, next, sizeof(next));
+    *random_state = state;
+    return 1;
+}
+
 int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
     const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value)
 {
