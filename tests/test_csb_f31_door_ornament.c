@@ -26,6 +26,14 @@ static void check_d2l_dispatch(void *user, int x, int y, int view)
 static uint8_t native_center_d3[10 * 42];
 static uint8_t native_side_d2c[18 * 65];
 static uint8_t native_side_d1c[25 * 94];
+static int d0_order[16], d0_order_count;
+static int d0_order_provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
+{
+    (void)user; (void)pixels; (void)w; (void)h;
+    if ((graphic == 86 || graphic == 93 || graphic == 94) && d0_order_count < 16)
+        d0_order[d0_order_count++] = graphic;
+    return 0;
+}
 static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
 {
     (void)user;
@@ -904,6 +912,32 @@ int main(void)
             page[106 * DM1_VIEWPORT_WIDTH + 179] != 3 ||
             page[107 * DM1_VIEWPORT_WIDTH + 44] == 3 ||
             page[12 * DM1_VIEWPORT_WIDTH + 60] == 7) ++failures;
+    }
+    /* F0128 calls D0L and D0R before D0C. Record actual graphic
+     * requests, including missing assets, to verify presentation order. */
+    {
+        DM1_Viewport3DState viewport;
+        uint8_t aspect[7 * 7];
+        int left = -1, right = -1, center = -1;
+        memset(aspect, DM1_VP_ELEMENT_CORRIDOR, sizeof(aspect));
+        aspect[5 * 7 + 2] = aspect[5 * 7 + 4] = DM1_VP_ELEMENT_WALL;
+        aspect[5 * 7 + 3] = DM1_VP_ELEMENT_DOOR_SIDE;
+        dm1_viewport_3d_init(&viewport, page, DM1_VIEWPORT_WIDTH);
+        viewport.dungeon_grid = aspect;
+        viewport.dungeon_aspect_grid = aspect;
+        viewport.dungeon_width = viewport.dungeon_height = 7;
+        viewport.native_floor_ceiling_parity = true;
+        viewport.csb_native_wall_front_ornaments = true;
+        viewport.source_graphics_required = true;
+        viewport.graphic_provider_callback = d0_order_provider;
+        d0_order_count = 0;
+        dm1_viewport_3d_draw_frame(&viewport, 0, 3, 5);
+        for (int i = 0; i < d0_order_count; ++i) {
+            if (d0_order[i] == 94) left = i;
+            if (d0_order[i] == 93) right = i;
+            if (d0_order[i] == 86) center = i;
+        }
+        if (left < 0 || right < 0 || center <= left || center <= right) ++failures;
     }
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;

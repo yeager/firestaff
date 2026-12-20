@@ -5405,3 +5405,9 @@ interactive capture comparisons remain open.
 F0121 and F0124 use native top and side frame dimensions and anchors.
 Focused raster checks cover mirrored side strips and layer order. The
 original interactive captures remain unverified.
+
+## CSB Amiga D0C layer order (2026-12-20)
+
+F0128 presents the D0C door-side frame after the D0L and D0R side squares.
+The native Amiga path now uses that order. A focused dispatch test records
+graphic requests and checks the frame is requested after both sides.

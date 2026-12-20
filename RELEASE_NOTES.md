@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga D0C door-frame presentation order.
+
 - Correct native CSB Amiga D2C and D1C door frame geometry.
 
 - Restore native CSB Amiga D3 door frame placement and side-panel composition.
