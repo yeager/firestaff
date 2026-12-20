@@ -52,7 +52,7 @@ static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
             frame(b,sp,6,0x11,0x80) && frame(b,sp,8,0x13,0x40);
     return frame(b,sp,0,0x50,0xec) &&
         ((frame(b,sp,2,0xcf,0x40) && frame(b,sp,4,0x6b,0x40)) ||
-         (frame(b,sp,2,0xf7,0xeb) && frame(b,sp,4,0xa6,0x40)) ||
+         (frame(b,sp,2,0xf7,0xeb) && (frame(b,sp,4,0xa6,0x40) || theron_v1_syscard_cd_save_exec_frame(b,sp,4))) ||
          (frame(b,sp,2,0xe2,0x81) && frame(b,sp,4,0x11,0x80) &&
           frame(b,sp,6,0x13,0x40)));
 }

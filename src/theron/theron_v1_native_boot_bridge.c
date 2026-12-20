@@ -3699,7 +3699,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         /* Continue the selected bitmap rectangle and nested surface helper. */
-        if (b->phase==BOOT_LOADED && b->startup_play_far &&
+        if (b->phase==BOOT_LOADED && (b->startup_play_far ||
+            theron_v1_selected_bitmap_second_frame(&h->bus,b->startup_far_source.jp)) &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             h->bus.mpr[5]==0x70u && h->bus.mpr[6]==0x6bu &&
             ((h->cpu.pc>=(b->startup_far_source.jp?0xb92au:0xb9adu) &&

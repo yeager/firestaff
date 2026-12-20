@@ -1,3 +1,4 @@
+#include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_real_slot.h"
@@ -208,6 +209,22 @@ static bool run(const char *path,const char *md5,bool jp)
    ar[0x1ea]^=1u;
    CHECK(!theron_v1_startup_row_bitmap_owns(&x,&a,jp));
    ar[0x1ea]^=1u;
+   /* Execute the inline trampoline after the bitmap's TII. */
+   a.pc=jp?0xb927u:0xb9aau; count=0;
+   while(a.pc!=(jp?0xb92au:0xb9adu) && count++<50u)
+    CHECK(theron_v1_startup_46f9_caller_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<50u && a.sp==0xe5u &&
+         theron_v1_selected_bitmap_second_frame(&x,jp));
+   TheronV1SelectedBitmapSource bitmap;
+   CHECK(theron_v1_selected_bitmap_read(raw,n,md5,&bitmap));
+   ar[0x1ea]^=1u;
+   CHECK(!theron_v1_selected_bitmap_body_step(&bitmap,&x,&a,&cycles));
+   ar[0x1ea]^=1u;
+   count=0;
+   while(a.pc!=(jp?0xb8c3u:0xb946u) && count++<30u)
+    CHECK(theron_v1_selected_bitmap_body_step(&bitmap,&x,&a,&cycles) && cycles);
+   CHECK(count<30u && a.sp==0xe3u);
+
    free(vdc);
   }
   /* Restore the two source bytes modified by the caller before the next case. */

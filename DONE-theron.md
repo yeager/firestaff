@@ -1,3 +1,16 @@
+## 2026-12-20 — extend bitmap and CD_EXEC handoffs
+
+The mirrored ground caller now enters the bitmap body through its
+first rectangle call. The post-save descriptor also reaches CD_EXEC
+with the regional return frame. Original JP and US tests cover both
+handoffs, including replacement of the caller bytes. Native dungeon
+play and the loaded entry remain unverified.
+
+Native CDDA now preserves its playback position when SAPEP changes the
+endpoint during playback or a pending play seek. A real SAPSP restart
+restores the normal or silent mode. Original JP TOC tests cover both
+paths. Paused and past-end SAPEP cases remain open.
+
 ## 2026-12-20 — extend the ground mapper and CDDA commands
 
 The second regional ground caller now executes its mapper and hands off

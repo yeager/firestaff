@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron bitmap and post-save CD_EXEC handoffs. Preserve CDDA position on in-play SAPEP commands. Dungeon play remains unverified.
+
 - Extend the native Theron ground mapper and preserve CDDA playback on repeated SAPSP commands.
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.

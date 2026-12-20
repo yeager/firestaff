@@ -1,3 +1,4 @@
+#include "theron_v1_selected_source_match.h"
 #include "theron_v1_selected_bitmap_prefix.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -20,6 +21,23 @@ static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t y,uint8_t *v)
 }
 /* The glyph far caller enters the same bitmap body with its saved
  * mapper and return chain below the saved X/Y. */
+bool theron_v1_selected_bitmap_second_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+    if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]!=0x68 || b->mpr[3]!=0x6b || b->mpr[5]!=0x70 ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+    const uint8_t frame[]={
+        jp?0x77:0x7d,0x45,jp?0x1c:0x2a,0xc8,jp?0x77:0x7d,0x45,
+        jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,jp?0x77:0x7d,0x45,
+        jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+        jp?0x04:0x07,0x42,0x3f,0x40};
+    uint16_t caller=jp?0xc871:0xc87f;
+    const uint8_t call[]={0x20,jp?0x20:0xa3,0xb9};
+    return eq(b,0x4036,jp?0x4a:0x50) &&
+        eq(b,0x2001,(uint8_t)caller) && eq(b,0x2002,(uint8_t)(caller>>8)) &&
+        selected_source_matches(b,0x21e8,frame,sizeof frame) &&
+        selected_source_matches(b,(uint16_t)(caller-2u),call,sizeof call);
+}
 bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t *anchor)
 {
     if (!b || !b->bound || !jp || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
@@ -56,12 +74,14 @@ bool theron_v1_selected_bitmap_body_step(const TheronV1SelectedBitmapSource *s,
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_owns(b,cpu,s->jp) &&
         theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
+    bool second=s && theron_v1_selected_bitmap_second_frame(b,s->jp);
     unsigned shift=b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0;
-    uint8_t anchor=glyph?glyph_sp:(uint8_t)(0xdfu+shift);
-    uint16_t caller=glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint8_t anchor=second?0xe5u:glyph?glyph_sp:(uint8_t)(0xdfu+shift);
+    uint16_t caller=second?(s->jp?0xc871u:0xc87fu):
+        glyph?0xda3au:(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
-        (!glyph && (b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||
+        (!glyph && !second && (b->mpr[5]!=0x70 || b->mpr[6]!=0x6b ||
          !theron_v1_selected_bitmap_frame(b,s->jp))) ||
         !eq(b,0x2001,(uint8_t)caller) || !eq(b,0x2002,(uint8_t)(caller>>8))) return false;
     uint16_t base=s->jp?0xb92a:0xb9ad, rect=s->jp?0xb8c3:0xb946;

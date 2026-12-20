@@ -1,6 +1,11 @@
+## 2026-12-20 — finish CDDA endpoint cases
+
+Verify SAPEP while paused and when the requested endpoint has already
+passed. Continue native loaded startup and interactive dungeon verification.
+
 ## 2026-12-20 — continue the second ground helper
 
-Verify the mirrored bitmap return and continue its regional caller. Continue the post-save descriptor
+Continue the mirrored bitmap rectangle return and regional caller. Continue the post-save descriptor
 loop after its verified return.
 Verify native dungeon movement and interactive save and reload using
 original media.

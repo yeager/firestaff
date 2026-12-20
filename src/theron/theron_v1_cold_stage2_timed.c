@@ -2037,7 +2037,8 @@ bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
         returned->pc!=0xebf8u || returned->sp!=(uint8_t)(t->host->cpu.sp+2u) ||
         (returned->p&0x28u) ||
         !exec_frame(&t->host->bus,t->host->cpu.sp,0,0xf7,0xeb) ||
-        !exec_frame(&t->host->bus,t->host->cpu.sp,2,0xa6,0x40)) return false;
+        !(exec_frame(&t->host->bus,t->host->cpu.sp,2,0xa6,0x40) ||
+          theron_v1_syscard_cd_save_exec_frame(&t->host->bus,t->host->cpu.sp,2))) return false;
     t->host->cpu=*returned;
     t->cd_exec_read_wait=false;
     return true;

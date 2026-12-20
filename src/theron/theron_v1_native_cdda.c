@@ -500,6 +500,9 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             c->cd_active=true;
             if (!seek(c,tick,lba,end,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
+            /* SAPSP also selects NORMAL or SILENT, overriding any
+             * preceding SAPEP loop/interrupt mode on a real restart. */
+            c->play_mode=cmd[1] ? 3u : 0u;
             c->last_sapsp_tick=tick; c->sapsp_seen=true;
         } else if (cmd[0]==0xd9u) {
             /* PCE Fast switches on the complete SAPEP mode byte.
@@ -512,7 +515,19 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             } else {
                 if (!bound_audio_range(c,toc,e.start,lba)) return false;
                 c->play_mode=mode;
-                if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
+                if (e.mode==THERON_CDDA_PLAYING || e.mode==THERON_CDDA_SEEK_PLAY) {
+                    /* PCE Fast SAPEP changes the end and play mode in place.
+                     * It leaves read_sec and CDDAReadPos untouched. Preserve
+                     * the existing seek/sample clock rather than rewinding.
+                     * Limit this path to an end still in the future. */
+                    uint64_t end_tick;
+                    uint64_t delta=(uint64_t)lba-e.start-1u;
+                    if (delta>UINT64_MAX-e.sector ||
+                        !sector_tick(e.sector+delta,&end_tick) || end_tick<=tick)
+                        return false;
+                    e.tick=tick; e.end=lba;
+                    if (!event(c,e)) return false;
+                } else if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
             }
         } else return false;
         /* SAPSP raises transfer-done immediately. SAPEP only raises it

@@ -23,6 +23,8 @@ unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *,boo
 uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *,bool jp);
 /* Internal shared guard for the selected nested far frame. */
 bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *,bool jp);
+/* The second ground caller retains an additional inline return frame. */
+bool theron_v1_selected_bitmap_second_frame(TheronV1SceneColdMappedBus *,bool);
 bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *,bool,uint8_t *);
  /* The glyph far target shares the bitmap body with a different outer frame. */
 bool theron_v1_selected_bitmap_glyph_owns(TheronV1SceneColdMappedBus *,

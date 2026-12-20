@@ -142,6 +142,35 @@ int main(int argc,char **argv)
     assert(repeat.live.tick==original.tick); /* limit-1 since last repeat */
     assert(theron_v1_native_cdda_command(&repeat,&toc,playing+2*limit,sapsp,&status,&done));
     assert(repeat.live.mode==THERON_CDDA_SEEK_PAUSE && repeat.live.tick!=original.tick);
+    /* SAPEP while playing changes the endpoint/mode without resetting
+     * read_sec or CDDAReadPos. The source also leaves an ongoing seek intact. */
+    TheronV1NativeCdda end_change={0};
+    end_change.bound=true; end_change.start[0]=toc.tracks[12].start_lba;
+    end_change.end[0]=toc.tracks[13].start_lba;
+    end_change.audio[0]=cd.audio[0];
+    end_change.head_lba=end_change.start[0];
+    sapsp[1]=1;
+    assert(theron_v1_native_cdda_command(&end_change,&toc,100,sapsp,&status,&done));
+    TheronV1CddaEvent before=end_change.live;
+    uint8_t end_cmd[10]={0xd9,2,0x14,0,0,0,0,0,0,0x80};
+    assert(theron_v1_native_cdda_command(&end_change,&toc,101,end_cmd,&status,&done));
+    assert(!status && !done && end_change.live.mode==THERON_CDDA_SEEK_PLAY &&
+        end_change.live.sector==before.sector && end_change.live.start==before.start);
+    playing=sector_tick(before.sector);
+    assert(theron_v1_native_cdda_advance(&end_change,playing,&done));
+    before=end_change.live;
+    assert(before.mode==THERON_CDDA_PLAYING);
+    assert(theron_v1_native_cdda_command(&end_change, &toc,
+        playing+1000,end_cmd,&status,&done));
+    assert(!status && !done && end_change.live.mode==THERON_CDDA_PLAYING &&
+        end_change.live.sector==before.sector && end_change.live.start==before.start &&
+        end_change.play_mode==2u);
+    /* A real SAPSP restart selects NORMAL, replacing SAPEP interrupt.
+     * A suppressed repeated SAPSP above deliberately leaves mode alone. */
+    assert(playing+1001-100>limit);
+    assert(theron_v1_native_cdda_command(&end_change,&toc,playing+1001,
+        sapsp,&status,&done));
+    assert(end_change.live.mode==THERON_CDDA_SEEK_PLAY && end_change.play_mode==3u);
     theron_v1_native_cdda_close(&cd);
     assert(!d.cdda && !dma.cdda);
     theron_v1_cd_media_close(media);

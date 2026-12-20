@@ -122,6 +122,17 @@ static inline bool theron_v1_syscard_cd_save_boot_return(
     }
     return false;
 }
+/* The first post-save descriptor enters CD_EXEC directly, outside the
+ * retry BSR. The code at $4000 may be replaced by the transfer itself. */
+static inline bool theron_v1_syscard_cd_save_exec_frame(
+    TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x80 && b->mpr[3]==0x81 && b->mpr[4]==0x82 &&
+        b->mpr[5]==0x83 && b->mpr[6]==0x84 && b->mpr[7]==0 &&
+        (theron_v1_syscard_ad_frame(b,sp,off,0x40a0) ||
+         theron_v1_syscard_ad_frame(b,sp,off,0x40a4));
+}
 static inline bool theron_v1_syscard_cd_service_context(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {

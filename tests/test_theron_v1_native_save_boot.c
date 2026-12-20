@@ -1,6 +1,7 @@
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_init.h"
+#include "theron_v1_syscard_cd_exec.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -217,6 +218,41 @@ static void run(const char *path,unsigned slot,bool jp)
         assert(theron_v1_native_save_boot_cd_return(&bus,&c,&ncycles,&next));
         assert(theron_v1_native_save_boot_cd_return(&bus,&c,&ncycles,&next) &&
             next==1u && c.pc==post+142u && c.sp==0xfd);
+        /* Successful retry exits the BSR, then the first descriptor calls
+         * CD_EXEC directly. The destination can overwrite the caller. */
+        c.pc=(uint16_t)(post+101u); c.sp=0xff;
+        uint8_t first_expected[4];
+        uint16_t first_table=slot==6 ? 0x40d3u : 0x40cfu;
+        for(unsigned i=0;i<4;i++)
+            assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(first_table+i),&first_expected[i]));
+        for(unsigned i=0;i<18u;i++) {
+            assert(theron_v1_native_save_boot_cd(&bus,&c,&ncycles,&service));
+            assert(!service);
+        }
+        assert(theron_v1_native_save_boot_cd(&bus,&c,&ncycles,&service) && service);
+        assert(c.pc==0xe00f && c.sp==0xfd && ram[0x1fe]==(uint8_t)(post+139u) &&
+            ram[0x1ff]==0x40 && ram[0xfa]==0 && ram[0xfb]==0x40 && ram[0xff]==1 &&
+            ram[0xfc]==first_expected[0] && ram[0xfe]==first_expected[1] &&
+            ram[0xfd]==first_expected[2] && ram[0xf8]==first_expected[3]);
+        assert(theron_v1_syscard_cd_save_exec_frame(&bus,c.sp,0));
+        for(unsigned i=0;i<2;i++) {
+            ram[0x1fe + i]^=1u;
+            assert(!theron_v1_syscard_cd_save_exec_frame(&bus,c.sp,0));
+            ram[0x1fe + i]^=1u;
+        }
+        for(unsigned i=0;i<7u;i++) {
+            TheronV1CdExecResult r=theron_v1_syscard_cd_exec_step(&bus,&c,&ncycles);
+            assert(r==(i==6u ? THERON_CD_EXEC_READ : THERON_CD_EXEC_STEP));
+        }
+        assert(c.pc==0xec05 && c.sp==0xfb && ram[0x1fc]==0xf7 && ram[0x1fd]==0xeb);
+        /* Simulate the read completing after replacing the caller code. */
+        uint8_t *caller=cd+24u*8192u+(post+137u-0x4000u),old=*caller;
+        *caller^=1u; c.pc=0xebf8; c.sp=0xfd; c.a=0;
+        for(unsigned i=0;i<5u;i++) {
+            TheronV1CdExecResult r=theron_v1_syscard_cd_exec_step(&bus,&c,&ncycles);
+            assert(r==(i==4u ? THERON_CD_EXEC_JUMP : THERON_CD_EXEC_STEP));
+        }
+        assert(c.pc==0x4000 && c.sp==0xff); *caller=old;
         bus.mpr[2]=0x80; bus.mpr[4]=0x82; bus.mpr[5]=0x83; bus.mpr[6]=0x6d;
         bus.storage.system_rom=saved_rom; bus.storage.rom_size=saved_size;
         bus.mpr[3]=saved_mpr3; c=saved_cpu;

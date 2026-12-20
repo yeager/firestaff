@@ -177,14 +177,16 @@ bool theron_v1_native_save_boot_cd(TheronV1SceneColdMappedBus *b,
         return false;
     int slot=entry(b);
     if(slot==-2) return false;
-    uint16_t base=slot==-1 ? 0x4019u : 0x4015u, loop=base+142u;
+    uint16_t base=slot==-1 ? 0x4019u : 0x4015u;
+    bool first=cpu->pc>=base+101u && cpu->pc<=base+137u;
+    uint16_t loop=base+(first ? 101u : 142u);
     uint8_t bsr[]={0x44,0x3d,0x80,0x12};
-    uint16_t table=slot==-1 ? 0x40dau : 0x40d6u;
+    uint16_t table=(uint16_t)((slot==-1 ? 0x40dau : 0x40d6u)-(first ? 7u : 0u));
     uint8_t code[]={0x82,0xbd,(uint8_t)table,0x40,0x85,0xfc,0xe8,
         0xbd,(uint8_t)table,0x40,0x85,0xfe,0xe8,
         0xbd,(uint8_t)table,0x40,0x85,0xfd,0xe8,
         0xbd,(uint8_t)table,0x40,0x85,0xf8,0xa9,0,0x85,0xfa,
-        0xa9,0x30,0x85,0xfb,0xa9,1,0x85,0xff,0x20,0x09,0xe0};
+        0xa9,first ? 0x40 : 0x30,0x85,0xfb,0xa9,1,0x85,0xff,0x20,first ? 0x0f : 0x09,0xe0};
     if(!bytes(b,base+79u,bsr,sizeof bsr) || !bytes(b,loop,code,sizeof code))
         return false;
     TheronV1ColdCpu c=*cpu;
@@ -201,10 +203,10 @@ bool theron_v1_native_save_boot_cd(TheronV1SceneColdMappedBus *b,
         unsigned off=(uint16_t)(c.pc-loop), i=0;
         while(i<sizeof offsets/sizeof offsets[0] && off!=offsets[i]) ++i;
         uint8_t lo,hi;
-        if(i==sizeof offsets/sizeof offsets[0] || c.sp!=0xfd ||
-           !theron_v1_scene_cold_bus_read(b,0x21fe,&lo) ||
+        if(i==sizeof offsets/sizeof offsets[0] || c.sp!=(first ? 0xff : 0xfd) ||
+           (!first && (!theron_v1_scene_cold_bus_read(b,0x21fe,&lo) ||
            !theron_v1_scene_cold_bus_read(b,0x21ff,&hi) ||
-           (uint16_t)(lo|((unsigned)hi<<8))!=base+80u) return false;
+           (uint16_t)(lo|((unsigned)hi<<8))!=base+80u))) return false;
         switch(off) {
         case 0: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags. */
         case 1: case 7: case 13: case 19:
@@ -225,9 +227,9 @@ bool theron_v1_native_save_boot_cd(TheronV1SceneColdMappedBus *b,
             c.a=code[off+1u]; nz(&c); c.pc+=2; n=2; break;
         case 36: {
             uint16_t raw=loop+38u;
-            if(!theron_v1_scene_cold_bus_write(b,0x21fd,(uint8_t)(raw>>8)) ||
-               !theron_v1_scene_cold_bus_write(b,0x21fc,(uint8_t)raw)) return false;
-            c.sp=0xfb; c.pc=0xe009; n=7; call=true; break;
+            if(!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),(uint8_t)(raw>>8)) ||
+               !theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|(uint8_t)(c.sp-1u)),(uint8_t)raw)) return false;
+            c.sp-=2; c.pc=first ? 0xe00f : 0xe009; n=7; call=true; break;
         }
         default: return false;
         }

@@ -289,7 +289,6 @@ static bool bitmap_row_frame(TheronV1SceneColdMappedBus *b,bool jp,
   * preceding JSR frame beneath the bitmap's return. */
  uint16_t ground=jp?0xc861u:0xc86fu;
  if(b->mpr[3]==0x6b && b->mpr[5]==0x70 && b->mpr[6]==0x6b &&
-    sw(b,0xe5,1,(uint16_t)(ground+16u)) &&
     sw(b,0xe5,3,jp?0x4577u:0x457du) &&
     sw(b,0xe5,5,jp?0xc81cu:0xc82au) &&
     sw(b,0xe5,7,jp?0x4577u:0x457du) &&

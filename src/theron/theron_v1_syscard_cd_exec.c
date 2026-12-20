@@ -1,4 +1,5 @@
 #include "theron_v1_syscard_cd_exec.h"
+#include "theron_v1_syscard_cd_context.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
 static bool wr(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
@@ -27,10 +28,19 @@ TheronV1CdExecResult theron_v1_syscard_cd_exec_step(
     uint8_t lo,hi;
     unsigned n;
     if (c.pc!=0xec02u && c.pc!=0xec05u &&
-        !frame(b,c.sp,0,0xa6,0x40)) return THERON_CD_EXEC_INVALID;
+        !(frame(b,c.sp,0,0xa6,0x40) || theron_v1_syscard_cd_save_exec_frame(b,c.sp,0))) return THERON_CD_EXEC_INVALID;
     switch (c.pc) {
     case 0xe00f:
-        if (!frame(b,c.sp,0,0xa6,0x40) ||
+        if (!(frame(b,c.sp,0,0xa6,0x40) ||
+              (theron_v1_syscard_cd_save_exec_frame(b,c.sp,0) &&
+               ((theron_v1_syscard_ad_frame(b,c.sp,0,0x40a0) &&
+                 theron_v1_scene_cold_bus_read(b,0x409e,&lo) && lo==0x20 &&
+                 theron_v1_scene_cold_bus_read(b,0x409f,&lo) && lo==0x0f &&
+                 theron_v1_scene_cold_bus_read(b,0x40a0,&lo) && lo==0xe0) ||
+                (theron_v1_syscard_ad_frame(b,c.sp,0,0x40a4) &&
+                 theron_v1_scene_cold_bus_read(b,0x40a2,&lo) && lo==0x20 &&
+                 theron_v1_scene_cold_bus_read(b,0x40a3,&lo) && lo==0x0f &&
+                 theron_v1_scene_cold_bus_read(b,0x40a4,&lo) && lo==0xe0)))) ||
             !rd(b,0x20fa,&lo) || !rd(b,0x20fb,&hi) || lo || hi!=0x40u)
             return THERON_CD_EXEC_INVALID;
         c.pc=0xebec; n=4; break;
@@ -47,7 +57,7 @@ TheronV1CdExecResult theron_v1_syscard_cd_exec_step(
             return THERON_CD_EXEC_INVALID;
         c.pc=0xec05; n=8; break;
     case 0xec05:
-        if (!frame(b,c.sp,0,0xf7,0xeb) || !frame(b,c.sp,2,0xa6,0x40))
+        if (!frame(b,c.sp,0,0xf7,0xeb) || !(frame(b,c.sp,2,0xa6,0x40) || theron_v1_syscard_cd_save_exec_frame(b,c.sp,2)))
             return THERON_CD_EXEC_INVALID;
         *cycles=0; return THERON_CD_EXEC_READ;
     case 0xebf8:
