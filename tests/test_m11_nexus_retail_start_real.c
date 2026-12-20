@@ -16,6 +16,46 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
+/* Exercise the owned session against the authenticated title capture.
+ * The state-two counters are diagnostic inputs to the retail code path. */
+static int verify_title_state2_session(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *menu)
+{
+    uint8_t *original = NULL, *seed = NULL;
+    Nexus_V1_TitleState2Result result;
+    int ok = 0, installed = 0;
+    if (!title || !title->scene_binding || !title->scene_binding->scene ||
+        title->scene_binding->scene->work_ram_size != 0x100000u) return 0;
+    original = malloc(0x100000u);
+    seed = malloc(0x100000u);
+    if (!original || !seed) goto done;
+    memcpy(original, title->scene_binding->scene->work_ram_high, 0x100000u);
+    memcpy(seed, original, 0x100000u);
+    memset(seed + 0x82d0c, 0, 4);
+    seed[0x82d0f] = 2;
+    memset(seed + 0x82d64, 0, 4);
+    memset(seed + 0x82d28, 0, 4);
+    seed[0x82d2b] = 1;
+    seed[0x82d2f] = 4;
+    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
+        goto done;
+    installed = 1;
+    if (!nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
+        !result.processed || result.sound_pending) goto done;
+    {
+        const uint8_t *ram = title->scene_binding->scene->work_ram_high;
+        if (ram[0x82d0f] != 3 || ram[0x80af1] != 7 || ram[0x80af7] != 4 ||
+            ram[0x96197] || ram[0x96199] || ram[0x9619b]) goto done;
+    }
+    ok = 1;
+done:
+    if (installed && !nexus_v1_title_session_update_from_work_ram(
+            title, original, 0x100000u, 1, menu)) ok = 0;
+    free(seed);
+    free(original);
+    return ok;
+}
+
 int main(void)
 {
     static M11_GameViewState view;
@@ -90,6 +130,11 @@ int main(void)
             fprintf(stderr, "Nexus source title menu failed\n");
             M11_GameView_Shutdown(&view);
             return 9;
+        }
+        if (!verify_title_state2_session(title, &view.nexusState.retail_title_menu)) {
+            fprintf(stderr, "Nexus title state-two session update failed\n");
+            M11_GameView_Shutdown(&view);
+            return 23;
         }
         {
             Nexus_V1_RetailTitleMenuState same_frame = view.nexusState.retail_title_menu;

@@ -311,6 +311,32 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleState2Result output;
+    uint8_t *staged;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !result ||
+        !session->host.dm || !session->ram) return 0;
+    staged = malloc(0x100000u);
+    if (!staged) return 0;
+    memcpy(staged, session->ram, 0x100000u);
+    if (!nexus_v1_title_state2_apply(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1, ticks, mask, &output)) goto done;
+    if (output.processed &&
+        !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
+        goto done;
+    *result = output;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified,

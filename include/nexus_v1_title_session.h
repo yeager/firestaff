@@ -3,6 +3,7 @@
 
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_title_host_binding.h"
+#include "nexus_v1_title_scene_initial.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -98,6 +99,14 @@ int nexus_v1_title_session_install_initial_from_engine(Nexus_TitleScreen *title,
 int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const uint8_t *ram, size_t ram_size, int scene_verified,
     const Nexus_V1_RetailTitleMenuState *state);
+
+/* Advance the source state-two path in the owned session. The caller supplies
+ * the current menu presentation and must deliver any returned sound command.
+ * The session publishes the updated RAM only after render validation.
+ * Other title states and the audio transport remain separate. */
+int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result);
 
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */

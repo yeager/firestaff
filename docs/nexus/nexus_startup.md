@@ -4317,3 +4317,10 @@ dimensions and returns the borrowed 7168-byte payload and sound RAM
 destination. The SH verifier checks the original transfer arguments against
 the captured RAM for all five commands. The sound mailbox, driver and SCSP
 execution remain separate from this resolver.
+
+The owned title session exposes `nexus_v1_title_session_step_state2` to
+apply the state-two path and publish the resulting RAM after render
+validation. The caller supplies the current menu presentation and handles
+any returned audio command. The real-data host test exercises a fade
+transition with diagnostic state-two counters and restores the capture.
+The host input loop and other title states still require integration.
