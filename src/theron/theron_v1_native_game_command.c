@@ -1231,6 +1231,99 @@ static bool command_handoff_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *
     *cycles=n; return true;
 }
 
+/* The selected command's collision checks and palette mapper. */
+static bool command_post_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
+    bool jp,unsigned *cycles)
+{
+    uint16_t mapper=jp?0x44e7u:0x44edu;
+    const uint8_t map[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
+    uint8_t v,lo,hi; unsigned n=0;
+    if (c->pc>=0xc4a3u && c->pc<0xc4dcu) {
+        /* FNV-1a of the 57 authenticated instruction bytes in both tracks. */
+        uint32_t hash=UINT32_C(2166136261);
+        for (unsigned j=0;j<57;j++) {
+            if (!rd(b,(uint16_t)(0xc4a3u+j),&v)) return false;
+            hash=(hash^v)*UINT32_C(16777619);
+        }
+        if (hash!=UINT32_C(0x0d8f6d71)) return false;
+        switch(c->pc) {
+        case 0xc4a3: case 0xc4a9: case 0xc4af: case 0xc4bd:
+        case 0xc4c3: case 0xc4d3:
+            if (!rd(b,c->pc==0xc4a3u?0x20b0:c->pc==0xc4a9u?0x20b4:
+                c->pc==0xc4afu?0x20b5:c->pc==0xc4bdu?0x20bb:
+                c->pc==0xc4c3u?0x203f:0x20ad,&c->a)) return false;
+            nz(c,c->a); c->pc+=2; n=4; break;
+        case 0xc4a5: case 0xc4ab: case 0xc4b1: case 0xc4c5: case 0xc4cf:
+            if (!rd(b,c->pc==0xc4a5u?0x20af:c->pc==0xc4abu?0x20b6:
+                c->pc==0xc4b1u?0x20b7:c->pc==0xc4c5u?0x20b1:0x20ac,&v))
+                return false;
+            cmp(c,c->a,v); c->pc+=2; n=4; break;
+        case 0xc4b9: case 0xc4bf: case 0xc4d5:
+            cmp(c,c->a,c->pc==0xc4d5u?0x0eu:0xffu); c->pc+=2; n=2; break;
+        case 0xc4a7: case 0xc4ad: case 0xc4b3: case 0xc4bb:
+        case 0xc4c1: case 0xc4c7: case 0xc4d1: case 0xc4d7: {
+            bool take=c->pc==0xc4d7u ? !!(c->p&2u) : !(c->p&2u);
+            uint16_t target=c->pc==0xc4bbu?0xc4c1u:c->pc==0xc4c1u?0xc4ccu:0xc4dcu;
+            c->pc=take?target:(uint16_t)(c->pc+2u); n=take?4u:2u; break;
+        }
+        case 0xc4b5:
+            if (!rd(b,0x20a8,&v) || !wr(b,0x20a8,(uint8_t)(v+1u))) return false;
+            nz(c,(uint8_t)(v+1u)); c->pc+=2; n=6; break;
+        case 0xc4b7:
+            if (!rd(b,0x20ba,&c->a)) return false;
+            nz(c,c->a); c->pc+=2; n=4; break;
+        case 0xc4cc:
+            if (!rd(b,0x27f1,&c->a)) return false;
+            nz(c,c->a); c->pc+=3; n=5; break;
+        case 0xc4c9: case 0xc4d9: c->pc=0xc6fcu; n=4; break;
+        default: return false;
+        }
+    } else if (c->pc==(jp?0x4fa6u:0x4fabu)) {
+        uint8_t op;
+        if (!rd(b,c->pc,&op) || op!=0x60 ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+2u)),&hi) ||
+            lo!=0x9d || hi!=0xc2 || !pop(b,c,&lo) || !pop(b,c,&hi)) return false;
+        c->pc=0xc29e; n=7;
+    } else if (c->pc>=mapper && c->pc<mapper+10u) {
+        if (!bytes(b,mapper,map,sizeof map)) return false;
+        unsigned off=c->pc-mapper;
+        /* PHP/PHA temporarily sit above the mapper and palette JSR frames.
+         * Validate both before touching registers or the MPR. */
+        unsigned frame=off==1u || off==8u ? 2u :
+            off>=2u && off<=7u ? 3u : 1u;
+        uint8_t a=(uint8_t)(c->sp+frame);
+        if (!rd(b,(uint16_t)(0x2100u|a),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(a+1u)),&hi) ||
+            lo!=(jp?0x76u:0x7bu) || hi!=0x4fu ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(a+2u)),&lo) ||
+            !rd(b,(uint16_t)(0x2100u|(uint8_t)(a+3u)),&hi) ||
+            lo!=0x9du || hi!=0xc2u) return false;
+        switch (off) {
+        case 0: if (!push(b,c,(uint8_t)(c->p|0x10u))) return false;
+            ++c->pc; n=3; break;
+        case 1: if (!push(b,c,c->a)) return false; ++c->pc; n=3; break;
+        case 2: c->p&=(uint8_t)~1u; ++c->pc; n=2; break;
+        case 3: if (!rd(b,0x2000,&v)) return false;
+            adc(c,v); c->pc+=2; n=4; break;
+        case 5: if (!theron_v1_scene_cold_bus_set_mpr(b,3,c->a)) return false;
+            c->pc+=2; n=5; break;
+        case 7: if (!pop(b,c,&c->a)) return false;
+            nz(c,c->a); ++c->pc; n=4; break;
+        case 8: if (!pop(b,c,&c->p)) return false;
+            c->p&=(uint8_t)~0x10u; ++c->pc; n=4; break;
+        case 9:
+            if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+1u)),&lo) ||
+                !rd(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+2u)),&hi) ||
+                lo!=(jp?0x76u:0x7bu) || hi!=0x4f || !pop(b,c,&lo) || !pop(b,c,&hi))
+                return false;
+            c->pc=jp?0x4f77u:0x4f7cu; n=7; break;
+        default: return false;
+        }
+    } else return false;
+    *cycles=n; return true;
+}
+
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
@@ -1246,6 +1339,12 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
          cpu->pc==0xc44au ||
          (cpu->pc>=(jp?0x53a4u:0x53a6u) && cpu->pc<=(jp?0x53a8u:0x53aau)) ||
          (cpu->pc>=type_pc && cpu->pc<type_pc+sizeof command_type));
+    if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
+        ((cpu->pc>=0xc4a3u && cpu->pc<0xc4dcu) ||
+         cpu->pc==(jp?0x4fa6u:0x4fabu) ||
+         (cpu->pc>=(jp?0x44e7u:0x44edu) && cpu->pc<(jp?0x44f1u:0x44f7u))))
+        return command_post_step(b,cpu,jp,cycles);
     if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
         (cpu->pc==0xc458u || cpu->pc==0xc466u || cpu->pc==0xc49du ||

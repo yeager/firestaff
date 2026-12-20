@@ -2297,7 +2297,20 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
                 !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
             if (cpu->pc==(jp?0x44e7u:0x44edu) || cpu->pc==(jp?0x4fa6u:0x4fabu) ||
-                cpu->pc==(jp?0x45ddu:0x45e3u) || cpu->pc==0xc4a3u) {
+                cpu->pc==0xc4a3u) g->scene_phase=74;
+            else if (cpu->pc==(jp?0x45ddu:0x45e3u)) {
+                g->scene_command_reference_active=false;
+                g->scene_phase=0;
+            }
+            break;
+        }
+        case 74: {
+            bool jp=g->direction_source.jp;
+            if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
+                bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
+            if (cpu->pc==0xc29eu || cpu->pc==(jp?0x4f77u:0x4f7cu) ||
+                cpu->pc==0xc4dcu || cpu->pc==0xc6fcu) {
                 g->scene_command_reference_active=false;
                 g->scene_phase=0;
             }

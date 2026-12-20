@@ -975,6 +975,9 @@ int main(int argc,char **argv)
         project(&host->bus,t2,n2,jp,iso,0x6e,0xc466,5,6);
         project(&host->bus,t2,n2,jp,iso,0x68,jp?0x4f6eu:0x4f73u,8,2);
         project(&host->bus,t2,n2,jp,iso,0x68,jp?0x5104u:0x5109u,8,2);
+        project(&host->bus,t2,n2,jp,iso,0x68,jp?0x4fa6u:0x4fabu,1,2);
+        project(&host->bus,t2,n2,jp,iso,0x68,jp?0x44e7u:0x44edu,10,2);
+        project(&host->bus,t2,n2,jp,iso,0x6e,0xc4a3,57,6);
         project(&host->bus,t2,n2,jp,iso,0x6e,0xc446,6,6);
         for (unsigned scenario=0;scenario<19;scenario++) {
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000u,0));
@@ -1216,11 +1219,12 @@ int main(int argc,char **argv)
                             }
                             assert(theron_v1_scene_cold_bus_write(&host->bus,0x20a4,1));
                         }
+                        uint8_t prior_mpr3=host->bus.mpr[3];
                         uint64_t before=timed->audio->line->master.elapsed_master;
                         unsigned steps=0;
                         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20ba,0x12));
                         assert(theron_v1_scene_cold_bus_write(&host->bus,0x20bb,0x34));
-                        while ((game.scene_phase==71 || game.scene_phase==72 || game.scene_phase==73) && steps++<250u) {
+                        while ((game.scene_phase==71 || game.scene_phase==72 || game.scene_phase==73 || game.scene_phase==74) && steps++<250u) {
                             if (game.scene_phase==73u && host->cpu.pc==(jp?0x4f6eu:0x4f73u)) {
                                 uint8_t saved;
                                 assert(theron_v1_scene_cold_bus_read(&host->bus,0x2029,&saved));
@@ -1231,8 +1235,41 @@ int main(int argc,char **argv)
                                     assert(theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
                                     assert(theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
                                     assert(probe.pc==(equal?(jp?0x4fa6u:0x4fabu):(jp?0x4f72u:0x4f77u)));
+                                    if (equal) {
+                                        assert(theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                        assert(probe.pc==0xc29eu && probe.sp==0xe0u);
+                                    }
                                 }
                                 assert(theron_v1_scene_cold_bus_write(&host->bus,0x2029,saved));
+                            }
+                            if (game.scene_phase==74u && host->cpu.pc==0xc4a3u) {
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,0xc4a3,0xea));
+                                probe=host->cpu;
+                                assert(!theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,0xc4a3,0xa5));
+                                uint8_t b0,af;
+                                assert(theron_v1_scene_cold_bus_read(&host->bus,0x20b0,&b0));
+                                assert(theron_v1_scene_cold_bus_read(&host->bus,0x20af,&af));
+                                for (unsigned equal=0;equal<2;equal++) {
+                                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20af,b0));
+                                    assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b0,
+                                        (uint8_t)(b0+(equal?0u:1u))));
+                                    probe=host->cpu;
+                                    for (unsigned k=0;k<3;k++)
+                                        assert(theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                    assert(probe.pc==(equal?0xc4a9u:0xc4dcu));
+                                }
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b0,b0));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,0x20af,af));
+                            }
+                            if (game.scene_phase==74u && host->cpu.pc==(jp?0x44e7u:0x44edu)) {
+                                uint16_t stack=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
+                                uint8_t saved;
+                                assert(theron_v1_scene_cold_bus_read(&host->bus,stack,&saved));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,stack,0));
+                                probe=host->cpu;
+                                assert(!theron_v1_native_game_command_step(&host->bus,&probe,jp,&probe_cycles));
+                                assert(theron_v1_scene_cold_bus_write(&host->bus,stack,saved));
                             }
                             if (game.scene_phase==73u && host->cpu.pc==(jp?0x5104u:0x5109u)) {
                                 uint16_t stack=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
@@ -1261,10 +1298,10 @@ int main(int argc,char **argv)
                         }
                         assert(steps<250u && game.scene_phase==0 &&
                             !game.scene_command_reference_active);
-                        assert(entry==0xc27du ? (host->cpu.pc==(jp?0x44e7u:0x44edu) ||
-                            host->cpu.pc==(jp?0x4fa6u:0x4fabu)) :
+                        assert(entry==0xc27du ? (host->cpu.pc==(jp?0x4f77u:0x4f7cu) ||
+                            host->cpu.pc==0xc29eu) :
                             entry==0xc44cu ? host->cpu.pc==(jp?0x45ddu:0x45e3u) :
-                            host->cpu.pc==0xc4a3u);
+                            (host->cpu.pc==0xc4dcu || host->cpu.pc==0xc6fcu));
                         assert(timed->audio->line->master.elapsed_master>before);
                         uint8_t stacklo,stackhi;
                         if (entry==0xc44cu) {
@@ -1279,12 +1316,14 @@ int main(int argc,char **argv)
                             assert(theron_v1_scene_cold_bus_read(&host->bus,0x27f1,&saved));
                             assert(saved==((facing>>6)&3u));
                         } else {
-                            assert(host->cpu.sp==(host->cpu.pc==(jp?0x44e7u:0x44edu)?0xdcu:0xdeu));
-                            if (host->cpu.pc==(jp?0x44e7u:0x44edu)) {
-                                assert(theron_v1_scene_cold_bus_read(&host->bus,0x21dd,&stacklo));
-                                assert(theron_v1_scene_cold_bus_read(&host->bus,0x21de,&stackhi));
-                                assert(stacklo==(jp?0x76:0x7b) && stackhi==0x4f);
-                            }
+                            assert(host->cpu.sp==(host->cpu.pc==(jp?0x4f77u:0x4f7cu)?0xdeu:0xe0u));
+                            if (host->cpu.pc==(jp?0x4f77u:0x4f7cu))
+                                { uint8_t base;
+                                  assert(theron_v1_scene_cold_bus_read(&host->bus,0x2000,&base));
+                                  if (host->bus.mpr[3]!=(uint8_t)(base+0x0cu))
+                                      fprintf(stderr,"mpr3=%02x base=%02x a=%02x\n",host->bus.mpr[3],base,host->cpu.a);
+                                  assert(host->bus.mpr[3]==(uint8_t)(base+0x0cu)); }
+                            host->bus.mpr[3]=prior_mpr3;
                         }
                         if (entry!=0xc27du) {
                             uint8_t x,y;
@@ -1300,7 +1339,7 @@ int main(int argc,char **argv)
                             host->cpu.sp=0xe0u;
                             game.scene_phase=72;
                             game.scene_command_reference_active=true;
-                            for (unsigned j=0;(game.scene_phase==72 || game.scene_phase==73) && j<100;j++)
+                            for (unsigned j=0;(game.scene_phase==72 || game.scene_phase==73 || game.scene_phase==74) && j<100;j++)
                                 assert(theron_v1_native_game_timed_step(&game,
                                     THERON_CPU_CLOCK_HIGH,8,&vector)==THERON_NATIVE_GAME_TIMED_STEP);
                             uint8_t x,y;

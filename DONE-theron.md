@@ -15967,3 +15967,7 @@ records remain unsupported.
 The ground bitmap now accepts its separately validated four-byte-deeper
 caller frame. Original JP/US tests cover the bitmap body, clipping and return
 to $C746/$C754. The existing sprite caller remains independently covered.
+
+The command's collision comparison and palette helper have original JP/US
+coverage through $C4DC/$C6FC and the mapped return. The far-entry branches
+retain their original caller frames for further continuation.

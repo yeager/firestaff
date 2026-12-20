@@ -2025,3 +2025,7 @@ source-backed validation.
 The selected ground bitmap retains four additional stack bytes through its
 body, clipping and inline return. A separate original-media test checks the
 $4997/$499D caller and the return to $C746/$C754.
+
+The command's palette mapper and collision comparison retain their nested
+return frames through $C4DC/$C6FC. The far-entry branches still require
+their own source-qualified continuation.
