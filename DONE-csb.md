@@ -1,3 +1,10 @@
+## CSB Amiga dead-champion HUD (2026-12-20)
+
+F0292 leaves C008 intact for a dead champion. The status-name renderer
+now skips that name. A visible-glyph regression failed before the change
+and passed on the build host afterward. A matching original screen
+capture remains open.
+
 ## CSB Amiga 3.5 entrance sound wait (2026-12-20)
 
 The native A35 F0710 wait now holds the final entrance composite until

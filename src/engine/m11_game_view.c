@@ -15490,14 +15490,13 @@ void m11_csb_draw_amiga_status_names(
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
         unsigned char color;
-        if (champ->CurrentHealth &&
-            state->inventoryPanelActive && i == m11_inventory_champion_index(state))
+        if (!champ->CurrentHealth ||
+            (state->inventoryPanelActive && i == m11_inventory_champion_index(state)))
             continue;
         /* CHAMDRAW.C F0292: F0733 fills C159+n before F0650
          * prints a living, non-inventory champion's name. */
-        if (champ->CurrentHealth)
-            m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
-        color = champ->CurrentHealth && i == m11_csb_hud_leader_index(state) ? 9u : 13u;
+        m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
+        color = i == m11_csb_hud_leader_index(state) ? 9u : 13u;
         for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
                 69 * i + 1 + c * 6, 1, (unsigned char)champ->Name[c], color, 1, 1);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the native CSB Amiga dead-champion HUD graphic.
+
 - Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.
 
 - Extend native Theron post-save mapper setup without requiring a System Card ROM.

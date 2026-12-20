@@ -200,7 +200,8 @@ int main(void)
         CHECK(frame[15 * 320 + 253] == 14 && frame[1 * 320 + 46] == 0xEE);
     }
     {
-        unsigned char font[M11_FONT_BITMAP_BYTES] = {0};
+        unsigned char font[M11_FONT_BITMAP_BYTES];
+        memset(font, 0xFF, sizeof(font)); /* Make every glyph visible. */
         CHECK(M11_Font_LoadFromRawBitmap(&view->originalFont, 695, font, sizeof(font)));
         view->originalFontAvailable = 1;
         view->inventoryPanelActive = 0;
@@ -213,7 +214,12 @@ int main(void)
         m11_csb_draw_amiga_status_names(view, profile, frame, 320, 200);
         CHECK(frame[0] == 1 && frame[6 * 320 + 42] == 1);
         CHECK(frame[7 * 320 + 42] == 12 && frame[43] == 12);
-        CHECK(frame[6 * 320 + 69] == 12); /* dead box remains intact */
+        /* F0292 blits C008 for a dead champion and skips F0650.
+         * Even a visible glyph must leave every C008 pixel untouched. */
+        for (int y = 0; y < 29; ++y)
+            for (int x = 69; x < 136; ++x)
+                CHECK(frame[y * 320 + x] == 12);
+        CHECK(frame[320 + 1] != 1); /* Living name was drawn. */
     }
     free(profile);
     free(view);
