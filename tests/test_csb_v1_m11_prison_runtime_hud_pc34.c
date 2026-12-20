@@ -27,6 +27,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 static int failures;
 
@@ -1487,6 +1489,24 @@ done:
     free(view);
 }
 
+/* Check the container only. A present but invalid archive or missing
+ * member must still reach the boot validation and fail the test. */
+static int csb_test_media_container_missing(const char *path)
+{
+    char container[2048];
+    const char *member;
+    size_t length;
+    struct stat status;
+    if (!path || !path[0]) return 1;
+    member = strstr(path, "::");
+    length = member ? (size_t)(member - path) : strlen(path);
+    if (!length || length >= sizeof(container)) return 0;
+    memcpy(container, path, length);
+    container[length] = '\0';
+    if (stat(container, &status) == 0) return 0;
+    return errno == ENOENT || errno == ENOTDIR;
+}
+
 int main(void)
 {
     check_csb_inventory_owner_status_hand_selects_leader();
@@ -1956,6 +1976,11 @@ int main(void)
      * above; this route needs an operator-selected original Atari save. */
     if (!data_dir || !data_dir[0] || !atari_mini || !atari_mini[0]) {
         puts("SKIP: explicit Atari MINI.DAT resume corpus is required");
+        return failures ? 1 : 77;
+    }
+    if (csb_test_media_container_missing(data_dir) ||
+        csb_test_media_container_missing(atari_mini)) {
+        puts("SKIP: Atari CSB media container is unavailable");
         return failures ? 1 : 77;
     }
     if (csbwin_graphics && csbwin_graphics[0]) {
