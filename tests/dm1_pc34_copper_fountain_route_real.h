@@ -255,7 +255,10 @@ static int dm1copper_fireball_for_caster_after_ticks(M11_GameViewState *s,unsign
         return 1;
     }
     fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
-    COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+    /* A successful F0412 cast closes one input phase; native champion
+     * regeneration in that phase may restore up to two paid mana points. */
+    COP_REQUIRE(s->world.party.champions[caster].mana.current>=mana-13&&
+        s->world.party.champions[caster].mana.current<=mana-11&&
         magic==1&&active==beforeActive-retired+otherBirths+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
     dm1copper_last_cast_created=1;
