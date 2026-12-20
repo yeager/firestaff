@@ -4094,7 +4094,7 @@ static void check_csb_f0337_hand_order(void)
     free(view); free(dungeon); free(profile);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     /* COMMAND.C:573-576 G2195 maps Return to C200 and Ctrl+Q to
      * C216. F0442 credits samples any key. Exercise M11 dispatch before
@@ -4141,6 +4141,11 @@ int main(void)
         }
         free(p);
         free(v);
+    }
+    if (argc > 1 && strcmp(argv[1], "--entrance-keyboard-only") == 0) {
+        if (failures) return 1;
+        puts("CSB F31 entrance keyboard dispatch passed");
+        return 0;
     }
     check_csb_f0337_hand_order();
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");

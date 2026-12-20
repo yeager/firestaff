@@ -63507,6 +63507,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
     endif()
     add_test(NAME csb_v1_fmtowns_m11_game_handoff
              COMMAND test_csb_v1_fmtowns_m11_game_handoff)
+    add_test(NAME csb_v1_fmtowns_entrance_keyboard_dispatch
+             COMMAND test_csb_v1_fmtowns_m11_game_handoff --entrance-keyboard-only)
+    set_tests_properties(csb_v1_fmtowns_entrance_keyboard_dispatch PROPERTIES
+        LABELS "csb;fmtowns;input;data_free")
     set_tests_properties(csb_v1_fmtowns_m11_game_handoff PROPERTIES
         LABELS "csb;fmtowns;real_data;m11"
         SKIP_RETURN_CODE 77)
