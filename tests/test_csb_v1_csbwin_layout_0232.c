@@ -497,6 +497,20 @@ static void check_real_floor_decorations(const char *graphics_path,
             if (draw.valid) check_real_floor_decoration_pixels(
                 &asset_loader, &draw, &resolved_count, &opaque_count);
         }
+        /* Atari C558 G0195[4]=2, G0191[D2C]=3. F0108 draws C274. */
+        {
+            CSB_V1_CSBWinFloorDecorationDraw draw;
+            dungeon.map_floor_ornament_indices[0][0] = 4u;
+            CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+                &layout, &dungeon, 0, 1u, 4u, &draw));
+            CHECK(draw.valid && draw.graphic_index == 274u && !draw.mirrored &&
+                  draw.projection.x1 == 96u && draw.projection.x2 == 127u &&
+                  draw.projection.y1 == 80u && draw.projection.y2 == 85u &&
+                  draw.projection.source_stride == 16u &&
+                  draw.projection.source_height == 6u);
+            if (draw.valid) check_real_floor_decoration_pixels(
+                &asset_loader, &draw, &resolved_count, &opaque_count);
+        }
         /* ReDMCSB DEFS.H's dedicated Atari footprint bank is graphics
          * 241-246, with G0206 coordinate set 2. */
         {
@@ -1720,6 +1734,19 @@ static void check_atari_floor_coordinate_sets(void)
             d->source_stride = 8; d->source_height = 1;
         }
     }
+    /* Source C558 D2C small pressure plate geometry. */
+    layout.floor_decoration_descriptors[2][4] =
+        (CSB_V1_CSBWinFloorDecorationDescriptor){96,127,80,85,16,6};
+    layout.relative_cell_graphic_increment[4] = 3u;
+    dungeon.map_floor_ornament_indices[0][0] = 4u;
+    CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+        &layout, &dungeon, 0, 1u, 4u, &draw));
+    CHECK(draw.valid && draw.graphic_index == 274u && !draw.mirrored &&
+          draw.projection.x1 == 96u && draw.projection.y1 == 80u &&
+          draw.projection.source_stride == 16u);
+    layout.floor_decoration_descriptors[2][4] =
+        (CSB_V1_CSBWinFloorDecorationDescriptor){0,15,2,2,8,1};
+    layout.relative_cell_graphic_increment[4] = 0u;
     for (unsigned toc = 0; toc < 9; ++toc) {
         dungeon.map_floor_ornament_indices[0][0] = (uint8_t)toc;
         for (unsigned cell = 0; cell < 9; ++cell) {
