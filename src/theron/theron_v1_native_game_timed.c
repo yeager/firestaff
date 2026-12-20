@@ -1,3 +1,4 @@
+#include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_timed.h"
@@ -870,7 +871,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
      * device clocks cross a host frame. */
     if (g->scene_tii.active) {
         if ((!g->scene_main_active &&
-             !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u))) ||
+             !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
+             !(g->save_boot_phase==2u && cpu->pc==0x4002u)) ||
             g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
@@ -1185,6 +1187,39 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             sample,&g->irq,budget)) goto fault;
         return t->audio->line->between_frames ? THERON_NATIVE_GAME_TIMED_FRAME :
             THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    /* Only the successful game-origin save CD return arms this entry.
+     * The newly loaded $4000 is a different program from the cold IPL. */
+    if (g->save_boot_phase==1u && cpu->pc==0x4000u)
+        g->save_boot_phase=2u;
+    if (g->save_boot_phase==3u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==2u) {
+        uint8_t previous=cpu->p;
+        unsigned cycles=0;
+        TheronV1SaveBootResult r=theron_v1_native_save_boot_step(&t->host->bus,cpu,&cycles);
+        if (r==THERON_SAVE_BOOT_INVALID) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+        if (r==THERON_SAVE_BOOT_TII) {
+            unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+            g->scene_tii=(TheronV1NativeLoadedTia){.src=0x2000u,.dst=0x2001u,
+                .mode=3,.len=15,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+            memcpy(g->scene_tii.mpr,t->host->bus.mpr,sizeof g->scene_tii.mpr);
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        if (!cycles) goto fault;
+        if (r==THERON_SAVE_BOOT_FADE) {
+            g->save_boot_phase=3u;
+            t->service_wait=true;
+        }
+        g->previous_p=previous;
+        t->pending_master=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (d!=THERON_STAGE2_TIMED_READY) goto fault;
+        if (t->service_wait) {
+            g->service_pending=true;
+            return THERON_NATIVE_GAME_TIMED_SERVICE;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
     }
     /* A game-origin save uses the same resident program as the loaded
      * owner. Execute it on the live bus, retaining the game executor across

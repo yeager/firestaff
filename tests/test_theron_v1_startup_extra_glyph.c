@@ -164,7 +164,7 @@ static bool run(const char *path,const char *md5,bool jp)
     word(ar,0x100u|(uint8_t)(sp+1u),0x5e7a);
     word(ar,0x100u|(uint8_t)(sp-2u),0xa331);
     ar[0x100u|sp]=(uint8_t)(sample*7u);
-    ar[1]=0x7b;ar[2]=0xc7;ar[3]=0x63;ar[4]=0x5e;
+    ar[1]=mode?0x55:0x7b;ar[2]=mode?0xc8:0xc7;ar[3]=0x63;ar[4]=0x5e;
     ar[0x9d]=(uint8_t[]){0,7,8,15,16,31,127,255}[sample%8u];
     ar[0xa4]=(uint8_t[]){0,1,7,8,15,16,127,255}[(sample/2u)%8u];
     ar[0x873]=(uint8_t)(sample*19u); ar[0x9f]=(uint8_t)sample;

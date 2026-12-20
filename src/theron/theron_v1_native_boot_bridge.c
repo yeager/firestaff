@@ -181,6 +181,7 @@ struct TheronV1NativeBootBridge {
     TheronV1CddaPlayContinuation play_continuation;
     unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
+    bool save_boot_fade,save_boot_fade_finished;
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
     bool trace_enabled;
@@ -351,7 +352,9 @@ static TheronV1BootBridgeResult finish_save_cd(TheronV1NativeBootBridge *b)
 {
     if (b->cd_save_game) {
         b->cd_save_game=false;
-        return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        if (!resume_game(b)) return fail(b);
+        b->game.save_boot_phase=1u;
+        return THERON_BOOT_BRIDGE_STEP;
     }
     b->previous=b->stage.runtime.host.cpu.p;
     b->phase=BOOT_LOADED;
@@ -1879,7 +1882,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             /* The resident DMS-SG.001 dispatcher owns its own JSR
              * frame. Resume the game executor after the real BM body returns;
              * the startup service is reserved for startup_call_active. */
-            if ((pc==0xe04e || pc==0xe051) && h->bus.mpr[6]==0x6d &&
+            if (pc==0xe02du && b->game.save_boot_phase==3u) {
+                b->save_boot_fade=true;
+                b->save_boot_fade_finished=false;
+                b->phase=BOOT_LOADED;
+            } else if ((pc==0xe04e || pc==0xe051) && h->bus.mpr[6]==0x6d &&
                 !t->startup_call_active) {
                 if (!theron_v1_native_bm_begin(&b->bm,t,false,b->speed)) return fail(b);
                 b->bm_loaded=true; b->bm_game=true; b->phase=BOOT_BM;
@@ -2071,6 +2078,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->save_boot_fade_finished) {
+            b->save_boot_fade=false; b->save_boot_fade_finished=false;
+            t->service_wait=false;
+            return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
         }
         if (b->tia.active) return step_loaded_tia(b,budget);
         if (b->play_done) {
@@ -3876,6 +3888,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 &h->bus,&h->cpu,&cycles);
             if (r==THERON_CDDA_FADE_INVALID) return fail(b);
             b->fade_active=r!=THERON_CDDA_FADE_RETURN;
+            if (b->save_boot_fade && r==THERON_CDDA_FADE_RETURN)
+                b->save_boot_fade_finished=true;
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;

@@ -1,3 +1,11 @@
+## 2026-12-20 — extend post-save startup and regional callers
+
+The game-owned save return now executes the authenticated post-CD
+entry through its timed initialization and fade call. Original JP and
+US tracks cover the fixed entry and six slot entries. The regional
+tile and glyph callers accept the source-selected wrapper frames.
+The continuation after the fade and full dungeon play remain open.
+
 ## 2026-12-20 — restore game-owned CD returns
 
 The timed game owner can execute the resident save manager and resume

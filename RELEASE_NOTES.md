@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron post-save initialization and regional tile caller handling. Dungeon play remains unverified.
+
 - Extend native Theron save-service return ownership and mouse-mode system keys. Full game-driven save and reload remain unverified.
 
 - Extend native Theron regional tile returns and preserve keyboard holds in physical mouse mode. Clarify incomplete media errors. Dungeon play remains unverified.

@@ -10,7 +10,7 @@ static inline bool gr_us_extra_tail_parent(TheronV1SceneColdMappedBus *b,uint8_t
   (sp==0xdfu?gr_outer(b,false):gr_cont_outer(b,false)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e7au) &&
-  gr_word(b,0x2001u,0xc77bu) && gr_word(b,0x2003u,0x5e63u) &&
+  gr_word(b,0x2001u,sp==0xddu?0xc855u:0xc77bu) && gr_word(b,0x2003u,0x5e63u) &&
   gr_return_code(b,false) &&
   gr_glyph_hash(b,0xa319u,39u,0xb896d208u) &&
   gr_glyph_hash(b,0xa342u,32u,0x3d7af153u) &&

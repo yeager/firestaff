@@ -1,0 +1,68 @@
+#include "theron_v1_native_save_boot.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t ram[8192],cd[THERON_COLD_BUS_CD_BYTES],backup[2048];
+static void run(const char *path,unsigned slot,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    unsigned sector=slot==6 ? 0 : 4+4*slot;
+    assert(!fseek(f,(long)((jp?224u:225u)+0x3c3u+sector)*2352L+16L,SEEK_SET));
+    assert(fread(cd+24u*8192u,1,2048,f)==2048); fclose(f);
+    memset(ram,0x55,sizeof ram);
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
+        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x6d,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu c={.pc=0x4000,.sp=0xe7,.a=0x71,.x=0x23,.y=0x45,.p=0x83};
+    unsigned total=0,n=0;
+    for(unsigned i=0;i<8;i++) {
+        unsigned cycles=999;
+        uint16_t pc=c.pc;
+        TheronV1SaveBootResult r=theron_v1_native_save_boot_step(&bus,&c,&cycles);
+        if(r==THERON_SAVE_BOOT_INVALID)
+            fprintf(stderr,"save boot slot=%u pc=%04x p=%02x step=%u\n",slot,pc,c.p,i);
+        assert(r!=THERON_SAVE_BOOT_INVALID);
+        if(r==THERON_SAVE_BOOT_TII) {
+            assert(slot==6 && c.pc==0x4002 && cycles==0 && ram[0]==0);
+            /* The transfer is owned by the shared timed block-transfer
+             * scheduler. Model its completed state for this prefix test. */
+            for(unsigned j=0;j<15;j++) ram[j+1]=ram[j];
+            c.pc=0x4009; total+=17+6*15; continue;
+        }
+        total+=cycles;
+        if(r==THERON_SAVE_BOOT_FADE) {
+            assert(c.pc==0xe02d && c.sp==0xe5 && ram[0x1e6]==(slot==6?0x11:0x0d) &&
+                   ram[0x1e7]==0x40 && ram[0x700]==(slot==6?8:9));
+            if(slot!=6) assert(ram[0x701]==slot);
+            assert(total==(slot==6 ? 4+107+2+5+2+7 : 2+5+2+5+2+7));
+            assert(c.a==0 && c.x==0x23 && c.y==0x45);
+            n++; break;
+        }
+    }
+    assert(n==1);
+    /* Every byte of the actual entry must be checked before modifying CPU. */
+    unsigned len=slot==6?17:14;
+    for(unsigned i=0;i<len;i++) {
+        uint8_t *p=cd+24u*8192u+i,old=*p;
+        *p^=0x80;
+        TheronV1ColdCpu before={.pc=0x4000,.sp=0xe7},bad=before;
+        unsigned cycles=123;
+        assert(theron_v1_native_save_boot_step(&bus,&bad,&cycles)==THERON_SAVE_BOOT_INVALID);
+        assert(!memcmp(&bad,&before,sizeof bad) && cycles==123);
+        *p=old;
+    }
+    bus.mpr[6]=0x6c;
+    c=(TheronV1ColdCpu){.pc=0x4000,.sp=0xff};
+    assert(theron_v1_native_save_boot_step(&bus,&c,&n)==THERON_SAVE_BOOT_INVALID);
+}
+int main(int argc,char **argv)
+{
+    if(argc!=3) return 77;
+    for(unsigned slot=0;slot<=6;slot++) run(argv[1],slot,strcmp(argv[2],"jp")==0);
+    puts("original save boot prefixes: PASS");
+    return 0;
+}

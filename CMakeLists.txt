@@ -72579,6 +72579,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_syscard_bm_write COMMAND test_theron_v1_syscard_bm_write)
     set_tests_properties(theron_v1_syscard_bm_write PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_save_boot tests/test_theron_v1_native_save_boot.c)
+    target_link_libraries(test_theron_v1_native_save_boot PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_save_boot PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_save_boot PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_save_boot_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_save_boot_test.py"
+            --region ${region} --test "$<TARGET_FILE:test_theron_v1_native_save_boot>")
+        set_tests_properties(theron_v1_native_save_boot_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_theron_v1_native_save_manager tests/test_theron_v1_native_save_manager.c)
     target_link_libraries(test_theron_v1_native_save_manager PRIVATE firestaff_theron)
     if(MSVC)

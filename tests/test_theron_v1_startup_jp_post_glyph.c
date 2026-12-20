@@ -123,7 +123,7 @@ int main(void)
   ram[0]=0x68;ram[0x9e]=sample;ram[0xa2]=sample>>1;
   ram[0x9d]=sample&15;ram[0xa4]=sample&7;
   word(ram,0x873,0x1234+sample);word(ram,0x99,0xa4ab);
-  if(!pathcase) word(ram,0x100+sp-4,0xa335);
+  if(!pathcase) word(ram,0x100+sp-4,(sample&1u)?0xa323:0xa335);
   if(pathcase==2) {
    static const unsigned source[]={0xa483,0xa49c,0xa4ab,0xa4b1};
    word(ram,0x99,source[sample&3u]);

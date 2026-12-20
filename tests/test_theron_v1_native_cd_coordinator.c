@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_native_game_abi_power.h"
 #include "theron_v1_native_game_timed.h"
@@ -241,6 +242,9 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
                 }
             }
             assert(theron_v1_native_game_timed_service_resume(&game,h->cpu.p));
+            /* The bridge arms this only after a successful game save read.
+             * Continue the same live CPU and actual transferred sector. */
+            game.save_boot_phase=1u;
             for (unsigned k=0;k<8 && h->cpu.pc!=0x4000;k++) {
                 uint16_t vector=0;
                 TheronV1NativeGameTimedResult z=theron_v1_native_game_timed_step(
@@ -253,7 +257,49 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
                     assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
             }
             assert(h->cpu.pc==0x4000 && h->cpu.sp==0xff);
-            fprintf(stderr,"save CD read returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
+            bool fade=false;
+            for(unsigned k=0;k<10000 && !fade;k++) {
+                uint16_t vector=0;
+                TheronV1NativeGameTimedResult z=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(z==THERON_NATIVE_GAME_TIMED_FRAME)
+                    assert(theron_v1_cold_stage2_timed_next_frame(t));
+                else if(z==THERON_NATIVE_GAME_TIMED_SERVICE) {
+                    assert(h->cpu.pc==0xe02d && h->cpu.sp==0xfd && t->service_wait);
+                    assert(game.save_boot_phase==3u);
+                    fade=true;
+                } else assert(z==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(t->audio->audio->pending)
+                    assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(fade);
+            for(unsigned k=0;k<15;k++) {
+                unsigned cycles=0;
+                TheronV1CddaFadeResult z=theron_v1_syscard_cdda_fade_step(b,&h->cpu,&cycles);
+                assert(z!=THERON_CDDA_FADE_INVALID && cycles);
+                uint64_t remaining=cycles*3u;
+                while(remaining) {
+                    uint64_t used=0;
+                    TheronV1HostAudioClockResult a=theron_v1_host_audio_clock_advance(
+                        t->audio,remaining,8,&used);
+                    assert(used<=remaining); remaining-=used;
+                    if(a==THERON_V1_CLOCK_BRIDGE_FRAME)
+                        assert(theron_v1_cold_stage2_timed_next_frame(t));
+                    else assert(a==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+                    int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                    while(t->audio->audio->pending)
+                        assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                }
+                if(z==THERON_CDDA_FADE_RETURN) {
+                    assert(h->cpu.pc==0x4012 && h->cpu.sp==0xff);
+                    t->service_wait=false;
+                    assert(theron_v1_native_game_timed_service_resume(&game,h->cpu.p));
+                    fprintf(stderr,"save CD prefix and fade returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
+                    return;
+                }
+            }
+            assert(!"save boot fade did not return");
             return;
         } else {
             if (result!=THERON_NATIVE_CD_STEP)
