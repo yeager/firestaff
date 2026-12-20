@@ -5617,3 +5617,11 @@ only for the F31 sampling path. A focused live-dispatch test passes on
 trv2 after failing for both F31 editions before the correction. Original
 EN/JA GRAPHICS.DAT dimensions confirm the side/front distinction.
 Matched interactive frames remain unverified.
+
+## CSB FM Towns entrance keyboard ownership (2026-12-20)
+
+COMMAND.C G2195 has only a terminator for F31E/J. The entrance now
+ignores keyboard commands while retaining native mouse commands and the
+separate F0442 credits input. A public M11 input test covers both editions
+and credits. The original host Quit binding reproduced before the fix;
+the minimal fixture did not reproduce Return before the fix.

@@ -52842,15 +52842,21 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             }
             return M11_GAME_INPUT_IGNORED;
         }
-        if ((m11_csb_is_amiga_a35m_profile(csb_profile) ||
-             m11_csb_is_fmtowns_profile(csb_profile)) &&
+        if (m11_csb_is_fmtowns_profile(csb_profile) &&
+            state->csbState.startup_entrance_active &&
+            !state->csbState.startup_entrance_credits_active) {
+            /* ReDMCSB COMMAND.C:551-564 G2195 contains only its
+             * terminator for F31E/J. F0441 installs it as the primary
+             * keyboard table. Enter and Quit are mouse commands here.
+             * F0442 credits separately samples any keyboard input. */
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (m11_csb_is_amiga_a35m_profile(csb_profile) &&
             state->csbState.startup_entrance_active &&
             !state->csbState.startup_entrance_credits_active &&
             !state->csbState.startup_entrance_opening_active &&
             input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) {
-            /* COMMAND.C:559,575,2468 calls F0666 for A35M/F31 C216. */
-            if (m11_csb_is_fmtowns_profile(csb_profile))
-                return m11_csb_quit_fmtowns_game_entrance(state);
+            /* COMMAND.C G2195 binds C216 on A35M. */
             return M11_GAME_INPUT_RETURN_TO_MENU;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&

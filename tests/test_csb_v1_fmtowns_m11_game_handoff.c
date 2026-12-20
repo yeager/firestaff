@@ -4019,6 +4019,42 @@ static void check_csb_f0337_hand_order(void)
 
 int main(void)
 {
+    /* COMMAND.C G2195 has no F31 entrance keyboard commands.
+     * F0442 credits instead samples any key. Exercise M11 dispatch before
+     * the media gate so this also runs in data-free CI. */
+    {
+        M11_GameViewState *v = calloc(1, sizeof(*v));
+        CSB_V1_BootProfile *p = calloc(1, sizeof(*p));
+        CHECK(v && p, "F31 entrance keyboard fixture allocation");
+        if (v && p) {
+            v->active = 1;
+            v->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+            v->csbBootProfile = p;
+            v->directCliLaunch = 1;
+            v->csbFmtownsGameHandoffReceipt.valid = 1;
+            for (int language = 0; language < 2; ++language) {
+                p->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                           CSB_V1_VARIANT_FMTOWNS_EN;
+                v->csbState.startup_entrance_active = 1;
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
+                          M11_GAME_INPUT_IGNORED &&
+                          !v->csbState.startup_entrance_opening_active,
+                      "F31 Return does not enter the dungeon");
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) ==
+                          M11_GAME_INPUT_IGNORED,
+                      "F31 has no entrance quit keyboard binding");
+                v->csbState.startup_entrance_credits_active = 1;
+                v->csbFmtownsCreditsInputPending = 0;
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
+                          M11_GAME_INPUT_REDRAW &&
+                          v->csbFmtownsCreditsInputPending == 1,
+                      "F31 credits accepts keyboard input");
+                v->csbState.startup_entrance_credits_active = 0;
+            }
+        }
+        free(p);
+        free(v);
+    }
     check_csb_f0337_hand_order();
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
     const char *archive_data_dir =
