@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup list returns and US outline frame handling. Strict gameplay remains partial.
+
 - Extend native Theron outline frames and populated BRAM startup directory handling. Strict gameplay remains partial.
 
 - Extend native Theron second-outline drawing frame handling. Strict gameplay remains partial.

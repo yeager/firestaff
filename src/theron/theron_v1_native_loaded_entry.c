@@ -2,6 +2,7 @@
 #include "theron_v1_startup_low_us_product.h"
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_startup_bram_list.h"
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_startup_slot.h"
@@ -24675,6 +24676,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_restart_owns(cpu->pc))
         return theron_v1_native_stage_restart_step(b,cpu,cycles) ?
+            THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->bound && b->mpr[2]==0x80u &&
+        theron_v1_startup_bram_list_owns(cpu->pc))
+        return theron_v1_startup_bram_list_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
     if (theron_v1_native_stage_install_owns(cpu->pc))
         return theron_v1_native_stage_install_step(b,cpu,cycles) ?

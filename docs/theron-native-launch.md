@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $BAB4 at frame 3378 and US $B946 at
+Strict native replay reaches JP $BAB4 at frame 3378 and US $59A5 at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
@@ -11,8 +11,8 @@ The JP horizontal return and US $5983 outline dispatch have original-media
 bridge coverage through the next source-owned calls.
 
 A populated authentic US BRAM directory passes bounded startup enumeration.
-Selected-entry copying has a source-qualified test. Game-driven cold reload
-remains unverified.
+Selected-entry copying and the regional list return have source-qualified tests.
+Game-driven cold reload remains unverified.
 
 Native input retains title-mode bindings until the source-owned main-loop entry.
 The US $4E7A dispatch is covered by original-media bridge tests.

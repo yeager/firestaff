@@ -107,6 +107,43 @@ static inline bool gr_low_jp_return_step(TheronV1SceneColdMappedBus *b,
  } else return false;
  *cpu=c; *cycles=n; return true;
 }
+/* The second outline's reverse gateway resumes at $DAE9. The empty
+ * branch shares $DB31; the nonempty branch prepares the next far call. */
+static inline bool gr_low_jp_outline_resume_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa5,0xba,0xf0,0x44,0xa0,0x01,0xbd,0xb3,
+  0x29,0x1d,0xbb,0x29,0x30,0x05,0xbd,0x63,0x29,0xf0,0x02,0xa0,0x0c,
+  0xa9,0x37,0xa2,0x48,0x20,0xdd,0x45,0x93,0x0a};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_code(b,0xdae9,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xdae9:
+  if(!theron_v1_scene_cold_bus_read(b,0x20ba,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdaeb: c.pc+=(c.p&2u)?0x46u:2u; n=(c.p&2u)?4:2; break;
+ case 0xdaed: case 0xdafcu:
+  c.y=c.pc==0xdaed?1u:0x0cu; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0xdaef: case 0xdaf2: case 0xdaf7:
+  if(!theron_v1_scene_cold_bus_read(b,(uint16_t)((c.pc==0xdaef?0x29b3u:
+      c.pc==0xdaf2?0x29bbu:0x2963u)+c.x),&v)) return false;
+  c.a=c.pc==0xdaf2?(uint8_t)(c.a|v):v;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xdaf5: case 0xdafa: {
+  bool take=c.pc==0xdaf5?(c.p&0x80u)!=0:(c.p&2u)!=0;
+  if(take) c.pc=c.pc==0xdaf5?0xdafcu:0xdafeu;
+  else c.pc+=2;
+  n=take?4:2; break;
+ }
+ case 0xdafe: c.a=0x37; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdb00: c.x=0x48; gr_nz(&c,c.x); c.pc+=2; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 /* The selected descriptor resumes in the shared command dispatch.
  * Stop before the next far or local JSR. */
 static inline bool gr_low_jp_dispatch_step(TheronV1SceneColdMappedBus *b,

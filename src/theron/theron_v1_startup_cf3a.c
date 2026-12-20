@@ -1203,7 +1203,7 @@ bool theron_v1_startup_baf7_owns(TheronV1SceneColdMappedBus *b,
   !word(b,0x2003,0xbad9)) return false;
  bool original=c->sp==0xe6 && low_4e31_frame(b,0xe9,0) && us_selected_descriptor(b);
  bool outline=c->sp==0xe2 && word(b,0x2001,0x4eab) &&
-    word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) &&
+    us_outline_far_frame(b,0x21e6) &&
     eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(!original && !outline) return false;
  switch((unsigned)(c->pc-0xbaf7u)) {
@@ -1255,9 +1255,9 @@ bool theron_v1_startup_bb42_owns(TheronV1SceneColdMappedBus *b,
   b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
   !word(b,0x2003,0xbad9)) return false;
  /* The second outline's inline call has consumed its descriptor
-  * return. The $DAB5 caller and far frame remain below saved Y. */
+  * return. The saved $01/$02 and far frame remain below saved Y. */
  bool outline=c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
-  word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) &&
+  us_outline_far_frame(b,0x21e6) &&
   word(b,0x2001,0x4eab) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
   (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b);
@@ -1295,9 +1295,10 @@ bool theron_v1_startup_4e44_rect_owns(TheronV1SceneColdMappedBus *b,
   b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
   c->pc<0xb946 || c->pc>0xb961) return false;
  /* $BAF4 calls $B946 after $5983 has consumed the inline pointer.
-  * PHY still retains Y at $21E3, immediately before the far frame. */
+  * PHY retains Y at $21E3 and the old $01/$02 at $21E4/$21E5.
+  * The saved pointer is data and may have any value. */
  if(c->sp==0xe0 && word(b,0x21e1,0xbaf6) && eq(b,0x21e3,c->y) &&
-    word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
+    us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
     word(b,0x2003,0xbad9) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31)) return true;
  if(!low_4e31_frame(b,0xe9,0) ||
     (c->sp!=0xe2 && c->sp!=0xe4 && c->sp!=0xe5)) return false;
@@ -1364,15 +1365,15 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
   * Row and pointer helpers retain the $BB4A return above that frame. */
  bool outline=(word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16) ||
   word(b,0x21e1,0xbb24) || word(b,0x21e1,0xbb33)) &&
-  word(b,0x21e4,0xdab5) &&
   us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
   word(b,0x2003,0xbad9) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(outline) {
   if(c->pc>=0xb962 && c->pc<=0xb9a2)
    return c->sp==0xde && (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8));
   if(c->pc>=0xb92c && c->pc<=0xb939)
-   return c->sp==0xdc && word(b,0x21dd,0xb977) &&
-    (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8));
+   return (c->sp==0xdc && word(b,0x21dd,0xb977) &&
+           (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8))) ||
+          (c->sp==0xde && word(b,0x21df,0xbbfd));
   if(c->pc>=0xb93a && c->pc<=0xb945)
    return (c->sp==0xdc && word(b,0x21dd,0xb98b) &&
            (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8))) ||
@@ -2500,8 +2501,7 @@ bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *b,
   ((c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
     (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b)) ||
    (c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
-  word(b,0x21e4,0xdab5) &&
-    us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
+  us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
     eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31)));
 }
 bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *b,
@@ -2542,7 +2542,6 @@ bool theron_v1_startup_bb52_owns(TheronV1SceneColdMappedBus *b,
  bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
   (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b);
  bool outline=c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
-  word(b,0x21e4,0xdab5) &&
   us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
   eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(!original && !outline) return false;
@@ -2618,7 +2617,7 @@ bool theron_v1_startup_bb09_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
     !word(b,0x2003,0xbad9)) return false;
  bool original=low_4e31_frame(b,0xe9,0) && us_selected_descriptor(b);
- bool outline=word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) &&
+ bool outline=us_outline_far_frame(b,0x21e6) &&
   word(b,0x2001,0x4eab) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(c->pc==0xbb35) return (original && c->sp==0xe7) || (outline && c->sp==0xe3);
  if(!((original && c->sp==0xe6) || (outline && c->sp==0xe2))) return false;
@@ -2753,13 +2752,17 @@ bool theron_v1_startup_bbe0_step(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_bc09_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
- if(!c) return false;
- TheronV1ColdCpu caller=*c; caller.sp=0xe4; caller.pc=0xbbe0;
- if(!theron_v1_startup_bbe0_owns(b,&caller)) return false;
- if(c->pc>=0xbc09 && c->pc<0xbc40)
-  return c->sp==0xe2 && word(b,0x21e3,0xbbea);
- if(c->pc>=0xba88 && c->pc<0xbacd)
-  return c->sp==0xe0 && word(b,0x21e1,0xbc2a) && word(b,0x21e3,0xbbea);
+ if(!c || (c->sp!=0xe2 && c->sp!=0xe0 && c->sp!=0xde && c->sp!=0xdc))
+  return false;
+ bool helper=c->pc>=0xba88 && c->pc<0xbacd;
+ bool vertical=c->pc>=0xbc09 && c->pc<0xbc40;
+ if(!helper && !vertical) return false;
+ unsigned depth=helper?2u:0u;
+ TheronV1ColdCpu caller=*c; caller.sp=(uint8_t)(c->sp+depth+2u); caller.pc=0xbbe0;
+ if(!theron_v1_startup_bbe0_owns(b,&caller) ||
+    !word(b,st(c->sp,depth+1u),0xbbea)) return false;
+ if(vertical) return c->sp==0xe2 || c->sp==0xde;
+ if(helper) return (c->sp==0xe0 || c->sp==0xdc) && word(b,st(c->sp,1),0xbc2a);
  return false;
 }
 
@@ -2768,8 +2771,12 @@ bool theron_v1_startup_bc09_owns(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_bb37_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
- if(!c || c->sp!=0xe7 || c->y!=6 ||
-    (c->pc!=0xbb37 && c->pc!=0xbb3e && c->pc!=0xbb3f)) return false;
+ if(!c || (c->pc!=0xbb37 && c->pc!=0xbb3e && c->pc!=0xbb3f)) return false;
+ bool original=c->sp==0xe7 && c->y==6;
+ /* The second outline's inline descriptor ends at $4EB8. The
+  * saved caller Y has already been restored before this copy. */
+ bool outline=c->sp==0xe3 && c->y==0x0e && us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) && eq(b,0x4eb8,0xff);
+ if(!original && !outline) return false;
  TheronV1ColdCpu caller=*c; caller.pc=0xbadb;
  return theron_v1_startup_bad9_owns(b,&caller);
 }

@@ -564,9 +564,37 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<80 && rh->cpu.pc==0xdae9 && rh->cpu.sp==0xee &&
                 rh->bus.mpr[6]==0x6a && route->startup_phase==START_IDLE);
+            /* Exercise both source branches from the real returned frame.
+             * The nonempty cases stop before the next far JSR. */
+            TheronV1ColdCpu returned= rh->cpu;
+            uint8_t returned_ram[8192]; memcpy(returned_ram,ram,sizeof returned_ram);
+            unsigned saved_off=2u*8192u+(0xdae9u&8191u);
+            cd[saved_off]^=1u;
+            assert(!gr_low_jp_outline_resume_step(&rh->bus,&rh->cpu,&cycles));
+            cd[saved_off]^=1u;
+            for(unsigned mode=0;mode<3;mode++) {
+                rh->cpu=returned; memcpy(ram,returned_ram,sizeof returned_ram);
+                route->startup_low_jp_resume=true;
+                ram[0xba]=mode?1:0; ram[0x9b3]=mode==1?0x80:0;
+                ram[0x9bb]=0; ram[0x963]=0; rh->cpu.x=0; n=0;
+                uint16_t endpoint=mode?0xdb02u:0xdb31u;
+                while(rh->cpu.pc!=endpoint && n++<20) {
+                    route->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(route,1000)==
+                        THERON_BOOT_BRIDGE_STEP && route->remaining);
+                }
+                assert(n<20 && rh->cpu.sp==0xee);
+                if(mode) assert(rh->cpu.a==0x37 && rh->cpu.x==0x48 &&
+                    rh->cpu.y==(mode==1?0x0c:1));
+                else {
+                    route->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(route,1000)==
+                        THERON_BOOT_BRIDGE_STEP && rh->cpu.pc==0xdb33);
+                }
+            }
             rh->cpu=saved_cpu; memcpy(ram,saved_ram,sizeof saved_ram);
             memcpy(rh->bus.mpr,saved_mpr,8); route->startup_phase=START_IDLE;
-            route->startup_low_jp_restore=false; route->startup_play_far=false;
+            route->startup_low_jp_resume=false; route->startup_low_jp_restore=false; route->startup_play_far=false;
         }
         /* The second outline gateway retains its deeper frame through
          * the bitmap transfer and inline decoder. */
@@ -806,6 +834,8 @@ static void check_region(const char *path,const char *md5,bool jp)
             ram[0x1e9]^=1;
             assert(!theron_v1_startup_4e44_post_owns(&ph->bus,&ph->cpu));
             ram[0x1e9]^=1;
+            /* The live cold trace saved a null previous $01/$02. */
+            ram[1]=0; ram[2]=0;
             uint8_t transfer_src[21]; memcpy(transfer_src,ram+0xa7,21);
             unsigned n=0;
             while(ph->cpu.pc!=0x5983u && n++<1000u) {
@@ -825,13 +855,14 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(probe->remaining);
             }
             assert(n<100u && ph->cpu.sp==0xe0 && ram[1]==0xab && ram[2]==0x4e &&
-                ram[3]==0xd9 && ram[4]==0xba && ram[0x1e1]==0xf6 && ram[0x1e2]==0xba);
+                ram[3]==0xd9 && ram[4]==0xba && ram[0x1e1]==0xf6 && ram[0x1e2]==0xba &&
+                ram[0x1e4]==0 && ram[0x1e5]==0);
             /* The inline dispatch consumed $4EAB. The rectangle now
              * returns to $BAF7 with PHY's saved Y above the live far frame. */
             assert(theron_v1_startup_4e44_rect_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_4e44_rect_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             n=0;
             while(ph->cpu.pc!=0xbaf7u && n++<40u) {
                 probe->remaining=0;
@@ -849,9 +880,9 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<20u && ph->cpu.sp==0xe0u && ram[0x1e1]==0x08 && ram[0x1e2]==0xbb);
             assert(theron_v1_startup_bb42_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_bb42_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             n=0;
             while(ph->cpu.pc!=0xb962u && n++<8u) {
                 probe->remaining=0;
@@ -861,9 +892,9 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(n<8u && ph->cpu.sp==0xdeu && ram[0x1df]==0x4a && ram[0x1e0]==0xbb &&
                 ram[0x1e1]==0x08 && ram[0x1e2]==0xbb);
             assert(theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             /* Force nonempty dimensions in the live frame to exercise
              * both nested pointer calls and clocked row copies. */
             ram[0xba]=8; ram[0xbb]=8;
@@ -877,9 +908,9 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<200u && ph->cpu.sp==0xe0u && first_copy && second_copy);
             assert(theron_v1_startup_bb4b_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_bb4b_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             n=0;
             while(ph->cpu.pc!=0xbb68u && n++<8u) {
                 probe->remaining=0;
@@ -900,9 +931,9 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<300u && ph->cpu.sp==0xe0u);
             assert(theron_v1_startup_bb52_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_bb52_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             /* A nonempty next segment calls the pointer stride helper. */
             ram[0xb9]=16; ram[0xbb]=0; n=0; bool stride=false;
             while(ph->cpu.pc!=0xbb50u && n++<30u) {
@@ -918,9 +949,9 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<20u && ph->cpu.sp==0xe2u);
             assert(theron_v1_startup_bb09_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_bb09_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             /* Equality skips the remaining horizontal and vertical calls. */
             ram[0xae]=7; ram[0xb0]=7; n=0;
             while(ph->cpu.pc!=0xbadbu && n++<10u) {
@@ -928,8 +959,37 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(n<10u && ph->cpu.sp==0xe3u);
+            assert(theron_v1_startup_bad9_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1; assert(!theron_v1_startup_bad9_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
+            uint8_t resume_ram[8192]; memcpy(resume_ram,ram,sizeof resume_ram);
+            TheronV1ColdCpu resume_cpu=ph->cpu;
+            n=0;
+            while(ph->cpu.pc!=0xb946u && ph->cpu.pc!=0xbb37u && n++<30u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<30u);
+            memcpy(ram,resume_ram,sizeof resume_ram); ph->cpu=resume_cpu;
+            /* The real inline stream ends at $4EB8, after four records.
+             * Start at the final record boundary and follow the sentinel. */
+            ph->cpu.y=0x0d; n=0;
+            while(ph->cpu.pc!=0xbb37u && n++<10u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<10u && ph->cpu.sp==0xe3u && ph->cpu.y==0x0eu);
+            assert(theron_v1_startup_bb37_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1; assert(!theron_v1_startup_bb37_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
+            uint8_t copy[21]; memcpy(copy,ram+0xf09,sizeof copy); n=0;
+            while(ph->cpu.pc!=0x59a5u && n++<10u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<10u && ph->cpu.sp==0xe3u && ph->cpu.a==0x0eu &&
+                !memcmp(copy,ram+0xa7,sizeof copy));
+            memcpy(ram,resume_ram,sizeof resume_ram); ph->cpu=resume_cpu;
             /* The unequal branch makes the second horizontal call. */
-            ph->cpu.pc=0xbb09; ph->cpu.sp=0xe2; ram[0xae]=6; ram[0xb0]=7; n=0;
+            ph->cpu.pc=0xbb09; ph->cpu.sp=0xe2; ram[0xae]=8; ram[0xb0]=7; n=0;
             while(ph->cpu.pc!=0xbb42u && n++<20u) {
                 probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
@@ -945,14 +1005,23 @@ static void check_region(const char *path,const char *md5,bool jp)
             }
             assert(n<600u && ph->cpu.sp==0xe0u && ram[0x1e1]==0x24 && ram[0x1e2]==0xbb);
             assert(theron_v1_startup_bbe0_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1;
+            ram[0x1e6]^=1;
             assert(!theron_v1_startup_bbe0_owns(&ph->bus,&ph->cpu));
-            ram[0x1e4]^=1; n=0;
+            ram[0x1e6]^=1; n=0;
             while(ph->cpu.pc!=0xbc09u && n++<300u) {
                 probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(n<300u && ph->cpu.sp==0xdeu && ram[0x1df]==0xea && ram[0x1e0]==0xbb);
+            assert(theron_v1_startup_bc09_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1;
+            assert(!theron_v1_startup_bc09_owns(&ph->bus,&ph->cpu));
+            ram[0x1e6]^=1; n=0;
+            while(ph->cpu.pc!=0xbbebu && n++<100000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<100000u && ph->cpu.sp==0xe0u);
             memcpy(ram,before_bat,sizeof before_bat);
             memcpy(ph->bus.mpr,saved_mpr,8); ph->cpu=saved_cpu;
             probe->startup_low_us_resume=true;

@@ -1,3 +1,10 @@
+## 2026-12-20 — extend regional list returns and drawing frames
+
+Original-media tests cover the regional startup list return and the US
+live outline frame. Strict replay reaches JP $BAB4 and US $59A5 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
 ## 2026-12-20 — extend outlines and populated BRAM traversal
 
 Original-media tests cover the second-outline drawing frames, populated
