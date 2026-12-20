@@ -4772,6 +4772,17 @@ if(BUILD_TESTING)
         TIMEOUT 600
     )
     add_test(
+        NAME dm2_v1_dos_wall_object_occlusion_real_media
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dos_wall_object_occlusion_real_media.sh"
+            "$<TARGET_FILE:firestaff>"
+    )
+    set_tests_properties(dm2_v1_dos_wall_object_occlusion_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "dm2;dos;wall;item;occlusion;real-media;native;skip-safe"
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        TIMEOUT 30
+    )
+    add_test(
         NAME dm2_v1_explicit_zip_ownership
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_explicit_zip_ownership.sh"
             "$<TARGET_FILE:firestaff>" "${FIRESTAFF_WORKSPACE_DATA_DIR}"

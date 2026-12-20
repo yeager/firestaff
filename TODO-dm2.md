@@ -1397,6 +1397,17 @@ frame had passed its RGB digest before this fix, so that gate did not cover
 held frames. Dungeon artwork artifacts reported on the same DOS path remain
 open pending a same-pose screenshot and source comparison.
 
+2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
+and a local map-0 `(1,7,north)` capture exposed distant source objects over a
+nearer cave wall. The renderer now restores the pre-object composited frame
+through opaque pixels of source-keyed nearer wall panels after each object
+pass, and the original-media RGB crop regression covers that pose.
+This closes the demonstrated wall/object layering defect at the captured pose.
+Wall ornaments, doors, teleporter fields and missiles still run in separate
+whole-frame passes, so the complete `DM2_DRAW_DUNGEON_TILES` painter order and
+same-pose original-executable pixel parity remain open. Refactor those passes
+against SKProject's 20-cell walk before claiming full dungeon visual parity.
+
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
 `FIRESTAFF_MAIN_MENU_GAME=dm2-amiga` (90.80 s) against the installed original
