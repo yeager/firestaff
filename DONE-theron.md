@@ -1,3 +1,10 @@
+## 2026-12-20 — extend post-save initialization to BM_READ
+
+The native post-save path executes the regional initialization prefix
+and enters BM_READ with its source stack frame. Original JP and US
+tracks and System Card tests cover the seed instructions and call.
+Interactive save and reload and dungeon play remain unverified.
+
 ## 2026-12-20 — extend the post-save System Card return
 
 The native post-save path now executes the System Card VDC setup return

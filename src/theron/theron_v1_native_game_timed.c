@@ -1193,16 +1193,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->save_boot_phase==1u && cpu->pc==0x4000u)
         g->save_boot_phase=2u;
     if (g->save_boot_phase==3u || g->save_boot_phase==5u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==7u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
     if (g->save_boot_phase==6u) {
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         if (!theron_v1_native_save_boot_post_step(&t->host->bus,cpu,&cycles))
             return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
         g->previous_p=previous;
+        if (cpu->pc==0xe04eu) {
+            g->save_boot_phase=7u;
+            t->service_wait=true;
+        }
         t->pending_master=cycles*(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
         TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
         if (d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
         if (d!=THERON_STAGE2_TIMED_READY) goto fault;
+        if (t->service_wait) {
+            g->service_pending=true;
+            return THERON_NATIVE_GAME_TIMED_SERVICE;
+        }
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->save_boot_phase==2u || g->save_boot_phase==4u) {

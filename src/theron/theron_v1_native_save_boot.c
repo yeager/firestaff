@@ -167,6 +167,37 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
     }
 #define R(a,v) theron_v1_scene_cold_bus_read(b,(a),&(v))
 #define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    uint16_t target=slot==-1 ? 0x4141u : 0x413du;
+    if(c.pc>=target && c.pc<=target+32u) {
+        uint8_t lo,hi;
+        if(c.sp!=0xfdu || !R(0x21fe,lo) || !R(0x21ff,hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
+        uint8_t seed[35]={0xa9,0,0x85,0xf8,0xa9,0x41,0x85,0xf9,
+            0xa9,0,0x85,0xfa,0xa9,0,0x85,0xfb,0xa9,0,0x85,0xfc,
+            0xa9,1,0x85,0xfd,0xa9,0,0x85,0xfe,0xa9,0,0x85,0xff,
+            0x20,0x4e,0xe0};
+        bool valid=false;
+        for(unsigned region=0;region<2;region++) {
+            seed[1]=slot==-1 ? 0xaa : 0xa6;
+            seed[9]=(uint8_t)((region ? 0x13 : 0x52)+(slot==-1 ? 4 : 0));
+            seed[13]=region ? 0x53 : 0x50;
+            seed[17]=region ? 0x99 : 0x93;
+            if(bytes(b,target,seed,sizeof seed)) { valid=true; break; }
+        }
+        if(!valid) return false;
+        unsigned d=c.pc-target;
+        if(d<32u && d%4u==0u) {
+            c.a=seed[d+1u]; nz(&c); c.pc+=2; n=2;
+        } else if(d<32u && d%4u==2u) {
+            if(!W((uint16_t)(0x20f8u+d/4u),c.a)) return false;
+            c.pc+=2; n=4;
+        } else if(d==32u) {
+            uint16_t raw=target+34u;
+            if(!W(0x21fd,(uint8_t)(raw>>8)) || !W(0x21fc,(uint8_t)raw)) return false;
+            c.sp=0xfbu; c.pc=0xe04e; n=7;
+        } else return false;
+        *cpu=c; *cycles=n; return true;
+    }
     switch(off) {
     case 0: case 4: c.p|=4u; ++c.pc; n=2; break;
     case 1: if(!W(0x20f5,0)) return false; c.pc+=2; n=4; break;
@@ -209,7 +240,13 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
     case 48:
         if(!(c.p&1u)) { c.pc+=5; n=4; } else { c.pc+=2; n=2; }
         break;
-    default: return false; /* Next regional JSR or alternate target. */
+    case 50: {
+        if(c.sp!=0xffu) return false;
+        uint16_t raw=base+52u;
+        if(!W(0x21ff,(uint8_t)(raw>>8)) || !W(0x21fe,(uint8_t)raw)) return false;
+        c.sp=0xfdu; c.pc=target; n=7; break;
+    }
+    default: return false; /* The alternate branch has a separate owner. */
     }
 #undef R
 #undef W

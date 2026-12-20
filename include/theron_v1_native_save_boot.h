@@ -18,7 +18,7 @@ TheronV1SaveBootResult theron_v1_native_save_boot_step(
 /* Validate the post-save JSR frame's raw return address and its original
  * caller bytes. This is separate from the cold startup PSG caller. */
 bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *,uint16_t raw);
-/* Post-PSG startup through the VCE clear loop. Includes $E05A and stops before the regional JSR or its alternate target.
+/* Post-PSG startup through the VCE clear loop. Includes $E05A and includes the regional seed and stops at the $E04E BM_READ service.
  * Each successful step owns one instruction and reports its CPU cycles. */
 bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);

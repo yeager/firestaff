@@ -2234,3 +2234,8 @@ The next post-save System Card call now executes its source-qualified
 VDC setup return and branch. The original JP and US tracks and System Card
 ROM verify the fixed and slot paths through the next regional call at
 $404B/$4047. Interactive save and reload remain unverified.
+
+The regional post-save call now executes the slot-specific initialization
+prefix and hands its nested frame to BM_READ. The original JP and US tracks
+and System Card ROM cover the seed instructions and service call. The
+continuation after the service remains a boundary.

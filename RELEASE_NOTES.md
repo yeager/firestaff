@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron post-save initialization to the BM_READ call.
+
 - Extend native Theron post-save startup through the System Card VDC setup return.
 
 - Resume native Theron ground returns after the loaded RTS.
