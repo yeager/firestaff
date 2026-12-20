@@ -16472,3 +16472,9 @@ copies and the nested call frame.
 Original-media tests cover the signed row offset, public $33B7 dispatch,
 selected bitmap continuation and regional startup helper. The strict replay
 reached JP $B8F8 and US $45E3 with zero position changes.
+
+## 2026-12-20 — extend nested glyph and cold BRAM paths
+
+Original-media tests cover selected nested bitmap frames, the US direct
+gateway and populated BRAM writes through the cold startup service. The
+strict replay reached JP $DA48 and US $4E4E with zero position changes.

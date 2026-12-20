@@ -258,8 +258,9 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
         uint8_t last=original[32u+0x198u], other=last;
         for (unsigned i=0;i<sizeof original && other==last;i++) other=original[i];
         CHECK(other!=last);
-        for (unsigned pass=0;pass<2u;pass++) {
-            uint8_t value=pass ? last : other;
+        for (unsigned pass=0;pass<4u;pass++) {
+            bool startup=pass>=2u;
+            uint8_t value=(pass&1u) ? last : other;
             CHECK(theron_v1_scene_cold_bus_write(&host.bus,(uint16_t)data,value));
             const uint8_t zp[]={jp ? 0x74 : 0x72,0x7c,
                 jp ? 0x4b : 0x49,0x7e,1,0,0x98,1};
@@ -274,18 +275,43 @@ static bool run(const char *path,const char *md5,const char *bram,unsigned timed
             stage.bm_read=(TheronV1BmReadEmpty){0};
             stage.bm_active=false; stage.service_wait=true;
             coord=(TheronV1NativeBmCoordinator){0}; q=(Probe){0};
-            CHECK(theron_v1_native_bm_begin(&coord,&stage,false,THERON_CPU_CLOCK_HIGH));
+            if (startup) {
+                host.waiting=true; host.external_target=0xe051;
+                host.external_resume=jp ? 0x7e0e : 0x7e0c;
+                host.external_sp=(uint8_t)(host.cpu.sp+2u);
+                stage.startup_call_active=true;
+                CHECK(theron_v1_native_startup_bm_begin(&coord,&stage,THERON_CPU_CLOCK_HIGH));
+            } else CHECK(theron_v1_native_bm_begin(&coord,&stage,false,THERON_CPU_CLOCK_HIGH));
             result=THERON_NATIVE_BM_STEP; steps=0;
             while ((result==THERON_NATIVE_BM_STEP || result==THERON_NATIVE_BM_FRAME) && steps++<200000) {
                 if (result==THERON_NATIVE_BM_FRAME)
                     CHECK(theron_v1_host_audio_clock_next_frame(&bridge));
                 result=theron_v1_native_bm_step(&coord,idle,speed,&q,20);
+                /* Consume elapsed audio as the frontend does between frames. */
+                int16_t mix[THERON_V1_ADPCM_MIX_MAX*2u]={0};
+                while (audio.pending) CHECK(theron_v1_adpcm_schedule_mix(&audio,mix,
+                    THERON_V1_ADPCM_MIX_MAX)>0);
             }
-            CHECK(result==THERON_NATIVE_BM_WAIT && !stage.bm_read.signature_unwind);
-            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_HIGH);
-            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
-            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
-            CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_RETURNED);
+            CHECK(result==THERON_NATIVE_BM_WAIT);
+            if (startup) {
+                CHECK(stage.startup_service_active && !stage.startup_service.bm_signature_unwind);
+                TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
+                uint8_t previous=0;
+                while ((wait==THERON_STAGE2_TIMED_STEP || wait==THERON_STAGE2_TIMED_FRAME) && steps++<200000) {
+                    if (wait==THERON_STAGE2_TIMED_FRAME)
+                        CHECK(theron_v1_host_audio_clock_next_frame(&bridge));
+                    wait=theron_v1_cold_stage2_timed_startup_wait_step(&stage,
+                        THERON_CPU_CLOCK_HIGH,20,&previous);
+                }
+                CHECK(wait==THERON_STAGE2_TIMED_READY && !host.waiting &&
+                    !stage.startup_service_active && !stage.service_wait);
+            } else {
+                CHECK(!stage.bm_read.signature_unwind);
+                CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_HIGH);
+                CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
+                CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_LOW);
+                CHECK(theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu)==THERON_BM_READ_RETURNED);
+            }
             CHECK(host.cpu.a==0 && host.cpu.pc==(jp ? 0x7e0eu : 0x7e0cu));
             CHECK(backup[32u+0x198u]==value);
             for (unsigned i=0;i<sizeof backup;i++)

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron nested glyph and US startup paths and permit validated cold BRAM writes.
+
 - Extend native Theron row dispatch, selected bitmap and regional startup continuations.
 
 - Extend the native Theron row mapper and selected helper frame.

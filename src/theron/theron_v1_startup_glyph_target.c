@@ -107,6 +107,23 @@ static bool bytes(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *v,unsi
  * intentionally opaque; the two enclosing JSR frames are source checked. */
 static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
 {
+ if(sp==(jp?0xdeu:0xdfu)) {
+  /* The selected-list nested glyph has its own far wrapper above the
+   * original glyph caller. Saved A/X/Y are opaque stack data. */
+  const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+   jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+   jp?0x04:0x07,0x42,0x3f,0x40};
+  if(!word(b,sp,1,jp?0x4621u:0x4627u) || !eq(b,stack(sp,3),0x6a) ||
+     !word(b,sp,4,jp?0x5dedu:0x5defu) ||
+     !word(b,sp,6,jp?0xa417u:0xa293u) ||
+     !word(b,sp,8,jp?0xa12eu:0xa11du) ||
+     !word(b,sp,jp?12u:11u,jp?0xa4aau:0xa331u) ||
+     !word(b,sp,jp?15u:14u,jp?0x5e1bu:0x5e55u) ||
+     !eq(b,0x4036,jp?0x4a:0x50)) return false;
+  for(unsigned i=0;i<sizeof outer;i++)
+   if(!eq(b,stack(sp,(jp?21u:20u)+i),outer[i])) return false;
+  return true;
+ }
  if(sp==0xebu) {
   /* Direct $CE16/$CE29 mapper call retains the selected slot frame. */
   const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
@@ -137,7 +154,10 @@ static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
  * selected frame rather than admitting it for unrelated callers. */
 static bool glyph_bank(TheronV1SceneColdMappedBus *b)
 {
- return b->mpr[5]==0x71u || (b->mpr[5]==0x70u && frame(b,false,0xebu)) ||
+ return b->mpr[5]==0x71u ||
+        (b->mpr[5]>=0x68u && b->mpr[5]<=0x87u &&
+         (frame(b,true,0xdeu) || frame(b,false,0xdfu))) ||
+        (b->mpr[5]==0x70u && frame(b,false,0xebu)) ||
         (b->mpr[5]==0x70u && frame(b,true,0xebu));
 }
 /* $DA6B iterates eight columns for each saved row ($06..$01).
@@ -203,7 +223,8 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
  }
  uint8_t anchor=(uint8_t)(c.sp+depth);
  if (b->mpr[5]!=0x71u &&
-     !(anchor==0xebu && b->mpr[5]>=0x68u && b->mpr[5]<=0x87u) &&
+     !((anchor==0xebu || anchor==(s->jp?0xdeu:0xdfu)) &&
+       b->mpr[5]>=0x68u && b->mpr[5]<=0x87u) &&
      !(s->jp && b->mpr[5]==0x70u &&
        ((c.pc>=map+7u && c.pc<=map+9u) || c.pc==base+12u)))
   return THERON_GLYPH_TARGET_INVALID;
@@ -213,7 +234,7 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
   return THERON_GLYPH_TARGET_INVALID;
  if(s->jp) {
   if(c.pc==base) {
-   if(b->mpr[5]!=0x71 && anchor!=0xebu) return THERON_GLYPH_TARGET_INVALID;
+   if(b->mpr[5]!=0x71 && anchor!=0xebu && anchor!=0xdeu) return THERON_GLYPH_TARGET_INVALID;
    c.a=b->mpr[5]; c.pc+=2; n=4;
   } else if(c.pc==base+2u) {
    if(!push(b,&c,c.a)) return THERON_GLYPH_TARGET_INVALID;

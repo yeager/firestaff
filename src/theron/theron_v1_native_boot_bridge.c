@@ -1320,7 +1320,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             goto invalid;
         }
         if (r==THERON_START_FAR_CALLEE) {
-            if ((b->startup_ground_glyph_far || b->startup_ground_selected_glyph_far) &&
+            if (!b->startup_far_source.jp && c.core.pc==0x4e31u)
+                b->startup_phase=START_IDLE;
+            else if ((b->startup_ground_glyph_far || b->startup_ground_selected_glyph_far) &&
                 c.core.pc==(b->startup_far_source.jp?0xda2cu:0xda67u)) {
                 b->startup_ground_glyph_target_active=true;
                 b->startup_phase=START_IDLE;
@@ -1509,9 +1511,15 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 if (!sc_glyph_jp_list_resume(&h->bus,&cpu,&cycles)) goto invalid;
                 c=startup_cpu(cpu); break;
             }
+            if (c.core.pc==(jp?0x5de9u:0x5debu) &&
+                c.core.sp==(jp?0xe3u:0xe4u) && h->bus.mpr[6]==0x6au &&
+                !b->startup_far.active) {
+                b->startup_phase=START_FAR;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
             if (c.core.pc==(jp?0xa144u:0xa132u) ||
                 c.core.pc==(jp?0x45ddu:0x45e3u))
-                return boundary(b,0); /* nested glyph or far gateway */
+                return boundary(b,0); /* nested glyph or unowned far gateway */
             if ((c.core.pc==(jp?0xa415u:0xa291u) ||
                  (c.core.pc>=(jp?0xa415u:0xa291u) &&
                   c.core.pc<=(jp?0xa47cu:0xa2fdu)) ||
@@ -2825,6 +2833,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-bank target of $DA35 retains its $4627/$6A
+         * gateway frame while executing through the mapper return. */
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            h->bus.mpr[2]==0x68u &&
+            ((h->cpu.pc>=0x4e31u && h->cpu.pc<=0x4e42u) ||
+             (h->cpu.pc>=0x450bu && h->cpu.pc<=0x4514u))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (theron_v1_startup_4e31_step(&h->bus,&h->cpu,&cycles) && cycles) {
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         /* US selected $CE6D calls $DA0E directly. Its inline gateway
          * retains the $457D return above the selected scene frame. */
         if (b->phase==BOOT_LOADED && !b->startup_scene_active &&
@@ -2833,6 +2856,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
               theron_v1_startup_5d50_direct_frame(&h->bus,h->cpu.sp,0,false)) ||
              (h->cpu.pc>=0x5b99u && h->cpu.pc<=0x5ba4u &&
               theron_v1_startup_5d50_direct_frame(&h->bus,h->cpu.sp,2,false)))) {
+            if (h->cpu.pc==0xda35u) {
+                /* The next JSR enters the timed far gateway before its
+                 * instruction executes. */
+                b->startup_phase=START_FAR;
+                if (!step_startup_scene(b,&q)) return boundary(b,0);
+                return q;
+            }
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_5d50_target_step(&h->bus,&h->cpu,&cycles,false) ||

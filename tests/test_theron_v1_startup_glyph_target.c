@@ -802,13 +802,36 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
     assert(probe.sp==nested_sp && collision_glyph_address_frame(bus,jp,nested_sp));
     unsigned saved=0x100u|(uint8_t)(nested_sp+1u); ram[saved]^=1;
     assert(!collision_glyph_address_frame(bus,jp,nested_sp)); ram[saved]^=1;
-    while(probe.pc!=(jp?0x45dd:0x45e3)) {
+    while(probe.pc!=(jp?0x5de9:0x5deb)) {
      assert(++nested_ticks<500);
      bool ok=probe.pc>=(jp?0x5de6u:0x5de8u) && probe.pc<=(jp?0x5de9u:0x5debu) ?
       theron_v1_collision_glyph_mapper_step(bus,&probe,&cycles,jp,nested_sp) :
       theron_v1_collision_glyph_address_step(bus,&probe,&cycles,jp,nested_sp);
      assert(ok && cycles);
     }
+    uint8_t saved_ram[8192],operand[2];
+    unsigned operand_offset=(jp?0x4620u:0x4626u)&8191u;
+    memcpy(saved_ram,ram,sizeof saved_ram); memcpy(operand,cd+operand_offset,2);
+    uint8_t saved_bank=bus->mpr[6];
+    TheronV1SystemIrq1Cpu fc={.core={probe.pc,probe.p,probe.sp},
+                             .a=probe.a,.x=probe.x,.y=probe.y};
+    TheronV1HostCpuIrqBus io={.context=bus,.read=mapped_read,.peek=mapped_read,
+                             .write=mapped_write};
+    TheronV1StartupFarEntry gateway={0};
+    unsigned gateway_steps=0;
+    uint8_t original=ram[0x1f3]; ram[0x1f3]^=1;
+    assert(theron_v1_startup_far_entry_step(far,&gateway,&fc,bus->mpr,&io)==
+           THERON_START_FAR_INVALID);
+    ram[0x1f3]=original;
+    TheronV1StartupFarResult result;
+    do {
+     result=theron_v1_startup_far_entry_step(far,&gateway,&fc,bus->mpr,&io);
+     assert(result!=THERON_START_FAR_INVALID && ++gateway_steps<100);
+    } while(result==THERON_START_FAR_STEP);
+    assert(result==THERON_START_FAR_CALLEE && fc.core.pc==(jp?0xda2cu:0xda67u) &&
+           bus->mpr[6]==0x6d);
+    memcpy(ram,saved_ram,sizeof saved_ram); memcpy(cd+operand_offset,operand,2);
+    bus->mpr[6]=saved_bank;
     free(list_vdc);
    }
    bus->mpr[5]=old5;
@@ -891,10 +914,20 @@ static void run(const char *path,const char *md5,bool jp)
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
  ram[0]=0x68;
- const uint8_t anchors[]={0xd2,0xd3,0xd5,0xeb};
+ const uint8_t anchors[]={0xd2,0xd3,0xd5,0xeb,jp?0xde:0xdf};
  for(unsigned k=0;k<sizeof anchors;k++) {
-  uint8_t sp=anchors[k]; bus.mpr[5]=sp==0xeb?0x70:0x71;
-  if(sp==0xeb) {
+  uint8_t sp=anchors[k]; bus.mpr[5]=sp==0xeb?0x70:0x71; bus.mpr[6]=0x6d;
+  if(sp==(jp?0xde:0xdf)) {
+   word(ram,sp,1,jp?0x4621:0x4627); ram[0x100u|(uint8_t)(sp+3u)]=0x6a;
+   word(ram,sp,4,jp?0x5ded:0x5def); word(ram,sp,6,jp?0xa417:0xa293);
+   word(ram,sp,8,jp?0xa12e:0xa11d);
+   word(ram,sp,jp?12:11,jp?0xa4aa:0xa331);
+   word(ram,sp,jp?15:14,jp?0x5e1b:0x5e55);
+   const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+    jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+    jp?0x04:0x07,0x42,0x3f,0x40};
+   for(unsigned i=0;i<sizeof outer;i++) ram[0x100u|(uint8_t)(sp+(jp?21:20)+i)]=outer[i];
+  } else if(sp==0xeb) {
    word(ram,sp,1,jp?0x4621:0x4627); ram[0x100u|(uint8_t)(sp+3u)]=0x6a;
    word(ram,sp,4,jp?0x5ded:0x5def); word(ram,sp,6,jp?0xce18:0xce2b);
    const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,

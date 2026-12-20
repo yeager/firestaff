@@ -2443,6 +2443,19 @@ static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu 
                 ram[0x1ec]==0xf4 && ram[0x1ed]==0x3b &&
                 ram[0x1ee]==0x91 && ram[0x1ef]==0x3b &&
                 ram[0x240]==0x60 && ram[0x241]==0x22);
+            ram[0x246]=0xff;
+            ram[0x1c2a]^=1; bad=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&bad,&clocks)==THERON_LOADED_ENTRY_INVALID);
+            ram[0x1c2a]^=1;
+            ram[0x1f0]^=1; bad=c;
+            assert(theron_v1_native_loaded_entry_step(bus,&bad,&clocks)==THERON_LOADED_ENTRY_INVALID);
+            ram[0x1f0]^=1;
+            steps=0;
+            while(c.pc!=0x3bf5 && steps++<200u)
+                assert(theron_v1_native_loaded_entry_step(bus,&c,&clocks)==THERON_LOADED_ENTRY_STEP && clocks);
+            assert(steps<200u && c.pc==0x3bf5 && c.sp==0xed &&
+                ram[0x1ee]==0x91 && ram[0x1ef]==0x3b &&
+                ram[0x1f0]==0xa8 && ram[0x1f1]==0x4c);
             for(unsigned j=0;j<4;j++) {
                 assert(bus->mpr[3+j]==restored[j]);
                 assert(theron_v1_scene_cold_bus_set_mpr(bus,3+j,saved_mpr[j]));
@@ -2525,6 +2538,11 @@ static void check_loop4c49(const char *path,bool jp)
         unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x355eu-0x33a1u)+i;
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x155eu+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<0x2f;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3c2au-0x33a1u)+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x1c2au+i,1,1,f)==1);
     }
     for(unsigned i=0;i<0x6f;i++) {
         unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+(0x3b86u-0x33a1u)+i;

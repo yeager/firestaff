@@ -28,7 +28,13 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
 {
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||
         (c->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        b->mpr[2]!=0x68 || b->mpr[5]!=0x70) return false;
+        b->mpr[2]!=0x68) return false;
+    /* After TAM restores $71, the bitmap code is no longer mapped. */
+    if (b->mpr[5]==0x71u && c->pc==0xda4bu && s->jp) {
+        uint8_t anchor;
+        return theron_v1_selected_bitmap_glyph_frame(b,true,&anchor) && anchor==0xdbu;
+    }
+    if (b->mpr[5]!=0x70u) return false;
     uint8_t glyph_sp;
     if (!theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp) &&
         (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) return false;
@@ -57,14 +63,15 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     unsigned shift=glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     if (glyph && c->pc==(uint16_t)0xda40u) return false;
-    if (glyph && glyph_sp==0xe8u &&
+    if (glyph && (glyph_sp==0xe8u || glyph_sp==0xdbu) &&
         (c->pc==0xda48u || c->pc==0xda49u || c->pc==0xda4bu) &&
         eq(b,0x2001,0x42) && eq(b,0x2002,0xda) &&
         eq(b,0xda48,0x68) && eq(b,0xda49,0x53) &&
         eq(b,0xda4a,0x20) && eq(b,0xda4b,0x60)) {
-        uint8_t expected=c->pc==0xda48u?0xeau:c->pc==0xda49u?0xebu:0xebu;
+        uint8_t expected=(uint8_t)(glyph_sp+(c->pc==0xda48u?2u:3u));
         return c->sp==expected && (c->pc==0xda48u ?
-            eq(b,0x21ebu,0x70) : raw(b,c->sp,0x4621u));
+            eq(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp+3u)),glyph_sp==0xdbu?0x71:0x70) :
+            raw(b,c->sp,0x4621u));
     }
     if (glyph && q>=0xb946u && q<=0xb959u) return c->sp==glyph_sp;
     if (theron_v1_selected_bitmap_second_frame(b,s->jp) &&
@@ -96,10 +103,13 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
     if (c.pc==0xda48u || c.pc==0xda49u || c.pc==0xda4bu) {
         uint8_t lo,hi;
         if(c.pc==0xda48u) {
-            if(!pop(b,&c,&c.a) || c.a!=0x70u) return false;
+            if(!pop(b,&c,&c.a) || (c.a!=0x70u && c.a!=0x71u)) return false;
             nz(&c,c.a); ++c.pc; *cycles=4;
         } else if(c.pc==0xda49u) {
-            if(c.a!=0x70u || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
+            uint8_t anchor=0;
+            if(!theron_v1_selected_bitmap_glyph_frame(b,s->jp,&anchor) ||
+               c.a!=(anchor==0xdbu?0x71u:0x70u) ||
+               !theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
             c.pc+=2; *cycles=5;
         } else {
             if(!pop(b,&c,&lo) || !pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0x4621u)
@@ -150,10 +160,19 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
         case 14: case 17:
             if (!wr(b,off==14u?0x2001:0x2002,c.a)) return false;
             c.pc+=2; n=4; break;
-        case 19:
-            if (!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi) ||
-                (uint16_t)(lo|((unsigned)hi<<8))!=(uint16_t)(caller+6u)) return false;
-            c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+        case 19: {
+            if (!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi)) return false;
+            uint16_t target=(uint16_t)(lo|((unsigned)hi<<8));
+            /* The helper has already restored $01/$02. Its saved jump
+             * pointer identifies which glyph JSR supplied the return. */
+            if (glyph && s->jp) {
+                if ((target!=0xda40u && target!=0xda48u) ||
+                    !eq(b,(uint16_t)(target-8u),0x20u) ||
+                    !eq(b,(uint16_t)(target-7u),0x20u) ||
+                    !eq(b,(uint16_t)(target-6u),0xb9u)) return false;
+            } else if (target!=(uint16_t)(caller+6u)) return false;
+            c.pc=target; n=7; break;
+        }
         default: return false;
         }
     } else {
@@ -226,7 +245,9 @@ bool theron_v1_selected_bitmap_glyph_tii_begin(
     uint8_t sp, code[7]; uint16_t src,dst;
     if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
         !theron_v1_selected_bitmap_glyph_frame(b,s->jp,&sp) ||
-        !eq(b,0x2001,0x3a) || !eq(b,0x2002,0xda)) return false;
+        !eq(b,0x2002,0xda) ||
+        !(eq(b,0x2001,0x3a) || (eq(b,0x2001,0x42) &&
+          eq(b,0xda40,0x20) && eq(b,0xda41,0x20) && eq(b,0xda42,0xb9)))) return false;
     switch(c->pc) {
     case 0xb952:
         if(c->sp!=sp) return false;

@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-The latest completed strict replay reached JP $B8F8 and US $45E3 with zero position changes. Bounded original-media tests cover the row mapper, selected bitmap frame and regional startup helper. Interactive dungeon movement and game-driven persistent save and reload remain unverified.
+The latest completed strict replay reached JP $DA48 and US $4E4E with zero position changes. Bounded original-media tests cover selected bitmap frames, the regional startup gateway and populated BRAM writes during cold startup. Interactive dungeon movement and game-driven persistent save and reload remain unverified.
 
 
 ## Stage dispatch and current play status

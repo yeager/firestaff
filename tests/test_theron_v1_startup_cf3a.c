@@ -191,6 +191,24 @@ static bool run(const char *path,const char *md5,bool jp)
   C(theron_v1_startup_5d50_target_step(&bus,&cpu,&n,false) && n==7 &&
     cpu.pc==0x45e3 && cpu.sp==0xec && ram[0x1ed]==0x37 && ram[0x1ee]==0xda);
  }
+ if(!jp) {
+  const uint8_t frame[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  for(unsigned variant=0;variant<2;variant++) {
+   bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x6a;
+   memcpy(ram+0x1ea,frame,sizeof frame); ram[0]=0x68;
+   cpu=(TheronV1ColdCpu){.pc=0x4e31,.sp=0xe9,.a=variant?0:5,.x=3,.p=0};
+   for(unsigned i=0;i<sizeof frame;i++) {
+    ram[0x1ea+i]^=1; C(!theron_v1_startup_4e31_step(&bus,&cpu,&n)); ram[0x1ea+i]^=1;
+   }
+   steps=0;
+   while(cpu.pc!=0x4e44 && cpu.pc!=0x4e4e && steps++<30)
+    C(theron_v1_startup_4e31_step(&bus,&cpu,&n) && n>0);
+   C(steps<30 && cpu.pc==(variant?0x4e44:0x4e4e) &&
+     cpu.sp==0xe9 && bus.mpr[6]==0x69 && ram[0x8a]==(variant?0:5) &&
+     ram[0x8b]==3 && ram[7]==6);
+  }
+ }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

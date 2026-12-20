@@ -402,10 +402,10 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         for (unsigned i=empty ? sizeof empty_header : 0u;i<2048u;i++)
             if (ram[i]) return false;
     }
-    /* An unformatted physical backup reaches the source signature failure
-     * path. A formatted directory still requires the bounded empty layout. */
+    /* BM_WRITE already validated the complete directory and request above.
+     * Other startup services remain restricted to the empty layout. */
     if (!memcmp(ram,"HUBM",4)) {
-        if (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17]) return false;
+        if (h->cpu.pc!=0xe051u && (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) return false;
         unsigned end=ram[4]|((unsigned)ram[5]<<8);
         if (end<0x8022u || end>0x8800u) return false;
     }

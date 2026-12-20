@@ -9374,8 +9374,10 @@ static TheronV1LoadedEntryResult loaded_stage_record_3c2a(
         0xa5,0x12,0xd0,0x02,0xc6,0x13,0xc6,0x12,0xd0,0xe0,0xa5,0x13,0xd0,0xdc,0x60};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
-        (!dir_frame(b,cpu->sp,0,0x3bf4) && !dir_frame(b,cpu->sp,0,0x3c0e)) || !dir_frame(b,cpu->sp,2,0x3b91) ||
-        !dir_frame(b,cpu->sp,4,0x3560) || !stage_record_decode_frame(b,cpu->sp,6))
+        (!dir_frame(b,cpu->sp,0,0x3bf4) && !dir_frame(b,cpu->sp,0,0x3c0e)) ||
+        !dir_frame(b,cpu->sp,2,0x3b91) ||
+        !(stage_row_decode_frame(b,cpu->sp,4) ||
+          (dir_frame(b,cpu->sp,4,0x3560) && stage_record_decode_frame(b,cpu->sp,6))))
         return THERON_LOADED_ENTRY_INVALID;
     bool copy=dir_frame(b,cpu->sp,0,0x3c0e);
     uint8_t v,lo,hi;

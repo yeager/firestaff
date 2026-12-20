@@ -334,3 +334,79 @@ bool theron_v1_startup_5d50_resume(TheronV1SceneColdMappedBus *b,
  c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
  *cpu=c; *cycles=7; return true;
 }
+
+/* $DA35's low-bank descriptor leaves MPR6 unchanged. The mapper changes
+ * it to $69, while the executing code remains in MPR2=$68. */
+static bool low_4e31_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+ const uint8_t frame[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+  0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(sp!=(uint8_t)(0xe9u-off)) return false;
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!eq(b,st(sp,off+i+1u),frame[i])) return false;
+ return true;
+}
+bool theron_v1_startup_4e31_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0x85,0x8a,0x86,0x8b,0x8a,0x18,0x69,0x03,
+  0x85,0x07,0xa9,0x01,0x20,0x0b,0x45,0xa4,0x8a,0xd0,0x0a,0x20,0xae,0x48};
+ static const uint8_t map[]={0x08,0x48,0x18,0x65,0x00,0x53,0x40,0x68,0x28,0x60};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[5]!=0x70 || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0x4e31u+i),code[i])) return false;
+ for(unsigned i=0;i<sizeof map;i++) if(!eq(b,(uint16_t)(0x450bu+i),map[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+ bool in_map=c.pc>=0x450bu && c.pc<=0x4514u;
+ unsigned extra=in_map ? (c.pc==0x450cu || c.pc==0x4513u ? 1u :
+     c.pc>=0x450du && c.pc<=0x4512u ? 2u : 0u) : 0u;
+ if(!low_4e31_frame(b,c.sp,in_map?2u+extra:0u)) return false;
+ if(in_map) {
+  if(!word(b,st(c.sp,extra+1u),0x4e3fu) ||
+     (b->mpr[6]!=0x6a && b->mpr[6]!=0x69)) return false;
+  unsigned off=c.pc-0x450bu;
+  switch(off) {
+  case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+  case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: {
+   if(!rd(b,0x2000,&v)) return false;
+   unsigned sum=(unsigned)c.a+v+(c.p&1u); uint8_t a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(c.a^v)&(c.a^a)&0x80u)?0x40u:0u));
+   c.a=a; nz(&c,a); c.pc+=2; n=4; break;
+  }
+  case 5: if(c.a!=0x69 || !theron_v1_scene_cold_bus_set_mpr(b,6,c.a)) return false;
+   c.pc+=2; n=5; break;
+  case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 8: if(!pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;
+  case 9: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+    (uint16_t)(lo|((unsigned)hi<<8))!=0x4e3f) return false;
+   c.pc=0x4e40; n=7; break;
+  default: return false;
+  }
+ } else {
+  if(b->mpr[6]!=0x6a && b->mpr[6]!=0x69) return false;
+  switch(c.pc) {
+  case 0x4e31: if(!wr(b,0x208a,c.a)) return false; c.pc+=2; n=4; break;
+  case 0x4e33: if(!wr(b,0x208b,c.x)) return false; c.pc+=2; n=4; break;
+  case 0x4e35: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+  case 0x4e36: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 0x4e37: {
+   unsigned sum=(unsigned)c.a+3u+(c.p&1u); uint8_t a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(c.a^3u)&(c.a^a)&0x80u)?0x40u:0u));
+   c.a=a; nz(&c,a); c.pc+=2; n=2; break;
+  }
+  case 0x4e39: if(!wr(b,0x2007,c.a)) return false; c.pc+=2; n=4; break;
+  case 0x4e3b: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0x4e3d: if(!push(b,&c,0x4e) || !push(b,&c,0x3f)) return false;
+   c.pc=0x450b; n=7; break;
+  case 0x4e40: if(!rd(b,0x208a,&c.y)) return false; nz(&c,c.y); c.pc+=2; n=4; break;
+  case 0x4e42: c.pc=(c.p&2u)?0x4e44:0x4e4e; n=(c.p&2u)?2:4; break;
+  default: return false;
+  }
+ }
+ *cpu=c; *cycles=n; return true;
+}

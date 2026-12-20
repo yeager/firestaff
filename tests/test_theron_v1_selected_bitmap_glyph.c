@@ -50,11 +50,17 @@ int main(void)
  TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,io_read,io_write,NULL};
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
- const uint8_t anchors[]={0xcf,0xd0,0xd2,0xe8};
+ const uint8_t anchors[]={0xcf,0xd0,0xd2,0xe8,0xdb};
  for(unsigned k=0;k<sizeof anchors;k++) {
   memset(ram+0x100,0,256);
   uint8_t sp=anchors[k]; unsigned a=0x100u+sp;
-  if(sp==0xe8) {
+  if(sp==0xdb) {
+   const uint8_t nested[]={0x3a,0xda,0x71,0x21,0x46,0x6a,0xed,0x5d,
+      0x17,0xa4,0x2e,0xa1,0x00,0x00,0xaa,0xa4,0x00,0x1b,0x5e,
+      0x75,0x70,0x00,0x00,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,
+      0x69,0x04,0x42,0x3f,0x40};
+   memcpy(ram+a+1,nested,sizeof nested);
+  } else if(sp==0xe8) {
    const uint8_t direct[]={0x3a,0xda,0x70,0x21,0x46,0x6a,0xed,0x5d,
     0x18,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,
     0x04,0x42,0x3f,0x40};
@@ -79,7 +85,7 @@ int main(void)
     ram[a+j]^=1;
    }
   }
-  if(sp==0xe8) {
+  if(sp==0xe8 || sp==0xdb) {
    /* The inline helper consumed the return and reused its bytes for
     * saved X/Y before jumping to $B92A. */
    ram[a+1]=0; ram[a+2]=0;
@@ -87,7 +93,7 @@ int main(void)
    assert(theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true));
   }
   for(unsigned i=3;i<=15;i++) {
-   if(i==13 && sp!=0xe8) continue;
+   if((sp==0xdb && (i==13 || i==14)) || (i==13 && sp!=0xe8)) continue;
    ram[a+i]^=1;
    assert(!theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles));
    ram[a+i]^=1;
@@ -179,22 +185,73 @@ int main(void)
  }
  /* The live $59B6 indexed jump can select $DA40, a second JSR
   * $B920. Its inline helper consumes $DA42, not $DA3A. */
- {
+ for(unsigned nested=0;nested<2;nested++) {
   memset(ram+0x100,0,256);
+  bus.mpr[5]=0x70;
+  uint8_t sp=nested?0xdb:0xe8;
   const uint8_t frame[]={0x70,0x21,0x46,0x6a,0xed,0x5d,0x18,0xce,
    0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
-  memcpy(ram+0x1eb,frame,sizeof frame); /* $4036 is authenticated CD RAM. */
+  if(nested) {
+   const uint8_t deep[]={0x71,0x21,0x46,0x6a,0xed,0x5d,0x17,0xa4,0x2e,0xa1,
+    0x00,0x00,0xaa,0xa4,0x00,0x1b,0x5e,0x75,0x70,0x00,0x00,
+    0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+   memcpy(ram+0x1de,deep,sizeof deep);
+   word(ram,0x1dc,0xda3a);
+  } else memcpy(ram+0x1eb,frame,sizeof frame); /* $4036 is authenticated CD RAM. */
+  /* $59B6 jumps through the restored helper pointer. $01/$02
+   * no longer holds the glyph caller after the helper's two PLA/STAs. */
+  for(unsigned k=0;k<3;k++) {
+   uint16_t target=k==0?0xda40u:k==1?0xda48u:0xda49u;
+   if(!nested) word(ram,0x1e9,0);
+   word(ram,1,0x1234); word(ram,3,target);
+   TheronV1ColdCpu jump={.pc=0x59b6,.sp=(uint8_t)(sp+2u)};
+   unsigned ncycles=0;
+   bool ok=theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&jump,&ncycles);
+   assert(ok==(k<2));
+   if(ok) assert(jump.pc==target && ncycles==7);
+  }
   word(ram,3,0xda40);
   /* A stale $DA42 pointer must not override a new $DA3A JSR. */
-  word(ram,0x1e9,0xda3a); word(ram,1,0xda42);
-  TheronV1ColdCpu first={.pc=0xb920,.sp=0xe8};
+  if(!nested) word(ram,0x1e9,0xda3a);
+  word(ram,1,0xda42);
+  TheronV1ColdCpu first={.pc=0xb920,.sp=sp};
   TheronV1NativeLoadedTia first_tia={0};
   assert(theron_v1_startup_row_bitmap_owns(&bus,&first,true));
   assert(theron_v1_startup_row_bitmap_begin(&first_tia,&bus,&first,true,3));
-  ram[0x1e9]=ram[0x1ea]=0; word(ram,1,0xda3a);
-  TheronV1ColdCpu cpu={.pc=0xda40,.sp=0xea}; unsigned cycles=0;
+  if(!nested) {
+  /* The second glyph uses $DA42 as its inline caller pointer. The
+   * same clocked TII instructions remain live after that call. */
+  {
+   uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+   ram[0x1e9]=ram[0x1ea]=0; word(ram,1,0xda42);
+   word(ram,0x1e7,0xb947);
+   ram[0xaa]=0x12; ram[0xab]=0x34;
+   for(unsigned k=0;k<3;k++) {
+    TheronV1ColdCpu transfer={.pc=k==0?0xb8f8:k==1?0xb90c:0xb952,
+      .sp=k==2?0xe8:0xe6};
+    TheronV1NativeLoadedTia tt={0};
+    assert(theron_v1_selected_bitmap_tail_owns(&s,&bus,&transfer));
+    assert(theron_v1_selected_bitmap_glyph_tii_begin(&s,&tt,&bus,&transfer,3));
+    uint64_t before=line.master.elapsed_master;
+    TheronV1NativeTiaResult tr;
+    do { tr=theron_v1_native_loaded_tia_step(&tt,&bus,&transfer,&clock,1000); }
+    while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+    assert(tr==THERON_NATIVE_TIA_DONE && line.master.elapsed_master-before==29u*3u);
+    assert(transfer.pc==(k==0?0xb8ff:k==1?0xb913:0xb959));
+   }
+   TheronV1ColdCpu transfer={.pc=0xb8f8,.sp=0xe6};
+   TheronV1NativeLoadedTia tt={0};
+   word(ram,1,0xda43);
+   assert(!theron_v1_selected_bitmap_glyph_tii_begin(&s,&tt,&bus,&transfer,3));
+   word(ram,1,0xda42); word(ram,0x1e7,0xb948);
+   assert(!theron_v1_selected_bitmap_glyph_tii_begin(&s,&tt,&bus,&transfer,3));
+   memcpy(ram,saved,sizeof saved);
+  }
+  }
+  ram[0x100u|(uint8_t)(sp+1u)]=ram[0x100u|(uint8_t)(sp+2u)]=0; word(ram,1,0xda3a);
+  TheronV1ColdCpu cpu={.pc=0xda40,.sp=(uint8_t)(sp+2u)}; unsigned cycles=0;
   assert(theron_v1_startup_46f9_caller_step(&bus,&cpu,&cycles,true));
-  assert(cpu.pc==0xb920 && cpu.sp==0xe8 && cycles==7);
+  assert(cpu.pc==0xb920 && cpu.sp==sp && cycles==7);
   assert(theron_v1_startup_row_bitmap_owns(&bus,&cpu,true));
   TheronV1NativeLoadedTia tia={0};
   assert(theron_v1_startup_row_bitmap_begin(&tia,&bus,&cpu,true,3));
@@ -210,13 +267,13 @@ int main(void)
   assert(theron_v1_selected_bitmap_body_step(&s,&bus,&cpu,&cycles) && cycles);
   /* The bitmap helper consumed its JSR. The second glyph resumes at
    * $DA48 after the bitmap's indirect jump, then restores MPR5. */
-  cpu.pc=0xda48; cpu.sp=0xea;
+  cpu.pc=0xda48; cpu.sp=(uint8_t)(sp+2u);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
-  assert(cpu.pc==0xda49 && cpu.sp==0xeb && cpu.a==0x70 && cycles==4);
+  assert(cpu.pc==0xda49 && cpu.sp==(uint8_t)(sp+3u) && cpu.a==(nested?0x71:0x70) && cycles==4);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
-  assert(cpu.pc==0xda4b && bus.mpr[5]==0x70 && cycles==5);
+  assert(cpu.pc==0xda4b && bus.mpr[5]==(nested?0x71:0x70) && cycles==5);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
-  assert(cpu.pc==0x4622 && cpu.sp==0xed && cycles==7);
+  assert(cpu.pc==0x4622 && cpu.sp==(uint8_t)(sp+5u) && cycles==7);
   uint8_t *code=cd+5u*8192u+(0xda40u&8191u);
   code[0]^=1; assert(!theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true)); code[0]^=1;
  }

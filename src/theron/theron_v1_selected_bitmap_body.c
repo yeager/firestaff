@@ -40,8 +40,24 @@ bool theron_v1_selected_bitmap_second_frame(TheronV1SceneColdMappedBus *b,bool j
 bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t *anchor)
 {
     if (!b || !b->bound || !jp || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        b->mpr[2]!=0x68 || b->mpr[5]!=0x70 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        b->mpr[2]!=0x68 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
         return false;
+    /* The selected-list nested glyph retains a further far frame. Its
+     * saved MPR5 is $71, and the bitmap's inline helper may overwrite
+     * the two JSR bytes immediately below it. */
+    if (b->mpr[5]==0x70 || b->mpr[5]==0x71) {
+        const uint8_t nested[]={0x71,0x21,0x46,0x6a,0xed,0x5d,0x17,0xa4,
+            0x2e,0xa1};
+        const uint8_t outer[]={0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,
+            0x69,0x04,0x42,0x3f,0x40};
+        if (eq(b,0x4036,0x4a) && selected_source_matches(b,0x21de,nested,sizeof nested) &&
+            eq(b,0x21ea,0xaa) && eq(b,0x21eb,0xa4) &&
+            eq(b,0x21ed,0x1b) && eq(b,0x21ee,0x5e) &&
+            selected_source_matches(b,0x21f3,outer,sizeof outer)) {
+            *anchor=0xdb; return true;
+        }
+    }
+    if (b->mpr[5]!=0x70) return false;
     /* Direct selected $CE16 caller retains the $6A far frame below
      * the saved $70 mapping. The glyph's JSR $B920 pushed $DA3A. */
     const uint8_t direct[]={0x3a,0xda,0x70,0x21,0x46,0x6a,0xed,0x5d,
@@ -49,6 +65,16 @@ bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp
         0x04,0x42,0x3f,0x40};
     if (eq(b,0x4036,0x4a) &&
         selected_source_matches(b,0x21e9,direct,sizeof direct)) {
+        *anchor=0xe8; return true;
+    }
+    /* The rectangle helper at $59A3 has its own saved jump target.
+     * Once it restores $01/$02, only $03/$04 and the outer frame
+     * identify the glyph continuation. */
+    if (eq(b,0x4036,0x4a) &&
+        selected_source_matches(b,0x21eb,direct+2,sizeof direct-2u) &&
+        ((eq(b,0x2003,0x40) && eq(b,0x2004,0xda)) ||
+         (eq(b,0x2003,0x48) && eq(b,0x2004,0xda))) &&
+        eq(b,0xda40,0x20) && eq(b,0xda41,0x20) && eq(b,0xda42,0xb9)) {
         *anchor=0xe8; return true;
     }
     /* $5981 consumes the $B927 and $DA38 JSR frames, then
@@ -79,7 +105,8 @@ bool theron_v1_selected_bitmap_glyph_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu,bool jp)
 {
     uint8_t anchor;
-    if(!cpu || (cpu->p&0x28u) || !theron_v1_selected_bitmap_glyph_frame(b,jp,&anchor) ||
+    if(!cpu || !b || b->mpr[5]!=0x70u || (cpu->p&0x28u) ||
+       !theron_v1_selected_bitmap_glyph_frame(b,jp,&anchor) ||
        !eq(b,0x2002,0xda) ||
        !(eq(b,0x2001,0x3a) || (eq(b,0x2001,0x42) &&
           eq(b,0xda40,0x20) && eq(b,0xda41,0x20) && eq(b,0xda42,0xb9)))) return false;
