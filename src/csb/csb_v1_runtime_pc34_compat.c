@@ -11880,23 +11880,10 @@ static int csb_v1_runtime_apply_explosion_party_action(
                 NULL)) {
             continue;
         }
-        if (scaled_attack <= 0) {
-            /* F0321 wakes after F0030 rounds down to zero. C1 can
-             * instead return before F0030 when antifire/shield cancels
-             * the attack; preserve that distinction. */
-            int reached_scale = action->attackTypeCode == COMBAT_ATTACK_LIGHTNING;
-            if (action->attackTypeCode == COMBAT_ATTACK_FIRE) {
-                int adjusted = 0;
-                reached_scale = F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
-                    defender.statisticAntifire, 255, randomized_attack,
-                    defender.preserveMegamaxF0307Bug, &adjusted) &&
-                    adjusted > defender.partyShieldDefense;
-            }
-            if (reached_scale && profile->csbwin_party_sleeping &&
-                !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
-                profile->csbwin_party_sleeping = 0;
-            continue;
-        }
+        /* CHAMPION.C F0321:1895-1907 jumps to T0321004
+         * when scaling or an elemental shield reduces damage to zero.
+         * F0314 is reached only after the positive-damage wound pass. */
+        if (scaled_attack <= 0) continue;
         /* F0321 bypasses wound selection entirely for C0_ATTACK_NORMAL. */
         if (action->attackTypeCode != COMBAT_ATTACK_NORMAL &&
             !F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
@@ -15430,17 +15417,9 @@ static int csb_v1_runtime_apply_projectile_champion_action(
             NULL)) {
         return 0;
     }
-    if (scaled_attack <= 0) {
-        /* CHAMPION.C F0321 reaches F0314 after F0030 even when
-         * physical projectile damage rounds down to zero. */
-        if ((action->attackTypeCode == COMBAT_ATTACK_SHARP ||
-             action->attackTypeCode == COMBAT_ATTACK_BLUNT ||
-             action->attackTypeCode == COMBAT_ATTACK_LIGHTNING) &&
-            profile->csbwin_party_sleeping &&
-            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
-            profile->csbwin_party_sleeping = 0;
-        return 1;
-    }
+    /* F0321 T0321024 returns through T0321004 before F0314
+     * when the scaled projectile damage is zero. */
+    if (scaled_attack <= 0) return 1;
     /* F0321 skips wound selection and waking for C0_ATTACK_NORMAL.
      * Other projectile hits use the source-complete RNG path and F0314
      * wakes the party before F0321 returns to F0217. */

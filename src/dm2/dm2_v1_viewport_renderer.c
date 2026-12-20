@@ -10574,8 +10574,12 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
         s->hud_party.status_hero_index >= DM2_V1_HUD_CHAMPION_SLOT_COUNT)
         return 0;
     hero = &s->hud_party.champions[s->hud_party.status_hero_index];
-    if (!hero->occupied || !hero->current_hp_source_bound ||
-        !hero->stats_text_source_bound) return 0;
+    if (!hero->occupied || !hero->current_hp_source_bound) return 0;
+    /* SKWINSPX skguidr5.cpp::DM2_REFRESH_PLAYER_STAT_DISP draws only
+     * the dead name in the zero-HP branch. The selected 3-stat text is
+     * called exclusively in the living branch. */
+    if (hero->current_hp == 0) return 1;
+    if (!hero->stats_text_source_bound) return 0;
     memset(&stats, 0, sizeof(stats));
     stats.cur_hp = hero->current_hp;
     stats.max_hp = hero->max_hp;

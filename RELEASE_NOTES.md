@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Match the DM2 PC selected champion HUD to the source dead-champion branch.
+
+- Correct right-side DM1 PC 3.4 floor-pit mirroring.
+
 - Show the source champion name for held CSB F31J bones, using the Japanese text mode.
 
 - Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
@@ -127,6 +131,8 @@ This release covers the changes since v3.0.500. Original game media, saves and f
 - Extend native Theron timed pose tile transfers. Strict gameplay remains partial.
 
 ## User-facing changes
+
+- CSB now remains resting when an explosion or projectile deals zero scaled damage, following the original damage routine.
 
 - `Dungeon Master DOS`: Extend the normal-resource original-media replay through the map 3 Door55/Door54 route and prisoner release. Native input retires the generated Worms, uses paid potions, and transports four source-owned resident groups. A separate resource-assisted Hall-of-Champions replay reaches authenticated END phase 4.
 - `DM1 Modern creature studies`: Add editable Pain Rat, animated armour and stalking Giant Scorpion 3D studies with exported meshes and animation checks. These assets are studies and do not establish native runtime integration.

@@ -3161,3 +3161,10 @@ the final image; A31M/A35M and A35E return to APPB.
 Compare the ST20/ST21 title zoom and intermediate fades with matching
 Hatari frames. The initial palette, CPU-dependent bitmap preparation and
 separate FTL boot logo remain unverified.
+
+
+## CSB zero-damage wake-up follow-up
+
+Compare the zero-damage and positive-damage wake transitions against matched
+original interactive captures. The source and synthetic regression cover the
+return boundary without claiming full visual or timing parity.

@@ -22436,6 +22436,15 @@ endif()
         COMMAND test_dm2_v1_hud_portrait_local_palette_gate
     )
 
+    add_executable(test_dm2_v1_hud_selected_status
+        tests/test_dm2_v1_hud_selected_status.c)
+    target_include_directories(test_dm2_v1_hud_selected_status PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_hud_selected_status PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_hud_selected_status
+        COMMAND test_dm2_v1_hud_selected_status)
+
     add_executable(test_dm2_v1_outdoor_scene_local_palette_gate
         tests/test_dm2_v1_outdoor_scene_local_palette_gate.c
     )
