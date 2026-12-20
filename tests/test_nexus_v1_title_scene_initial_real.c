@@ -413,6 +413,31 @@ int main(int argc, char **argv)
             memcmp(owned, expected, 0x100000)) return 135;
         free(owned); free(expected);
     }
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 136;
+        memcpy(owned, ram, 0x100000);
+        memset(owned + 0x82694, 0, 48);
+        owned[0x82694] = 1;
+        owned[0x82697] = 1;
+        store_longword(owned + 0x82698, 0x06098000);
+        store_longword(owned + 0x8269c, 0x06098100);
+        for (size_t j = 0; j < 8; ++j) owned[0x98000+j] = (uint8_t)j;
+        memcpy(expected, owned, 0x100000);
+        owned[0x82698] = 0;
+        memcpy(expected, owned, 0x100000);
+        if (nexus_v1_title_sprite_tick(dm,555144,owned,0x100000,1) ||
+            memcmp(owned, expected, 0x100000)) return 137;
+        store_longword(owned + 0x82698, 0x06098000);
+        memcpy(expected, owned, 0x100000);
+        memcpy(expected + 0x98100, expected + 0x98000, 8);
+        store_longword(expected + 0x82698, 0x06098008);
+        expected[0x82697] = 3;
+        expected[0x82695] = 4;
+        if (!nexus_v1_title_sprite_tick(dm,555144,owned,0x100000,1) ||
+            memcmp(owned, expected, 0x100000)) return 138;
+        free(owned); free(expected);
+    }
     if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);

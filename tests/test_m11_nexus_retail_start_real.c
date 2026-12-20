@@ -89,6 +89,18 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             ram[0x97403] != 4) goto done;
         for (unsigned i = 0; i < 8; ++i) if (ram[0x952e8 + i]) goto done;
         memcpy(seed, ram, 0x100000u);
+        memset(seed + 0x80c6c, 0, 4);
+        memset(seed + 0x80c5c, 0, 4);
+        memset(seed + 0x82694, 0, 48);
+        {
+            int processed = 0;
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                !nexus_v1_title_session_advance_fade(title, menu, &processed) || !processed)
+                goto done;
+            ram = title->scene_binding->scene->work_ram_high;
+            if (ram[0x80af1] != 248 || ram[0x80af7] != 3) goto done;
+        }
+        memcpy(seed, ram, 0x100000u);
         memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 3;
         seed[0x80af6] = seed[0x80af7] = 0;
         for (unsigned i = 0; i < 64; ++i) {

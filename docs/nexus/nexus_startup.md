@@ -4404,3 +4404,11 @@ each of the 64 active sound entries. The SH verifier checks matching and
 nonmatching entries. The session also applies the final mode-three,
 four-tick fade initializer. All state-three effects are now applied, with
 only the optional sound-queue diagnostic returned to the caller.
+
+The owned session exposes one fade frame through
+`nexus_v1_title_session_advance_fade`. It stages the four sprite animation
+descriptors and the fade update before validating the rendered scene.
+The sprite verifier executes the original instructions with active, delayed,
+inactive and completed descriptors. Frame pointers are restricted to aligned
+work-RAM ranges outside the descriptor table. The caller still schedules
+this operation and delivers audio transport effects.

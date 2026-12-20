@@ -114,6 +114,12 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
 int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining);
 
+/* Advance one active fade frame and its sprite animation in the owned
+ * session. An inactive fade reports processed=0. Unsupported state leaves
+ * the session unchanged. */
+int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, int *processed);
+
 /* Advance the source title wait state in the owned session. A timeout
  * updates the outer state in work RAM. Failed validation is atomic. */
 int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,

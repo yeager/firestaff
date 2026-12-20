@@ -495,6 +495,35 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, int *processed)
+{
+    struct Nexus_V1_TitleSession *session;
+    uint8_t *staged;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !processed ||
+        !session->host.dm || !session->ram) return 0;
+    if (!session->ram[0x80af6] && !session->ram[0x80af7]) {
+        *processed = 0;
+        return 1;
+    }
+    staged = malloc(0x100000u);
+    if (!staged) return 0;
+    memcpy(staged, session->ram, 0x100000u);
+    if (!nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1) ||
+        !nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1) ||
+        !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
+        goto done;
+    *processed = 1;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, int *processed)
 {

@@ -741,6 +741,49 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_sprite_tick(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* Validate every frame that will be copied before changing any descriptor. */
+    for (size_t i = 0; i < 4; ++i) {
+        const uint8_t *d = ram + 0x82694 + 12*i;
+        uint32_t src, dst;
+        if (!d[0] || d[2] != 0 || d[3] != 1) continue;
+        src = (uint32_t)initial_long(d + 4);
+        dst = (uint32_t)initial_long(d + 8);
+        if ((src & 1U) || (dst & 1U) || src < 0x06000000U ||
+            dst < 0x06000000U || src > 0x060ffff8U || dst > 0x060ffff8U ||
+            (src < 0x060826c4U && src + 8U > 0x06082694U) ||
+            (dst < 0x060826c4U && dst + 8U > 0x06082694U)) return 0;
+    }
+    for (size_t i = 0; i < 4; ++i) {
+        uint8_t *d = ram + 0x82694 + 12*i;
+        uint16_t count;
+        uint32_t src, dst;
+        unsigned index;
+        if (!d[0]) continue;
+        count = (uint16_t)((((unsigned)d[2] << 8) | d[3]) - 1U);
+        initial_store_word(d + 2, count);
+        if (count) continue;
+        src = (uint32_t)initial_long(d + 4) - 0x06000000U;
+        dst = (uint32_t)initial_long(d + 8) - 0x06000000U;
+        for (size_t j = 0; j < 8; j += 2) {
+            uint8_t a = ram[src + j], b = ram[src + j + 1];
+            ram[dst + j] = a;
+            ram[dst + j + 1] = b;
+        }
+        initial_store_long(d + 4, 0x06000000U + src + 8U);
+        initial_store_word(d + 2, 3);
+        index = (d[1] + 4U) & 255U;
+        d[1] = (uint8_t)index;
+        if (index > 75U && index < 128U) d[0] = 0;
+    }
+    return 1;
+}
+
 int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified)
 {

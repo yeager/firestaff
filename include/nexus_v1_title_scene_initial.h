@@ -222,6 +222,12 @@ int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration);
 
+/* Advance the four title sprite animation descriptors at 0603EBF0.
+ * Active frame pointers must address aligned work-RAM words outside the
+ * descriptor table. Invalid pointers leave RAM unchanged. */
+int nexus_v1_title_sprite_tick(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Advance the active title fade descriptor and its color-offset shadows.
  * The caller handles the preceding sprite update at 0603EBF0 separately.
  * Other animation and fade work must be inactive. Unsupported descriptors
