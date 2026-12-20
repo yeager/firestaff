@@ -5129,13 +5129,15 @@ postconditions remain unverified.
 A read-only census found six additional mixed DB4/item squares: map 20
 `(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
-on the first step at all six; their item visibility and click outcomes
-remain mostly untested. The original-media M11 fixture now verifies map 20
-`(5,5)` from the same-square facing-1 pose: DB4 `0x1126` precedes DB8
-`0xa050`, which has a nonempty item material trace; the source creature gate
-reports a block for cell 0, and no accepted item click zone appears. Pixel
-parity, the other five mixed squares, alternate poses and later tick behavior
-remain unverified.
+on the first step at all six. Original-media M11 fixtures now verify both
+map-20 squares and map 40 `(11,9)` from same-square facing-1 poses: their
+items have nonempty
+material traces, the source creature gate blocks cell-0 clicks, and no
+accepted item click zone appears. A diagnostic of map 39 `(21,8)` and map 42
+`(12,3)` found no item material trace from the same-square pose despite
+records in their chains; their image eligibility needs source comparison.
+Pixel parity, the other three mixed squares,
+alternate poses and later tick behavior remain unverified.
 Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
@@ -5160,3 +5162,10 @@ other tile passes, clipping and animation variants remain partial. Compare
 indexed/RGB output with an instrumented original executable before claiming
 full projectile or dungeon pixel parity. The two malformed neighboring DB4
 chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.
+2026-12-21 replay-fixture probe: the authenticated DOS Fireball fixture draws
+one current-slot missile but places its woundable DB4 on the next tile, so it
+cannot verify creature-triggered replay pixels. Casting from the DB4 tile
+failed before missile creation. A test-only candidate move of that DB4 onto
+the caster tile was rejected by the destination-chain guard. No saved media
+was changed. Establish an admitted same-cell live missile/creature pose before
+enabling the recorded seven-slot replay calls in the painter.
