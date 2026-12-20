@@ -37,6 +37,32 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     return ok;
 }
 
+static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size_t size)
+{
+    uint8_t *changed;
+    const Nexus_V1_SceneVdp1RasterState *raster;
+    int ok = 0;
+    if (!engine || !engine->viewport || !engine->viewport->source_scene ||
+        !ram || size != 0x100000u || !(changed = malloc(size))) return 0;
+    memcpy(changed, ram, size);
+    /* Exercise the FBCR shadow transition on a private copy of the capture. */
+    changed[0x972bf] ^= 0x10u;
+    if (!nexus_v1_gameplay_session_update_from_work_ram(engine, changed, size, 1)) goto done;
+    raster = engine->viewport->source_scene->scene->raster;
+    if (!raster->even_odd_verified || raster->even_odd_coord_select != ((changed[0x972bf] >> 4) & 1u))
+        goto done;
+    nexus_viewport_render(engine->viewport, engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
+    changed[0x972bf] |= 8u;
+    if (nexus_v1_gameplay_session_update_from_work_ram(engine, changed, size, 1) ||
+        !nexus_viewport_source_scene_ready(engine->viewport) ||
+        raster->even_odd_coord_select != ((changed[0x972bf] >> 4) & 1u)) goto done;
+    ok = 1;
+done:
+    free(changed);
+    return ok;
+}
+
 int main(void)
 {
     const char *directory = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -79,7 +105,8 @@ int main(void)
             ok = live && nexus_v1_launcher_set_gameplay_provider(
                     nexus_v1_gameplay_capture_source_provide, source) &&
                 nexus_v1_launcher_start_retail_new_game(&receipt) &&
-                nexus_viewport_source_scene_ready(live->viewport);
+                nexus_viewport_source_scene_ready(live->viewport) &&
+                check_raster_update(live, ram, size);
             nexus_v1_launcher_shutdown();
             if (!ok) goto done;
         }

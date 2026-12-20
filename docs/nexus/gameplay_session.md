@@ -257,3 +257,9 @@ register shadows. It checks the supplied raster geometry against that result.
 User clipping, palette selection and command ordering remain independently
 bound. The cold-game regression checks the derived 160,112 origin and 319,223
 system clip and starts a native scene from the verified debug capture.
+
+Scene refresh also derives VDP1 geometry and the even/odd coordinate selector
+from the current RAM shadows. Unsupported register modes reject the refresh
+before changing the installed scene. The cold-game regression exercises a
+private FBCR shadow change, renders the updated scene, and checks that an
+unsupported mode preserves the previous frame.

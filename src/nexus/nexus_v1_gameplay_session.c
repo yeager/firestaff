@@ -460,6 +460,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     Nexus_V1_SceneLight default_light;
     Nexus_V1_SceneDepthHistory depth_history;
     Nexus_V1_HudSceneInput captured_hud;
+    Nexus_V1_SceneVdp1RasterState derived_raster;
     uint8_t shadow_registers[0x120];
     uint8_t *remap;
     uint8_t *owned_lines = NULL;
@@ -541,6 +542,10 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
         free(owned_lines); return 0;
     }
+    if (!nexus_v1_gameplay_raster_from_work_ram(dm, dm_size, ram, size, verified,
+            scene_word(display ? display->registers : shadow_registers), &derived_raster)) {
+        free(owned_lines); return 0;
+    }
     if (display) {
         captured_hud = s->hud;
         if (!nexus_v1_hud_scene_bind_capture(&captured_hud, display)) {
@@ -592,6 +597,12 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     s->candidates.remap = remap;
     s->candidates.remap_size = state.remap_size;
     s->candidates.bounds = state.bounds;
+    s->raster.local_x = derived_raster.local_x;
+    s->raster.local_y = derived_raster.local_y;
+    s->raster.sys_clip_h = derived_raster.sys_clip_h;
+    s->raster.sys_clip_v = derived_raster.sys_clip_v;
+    s->raster.even_odd_verified = derived_raster.even_odd_verified;
+    s->raster.even_odd_coord_select = derived_raster.even_odd_coord_select;
     s->scene.near_depth = state.near_depth;
     s->scene.depth_shift = state.depth_shift;
     s->scene.depth_shift_base = state.depth_shift_base;
