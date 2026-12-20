@@ -728,6 +728,33 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, int32_t command,
+    Nexus_V1_TitleSoundTransfer *transfer)
+{
+    uint32_t table, source, offset;
+    Nexus_V1_TitleSoundTransfer result;
+    if (!verified || ram_size != 0x100000U || command < 0 || command > 4 ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0603F5EE indexes the loaded table, reads two word dimensions and
+     * transfers their product in longwords to the sound RAM window. */
+    table = (uint32_t)initial_long(ram + 0x82d08);
+    if ((table & 3U) || table < 0x06000000U || table > 0x060fffecU) return 0;
+    source = (uint32_t)initial_long(ram + (table - 0x06000000U) + (unsigned)command * 4U);
+    if ((source & 3U) || source < 0x06000000U || source > 0x060fe3fcU) return 0;
+    offset = source - 0x06000000U;
+    if (ram[offset] != 0 || ram[offset + 1] != 64 ||
+        ram[offset + 2] != 0 || ram[offset + 3] != 28) return 0;
+    result.bytes = ram + offset + 4U;
+    result.size = 0x1c00U;
+    result.destination = 0x25e5c000U;
+    *transfer = result;
+    return 1;
+}
+
 int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result)

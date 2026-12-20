@@ -339,6 +339,30 @@ int main(int argc, char **argv)
     if (!verify_state2(dm, ram)) return 90;
     if (!verify_state2_apply(dm, ram)) return 105;
     {
+        static const uint32_t offsets[5] = {0xb803c,0xb9c40,0xbb844,0xbd448,0xbf04c};
+        Nexus_V1_TitleSoundTransfer transfer, saved_transfer;
+        uint8_t *owned = malloc(0x100000);
+        if (!owned) return 106;
+        for (int32_t command = 0; command < 5; ++command) {
+            if (!nexus_v1_title_sound_transfer(dm,555144,ram,0x100000,1,command,&transfer) ||
+                transfer.bytes != ram + offsets[command] || transfer.size != 0x1c00 ||
+                transfer.destination != 0x25e5c000U) return 107;
+        }
+        saved_transfer = transfer;
+        memcpy(owned,ram,0x100000);
+        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,-1,&transfer) ||
+            nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,5,&transfer) ||
+            nexus_v1_title_sound_transfer(dm,555143,owned,0x100000,1,0,&transfer) ||
+            transfer.bytes != saved_transfer.bytes || transfer.size != saved_transfer.size ||
+            transfer.destination != saved_transfer.destination) return 108;
+        owned[0xb8039] ^= 1;
+        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 109;
+        store_longword(owned + 0x82d08,0x060ffffc);
+        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 110;
+        free(owned);
+    }
+
+    {
         uint8_t registers[0x120], expected[0x120];
         memset(registers, 0x5a, sizeof(registers));
         registers[0x99] = 0xa5;

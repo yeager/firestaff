@@ -4310,3 +4310,10 @@ display operations together. It publishes the work RAM only after every
 operation succeeds. The result carries a pending source sound command for
 the caller to deliver through the audio transport. It does not play audio.
 The active fade can subsequently be advanced with `nexus_v1_title_fade_advance`.
+
+The title sound transfer resolver follows the loaded command pointer table
+at 06082D08. For the five observed commands it validates the two source
+dimensions and returns the borrowed 7168-byte payload and sound RAM
+destination. The SH verifier checks the original transfer arguments against
+the captured RAM for all five commands. The sound mailbox, driver and SCSP
+execution remain separate from this resolver.

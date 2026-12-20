@@ -212,6 +212,20 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     unsigned layer);
 
 typedef struct {
+    const uint8_t *bytes;
+    size_t size;
+    uint32_t destination;
+} Nexus_V1_TitleSoundTransfer;
+
+/* Resolve a state-two sound command to its loaded source data. The returned
+ * bytes borrow the work RAM and remain valid while that image is unchanged.
+ * The sound transport and driver execution remain the caller's responsibility.
+ * Unsupported commands or invalid bank pointers leave the output unchanged. */
+int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, int32_t command,
+    Nexus_V1_TitleSoundTransfer *transfer);
+
+typedef struct {
     int processed, sound_pending;
     int32_t sound_command;
 } Nexus_V1_TitleState2Result;
