@@ -11,6 +11,23 @@ int main(void)
     }
     if (csb_v1_atari_media009_wall_ornament_square(-1) ||
         csb_v1_atari_media009_wall_ornament_square(256)) return 4;
+    /* F0172 broadcasts bit 3 on closed fake walls. F0171 removes
+     * alcoves there and outside the map, but retains other ornaments. */
+    for (int square = 0; square < 256; ++square) {
+        for (unsigned mask = 1; mask <= 8; mask <<= 1) {
+            int type = square >> 5;
+            int expected = type == 0 ? (square & mask) != 0 :
+                type == 6 && !(square & 4) && (square & 8);
+            if (!!csb_v1_atari_media009_random_wall_allowed(square, mask) !=
+                !!expected) return 5;
+        }
+    }
+    if (!csb_v1_atari_media009_random_wall_visible(0xd8, 0, 0) ||
+        csb_v1_atari_media009_random_wall_visible(0xd8, 0, 1) ||
+        csb_v1_atari_media009_random_wall_visible(0xd8, 1, 1) ||
+        csb_v1_atari_media009_random_wall_visible(0, 1, 1) ||
+        !csb_v1_atari_media009_random_wall_visible(0, 0, 1) ||
+        !csb_v1_atari_media009_random_wall_visible(0, 1, 0)) return 6;
     static const unsigned char expected[13][3] = {
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},

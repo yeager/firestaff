@@ -9543,7 +9543,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const uint8_t allowed = random_masks[direction][side];
         const int count = dungeon->map_random_wall_ornament_count[
             runtime->current_level];
-        if ((raw_square >> 5) == 0 && (raw_square & allowed) != 0 &&
+        if (csb_v1_atari_media009_random_wall_allowed(raw_square, allowed) &&
             count > 0 && count <= 30) {
             const int side_turn = (int)((direction + side) & 3u);
             const int ornament_y = map_y + 1;
@@ -9566,11 +9566,13 @@ static int m11_csb_atari_st_draw_wall_ornament(
                 if (csb_v1_dungeon_get_wall_ornament_index(
                         dungeon, runtime->current_level, (int)random_index,
                         &selected) &&
-                    !((map_x < 0 || map_x >= dungeon->level_widths[
-                                             runtime->current_level] ||
-                       map_y < 0 || map_y >= dungeon->level_heights[
-                                             runtime->current_level]) &&
-                      selected >= 1u && selected <= 3u)) {
+                    csb_v1_atari_media009_random_wall_visible(
+                        raw_square,
+                        map_x < 0 || map_x >= dungeon->level_widths[
+                            runtime->current_level] ||
+                        map_y < 0 || map_y >= dungeon->level_heights[
+                            runtime->current_level],
+                        selected >= 1u && selected <= 3u)) {
                     local_ordinal = random_index + 1u;
                 }
             }
@@ -15628,6 +15630,38 @@ int m11_csb_paint_amiga_status_box(const M11_AssetSlot *dead,
     return 1;
 }
 
+/* CHAMDRAW.C F0292 calls F0291 for the two status hand slots
+ * of each non-inventory champion. C033..C035 use C12 transparency.
+ * The candidate's own hands are suppressed while its mirror is open. */
+int m11_csb_draw_amiga_status_hand_frames(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *fb, int width, int height)
+{
+    int inventory;
+    if (!state || !profile || !fb || width < 320 || height < 200) return 0;
+    if (!profile->runtime.party_state_valid) return 1;
+    inventory = state->inventoryPanelActive ? m11_inventory_champion_index(state) : -1;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
+        if (!champ->CurrentHealth || i == inventory ||
+            i + 1 == profile->runtime.candidate_champion_ordinal) continue;
+        for (int hand = 0; hand < 2; ++hand) {
+            int x, y;
+            int graphic = CSB_ChampionPanel_SlotBoxGraphic(
+                hand, champ->Wounds, profile->runtime.acting_champion_ordinal == i + 1);
+            const M11_AssetSlot *frame;
+            CSB_ChampionPanel_StatusHandSlotXY(i, hand, &x, &y);
+            frame = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)graphic);
+            if (!frame || !frame->loaded || !frame->pixels ||
+                frame->width != 18 || frame->height != 18) return 0;
+            M11_AssetLoader_BlitRegion(frame, 0, 0, 18, 18, fb, width, height,
+                                       x - 1, y - 1, 12);
+        }
+    }
+    return 1;
+}
+
 /* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
  * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
  * C151+n, a 43x7 name box, and an x=1 text origin. */
@@ -16658,6 +16692,8 @@ static int m11_csb_present_amiga_runtime_surface(
             state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_champion_bars(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
+    if (!m11_csb_draw_amiga_status_hand_frames(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height)) goto done;
     m11_csb_draw_amiga_inventory_status_portrait(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_status_names(
@@ -94772,6 +94808,16 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * present living champions; these are separate from the
              * right-column action icon cells. */
             if (!useV2PartyHud && !isDead &&
+                /* ReDMCSB CHAMDRAW.C F0291:540-547 skips the
+                 * non-inventory candidate's status frames, while other
+                 * champions still receive theirs. */
+                !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                  state->csbBootProfile &&
+                  (state->csbAtariStRuntimeHandoffComplete ||
+                   m11_csb_is_fmtowns_profile(
+                       (const CSB_V1_BootProfile *)state->csbBootProfile)) &&
+                  ((const CSB_V1_BootProfile *)state->csbBootProfile)
+                      ->runtime.candidate_champion_ordinal == slot + 1) &&
                 !m11_csb_atari_st_inventory_owns_hand_slots(state, slot) &&
                 !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                   m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&

@@ -1731,6 +1731,49 @@ static int f31_check_status_hand_frame(M11_GameViewState *view)
     return checked > 0;
 }
 
+/* F0291:540-547 skips the candidate's non-inventory status frames.
+ * A zero candidate retains the normal source frame. */
+static int f31_check_candidate_status_frame(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *frame;
+    DM1_V1_ChampionStatusRectPc34 rect;
+    uint8_t normal[320 * 200], candidate[320 * 200];
+    int owner = -1, saved_candidate, saved_inventory, changed = 0, ok = 1;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i)
+        if (profile->runtime.party_state.Champions[i].CurrentHealth) {
+            owner = i;
+            break;
+        }
+    if (owner < 0 ||
+        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 0, &rect) ||
+        rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
+        return 0;
+    frame = M11_AssetLoader_Load(&view->assetLoader,
+        (profile->runtime.party_state.Champions[owner].Wounds & 1u) ? 34u : 33u);
+    if (!frame || !frame->loaded || !frame->pixels ||
+        frame->width != 18 || frame->height != 18) return 0;
+    saved_candidate = profile->runtime.candidate_champion_ordinal;
+    saved_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.candidate_champion_ordinal = 0;
+    f31_draw_source_frame(view, normal, 320, 200);
+    profile->runtime.candidate_champion_ordinal = owner + 1;
+    f31_draw_source_frame(view, candidate, 320, 200);
+    profile->runtime.candidate_champion_ordinal = saved_candidate;
+    view->inventoryPanelActive = saved_inventory;
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+        size_t pos = (size_t)(rect.y + y) * 320u + (size_t)(rect.x + x);
+        uint8_t pixel = frame->pixels[y * 18 + x];
+        if ((x != 0 && x != 17 && y != 0 && y != 17) || pixel == 12) continue;
+        if (normal[pos] != pixel) ok = 0;
+        if (normal[pos] != candidate[pos]) ++changed;
+    }
+    return ok && changed > 0;
+}
+
 /* F0291:648-651 selects C035 for the live G0506 action hand,
  * including wounded hands and hands containing an object. The host action
  * ordinal may lag the runtime receipt. Check the source-owned border pixels. */
@@ -9672,6 +9715,8 @@ int main(void)
               "F31 F0292 C554/C555 present native load and maximum in source colors");
         CHECK(f31_check_status_hand_frame(&view),
               "F31 F0291 presents native status-hand frame pixels with C12 transparency");
+        CHECK(f31_check_candidate_status_frame(&view),
+              "F31 F0291 suppresses only the matching candidate status frame");
         CHECK(f31_check_acting_status_hand(&view),
               "F31 F0291 uses the live runtime acting ordinal for C035");
         CHECK(f31_check_inventory_face_borders(&view),

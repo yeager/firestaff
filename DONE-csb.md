@@ -1,3 +1,27 @@
+## CSB Atari fake-wall ornament selection (2026-12-20)
+
+ReDMCSB DUNGEON.C F0172:2652-2660 passes the closed fake-wall
+ornament bit to F0171. The Atari renderer now permits non-alcove random
+ornaments on those walls and continues to suppress alcoves outside the map.
+The reviewed ST21 original map contains no closed fake wall with this bit
+set, so this source behavior is covered by a synthetic boundary test only.
+
+## CSB Amiga status hand frames (2026-12-20)
+
+The Amiga runtime now draws the native C033–C035 status frames for living
+champions, with C12 transparency and the original candidate and inventory
+ownership guards. A synthetic production-renderer regression covers wounded,
+acting, candidate and inventory states. Full original-media visual parity
+still requires an interactive check.
+
+## CSB native candidate status frames (2026-12-20)
+
+CHAMDRAW.C F0291:540-547 skips the non-inventory candidate's status
+frames. The Atari and FM Towns status panel now applies that guard while
+retaining other champions' frames. Isolated A/B rendering of the live
+panel passed on the build host. The original-media regressions require
+matching media and were skipped on that host.
+
 ## CSB Amiga qualified Return (2026-12-20)
 
 INPUT.C F0543 preserves the Control qualifier in the normalized keycode.

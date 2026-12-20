@@ -7,6 +7,7 @@
  */
 
 #include "m11_game_view.h"
+#include "dm1_v1_champion_status_layout_pc34_compat.h"
 #include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "asset_loader_m11.h"
 #include "render_sdl_m11.h"
@@ -145,6 +146,52 @@ static int check_atari_st_champion_status_name(
         }
     }
     return 1;
+}
+
+/* CHAMDRAW.C F0291:540-547 skips the matching non-inventory
+ * candidate's status frames. Atari C033/C034 have 32-pixel storage
+ * rows, with an 18-pixel visible crop and C12 transparency. */
+static int check_atari_st_candidate_status_frame(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *frame;
+    DM1_V1_ChampionStatusRectPc34 rect;
+    unsigned char normal[320 * 200], candidate[320 * 200];
+    int owner = -1, saved_candidate, saved_inventory, changed = 0, ok = 1;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i)
+        if (profile->runtime.party_state.Champions[i].CurrentHealth) {
+            owner = i;
+            break;
+        }
+    if (owner < 0 ||
+        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 0, &rect) ||
+        rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
+        return 0;
+    frame = M11_AssetLoader_Load(&view->assetLoader,
+        (profile->runtime.party_state.Champions[owner].Wounds & 1u) ? 34u : 33u);
+    if (!frame || !frame->loaded || !frame->pixels ||
+        frame->width != 32 || frame->height != 18) return 0;
+    saved_candidate = profile->runtime.candidate_champion_ordinal;
+    saved_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.candidate_champion_ordinal = 0;
+    memset(normal, 0, sizeof(normal));
+    M11_GameView_Draw(view, normal, 320, 200);
+    profile->runtime.candidate_champion_ordinal = owner + 1;
+    memset(candidate, 0, sizeof(candidate));
+    M11_GameView_Draw(view, candidate, 320, 200);
+    profile->runtime.candidate_champion_ordinal = saved_candidate;
+    view->inventoryPanelActive = saved_inventory;
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+        size_t pos = (size_t)(rect.y + y) * 320u + (size_t)(rect.x + x);
+        unsigned char pixel = frame->pixels[y * 32 + x];
+        if ((x != 0 && x != 17 && y != 0 && y != 17) || pixel == 12) continue;
+        if ((normal[pos] & 15u) != pixel) ok = 0;
+        if ((normal[pos] & 15u) != (candidate[pos] & 15u)) ++changed;
+    }
+    return ok && changed > 0;
 }
 
 /* Check the native F0355/F0290 text independently of the compositor.
@@ -1701,6 +1748,8 @@ int main(void)
         CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0) &&
                   check_atari_st_champion_status_name(&view, framebuffer, 1),
               "stock CSBWin resume draws both live F0292 C232 champion names");
+        CHECK(check_atari_st_candidate_status_frame(&view),
+              "Atari F0291 suppresses the matching candidate status frame");
         if (profile) {
             /* Exercise the source-owned death display without changing the
              * original save or the subsequent live runtime route. */

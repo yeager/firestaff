@@ -47,6 +47,12 @@
 
 - Preserve the native CSB Amiga dead-champion HUD graphic.
 
+- Match CSB Atari source selection of non-alcove ornaments on marked fake walls.
+
+- Restore native Amiga CSB status hand frames and their ownership rules.
+
+- Suppress the matching candidate status frames in CSB Atari and FM Towns.
+
 - Restore FM Towns DM2 shop navigation when the retail wall panel has no
   ordinary base image; original-media clicks now cycle its live stock in
   both directions.
