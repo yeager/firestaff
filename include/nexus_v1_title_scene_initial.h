@@ -2,6 +2,7 @@
 #define NEXUS_V1_TITLE_SCENE_INITIAL_H
 
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 typedef struct {
     Nexus_V1_SceneClipBounds bounds;
@@ -58,6 +59,13 @@ int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_s
  * separate immutable source. Failure leaves RAM unchanged. */
 int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
+
+/* Derive the title's centered raster geometry for the verified full-screen
+ * viewport. Register words establish the supported display mode. User clip,
+ * texture ownership and command ordering remain independently owned. */
+int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
+    const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
+    uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output);
 
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must

@@ -180,3 +180,28 @@ int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     *output = result;
     return 1;
 }
+
+int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
+    const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
+    uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output)
+{
+    Nexus_V1_TitleSceneInitialConstants initial;
+    Nexus_V1_SceneVdp1RasterState raster = {0};
+    if (!bounds || !output || (tvmr & 7u) || (fbcr & 8u) ||
+        (tvmd & 0x80f7u) != 0x8000u ||
+        !nexus_v1_title_scene_initial_constants(dm, dm_size, &initial) ||
+        bounds->left != initial.bounds.left || bounds->right != initial.bounds.right ||
+        bounds->top != initial.bounds.top || bounds->bottom != initial.bounds.bottom ||
+        bounds->right - bounds->left != NEXUS_FB_W ||
+        bounds->bottom - bounds->top != NEXUS_FB_H ||
+        bounds->left != -bounds->right || bounds->top != -bounds->bottom) return 0;
+    raster.state_verified = raster.single_density = raster.even_odd_verified = 1;
+    raster.even_odd_coord_select = (fbcr >> 4) & 1u;
+    raster.local_x = -bounds->left;
+    raster.local_y = -bounds->top;
+    raster.sys_clip_h = bounds->right - bounds->left - 1;
+    raster.sys_clip_v = bounds->bottom - bounds->top - 1;
+    raster.command_index = command_index;
+    *output = raster;
+    return 1;
+}

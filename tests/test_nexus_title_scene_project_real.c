@@ -12,6 +12,7 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_vdp1_raster_state.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_nbg0_source.h"
@@ -4497,6 +4498,46 @@ int main(int argc, char **argv)
                                                                     const Nexus_V1_GridTextureFlags *flags;
                                                                     const Nexus_V1_LoaderBases *bases;
                                                                     Nexus_V1_TitleSceneHardware generated = hw;
+                                                                    const char *bundle = getenv("FIRESTAFF_NEXUS_TITLE_CAMERA_BUNDLE");
+                                                                    char register_path[4096];
+                                                                    uint8_t *registers, *registers2;
+                                                                    int register_size, register_size2, path_size;
+                                                                    Nexus_V1_SceneVdp1RasterState derived, saved_raster;
+                                                                    if (!bundle || !*bundle) return 258;
+                                                                    path_size = snprintf(register_path, sizeof(register_path),
+                                                                        "%s/vdp1-registers.bin", bundle);
+                                                                    if (path_size < 0 || (size_t)path_size >= sizeof(register_path) ||
+                                                                        !(registers = load(register_path, &register_size)) ||
+                                                                        register_size < 4) return 258;
+                                                                    path_size = snprintf(register_path, sizeof(register_path),
+                                                                        "%s/vdp2-registers.bin", bundle);
+                                                                    if (path_size < 0 || (size_t)path_size >= sizeof(register_path) ||
+                                                                        !(registers2 = load(register_path, &register_size2)) ||
+                                                                        register_size2 < 2) return 258;
+                                                                    memset(&derived, 0x5a, sizeof(derived));
+                                                                    saved_raster = derived;
+                                                                    if (nexus_v1_title_raster_from_viewport(dm, (size_t)dm_size,
+                                                                            &scene.candidates->bounds, 0x0007, 0, 0x8000,
+                                                                            hw.raster.command_index, &derived) ||
+                                                                        memcmp(&derived, &saved_raster, sizeof(derived)) ||
+                                                                        !nexus_v1_title_raster_from_viewport(dm, (size_t)dm_size,
+                                                                            &scene.candidates->bounds,
+                                                                            (uint16_t)((registers[0] << 8) | registers[1]),
+                                                                            (uint16_t)((registers[2] << 8) | registers[3]),
+                                                                            (uint16_t)((registers2[0] << 8) | registers2[1]),
+                                                                            hw.raster.command_index, &derived) ||
+                                                                        derived.local_x != hw.raster.local_x ||
+                                                                        derived.local_y != hw.raster.local_y ||
+                                                                        derived.sys_clip_h != hw.raster.sys_clip_h ||
+                                                                        derived.sys_clip_v != hw.raster.sys_clip_v) return 259;
+                                                                    free(registers);
+                                                                    free(registers2);
+                                                                    derived.user_clip_verified = hw.raster.user_clip_verified;
+                                                                    derived.user_clip_x0 = hw.raster.user_clip_x0;
+                                                                    derived.user_clip_y0 = hw.raster.user_clip_y0;
+                                                                    derived.user_clip_x1 = hw.raster.user_clip_x1;
+                                                                    derived.user_clip_y1 = hw.raster.user_clip_y1;
+                                                                    generated.raster = derived;
                                                                     if (!built || !nexus_v1_scene_texture_resources_bind(built,
                                                                             &candidates, &bank, &raster, &flags, &bases)) return 252;
                                                                     /* The initial installer rebuilds the bank when no VRAM is supplied. */

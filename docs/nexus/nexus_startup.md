@@ -4002,6 +4002,12 @@ The source scene regression also renders with the command-derived geometry.
 Its VDP1 words and composed pixels match the existing source-scene rendering
 for the same state. Command ownership indices reflect the traced prefix.
 
+`nexus_v1_title_raster_from_viewport` derives the centered 320×224 title
+profile from the authenticated initial bounds and supplied display register
+words. The integration test compares the geometry with the recorded title
+profile and renders with it. User clipping and command ordering remain
+separately supplied. Other viewport and display modes are rejected.
+
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It
 installs the same owned session from the verified hardware and RAM inputs.
