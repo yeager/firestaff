@@ -130,6 +130,18 @@ static bool run(const char *path,const char *md5,bool jp)
    ram[(jp?0x96fu:0x970u)+3u]==0xc3);
  C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
    cpu.pc==(jp?0xd851:0xd864) && cpu.sp==0xf2 && cpu.y==0x55);
+ /* The same selected far frame under the direct empty-slot JSR. */
+ cpu=(TheronV1ColdCpu){.pc=jp?0x5ba3:0x5ba5,.sp=0xf0,.a=0x5b,.x=3,.y=8,.p=0};
+ w(ram,0xf0,1,jp?0xce59:0xce6c);
+ for(unsigned i=1;i<=15;i++) {
+  unsigned at=0x100u|(uint8_t)(cpu.sp+i); ram[at]^=1;
+  C(!theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp)); ram[at]^=1;
+ }
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==5);
+ C(theron_v1_startup_cf3a_step(&bus,&cpu,&n,jp) && n==7 &&
+   cpu.pc==(jp?0xce5a:0xce6d) && cpu.sp==0xf2 && cpu.y==8);
+
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

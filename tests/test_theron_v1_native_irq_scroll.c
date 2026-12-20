@@ -1,3 +1,4 @@
+#include "theron_v1_native_stage_343f.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_native_irq_scroll.h"
 #include "theron_v1_native_loaded_entry.h"
@@ -2334,6 +2335,83 @@ static void check_ram3221(const char *path,bool jp)
     free(cd);
 }
 /* Compose the work-RAM setter with the original selected-record loop. */
+static bool scan343(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static void check_343f_transfer(TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu entry,
+    uint8_t *ram,uint8_t *cd)
+{
+    uint8_t snapshot[8192]; memcpy(snapshot,ram,sizeof snapshot);
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+    uint8_t control=0;
+    theron_v1_vdc_device_init(vdc);
+    assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+    assert(theron_v1_adpcm_schedule_init(&audio,44100));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan343,NULL));
+    assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+    for(unsigned path=0;path<2;path++) {
+        memcpy(ram,snapshot,sizeof snapshot);
+        assert(theron_v1_scene_cold_bus_set_mpr(bus,2,0x70));
+        ram[0x1447]=(uint8_t)(0x70u-ram[0x1008]);
+        /* The program writes these operands before BSR. The fixture supplies
+         * a short legal instance of that dynamic transfer. */
+        const uint8_t operands[]={0x00,0x22,0x00,0x40,0x04,0x00};
+        memcpy(ram+0x1440,operands,sizeof operands);
+        ram[0x200]=0x21; ram[0x201]=0x43; ram[0x202]=0x65; ram[0x203]=0x87;
+        ram[0x12]=(uint8_t)(4u+path); ram[0x13]=0;
+        ram[0x0e]=0xfe; ram[0x0f]=0x01; ram[0x10]=0x20; ram[0x11]=0x03;
+        TheronV1NativeLoadedTia tia={0};
+        TheronV1ColdCpu c=entry;
+        c.y=0;
+        ram[0x1448]=(uint8_t)(0x70u-ram[0x1008]);
+        uint64_t before=line.master.elapsed_master;
+        ram[0x143f]^=1;
+        assert(!theron_v1_native_stage_343f_begin(&tia,bus,&c,3));
+        ram[0x143f]^=1;
+        ram[0x1ed]^=1;
+        assert(!theron_v1_native_stage_343f_begin(&tia,bus,&c,3));
+        ram[0x1ed]^=1;
+        ram[0x1444]=0; ram[0x1445]=0;
+        assert(!theron_v1_native_stage_343f_begin(&tia,bus,&c,3));
+        ram[0x1444]=4;
+        assert(!tia.active && line.master.elapsed_master==before && c.pc==0x343f);
+        assert(theron_v1_native_stage_343f_begin(&tia,bus,&c,3));
+        unsigned n=0; TheronV1NativeTiaResult r;
+        do {
+            r=theron_v1_native_loaded_tia_step(&tia,bus,&c,&clock,1000);
+            assert(++n<100 && r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME);
+        } while(r!=THERON_NATIVE_TIA_DONE);
+        assert(line.master.elapsed_master-before==(17u+6u*4u)*3u);
+        assert(c.pc==0x3446 && c.sp==entry.sp && c.a==entry.a &&
+            c.x==entry.x && c.y==0 && c.p==entry.p);
+        assert(!memcmp(cd+(0x70u-0x68u)*8192u,ram+0x200,4));
+        unsigned cycles=0;
+        assert(theron_v1_native_stage_343f_step(bus,&c,&cycles) && cycles==7 &&
+            c.pc==0x3404 && c.sp==0xee);
+        n=0;
+        while(c.pc!=0x33b7 && c.pc!=0x4ca0 && n++<60u)
+            assert(theron_v1_native_stage_343f_step(bus,&c,&cycles) && cycles);
+        assert(n<60u && (path ? c.pc==0x33b7 && c.sp==0xee :
+            c.pc==0x4ca0 && c.sp==0xf1 && bus->mpr[2]==0x80));
+        if(path) assert(ram[0x0e]==2 && ram[0x0f]==2 &&
+            ram[0x10]==0x24 && ram[0x11]==3);
+        if(path) {
+            /* The next row reads through the still-mapped CD bank before
+             * selecting the next bank. $33B7 is not in the $80 window. */
+            assert(theron_v1_native_stage_49d3_step(bus,&c,&cycles) && cycles==7);
+            assert(c.pc==0x33b9);
+            n=0;
+            while(c.pc!=0x33bf && n++<8u)
+                assert(theron_v1_native_stage_49d3_step(bus,&c,&cycles) && cycles);
+            assert(n<8u && c.pc==0x33bf && c.y==1 && bus->mpr[2]==0x70);
+        }
+    }
+    memcpy(ram,snapshot,sizeof snapshot);
+    assert(theron_v1_scene_cold_bus_set_mpr(bus,2,0x70));
+    free(vdc);
+}
+
 static void check_loop4c49(const char *path,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f);
@@ -2378,6 +2456,11 @@ static void check_loop4c49(const char *path,bool jp)
         unsigned u=(jp?224u:225u)*2048u+0x1f1bbfu+i;
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x13bfu+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<0x43;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1c04u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x1404u+i,1,1,f)==1);
     }
     fclose(f);
     static const uint8_t frame[]={0x48,0x4c,0x11,0x4a,0xbc,0x42,
@@ -2470,6 +2553,7 @@ static void check_loop4c49(const char *path,bool jp)
             assert(n<60u && entry.pc==0x343f && entry.sp==0xec &&
                 ram[0x1ed]==0x03 && ram[0x1ee]==0x34);
             assert(!memcmp(ram+0x1440,rect,sizeof rect));
+            if(t==3) check_343f_transfer(&bus,entry,ram,cd);
             assert(theron_v1_scene_cold_bus_set_mpr(&bus,2,0x80));
         }
         for(unsigned j=0;j<4;j++)

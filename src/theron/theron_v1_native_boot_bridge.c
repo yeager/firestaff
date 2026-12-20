@@ -1,3 +1,4 @@
+#include "theron_v1_native_stage_343f.h"
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_selected_map.h"
 #include "theron_v1_startup_selected_glyph.h"
@@ -3576,7 +3577,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         uint8_t glyph_pixel_sp=0;
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             theron_v1_selected_bitmap_glyph_frame(&h->bus,true,&glyph_pixel_sp) &&
-            h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xb9ccu) {
+            ((h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xb9ccu) ||
+             (h->cpu.pc>=0xba05u && h->cpu.pc<=0xba49u))) {
             if (h->cpu.pc==0xb9bcu || h->cpu.pc==0xb9c5u) {
                 if (!theron_v1_selected_pixel_transfer_begin(&b->tia,
                         &b->startup_pixel_source,&h->bus,&h->cpu,
@@ -5523,6 +5525,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             TheronV1StartupD55fResult r=theron_v1_startup_d55f_step(
                 &h->bus,&h->cpu,&cycles,b->startup_far_source.jp);
             if (r==THERON_D55F_INVALID) return boundary(b,0);
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0x343fu) {
+            if (!theron_v1_native_stage_343f_begin(&b->tia,&h->bus,&h->cpu,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+            return step_loaded_tia(b,budget);
+        }
+        if (b->phase==BOOT_LOADED && (h->cpu.pc==0x3446u ||
+                (h->cpu.pc>=0x3404u && h->cpu.pc<=0x343eu))) {
+            unsigned cycles=0;
+            if (!theron_v1_native_stage_343f_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

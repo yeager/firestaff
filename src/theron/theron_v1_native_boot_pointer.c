@@ -2962,7 +2962,10 @@ bool theron_v1_native_stage_49d3_step(TheronV1SceneColdMappedBus *b,
         0x8d,0x79,0x4d,0xc8,0xb1,0x00,0x8d,0xc4,0x4e,0x8d,0x7a,0x4d,0x60};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
-        (b->mpr[2]!=0x80 && !(cpu->pc>=0x33bfu && cpu->pc<=0x3402u)) ||
+        (b->mpr[2]!=0x80 &&
+         !(cpu->pc>=0x33bfu && cpu->pc<=0x3402u) &&
+         !(cpu->pc>=0x33b7u && cpu->pc<=0x33bdu &&
+           b->mpr[2]>=0x68u && b->mpr[2]<=0x87u)) ||
         b->mpr[7]!=0 || !theron_v1_native_stage_49d3_owns(cpu->pc)) return false;
     uint16_t pc=cpu->pc;
     /* ID $54 uses the same $49E1 reader as the earlier record paths.

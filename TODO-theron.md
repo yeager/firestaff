@@ -1,3 +1,12 @@
+# Theron current priorities
+
+- Continue the direct startup after the clocked $343F transfer at $4CA0/$4CA3.
+- Continue the selected nested glyph gateway and the strict JP and US replay paths.
+- Verify native dungeon movement with keyboard and mouse using original media.
+- Verify game-driven persistent save and reload after a cold launch.
+
+The dated entries below preserve earlier investigation history.
+
 ## 2026-12-20 — finish CDDA endpoint cases
 
 Verify SAPEP while paused and when the requested endpoint has already
@@ -4196,3 +4205,7 @@ game-driven save and reload.
 Continue strict replay at JP $BA05 and US $5BA5. Verify the selected
 nested $45DD/$45E3 gateway, clocked $343F transfer, native movement
 and game-driven persistent save and reload.
+
+Continue the direct $4CA0/$4CA3 handoff and strict replay after JP
+$BA05 and US $5BA5. Verify native movement and persistent in-game
+save and reload.

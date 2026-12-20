@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Continue the Theron clocked transfer and selected replay frames.
+
 - Extend the selected nested Theron glyph list.
 
 - Extend native Theron dynamic-bank and selected glyph paths.

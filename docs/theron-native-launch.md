@@ -1,5 +1,10 @@
 # Theron native launch ownership
 
+## Current verification status
+
+The latest completed strict replay reached JP $DA40 and US $5BA5 with zero position changes. The native startup and selected glyph paths have additional bounded continuation tests. Interactive dungeon movement and game-driven persistent save and reload remain unverified.
+
+
 ## Stage dispatch and current play status
 
 The native stage dispatcher executes the original $4D3F object flag path
@@ -2393,3 +2398,7 @@ source frame intact. The far gateway remains a separate handoff.
 The JP glyph body now accepts the source-qualified post-helper frame
 after its temporary stack bytes are overwritten. Strict replay reaches
 JP $BA05 and US $5BA5. Movement remains unverified.
+
+The $343F transfer now uses the live operands and a resumable clock.
+The bounded loop restores the dynamic source bank. JP pixel routing
+and the US empty-slot helper accept their source-qualified frames.

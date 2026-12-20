@@ -30,6 +30,9 @@ static bool selected_scene_bit(TheronV1SceneColdMappedBus *b,
  uint8_t rawlo;
  if(!rd(b,st(cpu->sp,1),&rawlo)) return false;
  if(rawlo==(uint8_t)(jp?0xd8dcu:0xd8efu)) site=jp?0xd8dau:0xd8edu;
+ /* The selected empty-slot path calls the same setter directly
+  * from $CE57/$CE6A while retaining the selected far frame. */
+ if(rawlo==(uint8_t)(jp?0xce59u:0xce6cu)) site=jp?0xce57u:0xce6au;
  uint16_t raw=(uint16_t)(site+2u);
  const uint8_t frame[]={
   (uint8_t)raw,(uint8_t)(raw>>8),

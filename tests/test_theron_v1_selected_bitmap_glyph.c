@@ -159,8 +159,15 @@ int main(void)
        do { tr=theron_v1_native_loaded_tia_step(&tia,&bus,&cpu,&clock,1000); }
        while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
        assert(tr==THERON_NATIVE_TIA_DONE);
-      } else if(cpu.pc>=0xba05 && cpu.pc<=0xba49)
+      } else if(cpu.pc>=0xba05 && cpu.pc<=0xba49) {
+       if (cpu.pc==0xba05) {
+        uint8_t anchor=0;
+        assert(theron_v1_selected_bitmap_glyph_frame(&bus,true,&anchor));
+        assert(cpu.sp==(uint8_t)(anchor-4u));
+        assert(bus.mpr[6]==0x6d);
+       }
        assert(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&cycles) && cycles);
+      }
       else assert(theron_v1_selected_bitmap_mask_step(&s,&bus,&cpu,&cycles) && cycles);
      }
      assert(count<1000 && cpu.pc==0xb95b && cpu.sp==sp);

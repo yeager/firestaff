@@ -16449,3 +16449,12 @@ tests cover the nested wrapper and list continuation.
 The JP strict replay now passes $B92A and reaches $BA05 after the
 glyph helper overwrites its temporary stack bytes. The US replay
 reaches $5BA5. Both remain bounded handoffs.
+
+The $343F transfer now uses the live self-modified operands and
+resumable transfer clock. The loop returns through the dynamically
+selected bank. The JP pixel route and US empty-slot helper have
+source-qualified frame tests.
+
+Strict JP control and movement replays now reach $DA40. The US replay
+reaches $5BA5. Both report zero position changes. The $343F transfer
+and dynamic-bank loop pass the targeted original-media tests.
