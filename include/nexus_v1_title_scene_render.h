@@ -111,6 +111,9 @@ typedef struct {
      * Its initialization also clears the 64-byte area at VRAM 0x20000. */
     const uint8_t *source_nbg1_map;
     size_t source_nbg1_map_size;
+    /* NBG2 name table in Saturn bus byte order. */
+    const uint8_t *source_nbg2_map;
+    size_t source_nbg2_map_size;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

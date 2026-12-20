@@ -138,6 +138,11 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
 #define NEXUS_V1_TITLE_NBG1_MAP_BYTES 0x4000u
+#define NEXUS_V1_TITLE_NBG2_MAP_BYTES 0x4000u
+/* Apply 060380BC to one normal background in a complete VDP2 VRAM image. */
+int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *vram, size_t vram_size);
 /* The VDP2 initializer and state three both call 060380BC with layer one. */
 int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size);

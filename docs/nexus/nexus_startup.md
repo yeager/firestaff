@@ -4639,3 +4639,17 @@ fade, resets the event queue and initializes fade mode 2 before state 7.
 The SH comparison covers signed counts, fade waits and the outer-state
 variation with the original fade routine executing. Fade initialization
 also covers mode 1 with duration 4.
+
+The normal-background map initializer now models the retail 060380BC writes
+to VDP2 VRAM. NBG0 clears 256 character bytes and 0x1000 map bytes. NBG1
+and NBG2 each clear 64 character bytes and fill 0x4000 map bytes with
+big-endian longwords. The title session retains the NBG2 map and supplies it
+to both scene and menu composition. The default session starts the map from
+zeroed storage, so preceding VRAM contents still need independent validation
+for full boot parity.
+
+`scripts/verify_nexus_title_normal_map_sh2.py` compares the entire 512 KiB
+VRAM image against the original routine for all three layers and three initial
+patterns. Supply the authenticated Japanese DM.BIN, a scratch directory,
+QEMU SH-4, SH binutils and a C compiler. M11 exercises the retail title,
+menu and New Game path with the retained map.

@@ -29,6 +29,7 @@ struct Nexus_V1_TitleSession {
     uint8_t display_vram[0x80000], display_cram[0x1000], registers[0x120];
     uint8_t title_bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
     uint8_t title_nbg1_map[NEXUS_V1_TITLE_NBG1_MAP_BYTES];
+    uint8_t title_nbg2_map[NEXUS_V1_TITLE_NBG2_MAP_BYTES];
     Nexus_V1_GameplayWorkspace *workspace;
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
@@ -155,6 +156,8 @@ static int title_session_render_scene(const Nexus_TitleScreen *title,
         goto done;
     if (session->menu.source_nbg1_map)
         memcpy(memory + 0x5c000U, session->menu.source_nbg1_map, sizeof(session->title_nbg1_map));
+    if (session->menu.source_nbg2_map)
+        memcpy(memory + 0x60000U, session->menu.source_nbg2_map, sizeof(session->title_nbg2_map));
     memset(blank->command_owner, 0xff, sizeof(blank->command_owner));
     memcpy(binding, host->verified_scene, sizeof(*binding));
     display = *host->scene->display;
@@ -329,6 +332,19 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
         session->menu.source_nbg1_map = session->title_nbg1_map;
         session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
     }
+    if (menu->source_nbg2_map) {
+        if (menu->source_nbg2_map_size != sizeof(session->title_nbg2_map)) goto done;
+        memcpy(session->title_nbg2_map, menu->source_nbg2_map, sizeof(session->title_nbg2_map));
+    } else {
+        uint8_t *vram = calloc(1, 0x80000U);
+        int initialized = vram && !menu->source_nbg2_map_size &&
+            nexus_v1_title_normal_map_initialize(dm, dm_size, ram, ram_size, verified, 2, vram, 0x80000U);
+        if (initialized) memcpy(session->title_nbg2_map, vram + 0x60000U, sizeof(session->title_nbg2_map));
+        free(vram);
+        if (!initialized) goto done;
+    }
+    session->menu.source_nbg2_map = session->title_nbg2_map;
+    session->menu.source_nbg2_map_size = sizeof(session->title_nbg2_map);
     if (menu->raster) {
         session->menu_raster = *menu->raster;
         /* The menu's source sprites do not read Gouraud tables. */

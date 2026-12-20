@@ -337,6 +337,9 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
         if (input->work_ram_high && input->work_ram_size == 0x100000U &&
             (input->work_ram_high[0x95299] & 2U) && !menu->source_nbg1_map)
             return 0;
+        if (input->work_ram_high && input->work_ram_size == 0x100000U &&
+            (input->work_ram_high[0x95299] & 4U) && !menu->source_nbg2_map)
+            return 0;
         bound_menu = *menu;
         if (menu->publication) {
             if (!nexus_v1_title_menu_publication_display(menu->publication, &published)) return 0;
@@ -432,6 +435,17 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             memset(memory + 0x20000U, 0, 64);
             memcpy(memory + 0x5c000U, menu->source_nbg1_map, NEXUS_V1_TITLE_NBG1_MAP_BYTES);
         } else if (menu->source_nbg1_map_size) {
+            free(memory);
+            return 0;
+        }
+        if (menu->source_nbg2_map) {
+            if (menu->source_nbg2_map_size != NEXUS_V1_TITLE_NBG2_MAP_BYTES) {
+                free(memory);
+                return 0;
+            }
+            memset(memory + 0x64000U, 0, 64);
+            memcpy(memory + 0x60000U, menu->source_nbg2_map, NEXUS_V1_TITLE_NBG2_MAP_BYTES);
+        } else if (menu->source_nbg2_map_size) {
             free(memory);
             return 0;
         }

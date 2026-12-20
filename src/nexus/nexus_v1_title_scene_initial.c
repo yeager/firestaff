@@ -528,6 +528,32 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *vram, size_t vram_size)
+{
+    static const uint32_t bases[] = {0x25e3f000U, 0x25e5c000U, 0x25e60000U};
+    static const uint32_t clears[] = {0x25e00000U, 0x25e20000U, 0x25e64000U};
+    static const uint32_t values[] = {0, 0x1000U, 0x3200U};
+    uint32_t base;
+    if (!verified || ram_size != 0x100000U || vram_size != 0x80000U || layer > 2U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, vram, vram_size) ||
+        !initial_separate(ram, ram_size, vram, vram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        (uint32_t)initial_long(ram + 0x4b904 + 4U * layer) != bases[layer] ||
+        (uint32_t)initial_long(ram + 0x4b940 + 4U * layer) != values[layer] ||
+        (uint32_t)initial_long(ram + 0x4b914 + 4U * layer) != clears[layer])
+        return 0;
+    base = bases[layer] - 0x25e00000U;
+    /* 06027CB0 clears the character area. 06027CE0 fills
+     * 0x4000 bytes for layers one and two using longwords. */
+    memset(vram + clears[layer] - 0x25e00000U, 0, layer ? 64U : 256U);
+    for (size_t i = 0; i < (layer ? 0x4000U : 0x1000U); i += 4)
+        initial_store_long(vram + base + i, values[layer]);
+    return 1;
+}
+
 int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size)
 {
@@ -540,7 +566,7 @@ int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
         (uint32_t)initial_long(ram + 0x4b918) != 0x25e20000U ||
         (uint32_t)initial_long(ram + 0x4b908) != 0x25e5c000U ||
         (uint32_t)initial_long(ram + 0x4b944) != 0x1000U) return 0;
-    /* The original fills 4096 longwords with the table's value 0x1000. */
+    /* 06027CE0 fills 0x4000 bytes with longwords. */
     for (size_t i = 0; i < map_size; i += 4)
         initial_store_long(map + i, 0x1000U);
     return 1;

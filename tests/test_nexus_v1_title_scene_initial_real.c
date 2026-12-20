@@ -234,7 +234,7 @@ int main(int argc, char **argv)
                 store_longword(owned + 0x4b94c + layer*4,4);
                 memcpy(expected,owned,0x100000);
                 if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,2) || memcmp(owned,expected,0x100000)) return 95;
+                        call,3) || memcmp(owned,expected,0x100000)) return 95;
                 expected[cfg] = (uint8_t)enabled;
                 if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
                 else expected[0x95299] &= (uint8_t)~(1U << layer);
@@ -245,8 +245,18 @@ int main(int argc, char **argv)
                 memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
                 expected[0x9617d - layer] = enabled ? 4 : 0;
                 expected[0x961a4] |= 0x20;
+                if (!layer && !expected[0x97404] && !expected[0x97405])
+                    expected[0x97405] = 1;
                 if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,layer) || memcmp(owned,expected,0x100000)) return 96;
+                        call,layer) || memcmp(owned,expected,0x100000)) {
+                    for (size_t j = 0; j < 0x100000; ++j)
+                        if (owned[j] != expected[j]) {
+                            fprintf(stderr, "normal layer %u enabled %u offset %zx got %02x expected %02x\n",
+                                layer, enabled, j, owned[j], expected[j]);
+                            break;
+                        }
+                    return 96;
+                }
                 owned[cfg + 1] ^= 0x80;
                 memcpy(expected,owned,0x100000);
                 if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
@@ -378,6 +388,28 @@ int main(int argc, char **argv)
         for (size_t j = 0; j < NEXUS_V1_TITLE_NBG1_MAP_BYTES; j += 4)
             if (longword(map + j) != 0x1000U) return 129;
         free(owned); free(map);
+    }
+    {
+        uint8_t *vram = malloc(0x80000), *expected = malloc(0x80000);
+        static const size_t base[] = {0x3f000, 0x5c000, 0x60000};
+        static const size_t clear[] = {0, 0x20000, 0x64000};
+        static const uint32_t value[] = {0, 0x1000, 0x3200};
+        if (!vram || !expected) return 131;
+        memset(vram, 0x5a, 0x80000);
+        memcpy(expected, vram, 0x80000);
+        if (nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,1,3,vram,0x80000) ||
+            nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,0,1,vram,0x80000) ||
+            memcmp(vram,expected,0x80000)) return 132;
+        for (unsigned layer = 0; layer < 3; ++layer) {
+            memset(vram, 0x5a, 0x80000);
+            memset(expected, 0x5a, 0x80000);
+            memset(expected + clear[layer], 0, layer ? 64 : 256);
+            for (size_t j = 0; j < (layer ? 0x4000U : 0x1000U); j += 4)
+                store_longword(expected + base[layer] + j, value[layer]);
+            if (!nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,1,layer,vram,0x80000) ||
+                memcmp(vram,expected,0x80000)) return 133;
+        }
+        free(expected); free(vram);
     }
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
