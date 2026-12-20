@@ -114,6 +114,13 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
 int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity);
 
+/* Execute state zero and publish after render validation. The session handles
+ * the admitted fade, normal layers and zoom. The callback handles remaining
+ * resource, queue, sound and hardware calls on staged RAM only. */
+int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
+
 /* Advance the source state-two path in the owned session. The caller supplies
  * the current menu presentation and must deliver any returned sound command.
  * An existing fade advances once before the state handler. Do not separately
@@ -182,6 +189,13 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
 int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result);
+
+/* Dispatch a frame with the state-zero resource and hardware callbacks.
+ * The callback follows the staged-RAM contract of step_state0. */
+int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result);
 
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */

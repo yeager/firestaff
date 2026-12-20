@@ -9,6 +9,13 @@ static uint16_t read_be16(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
+/* The title stores signed offsets as words before writing the 9-bit
+ * VDP2 registers. Both the bus value and its sign extension are valid. */
+static int color_offset_word_valid(uint16_t value)
+{
+    return (value & 0xfe00U) == 0U || (value & 0xff00U) == 0xff00U;
+}
+
 static uint16_t read_le16(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[1] << 8U) | p[0]);
@@ -743,12 +750,10 @@ static int decode_verified_nbg0_bitmap_plane(
         (NBG0_REG(0x22U) & 1U) || (NBG0_REG(0x9aU) & 0x000fU) ||
         (chctla & ~0x310cU) != 0x0013U || (mpofn & ~0x0777U) != 0U ||
         cram_mode >= 2U || (NBG0_REG(0xf8U) & 7U) != 4U ||
-        (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x72U) & 0xffU) ||
-        (NBG0_REG(0x74U) & 0xf800U) || (NBG0_REG(0x76U) & 0xffU) ||
-        (NBG0_REG(0x78U) & 0xfff8U) || (NBG0_REG(0x7aU) & 0xffU) ||
-        (NBG0_REG(0x7cU) & 0xfff8U) || (NBG0_REG(0x7eU) & 0xffU) ||
-        (!NBG0_REG(0x78U) && !NBG0_REG(0x7aU)) ||
-        (!NBG0_REG(0x7cU) && !NBG0_REG(0x7eU))) {
+        (NBG0_REG(0x70U) & 0xf800U) || (NBG0_REG(0x74U) & 0xf800U) ||
+        (NBG0_REG(0x78U) & 0xfff8U) || (NBG0_REG(0x7cU) & 0xfff8U) ||
+        (!NBG0_REG(0x78U) && !(NBG0_REG(0x7aU) & 0xff00U)) ||
+        (!NBG0_REG(0x7cU) && !(NBG0_REG(0x7eU) & 0xff00U))) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
@@ -1341,17 +1346,21 @@ static int compose_verified_priority_stack(
     cram_mode = (ramctl >> 12U) & 3U;
     if (cram_mode >= 2U ||
         STACK_REG(0x00U) != 0x8000U || (STACK_REG(0x20U) & ~7U) ||
-        (STACK_REG(0x28U) & ~0x310cU) != 0x0013U || (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
+        (STACK_REG(0x28U) & ~0x310cU) != 0x0013U ||
+        (STACK_REG(0x2aU) & ~1U) != 0x0002U ||
         (STACK_REG(0x2cU) & ~0x37U) != 0U ||
         (STACK_REG(0x3aU) & ~0x003cU) != 0U ||
         (STACK_REG(0x3cU) & ~0x0777U) != 0U || STACK_REG(0x40U) != 0U ||
         STACK_REG(0x42U) != 0U || (STACK_REG(0xe4U) & ~0x0777U) != 0U ||
         craofb != 0U || (STACK_REG(0xe2U) & ~0x0027U) ||
         (STACK_REG(0x110U) & ~0x0067U) || (STACK_REG(0x112U) & ~0x0067U) ||
-        (STACK_REG(0x114U) & ~0x01ffU) || (STACK_REG(0x116U) & ~0x01ffU) ||
-        (STACK_REG(0x118U) & ~0x01ffU) || (STACK_REG(0x11aU) & ~0x01ffU) ||
-        (STACK_REG(0x11cU) & ~0x01ffU) || (STACK_REG(0x11eU) & ~0x01ffU) ||
-        (title_nbg1 ? (STACK_REG(0x20U) != 2U || STACK_REG(0xf8U) != 0x0400U ||
+        !color_offset_word_valid(STACK_REG(0x114U)) || !color_offset_word_valid(STACK_REG(0x116U)) ||
+        !color_offset_word_valid(STACK_REG(0x118U)) || !color_offset_word_valid(STACK_REG(0x11aU)) ||
+        !color_offset_word_valid(STACK_REG(0x11cU)) || !color_offset_word_valid(STACK_REG(0x11eU)) ||
+        (title_nbg1 == 2 ? (STACK_REG(0x20U) != 3U || STACK_REG(0xf8U) != 0x0404U ||
+            (STACK_REG(0xf0U) & ~0x0707U) || (STACK_REG(0xf2U) & ~0x0707U) ||
+            (STACK_REG(0xf4U) & ~0x0707U) || (STACK_REG(0xf6U) & ~0x0707U))
+         : title_nbg1 ? (STACK_REG(0x20U) != 2U || STACK_REG(0xf8U) != 0x0400U ||
             STACK_REG(0xf0U) || STACK_REG(0xf2U) || STACK_REG(0xf4U) || STACK_REG(0xf6U))
             : (STACK_REG(0xf8U) != 0x0404U || STACK_REG(0xf0U) != 0x0102U ||
                STACK_REG(0xf2U) != 0x0300U || STACK_REG(0xf4U) != 0x0504U ||
@@ -1384,8 +1393,9 @@ static int compose_verified_priority_stack(
             vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r1)) ||
         ((STACK_REG(0x20U) & 4U) && !decode_verified_nbg2_tilemap_plane(
             nbg2, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2)))
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2))) {
         goto cleanup;
+    }
     if ((STACK_REG(0x20U) & 1U) && rows &&
         !apply_nbg0_gameplay_rows(nbg0, vdp2_vram, vdp2_registers,
             rows, row_count)) goto cleanup;
@@ -1789,10 +1799,13 @@ int nexus_v1_vdp2_scene_compose_title_nbg1(
             sizeof(workspace->fbs), input->vram, input->vram_size,
             input->cram, input->cram_size, input->registers, input->registers_size,
             NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1,
-            NULL, 0, NULL, 0, NULL, 0, workspace, NULL, 1, &stack)) {
+            NULL, 0, NULL, 0, NULL, 0, workspace, NULL,
+            input->registers_size >= 0x22U && read_register16_ordered(input->registers,
+                0x20U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG) == 3U ? 2 : 1, &stack)) {
         memcpy(output->rgba, workspace->plane.rgba_buffer, sizeof(output->rgba));
         result.valid = 1;
         result.nbg1_pixels = (unsigned)stack.nbg1_pixels;
+        result.nbg0_pixels = (unsigned)stack.nbg0_pixels;
         result.palette_pixels = (unsigned)stack.vdp1_cram_pixels;
         result.direct_pixels = (unsigned)(stack.vdp1_rgb_pixels + stack.back_pixels);
         ok = 1;

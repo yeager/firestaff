@@ -457,6 +457,59 @@ static int title_session_apply_state2(const uint8_t *dm, size_t dm_size,
         ticks, mask, output);
 }
 
+typedef struct {
+    const uint8_t *dm;
+    size_t dm_size;
+    Nexus_V1_TitleState0ApplyCall call;
+    void *context;
+} TitleState0SessionCalls;
+
+static int title_session_state0_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    TitleState0SessionCalls *calls = context;
+    switch (event->call) {
+    case 0x06038d60:
+        return nexus_v1_title_state2_fade(calls->dm, calls->dm_size, ram, size,
+            1, event->r4, event->r5);
+    case 0x06038794:
+        return nexus_v1_title_state2_normal_display(calls->dm, calls->dm_size,
+            ram, size, 1, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, event->r4);
+    case 0x06038b30:
+        /* State zero initializes the transform without advancing its scale. */
+        return nexus_v1_title_zoom_tick_apply(calls->dm, calls->dm_size,
+            ram, size, 1, 0, 0);
+    default:
+        return calls->call && calls->call(calls->context, event, ram, size);
+    }
+}
+
+int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed)
+{
+    struct Nexus_V1_TitleSession *session;
+    TitleState0SessionCalls calls;
+    uint8_t *staged;
+    int result, ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !processed ||
+        !session->host.dm || !session->ram) return 0;
+    staged = malloc(0x100000u);
+    if (!staged) return 0;
+    memcpy(staged, session->ram, 0x100000u);
+    calls = (TitleState0SessionCalls){session->host.dm, session->host.dm_size, call, context};
+    if (!nexus_v1_title_state0_apply(calls.dm, calls.dm_size, staged, 0x100000u,
+            1, title_session_state0_call, &calls, &result)) goto done;
+    if (result && !nexus_v1_title_session_update_from_work_ram(title, staged,
+            0x100000u, 1, state)) goto done;
+    *processed = result;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result)
@@ -783,6 +836,15 @@ int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result)
 {
+    return nexus_v1_title_session_step_frame_with_calls(title, state, ticks, mask,
+        buttons, probe_result, NULL, NULL, result);
+}
+
+int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result)
+{
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleFrameResult output = {0};
     const uint8_t *p;
@@ -794,6 +856,10 @@ int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
     switch (output.source_state) {
+    case 0:
+        ok = nexus_v1_title_session_step_state0(title, state, call, context,
+            &output.processed);
+        break;
     case 2:
         ok = nexus_v1_title_session_step_state2(title, state, ticks, mask, &output.state2);
         output.processed = output.state2.processed;

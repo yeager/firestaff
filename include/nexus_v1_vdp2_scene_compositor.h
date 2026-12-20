@@ -71,8 +71,9 @@ int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
 
-/* Compose the title's NBG1-only interval with cleared sprite priorities.
- * The caller supplies the same-state NBG1 map, character data and CRAM.
+/* Compose the title's NBG1 interval or its initial NBG0 and NBG1 layers.
+ * The dual-layer profile admits the title's sprite priority registers.
+ * The caller supplies same-state bitmap, map, character data and CRAM.
  * Unsupported register profiles leave the output unchanged. */
 int nexus_v1_vdp2_scene_compose_title_nbg1(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,

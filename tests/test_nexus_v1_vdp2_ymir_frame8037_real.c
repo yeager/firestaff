@@ -63,6 +63,35 @@ static int verify_title_nbg1(const Nexus_V1_Vdp2SceneInput *input)
     frame->rgba[0] = UINT32_C(0x5a5a5a5a);
     if (nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
         frame->rgba[0] != UINT32_C(0x5a5a5a5a)) goto done;
+    {
+        Nexus_V1_Vdp2SceneFrame *reference = malloc(sizeof(*reference));
+        if (!reference) goto done;
+        regs[0x21] = 3;
+        regs[0xf8] = regs[0xf9] = 4;
+        regs[0xf1] = 2; regs[0xf3] = 3;
+        regs[0xf4] = 5; regs[0xf5] = 4;
+        regs[0xf6] = 7; regs[0xf7] = 6;
+        regs[0x110] = 0; regs[0x111] = 0x47;
+        for (unsigned i = 0; i < 3; ++i) {
+            regs[0x114 + i*2] = 0xff;
+            regs[0x115 + i*2] = 1;
+        }
+        if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
+            !composed.nbg0_pixels || !composed.nbg1_pixels) {
+            free(reference); goto done;
+        }
+        memcpy(reference, frame, sizeof(*reference));
+        for (unsigned i = 0; i < 3; ++i) regs[0x114 + i*2] = 1;
+        if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
+            memcmp(reference, frame, sizeof(*reference))) {
+            free(reference); goto done;
+        }
+        regs[0x114] = 2;
+        if (nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed)) {
+            free(reference); goto done;
+        }
+        free(reference);
+    }
     ok = 1;
 done:
     free(vram);
@@ -93,7 +122,7 @@ static int verify_title_zoom(const Nexus_V1_Vdp2SceneInput *input)
     Nexus_V1_Vdp2SceneFrame *a = malloc(sizeof(*a)), *b = malloc(sizeof(*b));
     Nexus_V1_Vdp2CapturePlane *plane = malloc(sizeof(*plane));
     uint8_t *warped = malloc(VRAM_BYTES);
-    uint8_t regs[REGISTER_BYTES], decode_regs[REGISTER_BYTES], unity_regs[REGISTER_BYTES];
+    uint8_t regs[REGISTER_BYTES], unity_regs[REGISTER_BYTES];
     Nexus_V1_Vdp2SceneReceipt scene_receipt;
     Nexus_V1_Vdp2Nbg0CapturePlaneReceipt plane_receipt;
     int ok = 0;
@@ -121,10 +150,8 @@ static int verify_title_zoom(const Nexus_V1_Vdp2SceneInput *input)
             regs[0x74] = 0x00; regs[0x75] = 0xf8;
             regs[0x76] = 0x4d; regs[0x77] = 0x21;
         }
-        memcpy(decode_regs, regs, sizeof(regs));
-        decode_regs[0x73] = decode_regs[0x77] = decode_regs[0x7b] = decode_regs[0x7f] = 0;
         Nexus_V1_Vdp2SceneInput decode = zoom;
-        decode.registers = decode_regs;
+        decode.registers = regs;
         if (!nexus_v1_vdp2_scene_decode_nbg0(plane, &decode, &plane_receipt))
             goto done;
         memcpy(warped, input->vram, VRAM_BYTES);

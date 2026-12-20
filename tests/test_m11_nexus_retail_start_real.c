@@ -16,6 +16,27 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
+typedef struct {
+    const uint8_t *dm;
+    size_t dm_size, count;
+} TitleState0TestCalls;
+
+/* The fixture retains the loaded resources. Record the remaining calls and
+ * apply the queue's direct stores without delivering hardware effects. */
+static int title_state0_test_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    static const uint32_t expected[] = {
+        0x06024248, 0x06023080, 0x0603f644, 0x0603f690, 0x06085e94
+    };
+    TitleState0TestCalls *calls = context;
+    if (calls->count >= sizeof(expected) / sizeof(expected[0]) ||
+        event->call != expected[calls->count++]) return 0;
+    if (event->call == 0x06024248)
+        return nexus_v1_title_event_queue_reset(calls->dm, calls->dm_size, ram, size, 1);
+    return 1;
+}
+
 /* Exercise the owned session against the authenticated title capture.
  * The state-two counters are diagnostic inputs to the retail code path. */
 static int verify_title_state2_session(Nexus_TitleScreen *title,
@@ -63,6 +84,32 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                 goto done;
             }
             installed = 1;
+            {
+                TitleState0TestCalls calls = {title->scene_binding->dm,
+                    title->scene_binding->dm_size, 0};
+                const uint8_t *updated;
+                Nexus_V1_TitleFrameResult frame_result;
+                memset(seed + 0x82d18, 0, 4);
+                if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,
+                        1, &scene_state)) { free(saved); goto done; }
+                processed = -1;
+                if (!nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
+                        1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
+                    frame_result.source_state || !frame_result.processed || calls.count != 5) {
+                    fprintf(stderr, "Nexus state-zero session failed after %zu callbacks\n", calls.count);
+                    free(saved); goto done;
+                }
+                updated = title->scene_binding->scene->work_ram_high;
+                if (updated[0x82d1b] != 1 || updated[0x80af6] ||
+                    updated[0x80af7] != 1 || updated[0x82d39] != 1 ||
+                    updated[0x82d3a] != 0x82) {
+                    fprintf(stderr, "Nexus state-zero session stores differ\n");
+                    free(saved); goto done;
+                }
+                seed[0x82d1b] = 1;
+                if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,
+                        1, &scene_state)) { free(saved); goto done; }
+            }
             {
                 size_t size = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U, colored = 0;
                 uint8_t *frame = malloc(size);

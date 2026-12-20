@@ -4523,3 +4523,16 @@ callbacks in source order on staged RAM. The SH comparison checks the RAM
 at each call boundary and verifies that a failed callback leaves the
 original RAM unchanged. Callbacks still own the resource and hardware
 effects and must keep their changes within the staged image.
+
+The owned session dispatches state zero through
+`nexus_v1_title_session_step_frame_with_calls`. It applies the fade, normal
+background configuration and initial zoom locally. The caller supplies the
+remaining resource, queue, sound and hardware operations. The M11 test uses
+retained resources and records those calls as diagnostic inputs.
+
+The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
+tilemap, with source sprite priorities. It accepts sign-extended color-offset
+words and ignores the low eight bits of the NBG0 fractional scroll registers
+when sampling. The frame-8037 test checks the dual-layer profile and equivalent
+signed offsets using a diagnostic projection over captured data. Full cold-start
+pixel parity still requires the resource calls and a matching emulator capture.
