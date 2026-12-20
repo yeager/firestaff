@@ -1,4 +1,5 @@
 #include "theron_v1_startup_extra_glyph.h"
+#include "theron_v1_startup_us_extra_tail.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +18,34 @@ static unsigned oracle(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 {
  uint8_t op=fetch(b,c),v,lo,hi; uint16_t p;
  switch(op) {
+ case 0xc6: case 0xe6: {
+  v=fetch(b,c); uint16_t a=(uint16_t)(0x2000u|v);
+  uint8_t q=(uint8_t)(rd(b,a)+(op==0xe6?1:-1)); wr(b,a,q); nz(c,q); return 6;
+ }
+ case 0xad: case 0x8d: {
+  lo=fetch(b,c);hi=fetch(b,c);uint16_t a=(uint16_t)(lo|((unsigned)hi<<8));
+  if(op==0xad) {c->a=rd(b,a);nz(c,c->a);} else wr(b,a,c->a);
+  return 5;
+ }
+ case 0xa5: v=fetch(b,c);c->a=rd(b,0x2000u|v);nz(c,c->a);return 4;
+ case 0x18: c->p&=(uint8_t)~1u;return 2;
+ case 0x65: case 0xe9: {
+  v=fetch(b,c); if(op==0x65) v=rd(b,0x2000u|v);
+  uint8_t old=c->a,add=op==0x65?v:(uint8_t)~v;
+  unsigned sum=(unsigned)old+add+(c->p&1u); c->a=sum;
+  c->p=(c->p&~0x41u)|(sum>255u?1u:0u)|((~(old^add)&(old^c->a)&128)?64u:0u);
+  nz(c,c->a);return op==0x65?4:2;
+ }
+ case 0x90: case 0x80:
+  v=fetch(b,c);if(op==0x80 || !(c->p&1u)) {
+   c->pc=(uint16_t)(c->pc+(int8_t)v);return 4;
+  } return 2;
+ case 0x48: wr(b,0x2100u|c->sp--,c->a);return 3;
+ case 0x68: c->a=rd(b,0x2100u|++c->sp);nz(c,c->a);return 4;
+ case 0x7a: c->y=rd(b,0x2100u|++c->sp);nz(c,c->y);return 4;
  case 0x44: v=fetch(b,c); p=c->pc-1; wr(b,0x2100u|c->sp--,p>>8);
   wr(b,0x2100u|c->sp--,p); c->pc=(uint16_t)(c->pc+(int8_t)v); return 8;
+ case 0xa9: c->a=fetch(b,c);nz(c,c->a);return 2;
  case 0xa0: c->y=fetch(b,c); nz(c,c->y); return 2;
  case 0xb1: v=fetch(b,c); lo=rd(b,0x2000u|v); hi=rd(b,0x2000u|(uint8_t)(v+1));
   c->a=rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c->y)); nz(c,c->a); return 7;
@@ -78,6 +105,43 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(theron_v1_scene_cold_bus_bind(&x,&as,mpr,false));
   CHECK(theron_v1_scene_cold_bus_bind(&y,&bs,mpr,false));
   for(unsigned mode=0;mode<2;mode++) {
+   if(!jp) {
+    /* Real $A332 BSR after the first glyph returns. The saved Y is
+     * live above its return. Exercise both wrapper frames and carries. */
+    memset(ar,0,8192); memcpy(bc,ac,262144);
+    uint8_t sp=mode?0xdd:0xdf;
+    const uint8_t frame[]={0x7d,0x45,0x1e,0xc8,0x7d,0x45,0x27,0x46,0x6a,0x1e,0xce,
+     0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,7,0x42,0x3f,0x40};
+    memcpy(ar+0x1e8,frame,sizeof frame); ar[0x36]=0x50;
+    if(mode) {ar[0x1e6]=6;ar[0x1ea]=0x27;}
+    word(ar,0x100u|(uint8_t)(sp+1u),0x5e7a);
+    word(ar,0x100u|(uint8_t)(sp-2u),0xa331);
+    ar[0x100u|sp]=(uint8_t)(sample*7u);
+    ar[1]=0x7b;ar[2]=0xc7;ar[3]=0x63;ar[4]=0x5e;
+    ar[0x9d]=(uint8_t[]){0,7,8,15,16,31,127,255}[sample%8u];
+    ar[0xa4]=(uint8_t[]){0,1,7,8,15,16,127,255}[(sample/2u)%8u];
+    ar[0x873]=(uint8_t)(sample*19u); ar[0x9f]=(uint8_t)sample;
+    ar[0x93]=(uint8_t)(sample*37u);ar[0x94]=(uint8_t)(sample*17u);
+    memcpy(br,ar,8192);
+    a=(TheronV1ColdCpu){.pc=0xa332,.sp=(uint8_t)(sp-1u),.a=sample*7u,
+      .x=sample*3u,.y=sample*5u,.p=sample&0xc7u};z=a;
+    unsigned cycles=0;
+    ar[0x100u|(uint8_t)(sp+1u)]^=1;
+    CHECK(!gr_us_extra_tail_step(&x,&a,&cycles,sp));
+    ar[0x100u|(uint8_t)(sp+1u)]^=1;
+    unsigned ix=9u*8192u+(0xa342u&8191u);ac[ix]^=1;
+    CHECK(!gr_us_extra_tail_step(&x,&a,&cycles,sp));ac[ix]^=1;
+    unsigned steps=0;
+    while(a.pc!=0xa31cu) {
+     CHECK(++steps<1000u);
+     CHECK(gr_us_extra_tail_step(&x,&a,&cycles,sp));
+     unsigned expected=oracle(&y,&z);
+     CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p &&
+       a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,8192) &&
+       !memcmp(ac,bc,262144));
+    }
+    CHECK(a.sp==sp && a.y==(uint8_t)(sample*7u+1u));
+   }
    memset(ar,0,8192); memcpy(bc,ac,262144);
    uint8_t sp=mode?0xdd:0xdf;
    word(ar,0x100u+(uint8_t)(sp+1u),(jp?0x5e3a:0x5e60)+26);

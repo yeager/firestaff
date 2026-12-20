@@ -261,20 +261,37 @@ bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
     return true;
 }
 
+/* Mouse mode still accepts the keyboard's two button bindings. Sample
+ * their live levels at the guest's button read, independently of host mouse
+ * buttons and of the pending makes that preserve short taps. */
+static uint8_t sample_mouse_keys(void *context,uint8_t held)
+{
+    TheronV1NativeFrontend *s=context;
+    if (!s) return held;
+    for (unsigned i=0;i<32;i++) held|=s->key_controls[i].bits;
+    return held & (THERON_PAD_I|THERON_PAD_II);
+}
+
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)
 {
-    if (s && s->mouse && !s->failed) {
-        TheronV1ScenePhysicalPad *p=pad(s);
-        if (p && p->mouse_clock)
-            return theron_v1_scene_physical_pad_mouse_key_make(p,bits);
-    }
-    if (!theron_v1_native_frontend_key_press(s,bits)) return false;
+    TheronV1ScenePhysicalPad *p=s && s->mouse ? pad(s) : NULL;
+    bool mouse=p && p->mouse_clock;
+    if (mouse) {
+        if (s->failed || (bits!=THERON_PAD_I && bits!=THERON_PAD_II)) return false;
+    } else if (!theron_v1_native_frontend_key_press(s,bits)) return false;
     unsigned free_slot=32;
     uint8_t held=0;
     for (unsigned i=0;i<32;i++) {
         if (s->key_controls[i].bits && s->key_controls[i].key==key) return true;
         if (!s->key_controls[i].bits && free_slot==32) free_slot=i;
         held|=s->key_controls[i].bits;
+    }
+    if (mouse) {
+        if (free_slot==32 || !theron_v1_scene_physical_pad_mouse_key_make(p,bits))
+            return false;
+        s->key_controls[free_slot].key=key;
+        s->key_controls[free_slot].bits=bits;
+        return true;
     }
     /* The source interprets II plus a direction as a turn. A complete
      * overlap can occur between two physical port reads, after the first
@@ -808,10 +825,10 @@ TheronV1NativeFrontendResult theron_v1_native_frontend_step(
         if (!s->bridge || !theron_v1_native_boot_bridge_enable_game_sources(
                 s->bridge,s->source,s->source_size,s->profile.graphics_md5))
             return failed(s);
-        if (!s->mouse) {
+        {
             TheronV1ScenePhysicalPad *p=theron_v1_native_boot_bridge_pad(s->bridge);
             if (!p) return failed(s);
-            p->sample_held=sample_pointer_pad;
+            p->sample_held=s->mouse ? sample_mouse_keys : sample_pointer_pad;
             p->sample_context=s;
         }
         if ((s->cue && !theron_v1_native_boot_bridge_bind_cdda_cue(s->bridge,s->cue)) ||

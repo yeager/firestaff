@@ -22,8 +22,10 @@
 #include "theron_v1_startup_us_tile_vdc.h"
 #include "theron_v1_startup_us_tile_caller.h"
 #include "theron_v1_startup_us_tile_adjust.h"
+#include "theron_v1_startup_us_extra_tail.h"
 #include "theron_v1_startup_jp_tile_vdc.h"
 #include "theron_v1_startup_jp_tile_caller.h"
+#include "theron_v1_startup_jp_post_glyph.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_startup_draw_ce24.h"
@@ -840,6 +842,12 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_nested_glyph_step(bus,cpu,cycles,jp,entry_sp);
     if(cpu->pc>=(jp?0xa13cu:0xa12au) && cpu->pc<=(jp?0xa142u:0xa130u))
         return gr_nested_glyph_tail_step(bus,cpu,cycles,jp,entry_sp);
+    if(jp && cpu->pc>=0xa33eu && cpu->pc<=0xa356u)
+        return gr_jp_third_tile_step(bus,cpu,cycles,entry_sp);
+    if(jp && ((cpu->pc>=0xa496u && cpu->pc<=0xa4dau) ||
+              (cpu->pc>=0xa3fbu && cpu->pc<=0xa406u &&
+               cpu->sp==(uint8_t)(entry_sp-6u))))
+        return gr_jp_post_glyph_step(bus,cpu,cycles,entry_sp);
     if(jp && ((cpu->pc>=0xa2feu && cpu->pc<=0xa33du) ||
               (cpu->pc>=0xa3fbu && cpu->pc<=0xa414u)))
         return gr_jp_tile_caller_step(bus,cpu,cycles,entry_sp);
@@ -863,6 +871,11 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_jp_bios_call_step(bus,cpu,cycles,entry_sp);
     if(jp && cpu->pc>=0xa144u && cpu->pc<0xa190u)
         return gr_jp_nested_dispatch_step(bus,cpu,cycles,entry_sp);
+    if(!jp && ((cpu->pc>=0xa332u && cpu->pc<=0xa336u) ||
+               (cpu->pc>=0xa342u && cpu->pc<=0xa361u) ||
+               (cpu->pc>=0xa277u && cpu->pc<=0xa282u)) &&
+       gr_us_extra_tail_step(bus,cpu,cycles,entry_sp))
+        return true;
     if(!jp && cpu->pc>=0xa1bau && cpu->pc<=0xa1d1u)
         return gr_us_tile_adjust_step(bus,cpu,cycles,entry_sp);
     if(!jp && ((cpu->pc>=0xa17au && cpu->pc<=0xa1b9u) ||

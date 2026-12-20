@@ -2,12 +2,13 @@
 #define THERON_V1_STARTUP_JP_COMPACT_TILE_SETUP_H
 #include "theron_v1_startup_nested_glyph.h"
 
-/* $A236, $A2FC and $A30E call the same tile body with distinct returns. */
+/* The four tile callers retain their distinct hardware returns. */
 static inline bool gr_jp_tile_call_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
  uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp-4u));
  return gr_nested_glyph_frame(b,true,sp) &&
-  ((gr_word(b,at,0xa238u) && gr_code(b,0xa236u,(const uint8_t[]){0x20,0x57,0xa3},3)) ||
+  ((gr_word(b,at,0xa335u) && gr_code(b,0xa334u,(const uint8_t[]){0x44,0x08},2)) ||
+   (gr_word(b,at,0xa238u) && gr_code(b,0xa236u,(const uint8_t[]){0x20,0x57,0xa3},3)) ||
    (gr_word(b,at,0xa2fdu) && gr_code(b,0xa2fcu,(const uint8_t[]){0x44,0x59},2)) ||
    (gr_word(b,at,0xa30fu) && gr_code(b,0xa30eu,(const uint8_t[]){0x44,0x47},2)));
 }

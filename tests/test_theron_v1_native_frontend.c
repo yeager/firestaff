@@ -3702,8 +3702,21 @@ panel_continue:
                     theron_v1_native_frontend_key_release(s,1);
                     assert(theron_v1_native_frontend_key_make(s,2,THERON_PAD_II));
                     theron_v1_native_frontend_key_release(s,2);
-                    assert(!theron_v1_native_frontend_key_make(s,3,THERON_PAD_UP));
+                    /* A held keyboard binding survives repeated mouse
+                     * button reads, including two keys for the same bit. */
+                    assert(theron_v1_native_frontend_key_make(s,11,THERON_PAD_I));
+                    assert(theron_v1_native_frontend_key_make(s,12,THERON_PAD_I));
+                    assert(theron_v1_native_frontend_key_make(s,13,THERON_PAD_II));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
+                    theron_v1_native_frontend_key_release(s,11);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
+                    theron_v1_native_frontend_key_release(s,12);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3d);
+                    theron_v1_native_frontend_key_release(s,13);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    assert(!theron_v1_native_frontend_key_make(s,3,THERON_PAD_UP));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
                     assert(theron_v1_native_frontend_key_make(s,1,THERON_PAD_I));
                     assert(theron_v1_native_frontend_pad(s,0,false));

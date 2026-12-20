@@ -210,7 +210,10 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         theron_v1_cd_media_close(verified);
         o->track19=bytes; o->size19=n; id19=ids[i];
     }
-    if (!o->track02 || !o->track19) goto fail;
+    if (!o->track02 || !o->track19) {
+        fprintf(stderr, "Theron: native media requires an authenticated Track 02 and its matching Track 19. Select the complete original archive or disc descriptor\n");
+        goto fail;
+    }
     TheronV1CdMedia *m2=theron_v1_cd_media_open(o->track02,o->size02,md5);
     TheronV1CdMedia *m19=theron_v1_cd_media_open_track19(o->track19,o->size19,id19);
     bool toc_ok=false;
@@ -234,7 +237,10 @@ static M11_TheronNativeOwner *m11_theron_native_open(
         }
     }
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
-    if (!toc_ok) goto fail;
+    if (!toc_ok) {
+        fprintf(stderr, "Theron: native media requires the matching authenticated CUE or CloneCD descriptor\n");
+        goto fail;
+    }
     }
     o->ram=calloc(1,8192); o->cd=calloc(1,262144); o->backup=calloc(1,THERON_NATIVE_BRAM_BYTES);
     o->viewport=calloc(1,sizeof *o->viewport);

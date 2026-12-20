@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional tile returns and preserve keyboard holds in physical mouse mode. Clarify incomplete media errors. Dungeon play remains unverified.
+
 - Support the native Theron JP nested small-font BIOS frame. Dungeon play remains unverified.
 
 - Extend native Theron JP glyph normalization and both regional tile callers. Dungeon play remains unverified.

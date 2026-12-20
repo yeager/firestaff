@@ -1,3 +1,12 @@
+## 2026-12-20 — extend regional tile returns and keyboard holds
+
+The native JP path covers the third tile caller and post-glyph return.
+The US path covers the extra-glyph row advance and nested helper.
+Physical mouse mode retains keyboard button levels across guest reads.
+Incomplete native media now identifies the missing track or descriptor.
+Original-byte tests cover the regional paths. Dungeon movement remains
+unverified in strict replay.
+
 ## 2026-12-20 — extend regional native startup
 
 Original-media tests cover the US glyph loop, JP glyph normalization,
