@@ -9422,3 +9422,16 @@ a paid Vi heals WUUF. The party clicks Door54 from map3 `(2,18,N)` and
 remains alive. The runner reaped its child and checked unchanged archive,
 binary, and profile hashes. This proves a bounded normal-resource prefix,
 not the prisoner release or full campaign.
+
+## Normal-resource PC34 prisoner release (2026-12-20)
+
+`m11_dm1_pc34_normal_prisoner_release_real` passed on the local original
+DOS 3.4 archive without resource assistance. The continuous controller
+kills the HP1 prisoner with an actual Throwing Star, checks its native C14
+retirement and seven scheduled departure effects, then observes the real
+door, text and sensor aftermath. At tick29049 all four resident Worm groups
+are transported to their source destinations with their HP, possessions,
+AI owner, source slot and history preserved. The party is alive at map3
+`(7,3,S)`. The runner reaped its child and checked unchanged archive,
+binary and profile hashes. Resident combat and the map4 stair handoff
+remain open under normal resources.

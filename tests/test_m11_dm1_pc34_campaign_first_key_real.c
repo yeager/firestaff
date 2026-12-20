@@ -5383,6 +5383,15 @@ int main(void)
     }
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 7, 3, 2) &&
+            dm1wt_dead(&state, 38) && dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 prisoner release and four resident transports" :
+                        "FAIL normal-resource PC34 prisoner release and four resident transports");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_DOOR54_ONLY")) {
         int verified = normal && strcmp(normal, "1") == 0 &&
             dm1iron_party_alive(&state) && pose(&state, 3, 2, 18, 0) &&
