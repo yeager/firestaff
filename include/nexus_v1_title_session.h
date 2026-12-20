@@ -102,15 +102,18 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
 
 /* Advance the source state-two path in the owned session. The caller supplies
  * the current menu presentation and must deliver any returned sound command.
- * The session publishes the updated RAM only after render validation.
+ * An existing fade advances once before the state handler. Do not separately
+ * advance the fade during state two. The session publishes the updated RAM
+ * only after render validation.
  * Other title states and the audio transport remain separate. */
 int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
-/* Apply the state-three TITL transfers and publish the resulting RAM and
- * bitmap after render validation. Remaining external effects are returned
- * in source order for the caller to execute before advancing again. */
+/* Advance the state-three wait and fade, or apply the TITL transfers and
+ * publish RAM and bitmap after render validation. Remaining external effects
+ * are returned in source order. Do not separately advance the fade during
+ * the state-three wait. */
 int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining);
 
@@ -121,13 +124,15 @@ int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, int *processed);
 
 /* Advance the source title wait state in the owned session. A timeout
- * updates the outer state in work RAM. Failed validation is atomic. */
+ * updates the outer state in work RAM. An active fade advances once before
+ * the handler. Failed validation is atomic. */
 int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, int *processed);
 
 /* Advance the source title confirmation state in an owned session.
  * The caller supplies the input-service probe result and must deliver the
- * returned external effects in order. Failed validation leaves the session
+ * returned external effects in order. An active fade advances once before
+ * the handler. Failed validation leaves the session
  * and output unchanged. */
 int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,

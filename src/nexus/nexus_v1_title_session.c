@@ -340,6 +340,14 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
+    /* Advance an existing fade before the state-two handler can initialize
+     * another one. A newly initialized fade starts on the next frame. */
+    if (!staged[0x82d0c] && !staged[0x82d0d] && !staged[0x82d0e] &&
+        staged[0x82d0f] == 2 && (staged[0x80af6] || staged[0x80af7]) &&
+        (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1) ||
+         !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1))) goto done;
     if (!nexus_v1_title_state2_apply(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1, ticks, mask, &output)) goto done;
     if (output.processed &&
@@ -373,6 +381,14 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     memcpy(bitmap, session->title_bitmap, sizeof(session->title_bitmap));
     if (!nexus_v1_title_state3_step(session->host.dm, session->host.dm_size,
             ram, 0x100000u, 1, &plan)) goto done;
+    /* State three waits for the fade. Advance it once on this frame and
+     * enter the resource transition on the following call. */
+    if (plan.processed && !plan.count && (ram[0x80af6] || ram[0x80af7])) {
+        if (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+                ram, 0x100000u, 1) ||
+            !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+                ram, 0x100000u, 1)) goto done;
+    }
     if (plan.count) {
         effects_applied = 1;
         if (plan.count != 13) goto done;
@@ -536,6 +552,12 @@ int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
+    if (!staged[0x82d0c] && !staged[0x82d0d] && !staged[0x82d0e] &&
+        staged[0x82d0f] == 4 && (staged[0x80af6] || staged[0x80af7]) &&
+        (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1) ||
+         !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1))) goto done;
     if (!nexus_v1_title_state4_step(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1, ticks, &active)) goto done;
     if (active &&
@@ -562,6 +584,12 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
+    if (!staged[0x82d0c] && !staged[0x82d0d] && !staged[0x82d0e] &&
+        staged[0x82d0f] == 12 && (staged[0x80af6] || staged[0x80af7]) &&
+        (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1) ||
+         !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+             staged, 0x100000u, 1))) goto done;
     if (!nexus_v1_title_state12_step(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1, ticks, buttons, probe_result, &output)) goto done;
     if (output.processed &&

@@ -4412,3 +4412,11 @@ The sprite verifier executes the original instructions with active, delayed,
 inactive and completed descriptors. Frame pointers are restricted to aligned
 work-RAM ranges outside the descriptor table. The caller still schedules
 this operation and delivers audio transport effects.
+
+The owned session advances an existing fade and its sprite animation when
+stepping states two, four and twelve. State three advances them while waiting
+for its fade to finish. A fade initialized by a state handler begins
+advancing on the next step. Callers must avoid separately advancing the same
+frame. The real-data M11 test checks the state transitions and fade values
+with diagnostic counter values. Live runtime scheduling and audio transport
+still require integration.
