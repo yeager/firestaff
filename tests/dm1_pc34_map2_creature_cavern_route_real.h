@@ -1021,8 +1021,13 @@ static int dm1cavern_generator_entry(M11_GameViewState *s)
             g->health[creature]<=info.baseHealth*multiplier+(info.baseHealth>>2)):g->health[creature]==0),
         "F0185 writes source difficulty-scaled randomized HP only into genuine active creature slots");
     int physical=key_owner_count(s,(unsigned short)(0x1000|generated)),deferred=0,reenable=0,wander=0;
-    for(int i=0;i<s->world.timeline.count;i++) {
-        const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];
+    int native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+    int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+    for(int i=0;i<rows;i++) {
+        struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+        if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,i,&source,&payload))continue;}
+        else payload=s->world.timeline.events[i];
+        const struct TimelineEvent_Compat *e=&payload;
         wander+=e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->mapIndex==2&&e->aux0==generated&&e->aux2==37&&e->fireAtTick==dispatchTick+1;
         deferred+=e->kind==TIMELINE_EVENT_MOVE_GROUP_SILENT&&e->mapIndex==2&&e->mapX==24&&e->mapY==28&&e->aux0==generated;
         reenable+=e->kind==TIMELINE_EVENT_GROUP_GENERATOR&&e->mapIndex==2&&e->mapX==24&&e->mapY==28&&

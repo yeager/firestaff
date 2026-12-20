@@ -97,11 +97,30 @@ static int dm1time_stair_step(M11_GameViewState *s,int stairX,int stairY,int exp
    if(THING_GET_TYPE(t)!=THING_TYPE_GROUP)continue;
    int gi=THING_GET_INDEX(t),active=0,events=0;
    for(int a=0;a<s->world.creatureAICount;a++)active+=s->world.creatureAI[a].reserved0==gi&&s->world.creatureAI[a].groupMapIndex==expectedMap&&s->world.creatureAI[a].groupMapX==x&&s->world.creatureAI[a].groupMapY==y;
-   for(int e=0;e<s->world.timeline.count;e++) {
-    const struct TimelineEvent_Compat *event=&s->world.timeline.events[e];
+   int native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+   int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+   for(int e=0;e<rows;e++) {
+    struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+    if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,e,&source,&payload))continue;}
+    else payload=s->world.timeline.events[e];
+    const struct TimelineEvent_Compat *event=&payload;
     if(event->kind==TIMELINE_EVENT_CREATURE_REACTION&&event->mapIndex==expectedMap&&event->aux0==gi) {
      TIME_REQUIRE(event->aux2==37&&event->aux3==0&&(event->aux4&0x100)&&event->mapX==x&&event->mapY==y&&event->fireAtTick==tick+1,
       "F0195/F0180 map re-entry gives each actual group its source C37 on stair-command T+1");++events;
+    }
+   }
+   if(active!=1||events!=1||dm1cavern_owners(s,t)!=1)
+   {
+    fprintf(stderr,"TIME_STAIR_GROUP group%d at%d,%d active%d events%d owners%d C37timeline%d tick%u\n",
+     gi,x,y,active,events,dm1cavern_owners(s,t),s->world.timeline.count,s->world.gameTick);
+    for(int e=0;e<rows;e++) {
+     struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+     if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,e,&source,&payload))continue;}
+     else payload=s->world.timeline.events[e];
+     const struct TimelineEvent_Compat *ev=&payload;
+     if(ev->aux0==gi||(ev->mapIndex==expectedMap&&ev->mapX==x&&ev->mapY==y))
+      fprintf(stderr,"TIME_STAIR_EVENT slot%d kind%d map%d at%d,%d aux%d/%d/%d/%d/%d due%u\n",
+       e,ev->kind,ev->mapIndex,ev->mapX,ev->mapY,ev->aux0,ev->aux1,ev->aux2,ev->aux3,ev->aux4,ev->fireAtTick);
     }
    }
    TIME_REQUIRE(active==1&&events==1&&dm1cavern_owners(s,t)==1,"actual destination group has one native physical owner, one ACTIVE_GROUP and one C37");++groups;break;
