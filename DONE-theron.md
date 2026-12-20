@@ -1,5 +1,11 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend regional row handoffs
+
+Strict replay reaches JP $BAC8 and US $BB4B. The source-qualified row
+owners execute their nested transfers in original-media tests. Native
+position changes remain unverified.
+
 ## 2026-12-20 — extend cold descriptors and pose projection
 
 Strict replay reaches JP $BA74 and US $BB42. Original-media tests cover

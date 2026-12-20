@@ -8,7 +8,7 @@ with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The
 change against the original transfer source. The original
 [manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
 
-Strict replay reaches JP $BA74 at frame 3377 and US $BB42 at frame 3140.
+Strict replay reaches JP $BAC8 at frame 3377 and US $BB4B at frame 3140.
 Both remain partial with zero native position changes. The JP low-bank bitmap
 returns through its source-qualified far frame. Address ownership checks
 reject unrelated executions of the same CPU address. Original-media tests
@@ -47,6 +47,10 @@ Strict replay now reaches JP $BA74 and US $BB42. The bounded JP
 descriptor and US inline paths have original-media tests. The selected
 pose projection runs through its mapper and return in the timed adapter.
 The replay receipt records the debug bridge pointer, mapping and owners.
+
+Strict replay reaches JP $BAC8 and US $BB4B. The regional row
+transfers and nested calls have original-media tests. Both paths still
+stop before native dungeon movement.
 
 ## Stage dispatch and current play status
 

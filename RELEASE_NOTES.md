@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron regional row handoffs through their nested
+  transfers. Strict replay remains partial.
+
 - Extend the native Theron descriptor and pose projection paths. Preserve
   bridge diagnostics in replay receipts. Strict gameplay remains partial.
 

@@ -261,6 +261,27 @@ static void check_region(const char *path,const char *md5,bool jp)
                 while(host.cpu.pc!=0xba74 && count++<40u)
                     assert(theron_v1_startup_b8c3_rect_step(&host.bus,&host.cpu,&cycles) && cycles);
                 assert(count<40 && host.cpu.sp==0xe6);
+                count=0;
+                while(host.cpu.pc!=0xb8df && count++<40u)
+                    assert(theron_v1_startup_ba74_step(&host.bus,&host.cpu,&cycles) && cycles);
+                assert(count<40 && host.cpu.sp==0xe2 &&
+                    ram[0x1e3]==0xc7 && ram[0x1e4]==0xba &&
+                    ram[0x1e5]==0x85 && ram[0x1e6]==0xba);
+                assert(theron_v1_startup_b920_row_owns(&host.bus,&host.cpu));
+                ram[0x1e3]^=1;
+                assert(!theron_v1_startup_b920_row_owns(&host.bus,&host.cpu));
+                ram[0x1e3]^=1;
+                count=0;
+                while(host.cpu.pc!=0xbac8 && count++<2000u) {
+                    if(host.cpu.pc==0xb8f8 || host.cpu.pc==0xb90c) {
+                        assert(theron_v1_startup_b920_row_tii(&tia,&host.bus,&host.cpu,3));
+                        do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
+                        while(tr==THERON_NATIVE_TIA_STEP);
+                        assert(tr==THERON_NATIVE_TIA_DONE);
+                    } else assert(theron_v1_startup_b920_row_step(&host.bus,&host.cpu,&cycles) && cycles);
+                }
+                assert(count<2000 && host.cpu.sp==0xe4 &&
+                    ram[0x1e5]==0x85 && ram[0x1e6]==0xba);
 
             } else {
                 assert(host.cpu.pc==0x4e7e);
