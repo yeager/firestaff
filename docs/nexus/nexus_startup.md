@@ -4686,3 +4686,9 @@ authenticated retail initialization. M11 compares that reconstruction with
 the retained session maps at the tested configuration boundary.
 The prompt adapter also initializes the retail maps when it reconstructs
 display memory without a supplied VRAM image. M11 exercises this path.
+
+Complete map initialization validates the retail DM identity and all three
+normal-layer configurations before writing VRAM. It performs the same ordered
+writes without allocating a second VRAM image. The real-data regression checks
+that corruption of any layer configuration leaves VRAM unchanged. The SH-2
+comparison checks the complete VRAM result with three initial byte patterns.
