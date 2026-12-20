@@ -397,6 +397,22 @@ int main(int argc, char **argv)
         }
         free(owned); free(expected);
     }
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 133;
+        memcpy(owned, ram, 0x100000);
+        for (size_t j = 0; j < 64; ++j) {
+            memset(owned + 0x79b50 + 8*j, 0x85, 8);
+            if (j % 2) owned[0x79b50 + 8*j] = 0x42;
+        }
+        memcpy(expected, owned, 0x100000);
+        if (nexus_v1_title_state3_sound_stop(dm,555143,owned,0x100000,1) ||
+            memcmp(owned, expected, 0x100000)) return 134;
+        for (size_t j = 0; j < 64; j += 2) expected[0x79b50 + 8*j] = 0;
+        if (!nexus_v1_title_state3_sound_stop(dm,555144,owned,0x100000,1) ||
+            memcmp(owned, expected, 0x100000)) return 135;
+        free(owned); free(expected);
+    }
     if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);

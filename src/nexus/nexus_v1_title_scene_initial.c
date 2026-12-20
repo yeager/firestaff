@@ -561,6 +561,20 @@ int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_sound_stop(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0602DA98 compares the signed low byte in each eight-byte entry. */
+    for (size_t i = 0; i < 64; ++i) {
+        uint8_t *entry = ram + 0x79b50 + i * 8;
+        if (*entry == 0x85U) *entry = 0;
+    }
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
     uint32_t *next_scale)

@@ -4398,3 +4398,8 @@ The state-three VDP2 color-control call now updates the control word,
 ratio byte and transfer flags in the owned session. The SH verifier checks
 all work-RAM stores for three initial register patterns. Two external
 calls remain, with the optional sound diagnostic.
+
+The state-three sound cancellation clears the matching command byte in
+each of the 64 active sound entries. The SH verifier checks matching and
+nonmatching entries. The fade initializer remains as the final external
+call, along with the optional sound-queue diagnostic.
