@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the authenticated CSB Atari ST 2.1 FTL logo and palette sequence before the native startup animation.
+
 - Draw the native CSB Amiga new-dungeon entrance button.
 
 - Restore native CSB Amiga wall geometry in gameplay and entrance views.
