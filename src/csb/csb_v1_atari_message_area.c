@@ -152,9 +152,9 @@ void csb_atari_message_expire(CSB_AtariMessageArea *a, uint32_t time)
     for (int i = 0; i < 4; ++i) {
         if (a->expiry_valid[i] && a->expires[i] != UINT32_MAX &&
             a->expires[i] <= time) {
-            /* TEXT.C F0044 waits for G0354/G0355 before filling the
-             * expired screen row. Pending VBlanks are source time. */
-            wait_for_scroll(a);
+            /* TEXT.C F0044 waits for scrolling only in MEDIA410_A20ED.
+             * S20/S21 fill the current screen row immediately; later
+             * VBlanks continue the existing scroll and staging injection. */
             memset(a->screen[i * 7], 0, 7u * 320u);
             a->expiry_valid[i] = 0;
         }

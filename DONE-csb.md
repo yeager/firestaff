@@ -5928,3 +5928,9 @@ The Japanese editor now presents the bound G7081/G7060 error and returns to
 its editor through OK or Return. Pointer and keyboard share the same route.
 The original-media integration test covers the empty-name guard, but still
 requires the private Japanese utility media to run.
+
+## CSB Atari message expiry during scrolling (2026-12-20)
+
+TEXT.C F0044 waits for scrolling only in A20ED. The S20/S21 message
+area now clears expired rows immediately while VBlank continues the scroll.
+The focused regression exercises expiry during an active scroll.
