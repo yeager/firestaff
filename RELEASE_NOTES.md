@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron low-bank glyph loops and timed nested pose calls. Strict gameplay remains partial.
+
 - Extend native Theron low-bank glyph execution and timed pose calls. Strict gameplay remains partial.
 
 - Extend native Theron JP glyph wrapping and timed pose glyph returns. Strict gameplay remains partial.

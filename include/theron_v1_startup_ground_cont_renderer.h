@@ -190,15 +190,16 @@ static inline bool theron_v1_startup_ground_cont_glyph_loop_begin(
 }
 /* One authentic instruction. The caller clocks cycles before interrupt
  * sampling. true includes the final RTS; stop at wrapper+24, SP=$E1. */
-static inline bool theron_v1_startup_ground_cont_glyph_loop_step(
- TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+static inline bool gr_glyph_loop_execute(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,uint8_t entry_sp)
 {
- if(!cpu || !cycles || (cpu->p&0x28u) || !gr_cont_glyph_frame(b,jp)) return false;
+ if(!cpu || !cycles || (cpu->p&0x28u)) return false;
  uint16_t base=jp?0xa421:0xa2a4, helper=jp?0xa407:0xa283;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
  if(c.pc>=helper && c.pc<helper+14u) {
   unsigned d=c.pc-helper;
-  if(c.sp!=0xdbu || !gr_word(b,0x21dc,(uint16_t)(base+0x43u))) return false;
+  if(c.sp!=(uint8_t)(entry_sp-2u) ||
+      !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-1u)),(uint16_t)(base+0x43u))) return false;
   switch(d) {
   case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
   case 1: case 7:
@@ -216,7 +217,7 @@ static inline bool theron_v1_startup_ground_cont_glyph_loop_step(
   default: return false;
   }
  } else {
-  if(c.sp!=0xddu || c.pc<base || c.pc>base+(jp?0x5bu:0x59u)) return false;
+  if(c.sp!=entry_sp || c.pc<base || c.pc>base+(jp?0x5bu:0x59u)) return false;
   unsigned d=c.pc-base;
   switch(d) {
   case 0: case 1: case 2: gr_shift(&c,false); ++c.pc; n=2; break;
@@ -394,5 +395,11 @@ static inline bool gr_cont_return_step(TheronV1SceneColdMappedBus *b,
   }
  } else return false;
  *cpu=c; *cycles=n; return true;
+}
+/* The selected ground caller retains two saved X bytes. */
+static inline bool theron_v1_startup_ground_cont_glyph_loop_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ return gr_cont_glyph_frame(b,jp) && gr_glyph_loop_execute(b,cpu,cycles,jp,0xddu);
 }
 #endif

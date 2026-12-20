@@ -1902,9 +1902,39 @@ static void check(const char *path,const char *md5)
                                         uint16_t raw=(uint16_t)(render+(source.jp?36u:26u));
                                         assert(ram[0x1de]==(uint8_t)raw &&
                                             ram[0x1df]==(uint8_t)(raw>>8));
-                                        assert(theron_v1_native_game_timed_step(&game,
-                                            THERON_CPU_CLOCK_HIGH,10000,&vector)==
-                                            THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+
+                                        unsigned code_off=9u*8192u+(second&8191u);
+                                        TheronV1ColdCpu probe_cpu=host.cpu;
+                                        unsigned probe_cycles=0;
+                                        cd[code_off]^=1u;
+                                        assert(!theron_v1_native_pose_draw_step(&host.bus,
+                                            &probe_cpu,source.jp,&game.pose_far,&probe_cycles));
+                                        cd[code_off]^=1u;
+                                        uint64_t first_ticks=line.master.elapsed_master;
+                                        int first=theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                        assert(first==THERON_NATIVE_GAME_TIMED_STEP &&
+                                            line.master.elapsed_master==first_ticks+
+                                                (source.jp?7u:8u)*3u);
+                                        if(!source.jp) assert(host.cpu.pc==0xa2feu &&
+                                            host.cpu.sp==0xdbu && ram[0x1dc]==0x1a &&
+                                            ram[0x1dd]==0xa3);
+                                        uint16_t nested=source.jp?0xa120u:0xa110u;
+                                        uint16_t direct=source.jp?0xa415u:0xa291u;
+                                        uint16_t finished=(uint16_t)(render+(source.jp?37u:27u));
+                                        for(unsigned k=0;host.cpu.pc!=nested &&
+                                            host.cpu.pc!=direct && host.cpu.pc!=finished;k++) {
+                                            assert(k<100);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"extra fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==0xdau || host.cpu.sp==0xdbu || host.cpu.sp==0xdfu);
+
 
 
 
