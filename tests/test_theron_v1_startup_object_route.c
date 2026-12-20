@@ -452,6 +452,63 @@ static bool run(const char *path,const char *md5,bool jp)
  h->cpu=(TheronV1ColdCpu){.pc=0xc1e5,.sp=0xe4,.p=2};
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
  C(h->cpu.pc==0xc1f7 && h->cpu.sp==0xe4 && b.remaining==12);
+ /* Ground bitmap return re-enters the first band caller. The second
+  * band and its $5DE1 setup retain the complete selected trampoline. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+   (uint8_t[]){0xff,0xf8,0x68,0x6b,0x75,0x70,0x6b,0},false));
+ C(theron_v1_startup_c7_prefix_read(raw,(size_t)len,md5,&b.startup_c7_source));
+ w(ram,0xe7,1,jp?0x4577:0x457d); w(ram,0xe7,3,jp?0xc810:0xc81e);
+ w(ram,0xe7,5,jp?0x4577:0x457d); w(ram,0xe7,7,jp?0x4621:0x4627);
+ ram[0x1f0]=0x6a; w(ram,0xe7,10,jp?0xce0b:0xce1e);
+ w(ram,0xe7,12,jp?0x4577:0x457d); w(ram,0xe7,14,jp?0xcca9:0xccbc);
+ w(ram,0xe7,16,jp?0x4577:0x457d); w(ram,0xe7,18,jp?0x4621:0x4627);
+ ram[0x1fb]=0x69; w(ram,0xe7,21,jp?0x4204:0x4207); w(ram,0xe7,23,0x403f);
+ cd[0x36]=jp?0x4a:0x50; ram[0]=0x68; ram[0xbb]=2;
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED; b.startup_ready=true; b.startup_play_far=true;
+ b.startup_c7_prefix_active=true; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xc746:0xc754,.sp=0xe7};
+ ram[0x1e8]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e8]^=1u; b.boundary=false; b.remaining=0;
+ unsigned band_steps=0;
+ while(h->cpu.pc!=(jp?0xb920:0xb9a3) && band_steps++<100u) {
+  uint16_t pc=h->cpu.pc; uint8_t sp=h->cpu.sp;
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP || !b.remaining)
+   fprintf(stderr,"ground jp=%d step=%u pc=%04x sp=%02x r=%d rem=%llu phase=%u\n",
+    jp,band_steps,pc,sp,r,(unsigned long long)b.remaining,b.startup_phase);
+  C(r==THERON_BOOT_BRIDGE_STEP && b.remaining>0);
+  b.remaining=0;
+ }
+ C(band_steps<100u && h->cpu.sp==0xe3u && !b.startup_c7_prefix_active);
+ C(ram[0x1e4]==(jp?0x97:0x9d) && ram[0x1e5]==0x49 && ram[0x1e6]==(jp?0x4f:0x5d) && ram[0x1e7]==0xc7);
+ /* The bitmap owner independently verifies the return to $C750/$C75E. */
+ h->cpu.pc=jp?0xc750u:0xc75eu; h->cpu.sp=0xe7u;
+ b.startup_c7_prefix_active=true; b.startup_phase=START_IDLE;
+ const uint16_t ground_pc_jp[]={0xc750,0xc752,0xc755,0xc758,0xc75a,0xc75c,
+    0x5de1,0x5de3,0x5de5,0xc75f,0xc761};
+ const uint16_t ground_pc_us[]={0xc75e,0xc760,0xc763,0xc766,0xc768,0xc76a,
+    0x5de3,0x5de5,0x5de7,0xc76d,0xc76f};
+ const unsigned ground_clocks[]={4,5,5,2,2,7,4,4,7,4,7};
+ for(unsigned i=0;i<sizeof(ground_clocks)/sizeof(ground_clocks[0]);i++) {
+  C(h->cpu.pc==(jp?ground_pc_jp[i]:ground_pc_us[i]));
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(b.remaining==3u*ground_clocks[i]); b.remaining=0;
+ }
+ C(h->cpu.pc==(jp?0x5d97:0x5d99) && h->cpu.sp==0xe5 &&
+   ram[0x1e6]==(jp?0x63:0x71) && ram[0x1e7]==0xc7 && ram[7]==8 && ram[9]==8);
+ /* The out-of-range stage branch returns through the synthetic frame. */
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xc746:0xc754,.sp=0xe7};
+ ram[0xbb]=4; b.startup_c7_prefix_active=true; b.startup_phase=START_IDLE;
+ for(unsigned i=0;i<4;i++) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  b.remaining=0;
+ }
+ C(h->cpu.pc==(jp?0x4578:0x457e) && h->cpu.sp==0xe9 && !b.startup_c7_prefix_active);
  /* Ground bitmap uses the same $B920/$B9A3 body with a distinct
   * $4997/$499D inline return and an extra trampoline frame. */
  memset(&b,0,sizeof b); h=&b.stage.runtime.host;

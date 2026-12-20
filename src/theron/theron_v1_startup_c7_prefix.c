@@ -83,6 +83,13 @@ bool theron_v1_startup_c7_prefix_read(const uint8_t *raw,size_t n,const char *md
             s.ground_rect_map,sizeof s.ground_rect_map) ||
         memcmp(s.ground_rect,rect,sizeof rect) ||
         memcmp(s.ground_rect_map,rect_map,sizeof rect_map)) return false;
+    const uint8_t after_band[]={0xa5,0xbb,0xc9,0x04,0xb0,0x62,0x1a,
+        0x20,jp?0x58:0x5e,0x49,0xa6,0xbb,0xbd,jp?0xc2:0xd0,0xc7,
+        0x8d,jp?0x6e:0x7c,0xc7,0xa9,0x08,0xa2,0x08,
+        0x20,jp?0xe1:0xe3,0x5d,0xa5,0xbb,0x20,jp?0x97:0x99,0x5d};
+    if (!scene_media_copy_user(raw,n,md5,base+3u*8192u+
+            ((jp?0xc746u:0xc754u)&8191u),s.ground_after_band,sizeof s.ground_after_band) ||
+        memcmp(s.ground_after_band,after_band,sizeof after_band)) return false;
     *out=s; return true;
 }
 static uint16_t st(uint8_t sp,unsigned n)
@@ -386,6 +393,80 @@ TheronV1StartupC7PrefixResult theron_v1_startup_c7_prefix_step(
             *cycles=n; return THERON_START_C7_STEP;
         }
     }
+    /* The ground bitmap returns through the synthetic trampoline to the
+     * first band caller. The second band has the same selected outer frame. */
+    if (s && s->tag==TAG && b && b->peek && b->read && b->write && c && mpr &&
+        cycles && !(c->core.p&0x28u) && mpr[1]==0xf8u && mpr[2]==0x68u &&
+        mpr[3]==0x6bu && mpr[6]==0x6bu) {
+        uint16_t start=s->jp?0xc746u:0xc754u, setup=s->jp?0x5de1u:0x5de3u;
+        uint16_t pc=c->core.pc;
+        bool in_setup=pc>=setup && pc<=setup+4u;
+        if (pc==(uint16_t)(start+0x68u)) {
+            uint8_t sp=c->core.sp;
+            if (sp!=0xe7u || !pair(b,sp,1u,s->jp?0x4577u:0x457du) ||
+                !pair(b,sp,3u,s->jp?0xc810u:0xc81eu) ||
+                !theron_v1_startup_selected_c7_frame(b,sp,4u,s->jp) ||
+                b->peek(b->context,pc)!=0x60u) return THERON_START_C7_INVALID;
+            uint16_t lo=pop(c,b),hi=pop(c,b);
+            c->core.pc=(uint16_t)((lo|(hi<<8u))+1u); *cycles=7;
+            return THERON_START_C7_GROUND_RETURN;
+        }
+        if ((pc>=start && pc<start+sizeof s->ground_after_band) || in_setup) {
+            uint8_t anchor=(uint8_t)(c->core.sp+(in_setup?2u:0u));
+            if (anchor!=0xe7u || !pair(b,anchor,1u,s->jp?0x4577u:0x457du) ||
+                !pair(b,anchor,3u,s->jp?0xc810u:0xc81eu) ||
+                !theron_v1_startup_selected_c7_frame(b,anchor,4u,s->jp) ||
+                !matches(b,start,s->ground_after_band,sizeof s->ground_after_band) ||
+                (in_setup && (!pair(b,c->core.sp,1u,(uint16_t)(start+24u)) ||
+                    !matches(b,setup,(const uint8_t[]){0x85,0x07,0x86,0x09,0x60},5u))))
+                return THERON_START_C7_INVALID;
+            unsigned d=pc-start, n=0;
+            if (in_setup) {
+                switch (pc-setup) {
+                case 0: b->write(b->context,0x2007u,c->a); c->core.pc+=2; n=4; break;
+                case 2: b->write(b->context,0x2009u,c->x); c->core.pc+=2; n=4; break;
+                case 4: {
+                    uint16_t lo=pop(c,b),hi=pop(c,b);
+                    c->core.pc=(uint16_t)((lo|(hi<<8u))+1u); n=7; break;
+                }
+                default: return THERON_START_C7_INVALID;
+                }
+            } else {
+                switch (d) {
+                case 0: case 25:
+                    c->a=b->read(b->context,0x20bbu); nz(c,c->a);
+                    c->core.pc+=2; n=4; break;
+                case 2:
+                    c->core.p=(uint8_t)((c->core.p&~1u)|(c->a>=4u?1u:0u));
+                    nz(c,(uint8_t)(c->a-4u)); c->core.pc+=2; n=2; break;
+                case 4: {
+                    bool take=(c->core.p&1u)!=0;
+                    c->core.pc=take?(uint16_t)(start+0x68u):(uint16_t)(pc+2u);
+                    n=take?4:2; break;
+                }
+                case 6: ++c->a; nz(c,c->a); ++c->core.pc; n=2; break;
+                case 7: jsr(c,b,s->jp?0x4958u:0x495eu); n=7; break;
+                case 10:
+                    c->x=b->read(b->context,0x20bbu); nz(c,c->x);
+                    c->core.pc+=2; n=4; break;
+                case 12:
+                    c->a=b->read(b->context,(uint16_t)((s->jp?0xc7c2u:0xc7d0u)+c->x));
+                    nz(c,c->a); c->core.pc+=3; n=5; break;
+                case 15:
+                    b->write(b->context,s->jp?0xc76eu:0xc77cu,c->a);
+                    c->core.pc+=3; n=5; break;
+                case 18: c->a=8; nz(c,c->a); c->core.pc+=2; n=2; break;
+                case 20: c->x=8; nz(c,c->x); c->core.pc+=2; n=2; break;
+                case 22: jsr(c,b,setup); n=7; break;
+                case 27:
+                    jsr(c,b,s->jp?0x5d97u:0x5d99u); *cycles=7;
+                    return THERON_START_C7_GROUND_5D97_CALL;
+                default: return THERON_START_C7_INVALID;
+                }
+            }
+            *cycles=n; return THERON_START_C7_STEP;
+        }
+    }
     /* $4958/$495E prepares the first stage rectangle. Only the
      * selected ground caller's indices 0..4 are admitted here. The
      * $46F9 neighbor-mask branch has a separate caller and frame. */
@@ -397,7 +478,8 @@ TheronV1StartupC7PrefixResult theron_v1_startup_c7_prefix_step(
         unsigned d=(uint16_t)(c->core.pc-band), n=0;
         if (d<sizeof s->ground_band) {
             if (c->core.sp!=0xe5u || c->x>=5u ||
-                !pair(b,c->core.sp,1u,(uint16_t)(tail+26u)) ||
+                (!pair(b,c->core.sp,1u,(uint16_t)(tail+26u)) &&
+                 !pair(b,c->core.sp,1u,s->jp?0xc74fu:0xc75du)) ||
                 !pair(b,c->core.sp,3u,s->jp?0x4577u:0x457du) ||
                 !pair(b,c->core.sp,5u,s->jp?0xc810u:0xc81eu) ||
                 !theron_v1_startup_selected_c7_frame(b,c->core.sp,6u,s->jp) ||
@@ -472,7 +554,8 @@ TheronV1StartupC7PrefixResult theron_v1_startup_c7_prefix_step(
             uint16_t tail=s->jp?0xc72bu:0xc739u;
             if (anchor!=0xe3u ||
                 !pair(b,anchor,1u,s->jp?0x4997u:0x499du) ||
-                !pair(b,anchor,3u,(uint16_t)(tail+26u)) ||
+                (!pair(b,anchor,3u,(uint16_t)(tail+26u)) &&
+                 !pair(b,anchor,3u,s->jp?0xc74fu:0xc75du)) ||
                 !pair(b,anchor,5u,s->jp?0x4577u:0x457du) ||
                 !pair(b,anchor,7u,s->jp?0xc810u:0xc81eu) ||
                 !theron_v1_startup_selected_c7_frame(b,anchor,8u,s->jp) ||

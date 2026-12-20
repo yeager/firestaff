@@ -1096,7 +1096,8 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             &b->startup_c7_source,&io,&c,h->bus.mpr,&cycles);
         if (r==THERON_START_C7_INVALID) goto invalid;
         if (r==THERON_START_C7_BITMAP || r==THERON_START_C7_SPRITE ||
-            r==THERON_START_C7_POST_BITMAP || r==THERON_START_C7_GROUND_BITMAP_CALL) {
+            r==THERON_START_C7_POST_BITMAP || r==THERON_START_C7_GROUND_BITMAP_CALL ||
+            r==THERON_START_C7_GROUND_5D97_CALL || r==THERON_START_C7_GROUND_RETURN) {
             b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
             if (r==THERON_START_C7_SPRITE) b->startup_c7_sprite_active=true;
         } else if (r==THERON_START_C7_INLINE) {
@@ -2799,6 +2800,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (!theron_v1_selected_bitmap_tail_step(&b->startup_rect_source,
                     &b->startup_bitmap_source,&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            if (h->cpu.pc==(b->startup_far_source.jp?0xc746u:0xc754u) &&
+                h->cpu.sp==0xe7u) {
+                b->startup_c7_prefix_active=true;
+                b->startup_phase=START_IDLE;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

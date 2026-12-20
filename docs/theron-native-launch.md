@@ -2029,3 +2029,8 @@ $4997/$499D caller and the return to $C746/$C754.
 The command's palette mapper and collision comparison retain their nested
 return frames through $C4DC/$C6FC. The far-entry branches still require
 their own source-qualified continuation.
+
+The selected ground return executes the first-band continuation at
+$C746/$C754, including the second-band mapper and the $5DE1/$5DE3 setup.
+The $5D97/$5D99 call retains its selected outer frame for the next far-entry
+continuation.

@@ -4060,3 +4060,6 @@ Strict native replays still stop before live dungeon movement.
 
 Verify populated JP save records and a game-driven save and reload after
 the native frontend reaches a playable dungeon.
+
+Continue the selected $5D97/$5D99 far entry and its $DDB3 callee.
+Native live movement and a game-driven save and reload remain unverified.
