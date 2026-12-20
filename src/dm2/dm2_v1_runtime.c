@@ -26878,8 +26878,10 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
      * not yet bound for Macintosh; admit the no-injury source path only. */
     /* SKWINSPX v5 skhero.cpp:3250-3275 keeps the HP gain but enters an
      * unverified RNG injury loop for Towns.  Admit its no-injury kind 8. */
-    if ((mac_kind8 || towns_kind8 || amiga_kind8) &&
-        (kind != 8 || rt->source_party.hero[hero_index].bodyflag != 0))
+    if ((mac_kind8 || towns_kind8 || amiga_kind8) && kind != 8)
+        return 0;
+    if ((mac_kind8 || towns_kind8) &&
+        rt->source_party.hero[hero_index].bodyflag != 0)
         return 0;
     /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
      * Power 35 has a zero DOS denominator; SPX v4 uses another divisor. */
@@ -26988,12 +26990,14 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         if (wordrg6 == 0) goto rollback;
         hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
         if (hero->bodyflag != 0) {
-            /* SKWINDOS/dm2byf.cpp:7162-7183: the first pass consumes
-             * max(1, power/42) draws even if the first clears an injury;
-             * subsequent passes consume one, up to ten passes total. */
+            /* SKWINDOS/dm2byf.cpp:7162-7183 first consumes
+             * max(1, power/42) draws. SPX v4 skchamp.cpp:1453-1467
+             * instead starts with power/42, including zero for weak
+             * potions. Both use one draw on later passes and at most ten
+             * passes, stopping when the body flags change. */
             int16_t original_bodyflag = hero->bodyflag;
             int draws = power / 0x2a;
-            if (draws < 1) draws = 1;
+            if (!amiga_kind8 && draws < 1) draws = 1;
             for (int pass = 0; pass < 10; ++pass) {
                 for (int draw = 0; draw < draws; ++draw) {
                     hero->bodyflag = (int16_t)(

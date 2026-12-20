@@ -2504,5 +2504,10 @@ consistent. Direct source-runtime consumption raises HP from 430 to 548 at
 power 15; a second fresh session clamps 829 to the original maximum 830.
 Both cases keep the no-injury RNG seed and unrelated hero stats unchanged,
 update the session snapshot, and produce an empty flask with pool/raw
-agreement. The existing M11 original-media test separately proves the
-full-HP mouth click. A naturally injured M11 route and injury RNG remain open.
+agreement. Two further fresh original-media candidate sessions give hero 0 an
+in-memory injury before consuming that same power-15 potion. Seed 0 clears the
+injury after one draw; seed 227 retains it after nine draws and ends at
+`0xf527037a`. The latter checks the SPX v4 zero-draw first pass and ten-pass
+limit: an extra first draw would clear that injury. The existing M11
+original-media test separately proves the full-HP mouth click. A naturally
+injured M11 route and other Amiga potion powers remain open.

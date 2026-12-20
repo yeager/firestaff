@@ -150,6 +150,10 @@
 - Consume the original DM2 Amiga kind-8 potion through its source mouth
   rectangle and verify maximum HP and an empty flask on original media.
 
+- Match the Amiga kind-8 potion injury-clearing random sequence, including its
+  zero-draw first pass; an original-media in-memory fixture verifies both
+  clearing and retention for the original power-15 potion.
+
 - Route DM2 Amiga F1 through its native CHARSHEET owner; verify opening and
   closing against original media while preserving the separate Mac route.
 

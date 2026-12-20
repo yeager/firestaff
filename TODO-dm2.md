@@ -1669,6 +1669,10 @@ its broader campaign behavior remains unverified. Kind 8 now uses the live
 source RNG for injury clearing; its in-memory fixture verifies zero, one,
 two and ten draws, but natural campaign paths and post-RNG transaction
 failure remain unverified.
+The Amiga New Game original-media kind-8 power-15 candidate now verifies
+injury clearing at seed 0 and retention after nine draws at seed 227, matching
+SPX v4's zero-draw first pass. Natural injury and M11 mouth-click coverage for
+an injured hero, other powers, and Mac/Towns injury handling remain open.
 Kind 6 has constructed DOS evidence for a new aura-2 timer, shared timer-mask
 overlap, 16-bit power accumulation above 255, and full-queue rollback.
 An independent live-runtime tick test verifies that the aura remains at

@@ -74,7 +74,9 @@ static int detach_original_potion(
            !floor_has_potion(live_dungeon);
 }
 
-static int check_case(const char *root, int missing_hp, int expect_clamp)
+static int check_case(const char *root, int missing_hp, int expect_clamp,
+                      int16_t bodyflag, uint32_t seed,
+                      int16_t expected_bodyflag, uint32_t expected_seed)
 {
     DM2_V1_BootStartupLaunch launch = {0};
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
@@ -130,12 +132,15 @@ static int check_case(const char *root, int missing_hp, int expect_clamp)
     candidate->leader_hand_record = 0x601e;
     injured_hp = candidate->party.hero[0].maxHP - missing_hp;
     candidate->party.hero[0].curHP = (int16_t)injured_hp;
+    candidate->party.hero[0].bodyflag = bodyflag;
+    candidate->caii_rng.random = seed;
     REQUIRE(dm2_v1_boot_commit_new_game_session(launch.profile) &&
         dm2_v1_runtime_activate_action_hand(0, 0) &&
         dm2_v1_runtime_get_leader_hand_object() == 0x601eu &&
         dm2_v1_runtime_get_source_hero_state(0, &before) &&
         before.cur_hp == injured_hp &&
-        dm2_v1_runtime_get_source_rng_seed(&seed_before));
+        dm2_v1_runtime_get_source_rng_seed(&seed_before) &&
+        seed_before == seed);
 
     stage = 3;
     REQUIRE(dm2_v1_runtime_consume_potion_from_leader_hand());
@@ -143,7 +148,7 @@ static int check_case(const char *root, int missing_hp, int expect_clamp)
     REQUIRE(
         dm2_v1_runtime_get_source_hero_state(0, &after) &&
         dm2_v1_runtime_get_source_rng_seed(&seed_after) &&
-        after.cur_hp == expected_hp && seed_after == seed_before &&
+        after.cur_hp == expected_hp && seed_after == expected_seed &&
         after.cur_mp == before.cur_mp &&
         after.cur_stamina == before.cur_stamina &&
         after.water == before.water && after.poison == before.poison &&
@@ -154,7 +159,8 @@ static int check_case(const char *root, int missing_hp, int expect_clamp)
     memcpy(&snapshot_hero, snapshot.original_champion_records[0],
            sizeof(snapshot_hero));
     REQUIRE(flask != 0xffffu && flask != 0x601eu &&
-        snapshot_hero.curHP == expected_hp && snapshot_hero.bodyflag == 0 &&
+        snapshot_hero.curHP == expected_hp &&
+        snapshot_hero.bodyflag == expected_bodyflag &&
         snapshot.original_leader_hand_object == flask &&
         dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &loader) && dungeon && pools && loader &&
@@ -168,8 +174,9 @@ static int check_case(const char *root, int missing_hp, int expect_clamp)
         memcmp(flask_pool, flask_raw, 4u) == 0);
     ok = 1;
 done:
-    if (!ok) fprintf(stderr, "FAIL: Amiga injured potion stage=%d missing=%d\n",
-                     stage, missing_hp);
+    if (!ok) fprintf(stderr,
+        "FAIL: Amiga injured potion stage=%d missing=%d body=%04x seed=%08x\n",
+        stage, missing_hp, (unsigned)(uint16_t)bodyflag, seed);
     dm2_v1_boot_startup_launch_cleanup(&launch);
     if (ok) printf("PASS: Amiga original potion heals %d -> %d (power %d)\n",
                    before.cur_hp, after.cur_hp, power);
@@ -183,5 +190,11 @@ int main(void)
     FILE *file;
     if (!root || !(file = fopen(root, "rb"))) return 77;
     fclose(file);
-    return check_case(root, 400, 0) && check_case(root, 1, 1) ? 0 : 1;
+    /* SPX v4 skchamp.cpp:1453-1467 makes zero first-pass draws for power 15,
+     * then at most nine single draws. Seed 227 keeps bit 0 set through all
+     * nine draws; a DOS-style tenth draw would clear it. */
+    return check_case(root, 400, 0, 0, 0u, 0, 0u) &&
+           check_case(root, 1, 1, 0, 0u, 0, 0u) &&
+           check_case(root, 400, 0, 1, 0u, 0, 11u) &&
+           check_case(root, 400, 0, 1, 227u, 1, 0xf527037au) ? 0 : 1;
 }
