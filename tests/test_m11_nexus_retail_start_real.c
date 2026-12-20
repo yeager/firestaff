@@ -80,10 +80,10 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         seed[0x80af6] = seed[0x80af7] = 0;
         if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
             !nexus_v1_title_session_step_state3(title, menu, &remaining) ||
-            !remaining.processed || remaining.count != 1 ||
-            remaining.events[0].call != 0x06038d60U) goto done;
+            !remaining.processed || remaining.count != 0) goto done;
         ram = title->scene_binding->scene->work_ram_high;
-        if (ram[0x82d0f] != 12 || ram[0x82d24] || ram[0x82d25] ||
+        if (ram[0x80af1] != 252 || ram[0x80af5] != 0xfc || ram[0x80af7] != 3 ||
+            ram[0x82d0f] != 12 || ram[0x82d24] || ram[0x82d25] ||
             ram[0x82d26] || ram[0x82d27] || ram[0x952f1] != 1 ||
             ram[0x952f5] != 1 || (ram[0x95311] & 1) ||
             ram[0x97403] != 4) goto done;
@@ -97,7 +97,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         }
         if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
             !nexus_v1_title_session_step_state3(title, menu, &remaining) ||
-            remaining.count != 2 || remaining.events[0].call != 0x06024084U ||
+            remaining.count != 1 || remaining.events[0].call != 0x06024084U ||
             remaining.events[0].r4 != 0x06046a64U || remaining.events[0].r5 != 0x2b3U)
             goto done;
     }

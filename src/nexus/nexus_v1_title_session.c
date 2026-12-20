@@ -359,7 +359,7 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     Nexus_V1_TitleState3Plan plan;
     uint8_t *ram = NULL, *bitmap = NULL, *map = NULL;
     const uint8_t *previous_bitmap, *previous_map;
-    int ok = 0;
+    int ok = 0, effects_applied = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !state || !remaining ||
         !session->host.dm || !session->ram) return 0;
@@ -374,6 +374,7 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     if (!nexus_v1_title_state3_step(session->host.dm, session->host.dm_size,
             ram, 0x100000u, 1, &plan)) goto done;
     if (plan.count) {
+        effects_applied = 1;
         if (plan.count != 13) goto done;
         for (size_t i = 0; i < 3; ++i) {
             Nexus_V1_TitleState3Event event = plan.events[i];
@@ -454,6 +455,14 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
             memmove(plan.events + first, plan.events + first + 1,
                     (plan.count - first - 1) * sizeof(plan.events[0]));
             --plan.count;
+            if (plan.events[first].call != 0x06038d60U ||
+                plan.events[first].r4 != 3 || plan.events[first].r5 != 4 ||
+                plan.events[first].r6 ||
+                !nexus_v1_title_state2_fade(session->host.dm, session->host.dm_size,
+                    ram, 0x100000u, 1, 3, 4)) goto done;
+            memmove(plan.events + first, plan.events + first + 1,
+                    (plan.count - first - 1) * sizeof(plan.events[0]));
+            --plan.count;
         }
     }
     if (plan.processed) {
@@ -461,7 +470,7 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
         previous_bitmap = session->menu.source_nbg0_bitmap;
         previous_map = session->menu.source_nbg1_map;
         session->menu.source_nbg0_bitmap = bitmap;
-        if (plan.count) {
+        if (effects_applied) {
             session->menu.source_nbg1_map = map;
             session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
         }
@@ -471,7 +480,7 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
         session->menu.source_nbg1_map_size = previous_map_size;
         if (!ok) goto done;
         memcpy(session->title_bitmap, bitmap, sizeof(session->title_bitmap));
-        if (plan.count) {
+        if (effects_applied) {
             memcpy(session->title_nbg1_map, map, sizeof(session->title_nbg1_map));
             session->menu.source_nbg1_map = session->title_nbg1_map;
             session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);

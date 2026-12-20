@@ -4401,5 +4401,6 @@ calls remain, with the optional sound diagnostic.
 
 The state-three sound cancellation clears the matching command byte in
 each of the 64 active sound entries. The SH verifier checks matching and
-nonmatching entries. The fade initializer remains as the final external
-call, along with the optional sound-queue diagnostic.
+nonmatching entries. The session also applies the final mode-three,
+four-tick fade initializer. All state-three effects are now applied, with
+only the optional sound-queue diagnostic returned to the caller.
