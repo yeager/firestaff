@@ -39,6 +39,51 @@ bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *b,uint16_
     static const uint8_t suffix[]={0xa9,0x01,0x85,0xff,0x20,0xd8,0xe0};
     return bytes(b,(uint16_t)(raw-6u),suffix,sizeof suffix);
 }
+/* The recovery wrapper adds a real JSR frame between the loaded
+ * entry and BM_READ. Check the original caller and its live descriptor. */
+bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu)
+{
+    if(!b || !b->bound || !cpu || cpu->pc!=0xe04e || cpu->sp!=0xf9 ||
+       (cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+       b->mpr[2]<0x68 || b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        return false;
+    int slot=entry(b);
+    if(slot==-2) return false;
+    uint16_t base=slot==-1 ? 0x4019 : 0x4015;
+    uint16_t wrapper=slot==-1 ? 0x40e1 : 0x40dd;
+    uint16_t target=slot==-1 ? 0x4141 : 0x413d;
+    const uint8_t call[]={0x20,0x4e,0xe0,0xc9,0x00,0xf0,0x0d};
+    const uint8_t wrap[]={0x20,(uint8_t)target,0x41,0xb0,0x01,0x60};
+    if(!bytes(b,base+50u,(const uint8_t[]){0x20,(uint8_t)wrapper,0x40},3) ||
+       !bytes(b,wrapper,wrap,sizeof wrap) || !bytes(b,target+32u,call,sizeof call))
+        return false;
+    const uint16_t raw[]={target+34u,wrapper+2u,base+52u};
+    for(unsigned i=0;i<3;i++) {
+        uint8_t lo,hi;
+        if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21fau+2u*i),&lo) ||
+           !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21fbu+2u*i),&hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=raw[i]) return false;
+    }
+    uint8_t seed[35]={0xa9,0,0x85,0xf8,0xa9,0x41,0x85,0xf9,
+        0xa9,0,0x85,0xfa,0xa9,0,0x85,0xfb,0xa9,0,0x85,0xfc,
+        0xa9,1,0x85,0xfd,0xa9,0,0x85,0xfe,0xa9,0,0x85,0xff,
+        0x20,0x4e,0xe0};
+    for(unsigned region=0;region<2;region++) {
+        seed[1]=slot==-1 ? 0xaa : 0xa6;
+        seed[9]=(uint8_t)((region ? 0x13 : 0x52)+(slot==-1 ? 4 : 0));
+        seed[13]=region ? 0x53 : 0x50;
+        seed[17]=region ? 0x99 : 0x93;
+        if(!bytes(b,target,seed,sizeof seed)) continue;
+        for(unsigned i=0;i<8;i++) {
+            uint8_t v;
+            if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x20f8u+i),&v) ||
+               v!=seed[4u*i+1u]) return false;
+        }
+        return true;
+    }
+    return false;
+}
 TheronV1SaveBootResult theron_v1_native_save_boot_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -168,10 +213,54 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
 #define R(a,v) theron_v1_scene_cold_bus_read(b,(a),&(v))
 #define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
     uint16_t target=slot==-1 ? 0x4141u : 0x413du;
-    if(c.pc>=target && c.pc<=target+32u) {
+    uint16_t wrapper=slot==-1 ? 0x40e1u : 0x40ddu;
+    const uint8_t wrap_code[]={0x20,(uint8_t)target,0x41,0xb0,0x01,0x60};
+    if(c.pc>=wrapper && c.pc<=wrapper+5u) {
         uint8_t lo,hi;
-        if(c.sp!=0xfdu || !R(0x21fe,lo) || !R(0x21ff,hi) ||
+        if(!bytes(b,wrapper,wrap_code,sizeof wrap_code)) return false;
+        if(c.pc==wrapper) {
+            if(c.sp!=0xfdu || !R(0x21fe,lo) || !R(0x21ff,hi) ||
+               (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
+            uint16_t raw=wrapper+2u;
+            if(!W(0x21fd,(uint8_t)(raw>>8)) || !W(0x21fc,(uint8_t)raw)) return false;
+            c.sp=0xfbu; c.pc=target; n=7;
+        } else {
+            if(c.sp!=0xfdu || !R(0x21fe,lo) || !R(0x21ff,hi) ||
+               (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
+            if(c.pc==wrapper+3u) {
+                c.pc=(uint16_t)(wrapper+((c.p&1u)?6u:5u)); n=(c.p&1u)?4u:2u;
+            } else if(c.pc==wrapper+5u) {
+                c.sp=0xffu; c.pc=base+53u; n=7;
+            } else return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    if(c.pc>=target && c.pc<=target+55u) {
+        uint8_t lo,hi;
+        if(c.sp!=0xfbu || !R(0x21fc,lo) || !R(0x21fd,hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=wrapper+2u ||
+           !R(0x21fe,lo) || !R(0x21ff,hi) ||
            (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
+        if(c.pc>target+32u) {
+            const uint8_t suffix[]={0xc9,0x00,0xf0,0x0d,0xa9,
+                slot==-1 ? 0xaa : 0xa6,0x85,0xf8,0xa9,0x41,0x85,0xf9,
+                0x20,0x54,0xe0,0x38,0x60,0x18,0x60};
+            if(!bytes(b,target+35u,suffix,sizeof suffix)) return false;
+            switch(c.pc-target) {
+            case 35: c.p=(uint8_t)((c.p&~0x83u)|1u|(c.a&0x80u)|(c.a==0 ? 2u : 0u));
+                c.pc+=2; n=2; break;
+            case 37: c.pc=(uint16_t)(target+((c.p&2u)?52u:39u));
+                n=(c.p&2u)?4u:2u; break;
+            case 39: c.a=suffix[5]; nz(&c); c.pc+=2; n=2; break;
+            case 41: if(!W(0x20f8,c.a)) return false; c.pc+=2; n=4; break;
+            case 43: c.a=0x41; nz(&c); c.pc+=2; n=2; break;
+            case 45: if(!W(0x20f9,c.a)) return false; c.pc+=2; n=4; break;
+            case 52: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+            case 53: c.sp=0xfdu; c.pc=wrapper+3u; n=7; break;
+            default: return false;
+            }
+            *cpu=c; *cycles=n; return true;
+        }
         uint8_t seed[35]={0xa9,0,0x85,0xf8,0xa9,0x41,0x85,0xf9,
             0xa9,0,0x85,0xfa,0xa9,0,0x85,0xfb,0xa9,0,0x85,0xfc,
             0xa9,1,0x85,0xfd,0xa9,0,0x85,0xfe,0xa9,0,0x85,0xff,
@@ -193,9 +282,21 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
             c.pc+=2; n=4;
         } else if(d==32u) {
             uint16_t raw=target+34u;
-            if(!W(0x21fd,(uint8_t)(raw>>8)) || !W(0x21fc,(uint8_t)raw)) return false;
-            c.sp=0xfbu; c.pc=0xe04e; n=7;
+            if(!W(0x21fb,(uint8_t)(raw>>8)) || !W(0x21fa,(uint8_t)raw)) return false;
+            c.sp=0xf9u; c.pc=0xe04e; n=7;
         } else return false;
+        *cpu=c; *cycles=n; return true;
+    }
+    if(off==53u || off==56u) {
+        const uint8_t tail[]={0xad,0xf5,0xff,0x53,0x08,0x73,0x00,0x40,0x00,0x60,
+            slot==-1 ? 0xe1 : 0xdd,0x00};
+        if(c.sp!=0xffu || !bytes(b,base+53u,tail,sizeof tail)) return false;
+        if(off==53u) {
+            if(!R(0xfff5,c.a)) return false;
+            nz(&c); c.pc+=3; n=5;
+        } else {
+            b->mpr[3]=c.a; c.pc+=2; n=5;
+        }
         *cpu=c; *cycles=n; return true;
     }
     switch(off) {
@@ -244,7 +345,7 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
         if(c.sp!=0xffu) return false;
         uint16_t raw=base+52u;
         if(!W(0x21ff,(uint8_t)(raw>>8)) || !W(0x21fe,(uint8_t)raw)) return false;
-        c.sp=0xfdu; c.pc=target; n=7; break;
+        c.sp=0xfdu; c.pc=wrapper; n=7; break;
     }
     default: return false; /* The alternate branch has a separate owner. */
     }

@@ -102,9 +102,12 @@ static void run(const char *path,unsigned slot,bool jp)
     assert(c.pc==post+50u && c.sp==0xff && c.x==3 && c.y==0 && (c.p&3u)==3u);
     uint16_t target=slot==6 ? 0x4141 : 0x413d;
     unsigned ncycles=0;
+    uint16_t wrapper=slot==6 ? 0x40e1 : 0x40dd;
     assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) &&
-           ncycles==7 && c.pc==target && c.sp==0xfd);
-    assert(ram[0x1fe]==(uint8_t)(post+52u) && ram[0x1ff]==0x40);
+           ncycles==7 && c.pc==wrapper && c.sp==0xfd);
+    assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) &&
+           ncycles==7 && c.pc==target && c.sp==0xfb &&
+           ram[0x1fc]==(uint8_t)(wrapper+2u) && ram[0x1fd]==0x40);
     for(unsigned i=0;i<35u;i++) {
         uint8_t *p=cd+24u*8192u+(target-0x4000u)+i,old=*p;
         *p^=1u; TheronV1ColdCpu before=c; unsigned untouched=123;
@@ -117,11 +120,24 @@ static void run(const char *path,unsigned slot,bool jp)
     }
     assert(c.pc==target+32u && ram[0xfd]==1 && ram[0xfe]==0 && ram[0xff]==0);
     assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) &&
-           ncycles==7 && c.pc==0xe04e && c.sp==0xfb &&
-           ram[0x1fc]==(uint8_t)(target+34u) && ram[0x1fd]==0x41);
+           ncycles==7 && c.pc==0xe04e && c.sp==0xf9 &&
+           ram[0x1fa]==(uint8_t)(target+34u) && ram[0x1fb]==0x41);
+    assert(theron_v1_native_save_boot_bm_caller(&bus,&c));
+    for(unsigned i=0;i<6u;i++) {
+        uint8_t old=ram[0x1fa+i]; ram[0x1fa+i]^=1u;
+        assert(!theron_v1_native_save_boot_bm_caller(&bus,&c)); ram[0x1fa+i]=old;
+    }
+    /* Simulate the BIOS returning to the real inner JSR frame. */
+    c.pc=target+35u; c.sp=0xfb; c.a=0;
+    for(unsigned i=0;i<6u;i++)
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles));
+    assert(c.pc==(uint16_t)(post+53u) && c.sp==0xff && !(c.p&1u));
     unsigned untouched=123; TheronV1ColdCpu stopped=c;
-    assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
-    assert(!memcmp(&c,&stopped,sizeof c) && untouched==123);
+    if(have_rom) {
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
+        assert(c.pc==post+58u && bus.mpr[3]==rom[0x1ff5]);
+    }
     for(unsigned i=0;i<0x35u;i++) {
         uint8_t *p=cd+24u*8192u+(post-0x4000u)+i,old=*p;
         *p^=1u; c=(TheronV1ColdCpu){.pc=post,.sp=0xff}; stopped=c;

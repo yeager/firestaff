@@ -1,3 +1,4 @@
+#include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_boot_pointer.h"
 #include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_syscard_bm_write.h"
@@ -129,11 +130,12 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
         rd(b,0x20fa,&d0) && d0==0x7c && rd(b,0x20fb,&d1) && d1==0x26 &&
         rd(b,0x20fc,&d2) && d2==0x86 && rd(b,0x20fd,&d3) && d3==0;
     bool save_read=!deleting && eligible_game_body(b,cpu,false);
-    if (!save_read && (b->mpr[2]!=0x80 ||
+    bool save_boot_read=!deleting && theron_v1_native_save_boot_bm_caller(b,cpu);
+    if (!save_read && !save_boot_read && (b->mpr[2]!=0x80 ||
         (!stage && !game && !panel && !nonempty && !reset))) return false;
     static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
     static const uint8_t game_tail[]={0x88,0x00};
-    if (save_read || reset) {
+    if (save_read || save_boot_read || reset) {
         /* Descriptor and live call frame were checked above. */
     } else if (panel || nonempty) {
         static const uint8_t tail[]={0x99,0x01,0x00,0x00};

@@ -2244,3 +2244,8 @@ The opt-in physical PCE mouse maps right and left to the source wire bits
 0 and 1. SDL held and edge events use the same mapping. Standard-pad
 pointer behavior remains unchanged. The source startup consumer reads the
 device as a pad, so these tests do not establish mouse-aware dungeon input.
+
+The post-save BM_READ call includes the regional wrapper's additional
+return frame. The native owner validates that frame and executes the
+successful return through the wrapper, VDC mapping setup and the next
+TII boundary. A nonzero result reaches the separate BM_WRITE boundary.

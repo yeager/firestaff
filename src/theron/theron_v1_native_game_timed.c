@@ -1193,8 +1193,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->save_boot_phase==1u && cpu->pc==0x4000u)
         g->save_boot_phase=2u;
     if (g->save_boot_phase==3u || g->save_boot_phase==5u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
-    if (g->save_boot_phase==7u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
-    if (g->save_boot_phase==6u) {
+    if (g->save_boot_phase==6u || g->save_boot_phase==7u) {
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         if (!theron_v1_native_save_boot_post_step(&t->host->bus,cpu,&cycles))

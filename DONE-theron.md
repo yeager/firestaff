@@ -1,3 +1,10 @@
+## 2026-12-20 — restore the post-save BM return frame
+
+The native post-save path now preserves the regional wrapper's nested
+return frame for BM_READ and executes the successful return through the
+next TII boundary. Original JP and US tracks and System Card tests cover
+the frame and return. Interactive save and reload remain unverified.
+
 ## 2026-12-20 — correct physical mouse button wiring
 
 The opt-in PCE mouse now uses the source right/left wire order for held
