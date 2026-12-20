@@ -43,6 +43,15 @@ int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot);
 
+/* Finish 0601F5A0..0601F602 for the zero-flag position path.
+ * The slot must contain the position fields used by the coordinate conversion
+ * at slot + 40. The slot initializer may have changed other fields.
+ * The caller owns the live RAM and the angle passed to 0601F584.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_pose_publish(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot,
+    const uint8_t *position, size_t position_size, uint16_t angle);
+
 /* Execute the slot initializer's stores before its first external call.
  * index and angle are the caller's R6 and R7 values. Untouched slot bytes
  * and external allocator effects remain owned by the caller. */
@@ -81,6 +90,14 @@ int nexus_v1_title_slot_finish_zero(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
     int verified, uint32_t source, uint32_t angle, uint32_t *slot);
+
+/* Execute the title-mode-zero control, position, slot and pose setup.
+ * The caller owns an initialized level and supplies the live stack address
+ * of the 20-byte position argument. The stack bytes not written by the
+ * original code are retained. Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_pose_setup(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t position_address);
 
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.

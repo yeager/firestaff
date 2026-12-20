@@ -112,6 +112,66 @@ int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size
     return 1;
 }
 
+static int32_t initial_signed_word(const uint8_t *p)
+{
+    unsigned value = ((unsigned)p[0] << 8) | p[1];
+    return value < 0x8000u ? (int32_t)value : (int32_t)value - 0x10000;
+}
+
+static uint32_t initial_pose_axis(const uint8_t *grid, const uint8_t *offset)
+{
+    /* 0601ABC0 uses a low-word multiply for the grid coordinate and
+     * 060873B0 returns bits 16..47 of the signed 64-bit product. */
+    int64_t product = (int64_t)initial_long(offset) * 0x400;
+    return (uint32_t)((int64_t)initial_signed_word(grid) * 0x14000) +
+        (uint32_t)((uint64_t)product >> 16) + UINT32_C(0xa000);
+}
+
+int nexus_v1_title_initial_pose_publish(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot,
+    const uint8_t *position, size_t position_size, uint16_t angle)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    uint8_t *pose;
+    size_t slot_offset, pose_offset;
+    uint32_t x, z, y;
+    if (!verified || !position || position_size < 20u || position[4] ||
+        ram_size != 0x100000u || !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(ram, ram_size, position, 20u) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers) ||
+        allocated_slot != pointers.source || allocated_slot < UINT32_C(0x06000000) ||
+        allocated_slot > UINT32_C(0x060fffc4) ||
+        pointers.pose != UINT32_C(0x060792b0)) return 0;
+    slot_offset = allocated_slot - UINT32_C(0x06000000);
+    pose_offset = pointers.pose - UINT32_C(0x06000000);
+    /* The called coordinate conversion and fixed multiply must be active. */
+    if (memcmp(ram + 0x1f5a0, dm + 0xf5a0, 0x64) ||
+        memcmp(ram + 0x1f6c0, dm + 0xf6c0, 0x10) ||
+        memcmp(ram + 0x1abc0, dm + 0xabc0, 0x64) ||
+        memcmp(ram + 0x873b0, dm + 0x773b0, 0x12) ||
+        memcmp(ram + slot_offset + 40u, position, 4u) ||
+        memcmp(ram + slot_offset + 48u, position + 8, 8u)) return 0;
+    x = initial_pose_axis(position, position + 8);
+    z = initial_pose_axis(position + 2, position + 12);
+    y = (uint32_t)initial_long(position + 16);
+    pose = ram + pose_offset;
+    /* 0601F5A0 publishes the pointers and clears the global flag. */
+    initial_store_long(ram + 0x64568, allocated_slot);
+    initial_store_long(ram + 0x6455c, pointers.pose);
+    initial_store_long(ram + 0x64560, pointers.angle_target);
+    ram[0x64571] = 0;
+    initial_store_long(ram + 0x64564, allocated_slot + 40u);
+    initial_store_word(pose + 12, 0);
+    initial_store_word(pose + 14, angle);
+    initial_store_long(pose + 16, 0);
+    /* 0601ABC0 converts the slot position, then 0601F5D0 copies Y. */
+    initial_store_long(pose, x);
+    initial_store_long(pose + 8, z);
+    initial_store_long(pose + 4, y);
+    initial_store_long(ram + 0x6456c, UINT32_MAX);
+    return 1;
+}
+
 int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
     uint32_t index, uint32_t angle)
@@ -304,6 +364,43 @@ int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
         memcpy(ram, staged, ram_size);
         *slot = address;
     }
+    free(staged);
+    return ok;
+}
+
+int nexus_v1_title_initial_pose_setup(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t position_address)
+{
+    uint8_t *staged, position[20];
+    uint32_t slot;
+    uint16_t angle;
+    size_t stack;
+    int ok;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        position_address < UINT32_C(0x060f0000) ||
+        position_address > UINT32_C(0x060fffec) || (position_address & 3u) ||
+        memcmp(ram + 0x110e2, dm + 0x10e2, 0x3e) ||
+        memcmp(ram + 0x21076, dm + 0x11076, 0x1c)) return 0;
+    stack = position_address - UINT32_C(0x06000000);
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_initial_control(dm, dm_size, staged + 0x64544, 20) &&
+        nexus_v1_title_initial_position(dm, dm_size, staged + 0x64544, 20,
+            staged + stack, 20);
+    angle = (uint16_t)(((unsigned)staged[0x64546] << 8) | staged[0x64547]);
+    if (ok) {
+        memcpy(position, staged + stack, sizeof(position));
+        ok = nexus_v1_title_slot_initialize_zero(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, verified, position_address, angle, &slot) &&
+            nexus_v1_title_initial_pose_publish(dm, dm_size, staged, ram_size,
+                verified, slot, position, sizeof(position), angle);
+    }
+    if (ok) memcpy(ram, staged, ram_size);
     free(staged);
     return ok;
 }

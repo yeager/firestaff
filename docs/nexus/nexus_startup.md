@@ -3825,6 +3825,21 @@ constant at 06021128. Unwritten stack bytes remain caller-owned.
 Run `scripts/verify_nexus_title_start_sh2.py DM.BIN WRAM
 --native-library LIBRARY` to compare both operations against bounded SH-2
 execution with three retained-byte inputs.
+`nexus_v1_title_initial_pose_publish` executes the zero-flag publication
+path at 0601F5A0..0601F602, including the coordinate conversion at
+0601ABC0 and fixed multiplication at 060873B0. The slot initializer
+can overwrite the height and other position bytes before publication.
+The original position supplies the vertical coordinate. The caller
+supplies the angle and owns the active work RAM.
+Run `scripts/verify_nexus_title_publish_sh2.py DM.BIN WRAM
+--native-library LIBRARY` to compare the publication stores against
+SH-2 execution. The verifier includes the captured title position.
+`nexus_v1_title_initial_pose_setup` composes the control, stack
+position, zero-index slot initialization and pose publication.
+Its caller supplies the live stack address and initialized level.
+The function stages all writes and leaves RAM unchanged on failure.
+The established title-session path still uses its existing source state
+until the startup owner can supply those inputs.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

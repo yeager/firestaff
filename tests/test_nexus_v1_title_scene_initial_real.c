@@ -87,6 +87,39 @@ int main(int argc, char **argv)
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
     {
+        uint8_t control[20] = {0}, position[20] = {0};
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        size_t slot = pointers.source - 0x06000000u;
+        if (!staged || !expected ||
+            !nexus_v1_title_initial_control(dm,555144,control,sizeof(control)) ||
+            !nexus_v1_title_initial_position(dm,555144,control,sizeof(control),
+                position,sizeof(position))) return 69;
+        memcpy(staged,ram,0x100000);
+        memcpy(staged + slot + 40,position,20);
+        memcpy(expected,staged,0x100000);
+        position[4] = 1;
+        if (nexus_v1_title_initial_pose_publish(dm,555144,staged,0x100000,1,
+                pointers.source,position,20,0x8000) ||
+            memcmp(staged,expected,0x100000)) return 70;
+        position[4] = 0;
+        staged[0x873b0] ^= 1;
+        expected[0x873b0] ^= 1;
+        if (nexus_v1_title_initial_pose_publish(dm,555144,staged,0x100000,1,
+                pointers.source,position,20,0x8000) ||
+            memcmp(staged,expected,0x100000)) return 71;
+        staged[0x873b0] ^= 1;
+        if (!nexus_v1_title_initial_pose_publish(dm,555144,staged,0x100000,1,
+                pointers.source,position,20,0x8000) ||
+            longword(staged + 0x792b0) != 0x28a000 ||
+            longword(staged + 0x792b4) != 0xe666 ||
+            longword(staged + 0x792b8) != 0x316000 ||
+            longword(staged + 0x6456c) != UINT32_MAX ||
+            staged[0x792be] != 0x80 || staged[0x792bf] ||
+            staged[0x64571]) return 72;
+        free(expected);
+        free(staged);
+    }
+    {
         static const struct {
             uint32_t pending, operation, check;
             uint16_t edsr;
@@ -360,6 +393,29 @@ int main(int argc, char **argv)
                     !nexus_v1_title_slot_initialize_zero(dm,555144,level,147456,staged,0x100000,
                         1,source,0x2000,&combined) || combined != prepared ||
                     memcmp(staged,expected,0x100000)) return 66;
+            }
+            {
+                uint32_t prepared = 0;
+                const uint32_t stack = UINT32_C(0x060ff200);
+                uint8_t position[20];
+                memcpy(staged,ram,0x100000);
+                memcpy(expected,ram,0x100000);
+                if (nexus_v1_title_initial_pose_setup(dm,555144,level,147456,
+                        staged,0x100000,1,stack+1) ||
+                    nexus_v1_title_initial_pose_setup(dm,555144,level,147455,
+                        staged,0x100000,1,stack) ||
+                    memcmp(staged,expected,0x100000)) return 73;
+                if (!nexus_v1_title_initial_control(dm,555144,expected + 0x64544,20) ||
+                    !nexus_v1_title_initial_position(dm,555144,expected + 0x64544,20,
+                        expected + 0xff200,20)) return 74;
+                memcpy(position,expected + 0xff200,20);
+                if (!nexus_v1_title_slot_initialize_zero(dm,555144,level,147456,
+                        expected,0x100000,1,stack,0x8000,&prepared) ||
+                    !nexus_v1_title_initial_pose_publish(dm,555144,expected,0x100000,
+                        1,prepared,position,20,0x8000) ||
+                    !nexus_v1_title_initial_pose_setup(dm,555144,level,147456,
+                        staged,0x100000,1,stack) ||
+                    memcmp(staged,expected,0x100000)) return 75;
             }
             free(expected); free(staged); free(level);
         }
