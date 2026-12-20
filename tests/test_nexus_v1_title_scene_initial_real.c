@@ -81,6 +81,24 @@ int main(int argc, char **argv)
             ram[globals[i] + 3] ^= 1u;
         }
     }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        static const size_t globals[] = {0x970e0,0x970ec,0x970f0,0x970f4,
+                                         0x970f8,0x970fc,0x97100};
+        if (!staged || !expected) return 22;
+        memcpy(staged, ram, 0x100000);
+        for (size_t i = 0; i < sizeof(globals)/sizeof(globals[0]); ++i)
+            memset(staged + globals[i], 0x5a, 4);
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_initial_projection_apply(dm,555144,staged,0x100000,0) ||
+            nexus_v1_title_initial_projection_apply(dm,555143,staged,0x100000,1) ||
+            nexus_v1_title_initial_projection_apply(dm,555144,staged,0xfffff,1) ||
+            memcmp(staged,expected,0x100000)) return 23;
+        if (!nexus_v1_title_initial_projection_apply(dm,555144,staged,0x100000,1) ||
+            memcmp(staged,ram,0x100000) ||
+            !nexus_v1_title_initial_projection_matches_ram(dm,555144,staged,0x100000,1)) return 24;
+        free(expected); free(staged);
+    }
     if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
         static_projection.depth_min != projection.depth_min ||
         static_projection.depth_max != projection.depth_max ||

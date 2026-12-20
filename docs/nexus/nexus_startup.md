@@ -3869,6 +3869,13 @@ The root word comes from the supplied RAM at that boundary. The real-data test
 checks each altered global independently. Later scene updates use the active
 projection binding.
 
+`nexus_v1_title_initial_projection_apply` writes those globals into an owned
+high work RAM image using the authenticated source and the runtime root word.
+The caller establishes the initialization boundary and supplies a separate
+immutable DM.BIN buffer. The real-data test restores deliberately overwritten
+globals and compares the entire RAM image with the capture. Loader scheduling
+and the remaining hardware initialization still require a native owner.
+
 ### Capturing Configuration setting writes
 
 The host Configuration controls select the visible left and right options

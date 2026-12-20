@@ -40,6 +40,12 @@ int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified);
 
+/* Apply the title caller's projection globals to an owned high work RAM
+ * image at the established initialization boundary. DM.BIN must be a
+ * separate immutable source. Failure leaves RAM unchanged. */
+int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must
  * establish that they remain active before using them for a live scene.

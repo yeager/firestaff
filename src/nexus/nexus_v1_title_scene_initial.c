@@ -90,6 +90,33 @@ int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_s
         initial_long(ram + 0x97100) == p.depth_max;
 }
 
+static void initial_store_long(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    Nexus_V1_TitleInitialProjection p;
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    uint16_t root;
+    if (!verified || !dm || !ram || ram_size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < ram_size)) return 0;
+    root = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
+    if (!nexus_v1_title_initial_projection(dm, dm_size, root, &p)) return 0;
+    initial_store_long(ram + 0x970e0, p.mode);
+    initial_store_long(ram + 0x970ec, (uint32_t)p.dividend_x);
+    initial_store_long(ram + 0x970f0, (uint32_t)p.dividend_y);
+    initial_store_long(ram + 0x970f4, (uint32_t)p.scale_x);
+    initial_store_long(ram + 0x970f8, (uint32_t)p.scale_y);
+    initial_store_long(ram + 0x970fc, (uint32_t)p.depth_min);
+    initial_store_long(ram + 0x97100, (uint32_t)p.depth_max);
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
