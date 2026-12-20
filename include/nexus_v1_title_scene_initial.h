@@ -229,7 +229,7 @@ int nexus_v1_title_sprite_tick(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
 /* Advance the active title fade descriptor and its color-offset shadows.
- * The caller handles the preceding sprite update at 0603EBF0 separately.
+ * The caller handles the following sprite update at 0603EBF0 separately.
  * Other animation and fade work must be inactive. Unsupported descriptors
  * leave RAM unchanged. A completed fade sets its mode to zero. */
 int nexus_v1_title_fade_advance(const uint8_t *dm, size_t dm_size,

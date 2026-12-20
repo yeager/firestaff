@@ -4301,7 +4301,7 @@ separate.
 The active fade descriptor advances in steps of minus 32, minus 4 or plus 8
 for the observed profiles. The native helper updates the color-offset shadows and
 clears the mode at the target. It requires the other fade controls to be
-inactive. The preceding sprite update at 0603EBF0 remains a separate effect.
+inactive. The following sprite update at 0603EBF0 remains a separate effect.
 `scripts/verify_nexus_title_fade_tick_sh2.py` checks the original descriptor
 path with that sprite call stubbed, including both completion boundaries.
 

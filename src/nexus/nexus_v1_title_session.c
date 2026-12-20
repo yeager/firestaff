@@ -511,9 +511,9 @@ int nexus_v1_title_session_advance_fade(Nexus_TitleScreen *title,
     staged = malloc(0x100000u);
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
-    if (!nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
+    if (!nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1) ||
-        !nexus_v1_title_fade_advance(session->host.dm, session->host.dm_size,
+        !nexus_v1_title_sprite_tick(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1) ||
         !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
         goto done;
