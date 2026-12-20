@@ -53,6 +53,14 @@ static void test_csb_towns_swoosh_transport(void)
     assert(M11_Audio_PlayCsbFmtownsAnmPcm(&state, (const int8_t *)pcm,
         sizeof(pcm), 5500, 64, test_fnv1a(pcm, sizeof(pcm))));
     assert(state.queuedSampleCount > queued);
+    {
+        unsigned char synthetic[1000] = {0};
+        unsigned int hash = test_fnv1a(synthetic, sizeof(synthetic));
+        assert(M11_Audio_PlayAmigaDmaPalPcmAtPaulaVolume(
+            &state, synthetic, sizeof(synthetic), 334, hash, 64));
+        assert(state.csbAmigaRuntimePcm.sampleCount ==
+               (1000 * M11_AUDIO_SAMPLE_RATE + 10619 - 1) / 10619);
+    }
     M11_Audio_Shutdown(&state);
 }
 

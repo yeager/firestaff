@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use the PAL Paula clock for the CSB Amiga Swoosh prelude.
+
 - Route the CSB FM Towns Swoosh through SFX volume and preserve its source timing when muted.
 
 - Hide the host pointer during the CSB Atari entrance-door animation and restore it at handoff.

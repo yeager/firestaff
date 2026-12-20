@@ -5229,3 +5229,9 @@ matching ReDMCSB SWSH.C F2255 and TOWNSIO.C F0060. F0710 waits for
 the PCM channels, and the source duration is retained when SFX is muted.
 The SDL dummy-driver test covers gain, mute and pause. Physical audio
 output and full startup timing remain unverified.
+
+## CSB Amiga PAL audio (2026-12-20)
+
+The Amiga SWSH prelude uses the PAL Paula clock alongside its existing
+50 Hz presentation policy. The SDL transport test covers the resulting
+sample count. NTSC hardware timing and physical audio remain unverified.
