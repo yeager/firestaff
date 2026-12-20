@@ -5384,3 +5384,11 @@ still require separate verification.
 
 F0644 replaces five ink pixels and preserves the sixth spacing column.
 The focused test covers direct and staged output across a word boundary.
+
+## CSB Amiga D1R and ENDA audio (2026-12-20)
+
+F0123 uses C734/M659 and C139 for the right-side door frame and panel.
+The focused test covers clipping and opening states. ENDA playback now
+replaces the preceding queued cue on the same Paula pair. The SDL dummy
+transport test checks that unplayed samples are removed. Physical audio
+and matched original frame comparisons remain open.

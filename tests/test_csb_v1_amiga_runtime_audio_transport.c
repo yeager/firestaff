@@ -73,6 +73,42 @@ static int test_exact_paula_period_ratio(void)
     return ok;
 }
 
+/* F1248/F1240 replaces an active equal-priority ENDA cue. A paused
+ * SDL device makes the queued-byte count independent of host timing. */
+static int test_enda_replaces_active_cue(void)
+{
+#ifndef FIRESTAFF_NO_SDL_AUDIO
+    M11_AudioState state = {0};
+    int8_t first[4096], second[4] = { -128, 0, 127, -1 };
+    float rendered[64];
+    size_t frames = 0;
+    int ok = 1;
+    SDL_AudioStream *stream;
+    if (!getenv("FIRESTAFF_TEST_CSB_SDL")) return 1;
+    memset(first, 0x40, sizeof(first));
+    ok &= expect(M11_Audio_Init(&state) && M11_Audio_IsAvailable(&state),
+                 "SDL dummy initializes for ENDA replacement");
+    if (!ok) { M11_Audio_Shutdown(&state); return 0; }
+    ok &= expect(M11_Audio_SetHostPaused(&state, 1), "pause ENDA device");
+    ok &= expect(M11_Audio_PlayCsbAmigaEndaPcm(&state, first, sizeof(first),
+                     64, 64, fnv1a((const unsigned char *)first, sizeof(first))),
+                 "queue first ENDA cue");
+    ok &= expect(M11_Audio_RenderCsbAmigaEndaPcm(second, sizeof(second),
+                     64, 64, rendered, 32, &frames), "render replacement");
+    ok &= expect(M11_Audio_PlayCsbAmigaEndaPcm(&state, second, sizeof(second),
+                     64, 64, fnv1a((const unsigned char *)second, sizeof(second))),
+                 "queue replacement ENDA cue");
+    stream = (SDL_AudioStream *)state.csbAmigaEndaStereoStream;
+    ok &= expect(stream && SDL_GetAudioStreamQueued(stream) ==
+                     (int)(frames * 2u * sizeof(float)),
+                 "replacement discards unplayed previous ENDA samples");
+    M11_Audio_Shutdown(&state);
+    return ok;
+#else
+    return 1;
+#endif
+}
+
 static int test_two_runtime_pairs(void)
 {
 #ifndef FIRESTAFF_NO_SDL_AUDIO
@@ -268,5 +304,6 @@ int main(void)
     M11_Audio_Shutdown(&state);
     ok &= test_exact_paula_period_ratio();
     ok &= test_two_runtime_pairs();
+    ok &= test_enda_replaces_active_cue();
     return ok ? 0 : 1;
 }

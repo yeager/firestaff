@@ -292,7 +292,8 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         !(dungeon = runtime->dungeon_handle) || runtime->current_level < 0 ||
         runtime->current_level >= dungeon->level_count) return 0;
     plan_depth = (view_index == DM1_VIEW_DOOR_BUTTON_D1C ||
-        view_index == DM1_VIEW_DOOR_TRANSACTION_D1L) ? 0 :
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) ? 0 :
         (view_index == DM1_VIEW_DOOR_BUTTON_D2C ||
          view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
          view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ? 1 : 2);
@@ -315,20 +316,24 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         plan_depth, door_state, (door_word & 0x0020u) != 0u,
         panel_width, panel_height, blits);
     if (count <= 0) return 0;
-    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D1L) {
-        /* C3780..89 share C3790..99 child offsets under C137
-         * (-64,17), versus C138 (64,15). Clip to C4 at x=0. */
+    if (view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+        view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) {
+        /* C3780..89 / C3800..09 share C3790..99 child offsets
+         * under C137 (-64,17) / C139 (192,17). Clip to C4. */
         int visible_count = 0;
         for (i = 0; i < count; ++i) {
             DM1_CenterDoorBlitPc34 b = blits[i];
             int clipped;
-            b.dstX -= 128;
+            b.dstX += view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ? -128 : 128;
             b.dstY += 2;
+            if (b.dstX >= DM1_VIEWPORT_WIDTH) continue;
             clipped = b.dstX < 0 ? -b.dstX : 0;
             if (clipped >= b.width) continue;
             b.dstX += clipped;
             b.srcX += clipped;
             b.width -= clipped;
+            if (b.width > DM1_VIEWPORT_WIDTH - b.dstX)
+                b.width = DM1_VIEWPORT_WIDTH - b.dstX;
             blits[visible_count++] = b;
         }
         count = visible_count;
@@ -549,14 +554,16 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
      * own zone dispatch. Do not draw a center panel for those views. */
     if ((view_index == DM1_VIEW_DOOR_TRANSACTION_D2L ||
          view_index == DM1_VIEW_DOOR_TRANSACTION_D2R ||
-         view_index == DM1_VIEW_DOOR_TRANSACTION_D1L) && !amiga_profile)
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
+         view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) && !amiga_profile)
         return;
     if (amiga_profile && view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D2C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D1C &&
         view_index != DM1_VIEW_DOOR_TRANSACTION_D2L &&
         view_index != DM1_VIEW_DOOR_TRANSACTION_D2R &&
-        view_index != DM1_VIEW_DOOR_TRANSACTION_D1L) return;
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D1L &&
+        view_index != DM1_VIEW_DOOR_TRANSACTION_D1R) return;
     if (view_index == DM1_VIEW_DOOR_BUTTON_D3R ||
         view_index == DM1_VIEW_DOOR_TRANSACTION_D3L) {
         DM1_SideDoorBlitPc34 blits[2];

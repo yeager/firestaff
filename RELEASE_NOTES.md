@@ -9300,3 +9300,4 @@ does not switch to a neighboring copy.
 - Correct CSB Amiga D2R door placement, Atari message scrolling, F31J inscription backgrounds and the F31E utility editor's game selection route.
 - Restore CSB Amiga D1L door placement and clipping.
 - Preserve the spacing column in CSB Amiga message glyphs.
+- Restore CSB Amiga D1R door placement and replace overlapping ENDA audio cues on the same playback pair.

@@ -2725,9 +2725,13 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             /* G2110 is the other F0753 alias of M659/G2112.  G0178 owns
              * its right-side placement, with no extra mirror operation.
              * ReDMCSB DUNVIEW.C:607-609,7664-7672. */
-            if (dm1_viewport_3d_draw_source_door_frame(
-                    state, 91, dm1_v1_g0178_table_pc34(), 0)) {
-                /* Exact source frame was drawn. */
+            /* F0123: C734 right-anchors native M659 at (122,14), 102x4. */
+            static const int amiga_frame[8] = {122, 223, 14, 17, 51, 4, 0, 0};
+            const int *frame = state->native_floor_ceiling_parity
+                ? amiga_frame : dm1_v1_g0178_table_pc34();
+            if (dm1_viewport_3d_draw_source_door_frame(state, 91, frame, 0)) {
+                dm1_viewport_3d_notify_door_front_transaction(
+                    state, d1r_x, d1r_y, DM1_VIEW_DOOR_TRANSACTION_D1R);
             } else if (!state->source_graphics_required && fr && bm_base) {
                 dm1_viewport_3d_draw_wall(state, bm_base + 14 * BMP_STRIDE, fr);
             }

@@ -2687,7 +2687,11 @@ int M11_Audio_PlayCsbAmigaEndaPcm(
                 }
             }
         }
-        if (stream && SDL_PutAudioStreamData(stream, stereo,
+        /* F1223/F1248 starts the new sample on the same Paula pair.
+         * F1240 stops the previous equal-priority sample before starting
+         * this one. SDL streams otherwise append the new cue behind it. */
+        if (stream && SDL_ClearAudioStream(stream) &&
+            SDL_PutAudioStreamData(stream, stereo,
                 (int)(frameCount * 2u * sizeof(float)))) {
             ++state->csbAmigaEndaSoundQueuedCount;
         }
