@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron US drawing dispatch and qualify gameplay input mode. Strict gameplay remains partial.
+
 - Extend native Theron JP row and horizontal drawing returns. Strict gameplay remains partial.
 
 - Extend native Theron regional drawing gateways and their clocked returns. Strict gameplay remains partial.

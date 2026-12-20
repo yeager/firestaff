@@ -2,10 +2,13 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $BACF at frame 3378 and US $4E7A at
+Strict native replay reaches JP $BACF at frame 3378 and US $5983 at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+Native input retains title-mode bindings until the source-owned main-loop entry.
+The US $4E7A dispatch is covered by original-media bridge tests.
 
 The JP row and horizontal drawing paths have original-media bridge
 coverage through $BACF, including the clocked transfers and frame guards.

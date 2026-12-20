@@ -67,6 +67,8 @@ bool theron_v1_native_frontend_next_frame(TheronV1NativeFrontend *);
 TheronV1ScenePhysicalPad *theron_v1_native_frontend_port(TheronV1NativeFrontend *);
 uint64_t theron_v1_native_frontend_master(const TheronV1NativeFrontend *);
 bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *);
+/* The live source has entered the gameplay main loop. */
+bool theron_v1_native_frontend_gameplay_ready(const TheronV1NativeFrontend *);
 /* Publish held physical buttons (I, II, Select, Run, Up, Right, Down, Left).
  * Mouse deltas are accumulated by the live serial port. Unfocused samples
  * release buttons and discard incoming motion. */

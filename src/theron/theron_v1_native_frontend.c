@@ -1129,6 +1129,9 @@ void theron_v1_native_frontend_close(TheronV1NativeFrontend *s)
 bool theron_v1_native_frontend_game_started(const TheronV1NativeFrontend *s)
 { return s && s->bridge; }
 
+bool theron_v1_native_frontend_gameplay_ready(const TheronV1NativeFrontend *s)
+{ return s && theron_v1_native_boot_bridge_gameplay_ready(s->bridge); }
+
 TheronV1ScenePhysicalPad *theron_v1_native_frontend_port(TheronV1NativeFrontend *s)
 { return pad(s); }
 uint64_t theron_v1_native_frontend_master(const TheronV1NativeFrontend *s)

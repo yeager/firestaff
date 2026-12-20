@@ -215,7 +215,7 @@ struct TheronV1NativeBootBridge {
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
     bool ram_graphics,ram_done,bm_loaded,bm_game,cd_save_game,irq2_active,irq2_nested,irq1_over_irq2;
-    bool borrowed_game_irq;
+    bool borrowed_game_irq,gameplay_ready;
     bool startup_scene_active,startup_scene_irq;
     uint8_t startup_scene_sp;
     TheronV1CddaPlayContinuation play_continuation;
@@ -2129,11 +2129,40 @@ invalid:
     *out=boundary(b,0); return true;
 }
 
+/* The bridge exists before the game program is loaded. Admit the input
+ * mode only at the source-owned main-loop entry, then retain it across
+ * interrupt and service excursions. */
+static bool gameplay_entry(const TheronV1NativeBootBridge *b)
+{
+    if (!b || b->failed || b->boundary || b->phase!=BOOT_GAME) return false;
+    const TheronV1SceneColdHost *h=&b->stage.runtime.host;
+    if (h->cpu.pc!=0x4050u ||
+        !theron_v1_native_scene_main_owns(&b->game.scene_main_source,&h->bus,0x4050u))
+        return false;
+    TheronV1SceneColdMappedBus bus=h->bus;
+    for (unsigned i=0;i<3;i++) {
+        uint8_t v;
+        if (!theron_v1_scene_cold_bus_read(&bus,
+                (uint16_t)(0x4050u+i),&v) || v!=b->game.scene_main_source.main[i])
+            return false;
+    }
+    return true;
+}
+static void observe_gameplay_entry(TheronV1NativeBootBridge *b)
+{
+    if (gameplay_entry(b)) b->gameplay_ready=true;
+}
+bool theron_v1_native_boot_bridge_gameplay_ready(const TheronV1NativeBootBridge *b)
+{
+    return b && !b->failed && !b->boundary && (b->gameplay_ready || gameplay_entry(b));
+}
+
 TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBridge *b,uint64_t budget)
 {
     if (!b || b->failed || budget<32u) return THERON_BOOT_BRIDGE_ERROR;
     if (b->boundary) return THERON_BOOT_BRIDGE_BOUNDARY;
     b->started=true;
+    observe_gameplay_entry(b);
     TheronV1ColdStage2Timed *t=&b->stage.stage2;
     TheronV1SceneColdHost *h=t->host;
     if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
@@ -2332,7 +2361,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (h->cpu.pc==0x4014u && !t->pending_master && !b->game.service_pending) {
             uint8_t op;
             if (theron_v1_scene_cold_bus_read(&h->bus,0x4014,&op) && op==0x68u) {
-                b->previous=b->game.previous_p; b->phase=BOOT_LOADED;
+                b->previous=b->game.previous_p; b->gameplay_ready=false; b->phase=BOOT_LOADED;
                 return THERON_BOOT_BRIDGE_STEP;
             }
         }

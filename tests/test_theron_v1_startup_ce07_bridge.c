@@ -1,4 +1,6 @@
 #include "theron_v1_native_scene_main_gate.h"
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_startup_ground_frame.h"
 #include "theron_v1_startup_low_divide.h"
 /* Exercise the private startup dispatcher with the actual selected frame.
@@ -277,6 +279,30 @@ static void check_region(const char *path,const char *md5,bool jp)
         route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
         route->phase=BOOT_LOADED; route->startup_ready=true;
         route->startup_far_source.jp=true; route->speed=THERON_CPU_CLOCK_HIGH;
+        /* The bridge exists during startup. The source-owned main-loop
+         * entry changes Accept to I, and the latch survives service calls. */
+        assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
+            &route->game.scene_main_source));
+        rh->bus.mpr[2]=0x68;
+        TheronV1ColdCpu saved_input_cpu=rh->cpu;
+        rh->cpu.pc=0x4050;
+        uint8_t input_bit=0;
+        assert(!theron_v1_native_boot_bridge_gameplay_ready(route));
+        assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_TITLE_RUN,
+            M12_MENU_INPUT_ACCEPT,0,&input_bit) && input_bit==THERON_PAD_RUN);
+        route->phase=BOOT_GAME;
+        assert(theron_v1_native_boot_bridge_gameplay_ready(route));
+        cd[0x50]^=1;
+        assert(!theron_v1_native_boot_bridge_gameplay_ready(route));
+        cd[0x50]^=1;
+        observe_gameplay_entry(route);
+        route->phase=BOOT_LOADED;
+        assert(theron_v1_native_boot_bridge_gameplay_ready(route));
+        assert(theron_v1_host_native_pad_add(THERON_HOST_PAD_DUNGEON,
+            M12_MENU_INPUT_ACCEPT,0,&input_bit) && input_bit==THERON_PAD_I);
+        route->gameplay_ready=false;
+        rh->cpu=saved_input_cpu;
+
         assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
             &route->game.scene_main_source));
         rh->cpu=(TheronV1ColdCpu){.pc=0xd961,.sp=0xec,.p=2,.a=2,.x=0};
@@ -654,6 +680,34 @@ static void check_region(const char *path,const char *md5,bool jp)
         uint8_t before_bat[8192]; memcpy(before_bat,ram,sizeof before_bat);
         /* The far gateway authenticates the full original Track02 source. */
         probe->startup_far_source=b.startup_far_source;
+        /* Live US second outline frame at $4E7A. The original trace
+         * retains the extra $D9D3/$457D caller below the far frame. */
+        {
+            uint8_t saved_mpr[8]; memcpy(saved_mpr,ph->bus.mpr,8);
+            TheronV1ColdCpu saved_cpu=ph->cpu;
+            uint8_t frame[]={0x27,0x46,0x6a,0xd3,0xd9,0x7d,0x45,0xfb,0xda,
+                0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,
+                0x46,0x69,0x07,0x42,0x3f,0x40};
+            memcpy(ram+0x1e6,frame,sizeof frame);
+            ph->bus.mpr[3]=0x6f; ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x69;
+            ph->cpu=(TheronV1ColdCpu){.pc=0x4e7a,.sp=0xe5,.p=0x11,.a=1,.x=0,.y=4};
+            probe->startup_low_us_resume=false;
+            assert(theron_v1_startup_4e44_post_owns(&ph->bus,&ph->cpu));
+            ram[0x1e9]^=1;
+            assert(!theron_v1_startup_4e44_post_owns(&ph->bus,&ph->cpu));
+            ram[0x1e9]^=1;
+            uint8_t transfer_src[21]; memcpy(transfer_src,ram+0xa7,21);
+            unsigned n=0;
+            while(ph->cpu.pc!=0x5983u && n++<1000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<1000u && ph->cpu.sp==0xe1u && ram[0x1e2]==0xd8 &&
+                ram[0x1e3]==0xba && !memcmp(ram+0xf09,transfer_src,21));
+            memcpy(ram,before_bat,sizeof before_bat);
+            memcpy(ph->bus.mpr,saved_mpr,8); ph->cpu=saved_cpu;
+            probe->startup_low_us_resume=true;
+        }
         /* The low-US size loop calls three distinct inline descriptors.
          * Run their real gateway and restore through the public bridge. */
         for(unsigned k=0;k<3;k++) {

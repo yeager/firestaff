@@ -13738,7 +13738,7 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
     /* A gamepad direction may have changed since the last host-motion
      * sample. Capture it at mouse make, before SDL processes a release. */
     if (down && focused && m11_theron_native_pointer_available(view)) {
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
             THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
             M11_GameView_TheronNativePort(view));
@@ -13760,7 +13760,7 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
-    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     uint8_t bits=0;
     TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
@@ -13798,7 +13798,7 @@ static bool m11_theron_native_gamepad_axis(M11_GameViewState *view,
     }
     M12_MenuInput input=m11_gamepad_axis_input(map,axis,value,1);
     uint8_t bits=0;
-    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     if (!port->mouse_clock)
         (void)theron_v1_host_native_pad_add(mode,input,0,&bits);
@@ -13845,7 +13845,7 @@ static bool m11_theron_native_gamepad_edge(M11_GameViewState *view,
         SDL_GetKeyboardFocus()!=window || !map || !map->enabled) return false;
     TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
     if (!port) return false;
-    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     M12_MenuInput input=m11_gamepad_button_input(map,button,1);
     uint8_t bits=0;
@@ -13869,7 +13869,7 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (native) {
         TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
             THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,port);
         SDL_Window *window=M11_Render_GetWindow();

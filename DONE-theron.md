@@ -1,3 +1,10 @@
+## 2026-12-20 — connect US drawing and qualify input mode
+
+Original-media tests cover the US $4E7A dispatch and source-qualified
+gameplay input mode. Strict replay reaches JP $BACF and US $5983 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
 ## 2026-12-20 — extend JP row and horizontal drawing
 
 Original-media bridge tests cover the $B8DF row and $BAE5 horizontal

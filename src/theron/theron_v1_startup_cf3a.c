@@ -1861,7 +1861,20 @@ bool theron_v1_startup_4e44_post_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
-    !low_4e31_frame(b,0xe9,0)) return false;
+    (!low_4e31_frame(b,0xe9,0) && !low_4e31_frame(b,0xe5,0))) return false;
+ /* The second outline far call has a four-byte deeper live frame.
+  * Its CPY #2/#3/#4 chain is independent of the restored $03/$04. */
+ bool deep=low_4e31_frame(b,0xe5,0);
+ if(deep) {
+  switch(c->pc) {
+  case 0x4e7a: case 0x4e7c: case 0x4e86: case 0x4e88:
+  case 0x4ea3: case 0x4ea5: case 0x4ea7: case 0x4ea9:
+  case 0x4f13: case 0x4f15: return c->sp==0xe5;
+  case 0xbacd: case 0xbad4: case 0xbad6:
+   return c->sp==0xe3 && word(b,0x21e4,0x4eab);
+  default: return false;
+  }
+ }
  bool bra=c->pc==0x4e4c || c->pc==0x4e78 || c->pc==0x4e83 ||
   c->pc==0x4e7a || c->pc==0x4e7c || c->pc==0x4e7e ||
   c->pc==0x4e80 || c->pc==0x4e86 || c->pc==0x4e88 ||
@@ -1889,14 +1902,14 @@ bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *b,
  if(!cycles || !theron_v1_startup_4e44_post_owns(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
  switch(c.pc) {
- case 0x4e7a: case 0x4e86: {
-  uint8_t want=c.pc==0x4e7a?2u:3u;
+ case 0x4e7a: case 0x4e86: case 0x4ea3: {
+  uint8_t want=c.pc==0x4e7a?2u:c.pc==0x4e86?3u:4u;
   if(!eq(b,c.pc,0xc0) || !eq(b,(uint16_t)(c.pc+1u),want)) return false;
   c.p=(uint8_t)((c.p&~1u)|(c.y>=want?1u:0u));
   nz(&c,(uint8_t)(c.y-want)); c.pc+=2; n=2; break;
  }
- case 0x4e7c: case 0x4e88: {
-  uint8_t disp=c.pc==0x4e7c?8u:0x19u;
+ case 0x4e7c: case 0x4e88: case 0x4ea5: {
+  uint8_t disp=c.pc==0x4e7c?8u:c.pc==0x4e88?0x19u:0x6cu;
   if(!eq(b,c.pc,0xd0) || !eq(b,(uint16_t)(c.pc+1u),disp)) return false;
   bool take=!(c.p&2u);
   c.pc=(uint16_t)(c.pc+2u+(take?disp:0u)); n=take?4:2; break;
@@ -1920,9 +1933,12 @@ bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *b,
   if(!eq(b,0x4f13,0xa6) || !eq(b,0x4f14,0x8b) || !rd(b,0x208b,&c.x)) return false;
   nz(&c,c.x); c.pc+=2; n=4; break;
  case 0x4f15:
-  if(!eq(b,0x4f15,0x60) || !word(b,0x21ea,0x4627) ||
+  if(!eq(b,0x4f15,0x60) || !word(b,c.sp==0xe5?0x21e6:0x21ea,0x4627) ||
      !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+ case 0x4ea7:
+  if(!eq(b,0x4ea7,0xa9) || !eq(b,0x4ea8,2)) return false;
+  c.a=2; nz(&c,c.a); c.pc+=2; n=2; break;
  case 0x4e5a:
   if(!eq(b,0x4e5a,0xa9) || !eq(b,0x4e5b,2)) return false;
   c.a=2; nz(&c,c.a); c.pc+=2; n=2; break;
@@ -1944,7 +1960,7 @@ bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *b,
  case 0x4e6c:
   if(!eq(b,0x4e6c,0xd0) || !eq(b,0x4e6d,2)) return false;
   c.pc=(c.p&2u)?0x4e6e:0x4e70; n=(c.p&2u)?2:4; break;
- case 0x4e5c: case 0x4e70: case 0xbad6: {
+ case 0x4e5c: case 0x4e70: case 0x4ea9: case 0xbad6: {
   uint16_t target=c.pc==0xbad6?0x5983:0xbacd;
   if(!eq(b,c.pc,0x20) || !word(b,(uint16_t)(c.pc+1u),target) ||
      (c.pc!=0xbad6 && (!eq(b,0xbacd,0x73) || !eq(b,0xbad4,0x85)))) return false;
