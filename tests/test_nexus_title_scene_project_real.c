@@ -3057,6 +3057,53 @@ int main(int argc, char **argv)
                                                                                     !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1)) return 281;
                                                                             }
                                                                             {
+                                                                                const Nexus_V1_Vdp2SceneInput *display =
+                                                                                    viewport.source_scene->scene->display;
+                                                                                Nexus_V1_MagicRingOverlay ring = {menu, (size_t)menu_size, 0, 1};
+                                                                                Nexus_V1_MagicRingRenderCache *cache =
+                                                                                    nexus_v1_magic_ring_render_cache_create();
+                                                                                Nexus_V1_SceneVdp1WordSurface *surfaces =
+                                                                                    calloc(4, sizeof(*surfaces));
+                                                                                if (!cache || !surfaces) return 282;
+                                                                                for (unsigned selection = 0; selection < 6; ++selection) {
+                                                                                    ring.selection = selection;
+                                                                                    memset(&surfaces[0], 0, sizeof(surfaces[0]));
+                                                                                    memset(&surfaces[2], 0, sizeof(surfaces[2]));
+                                                                                    if (!nexus_v1_magic_ring_render_cached(cache, &surfaces[0], &surfaces[1],
+                                                                                            &ring, display->cram, display->cram_size,
+                                                                                            display->registers, display->registers_size, 79) ||
+                                                                                        !nexus_v1_magic_ring_compose_at(&surfaces[2], &surfaces[3],
+                                                                                            menu, (size_t)menu_size, selection, 79) ||
+                                                                                        memcmp(&surfaces[0], &surfaces[2], sizeof(surfaces[0]))) return 283;
+                                                                                }
+                                                                                {
+                                                                                    uint8_t *changed_menu = malloc((size_t)menu_size);
+                                                                                    uint8_t changed_cram[4096];
+                                                                                    if (!changed_menu) return 284;
+                                                                                    memcpy(changed_menu, menu, (size_t)menu_size);
+                                                                                    changed_menu[0] ^= 1u;
+                                                                                    ring.menu = changed_menu;
+                                                                                    if (nexus_v1_magic_ring_render_cached(cache, &surfaces[0], &surfaces[1],
+                                                                                            &ring, display->cram, display->cram_size,
+                                                                                            display->registers, display->registers_size, 79) ||
+                                                                                        memcmp(&surfaces[0], &surfaces[2], sizeof(surfaces[0]))) return 284;
+                                                                                    ring.menu = menu;
+                                                                                    memcpy(changed_cram, display->cram, sizeof(changed_cram));
+                                                                                    for (size_t i = 3; i < sizeof(changed_cram); i += 2) changed_cram[i] ^= 1u;
+                                                                                    if (nexus_v1_magic_ring_render_cached(cache, &surfaces[0], &surfaces[1],
+                                                                                            &ring, changed_cram, sizeof(changed_cram),
+                                                                                            display->registers, display->registers_size, 79) ||
+                                                                                        memcmp(&surfaces[0], &surfaces[2], sizeof(surfaces[0])) ||
+                                                                                        !nexus_v1_magic_ring_render_cached(cache, &surfaces[0], &surfaces[1],
+                                                                                            &ring, display->cram, display->cram_size,
+                                                                                            display->registers, display->registers_size, 79) ||
+                                                                                        memcmp(&surfaces[0], &surfaces[2], sizeof(surfaces[0]))) return 284;
+                                                                                    free(changed_menu);
+                                                                                }
+                                                                                nexus_v1_magic_ring_render_cache_destroy(cache);
+                                                                                free(surfaces);
+                                                                            }
+                                                                            {
                                                                                 const char *path = getenv("FIRESTAFF_NEXUS_MAGIC_INPUT_RAM");
                                                                                 Nexus_V1_MagicRingInput input = {NEXUS_MAGIC_RING_POINTER, 0, 285, 79};
                                                                                 int32_t cost = -1, expected_cost = -1;

@@ -3,6 +3,7 @@
 #include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 int nexus_v1_magic_ring_hit(int x, int y, unsigned *selection)
 {
@@ -204,9 +205,10 @@ static void magic_command_word(uint8_t *command, unsigned word, uint16_t value)
     command[word * 2U + 1U] = (uint8_t)(value >> 8U);
 }
 
-int nexus_v1_magic_ring_compose_at(
+static int magic_ring_compose_at(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
-    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command)
+    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command,
+    const uint8_t (*decoded)[NEXUS_V1_MAGIC_SURFACE_BYTES])
 {
     /* Origins and source words from the paired Japanese retail command
      * traces. CMDSRCA remains a source receipt; the stepper reads the
@@ -222,13 +224,18 @@ int nexus_v1_magic_ring_compose_at(
     *scratch = *output;
     for (draw = 0; draw < 8U; ++draw) {
         uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], command[32] = {0};
+        const uint8_t *source_pixels;
         Nexus_V1_Vdp1YmirCaptureInput input = {0};
         Nexus_V1_Vdp1YmirCaptureReceipt receipt;
         unsigned x, y, extent;
         if (draw == 7U) slot = selection;
         else if (slot == selection) ++slot;
-        if (!nexus_v1_magic_ring_surface_decode(menu, menu_size, slot, pixels, sizeof(pixels)))
-            return 0;
+        if (decoded) source_pixels = decoded[slot];
+        else {
+            if (!nexus_v1_magic_ring_surface_decode(menu, menu_size, slot, pixels, sizeof(pixels)))
+                return 0;
+            source_pixels = pixels;
+        }
         x = origins[slot][0];
         y = origins[slot][1];
         extent = 16U;
@@ -249,7 +256,7 @@ int nexus_v1_magic_ring_compose_at(
         magic_command_word(command, 9, (uint16_t)extent);
         input.command = command;
         input.command_size = sizeof(command);
-        input.texture_bytes = pixels;
+        input.texture_bytes = source_pixels;
         input.texture_size = sizeof(pixels);
         input.source_image_join_verified = 1;
         input.command_index = (uint16_t)(first_command + (draw == 7U ? 9U : draw));
@@ -274,6 +281,63 @@ int nexus_v1_magic_ring_compose_at(
     }
     *output = *scratch;
     return 1;
+}
+
+int nexus_v1_magic_ring_compose_at(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command)
+{
+    return magic_ring_compose_at(output, scratch, menu, menu_size, selection, first_command, NULL);
+}
+
+#define MAGIC_MENU_BYTES 89060U
+struct Nexus_V1_MagicRingRenderCache {
+    uint8_t menu[MAGIC_MENU_BYTES], cram[4096], registers[0x120];
+    uint8_t decoded[8][NEXUS_V1_MAGIC_SURFACE_BYTES];
+    int valid;
+};
+
+Nexus_V1_MagicRingRenderCache *nexus_v1_magic_ring_render_cache_create(void)
+{
+    return calloc(1, sizeof(Nexus_V1_MagicRingRenderCache));
+}
+
+void nexus_v1_magic_ring_render_cache_destroy(Nexus_V1_MagicRingRenderCache *cache)
+{
+    free(cache);
+}
+
+int nexus_v1_magic_ring_render_cached(Nexus_V1_MagicRingRenderCache *cache,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const Nexus_V1_MagicRingOverlay *ring, const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size, uint16_t first_command)
+{
+    uint8_t decoded[8][NEXUS_V1_MAGIC_SURFACE_BYTES];
+    uint16_t palette[256];
+    int same_menu;
+    if (!cache || !output || !scratch || output == scratch || !ring ||
+        !ring->after_scene_verified || ring->selection >= 6U || !ring->menu ||
+        ring->menu_size != MAGIC_MENU_BYTES || !cram || cram_size != sizeof(cache->cram) ||
+        !registers || registers_size < sizeof(cache->registers)) return 0;
+    same_menu = cache->valid && !memcmp(cache->menu, ring->menu, sizeof(cache->menu));
+    if (!same_menu || memcmp(cache->cram, cram, sizeof(cache->cram)) ||
+        memcmp(cache->registers, registers, sizeof(cache->registers))) {
+        for (unsigned slot = 0; slot < 8U; ++slot) {
+            if ((!same_menu && !nexus_v1_magic_ring_surface_decode(ring->menu, ring->menu_size,
+                    slot, decoded[slot], sizeof(decoded[slot]))) ||
+                !nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
+                    cram, cram_size, registers, registers_size, palette, 256)) return 0;
+        }
+        if (!same_menu) {
+            memcpy(cache->menu, ring->menu, sizeof(cache->menu));
+            memcpy(cache->decoded, decoded, sizeof(decoded));
+        }
+        memcpy(cache->cram, cram, sizeof(cache->cram));
+        memcpy(cache->registers, registers, sizeof(cache->registers));
+        cache->valid = 1;
+    }
+    return magic_ring_compose_at(output, scratch, cache->menu, sizeof(cache->menu),
+        ring->selection, first_command, cache->decoded);
 }
 
 int nexus_v1_magic_ring_compose(

@@ -234,12 +234,18 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         uint16_t palette[256];
         if (hud && hud->party_count) ++first;
         if (first > UINT16_MAX - 10u) return 0;
-        for (unsigned slot = 0; slot < 8u; ++slot)
-            if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
-                    display.cram, display.cram_size, display.registers,
-                    display.registers_size, palette, 256)) return 0;
-        if (!nexus_v1_magic_ring_compose_at(ws->surface, ws->scratch, ring->menu,
-                ring->menu_size, ring->selection, (uint16_t)first)) return 0;
+        if (ws->magic_ring_cache) {
+            if (!nexus_v1_magic_ring_render_cached(ws->magic_ring_cache, ws->surface,
+                    ws->scratch, ring, display.cram, display.cram_size, display.registers,
+                    display.registers_size, (uint16_t)first)) return 0;
+        } else {
+            for (unsigned slot = 0; slot < 8u; ++slot)
+                if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
+                        display.cram, display.cram_size, display.registers,
+                        display.registers_size, palette, 256)) return 0;
+            if (!nexus_v1_magic_ring_compose_at(ws->surface, ws->scratch, ring->menu,
+                    ring->menu_size, ring->selection, (uint16_t)first)) return 0;
+        }
     }
     if (gameplay_receipt) {
         Nexus_V1_GameplaySceneRenderReceipt gameplay;

@@ -94,6 +94,11 @@ unchanged. A changed snapshot is checked against the retail palette again.
 An invalid join leaves the installed scene and the cached valid snapshot intact.
 The retail scene regression exercises repeated ring selections and rejection of
 a changed CRAM snapshot.
+The gameplay render workspace also retains the eight decoded ring sprites.
+It compares the complete menu and display snapshots before reuse and validates
+changed inputs against the retail source. The regression compares all six
+selections with the uncached compositor and checks rejection of changed menu
+and CRAM bytes.
 
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
