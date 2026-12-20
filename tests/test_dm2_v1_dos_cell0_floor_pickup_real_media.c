@@ -202,6 +202,37 @@ int main(void)
         if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
+    /* SKProject DRAW_STATIC_OBJECT walks only 15 center-cell slots. These
+     * direction-0 records resolve to slot position 16 from facing east,
+     * outside that source walk even though the records remain on floors. */
+    if (dm2_v1_viewport_object_5x5_pos(0, 1) != 16 ||
+        dm2_v1_viewport_static_object_display_index(0, 16) != -1)
+        goto fail;
+    {
+        static const int hidden[][4] = {
+            {39, 21, 8, 0x2855}, {42, 12, 3, 0x1884}
+        };
+        for (size_t i = 0; i < sizeof(hidden) / sizeof(hidden[0]); ++i) {
+            int map = hidden[i][0], sx = hidden[i][1], sy = hidden[i][2];
+            int blocked = 0;
+            dm2_v1_runtime_set_position(map, sx, sy, 1);
+            view.dm2State.party_x = sx;
+            view.dm2State.party_y = sy;
+            view.dm2State.party_dir = 1;
+            M11_GameView_Draw(&view, frame, 320, 200);
+            if (dm2_v1_dungeon_get_square_type(dungeon, map, sx, sy) != 1 ||
+                !square_contains(dungeon, map, sx, sy,
+                    (uint16_t)hidden[i][3]) ||
+                frame_draws_item((uint16_t)hidden[i][3]) ||
+                !dm2_v1_runtime_floor_item_creature_blocks_click(
+                    map, sx, sy, 0u, &blocked) || !blocked)
+                goto fail;
+            dm2_v1_runtime_set_position(map, sx, sy, 0);
+            view.dm2State.party_dir = 0;
+            M11_GameView_Draw(&view, frame, 320, 200);
+            if (!frame_draws_item((uint16_t)hidden[i][3])) goto fail;
+        }
+    }
     dm2_v1_runtime_set_position(26, 3, 7, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 7;

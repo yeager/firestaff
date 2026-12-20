@@ -1422,9 +1422,15 @@ objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
 `DM2_DRAW_STATIC_OBJECT`; Firestaff now excludes those records from floor
 art. At `(1,8,north)` and `(1,7,north)`, the authenticated item material
 trace count is zero and the accepted presented viewport crops are updated.
-A grey wall ornament remains visible at the left edge; compare its source
-wall-side record and an aligned original-executable frame before claiming
-complete corridor pixel parity.
+A grey wall ornament remains visible at the left edge. A read-only trace
+identifies WALL_GFX 91 on map-0 wall `(0,5)`, source cells 12 and 7; the
+source `DM2_DRAW_WALL_TILE` admits ornaments for both cells. The local
+DOSBox-X entry crop also contains a narrow grey sliver, while Firestaff
+exposes a wider one. The nearer Firestaff wall panel at source pass 12 has
+transparent pixels near this edge, so its current opaque-pixel replay does
+not cover the whole ornament. Establish an instrumented original pose and
+the source clip/overpaint that narrows it before claiming complete corridor
+pixel parity.
 
 The corridor regression now covers the full 224×136 dungeon viewport at
 both poses. The next visual parity check needs an original DOS capture with
@@ -5141,13 +5147,14 @@ A read-only census found six additional mixed DB4/item squares: map 20
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
 on the first step at all six. Original-media M11 fixtures now verify both
 map-20 squares and map 40 `(11,9)` from same-square facing-1 poses: their
-items have nonempty
-material traces, the source creature gate blocks cell-0 clicks, and no
-accepted item click zone appears. A diagnostic of map 39 `(21,8)` and map 42
-`(12,3)` found no item material trace from the same-square pose despite
-records in their chains; their image eligibility needs source comparison.
-Pixel parity, the other three mixed squares,
-alternate poses and later tick behavior remain unverified.
+items have nonempty material traces, the source creature gate blocks cell-0
+clicks, and no accepted item click zone appears. Map 39 `(21,8)` and map 42
+`(12,3)` are floor tiles with direction-0 DB10/DB6 records. From facing east,
+their records resolve to 5×5 position 16, outside SKProject's 15-slot
+center-cell walk; original-media tests confirm the records remain present
+but produce no item traces from facing east and do render from facing north.
+Other facings, pixel parity, map 43 `(7,8)` and later tick behavior remain
+unverified.
 Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
