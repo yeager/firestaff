@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve the spacing column in CSB Amiga dialog version labels.
+
+- Correct CSB FM Towns Japanese direct ASCII message baselines.
+
 - Preserve CSB FM Towns champion and modal command ordering through the native input queue.
 - Hand off the CSB Amiga entrance immediately after its final composite without waiting for the rattle to finish.
 

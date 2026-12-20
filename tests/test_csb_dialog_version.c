@@ -54,5 +54,33 @@ int main(void)
             }
         }
     }
+    {
+        static const CSB_V1_VariantId amiga[] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        M11_FontState font = {0};
+        unsigned char frame[320 * 200];
+        font.loaded = 1;
+        font.bitmap['V'] = font.bitmap['3'] = font.bitmap['.'] = 0x10;
+        font.bitmap['1'] = font.bitmap['5'] = 0x10;
+        for (size_t n = 0; n < sizeof(amiga) / sizeof(amiga[0]); ++n) {
+            memset(frame, 0xee, sizeof(frame));
+            if (!m11_csb_draw_dialog_version(&font, frame, 320, 200, 0, 33, amiga[n]))
+                return 1;
+            for (int y = 0; y < 200; ++y)
+                for (int x = 0; x < 320; ++x) {
+                    unsigned char expected = 0xee;
+                    if (y >= 36 && y < 42 && x >= 192 && x < 216) {
+                        int col = (x - 192) % 6;
+                        if (col < 5) expected = y == 36 && col == 0 ? 2 : 1;
+                    }
+                    if (frame[y * 320 + x] != expected) {
+                        fprintf(stderr, "Amiga dialog pixel mismatch at %d,%d\n", x, y);
+                        return 1;
+                    }
+                }
+        }
+    }
     return 0;
 }

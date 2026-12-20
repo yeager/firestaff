@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "csb_v1_runtime_pc34_compat.h"
 #include "font_m11.h"
+#include "m11_csb_amiga_text.h"
 
 /* ReDMCSB DIALOG.C:F0427 selects the label at compile time. The
  * supported CSB media profiles select the corresponding engine build. */
@@ -37,9 +38,17 @@ static inline int m11_csb_draw_dialog_version(
     int x = viewport_x + 192;
     int y = viewport_y + 7 - 4;
     if (!version || !M11_Font_IsLoaded(font) || !pixels) return 0;
-    for (; *version; ++version, x += 6)
-        M11_Font_DrawChar(font, pixels, width, height, x, y,
-                          (unsigned char)*version, 2u, 1, 1);
+    for (; *version; ++version, x += 6) {
+        if (variant == CSB_V1_VARIANT_AMIGA31_EN ||
+            variant == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            variant == CSB_V1_VARIANT_AMIGA35_EN ||
+            variant == CSB_V1_VARIANT_AMIGA35_MULTI)
+            m11_csb_amiga_draw_text_char(font, pixels, width, height, x, y,
+                                         (unsigned char)*version, 2u, 1, 1);
+        else
+            M11_Font_DrawChar(font, pixels, width, height, x, y,
+                              (unsigned char)*version, 2u, 1, 1);
+    }
     return 1;
 }
 

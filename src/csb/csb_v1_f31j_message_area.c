@@ -114,7 +114,10 @@ static int fragment(CSB_F31JMessageArea *a, const uint8_t *p, size_t n,
      * for direct output, and 17-2-(Japanese ? 0 : 1) for the
      * new-row bitmap. TEXT2.C F0644 places ASCII at baseline-4
      * and Japanese at baseline-15. */
-    int y = pending ? (jp ? 0 : 10) : a->row * 17;
+    /* F0046 -> F0053 -> F0644 uses the same baseline for both fonts.
+     * The six-row M653 font starts four pixels above that baseline,
+     * while the sixteen-row Japanese font starts fifteen above it. */
+    int y = pending ? (jp ? 0 : 10) : a->row * 17 + (jp ? 0 : 11);
     uint32_t *dst = pending ? buffer : a->screen;
     int h = pending ? 17 : 33;
     for (size_t i = 0; i < n && p[i]; ) {

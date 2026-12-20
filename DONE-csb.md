@@ -5869,3 +5869,16 @@ Pointer movement requests a redraw while the source clock waits for input.
 Synthetic planar and public pointer-render tests pass. Held champion cursors
 retain the host fallback pending a source-backed implementation. Matched
 interactive cursor timing remains unverified.
+
+## CSB F31J direct message baselines (2026-12-20)
+
+ReDMCSB TEXT.C F0046 calls F0053 with the Japanese baseline for both
+fonts. TEXT2.C F0644 places the six-row ASCII font four pixels above it
+and the sixteen-row Japanese font fifteen pixels above it. The direct
+ASCII path now uses that eleven-pixel offset, including before a scroll.
+Focused C015 tests cover direct, mixed, scrolled and expired rows.
+An original font-ROM capture remains necessary for glyph pixel parity.
+
+## CSB Amiga dialog version spacing (2026-12-20)
+
+DIALOG.C F0427 and TEXT2.C F0644 draw five pixels and advance six on Amiga. The version label now preserves the spacing column. A focused synthetic pixel test covers the four supported Amiga variants. Original-frame comparison remains open.
