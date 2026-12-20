@@ -16057,8 +16057,19 @@ paths. Its nested drawing return retains the distinct $D107 frame and resumes
 at $D108. Original-media tests compare the positive instructions against an
 independent opcode oracle across controlled branches.
 
-The second ground wrapper executes its timed glyph return and the
-$C8B7/$C8C5 scan to the next branch or child call. JP/US original-media
-tests compare the scan instructions against an independent opcode oracle.
-The US third-command $D129 pointer reader retains its $D12B frame and
-reaches the tile-builder handoff.
+The second ground wrapper's bounded scan and its original-media opcode
+tests cover the $C8B7/$C8C5 instructions. The US third-command $D129
+pointer reader retains its $D12B frame and reaches the tile builder.
+
+Source review corrected the wrapper's additional glyph JSR, TXA and
+reverse TII offsets. The mapper now jumps to its computed selected-slot
+target. Controlled tests isolate the post-call tail and verify the
+original instruction starts and timing. The additional glyph prefix
+and the US $D176 inline collision helper have source-bound tests.
+
+The selected ground mapper enters the regional slot loops. The bounded
+owners execute the band tests, descriptor advance and loop continuation
+with original-media opcode comparisons. The first draw callee remains a
+separate handoff. The US collision body through $D198 also has source-bound
+instruction tests. An independent JP map-read verifier matches three
+observed reads to authenticated Track 02.

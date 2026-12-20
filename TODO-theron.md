@@ -4107,6 +4107,7 @@ Continue the source-owned ground wrapper and its subsequent callers. The US
 third-command positive path and nested drawing return are bounded and
 differentially tested. Strict replay still has no native position changes.
 
-Continue the selected ground scan after $C8F0/$C8FE or $5B0D/$5B0F.
-Continue the US $D176 collision call at $5D64. Verify native movement
-and game-driven save and reload after reaching the live dungeon.
+Continue the selected-slot drawing callee at $4958/$495E and the nested
+glyph calls after the wrapper's extra glyph prefix. Continue the US
+collision body after its bounded $D132..$D198 instructions. Verify native
+movement and game-driven save and reload after reaching the live dungeon.

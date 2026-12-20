@@ -38,4 +38,17 @@ static inline bool theron_v1_startup_ground_caller_step(
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The second inline gateway resumes at the following JSR, after the
+ * first caller's RTS. The next callee owns the newly pushed frame. */
+static inline bool gr_real_slot_caller_finish_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ uint16_t pc=jp?0xc81au:0xc828u, target=jp?0xc85du:0xc86bu;
+ const uint8_t code[]={0x20,(uint8_t)target,(uint8_t)(target>>8),0x60};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->pc!=pc || cpu->sp!=0xebu ||
+    !gr_caller_frame(b,jp) || !gr_code(b,pc,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu;
+ if(!gr_jsr(b,&c,target)) return false;
+ *cpu=c; *cycles=7; return true;
+}
 #endif

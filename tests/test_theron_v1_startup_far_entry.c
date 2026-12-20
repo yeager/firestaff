@@ -816,6 +816,42 @@ static void check(const char *path,const char *md5,bool jp)
         } while(rr==THERON_START_FRET_STEP);
         assert(cpu.core.pc==0xd01d && cpu.core.sp==0xdb && mpr[6]==0x6f);
     }
+    if (!jp) {
+        /* $5D64 selects $6B:$712F through the real far wrapper.
+         * The command's $D178 return remains below the trampoline. */
+        memset(memory,0,sizeof memory); memory[0x2000]=0x68; memory[0x4036]=0x50;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+((0x5d64u)&8191u),memory+0x5d64,6));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+7u*8192u+(0xd176u&8191u),memory+0xd176,3));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,
+            base+3u*8192u+(0x712fu&8191u),memory+0xd12f,8));
+        memcpy(memory+0x45e3,far.wrapper,sizeof far.wrapper);
+        const uint8_t first[]={0x66,0x5d,0x78,0xd1,0x7d,0x45,0x27,0x46,0x6e,0x78,0xc4};
+        const uint8_t outer[]={0x27,0x46,0x6a,0x91,0x5d,0xcf,0xcd,0x7d,0x45,
+            0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(memory+0x21dc,first,sizeof first);
+        memcpy(memory+0x21eb,outer,sizeof outer);
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=0x5d64,.sp=0xdb,.p=0}};
+        mpr[0]=0xff; mpr[1]=0xf8; mpr[2]=0x68; mpr[3]=0x74;
+        mpr[6]=0x6f; mpr[7]=0; write_count=0; entry=(TheronV1StartupFarEntry){0};
+        memory[0x21df]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[0x21df]^=1;
+        memory[0xd177]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[0xd177]^=1;
+        unsigned n=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++n<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(cpu.core.pc==0xd12f && cpu.core.sp==0xd6 && mpr[6]==0x6b);
+        assert(memory[0x21d7]==0x27 && memory[0x21d8]==0x46 &&
+            memory[0x21d9]==0x6f && memory[0x21da]==0x68 &&
+            memory[0x21db]==0x5d && memory[0x21dc]==0x66 &&
+            memory[0x21dd]==0x5d && memory[0x21de]==0x78 && memory[0x21df]==0xd1);
+    }
     free(raw);
     free(assets);
 }

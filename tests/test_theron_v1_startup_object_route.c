@@ -4,6 +4,33 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do { if (!(x)) { fprintf(stderr,"line %d: %s\n",__LINE__,#x); goto done; } } while (0)
+/* Match each post-call wrapper instruction against the original stream. */
+static bool return_opcode(TheronV1SceneColdMappedBus *bus,
+    const TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+ static const uint8_t wrapper[][3]={
+  {27,0x68,4},{28,0x85,4},{30,0x68,4},{31,0x8d,5},{34,0xa2,2},
+  {36,0x73,0},{43,0x68,4},{44,0x53,5},{46,0x68,4},{47,0x53,5},
+  {49,0x8a,2},{50,0x4c,4}};
+ static const uint8_t mapper[][3]={
+  {0,0x18,2},{1,0x65,4},{3,0x85,4},{5,0x90,0},{7,0xe6,6},
+  {9,0xa5,4},{11,0x85,4},{13,0x68,4},{14,0x85,4},
+  {16,0x68,4},{17,0x85,4},{19,0x6c,7}};
+ uint16_t w=jp?0x5e3a:0x5e60,h=jp?0x59a3:0x59a5,q=jp?0xc7dd:0xc7eb;
+ uint8_t opcode,expected=0; bool found=false;
+ for(unsigned i=0;i<sizeof wrapper/sizeof wrapper[0];i++)
+  if(cpu->pc==w+wrapper[i][0]) {
+   expected=wrapper[i][1]; *cycles=wrapper[i][2]; found=true;
+  }
+ for(unsigned i=0;i<sizeof mapper/sizeof mapper[0];i++)
+  if(cpu->pc==h+mapper[i][0]) {
+   expected=mapper[i][1]; *cycles=mapper[i][2]; found=true;
+   if(mapper[i][0]==5) *cycles=(cpu->p&1u)?2u:4u;
+  }
+ if(cpu->pc==q) { expected=0x60; *cycles=7; found=true; }
+ return found && theron_v1_scene_cold_bus_read(bus,cpu->pc,&opcode) &&
+        opcode==expected;
+}
 static void w(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 {
  ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v;
@@ -670,30 +697,54 @@ static bool run(const char *path,const char *md5,bool jp)
   C(ram[0x93]==(uint8_t)expected && ram[0x94]==(uint8_t)(expected>>8));
   C(ram[0x9d]==1 && ram[0x9e]==2 && ram[0x9f]==0x35 && ram[0xa0]==6 && ram[0xa3]==0);
   C(h->cpu.a==6 && (!jp || h->cpu.y==3));
-  /* The inline offset lands on RTS, not the next slot's LDA.
-   * Return through the timed TII and into the original far restore. */
+  /* The inline offset lands on RTS. The next source instruction calls
+   * the separate glyph helper before the reverse transfer. */
   C(gr_return_begin(&h->bus,&h->cpu,jp));
   ram[0x1e4]^=1u;
   C(!gr_return_begin(&h->bus,&h->cpu,jp));
   ram[0x1e4]^=1u;
   cd[(jp?0x5e52u:0x5e78u)-0x4000u]^=1u;
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  C(h->cpu.pc==(jp?0xa48cu:0xa319u) && h->cpu.sp==0xdfu);
+  /* Isolate the post-call tail with a controlled RTS frame. The helper
+   * has its own source-bound tests and remains a separate handoff here. */
+  uint8_t retlo,rethi;
+  C(gr_pop(&h->bus,&h->cpu,&retlo) && gr_pop(&h->bus,&h->cpu,&rethi));
+  C((uint16_t)(retlo|((unsigned)rethi<<8))==(jp?0x5e54u:0x5e7au));
+  h->cpu.pc=(uint16_t)((retlo|((unsigned)rethi<<8))+1u);
+  b.remaining=0;
   C(!gr_return_begin(&h->bus,&h->cpu,jp));
   cd[(jp?0x5e52u:0x5e78u)-0x4000u]^=1u;
   for(unsigned i=0;i<24;i++) { ram[(jp?0xf2cu:0xf09u)+i]=(uint8_t)(i^0xa5); ram[0x8e + i]=0; }
   unsigned tail=0;
-  while(h->cpu.pc!=(jp?0x4578u:0x457eu) && tail++<40u) {
+  while(h->cpu.pc!=(jp?0xc772u:0xc780u) && tail++<40u) {
    uint16_t pc=h->cpu.pc;
+   unsigned expected_cycles=0;
+   C(return_opcode(&h->bus,&h->cpu,jp,&expected_cycles));
    uint64_t before=line.master.elapsed_master;
-   C(theron_v1_native_boot_bridge_step(&b,100000u)==THERON_BOOT_BRIDGE_STEP);
-   if(pc==(jp?0x5e5bu:0x5e81u))
+   TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(&b,100000u);
+   if(result!=THERON_BOOT_BRIDGE_STEP)
+    fprintf(stderr,"return tail rejected pc=%04x sp=%02x result=%d\n",pc,h->cpu.sp,result);
+   C(result==THERON_BOOT_BRIDGE_STEP);
+   if(pc==(jp?0x5e5eu:0x5e84u))
     C(line.master.elapsed_master-before==(17u+6u*24u)*3u);
+   else C(b.remaining==expected_cycles*3u);
    b.remaining=0;
   }
-  C(tail<40u && h->cpu.sp==0xe9u && h->bus.mpr[5]==0x70u &&
-    b.startup_ground_glyph_active && b.startup_ground_return);
+  C(tail<40u && h->cpu.pc==(jp?0xc772u:0xc780u) &&
+    h->cpu.sp==0xe7u && h->bus.mpr[5]==0x70u);
   C(ram[1]==glyph_saved_ram[0x1e6] && ram[2]==glyph_saved_ram[0x1e7]);
-  C(ram[3]==(jp?0xddu:0xebu) && ram[4]==0xc7u);
+  C(ram[3]==(jp?0x72u:0x80u) && ram[4]==0xc7u);
   for(unsigned i=0;i<24;i++) C(ram[0x8e + i]==(uint8_t)(i^0xa5));
+  /* The computed target enters the selected-slot owner. Isolate its
+   * eventual RTS to test the enclosing far restore separately. */
+  C(b.startup_ground_cont_phase==7u && !b.startup_ground_glyph_active);
+  h->cpu.pc=(jp?0xc772u:0xc780u)+60u;
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  b.remaining=0;
+  C(h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe9u &&
+    h->bus.mpr[5]==0x70u &&
+    b.startup_ground_glyph_active && b.startup_ground_return);
   /* The inline gateway stored its descriptor length in the stack
    * work area indexed by $D6. Exercise its real restore and RTS. */
   ram[0xd6]=0x80u; ram[0x37f]=5u;

@@ -592,6 +592,101 @@ static bool run(const char *path,const char *md5,bool jp)
    cpu=(TheronV1ColdCpu){.pc=0xd176,.sp=0xdf};
    CHECK(theron_v1_native_game_command_third_draw_step(&bus,&cpu,&cycles) &&
          cpu.pc==0x5d64 && cpu.sp==0xdd && ram[0x1de]==0x78 && ram[0x1df]==0xd1);
+   /* The banked collision target starts with an inline-helper JSR.
+    * Its trampoline and all outer command frames remain live. */
+   {
+    size_t off=base+3u*8192u+0x112fu;
+    for(unsigned i=0;i<8;i++) {
+     size_t u=off+i, physical=(u/2048u)*2352u+16u+u%2048u;
+     CHECK(physical<(size_t)len); cd[3u*8192u+0x112fu+i]=raw[physical];
+    }
+    bus.mpr[6]=0x6b;
+    word(ram,0x1d7,0x4627); ram[0x1d9]=0x6f;
+    word(ram,0x1da,0x5d68);
+    word(ram,0x1dc,0x5d66); word(ram,0x1de,0xd178);
+    cpu=(TheronV1ColdCpu){.pc=0xd12f,.sp=0xd6,.p=0};
+    ram[0x1d9]^=1;
+    CHECK(!theron_v1_native_game_command_third_collision_step(&bus,&cpu,&cycles));
+    ram[0x1d9]^=1;
+    cd[3u*8192u+0x112fu]^=1;
+    CHECK(!theron_v1_native_game_command_third_collision_step(&bus,&cpu,&cycles));
+    cd[3u*8192u+0x112fu]^=1;
+    CHECK(theron_v1_native_game_command_third_collision_step(&bus,&cpu,&cycles) &&
+          cpu.pc==0x45a5 && cpu.sp==0xd4 && cycles==7 &&
+          ram[0x1d5]==0x31 && ram[0x1d6]==0xd1);
+    /* Execute the real US inline helper, including its self-modified
+     * destination and interrupt-atomic RAM copy. */
+    {
+     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+     TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+     TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+     uint8_t control=0, expected[10];
+     CHECK(vdc); theron_v1_vdc_device_init(vdc);
+     CHECK(theron_v1_vdc_display_frame_begin(&display,vdc));
+     CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+     CHECK(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+     CHECK(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+     ram[0xd7]=0x20;
+     for(unsigned i=0;i<10;i++) expected[i]=rd(&bus,(uint16_t)(0x2935+i));
+     cd[0x5a5]^=1;
+     CHECK(!theron_v1_native_game_command_collision_inline_step(&bus,&cpu,&cycles));
+     cd[0x5a5]^=1;
+     ram[0x1d5]^=1;
+     CHECK(!theron_v1_native_game_command_collision_inline_step(&bus,&cpu,&cycles));
+     ram[0x1d5]^=1;
+     for(unsigned i=0;cpu.pc!=0x45c3u && i<24;i++)
+      CHECK(theron_v1_native_game_command_collision_inline_step(&bus,&cpu,&cycles));
+     CHECK(cpu.pc==0x45c3 && cpu.sp==0xd2 && ram[0xd7]==0x2a);
+     TheronV1NativeLoadedTia transfer={0};
+     CHECK(!theron_v1_native_game_command_collision_transfer_begin(&transfer,&bus,&cpu,4));
+     CHECK(theron_v1_native_game_command_collision_transfer_begin(&transfer,&bus,&cpu,3));
+     TheronV1NativeTiaResult tr;
+     do { tr=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,20); }
+     while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+     CHECK(tr==THERON_NATIVE_TIA_DONE && cpu.pc==0x45ca && cpu.sp==0xd2);
+     for(unsigned i=0;i<10;i++) CHECK(rd(&bus,(uint16_t)(0x2420+i))==expected[i]);
+     CHECK(theron_v1_native_game_command_collision_inline_step(&bus,&cpu,&cycles));
+     CHECK(theron_v1_native_game_command_collision_inline_step(&bus,&cpu,&cycles));
+     CHECK(cpu.pc==0xd132 && cpu.sp==0xd4 && cycles==7);
+     /* Authenticate the entire collision bank from the original track.
+      * First exercise the mismatched-mode return, then the call path. */
+     for(unsigned i=0;i<8192;i++) {
+      size_t u=base+3u*8192u+i, physical=(u/2048u)*2352u+16u+u%2048u;
+      CHECK(physical<(size_t)len); cd[3u*8192u+i]=raw[physical];
+     }
+     ram[0x8a]=1; ram[0x29]=0x22; ram[0x3e]=0x23;
+     cpu=(TheronV1ColdCpu){.pc=0xd132,.sp=0xd4,.a=1,.x=5,.y=7,.p=0};
+     cd[3u*8192u+0x1132u]^=1;
+     CHECK(!theron_v1_native_game_command_collision_body_step(&bus,&cpu,&cycles));
+     cd[3u*8192u+0x1132u]^=1;
+     for(unsigned i=0;cpu.pc!=0x45cdu && i<24;i++)
+      CHECK(theron_v1_native_game_command_collision_body_step(&bus,&cpu,&cycles));
+     CHECK(cpu.pc==0x45cd && cpu.sp==0xd6 && cpu.a==0x22 && cpu.x==7 &&
+           ram[0x8b]==1 && ram[0x8c]==5 && ram[0x8d]==7 &&
+           !(cpu.p&1u) && (cpu.p&0x80u));
+     ram[0x8a]=2; ram[0x3e]=ram[0x29];
+     cpu=(TheronV1ColdCpu){.pc=0xd132,.sp=0xd4,.a=3,.x=6,.y=8,.p=0};
+     for(unsigned i=0;cpu.pc!=0x47a2u && i<24;i++)
+      CHECK(theron_v1_native_game_command_collision_body_step(&bus,&cpu,&cycles));
+     CHECK(cpu.pc==0x47a2 && cpu.sp==0xd2 && cpu.x==0x22 && cpu.a==1 &&
+           ram[0x1d3]==0x55 && ram[0x1d4]==0xd1 && cycles==7);
+     /* The distance path compares against the original bank table.
+      * At index zero the threshold is seven. Exercise both outcomes. */
+     ram[0x8a]=0; ram[0x41]=0;
+     for(unsigned distance=0;distance<=10;distance+=10) {
+      ram[0x40]=(uint8_t)distance;
+      cpu=(TheronV1ColdCpu){.pc=0xd132,.sp=0xd4,.a=0,.x=0,.y=0,.p=0};
+      uint16_t end=distance?0x45cdu:0xd199u;
+      for(unsigned i=0;cpu.pc!=end && i<32;i++)
+       CHECK(theron_v1_native_game_command_collision_body_step(&bus,&cpu,&cycles));
+      CHECK(cpu.pc==end && ram[0xc4]==distance);
+      if(distance) CHECK(cpu.sp==0xd6 && (cpu.p&1u));
+      else CHECK(cpu.sp==0xd2 && ram[0x1d3]==0x96 &&
+                 ram[0x1d4]==0xd1 && cycles==8);
+     }
+     free(vdc);
+    }
+   }
    free(vdc);
   }
  }

@@ -75,4 +75,15 @@ bool theron_v1_native_game_command_third_draw_step(TheronV1SceneColdMappedBus *,
 /* Selected US third-command pointer reader, retaining the $D12B frame. */
 bool theron_v1_native_game_command_third_pointer_step(
  TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* US third-command collision gateway and its banked first JSR. */
+bool theron_v1_native_game_command_third_collision_step(
+ TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* US collision inline helper and its interrupt-atomic RAM TII. */
+bool theron_v1_native_game_command_collision_inline_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_native_game_command_collision_transfer_begin(
+    TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+/* Source-qualified US collision body after the inline helper returns. */
+bool theron_v1_native_game_command_collision_body_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

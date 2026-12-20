@@ -1,4 +1,6 @@
 #include "theron_v1_startup_ground_cont_renderer.h"
+#include "theron_v1_startup_real_slot.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,6 +96,13 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(i<50 && a.sp==0xe3 && rd(&x,0x21e4)==(jp?0x47:0x55));
   if(sample==0) {
    unsigned count=0;
+   /* The selected-slot loop decrements the original six-entry counter.
+    * All live iterations retain the same caller frame. */
+   for(unsigned slot=0;slot<=7;slot++) {
+    ar[0x1e6]=(uint8_t)slot;
+    CHECK(gr_cont_outer(&x,jp)==(slot>=1u && slot<=6u));
+   }
+   ar[0x1e6]=6;
    ar[0x1e6]^=1; CHECK(!theron_v1_startup_ground_cont_renderer_step(&x,&a,&cycles,jp));
    ar[0x1e6]^=1;
    while(a.pc!=(jp?0xa47du:0xa30au) && count++<150u)
@@ -122,17 +131,37 @@ static bool run(const char *path,const char *md5,bool jp)
    while(a.pc!=(jp?0x5e52u:0x5e78u) && count++<500u)
     CHECK(theron_v1_startup_ground_cont_glyph_loop_step(&x,&a,&cycles,jp));
    CHECK(gr_cont_return_begin(&x,&a,jp));
+   CHECK(gr_cont_return_step(&x,&a,&cycles,jp) && cycles==7 &&
+         a.pc==(jp?0xa48cu:0xa319u) && a.sp==0xddu);
+   /* Isolate the post-call tail using the saved JSR return. The
+    * additional glyph helper is checked independently. */
+   uint8_t retlo,rethi;
+   CHECK(gr_pop(&x,&a,&retlo) && gr_pop(&x,&a,&rethi));
+   CHECK((uint16_t)(retlo|((unsigned)rethi<<8))==(jp?0x5e54u:0x5e7au));
+   a.pc=(uint16_t)((retlo|((unsigned)rethi<<8))+1u);
    count=0;
-   while(a.pc!=(jp?0x5e5bu:0x5e81u) && count++<40u)
+   while(a.pc!=(jp?0x5e5eu:0x5e84u) && count++<40u)
     CHECK(gr_cont_return_step(&x,&a,&cycles,jp));
    CHECK(gr_cont_return_tii(&tia,&x,&a,jp,3));
    do { tr=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u); }
    while(tr==THERON_NATIVE_TIA_STEP);
    CHECK(tr==THERON_NATIVE_TIA_DONE);
    count=0;
-   while(a.pc!=(jp?0xc8b7u:0xc8c5u) && count++<100u)
+   while(a.pc!=(jp?0xc84cu:0xc85au) && count++<100u)
     CHECK(gr_cont_return_step(&x,&a,&cycles,jp));
-   CHECK(a.pc==(jp?0xc8b7u:0xc8c5u) && a.sp==0xe5u && x.mpr[5]==0x70u);
+   CHECK(a.pc==(jp?0xc84cu:0xc85au) && a.sp==0xe5u && x.mpr[5]==0x70u);
+   /* Last slot returns through the second inline gateway, then calls
+    * the next regional ground owner. */
+   ar[0x1e6]=1; count=0;
+   while(a.pc!=(jp?0x4578u:0x457eu) && count++<20u)
+    CHECK(gr_real_slot_second_step(&x,&a,&cycles,jp));
+   CHECK(a.pc==(jp?0x4578u:0x457eu) && a.sp==0xe9u);
+   ar[0xd6]=0x80; ar[0x37f]=2; count=0;
+   while(a.pc!=(jp?0xc81au:0xc828u) && count++<40u)
+    CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,jp,&cycles));
+   CHECK(a.pc==(jp?0xc81au:0xc828u) && a.sp==0xebu);
+   CHECK(gr_real_slot_caller_finish_step(&x,&a,&cycles,jp) && cycles==7 &&
+         a.pc==(jp?0xc85du:0xc86bu) && a.sp==0xe9u);
    free(vdc);
   }
   /* Restore the two source bytes modified by the caller before the next case. */

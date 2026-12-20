@@ -2140,16 +2140,24 @@ instructions, including cycles, registers, mapped banks and memory.
 The strict replay still stops at the selected ground wrapper before live
 movement or game-driven save and reload.
 
-## Selected ground scan
+## Selected ground return and scan
 
-The second ground wrapper retains the two saved X bytes through its
-renderer, glyph loop and timed return. The continuation executes the
-regional $C8B7/$C8C5 scan to the branch target $C8F0/$C8FE or the
-$5B0D/$5B0F child call. JP uses RMB5 where US uses CLI and AND.
-Original-media tests compare both instruction streams, including flags,
-stack, memory and cycles, against an independent opcode oracle.
+The wrapper calls a second glyph helper at $A48C/$A319 before restoring
+its registers and clocking the reverse TII. Both wrapper owners retain
+the distinct first and second stack frames. The mapper executes TXA
+before the jump and uses the resulting pointer. The first targets are
+$C772/$C780 and $C84C/$C85A, respectively.
 
-The US third-command $D129 call now reaches its pointer reader and
-authenticated tile-builder handoff with the distinct $D12B return frame.
-The $D176 collision call remains a separately bounded path. These
-controlled checks do not establish live movement or a native save.
+The selected-slot loop executes its band tests at $C772/$C780 before
+the far RTS at $C7DD/$C7EB. The second loop advances its descriptor at
+$C84C/$C85A and returns to the caller for the next iteration or restores
+the outer frame. The bounded owners have original-media opcode tests.
+The first drawing call at $4958/$495E and the extra glyph helper's
+nested call remain separate handoffs. These checks do not establish
+live movement or a native save.
+
+The US third-command $D129 call reaches its pointer reader and tile
+builder with the $D12B return frame. The $D176 collision entry executes
+its inline helper and timed RAM TII through $D132. The collision body
+executes through $D198 and leaves the next called owner or return to its
+caller. Original-media tests cover the source and controlled branches.
