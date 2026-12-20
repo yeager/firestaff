@@ -85,12 +85,21 @@ static int dm1cavern_watch_c14(M11_GameViewState *s,const char *where)
         if(dm1topaz_word(raw)==THING_NONE&&s->world.things->projectiles[i].next==THING_NONE&&
             !s->world.projectiles.entries[i].reserved3) {
             int futureMoves=0;
-            for(int event=0;event<s->world.timeline.count;event++)futureMoves+=
-                s->world.timeline.events[event].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[event].aux0==i;
+            int native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+            int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+            for(int event=0;event<rows;event++) {
+                struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+                if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,event,&source,&payload))continue;}
+                else payload=s->world.timeline.events[event];
+                futureMoves+=payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==i;
+            }
+            /* PROJEXPL.C F0215 frees C14 by setting Next=FFFF; it does not
+             * clear EventIndex. A retired slot may retain its former index. */
             CAVERN_REQUIRE(key_owner_count(s,(unsigned short)(0x3800|i))==0&&futureMoves==0&&
-                s->world.things->projectiles[i].eventIndex==0xffff&&dm1topaz_word(raw+6)==0xffff,
-                "actually retired spell has no physical or C49 event owner after exact raw/typed/runtime release");
-            fprintf(stderr,"actual Cavern C14 retired slot%d rawNextFFFF typedNextFFFF runtime0 owners0 C49none tick%u\n",i,s->world.gameTick);
+                s->world.things->projectiles[i].eventIndex==dm1topaz_word(raw+6),
+                "actually retired spell has no physical or C49 event owner and retains matching raw/typed source fields");
+            fprintf(stderr,"actual Cavern C14 retired slot%d rawNextFFFF typedNextFFFF runtime0 owners0 C49none retainedEventIndex%u tick%u\n",
+                i,s->world.things->projectiles[i].eventIndex,s->world.gameTick);
             dm1cavern_retired_spell_index=i;
             dm1cavern_last_spell_index=-1;
             ++dm1cavern_retired_spell_count;
@@ -272,8 +281,16 @@ static int dm1cavern_preserve_live_group(M11_GameViewState *s,int gi)
 {
     const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
     const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
+    int active=-1;
+    for(int i=0;i<s->world.creatureAICount;i++)if(s->world.creatureAI[i].reserved0==gi){
+        CAVERN_REQUIRE(active<0,"one actual ACTIVE_GROUP owns the living Cavern guard");active=i;
+    }
+    /* GROUP.C F0183 keeps the current-map C04 byte5 as an ACTIVE_GROUP
+     * source slot. The typed Cells field is the off-map packed form. */
+    int sourceCell=active>=0&&s->world.pc34ActiveGroupSourceSlotValid[active]==1?
+        s->world.pc34ActiveGroupSourceSlot[active]:g->cells;
     CAVERN_REQUIRE(g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|gi))==1&&
-        dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&raw[4]==g->creatureType&&raw[5]==g->cells&&
+        dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&raw[4]==g->creatureType&&raw[5]==sourceCell&&
         ((dm1topaz_word(raw+14)>>5)&3)==g->count,
         "ordinary disengage preserves the living group's raw/typed physical owner without a kill claim");
     for(int creature=0;creature<4;creature++)CAVERN_REQUIRE(dm1topaz_word(raw+6+creature*2)==g->health[creature],
@@ -660,7 +677,13 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
                  "the chosen route edge is still source-passable");
     if(k<4) {
         int blocker=dm1cavern_group(s,expected.newMapX,expected.newMapY);
-        if(blocker>=0)return dm1g68_navigation?0:dm1cavern_fight(s,fb,blocker,gx,gy,gd);
+        if(blocker>=0){
+            fprintf(stderr,"Cavern frontier blocker group%d type%u count%u HP%u at%d,%d party%d,%d,d%d goal%d,%d,d%d tick%u\n",
+                blocker,s->world.things->groups[blocker].creatureType,s->world.things->groups[blocker].count+1,
+                s->world.things->groups[blocker].health[0],expected.newMapX,expected.newMapY,
+                s->world.party.mapX,s->world.party.mapY,s->world.party.direction,gx,gy,gd,s->world.gameTick);
+            return dm1g68_navigation?0:dm1cavern_fight(s,fb,blocker,gx,gy,gd);
+        }
     }
     if(k<4&&expected.newMapX==20&&expected.newMapY==17&&s->world.party.mapX==20&&
         (s->world.party.mapY==16||s->world.party.mapY==18)) {
