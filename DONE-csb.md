@@ -5894,3 +5894,9 @@ F31J F7034 measures G7066 as 88 logical pixels, placing NEW DISK at x=158 before
 Amiga dialog choices now use the five-pixel F0649 glyph path within the source choice zones. The existing keyboard focus color remains a host affordance. F31J button centers are rounded in logical coordinates before doubling, preserving the native pixel phase. A synthetic ANK device tests the public file-dialog raster.
 
 Atari Ctrl+S now reaches the existing disk menu only when COMMAND.C C140 admits a party without a candidate. Focused public input tests cover ST20/ST21 and rejected states. The disk menu remains host-rendered and full save-game parity remains open.
+
+## CSB Atari inventory input and F31 utility keys (2026-12-20)
+
+Atari COMMAND.C G0447/G0448/G0449 route right-clicks to the status inventory or leader inventory according to the active panel. Public pointer tests cover opening, switching and closing on ST20/ST21.
+
+F31 CEDT006.C G2305 binds F10 to Quit and Ctrl+F4 to Undo. The SDL route now preserves modifiers and keeps host quicksave, speed and quickload shortcuts from firing while the utility owns input. Focused mapping tests cover modified and unmodified keys. Interactive keyboard timing remains unverified.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari right-click inventory routing and FM Towns utility function-key bindings.
+
 - Restore the CSB Atari Ctrl+S disk-menu route and align native Amiga and F31J dialog choices.
 
 - Align short CSB Amiga dialog messages and the F31J NEW DISK label with native layout.

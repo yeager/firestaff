@@ -57897,10 +57897,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
     }
 
-    /* ReDMCSB COMMAND.C G0447:84-105 and G0448:106-121 have
-     * no secondary-button entries for MEDIA332 (S20E/S21E). G0449's
-     * C011 covers the screen while C017 is open. Modal, frozen and
-     * resting owners have already been resolved above. */
+    /* ReDMCSB COMMAND.C G0447/G0448/G0449 route the Atari
+     * secondary button by status zone and inventory state. Modal,
+     * frozen and resting owners have already been resolved above. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile &&
         (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
@@ -57910,10 +57909,26 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
-            if (!state->inventoryPanelActive) return M11_GAME_INPUT_IGNORED;
-            (void)M11_GameView_ToggleInventoryPanel(state);
-            return state->inventoryPanelActive
-                ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
+            /* COMMAND.C G0447 gives right clicks in C151..154 to
+             * C007..010 before G0448's screen-wide C083. G0449's right
+             * click closes the current inventory when it is open. */
+            static const int status_left[4] = {0, 69, 138, 207};
+            if (profile->runtime.candidate_champion_ordinal)
+                return M11_GAME_INPUT_IGNORED;
+            if (y <= 28) {
+                for (int slot = 0; slot < 4; ++slot) {
+                    if (x >= status_left[slot] && x <= status_left[slot] + 42)
+                        return m11_toggle_champion_inventory(state, slot);
+                }
+            }
+            if (state->inventoryPanelActive) {
+                (void)M11_GameView_ToggleInventoryPanel(state);
+                return state->inventoryPanelActive
+                    ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
+            }
+            if (profile->runtime.leader_index >= 0)
+                return m11_toggle_champion_inventory(state, profile->runtime.leader_index);
+            return M11_GAME_INPUT_IGNORED;
         }
     }
 
