@@ -7,6 +7,8 @@ import subprocess
 import sys
 
 HASHES = {
+    "spell-skill-value/fail-rng.csv": "aa6eeb689bc605c058e6d5be3a76f988b399b774121080c9d0356c62ada56399",
+    "spell-skill-value/score-rng.csv": "25c0d37f107f71783090e2eaea7da03640531fa8f474e30ef432e6c6362d72fb",
     "RHIFIX.BIN": "472cfeb21b9023dde9d4857c6faad90b4794ee2a3195b2e100f4aedd007235e3",
     "skill-gate/skill.csv": "3a83e4e25b2bde198fc7233da98b662a4cb4315b932cba5f2efbb946315be944",
     "skill-gate/roll.csv": "10bcc611a7864269a58f2cf603d7cb50149d15fb0300257142735825e177a304",
@@ -60,6 +62,23 @@ def main():
     assert prepare("dae38080", "skill-success", [], 0) == "4 0 5"
     assert prepare("dae38080", "skill-success", [], 1) == "3 0 999"
     assert prepare("dae0ec80", "skill-gate", [], 0) == "0 0 999"
+    def prepare_rng(actions, capture, rolls, blocked):
+        offset = int(trace(capture)["r14"], 0) - 0x06000000
+        return subprocess.check_output(
+            [sys.argv[1], str(root / "RHIFIX.BIN"), actions, "--prepare-rng",
+             str(root / capture / "wram-hi.bin"), hex(offset), bytes(rolls).hex(),
+             str(blocked)], text=True).strip()
+    def initial_draw(name):
+        with (root / "spell-skill-value" / name).open(newline="") as stream:
+            return int(next(csv.DictReader(stream))["r0"], 0) & 7
+    first = initial_draw("score-rng.csv")
+    failed_first = initial_draw("fail-rng.csv")
+    assert prepare_rng("dae38080", "skill-success", [], 0) == "1 0 999 999"
+    assert prepare_rng("dae38080", "skill-success", [first], 0) == "4 1 5 43"
+    assert prepare_rng("dae38080", "skill-success", [first], 1) == "3 1 999 999"
+    assert prepare_rng("dae0e980", "skill-gate", [failed_first], 0) == "1 1 999 999"
+    assert prepare_rng("dae0e980", "skill-gate", [failed_first, roll], 0) == "2 2 999 999"
+    assert prepare_rng("dae0ec80", "skill-gate", [], 0) == "0 0 999 999"
     def effect5(actions, capture, rolls, blocked, value):
         trace_row = fail if capture == "skill-gate" else success
         offset = int(trace_row["r14"], 0) - 0x06000000

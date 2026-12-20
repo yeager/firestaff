@@ -33,4 +33,14 @@ Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare(
     const uint8_t *rolls, size_t roll_count, size_t *rolls_used,
     Nexus_V1_MagicSpellRecord *record);
 
+/* Prepare using the retail RNG order. The first byte supplies the skill
+ * callback value and subsequent bytes supply the skill checks. consumed
+ * includes the first draw when available, even on failure. The record and
+ * skill_value are published only on READY. No game state is changed. */
+Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare_rng(
+    const Nexus_V1_MagicComposer *composer, const uint8_t *rhifix, size_t rhifix_size,
+    const uint8_t *row, size_t row_size, uint8_t fixed_level, int global_blocked,
+    const uint8_t *random_values, size_t random_count, size_t *consumed,
+    Nexus_V1_MagicSpellRecord *record, uint16_t *skill_value);
+
 #endif

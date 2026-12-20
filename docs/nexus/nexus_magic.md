@@ -339,3 +339,10 @@ skill callback at the successful end of the handler.
 The caller owns RNG ordering and the callback. The private
 `spell-skill-value` traces and `nexus_magic_skill_value_capture` compare
 the intermediate register and stored word for two retail records.
+
+`nexus_v1_magic_spell_prepare_rng` combines the initial draw with the
+subsequent skill rolls. Its consumed count includes the initial draw even
+when a skill check fails. The record and callback value are published only
+when preparation succeeds. The caller still owns the RNG and effect
+execution. The preparation capture test checks the observed initial draw
+and failure roll as well as incomplete and blocked preparations.

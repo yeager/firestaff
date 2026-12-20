@@ -68,7 +68,7 @@ int main(int argc, char **argv)
         printf("%d %d %d %zu\n", result, target.index, target.global, target.offset);
         return 0;
     }
-    if ((argc == 8 && strcmp(argv[3], "--prepare") == 0) ||
+    if ((argc == 8 && (strcmp(argv[3], "--prepare") == 0 || strcmp(argv[3], "--prepare-rng") == 0)) ||
         (argc == 10 && strcmp(argv[3], "--effect5-cast") == 0)) {
         uint8_t row[0x116], rolls[256];
         size_t used = 0, count = 0, length = strlen(argv[6]);
@@ -88,6 +88,14 @@ int main(int argc, char **argv)
             unsigned value;
             if (sscanf(argv[6] + i, "%2x", &value) != 1) return 8;
             rolls[count++] = (uint8_t)value;
+        }
+        if (strcmp(argv[3], "--prepare-rng") == 0) {
+            uint16_t value = 999;
+            result = nexus_v1_magic_spell_prepare_rng(&composer, rhifix, sizeof(rhifix),
+                row, sizeof(row), (uint8_t)fixed, atoi(argv[7]), rolls, count,
+                &used, &prepared, &value);
+            printf("%d %zu %u %u\n", result, used, prepared.index, (unsigned)value);
+            return 0;
         }
         result = nexus_v1_magic_spell_prepare(&composer, rhifix, sizeof(rhifix),
             row, sizeof(row), (uint8_t)fixed, atoi(argv[7]), rolls, count, &used, &prepared);

@@ -130,3 +130,32 @@ Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare(
     *record = found;
     return NEXUS_MAGIC_PREPARE_READY;
 }
+
+Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare_rng(
+    const Nexus_V1_MagicComposer *composer, const uint8_t *rhifix, size_t rhifix_size,
+    const uint8_t *row, size_t row_size, uint8_t fixed_level, int global_blocked,
+    const uint8_t *random_values, size_t random_count, size_t *consumed,
+    Nexus_V1_MagicSpellRecord *record, uint16_t *skill_value)
+{
+    Nexus_V1_MagicSpellRecord found, prepared;
+    Nexus_V1_MagicPrepareResult result;
+    size_t checks = 0;
+    uint16_t value;
+    if (!composer || !rhifix || !row || row_size < 0x116u ||
+        !consumed || !record || !skill_value || (random_count && !random_values))
+        return NEXUS_MAGIC_PREPARE_INVALID;
+    *consumed = 0;
+    if (!nexus_v1_magic_spell_record(composer, rhifix, rhifix_size, &found))
+        return NEXUS_MAGIC_PREPARE_UNKNOWN;
+    if (!random_count) return NEXUS_MAGIC_PREPARE_NEEDS_ROLL;
+    if (!nexus_v1_magic_spell_skill_value(composer, &found, random_values[0], &value))
+        return NEXUS_MAGIC_PREPARE_INVALID;
+    result = nexus_v1_magic_spell_prepare(composer, rhifix, rhifix_size, row, row_size,
+        fixed_level, global_blocked, random_values + 1, random_count - 1, &checks, &prepared);
+    *consumed = 1 + checks;
+    if (result == NEXUS_MAGIC_PREPARE_READY) {
+        *record = prepared;
+        *skill_value = value;
+    }
+    return result;
+}
