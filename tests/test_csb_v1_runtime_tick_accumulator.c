@@ -19512,11 +19512,13 @@ static void test_csb_melee_party_adjacent_reaction(void)
             uint8_t raw[160];
             int count = 0, valid = 1;
             make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+            dm1v1_event_queue_init(&profile.timeline_queue, profile.game_time);
             raw[87] = 0u;
             raw[86] = scenario == 3 ? 23u : 2u; /* Lord Chaos is freeze-immune. */
             test_put_le16(raw, 88u, scenario == 4 ? 1u : 39u);
             test_put_le16(raw, 90u, 43u);
-            test_put_le16(raw, 96u, scenario == 4 ? 6u : 0x0226u);
+            test_put_le16(raw, 96u, scenario == 4 ? 6u :
+                scenario == 0 ? 0x0220u : 0x0226u);
             profile.party_x = 1;
             profile.party_y = 2;
             profile.party_dir = 0;
@@ -19552,6 +19554,22 @@ static void test_csb_melee_party_adjacent_reaction(void)
                     event->b_mapX == 1u && event->b_mapY == 1u;
             }
             verified = valid && count == ((scenario == 2 || scenario == 4) ? 0 : 1);
+            if (scenario == 0 && verified) {
+                /* Exercise the complete F0231 -> C31 -> C6 -> C38
+                 * path, including the intervening source tick. */
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 0u,
+                      "C31 does not run before its scheduled tick");
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (test_get_le16(raw, 96u) & 0x000fu) == 6u,
+                      "Melee reaction changes wandering group to C6");
+                CHECK(count_queued_event_type(&profile,
+                          DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+                      "Melee reaction schedules the first C38 attack");
+                CHECK(profile.active_group_state[0].target_map_x == 1 &&
+                      profile.active_group_state[0].target_map_y == 2,
+                      "Melee reaction targets the party");
+            }
             break;
         }
         if (!verified) printf("  F0231 reaction scenario %d failed\n", scenario);

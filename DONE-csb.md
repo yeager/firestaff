@@ -6045,4 +6045,6 @@ physical hits and misses when the group survives. The shared adjacent
 reaction scheduler preserves the one-tick delay, source priority and
 Freeze Life exception for archenemies. Focused tests cover hits, misses,
 frozen groups, archenemies and the last creature's death. Interactive
-combat timing remains unverified.
+combat timing remains unverified. A follow-up fixture also exercises the
+real melee action through C31 dispatch, C6 attack entry and the first C38
+event, including the intervening tick and party target.
