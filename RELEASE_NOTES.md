@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Run the CSB Amiga ending on the source PAL VBlank cadence.
+
 - Bind CSB FM Towns alcove input zones to the displayed viewport.
 
 - Align CSB Amiga stereo playback with its PAL entrance scheduler.

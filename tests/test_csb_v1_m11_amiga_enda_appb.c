@@ -29,10 +29,19 @@ int main(void)
         view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
         view->csbBootProfile = profile;
         view->gameWon = 1;
+        /* Before activation and during playback the ENDA source owns
+         * a 50 Hz PAL clock independently of the gameplay speed. */
+        if (M11_GameView_IdleTickIntervalMs(view, 100) != 20u ||
+            M11_GameView_IdleTickIntervalMs(view, 200) != 20u)
+            return 1;
         view->csbAmigaEndaActive = 1;
+        if (M11_GameView_IdleTickIntervalMs(view, 100) != 20u)
+            return 1;
         if (!csb_v1_amiga_enda_runtime_init(&view->csbAmigaEndaRuntime,
                                              done, sizeof(done))) return 1;
         result = M11_GameView_AdvanceIdleTick(view);
+        if (M11_GameView_IdleTickIntervalMs(view, 100) == 20u)
+            return 1;
         if (result != cases[i].expected || !view->csbAmigaEndaFinished) {
             fprintf(stderr, "CSB variant %d: unexpected result %d\n",
                     (int)cases[i].variant, (int)result);

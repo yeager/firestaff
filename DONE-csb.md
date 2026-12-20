@@ -5564,3 +5564,11 @@ the entrance VBlank scheduler. Exact sample-index and duration tests and
 the host audio transport test pass. This follows Firestaff's current PAL
 timing policy; NTSC hardware selection and matched audio captures remain
 unverified.
+
+## CSB Amiga ending scheduler (2026-12-20)
+
+The ENDA transition now uses a 20 ms PAL scheduler interval before and
+during playback, independent of the gameplay speed setting. ReDMCSB
+ANIM.C F1204/F1205 and VBLANK.C F0577 own the source waits. The focused
+M11 test and host build pass on trv2. Physical presentation timing
+remains unverified.
