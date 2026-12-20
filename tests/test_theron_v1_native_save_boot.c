@@ -137,6 +137,18 @@ static void run(const char *path,unsigned slot,bool jp)
         assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
         assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && ncycles==5);
         assert(c.pc==post+58u && bus.mpr[3]==rom[0x1ff5]);
+        unsigned length=0;
+        assert(theron_v1_native_save_boot_tii(&bus,&c,&length));
+        assert(length==(slot==6 ? 0xe1u : 0xddu));
+        for(unsigned i=0;i<11u;i++) {
+            uint8_t *p=cd+24u*8192u+(post+53u-0x4000u)+i,old=*p;
+            *p^=1u; unsigned unchanged=123;
+            assert(!theron_v1_native_save_boot_tii(&bus,&c,&unchanged) && unchanged==123);
+            *p=old;
+        }
+        bus.mpr[3]^=1u;
+        assert(!theron_v1_native_save_boot_tii(&bus,&c,&length));
+        bus.mpr[3]^=1u;
     }
     for(unsigned i=0;i<0x35u;i++) {
         uint8_t *p=cd+24u*8192u+(post-0x4000u)+i,old=*p;

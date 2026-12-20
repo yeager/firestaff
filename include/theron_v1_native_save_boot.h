@@ -20,6 +20,9 @@ TheronV1SaveBootResult theron_v1_native_save_boot_step(
 bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *,uint16_t raw);
 bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
+/* Validate the post-BM TII before handing it to the clocked transfer owner. */
+bool theron_v1_native_save_boot_tii(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned *length);
 /* Post-PSG startup through the VCE clear loop. Includes $E05A, regional seed and nested $E04E BM_READ frame. After service return
  * handles the successful caller return through the $73 block-transfer boundary.
  * A nonzero BM result stops before the separate $E054 service.

@@ -872,7 +872,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->scene_tii.active) {
         if ((!g->scene_main_active &&
              !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
-             !(g->save_boot_phase==2u && cpu->pc==0x4002u)) ||
+             !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
+             g->save_boot_phase!=8u) ||
             g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
@@ -1192,7 +1193,19 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
      * The newly loaded $4000 is a different program from the cold IPL. */
     if (g->save_boot_phase==1u && cpu->pc==0x4000u)
         g->save_boot_phase=2u;
-    if (g->save_boot_phase==3u || g->save_boot_phase==5u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==3u || g->save_boot_phase==5u || g->save_boot_phase==8u)
+        return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==7u) {
+        unsigned length=0;
+        if (theron_v1_native_save_boot_tii(&t->host->bus,cpu,&length)) {
+            unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+            g->save_boot_phase=8u;
+            g->scene_tii=(TheronV1NativeLoadedTia){.src=0x4000u,.dst=0x6000u,
+                .mode=2,.len=length,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+            memcpy(g->scene_tii.mpr,t->host->bus.mpr,sizeof g->scene_tii.mpr);
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+    }
     if (g->save_boot_phase==6u || g->save_boot_phase==7u) {
         uint8_t previous=cpu->p;
         unsigned cycles=0;

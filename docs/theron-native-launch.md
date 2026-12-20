@@ -2249,3 +2249,8 @@ The post-save BM_READ call includes the regional wrapper's additional
 return frame. The native owner validates that frame and executes the
 successful return through the wrapper, VDC mapping setup and the next
 TII boundary. A nonzero result reaches the separate BM_WRITE boundary.
+
+After a successful BM_READ return the post-save path executes the source
+VDC mapping and schedules the clocked TII from $4000 to $6000. The slot
+and recovery lengths differ. Tests cover both lengths against original
+tracks and the System Card. The following instruction remains a boundary.

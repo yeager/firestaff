@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Schedule the native Theron post-save transfer after BM_READ.
+
 - Preserve the native Theron post-save BM_READ wrapper frame and successful return.
 
 - Correct native Theron physical mouse button wiring.

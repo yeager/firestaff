@@ -84,6 +84,27 @@ bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
     }
     return false;
 }
+/* $FFF5 supplies the destination MPR bank. The transfer copies the
+ * source's own entry bytes into that CD RAM bank, with region-independent
+ * opcodes and a recovery-dependent length. */
+bool theron_v1_native_save_boot_tii(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu,unsigned *length)
+{
+    uint8_t bank;
+    if(!b || !b->bound || !cpu || !length || (cpu->p&0x28u) || cpu->sp!=0xffu ||
+       b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
+       b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
+       !theron_v1_scene_cold_bus_read(b,0xfff5,&bank) || bank!=b->mpr[3] ||
+       bank<0x68 || bank>0x87) return false;
+    int slot=entry(b);
+    if(slot==-2) return false;
+    uint16_t base=slot==-1 ? 0x4019u : 0x4015u;
+    const uint8_t code[]={0xad,0xf5,0xff,0x53,0x08,0x73,0x00,0x40,0x00,0x60,
+                          slot==-1 ? 0xe1 : 0xdd,0x00};
+    if(cpu->pc!=base+58u || !bytes(b,base+53u,code,sizeof code)) return false;
+    *length=slot==-1 ? 0xe1u : 0xddu;
+    return true;
+}
 TheronV1SaveBootResult theron_v1_native_save_boot_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {

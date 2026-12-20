@@ -1,3 +1,10 @@
+## 2026-12-20 — schedule the post-save transfer
+
+The successful native BM_READ return now reaches the clocked TII after
+the source VDC mapping. Tests cover the slot and recovery lengths with
+original JP and US tracks and the System Card. Interactive save and
+reload and dungeon play remain unverified.
+
 ## 2026-12-20 — restore the post-save BM return frame
 
 The native post-save path now preserves the regional wrapper's nested
