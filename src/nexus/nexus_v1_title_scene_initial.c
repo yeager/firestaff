@@ -528,57 +528,61 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
-int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
-    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
-    uint8_t *vram, size_t vram_size)
+static int title_normal_map_config_valid(const uint8_t *ram, unsigned layer)
 {
     static const uint32_t bases[] = {0x25e3f000U, 0x25e5c000U, 0x25e60000U};
     static const uint32_t clears[] = {0x25e00000U, 0x25e20000U, 0x25e64000U};
     static const uint32_t values[] = {0, 0x1000U, 0x3200U};
-    uint32_t base;
+    return layer < 3U &&
+        (uint32_t)initial_long(ram + 0x4b904 + 4U * layer) == bases[layer] &&
+        (uint32_t)initial_long(ram + 0x4b940 + 4U * layer) == values[layer] &&
+        (uint32_t)initial_long(ram + 0x4b914 + 4U * layer) == clears[layer];
+}
+
+static void title_normal_map_write(unsigned layer, uint8_t *vram)
+{
+    static const uint32_t bases[] = {0x3f000U, 0x5c000U, 0x60000U};
+    static const uint32_t clears[] = {0, 0x20000U, 0x64000U};
+    static const uint32_t values[] = {0, 0x1000U, 0x3200U};
+    /* 06027CB0 clears the character area. 06027CE0 fills
+     * 0x4000 bytes for layers one and two using longwords. */
+    memset(vram + clears[layer], 0, layer ? 64U : 256U);
+    for (size_t i = 0; i < (layer ? 0x4000U : 0x1000U); i += 4)
+        initial_store_long(vram + bases[layer] + i, values[layer]);
+}
+
+int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *vram, size_t vram_size)
+{
     if (!verified || ram_size != 0x100000U || vram_size != 0x80000U || layer > 2U ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dm, dm_size, vram, vram_size) ||
         !initial_separate(ram, ram_size, vram, vram_size) ||
-        !initial_dm_verified(dm, dm_size) ||
-        (uint32_t)initial_long(ram + 0x4b904 + 4U * layer) != bases[layer] ||
-        (uint32_t)initial_long(ram + 0x4b940 + 4U * layer) != values[layer] ||
-        (uint32_t)initial_long(ram + 0x4b914 + 4U * layer) != clears[layer])
+        !initial_dm_verified(dm, dm_size) || !title_normal_map_config_valid(ram, layer))
         return 0;
-    base = bases[layer] - 0x25e00000U;
-    /* 06027CB0 clears the character area. 06027CE0 fills
-     * 0x4000 bytes for layers one and two using longwords. */
-    memset(vram + clears[layer] - 0x25e00000U, 0, layer ? 64U : 256U);
-    for (size_t i = 0; i < (layer ? 0x4000U : 0x1000U); i += 4)
-        initial_store_long(vram + base + i, values[layer]);
+    title_normal_map_write(layer, vram);
     return 1;
 }
 
 int nexus_v1_title_maps_initialize(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
 {
-    uint8_t *staged;
     if (!verified || ram_size != 0x100000U || vram_size != 0x80000U ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dm, dm_size, vram, vram_size) ||
-        !initial_separate(ram, ram_size, vram, vram_size)) return 0;
-    staged = malloc(vram_size);
-    if (!staged) return 0;
-    memcpy(staged, vram, vram_size);
-    for (unsigned layer = 0; layer < 3; ++layer) {
-        if (!nexus_v1_title_normal_map_initialize(dm, dm_size, ram, ram_size,
-                verified, layer, staged, vram_size)) {
-            free(staged);
-            return 0;
-        }
-    }
+        !initial_separate(ram, ram_size, vram, vram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* Validate every source before writing any destination bytes. */
+    for (unsigned layer = 0; layer < 3; ++layer)
+        if (!title_normal_map_config_valid(ram, layer)) return 0;
+    for (unsigned layer = 0; layer < 3; ++layer)
+        title_normal_map_write(layer, vram);
     /* 06038116 clears 32 bytes, then fills 0x1000 bytes at the
      * fourth map base with 0x0f00 words through 06027CF6. */
-    memset(staged + 0x7e000U, 0, 32);
+    memset(vram + 0x7e000U, 0, 32);
     for (size_t i = 0; i < 0x1000U; i += 2)
-        initial_store_word(staged + 0x7c000U + i, 0x0f00U);
-    memcpy(vram, staged, vram_size);
-    free(staged);
+        initial_store_word(vram + 0x7c000U + i, 0x0f00U);
     return 1;
 }
 

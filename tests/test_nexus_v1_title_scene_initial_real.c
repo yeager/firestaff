@@ -413,6 +413,20 @@ int main(int argc, char **argv)
         memcpy(expected, vram, 0x80000);
         if (nexus_v1_title_maps_initialize(dm,555144,ram,0x100000,0,vram,0x80000) ||
             memcmp(vram,expected,0x80000)) return 134;
+        {
+            uint8_t *invalid = malloc(0x100000);
+            static const size_t config_offsets[] = {0x4b904, 0x4b914, 0x4b940};
+            if (!invalid) return 137;
+            for (unsigned layer = 0; layer < 3; ++layer) {
+                for (unsigned field = 0; field < 3; ++field) {
+                    memcpy(invalid, ram, 0x100000);
+                    invalid[config_offsets[field] + 4U * layer] ^= 1U;
+                    if (nexus_v1_title_maps_initialize(dm,555144,invalid,0x100000,1,vram,0x80000) ||
+                        memcmp(vram,expected,0x80000)) return 138;
+                }
+            }
+            free(invalid);
+        }
         for (unsigned layer = 0; layer < 3; ++layer)
             if (!nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,1,layer,
                     expected,0x80000)) return 135;
