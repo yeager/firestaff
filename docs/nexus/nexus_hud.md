@@ -485,3 +485,9 @@ bar group for each party slot. An invalid value or unsupported palette rejects
 the frame without changing the output or receipt, preventing stale captured
 bars from being presented as current values. The partial-capture scene test
 checks this failure behavior alongside the four-slot pixel comparison.
+
+The live stat-index and RGBA helpers validate every party member's stat
+values before writing any pixels. An invalid final slot leaves the entire
+output unchanged. The full-profile helpers retain their partial-group
+behavior. The real-data test covers both the invalid final slot and the
+pinned partial-health capture.

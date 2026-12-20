@@ -149,6 +149,24 @@ int main(void)
                 rgba[i * 4 + 2] != (((color >> 10U) & 31U) << 3U) ||
                 rgba[i * 4 + 3] != 255U) goto done;
         }
+        /* A malformed final party slot must not publish earlier bars. */
+        {
+            Nexus_V1_Champion *last = &pool.champions[pool.party[3]];
+            Nexus_V1_Champion saved = *last;
+            last->mana = 1;
+            last->max_mana = 0;
+            memset(indices, 0x55, 320U * 224U);
+            memset(rgba, 0x55, 320U * 224U * 4U);
+            if (nexus_v1_hud_build_stat_indices(&ui, bars, &pool, &display,
+                    indices, 320U * 224U) ||
+                nexus_v1_hud_composite_stat_bars(&ui, bars, &pool,
+                    rgba, 320U * 224U * 4U)) goto done;
+            for (i = 0; i < 320U * 224U; ++i)
+                if (indices[i] != 0x55 || rgba[i * 4] != 0x55 ||
+                    rgba[i * 4 + 1] != 0x55 || rgba[i * 4 + 2] != 0x55 ||
+                    rgba[i * 4 + 3] != 0x55) goto done;
+            *last = saved;
+        }
         /* Other bitmap sizes and VRAM banks cannot use this source layout. */
         memset(indices, 0x55, 320U * 224U);
         registers[0x29] ^= 4U;

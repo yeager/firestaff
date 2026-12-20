@@ -65,13 +65,21 @@ static int stat_values_valid(const Nexus_V1_Champion *c)
         (c->mana <= 0 || c->max_mana > 0);
 }
 
+static int party_stat_values_valid(const Nexus_V1_ChampionPool *pool)
+{
+    for (int slot = 0; slot < pool->party_count; ++slot)
+        if (!stat_values_valid(&pool->champions[pool->party[slot]])) return 0;
+    return 1;
+}
+
 static int composite_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
     const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity, int full_profile)
 {
     const Nexus_UI_Surface *surface;
     int slot, bar, x, y, drawn = 0;
-    if (!rgba || capacity < 320U * 224U * 4U || !validate_stat_bars(ui, rects, pool))
+    if (!rgba || capacity < 320U * 224U * 4U || !validate_stat_bars(ui, rects, pool) ||
+        (!full_profile && !party_stat_values_valid(pool)))
         return 0;
     surface = &ui->surfaces[NEXUS_SURFACE_STABG];
     for (slot = 0; slot < pool->party_count; ++slot) {
@@ -123,6 +131,7 @@ static int build_stat_indices(const Nexus_UI_Manager *ui,
     const Nexus_UI_Surface *surface;
     int slot, bar, x, y, drawn = 0;
     if (!indices || capacity < 320U * 224U || !validate_stat_bars(ui, rects, pool) ||
+        (!full_profile && !party_stat_values_valid(pool)) ||
         !display || !display->display_state_verified || !display->cram ||
         display->cram_size != 4096U || !display->registers ||
         display->registers_size < 0x120U ||
