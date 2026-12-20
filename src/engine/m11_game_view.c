@@ -9543,7 +9543,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const uint8_t allowed = random_masks[direction][side];
         const int count = dungeon->map_random_wall_ornament_count[
             runtime->current_level];
-        if ((raw_square >> 5) == 0 && (raw_square & allowed) != 0 &&
+        if (csb_v1_atari_media009_random_wall_allowed(raw_square, allowed) &&
             count > 0 && count <= 30) {
             const int side_turn = (int)((direction + side) & 3u);
             const int ornament_y = map_y + 1;
@@ -9566,11 +9566,13 @@ static int m11_csb_atari_st_draw_wall_ornament(
                 if (csb_v1_dungeon_get_wall_ornament_index(
                         dungeon, runtime->current_level, (int)random_index,
                         &selected) &&
-                    !((map_x < 0 || map_x >= dungeon->level_widths[
-                                             runtime->current_level] ||
-                       map_y < 0 || map_y >= dungeon->level_heights[
-                                             runtime->current_level]) &&
-                      selected >= 1u && selected <= 3u)) {
+                    csb_v1_atari_media009_random_wall_visible(
+                        raw_square,
+                        map_x < 0 || map_x >= dungeon->level_widths[
+                            runtime->current_level] ||
+                        map_y < 0 || map_y >= dungeon->level_heights[
+                            runtime->current_level],
+                        selected >= 1u && selected <= 3u)) {
                     local_ordinal = random_index + 1u;
                 }
             }

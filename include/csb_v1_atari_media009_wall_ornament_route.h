@@ -8,13 +8,28 @@ typedef struct {
     unsigned char presentation; /* 0 shrink, 1 native bitmap, 2 front patch and text */
 } CSB_V1_AtariWallOrnamentRoute;
 
-/* DUNGEON.C F0172 treats closed fake walls as walls for explicit
- * ornaments, but skips F0171 random ornament selection for fake walls. */
+/* DUNGEON.C F0172 treats closed fake walls as walls for ornaments. */
 static inline int csb_v1_atari_media009_wall_ornament_square(int square)
 {
     if (square < 0 || square > 255) return 0;
     return (square >> 5) == 0 ||
         ((square >> 5) == 6 && !(square & 4));
+}
+
+/* MEDIA020 F0172 passes the fake-wall bit 3 to every face.
+ * F0171 suppresses only alcoves on fake walls and outside the map. */
+static inline int csb_v1_atari_media009_random_wall_allowed(int square,
+                                                             unsigned face_mask)
+{
+    if (!csb_v1_atari_media009_wall_ornament_square(square)) return 0;
+    return (square >> 5) == 6 ? (square & 8) != 0 :
+                               ((unsigned)square & face_mask) != 0;
+}
+
+static inline int csb_v1_atari_media009_random_wall_visible(
+    int square, int outside_map, int is_alcove)
+{
+    return !is_alcove || ((square >> 5) != 6 && !outside_map);
 }
 
 /* F0107 updates C05 and the facing flags only for D1 wall views.

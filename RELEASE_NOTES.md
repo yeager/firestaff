@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB Atari source selection of non-alcove ornaments on marked fake walls.
+
 - Restore native Amiga CSB status hand frames and their ownership rules.
 
 - Suppress the matching candidate status frames in CSB Atari and FM Towns.

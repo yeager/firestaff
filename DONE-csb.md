@@ -1,3 +1,11 @@
+## CSB Atari fake-wall ornament selection (2026-12-20)
+
+ReDMCSB DUNGEON.C F0172:2652-2660 passes the closed fake-wall
+ornament bit to F0171. The Atari renderer now permits non-alcove random
+ornaments on those walls and continues to suppress alcoves outside the map.
+The reviewed ST21 original map contains no closed fake wall with this bit
+set, so this source behavior is covered by a synthetic boundary test only.
+
 ## CSB Amiga status hand frames (2026-12-20)
 
 The Amiga runtime now draws the native C033–C035 status frames for living
