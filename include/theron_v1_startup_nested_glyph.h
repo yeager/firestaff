@@ -31,7 +31,15 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  if(entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u) return false;
  uint16_t raw=jp?0xa4aau:0xa331u;
  uint16_t w=jp?0x5e3au:0x5e60u;
- return gr_nested_glyph_outer(b,jp,entry_sp) &&
+ if(!b) return false;
+ TheronV1SceneColdMappedBus outer=*b;
+ if(jp && entry_sp==0xe6u) {
+  uint8_t bank,saved;
+  if(!theron_v1_scene_cold_bus_read(b,0x2000,&bank) ||
+     !theron_v1_scene_cold_bus_read(b,0x21eb,&saved)) return false;
+  if(b->mpr[4]==(uint8_t)(bank+12u)) outer.mpr[4]=saved;
+ }
+ return gr_nested_glyph_outer(&outer,jp,entry_sp) &&
   b->mpr[5]==0x71u &&
   (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),raw) ||
    (jp && entry_sp==0xe6u &&

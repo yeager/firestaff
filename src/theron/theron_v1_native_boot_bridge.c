@@ -3242,6 +3242,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint8_t prior=h->cpu.p;
             if (!ground_nested_glyph_step(&h->bus,&h->cpu,&cycles,jp,0xe6u) || !cycles)
                 return boundary(b,0);
+            if (jp && h->cpu.pc==0xa2dau) b->startup_low_jp_resume=true;
+            if (!jp && h->cpu.pc==0xa156u) b->startup_low_us_resume=true;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
@@ -3377,7 +3379,6 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->startup_low_us_next_inline=true;
             } else if (us_next_inline && h->cpu.pc==0x5e63u) {
                 b->startup_low_us_next_inline=false;
-                b->startup_low_us_resume=false;
             } else if (h->cpu.pc==0xa291u ||
                        h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
@@ -3391,6 +3392,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
+            if ((h->cpu.pc>=0xa2dau && h->cpu.pc<=0xa2f4u) ||
+                (h->cpu.pc>=0xa2f6u && h->cpu.pc<=0xa2fcu)) {
+                bool ok=h->cpu.pc>=0xa2f6u ?
+                    gr_jp_compact_tile_entry_step(&h->bus,&h->cpu,&cycles,0xe6u):
+                    gr_jp_compact_rows_step(&h->bus,&h->cpu,&cycles,0xe6u);
+                if (!ok || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (h->cpu.pc==0xdb5bu ||
                 (h->cpu.pc>=0xd68eu && h->cpu.pc<=0xd69bu && h->cpu.pc!=0xd695u) ||
                 (h->cpu.pc>=0x5b97u && h->cpu.pc<=0x5ba2u)) {

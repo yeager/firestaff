@@ -68,7 +68,25 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(probe->remaining!=0);
         }
         assert(n<80u && ph->cpu.sp==0xe3 && !probe->startup_ground_selected_glyph_far);
-        if(jp) assert(ph->bus.mpr[4]==0x74);
+        if(jp) {
+            assert(ph->bus.mpr[4]==0x74 && probe->startup_low_jp_resume);
+            unsigned k=0;
+            while(ph->cpu.pc!=0xa357u && k++<1000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(k<1000u && ph->cpu.sp==0xe1u);
+        } else {
+            /* Resume the separately authenticated US row owner at its mapper exit. */
+            ph->cpu.pc=0xa156u; ph->cpu.sp=0xe3u; ph->bus.mpr[4]=0x74u;
+            probe->startup_low_us_resume=true;
+            unsigned k=0;
+            while(ph->cpu.pc!=0xa1d3u && k++<1000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(k<1000u && ph->cpu.sp==0xe1u);
+        }
         free(probe); memcpy(ram,saved,sizeof saved);
     }
     if (!jp) {
@@ -180,7 +198,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             bool advanced=false, next_inline=false;
             while(((zero?ph->cpu.pc!=0xdac9u:
                        (!advanced || (ph->cpu.pc!=0xa110u && ph->cpu.pc!=0xa291u &&
-                                       (!next_inline || ph->cpu.pc!=0x5e63u)))) ||
+                                       (!next_inline || ph->cpu.pc!=0xa30au)))) ||
                     probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
@@ -321,17 +339,17 @@ static void check_region(const char *path,const char *md5,bool jp)
                 probe->startup_low_us_resume=true; probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
-            assert(steps<20000u && !probe->startup_low_us_resume && !probe->tia.active &&
-                   ph->cpu.sp==(zero?0xeeu:0xecu) && ram[9]==(zero?0x42:0x41));
+            assert(steps<20000u && probe->startup_low_us_resume==!zero && !probe->tia.active &&
+                   ph->cpu.sp==(zero?0xeeu:0xe6u) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
-                assert(ram[7]==0x37 && ph->bus.mpr[5]==0x70 &&
+                assert(ram[7]==0x37 && ph->bus.mpr[5]==0x71 &&
                     ph->bus.mpr[4]==0x70 &&
-                    ram[1]==0xbc && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xecu);
+                    ram[1]==0xbc && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe6u);
                 assert(vdc_entries>=3 && caller_transfers>=2 &&
                        advanced && !probe->startup_low_us_advanced &&
-                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0x5e63u && ph->bus.mpr[4]==0x70u &&
-                       ph->bus.mpr[5]==0x70u);
+                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0xa30au && ph->bus.mpr[4]==0x70u &&
+                       ph->bus.mpr[5]==0x71u);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron row and renderer handoffs and require source-qualified US movement evidence. Strict gameplay remains partial.
+
 - Extend the native Theron low-JP object direction frame. Strict gameplay remains partial.
 
 - Correct native Theron low-frame handoffs. Strict gameplay remains partial.

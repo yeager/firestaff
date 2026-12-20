@@ -1,3 +1,11 @@
+## 2026-12-20 — extend low-frame renderer and row ownership
+
+The source-qualified JP mapper resumes the compact row path.
+The US renderer continues through the second descriptor. Original-media
+bridge tests cover these handoffs. Strict replay reaches JP $A2FE and US
+$5E7B with zero position changes. The US replay verifier requires
+source-qualified position copies before it accepts movement.
+
 ## 2026-12-20 — extend the JP low-object direction frame
 
 Original-media tests cover the distinct low-JP bitmap return frame and

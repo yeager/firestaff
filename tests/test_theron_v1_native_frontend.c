@@ -1549,6 +1549,15 @@ int main(int argc,char **argv)
             stop=4500u;
         }
         bool motion_baseline=false,motion_copy=false,motion_bad=false;
+        bool us_copy_bad=false;
+        unsigned us_copies=0;
+        bool us_motion=getenv("FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION")!=NULL;
+        if (us_motion && (!scripted || jp ||
+            !getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY"))) {
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
         bool motion_store[4]={false,false,false,false};
         static const uint16_t motion_pc[]={0xc490,0xc495,0xc49a,0xc4a0};
         const char *choice_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_OUTPUT");
@@ -1829,6 +1838,17 @@ int main(int argc,char **argv)
                 }
             }
             result=theron_v1_native_frontend_step(s,200);
+            if (us_motion && frames>=stimulus &&
+                (ram[0x40]!=x || ram[0x41]!=y)) {
+                const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
+                size_t bank=(0x6eu-0x68u)*8192u;
+                bool source_copy=valid && !snap.irq_active && snap.mpr[6]==0x6eu &&
+                    snap.cpu.pc==0xc1fcu &&
+                    !memcmp(cd+bank+0x1fcu,copy,sizeof copy) &&
+                    ram[0x40]==ram[0xb4] && ram[0x41]==ram[0xb5];
+                if (source_copy) ++us_copies;
+                else us_copy_bad=true;
+            }
             if (motion && frames>=4399u) {
                 if (ram[0x40]!=x || ram[0x41]!=y) {
                     if (!valid || snap.irq_active || snap.mpr[6]!=0x6eu || snap.cpu.pc!=0xc1fcu ||
@@ -2030,6 +2050,12 @@ int main(int argc,char **argv)
                 motion,motion_baseline,motion_copy,motion_store[0],motion_store[1],
                 motion_store[2],motion_store[3],motion_bad,ram[0x40],ram[0x41],
                 ram[0x7ee],ram[0x7ef],ram[0x7f0],ram[0x7f1],matched);
+            ok=ok && matched;
+        }
+        if (us_motion) {
+            bool matched=frames>=stop && us_copies>0 && !us_copy_bad;
+            fprintf(stderr,"WORLD us-motion copies=%u bad=%u matched=%u\n",
+                us_copies,us_copy_bad,matched);
             ok=ok && matched;
         }
         if (choice_check)
