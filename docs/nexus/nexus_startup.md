@@ -4723,3 +4723,8 @@ The state-two and state-three SH-2 verifiers compare native control stores and
 ordered requests with execution of the authenticated DM.BIN. State three
 represents each three-call TITL operation as a single resource request. The
 verifiers exercise bounded paths and do not establish full hardware parity.
+
+The state-four verifier also compares the native timer and timeout stores
+against the retail SH-2 execution, including signed and wrapping timer values.
+The state-three diagnostic callback marks both R4 and R5 as known in the
+argument mask. M11 covers acceptance and rollback for that callback.
