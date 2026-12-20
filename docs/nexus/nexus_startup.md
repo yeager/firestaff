@@ -4015,6 +4015,11 @@ shadows in owned high RAM and emits bus-order register bytes. The initial
 PTMR value is 2. This models the state after the setup call returns with the
 FBCR shadow unchanged. Later framebuffer-control writes still need their own
 source-backed transitions before this state can represent a live frame.
+The `nexus_title_vdp1_setup_sh2` test executes the bounded register
+prefixes against the authenticated code for four mode arguments. Set
+`FIRESTAFF_NEXUS_TITLE_NATIVE_LIBRARY` to a shared library exporting the
+initializer to compare its register and shadow outputs directly. The
+test models the remainder of the setup call as preserving the FBCR shadow.
 
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It
