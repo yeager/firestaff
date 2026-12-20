@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Draw CSB Atari floor pits only when the source square is open.
+
+
 - Preserve the CSB Amiga credits initial mouse-release wait.
 
 - Retire completed CSBWin door animation timers.

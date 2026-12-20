@@ -1,3 +1,10 @@
+## CSB Atari closed floor pits (2026-12-20)
+
+DUNGEON.C F0172 classifies closed pits as corridors. The Atari viewport
+now uses the same open-pit predicate before drawing the pit material.
+The focused regression checks all 256 square bytes on the build host.
+A matching original framebuffer capture remains outstanding.
+
 ## CSB FM Towns alcove rendering (2026-12-20)
 
 The F31 wall pass now calls the native-scaled F0115 alcove object

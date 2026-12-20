@@ -1858,6 +1858,12 @@ int main(void)
     const char *real_dungeon_dat;
     int index;
 
+    /* F0172 selects roomPIT only when PIT_OPEN is set. Exercise the
+     * production Atari viewport dispatch predicate for every square byte. */
+    for (unsigned int raw = 0u; raw < 256u; ++raw) {
+        const int expected = (raw & 0xe8u) == 0x48u;
+        CHECK(csb_v1_csbwin_viewport_square_is_open_pit((uint8_t)raw) == expected);
+    }
     check_footprint_window();
 
     memset(objdesc, 0, sizeof(objdesc));

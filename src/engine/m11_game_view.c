@@ -10322,7 +10322,9 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 }
             }
         }
-        if (square_type == 2) { /* roomPIT */
+        /* DUNGEON.C F0172: a closed pit is a corridor. DUNVIEW.C
+         * F0119-F0124 draw a floor pit only for PIT_OPEN (0x08). */
+        if (csb_v1_csbwin_viewport_square_is_open_pit((uint8_t)raw_square)) {
             uint16_t graphic;
             uint8_t rect;
             int mirrored;
