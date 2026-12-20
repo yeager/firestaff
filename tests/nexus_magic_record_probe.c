@@ -29,6 +29,24 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 6 && strcmp(argv[3], "--finish-row") == 0) {
+        uint8_t row[0x43];
+        char *end;
+        long offset = strtol(argv[5], &end, 0);
+        FILE *ram;
+        if (*end || offset < 0) return 15;
+        ram = fopen(argv[4], "rb");
+        if (!ram || fseek(ram, offset, SEEK_SET) ||
+            fread(row, 1, sizeof(row), ram) != sizeof(row)) {
+            if (ram) fclose(ram);
+            return 15;
+        }
+        fclose(ram);
+        if (!nexus_v1_magic_cast_row_finish(row, sizeof(row))) return 15;
+        for (size_t i = 0x3d; i < sizeof(row); ++i) printf("%02x", row[i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc == 10 && (strcmp(argv[3], "--priest-level") == 0 ||
                        strcmp(argv[3], "--wizard-level") == 0 ||
                        strcmp(argv[3], "--spell-award") == 0)) {

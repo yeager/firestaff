@@ -43,11 +43,23 @@ def main():
     bundle = (evidence / ("row-bundle.txt" if wizard else "sh2-memory-write-trace-bundle.txt")).read_text()
     assert "bundle_complete=1" in bundle and "master_dropped=0" in bundle
     with (evidence / ("row.csv" if wizard else "sh2-memory-write-trace.csv")).open(newline="") as stream:
+        trace = list(csv.DictReader(stream))
         writes = {
             int(r["instruction_pc"], 0): (int(r["address"], 0), int(r["value"], 0))
-            for r in csv.DictReader(stream)
+            for r in trace
             if int(r["caller_target"], 0) == 0x603a094
         }
+    clears = {int(r["address"], 0): int(r["value"], 0) for r in trace
+              if int(r["instruction_pc"], 0) == 0x6041fbc}
+    finished = bytes.fromhex(subprocess.check_output(
+        [sys.argv[1], str(root / "RHIFIX.BIN"), "dae38080", "--finish-row",
+         str(evidence / "initial-row.bin"), "0"], text=True).strip())
+    assert finished[0] == 0
+    assert finished[1:] == bytes(clears[0x607fbde + i] for i in range(5))
+    if wizard:
+        assert any(int(r["instruction_pc"], 0) == 0x602ca94 and
+                   int(r["address"], 0) == 0x607fbdd and int(r["value"], 0) == 0
+                   for r in trace)
     assert writes[0x603a10e] == ((0x607fc94, 586) if wizard else (0x607fc8c, 32))
     assert writes[0x603a134] == ((0x607fc90, 10) if wizard else (0x607fc88, 4))
     assert writes[0x603a14c] == ((0x607fc2c, 4085) if wizard else (0x607fc24, 531))

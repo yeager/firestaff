@@ -478,3 +478,11 @@ It preserves the random state when no level is gained. Unsupported
 level-up branches leave the row and random state unchanged. The caller
 still owns the external notification. Both instrumented capture tests
 compare the combined result with the recorded skill and stat writes.
+
+### Successful cast cleanup
+
+`nexus_v1_magic_cast_row_finish` applies the five-byte fill at row +0x3e
+and resets the cursor at +0x3d. The successful handler performs this
+after the effect and before its skill callback. Sound and other callbacks
+remain caller-owned. Both level-up captures record the five fill writes,
+and the wizard trace also records the cursor reset.

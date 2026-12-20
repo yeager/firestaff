@@ -130,3 +130,12 @@ int nexus_v1_magic_cast_row_reject(uint8_t *row, size_t row_size,
     row_put_composer(row, &composer);
     return 1;
 }
+
+int nexus_v1_magic_cast_row_finish(uint8_t *row, size_t row_size)
+{
+    if (!row || row_size < 0x43u) return 0;
+    /* 0602ca80 calls the five-byte fill at 06041fb0. */
+    memset(row + 0x3e, 0x80, 5);
+    row[0x3d] = 0;
+    return 1;
+}

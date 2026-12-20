@@ -37,4 +37,9 @@ Nexus_V1_MagicCastEventResult nexus_v1_magic_cast_row_prepare(
 int nexus_v1_magic_cast_row_reject(uint8_t *row, size_t row_size,
     Nexus_V1_MagicRejectionReason reason, Nexus_V1_MagicFeedback *feedback);
 
+/* Apply the successful handler's five-byte clear and cursor reset at
+ * 0602ca74. Call after the effect and before the skill callback.
+ * The subsequent sound and other callbacks remain caller-owned. */
+int nexus_v1_magic_cast_row_finish(uint8_t *row, size_t row_size);
+
 #endif
