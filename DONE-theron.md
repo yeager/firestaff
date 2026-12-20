@@ -16379,3 +16379,6 @@ the source serializer. Original-media tests cover both.
 The selected JP glyph now enters its bitmap body with the live far frame.
 Composed original-media tests also follow the first indexed startup entry
 and exercise one VBlank IRQ and its return during the game prologue.
+
+Composed JP/US startup tests follow the second indexed stream entry
+through its comparison and return to the idle scanner.

@@ -972,6 +972,39 @@ static void first_exec_entry(const char *path,bool jp)
     assert(stage_steps && c.pc==0x40ccu && c.sp==0xfdu);
     assert((uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8))==
         (uint16_t)(next_lo|((uint16_t)next_hi<<8)));
+    /* Follow the actual idle-pad scan and live stage stream until the
+     * next distinct source owner is selected. */
+    unsigned stages=0;
+    for(unsigned i=0;i<20000u && c.pc!=0x40e1u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"next startup pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        if(c.pc==0x41c5u) ++stages;
+    }
+    assert(c.pc==0x40e1u && c.sp==0xfdu);
+    unsigned next_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&next_cycles)==
+        THERON_LOADED_ENTRY_STEP && next_cycles);
+    assert(!stages && c.pc==0x41cbu && c.sp==0xfdu);
+    entry_clock_advance(&clock,next_cycles);
+    unsigned compare_steps=0;
+    for(unsigned i=0;i<128u && c.pc!=0x40ccu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"next stage compare pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++compare_steps;
+    }
+    assert(compare_steps && c.pc==0x40ccu && c.sp==0xfdu);
     directory_video_active=false;
     directory_cpu=NULL; directory_drive=NULL;
     theron_v1_cd_media_close(media);
