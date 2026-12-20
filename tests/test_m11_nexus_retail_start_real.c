@@ -27,7 +27,7 @@ static int title_state0_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     static const uint32_t expected[] = {
-        0x06024248, 0x06023080, 0x0603f644, 0x0603f690, 0x06085e94
+        0x06024248, 0x06023080, 0x0603f644, 0x0603f690
     };
     TitleState0TestCalls *calls = context;
     if (calls->count >= sizeof(expected) / sizeof(expected[0]) ||
@@ -95,7 +95,7 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                 processed = -1;
                 if (!nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
                         1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
-                    frame_result.source_state || !frame_result.processed || calls.count != 5) {
+                    frame_result.source_state || !frame_result.processed || calls.count != 4) {
                     fprintf(stderr, "Nexus state-zero session failed after %zu callbacks\n", calls.count);
                     free(saved); goto done;
                 }

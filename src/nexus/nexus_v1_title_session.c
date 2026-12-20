@@ -479,6 +479,9 @@ static int title_session_state0_call(void *context,
         /* State zero initializes the transform without advancing its scale. */
         return nexus_v1_title_zoom_tick_apply(calls->dm, calls->dm_size,
             ram, size, 1, 0, 0);
+    case 0x06085e94:
+        return nexus_v1_title_initial_color_ratio(calls->dm, calls->dm_size,
+            ram, size, 1);
     default:
         return calls->call && calls->call(calls->context, event, ram, size);
     }

@@ -222,6 +222,11 @@ int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Apply the title's 06085E94 color-ratio call with mask 0x104 and
+ * value 31 to the VDP2 shadow. */
+int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Execute the state-zero branch in source order. The callback applies each
  * external call to staged RAM and returns nonzero on success. It must not
  * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.

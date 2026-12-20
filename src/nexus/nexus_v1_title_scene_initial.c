@@ -670,6 +670,24 @@ int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    uint16_t flags;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06085E94 selects the low bytes of the sprite and normal ratio
+     * words. The shadow's dirty flags request their hardware transfer. */
+    flags = (uint16_t)(((unsigned)ram[0x96170] << 8) | ram[0x96171]);
+    flags = (uint16_t)((flags & 0xfcffU) | 0x0041U);
+    initial_store_word(ram + 0x96170, flags);
+    ram[0x96182 + 1] = 31;
+    ram[0x9618a + 1] = 31;
+    ram[0x961a4] |= 0x98U;
+    return 1;
+}
+
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
     {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
     {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},

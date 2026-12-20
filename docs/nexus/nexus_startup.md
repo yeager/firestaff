@@ -4526,9 +4526,11 @@ effects and must keep their changes within the staged image.
 
 The owned session dispatches state zero through
 `nexus_v1_title_session_step_frame_with_calls`. It applies the fade, normal
-background configuration and initial zoom locally. The caller supplies the
+background configuration, initial zoom and color ratios locally. The caller supplies the
 remaining resource, queue, sound and hardware operations. The M11 test uses
 retained resources and records those calls as diagnostic inputs.
+The SH comparison for 06085E94 checks the selected ratio and dirty-flag
+stores against three initial shadow values.
 
 The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
 tilemap, with source sprite priorities. It accepts sign-extended color-offset
