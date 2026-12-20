@@ -5,8 +5,8 @@
 
 static uint8_t panel[96 * 88], ornament[16], mask[96 * 88], eye[80 * 74], button[8 * 9];
 static int panel_width = 96, panel_height = 88;
-static uint8_t native_top[70 * 3];
-static int d2l_dispatch_count, d2r_dispatch_count;
+static uint8_t native_top[70 * 3], native_top_d1[102 * 4];
+static int d2l_dispatch_count, d2r_dispatch_count, d1l_dispatch_count;
 static void check_d2l_dispatch(void *user, int x, int y, int view)
 {
     (void)user;
@@ -14,10 +14,15 @@ static void check_d2l_dispatch(void *user, int x, int y, int view)
         ++d2l_dispatch_count;
     if (x == 4 && y == 3 && view == DM1_VIEW_DOOR_TRANSACTION_D2R)
         ++d2r_dispatch_count;
+    if (x == 2 && y == 4 && view == DM1_VIEW_DOOR_TRANSACTION_D1L)
+        ++d1l_dispatch_count;
 }
 static int provider(void *user, int graphic, const uint8_t **pixels, int *w, int *h)
 {
     (void)user;
+    if (graphic == 91) {
+        *pixels = native_top_d1; *w = 102; *h = 4; return 1;
+    }
     if (graphic == 92) {
         *pixels = native_top; *w = 70; *h = 3; return 1;
     }
@@ -561,6 +566,78 @@ int main(void)
         csb_v1_viewport_f31_door_front_transaction_pc34(
             cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D2L);
         if (page[24 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
+    }
+    /* F0122 C732, C137 and C3780..89. Check live dispatch, clipping,
+     * animated halves and the D1C-only Thieves' Eye mask. */
+    {
+        DM1_Viewport3DState viewport;
+        uint8_t aspect[7 * 7], raw_side[256] = {0};
+        memset(aspect, DM1_VP_ELEMENT_CORRIDOR, sizeof(aspect));
+        aspect[4 * 7 + 2] = DM1_VP_ELEMENT_DOOR_FRONT;
+        memset(native_top_d1, 7, sizeof(native_top_d1));
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        dm1_viewport_3d_init(&viewport, page, DM1_VIEWPORT_WIDTH);
+        viewport.dungeon_grid = aspect;
+        viewport.dungeon_aspect_grid = aspect;
+        viewport.dungeon_width = viewport.dungeon_height = 7;
+        viewport.native_floor_ceiling_parity = true;
+        viewport.source_graphics_required = true;
+        viewport.graphic_provider_callback = provider;
+        viewport.door_front_transaction_callback = check_d2l_dispatch;
+        dm1_viewport_3d_draw_frame(&viewport, 0, 3, 5);
+        if (d1l_dispatch_count != 1 ||
+            page[14 * DM1_VIEWPORT_WIDTH] != 7 ||
+            page[17 * DM1_VIEWPORT_WIDTH + 101] != 7 ||
+            page[14 * DM1_VIEWPORT_WIDTH + 102] == 7) ++failures;
+        raw_side[70] = 0x9c;
+        dungeon->raw_data = raw_side;
+        dungeon->raw_size = sizeof(raw_side);
+        dungeon->level_offsets[0] = 70;
+        dungeon->square_first_thing_base = 80;
+        dungeon->square_first_thing_count = 1;
+        dungeon->thing_data_bases[0] = 90;
+        dungeon->thing_type_counts[0] = 1;
+        dungeon->map_door_set0[0] = 0;
+        runtime->party_dir = 0;
+        runtime->variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        runtime->party_state.Event73CountThievesEye = 1;
+        panel_width = 96; panel_height = 88;
+        for (int y = 0; y < 88; ++y)
+            for (int x = 0; x < 96; ++x)
+                panel[y * 96 + x] = (uint8_t)((x + 3 * y) % 8);
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
+        if (page[18 * DM1_VIEWPORT_WIDTH] != panel[64] ||
+            page[103 * DM1_VIEWPORT_WIDTH + 31] != panel[85 * 96 + 95] ||
+            page[18 * DM1_VIEWPORT_WIDTH + 32] != 0xee ||
+            page[17 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
+        raw_side[70] = 0x99;
+        raw_side[92] = 0x20;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
+        if (page[17 * DM1_VIEWPORT_WIDTH] != panel[65 * 96 + 64] ||
+            page[39 * DM1_VIEWPORT_WIDTH + 31] != panel[87 * 96 + 95] ||
+            page[40 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
+        raw_side[92] = 0;
+        for (int state = 1; state <= 3; ++state) {
+            raw_side[70] = (uint8_t)(0x98 | state);
+            memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+            csb_v1_viewport_f31_door_front_transaction_pc34(
+                cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
+            int start = 32 - 12 * state;
+            int x = start > 0 ? start : 0;
+            if (page[17 * DM1_VIEWPORT_WIDTH + x] != panel[x - start] ||
+                page[17 * DM1_VIEWPORT_WIDTH + 31] != panel[31 - start] ||
+                page[17 * DM1_VIEWPORT_WIDTH + 32] != 0xee ||
+                (x && page[17 * DM1_VIEWPORT_WIDTH + x - 1] != 0xee)) ++failures;
+        }
+        runtime->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
+        csb_v1_viewport_f31_door_front_transaction_pc34(
+            cfg, 0, 0, DM1_VIEW_DOOR_TRANSACTION_D1L);
+        if (page[17 * DM1_VIEWPORT_WIDTH] != 0xee) ++failures;
     }
     free(page); free(dungeon); free(runtime); free(cfg);
     return failures ? 1 : 0;

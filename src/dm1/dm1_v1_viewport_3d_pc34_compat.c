@@ -2668,9 +2668,14 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
              * G0176's D1L strip.  A verified session must not replace a
              * missing source strip with an atlas crop. ReDMCSB
              * DUNVIEW.C:607-609,7496-7504. */
-            if (dm1_viewport_3d_draw_source_door_frame(
-                    state, 91, dm1_v1_g0176_table_pc34(), 0)) {
-                /* Exact source frame was drawn. */
+            /* F0122: C732 places native M659 at (0,14), 102x4.
+             * The lateral view has no F0110 button. */
+            static const int amiga_frame[8] = {0, 101, 14, 17, 51, 4, 0, 0};
+            const int *frame = state->native_floor_ceiling_parity
+                ? amiga_frame : dm1_v1_g0176_table_pc34();
+            if (dm1_viewport_3d_draw_source_door_frame(state, 91, frame, 0)) {
+                dm1_viewport_3d_notify_door_front_transaction(
+                    state, d1l_x, d1l_y, DM1_VIEW_DOOR_TRANSACTION_D1L);
             } else if (!state->source_graphics_required && fr && bm_base) {
                 dm1_viewport_3d_draw_wall(state, bm_base + 14 * BMP_STRIDE, fr);
             }

@@ -46,7 +46,7 @@ static int check_original_font(const char *path)
         CHECK(csb_amiga_message_print(&area, font, 768u, text, 5, 10, &waited));
         CHECK(waited == 0 && area.scroll_pending && area.scrolling_lines == -1);
         for (unsigned y = 0; y < 6; ++y)
-            for (unsigned x = 0; x < 6; ++x) {
+            for (unsigned x = 0; x < 5; ++x) {
                 unsigned bit = ch * 8u + 3u + x;
                 unsigned expected = font[y * 128u + bit / 8u] &
                     (0x80u >> (bit % 8u)) ? 5u : 0u;
@@ -131,6 +131,30 @@ int main(void)
     a.expiry_valid[0] = 1; a.expires[0] = 10;
     CHECK(csb_amiga_message_expire(&a, 10) == 7);
     CHECK(a.scrolling_lines == -1 && !a.expiry_valid[0]);
+
+    /* F0644 uses a rotated 0x07ff mask: five pixels are replaced,
+     * while the sixth pixel is untouched even across word boundaries.
+     * The next glyph's high bit must not leak into the spacing column. */
+    {
+        uint8_t font[768] = {0};
+        unsigned waited = 0;
+        font[(unsigned)'A'] = 0x1fu;
+        font[(unsigned)'A' + 1u] = 0x80u;
+        csb_amiga_message_init(&a);
+        memset(a.screen, 7, sizeof(a.screen));
+        csb_amiga_message_move(&a, 2, 0); /* x=12, crosses a word */
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "A", 3, 10, &waited));
+        for (unsigned x = 12; x < 17; ++x) CHECK(a.screen[0][x] == 3);
+        CHECK(a.screen[0][17] == 7);
+        CHECK(a.screen[0][18] == 7);
+        csb_amiga_message_init(&a);
+        CHECK(csb_amiga_message_new_row(&a));
+        memset(a.new_row, 7, sizeof(a.new_row));
+        csb_amiga_message_move(&a, 2, 3);
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "A", 3, 10, &waited));
+        CHECK(a.new_row[1][12] == 3 && a.new_row[1][16] == 3);
+        CHECK(a.new_row[1][17] == 7 && a.new_row[1][18] == 7);
+    }
 
     /* A synthetic raw M653 proves source font addressing and ordered
      * same-tick messages without a host font or game media. */

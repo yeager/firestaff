@@ -9298,3 +9298,5 @@ does not switch to a neighboring copy.
 - CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.
 - Correct CSB Amiga D2L door placement and message-wrap timing, and preserve the full F31J side inscription plaque.
 - Correct CSB Amiga D2R door placement, Atari message scrolling, F31J inscription backgrounds and the F31E utility editor's game selection route.
+- Restore CSB Amiga D1L door placement and clipping.
+- Preserve the spacing column in CSB Amiga message glyphs.

@@ -5372,3 +5372,15 @@ The message regression checks the seven source shifts and no extra copy.
 F0107 restores the M712 wall crop in F31E only. F31J draws its text over
 the existing viewport. The synthetic raster test checks both editions.
 Matched original captures remain necessary for full presentation parity.
+
+## CSB Amiga D1L door (2026-12-20)
+
+F0122 uses C732/M659 and C137 for the left-side frame and panel.
+The focused test covers dispatch, clipping and opening states. The eye
+mask remains restricted to the center view. D1R and D3 side boundaries
+still require separate verification.
+
+## CSB Amiga message glyph spacing (2026-12-20)
+
+F0644 replaces five ink pixels and preserves the sixth spacing column.
+The focused test covers direct and staged output across a word boundary.
