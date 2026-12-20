@@ -84,6 +84,19 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         goto done;
     {
         Nexus_V1_TitleState12Plan plan;
+        /* An unsupported active fade must not publish the confirmation. */
+        uint8_t saved_step = seed[0x80af5];
+        seed[0x80af5] = 9;
+        if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
+            goto done;
+        memset(&plan, 0x5a, sizeof(plan));
+        if (nexus_v1_title_session_step_state12(title, menu, 1, 0x800, 1, &plan) ||
+            title->scene_binding->scene->work_ram_high[0x82d0f] != 12 ||
+            title->scene_binding->scene->work_ram_high[0x80af5] != 9 ||
+            ((const unsigned char *)&plan)[0] != 0x5a) goto done;
+        seed[0x80af5] = saved_step;
+        if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu))
+            goto done;
         if (!nexus_v1_title_session_step_state12(title, menu, 1, 0x800, 1, &plan) ||
             !plan.processed || plan.count != 4 ||
             plan.events[0].call != 0x0601ec24U || plan.events[1].call != 0x0601ebceU ||
