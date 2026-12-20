@@ -3779,6 +3779,12 @@ the allocator returns. It takes the actual allocated slot and checks its
 alignment and RAM bounds. The real-data test compares the complete RAM image
 after restoring the stores and checks a relocated slot. The allocator and
 slot initialization remain separate operations.
+`nexus_v1_title_slot_initialize_prefix` performs the bounded stores before
+the initializer's first external call. It preserves untouched bytes and uses
+the caller's low index byte and angle word. The setup verifier accepts
+`--native-library <library>` to compare the complete native RAM image with
+the SH-2 slot stores for three caller inputs. Stack writes and external
+allocator calls remain outside the native prefix.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

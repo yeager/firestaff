@@ -69,6 +69,26 @@ int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size
     return 1;
 }
 
+int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
+    uint32_t index, uint32_t angle)
+{
+    uint8_t *p;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffec) ||
+        (slot & 3u) || !initial_dm_verified(dm, dm_size)) return 0;
+    p = ram + (slot - UINT32_C(0x06000000));
+    /* 06018944..0601895C. Bytes at offsets zero and two are retained. */
+    p[1] = (uint8_t)index;
+    p[3] = p[4] = p[5] = 0;
+    p[6] = p[7] = 0;
+    p[16] = (uint8_t)(angle >> 8); p[17] = (uint8_t)angle;
+    p[18] = p[19] = 0;
+    p[8] = p[9] = p[10] = p[11] = p[12] = p[13] = 0;
+    return 1;
+}
+
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     uint16_t root_word, Nexus_V1_TitleInitialProjection *output)
 {

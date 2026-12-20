@@ -30,6 +30,13 @@ int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_pose_pointers_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t allocated_slot);
 
+/* Execute the slot initializer's stores before its first external call.
+ * index and angle are the caller's R6 and R7 values. Untouched slot bytes
+ * and external allocator effects remain owned by the caller. */
+int nexus_v1_title_slot_initialize_prefix(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot,
+    uint32_t index, uint32_t angle);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */

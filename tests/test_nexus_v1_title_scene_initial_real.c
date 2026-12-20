@@ -57,6 +57,24 @@ int main(int argc, char **argv)
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
     {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        static const uint8_t prefix[20] = {
+            0x5a,0x78,0x5a,0,0,0,0,0,0,0,0,0,0,0,0x5a,0x5a,0xab,0xcd,0,0
+        };
+        uint32_t slot = longword(ram + 0x64568);
+        if (!staged || !expected) return 29;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + (slot - 0x06000000u), 0x5a, sizeof(prefix));
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_slot_initialize_prefix(dm,555144,staged,0x100000,1,slot+1,0,0) ||
+            nexus_v1_title_slot_initialize_prefix(dm,555143,staged,0x100000,1,slot,0,0) ||
+            memcmp(staged,expected,0x100000)) return 30;
+        memcpy(expected + (slot - 0x06000000u), prefix, sizeof(prefix));
+        if (!nexus_v1_title_slot_initialize_prefix(dm,555144,staged,0x100000,1,
+                slot,0x5678,0x1234abcdu) || memcmp(staged,expected,0x100000)) return 31;
+        free(expected); free(staged);
+    }
+    {
         uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
         uint32_t slot = longword(ram + 0x64568);
         if (!staged || !before || slot != pointers.source) return 25;
