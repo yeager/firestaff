@@ -572,9 +572,11 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 !startup_object_parent(b,s->jp,c->core.sp,1u,0u))
                 return THERON_START_FAR_INVALID;
         } else if (nested==12) {
-            if (mpr[6]!=0x6eu || c->core.sp!=0xd9u ||
+            bool low=s->jp && c->core.sp==0xdbu &&
+                startup_object_low_lookup_parent(b,c->core.sp);
+            if (mpr[6]!=0x6eu || (!low && c->core.sp!=0xd9u) ||
                 startup_object_byte(b,c->core.sp,1u)!=c->y ||
-                !startup_object_lookup_parent(b,s->jp,c->core.sp))
+                (!low && !startup_object_lookup_parent(b,s->jp,c->core.sp)))
                 return THERON_START_FAR_INVALID;
         } else if (nested==11 && s->jp && c->core.sp==0xe3u) {
             /* $D304 is reached through the low-JP direction call.

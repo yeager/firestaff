@@ -4,6 +4,7 @@
 #include "theron_v1_startup_low_jp_tile.h"
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
+#include "theron_v1_startup_low_us_glyph_copy.h"
 
 /* The newline branch calls $A415 directly from $A4B6, with a saved Y
  * above the enclosing wrapper return. It has no $A120 save frame. */
@@ -16,6 +17,15 @@ static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
    gr_word(b,0x21e4u,0xa4b8u) && gr_word(b,0x21e7u,0x5e54u) &&
    gr_code(b,0xa4b5u,(const uint8_t[]){0x5a,0x20,0x15,0xa4},4) &&
    gr_return_code(b,true);
+ /* The low-US list can call the address body directly after its PHY.
+  * The saved Y and list return replace the selected-slot mapper saves. */
+ if(!jp && sp==0xe3u)
+  return lus_copy_outer(b) && gr_word(b,0x21e7u,0x5e7au) &&
+   ((gr_word(b,0x21e4u,0xa32bu) &&
+     gr_code(b,0xa328u,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)) ||
+    (gr_word(b,0x21e4u,0xa33fu) &&
+     gr_code(b,0xa33cu,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4))) &&
+   gr_return_code(b,false);
  /* The optional glyph wrapper saves A and, in JP, X before
   * calling the same address body. These bytes remain live until RTS. */
  if((jp && sp==0xe5u) || (!jp && sp==0xe6u)) {

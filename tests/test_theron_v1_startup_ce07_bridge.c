@@ -103,6 +103,22 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(k<1000u && ph->cpu.sp==0xe1u);
+            /* The preceding renderer patches the next glyph descriptor. */
+            uint8_t descriptor=0;
+            assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdabdu,&descriptor));
+            assert(descriptor==0x00u);
+            ph->cpu.pc=0xdabau; ph->cpu.sp=0xeeu;
+            probe->startup_low_us_resume=true; probe->startup_low_us_next_inline=true;
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(ph->cpu.pc==0x5e60u && ph->cpu.sp==0xecu);
+            assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdabdu,0x2du));
+            ph->cpu.pc=0xdabau; ph->cpu.sp=0xeeu;
+            probe->startup_low_us_resume=true; probe->startup_low_us_next_inline=true;
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(ph->cpu.pc==0x5e60u && ph->cpu.sp==0xecu);
+            assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdabdu,descriptor));
         }
         free(vdc); free(probe); memcpy(ram,saved,sizeof saved);
     }
@@ -216,13 +232,30 @@ static void check_region(const char *path,const char *md5,bool jp)
             uint8_t copy_expected[24];
             probe->startup_low_us_resume=true;
             while(((zero?ph->cpu.pc!=0xdac9u:
-                       (!advanced || (next_inline ? ph->cpu.pc!=0xa311u :
+                       (!advanced || (next_inline ? ph->cpu.pc!=0x5debu :
                                       (ph->cpu.pc!=0xa110u && ph->cpu.pc!=0xa291u)))) ||
-                    probe->tia.active) && steps++<20000u) {
+                    probe->tia.active) && steps++<500000u) {
                 if(next_inline && ph->cpu.pc==0xa30au && !probe->tia.active) {
                     for(unsigned j=0;j<sizeof copy_expected;j++)
                         assert(theron_v1_scene_cold_bus_read(&ph->bus,(uint16_t)(0x208eu+j),&copy_expected[j]));
                     copy_seen=true;
+                }
+                if(next_inline && ph->cpu.pc==0xa291u) {
+                    unsigned rejected=0;
+                    assert(ph->cpu.sp==0xe3u && collision_glyph_direct_frame(&ph->bus,false,0xe3u));
+                    ram[0x1e4]^=1;
+                    assert(!theron_v1_collision_glyph_address_step(&ph->bus,&ph->cpu,&rejected,false,0xe3u));
+                    ram[0x1e4]^=1;
+                    assert(ph->cpu.sp==0xe3u && rejected==0);
+                }
+                if(ph->cpu.pc==0x5debu) {
+                    assert(ph->cpu.sp==0xe1u && ram[0x1e2]==0x93 && ram[0x1e3]==0xa2);
+                    assert(collision_glyph_mapper_frame(&ph->bus,false,0xe3u));
+                    unsigned rejected=0;
+                    ram[0x1e2]^=1;
+                    assert(!theron_v1_collision_glyph_mapper_step(&ph->bus,&ph->cpu,&rejected,false,0xe3u));
+                    ram[0x1e2]^=1;
+                    assert(rejected==0 && ph->cpu.sp==0xe1u);
                 }
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
@@ -369,10 +402,15 @@ static void check_region(const char *path,const char *md5,bool jp)
                     ram[0x80]=0x41;
                 }
                 probe->remaining=0;
-                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                uint16_t before_pc=ph->cpu.pc;
+                TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(probe,1000);
+                if(result!=THERON_BOOT_BRIDGE_STEP)
+                    fprintf(stderr,"US glyph bridge stopped at %04x -> %04x SP=%02x result=%d\n",
+                        before_pc,ph->cpu.pc,ph->cpu.sp,result);
+                assert(result==THERON_BOOT_BRIDGE_STEP);
             }
-            assert(steps<20000u && probe->startup_low_us_resume==!zero && !probe->tia.active &&
-                   ph->cpu.sp==(zero?0xeeu:0xe6u) && ram[9]==(zero?0x42:0x41));
+            assert(steps<500000u && !probe->startup_low_us_resume && !probe->tia.active &&
+                   ph->cpu.sp==(zero?0xeeu:0xe1u) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
                 assert(copy_seen);
@@ -382,11 +420,11 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(value==copy_expected[j]);
                 }
                 assert(ph->bus.mpr[5]==0x71 &&
-                    ph->bus.mpr[4]==0x70 &&
-                    ram[1]==0xbc && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe6u);
+                    ph->bus.mpr[4]==0x74 &&
+                    ram[1]==0xbc && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe1u);
                 assert(vdc_entries>=3 && caller_transfers>=2 &&
                        advanced && !probe->startup_low_us_advanced &&
-                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0xa311u && ph->bus.mpr[4]==0x70u &&
+                       next_inline && !probe->startup_low_us_next_inline && ph->cpu.pc==0x5debu && ph->bus.mpr[4]==0x74u &&
                        ph->bus.mpr[5]==0x71u);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
@@ -2452,37 +2490,131 @@ static void check_region(const char *path,const char *md5,bool jp)
                                                         assert(object_cycles);
                                                     }
                                                     assert(steps<100u && host.cpu.sp==0xdbu);
-                                                    /* Independently exercise the reverse gateway
-                                                     * with the frame left by the real call. The
-                                                     * $D75E child remains a separate handoff. */
-                                                    host.cpu.pc=0x4578u; host.cpu.sp=0xdeu;
-                                                    ram[0x1ed]^=1;
+                                                    /* The $D75E far call retains Y above the
+                                                     * low-JP direction frame. Exercise the
+                                                     * actual gateway and the lookup prefix. */
+                                                    cpu=startup_cpu(host.cpu);
+                                                    far=(TheronV1StartupFarEntry){0};
+                                                    n=0;
+                                                    do {
+                                                        fr=theron_v1_startup_far_entry_step(
+                                                            &b.startup_far_source,&far,&cpu,
+                                                            host.bus.mpr,&io);
+                                                        assert(fr!=THERON_START_FAR_INVALID &&
+                                                            ++n<100u);
+                                                    } while(fr==THERON_START_FAR_STEP);
+                                                    assert(cpu.core.pc==0xd2b7u &&
+                                                        cpu.core.sp==0xd6u && host.bus.mpr[6]==0x6au);
+                                                    host.cpu=(TheronV1ColdCpu){cpu.core.pc,
+                                                        cpu.a,cpu.x,cpu.y,cpu.core.p,cpu.core.sp};
+                                                    ram[0x1db]^=1;
                                                     assert(theron_v1_native_loaded_entry_step(
                                                         &host.bus,&host.cpu,&object_cycles)==
                                                         THERON_LOADED_ENTRY_INVALID);
-                                                    ram[0x1ed]^=1;
-                                                    for(steps=0;host.cpu.pc!=0x4622u && steps<30u;steps++)
+                                                    ram[0x1db]^=1;
+                                                    for(steps=0;host.cpu.pc!=0x59b9u &&
+                                                        host.cpu.pc!=0x4622u && host.cpu.pc!=0x5abdu &&
+                                                        steps<100u;steps++)
+                                                    {
+                                                        TheronV1LoadedEntryResult lr=theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles);
+                                                        assert(lr==THERON_LOADED_ENTRY_STEP && object_cycles);
+                                                    }
+                                                    assert(steps<100u);
+                                                    assert(host.cpu.pc==0x59b9u ||
+                                                        host.cpu.pc==0x4622u || host.cpu.pc==0x5abdu);
+                                                    for(steps=0;host.cpu.pc>=0x59b9u &&
+                                                        host.cpu.pc<=0x5a44u && steps<500u;steps++)
                                                         assert(theron_v1_native_loaded_entry_step(
                                                             &host.bus,&host.cpu,&object_cycles)==
                                                             THERON_LOADED_ENTRY_STEP && object_cycles);
-                                                    assert(host.cpu.pc==0x4622u && host.cpu.sp==0xe0u);
-                                                    TheronV1SceneColdHost *saved_host=b.stage.stage2.host; b.stage.stage2.host=&host;
+                                                    assert(steps<500u);
+                                                    assert(host.cpu.pc==0x4622u &&
+                                                        host.cpu.sp==0xd8u);
+                                                    TheronV1SceneColdHost *saved_host=b.stage.stage2.host;
+                                                    b.stage.stage2.host=&host;
                                                     b.startup_ready=true;
+                                                    b.startup_object_lookup_far=true;
                                                     b.startup_object_deep_far=true;
-                                                    b.startup_low_us_restore=false; b.startup_low_jp_deep=false;
-                                                    b.startup_low_jp_restore=false; b.startup_ground_outer_restore=false;
+                                                    b.startup_low_us_restore=false;
+                                                    b.startup_low_jp_deep=false;
+                                                    b.startup_low_jp_restore=false;
+                                                    b.startup_ground_outer_restore=false;
                                                     b.startup_ground_selected_glyph_far=false;
                                                     b.startup_phase=START_RESTORE;
                                                     TheronV1BootBridgeResult rr;
-                                                    for(steps=0;b.startup_phase==START_RESTORE && steps<30u;steps++) {
+                                                    for(steps=0;b.startup_phase==START_RESTORE &&
+                                                        steps<12u;steps++) {
                                                         b.remaining=0;
                                                         assert(step_startup_scene(&b,&rr) &&
                                                             rr==THERON_BOOT_BRIDGE_STEP);
                                                     }
                                                     b.stage.stage2.host=saved_host;
-                                                    assert(host.cpu.pc==0xd309u && host.bus.mpr[6]==0x6cu &&
-                                                        !b.startup_object_deep_far);
-                                                    assert(!ctx.failed);
+                                                    assert(host.cpu.pc==0xd763u &&
+                                                        host.cpu.sp==0xdbu && host.bus.mpr[6]==0x6eu &&
+                                                        !b.startup_object_lookup_far);
+                                                    /* Resume the original $D763 caller
+                                                     * after the actual lookup and far return. */
+                                                    ram[0x1e2]^=1;
+                                                    assert(theron_v1_native_loaded_entry_step(
+                                                        &host.bus,&host.cpu,&object_cycles)==
+                                                        THERON_LOADED_ENTRY_INVALID);
+                                                    ram[0x1e2]^=1;
+                                                    uint8_t ba=ram[0xba],bb=ram[0xbb];
+                                                    assert(theron_v1_native_loaded_entry_step(
+                                                        &host.bus,&host.cpu,&object_cycles)==
+                                                        THERON_LOADED_ENTRY_STEP && object_cycles==29u);
+                                                    assert(host.cpu.pc==0xd76au &&
+                                                        ram[0x8c]==ba && ram[0x8d]==bb);
+                                                    for(steps=0;host.cpu.pc!=0x5b62u && steps<40u;steps++)
+                                                        assert(theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles)==
+                                                            THERON_LOADED_ENTRY_STEP && object_cycles);
+                                                    assert(steps<40u && host.cpu.pc==0x5b62u &&
+                                                        host.cpu.sp==0xd9u && ram[0x1da]==0x9b &&
+                                                        ram[0x1db]==0xd7);
+                                                    /* Execute the index helper using
+                                                     * the actual caller's saved X and
+                                                     * the live table in main RAM. */
+                                                    ram[0x1da]^=1;
+                                                    assert(theron_v1_native_loaded_entry_step(
+                                                        &host.bus,&host.cpu,&object_cycles)==
+                                                        THERON_LOADED_ENTRY_INVALID);
+                                                    ram[0x1da]^=1;
+                                                    for(steps=0;host.cpu.pc!=0x5be4u &&
+                                                        host.cpu.pc!=0xd79cu && steps<50u;steps++)
+                                                        assert(theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles)==
+                                                            THERON_LOADED_ENTRY_STEP && object_cycles);
+                                                    assert(steps<50u && (host.cpu.pc==0x5be4u ||
+                                                        host.cpu.pc==0xd79cu));
+                                                    if(host.cpu.pc==0x5be4u)
+                                                        assert(host.cpu.sp==0xd6u &&
+                                                            ram[0x1d7]==0x7e && ram[0x1d8]==0x5b);
+                                                    else
+                                                        assert(host.cpu.sp==0xdbu &&
+                                                            host.cpu.a==0xffu);
+                                                    if(host.cpu.pc==0x5be4u) {
+                                                        ram[0x1da]^=1;
+                                                        assert(theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles)==
+                                                            THERON_LOADED_ENTRY_INVALID);
+                                                        ram[0x1da]^=1;
+                                                        for(steps=0;host.cpu.pc!=0x53efu &&
+                                                            host.cpu.pc!=0x5b7fu &&
+                                                            host.cpu.pc!=0x5becu &&
+                                                            steps<30u;steps++)
+                                                            assert(theron_v1_native_loaded_entry_step(
+                                                                &host.bus,&host.cpu,&object_cycles)==
+                                                                THERON_LOADED_ENTRY_STEP && object_cycles);
+                                                        assert(steps<30u);
+                                                        if(host.cpu.pc==0x53efu)
+                                                            assert(host.cpu.sp==0xd2u &&
+                                                                ram[0x1d3]==0xd4 && ram[0x1d4]==0x5b);
+                                                        else
+                                                            assert(host.cpu.pc==0x5b7fu &&
+                                                                host.cpu.sp==0xd8u && host.cpu.a==0xffu);
+                                                    }
                                                     host.cpu=saved_cpu;
                                                     memcpy(ram,saved_ram,8192);
                                                     memcpy(host.bus.mpr,saved_mpr,8);

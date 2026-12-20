@@ -1,3 +1,11 @@
+## 2026-12-20 — extend low-frame address and JP object paths
+
+Original-media bridge tests cover the low-US list address and mapper
+and the JP nested lookup, coordinate adjustment and index helper.
+The US inline descriptor is self-modifying. Strict replay reaches
+JP $A4AB and US $DAC1 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
 ## 2026-12-20 — clock the low-JP tile transfer
 
 The JP compact caller executes its source-qualified transfer through the

@@ -3248,6 +3248,27 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* Low-US list $A328/$A33C calls $A291 directly.  It retains
+         * saved Y and the list return above the low renderer frame. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa283u && h->cpu.pc<=0xa290u) ||
+             (h->cpu.pc>=0xa291u && h->cpu.pc<=0xa2a3u) ||
+             h->cpu.pc==0x5de8u) &&
+            collision_glyph_direct_frame(&h->bus,false,0xe3u)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            bool ok=h->cpu.pc==0x5de8u ?
+                theron_v1_collision_glyph_mapper_step(&h->bus,&h->cpu,&cycles,false,0xe3u) :
+                theron_v1_collision_glyph_address_step(&h->bus,&h->cpu,&cycles,false,0xe3u);
+            if (!ok || !cycles) return boundary(b,0);
+            b->startup_low_us_resume=false;
+            b->startup_low_us_advanced=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* A nested glyph may return to the low wrapper after its owner
          * released the resume flag. Reclaim only its authenticated frame. */
         if (b->phase==BOOT_LOADED && !b->startup_low_us_resume &&
@@ -7178,6 +7199,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
         b->previous=p;
         b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        /* The low-JP $D75E child returns directly to the far restore
+         * with its saved $6E bank above the $D762 caller. */
+        if (b->startup_object_lookup_far && b->startup_far_source.jp &&
+            h->bus.mpr[6]==0x6au && h->cpu.pc==0x4622u && h->cpu.sp==0xd8u)
+            b->startup_phase=START_RESTORE;
         if (b->startup_object_deep_far && b->startup_far_source.jp &&
             h->bus.mpr[6]==0x6eu && h->cpu.pc==0x4622u && h->cpu.sp==0xe0u)
             b->startup_phase=START_RESTORE;

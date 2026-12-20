@@ -35,8 +35,9 @@ static inline bool lus_glyph_inline_step(
     b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50)) return false;
  for(unsigned i=0;i<sizeof outer;i++) if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
  uint16_t caller=next?0xdabau:0xdab3u, raw=(uint16_t)(caller+2u);
+ /* The second glyph operand is written by the renderer before this call. */
  for(unsigned i=0;i<sizeof call;i++)
-  if(!lus_eq(b,(uint16_t)(caller+i),next && i==3u?0x09:call[i])) return false;
+  if(!(next && i==3u) && !lus_eq(b,(uint16_t)(caller+i),call[i])) return false;
  for(unsigned i=0;i<sizeof wrapper;i++) if(!lus_eq(b,(uint16_t)(0x5e60u+i),wrapper[i])) return false;
  for(unsigned i=0;i<sizeof helper;i++) if(!lus_eq(b,(uint16_t)(0x5983u+i),helper[i])) return false;
  uint16_t pc=cpu->pc;

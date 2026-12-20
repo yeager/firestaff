@@ -259,8 +259,10 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         if (saved!=0x6du || !startup_object_parent(b,s->jp,sp,depth+2u,0u))
             return THERON_START_FRET_INVALID;
     } else if (object_lookup) {
+        uint8_t parent_sp=(uint8_t)(sp+nested_depth+1u);
         if (saved!=0x6eu ||
-            !startup_object_lookup_parent(b,s->jp,(uint8_t)(sp+nested_depth+1u)))
+            (!(s->jp && startup_object_low_lookup_parent(b,parent_sp)) &&
+             !startup_object_lookup_parent(b,s->jp,parent_sp)))
             return THERON_START_FRET_INVALID;
     } else if (object_last && startup_object_pair(b,sp,depth+3u,
                    s->jp?0xd81du:0xd830u)) {

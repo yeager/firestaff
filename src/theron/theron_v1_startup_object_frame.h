@@ -74,6 +74,26 @@ static inline bool startup_object_direction_parent(const TheronV1HostCpuIrqBus *
         return startup_object_selected_parent(b,jp,sp,n+5u);
     return startup_object_parent(b,jp,sp,n+5u,2u);
 }
+/* Low-JP $D75E retains two saved X bytes under the inline-copy frame.
+ * The caller's SP is $DB before its JSR to the far gateway. */
+static inline bool startup_object_low_lookup_parent(
+    const TheronV1HostCpuIrqBus *b,uint8_t sp)
+{
+    static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+        0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    if (sp!=0xdbu || !startup_object_pair(b,sp,2u,0x4577u) ||
+        !startup_object_pair(b,sp,4u,0x4621u) ||
+        startup_object_byte(b,sp,6u)!=0x6cu ||
+        !startup_object_pair(b,sp,7u,0xd308u) ||
+        !startup_object_pair(b,sp,10u,0x4577u) ||
+        !startup_object_pair(b,sp,12u,0x4621u) ||
+        startup_object_byte(b,sp,14u)!=0x6au ||
+        !startup_object_pair(b,sp,15u,0xd699u) ||
+        !startup_object_pair(b,sp,18u,0xdb5du)) return false;
+    for(unsigned i=0;i<sizeof outer;i++)
+        if(startup_object_byte(b,sp,20u+i)!=outer[i]) return false;
+    return true;
+}
 /* $D75E follows the pointer transfer with Y saved above the
  * $453A inline return and the $D304 far frame. */
 static inline bool startup_object_lookup_parent(const TheronV1HostCpuIrqBus *b,
