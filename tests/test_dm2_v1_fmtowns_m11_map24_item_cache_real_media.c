@@ -1,11 +1,23 @@
 #include "m11_game_view.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_startup_menu.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
+                                uint16_t object)
+{
+    int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 2, 1);
+    for (int count = 0; count < 256 && link >= 0 && link != 0xfffe; ++count) {
+        if (((uint16_t)link & 0x3fffu) == (object & 0x3fffu)) return 1;
+        link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
+    }
+    return 0;
+}
 
 int main(void)
 {
@@ -14,8 +26,11 @@ int main(void)
     M11_GameLaunchSpec spec;
     DM2_V1_StartupMenuPointerLayout menu;
     DM2_V1_BootProfile *profile;
+    DM2_V1_DungeonData *dungeon;
     DM2_V1_ViewportM11FrameReceipt receipt;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    DM2_V1_RuntimeViewportClickReceipt click;
+    DM2_V1_SessionState snapshot;
     uint8_t pixels[320u * 200u];
     int stage = 0, started = 0;
 
@@ -91,8 +106,40 @@ int main(void)
         receipt.item_material_plan_command_count != 86 ||
         dm2_v1_runtime_last_item_material_trace_count() != 86)
         goto fail;
+    for (int target_x = 4; target_x >= 3; --target_x) {
+        int moved = 0;
+        for (int retry = 0; retry < 32; ++retry) {
+            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
+            dm2_v1_runtime_tick();
+        }
+        stage = 7;
+        if (!moved || dm2_v1_runtime_get_party_x() != target_x ||
+            dm2_v1_runtime_get_party_y() != 1) goto fail;
+        M11_GameView_Draw(&view, pixels, 320, 200);
+        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+    }
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    memset(&click, 0, sizeof(click));
+    stage = 8;
+    if (!dungeon || !floor_chain_contains(dungeon, 0x601eu) ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        !dm2_v1_runtime_route_viewport_click(115, 125, &click) ||
+        !click.accepted || click.target_kind != 1u ||
+        (uint16_t)click.object_id != 0x601eu)
+        goto fail;
+    stage = 9;
+    if (M11_GameView_HandlePointerButton(&view, 115, 125,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+        goto fail;
+    stage = 10;
+    if (
+        dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+        floor_chain_contains(dungeon, 0x601eu) ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != 0x601eu)
+        goto fail;
     M11_GameView_Shutdown(&view);
-    puts("PASS: original FM Towns teleporter reaches map-24 pile and presents 86 item materials");
+    puts("PASS: original FM Towns map-24 pile renders and M11 picks up DB8 into cursor");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

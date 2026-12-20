@@ -2098,7 +2098,12 @@ walks to `(3,1)`, confirms the original DB8 `0x601e` viewport target at
 `(115,125)` and picks it up through M11. The cursor and session snapshot own
 that handle and the original floor chain no longer contains it. This proves
 the Amiga pickup path at this test-selected pose; Amiga potion consumption,
-other floor cells and FM Towns pickup/consumption remain unverified.
+other floor cells and Amiga placement remain unverified. The original FM Towns
+test takes the same pose and picks up DB8 `0x601e` at `(115,125)` through the
+authenticated event-80 Rect 7 route. Its cursor and session snapshot own the
+handle and the floor chain no longer contains it. This verifies FM Towns
+pickup for this pose only; its other input rectangles, floor cells and potion
+consumption remain open.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 

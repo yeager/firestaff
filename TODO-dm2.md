@@ -321,15 +321,14 @@ open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
 through the party teleporter and present 86 item materials without blocked
 draws. The Amiga test now continues to `(3,1)` and picks up original DB8
 `0x601e` through an M11 viewport click, checking cursor, floor-chain detach
-and session snapshot. Amiga potion consumption and FM Towns pickup/consumption
-remain open.
-The original FM Towns map-24 frame at `(3,1)` exposes DB8 `0x601e` in an
-opaque floor-click zone at `(115,125)`, but M11 ignores the click. A private
-runtime-gate probe could pick it up directly; admitting FM Towns at that gate
-alone still left M11 ignored. Original SKULL.EXP has event-80 MOUSE_INPUT
-records for Rect 7, while the current Towns input route admits no event 80
-at this host pixel. Establish its source coordinate and button-mask contract
-before enabling the production M11 route.
+and session snapshot. Amiga potion consumption remains open. The FM Towns
+test now follows the same pose and picks up original
+DB8 `0x601e` through M11 at `(115,125)`, checking cursor, floor-chain detach
+and snapshot. The authenticated SKULL.EXP event-80 Rect 7 is already in the
+320x200 viewport coordinate space; a bounded input route now uses it directly
+with the source left-button bit 2. Other FM Towns event rectangles retain
+their existing coordinate treatment. FM Towns potion consumption, other
+floor cells and its broader input geometry remain unverified.
 Amiga floor placement after that original pickup is also open. SKWINSPX v4
 `skuievnt.cpp:519-539,602-613` reaches `_121e_03ae` with an occupied hand,
 which removes the cursor object only after successful placement

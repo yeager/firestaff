@@ -22158,7 +22158,8 @@ int dm2_v1_runtime_pickup_floor_target(
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
          rt->boot->platform != DM2_PLATFORM_PC_EN &&
          rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_AMIGA_EN) ||
+         rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
+         rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA) ||
         !rt->boot->source_game_load_session_ready ||
         !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
