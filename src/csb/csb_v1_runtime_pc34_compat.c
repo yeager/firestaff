@@ -31875,8 +31875,8 @@ int csb_v1_runtime_trigger_front_door_button_click_pc34(
     return csb_v1_trigger_front_door_button_at_tick(profile, 1u);
 }
 
-/* CLIKVIEW.C F0377 queues C10 for G0313+1. The Atari host has
- * already advanced its clock after displaying F0128 (GAMELOOP.C F0002). */
+/* CLIKVIEW.C F0377 queues C10 for G0313+1. The Atari and Amiga
+ * hosts have already advanced the clock after displaying F0128. */
 int csb_v1_runtime_trigger_front_door_button_at_wait_pc34(
     CSB_V1_RuntimeProfile *profile)
 {

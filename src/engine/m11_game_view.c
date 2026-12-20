@@ -63826,7 +63826,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             /* CLIKVIEW.C F0377 sets StopWaiting after queuing C10.
              * GAMELOOP.C F0002 resumes at T+1 and presents a source frame.
              * The regular tick owns the clock, timeline and panel hook. */
-            if (atariSt)
+            if (atariSt || m11_csb_is_amiga_profile(profile))
                 return M11_GameView_AdvanceIdleTick(state);
             return M11_GAME_INPUT_REDRAW;
         }

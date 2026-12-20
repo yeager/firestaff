@@ -5966,3 +5966,10 @@ CEDT001.C F7001 keeps the selected GAME, PORTRAIT or CANCEL button
 inverted for five VBlanks, then restores the editor before continuing.
 The English and Japanese routes now defer file operations until that
 acknowledgement completes. Original-media interaction remains unverified.
+
+## CSB Amiga front-door clock boundary (2026-12-20)
+
+CLIKVIEW.C F0377 queues C10 for the next source pass after the input
+wait. The Amiga bridge now accounts for the clock already advanced by
+F0002 and resumes the source pass immediately. A synthetic boot-bridge
+regression covers Atari, Amiga and FM Towns clock boundaries.

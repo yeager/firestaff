@@ -8214,6 +8214,59 @@ static void test_f0377_door_button_requires_front_aspect(void)
                       (raw[real_format_square_offset(1, 1)] & 7u) == 3u,
                   "ST F0377 dispatches C10 on the first resumed source pass");
         }
+        if (front && door_state == 4 && dir == 0) {
+            /* F0377 ends the input wait. F0002 advances G0313 before
+             * the next F0261 pass. M11's boot bridge already holds T+1
+             * after the displayed frame. F31 retains its separate clock. */
+            static const int variants[] = {
+                CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+                CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+                CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+                CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+            };
+            CSB_V1_BootProfile *boot = calloc(1u, sizeof(*boot));
+            CHECK(boot != NULL, "F0377 boot-bridge fixture allocated");
+            if (boot) {
+                for (size_t v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+                    const int native_wait = v < 6u;
+                    memset(boot, 0, sizeof(*boot));
+                    csb_v1_runtime_init(&boot->runtime, NULL);
+                    boot->variant_id = variants[v];
+                    boot->runtime.dungeon_handle = &dungeon;
+                    boot->runtime.current_level = 0;
+                    boot->runtime.party_x = 1 - dx[dir];
+                    boot->runtime.party_y = 1 - dy[dir];
+                    boot->runtime.party_dir = dir;
+                    boot->runtime.champion_count = 1;
+                    boot->runtime.leader_index = 0;
+                    boot->runtime.party_state.LeaderHandThing = THING_NONE;
+                    boot->runtime.game_time = 101u;
+                    boot->runtime.timeline_queue.gameTick = 101u;
+                    raw[real_format_square_offset(1, 1)] =
+                        (uint8_t)((4u << 5) | 0x10u | (orientation << 3) | 4u);
+                    CHECK(csb_v1_runtime_trigger_front_door_button_click_from_boot_profile_pc34(
+                              boot, THING_NONE) == 1 &&
+                              boot->runtime.timeline_queue.eventCount == 1,
+                          "F0377 boot bridge queues one door event");
+                    if (boot->runtime.timeline_queue.eventCount == 1) {
+                        const int slot = boot->runtime.timeline_queue.timeline[0];
+                        CHECK(DM1_MAP_TIME_TIME(boot->runtime.timeline_queue.events[slot].map_time) ==
+                                  (native_wait ? 101u : 102u),
+                              "F0377 boot bridge selects the source clock boundary");
+                    }
+                    CHECK(csb_v1_runtime_tick_v1(&boot->runtime) == 1 &&
+                              (raw[real_format_square_offset(1, 1)] & 7u) ==
+                                  (native_wait ? 3u : 4u),
+                          "F0377 boot bridge dispatches on the correct first pass");
+                    if (!native_wait) {
+                        CHECK(csb_v1_runtime_tick_v1(&boot->runtime) == 1 &&
+                                  (raw[real_format_square_offset(1, 1)] & 7u) == 3u,
+                              "F31 retains its separate door event boundary");
+                    }
+                }
+                free(boot);
+            }
+        }
         dungeon.raw_data = NULL;
         csb_v1_dungeon_set_current(NULL);
     }
