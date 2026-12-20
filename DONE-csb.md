@@ -5776,3 +5776,10 @@ The host keyboard ingress now consumes keys during that initial wait.
 Focused tests cover both buttons across all four Amiga variants and
 reproduce the early dismissal before the correction. Physical input
 presentation remains unverified.
+
+## CSB Atari title palette (2026-12-20)
+
+The three title palettes now expand the ReDMCSB ST RGB3 words from
+DEFS.H and TITLE.C rather than using brighter approximations. The
+focused test checks all 48 entries. Interactive title raster and timing
+comparison remains separate.
