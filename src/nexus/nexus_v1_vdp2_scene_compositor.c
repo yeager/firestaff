@@ -154,6 +154,35 @@ int nexus_v1_vdp2_scene_project_nbg2_format(
     return 1;
 }
 
+int nexus_v1_vdp2_scene_project_nbg3_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    const uint8_t *config;
+    uint16_t character, pattern, plane, bank;
+    uint8_t map;
+    if (!ram || ram_size != 0x100000U || !verified ||
+        !registers || registers_size < 0x120U) return 0;
+    /* NBG3 uses the upper fields of the shared character and plane words. */
+    config = ram + 0x80bdcU;
+    character = (uint16_t)((bus_word(registers + 0x2aU) & 0xffcfU) |
+        ((config[1] & 1U) << 4U) | ((config[5] & 1U) << 5U));
+    pattern = (uint16_t)((bus_word(config + 10U) & 0x3fffU) |
+        ((config[2] & 1U) << 15U) | ((config[8] & 1U) << 14U));
+    plane = (uint16_t)((bus_word(registers + 0x3aU) & 0xff3fU) |
+        ((config[3] & 3U) << 6U));
+    bank = (uint16_t)((bus_word(registers + 0x3cU) & 0x0fffU) |
+        ((config[6] == 1U ? 3U : config[1] != 0U ? 1U : 0U) << 12U));
+    map = config[6] == 1U ? 0x15U : config[2] == 1U ? 0x3eU :
+          config[1] != 0U ? 0x3cU : 0x1fU;
+    store_bus_word(registers + 0x2aU, character);
+    store_bus_word(registers + 0x36U, pattern);
+    store_bus_word(registers + 0x3aU, plane);
+    store_bus_word(registers + 0x3cU, bank);
+    memset(registers + 0x4cU, map, 4U);
+    return 1;
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |

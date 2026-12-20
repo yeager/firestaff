@@ -4238,6 +4238,12 @@ configuration's bitmap and pattern conditions. The SH-2 verifier
 individual source bits, mixed values and mode flags. The CTest
 `nexus_vdp2_nbg2_format_sh2` uses the same retail data and QEMU settings.
 
+`nexus_v1_vdp2_scene_project_nbg3_format` projects the corresponding NBG3
+fields and map registers from `06080bdc`. Its SH-2 verifier covers 444
+cases with independent source bits, mixed values and mode flags. The CTest
+is named `nexus_vdp2_nbg3_format_sh2`. These format projections still require
+the live display state and source-owned VRAM for composition.
+
 The initial mode-zero title call at 06040150 supplies the scale at 06040384
 to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
 authenticated DM.BIN and projects the reciprocal and associated control bit
