@@ -5800,3 +5800,10 @@ than the separate utility ANIMATE.SCR. The title uses its three source
 palettes and hands off to the native closed entrance. Synthetic M11 tests
 cover the title clock, palette phases and entrance transition on trv2.
 The full launcher test passed with original-media cases skipped.
+
+## CSB Atari title timeline (2026-12-20)
+
+ST20/ST21 now use the TITLE.C fade and zoom sequence, including the
+BLTSHRNK.C fixed-point sampling rules. The focused M11 test checks
+source boundaries and the entrance handoff on trv2. Native intermediate
+frames and physical presentation timing still require matched captures.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Present CSB Atari ST titles with the source VBlank palette fades and 18 zoom steps.
+
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell
   rectangle when the rendered object is not a chest; verify the original
   map-24 map-container case.
