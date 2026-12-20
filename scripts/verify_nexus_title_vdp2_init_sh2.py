@@ -175,7 +175,7 @@ def profile(ram):
     return bytes(result)
 
 
-def display_control_harness(scale):
+def display_control_harness(scale, unit_zoom=False):
     """Capture each original display-control call after initial setup."""
     write = """    mov #4,r3
     mov #1,r4
@@ -226,11 +226,16 @@ def display_control_harness(scale):
     jsr @r1
     nop
 """ + write
-    return ASSEMBLY.replace(write, write + calls, 1).replace(
-        "@ZOOM_QUOTIENT@", hex((1 << 32) // scale))
+    assembly = ASSEMBLY.replace(write, write + calls, 1)
+    if unit_zoom:
+        assembly = assembly.replace("    mov.l @r5,r5\n    mov r5,r6",
+                                    "    mov.l zoom_unit,r5\n    mov r5,r6")
+        assembly = assembly.replace("zoom_expected: .long 0x00018200",
+                                    "zoom_expected: .long 0x00010000\nzoom_unit: .long 0x00010000")
+    return assembly.replace("@ZOOM_QUOTIENT@", hex((1 << 32) // scale))
 
 
-def verify_display_controls(output):
+def verify_display_controls(output, zoom_scale=0x18200):
     """Check BGON and priority effects against executed retail instructions."""
     size = 0x100000
     if len(output) != size * 12:
@@ -260,7 +265,7 @@ def verify_display_controls(output):
     for index in (9, 10):
         verify_nbg0_format(output[index * size:(index + 1) * size])
     expected = bytearray(profile(output[10 * size:11 * size]))
-    inverse = (1 << 32) // 0x18200
+    inverse = (1 << 32) // zoom_scale
     expected[0x78:0x80] = inverse.to_bytes(4, "big") * 2
     expected[0x98:0x9a] = bytes.fromhex("5aa4")
     if profile(output[11 * size:12 * size]) != expected:
@@ -291,6 +296,7 @@ def main():
     parser.add_argument("--assembler", default="sh4-linux-gnu-as")
     parser.add_argument("--linker", default="sh4-linux-gnu-ld")
     parser.add_argument("--compare-ram", type=Path)
+    parser.add_argument("--unit-zoom", action="store_true", help="Exercise the state-three unit zoom call")
     args = parser.parse_args()
     dm = args.dm.resolve(strict=True)
     dm_bytes = dm.read_bytes()
@@ -314,7 +320,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="nexus-vdp2-", dir=args.scratch) as directory:
         work = Path(directory)
         (work / "dm.bin").symlink_to(dm)
-        (work / "harness.s").write_text(display_control_harness(scale))
+        (work / "harness.s").write_text(display_control_harness(0x10000 if args.unit_zoom else scale, args.unit_zoom))
         (work / "link.ld").write_text(LINKER)
         subprocess.run([tools[1], "-big", "-o", "harness.o", "harness.s"],
                        cwd=work, check=True, timeout=30)
@@ -322,7 +328,7 @@ def main():
                        cwd=work, check=True, timeout=30)
         run = subprocess.run([tools[0], "./harness"], cwd=work, capture_output=True,
                              check=True, timeout=15)
-    actual = verify_display_controls(run.stdout)
+    actual = verify_display_controls(run.stdout, 0x10000 if args.unit_zoom else scale)
     print("PASS: original VDP2 initialization profile", digest(actual))
     print("PASS: eight original normal-background display-control transitions")
     print("PASS: original NBG0 format restores CHCTLA, PNCN0 and PLSZ fields")

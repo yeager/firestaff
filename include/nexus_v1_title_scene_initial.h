@@ -128,6 +128,11 @@ int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     uint8_t *registers, size_t registers_size);
 
+/* Apply the state-three NBG0 unit zoom call at 06038B30.
+ * The VDP2 shadow and dirty-bank fields are updated in owned work RAM. */
+int nexus_v1_title_state3_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Execute the bounded title zoom tick at 0604087A..060408D4.
  * The caller establishes the active title state and owns the scale and
  * register image. Register writes use the incoming scale. Failure leaves

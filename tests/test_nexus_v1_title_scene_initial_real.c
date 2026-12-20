@@ -326,6 +326,29 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     if (!verify_state2(dm, ram)) return 90;
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 120;
+        for (unsigned dirty = 0; dirty < 4; ++dirty) {
+            memcpy(owned, ram, 0x100000);
+            memset(owned + 0x952e8, 0x5a, 16);
+            owned[0x95311] = 0xa5;
+            owned[0x97404] = 0;
+            owned[0x97405] = (uint8_t)dirty;
+            memcpy(expected, owned, 0x100000);
+            if (nexus_v1_title_state3_nbg0_zoom(dm,555143,owned,0x100000,1) ||
+                nexus_v1_title_state3_nbg0_zoom(dm,555144,owned,0x100000,0) ||
+                memcmp(owned,expected,0x100000)) return 121;
+            store_longword(expected + 0x952f0,0x10000);
+            store_longword(expected + 0x952f4,0x10000);
+            expected[0x95311] &= 0xfe;
+            store_longword(expected + 0x97400,4);
+            if (dirty <= 1) expected[0x97405] = 1;
+            if (!nexus_v1_title_state3_nbg0_zoom(dm,555144,owned,0x100000,1) ||
+                memcmp(owned,expected,0x100000)) return 122;
+        }
+        free(owned); free(expected);
+    }
     if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);

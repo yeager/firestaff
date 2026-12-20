@@ -407,6 +407,14 @@ int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
             memmove(plan.events + first, plan.events + first + 3,
                     (plan.count - first - 3) * sizeof(plan.events[0]));
             plan.count -= 3;
+            if (plan.events[first].call != 0x06038b30U ||
+                plan.events[first].r4 != 0 || plan.events[first].r5 != 0x10000U ||
+                plan.events[first].r6 != 0x10000U ||
+                !nexus_v1_title_state3_nbg0_zoom(session->host.dm,
+                    session->host.dm_size, ram, 0x100000u, 1)) goto done;
+            memmove(plan.events + first, plan.events + first + 1,
+                    (plan.count - first - 1) * sizeof(plan.events[0]));
+            --plan.count;
         }
     }
     if (plan.processed) {

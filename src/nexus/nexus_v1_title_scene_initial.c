@@ -496,6 +496,24 @@ int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    uint16_t dirty;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06038B30(0, 1.0, 1.0) clears the NBG0 reduction bit.
+     * 06085456 writes the two reciprocals in 16.16 format. */
+    initial_store_long(ram + 0x952e8 + 0x08, 0x10000U);
+    initial_store_long(ram + 0x952ec + 0x08, 0x10000U);
+    ram[0x95311] &= (uint8_t)~1U;
+    initial_store_long(ram + 0x97400, 4);
+    dirty = (uint16_t)(((unsigned)ram[0x97404] << 8) | ram[0x97405]);
+    if (dirty <= 1U) initial_store_word(ram + 0x97404, 1);
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
     uint32_t *next_scale)

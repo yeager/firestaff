@@ -4374,3 +4374,11 @@ A full queue retains the descriptor and returns the original error log call
 before the remaining effects. The SH verifier checks the first, middle,
 last and full queue cases, including the error log arguments. Queue
 consumption and audio playback remain separate.
+
+State three also applies the sprite-priority reset, NBG0 enable, NBG1
+disable and unit NBG0 zoom in source order. The normal-display projection
+checks the captured map addresses and uses the live title configuration.
+The SH verifier accepts the authenticated work-RAM capture through
+`--work-ram`. The VDP2 verifier covers the unit zoom through
+`--unit-zoom`. Five external calls remain in the returned plan, with an
+additional diagnostic call when the sound queue is full.
