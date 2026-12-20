@@ -361,3 +361,65 @@ bool theron_v1_startup_selected_mapper_step(const TheronV1StartupFarSource *s,
     }
     return true;
 }
+
+/* The selected glyph's far trampoline resumes after its inline descriptor.
+ * The US mapper copies three overlapping bytes, then clears a fourth. */
+static bool selected_glyph_resume_frame(const TheronV1StartupFarSource *s,
+    const TheronV1SystemIrq1Cpu *c,const uint8_t mpr[8],
+    const TheronV1HostCpuIrqBus *b)
+{
+    if (!s || s->tag!=UINT32_C(0x46524152) || !c || !mpr || !b ||
+        !b->peek || !b->read || !b->write || (c->core.p&0x28u) ||
+        c->core.sp!=0xf0u || mpr[0]!=0xff || mpr[1]!=0xf8 ||
+        mpr[2]!=0x68 || mpr[3]<0x68 || mpr[3]>0x87 ||
+        mpr[5]<0x68 || mpr[5]>0x87 || mpr[6]!=0x6a || mpr[7]!=0 ||
+        !pair(b,c->core.sp,1,s->jp?0xce18u:0xce2bu) ||
+        !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,2u,s->jp))
+        return false;
+    const uint8_t jp_code[]={0x20,0xdd,0x45,0x2c,0xba,0x60};
+    const uint8_t us_code[]={0x20,0xe3,0x45,0x67,0xba,0x73,0x32,0x29,0x31,
+                             0x29,0x03,0x00,0x9c,0x34,0x29,0x60};
+    const uint8_t *code=s->jp?jp_code:us_code;
+    uint16_t pc=s->jp?0x5de9u:0x5debu;
+    unsigned n=s->jp?sizeof jp_code:sizeof us_code;
+    for (unsigned i=0;i<n;i++)
+        if (b->peek(b->context,(uint16_t)(pc+i))!=code[i]) return false;
+    return true;
+}
+bool theron_v1_startup_selected_glyph_resume_step(const TheronV1StartupFarSource *s,
+    TheronV1SystemIrq1Cpu *c,const uint8_t mpr[8],const TheronV1HostCpuIrqBus *b,
+    unsigned *cycles)
+{
+    if (!cycles || !selected_glyph_resume_frame(s,c,mpr,b)) return false;
+    if (!s->jp && c->core.pc==0x5df7u) {
+        b->write(b->context,0x2934u,0); c->core.pc=0x5dfau; *cycles=5u;
+        return true;
+    }
+    if (c->core.pc!=(s->jp?0x5deeu:0x5dfau)) return false;
+    uint16_t ret=pull(c,b); ret|=(uint16_t)pull(c,b)<<8u;
+    c->core.pc=(uint16_t)(ret+1u); *cycles=7u; return true;
+}
+static uint8_t selected_mapped_read(void *ctx,uint16_t addr)
+{
+    uint8_t v=0;
+    (void)theron_v1_scene_cold_bus_read(ctx,addr,&v);
+    return v;
+}
+static void selected_mapped_write(void *ctx,uint16_t addr,uint8_t v)
+{ (void)theron_v1_scene_cold_bus_write(ctx,addr,v); }
+bool theron_v1_startup_selected_glyph_resume_tii(TheronV1NativeLoadedTia *t,
+    const TheronV1StartupFarSource *s,TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu,unsigned ratio)
+{
+    if (!t || t->active || !s || s->jp || !b || !b->bound || !cpu ||
+        cpu->pc!=0x5df0u || (ratio!=3u && ratio!=12u)) return false;
+    TheronV1SystemIrq1Cpu c={.core={cpu->pc,cpu->p,cpu->sp},
+                             .a=cpu->a,.x=cpu->x,.y=cpu->y};
+    TheronV1HostCpuIrqBus io={.context=b,.read=selected_mapped_read,
+        .peek=selected_mapped_read,.write=selected_mapped_write};
+    if (!selected_glyph_resume_frame(s,&c,b->mpr,&io)) return false;
+    *t=(TheronV1NativeLoadedTia){.src=0x2932,.dst=0x2931,.mode=3,
+        .len=3,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    for (unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+    return true;
+}

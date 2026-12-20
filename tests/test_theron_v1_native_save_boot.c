@@ -1005,6 +1005,59 @@ static void first_exec_entry(const char *path,bool jp)
         ++compare_steps;
     }
     assert(compare_steps && c.pc==0x40ccu && c.sp==0xfdu);
+    unsigned scan_steps=0;
+    for(unsigned i=0;i<2000u && c.pc!=0x40e1u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"next stream pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++scan_steps;
+    }
+    assert(scan_steps && c.pc==0x40e1u && c.sp==0xfdu);
+    unsigned target_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&target_cycles)==
+        THERON_LOADED_ENTRY_STEP && target_cycles);
+    assert(c.pc==0x4319u && c.sp==0xfdu);
+    entry_clock_advance(&clock,target_cycles);
+    unsigned call_steps=0;
+    for(unsigned i=0;i<32u && c.pc!=0x4328u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"stream trampoline pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++call_steps;
+    }
+    assert(call_steps && c.pc==0x4328u && c.sp==0xf9u);
+    unsigned jump_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&jump_cycles)==
+        THERON_LOADED_ENTRY_STEP && jump_cycles);
+    assert(c.pc==0x6138u && c.sp==0xf9u && host.bus.mpr[3]==0x81u);
+    entry_clock_advance(&clock,jump_cycles);
+    unsigned install_steps=0;
+    for(unsigned i=0;i<64u && c.pc!=0x40ccu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"stream install pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++install_steps;
+    }
+    assert(install_steps && c.pc==0x40ccu && c.sp==0xfdu);
+    uint8_t retry[3];
+    for(unsigned i=0;i<3;i++)
+        assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(0x40d9u+i),&retry[i]));
+    assert(retry[0]==0x4cu && retry[1]==0x48u && retry[2]==0x61u);
     directory_video_active=false;
     directory_cpu=NULL; directory_drive=NULL;
     theron_v1_cd_media_close(media);

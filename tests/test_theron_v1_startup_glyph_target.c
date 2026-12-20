@@ -1,4 +1,5 @@
 #include "theron_v1_startup_glyph_target.h"
+#include "theron_v1_startup_far_return.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_vdc_device.h"
 #include <assert.h>
@@ -443,6 +444,64 @@ static void transfer(const TheronV1GlyphTargetSource *source,
 
  free(vdc);
 }
+static uint8_t mapped_read(void *ctx,uint16_t address)
+{
+ uint8_t v=0;
+ assert(theron_v1_scene_cold_bus_read(ctx,address,&v)); return v;
+}
+static void mapped_write(void *ctx,uint16_t address,uint8_t v)
+{ assert(theron_v1_scene_cold_bus_write(ctx,address,v)); }
+static void selected_glyph_return(const TheronV1StartupFarSource *source,
+ TheronV1SceneColdMappedBus *bus,const TheronV1ColdCpu *cpu,uint8_t *ram)
+{
+ assert(cpu->pc==0x4628u && cpu->sp==0xedu && bus->mpr[6]==0x6du);
+ TheronV1SystemIrq1Cpu c={.core={cpu->pc,cpu->p,cpu->sp},
+                         .a=cpu->a,.x=cpu->x,.y=cpu->y};
+ TheronV1HostCpuIrqBus io={.context=bus,.read=mapped_read,.peek=mapped_read,
+                            .write=mapped_write};
+ /* The caller saved $6A, and its raw JSR return is below that byte. */
+ for(unsigned i=0;i<5;i++) {
+  unsigned off=0x100u|(uint8_t)(c.core.sp+1u);
+  ram[off]^=1;
+  assert(theron_v1_startup_far_return_step(source,0x6a,&c,bus->mpr,&io)==
+         THERON_START_FRET_INVALID);
+  ram[off]^=1;
+  assert(theron_v1_startup_far_return_step(source,0x6a,&c,bus->mpr,&io)==
+         (i==4?THERON_START_FRET_CALLER:THERON_START_FRET_STEP));
+ }
+ assert(c.core.pc==0x5df0u && c.core.sp==0xf0u && bus->mpr[6]==0x6au);
+ for(unsigned i=1;i<=15;i++) {
+  unsigned off=0x100u|(uint8_t)(c.core.sp+i);
+  ram[off]^=1;
+  TheronV1NativeLoadedTia tia={0};
+  assert(!theron_v1_startup_selected_glyph_resume_tii(&tia,source,bus,
+      &(TheronV1ColdCpu){c.core.pc,c.a,c.x,c.y,c.core.p,c.core.sp},3));
+  ram[off]^=1;
+ }
+ TheronV1NativeLoadedTia tia={0};
+ TheronV1ColdCpu cold={c.core.pc,c.a,c.x,c.y,c.core.p,c.core.sp};
+ assert(theron_v1_startup_selected_glyph_resume_tii(&tia,source,bus,&cold,3));
+ Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+ TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0}; uint8_t control=0;
+ theron_v1_vdc_device_init(vdc);
+ assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+ assert(theron_v1_adpcm_schedule_init(&audio,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+ ram[0x931]=0x11; ram[0x932]=0x22; ram[0x933]=0x33; ram[0x934]=0x44;
+ finish_transfer(&tia,bus,&cold,&clock,&audio);
+ unsigned cycles=0;
+ assert(cold.pc==0x5df7 && line.master.elapsed_master==(17u+6u*3u)*3u);
+ assert(ram[0x931]==0x22 && ram[0x932]==0x33 && ram[0x933]==0x44 && ram[0x934]==0x44);
+ c.core.pc=cold.pc; c.core.p=cold.p; c.core.sp=cold.sp;
+ c.a=cold.a; c.x=cold.x; c.y=cold.y;
+ assert(theron_v1_startup_selected_glyph_resume_step(source,&c,bus->mpr,&io,&cycles) && cycles==5);
+ assert(c.core.pc==0x5dfa && ram[0x934]==0);
+ assert(theron_v1_startup_selected_glyph_resume_step(source,&c,bus->mpr,&io,&cycles) && cycles==7);
+ assert(c.core.pc==0xce2cu && c.core.sp==0xf2u && bus->mpr[6]==0x6au);
+ free(vdc);
+}
 static void run(const char *path,const char *md5,bool jp)
 {
  FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -453,6 +512,8 @@ static void run(const char *path,const char *md5,bool jp)
  TheronV1GlyphTargetSource source;
  assert(theron_v1_startup_glyph_target_read(raw,(size_t)len,md5,&source));
  assert(source.jp==jp);
+ TheronV1StartupFarSource far;
+ assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&far) && far.jp==jp);
  size_t base=jp?0x81800u:0x82000u;
  for(unsigned i=0;i<10u*8192u;i++) {
   size_t off=base+i,physical=(off/2048u)*2352u+16u+off%2048u;
@@ -507,8 +568,9 @@ static void run(const char *path,const char *md5,bool jp)
    assert(cpu.a==0 && cpu.x==6 && cpu.y==0x19 && bus.mpr[5]==(sp==0xeb?0x70:0x71));
    assert(ram[0x100u|(uint8_t)(sp-3u)]==0x6d && ram[0x100u|(uint8_t)(sp-2u)]==0xda);
    transfer(&source,&bus,&cpu,ram,cd);
+   if(sp==0xebu) selected_glyph_return(&far,&bus,&cpu,ram);
   }
-  assert(bus.mpr[6]==0x6d);
+  if(jp || sp!=0xebu) assert(bus.mpr[6]==0x6d);
  }
  free(cd);
 }

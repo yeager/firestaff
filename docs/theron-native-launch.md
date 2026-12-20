@@ -2002,6 +2002,13 @@ through the timed row owner.
 
 ## Dungeon format reference
 
+[Dungeon Master Encyclopaedia](http://dmweb.free.fr/games/therons-quest/)
+describes the seven dungeons and the between-dungeon save rules.
+[Greatstone's format documentation](http://greatstone.free.fr/dm/) describes
+related Dungeon Master resource formats and provides a useful comparison for
+shared structures. Theron-specific behavior is checked against the original
+regional media and executable source windows.
+
 The [Theron's Quest Dungeon Format study](https://dmbuilder.sphenxmusics.fr/files/Theron%27s%20Quest%20Format.pdf)
 by Sphenx lists US dungeon offsets and the regional text differences. Its
 published US Track 19 MD5 matches the locally verified original image

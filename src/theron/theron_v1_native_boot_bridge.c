@@ -1421,6 +1421,30 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         cycles=7; b->startup_sprite_far=false; b->startup_phase=START_IDLE;
         break;
     case START_RESTORE: {
+        if (b->startup_ground_selected_glyph_far &&
+            c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
+            if (!b->startup_far_source.jp) {
+                if (!theron_v1_startup_selected_glyph_resume_tii(&b->tia,
+                        &b->startup_far_source,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
+            if (!theron_v1_startup_selected_glyph_resume_step(&b->startup_far_source,
+                    &c,h->bus.mpr,&io,&cycles)) goto invalid;
+            b->startup_ground_selected_glyph_far=false;
+            b->startup_phase=START_IDLE;
+            break;
+        }
+        if (b->startup_ground_selected_glyph_far && !b->startup_far_source.jp &&
+            (c.core.pc==0x5df7u || c.core.pc==0x5dfau)) {
+            if (!theron_v1_startup_selected_glyph_resume_step(&b->startup_far_source,
+                    &c,h->bus.mpr,&io,&cycles)) goto invalid;
+            if (c.core.pc==0xce2cu) {
+                b->startup_ground_selected_glyph_far=false;
+                b->startup_phase=START_IDLE;
+            }
+            break;
+        }
         if (b->startup_ground_outer_restore &&
             c.core.pc==(b->startup_far_source.jp?0xce0cu:0xce1fu)) {
             if (!theron_v1_startup_selected_next_resume(&b->startup_far_source,
@@ -1456,8 +1480,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             } else if (b->startup_ground_selected_glyph_far &&
                 c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u) &&
                 h->bus.mpr[6]==0x6au && c.core.sp==0xf0u) {
-                b->startup_ground_selected_glyph_far=false;
-                b->startup_phase=START_IDLE;
+                /* Execute the mapper's RTS before releasing the selected
+                 * caller frame on the next instruction boundary. */
+                b->startup_phase=START_RESTORE;
             } else if (b->startup_ground_glyph_far &&
                 c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
                 b->startup_ground_glyph_far=false;

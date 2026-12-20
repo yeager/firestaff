@@ -16382,3 +16382,7 @@ and exercise one VBlank IRQ and its return during the game prologue.
 
 Composed JP/US startup tests follow the second indexed stream entry
 through its comparison and return to the idle scanner.
+
+The selected glyph returns through the regional source frame. US executes
+the timed TII and STZ before RTS. Composed startup tests reach the $6138
+stream handler and return to the idle scanner in both regions.

@@ -4165,3 +4165,7 @@ Continue the selected direct mapper far call with its live stack frame.
 
 Continue from the selected glyph return and the indexed startup stream.
 Verify native dungeon movement and game-driven persistent save and reload.
+
+Continue the selected caller after $CE19/$CE2C and the indexed startup
+scanner after the $6138 handler. Native movement and persistent in-game
+save and reload still need end-to-end verification.
