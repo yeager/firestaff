@@ -3806,6 +3806,13 @@ call returns. The SH-2 verifier checks this branch on both title captures.
 `nexus_v1_title_slot_initialize_zero` stages allocation, position copying,
 height resolution and the final stores as one operation. It requires the
 live position source and level, and leaves pose-pointer publication separate.
+A Ymir New Game trace observes the shared zero-index initializer at frame 409,
+including the terrain-height call and the stores after it. Run
+`scripts/verify_nexus_slot_new_game_trace.py CAPTURE DM.BIN LEV01.DGN
+--native-library LIBRARY` with the retained capture and a native library
+containing the title initialization and grid functions. The verifier uses the
+observed position words as the caller input and compares the native stores
+and terrain result with the trace. This witnesses the New Game call path.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
