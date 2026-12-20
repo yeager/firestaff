@@ -1560,8 +1560,9 @@ and other item-use branches remain open.
 DOS event 70 consumes the cursor-held DB8 and returns the empty flask to that
 cursor without replacing the selected hero's equipped hand slot. A separate
 SKSAVE2 in-memory candidate and M11 retail mouth test exercises this ownership
-split; ordinary direct fixtures that also equip the DB8 do not by themselves
-prove cursor-only ownership or natural acquisition.
+split. The other nine focused DOS potion fixtures now also put the original
+DB8 only in the candidate cursor and check the equipped slot remains unchanged.
+These constructed states do not prove natural acquisition.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's

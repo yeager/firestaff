@@ -1789,6 +1789,9 @@ retail mouth hitbox. It checks kind-4 cure, cursor/snapshot flask type `0x14`,
 and the living hero's unchanged hand slot. All ten focused DOS potion CTests
 passed against local original media. This constructed handoff does not prove
 natural pickup, save/reload, or inventory-slot command consumption.
+The nine earlier potion fixtures now use the same cursor-only candidate owner
+and assert that the equipped hero slot is unchanged after consumption; where
+they already read the session snapshot, they also check its inventory mirror.
 
 ## DM2 DOS water potion mouth action (2026-12-19)
 
