@@ -622,7 +622,7 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
             'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait-csb-entrance,click:813:156,wait-game-runtime,back,enter' \
             150000 \
             'startup-frame game=csb .*phase=(csb-entrance-4|inactive) .*level-loaded=1 map=0 party=9,0 dir=2 champions=0' \
-            'CSB READY: gameId=csb dataDir=.*variant=csb-st20-21-en .*handoff=atari-st-animate-ftlcode' \
+            'CSB READY: gameId=csb dataDir=.*variant=csb-st20-21-en .*handoff=atari-st-c001-title' \
             "$atari_data_root" 960 600 csb-atari
     elif [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
          [ "$test_mode" = csb-atari ]; then
@@ -699,7 +699,7 @@ if [ "$test_mode" = csb-atari-only ]; then
         'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait-csb-entrance,click:813:156,wait-game-runtime,back,enter' \
         150000 \
         'startup-frame game=csb .*phase=(csb-entrance-4|inactive) .*level-loaded=1 map=0 party=9,0 dir=2 champions=0' \
-        'CSB READY: gameId=csb dataDir=.*variant=csb-st20-21-en .*handoff=atari-st-animate-ftlcode' \
+        'CSB READY: gameId=csb dataDir=.*variant=csb-st20-21-en .*handoff=atari-st-c001-title' \
         "$atari_only_root" 960 600 csb-atari-only
     archive_hash_after=$(firestaff_sha256_file "$csb_atari_archive")
     if [ "$archive_hash_before" != "$archive_hash_after" ]; then

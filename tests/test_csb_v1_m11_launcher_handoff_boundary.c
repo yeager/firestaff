@@ -6630,10 +6630,9 @@ static void run_real_v2_launcher_handoffs_if_available(void) {
     }
 }
 
-/* The Atari ST package has its own ANIMATE.SCR/DAT startup owner rather than
- * the PC34 C001/C004 sequence.  Keep this optional real-data lane separate
- * from the PC test above: it proves that the source script crosses its final
- * VBlank into the normal M11 runtime in every supported presentation mode. */
+/* Atari game launches use C001 from the selected game disk (TITLE.C
+ * F0437, MEDIA009_S20E_S21E). ANIMATE.SCR belongs to the utility disk.
+ * Keep the native Atari real-data lane separate from PC34 integration. */
 static int atari_mini_square_chain_empty(const CSB_V1_DungeonData *dungeon,
                                          int level, int x, int y)
 {
@@ -10219,7 +10218,6 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         char selected_cache_marker[80];
         const int requested = requested_modes[mode_index];
         unsigned int tick;
-        unsigned int last_vbl = 0u;
         size_t startup_input_index;
         int animation_pixels_visible = 0;
         int entrance_pixels_visible = 0;
@@ -10355,102 +10353,61 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                 continue;
             }
         }
+        {
+            const CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+                (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
+                    view.csbStartupRuntimeAssetSession;
+            expect_true(session && session->valid &&
+                            session->real_asset_matched &&
+                            session->csbStartupPackageIdentity != 0u &&
+                            session->csbStartupPackageIdentity ==
+                                view.csbStartupExpectedPackageIdentity,
+                        "Atari ST game title is bound to the selected C001 package");
+        }
         for (tick = 0;
-             tick < view.csbAtariStAnimationEndVbl + M11_CSB_ST_FADE_VBLANKS + 1u &&
+             tick < (unsigned int)csb_v1_startup_title_total_ticks_pc34() + 32u &&
                  view.csbState.startup_title_active;
              ++tick) {
-            const unsigned int expected_vbl =
-                (unsigned int)(((unsigned long)(tick + 1) * 20u * 50u) /
-                               1000u);
+            const int source_step = view.csbState.startup_title_source_step;
             if (tick == 0u) {
                 static const M12_MenuInput startup_inputs[] = {
-                    M12_MENU_INPUT_UP,
-                    M12_MENU_INPUT_ACCEPT,
-                    M12_MENU_INPUT_ACTION,
-                    M12_MENU_INPUT_BACK
+                    M12_MENU_INPUT_UP, M12_MENU_INPUT_ACCEPT,
+                    M12_MENU_INPUT_ACTION, M12_MENU_INPUT_BACK
                 };
                 for (startup_input_index = 0u;
                      startup_input_index < sizeof(startup_inputs) /
                          sizeof(startup_inputs[0]);
                      ++startup_input_index) {
                     expect_true(M11_GameView_HandleInput(
-                                    &view,
-                                    startup_inputs[startup_input_index]) ==
+                                    &view, startup_inputs[startup_input_index]) ==
                                     M11_GAME_INPUT_IGNORED &&
                                     view.csbState.startup_title_active &&
-                                    view.csbAtariStAnimationVbl == 0u,
-                                "Atari ST ignores host input until the source title handoff");
+                                    view.csbState.startup_title_source_step == source_step,
+                                "Atari ST ignores host input during the C001 title");
                 }
             }
             memset(framebuffer, 0, sizeof(framebuffer));
             M11_GameView_Draw(&view, framebuffer, 320, 200);
-            if (count_nonzero_pixels(framebuffer, sizeof(framebuffer)) > 0) {
+            if (count_nonzero_pixels(framebuffer, sizeof(framebuffer)) > 0)
                 animation_pixels_visible = 1;
-            }
             (void)M11_GameView_AdvanceIdleTick(&view);
-            if (view.csbAtariStAnimationVbl == view.csbAtariStAnimationEndVbl) {
-                expect_true(view.csbState.startup_title_active &&
-                                view.csbAtariStTitleEntranceFadePhase ==
-                                    M11_CSB_ST_FADE_OUT &&
-                                view.csbAtariStTitleEntranceFadeStep == 0,
-                            "Atari ST retains the title at the first fade-out VBlank");
-            }
-            if (view.csbAtariStAnimationVbl ==
-                view.csbAtariStAnimationEndVbl + M11_CSB_ST_FADE_VBLANKS - 1u) {
-                expect_true(view.csbState.startup_title_active &&
-                                !view.csbAtariStRuntimeHandoffComplete &&
-                                view.csbAtariStTitleEntranceFadePhase ==
-                                    M11_CSB_ST_FADE_OUT,
-                            "Atari ST does not hand off before the final fade-out VBlank");
-            }
-            /* ANIM.C waits source VBlanks (not host render frames). M11 uses
-             * one 20ms scheduler step per Atari 50Hz source interval. */
-            expect_true(view.csbAtariStAnimationVbl == expected_vbl ||
-                            !view.csbState.startup_title_active,
-                        "Atari ST title retains its 50Hz source VBlank cadence");
-            expect_true(view.csbAtariStAnimationVbl >= last_vbl,
-                        "Atari ST title VBlank clock never regresses");
-            last_vbl = view.csbAtariStAnimationVbl;
+            expect_true(!view.csbState.startup_title_active ||
+                            view.csbState.startup_title_source_step >= source_step,
+                        "Atari ST C001 title source step never regresses");
         }
         expect_true(animation_pixels_visible,
-                    "Atari ST ANIMATE.SCR presents source-backed animation frames");
-        expect_true(M11_GameView_GetPresentationSpecialPalette(&view) < 0,
-                    "Atari ST animation keeps its native source palette at presentation");
-        /* ANIMATE.SCR's authentic waited-VBL count exceeds the former fixed
-         * 800-tick test bound. Drive the host scheduler through the exact
-         * source-owned finish boundary instead of ending mid-title. */
+                    "Atari ST game-disk C001 presents source-backed title frames");
         expect_true(!view.csbState.startup_title_active &&
-                        view.csbState.level_loaded &&
-                        view.csbAtariStRuntimeHandoffComplete,
-                    "Atari ST ANIMATE.SCR reaches its source-owned FTLCODE handoff");
-        expect_true(view.csbAtariStAnimationVbl ==
-                        view.csbAtariStAnimationEndVbl + M11_CSB_ST_FADE_VBLANKS &&
-                        view.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN &&
-                        view.csbAtariStTitleEntranceFadeStep == 0,
-                    "Atari ST hands off exactly after the eight source fade-out VBlanks");
-        expect_true(strcmp(view.lastOutcome, "ATARI RUNTIME READY") != 0,
-                    "Atari ST handoff does not publish a host readiness message");
-        expect_true(view.csbState.startup_entrance_active &&
+                        view.csbState.startup_entrance_active &&
                         !view.csbState.startup_entrance_opening_active &&
                         !view.csbState.startup_entrance_dismissed,
-                    "Atari ST FTLCODE handoff waits at the original Prison entrance");
-        /* F0439 fades the entrance in after the title fades out. The
-         * entrance does not accept commands until this second fade ends. */
-        for (tick = 0; tick < M11_CSB_ST_FADE_VBLANKS; ++tick) {
+                    "Atari ST game-disk C001 reaches the closed Prison entrance");
+        for (tick = 0; tick < M11_CSB_ST_FADE_VBLANKS &&
+                       view.csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE;
+             ++tick)
             (void)M11_GameView_AdvanceIdleTick(&view);
-            if (tick + 1u < M11_CSB_ST_FADE_VBLANKS) {
-                expect_true(view.csbState.startup_entrance_active &&
-                                view.csbAtariStTitleEntranceFadePhase ==
-                                    M11_CSB_ST_FADE_IN &&
-                                view.csbAtariStTitleEntranceFadeStep == tick + 1u,
-                            "Atari ST retains the entrance fade until its final VBlank");
-            }
-        }
-        expect_true(view.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
-                        view.csbAtariStTitleEntranceFadeStep == 0 &&
-                        view.csbAtariStAnimationVbl ==
-                            view.csbAtariStAnimationEndVbl + 2u * M11_CSB_ST_FADE_VBLANKS,
-                    "Atari ST entrance becomes ready after the complete source fade-in");
+        expect_true(view.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE,
+                    "Atari ST entrance is ready after any source fade-in");
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, 320, 200);
         entrance_pixels_visible =

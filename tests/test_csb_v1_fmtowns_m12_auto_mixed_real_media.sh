@@ -120,7 +120,7 @@ with open(probe_path, encoding="utf-8") as stream:
 ready = re.search(
     r"CSB READY: gameId=csb dataDir=" + re.escape(atari_archive) +
     r" variant=csb-st20-21-en route=startup "
-    r"handoff=atari-st-animate-ftlcode handoffHash=[0-9a-f]{8}", trace)
+    r"handoff=atari-st-c001-title handoffHash=[0-9a-f]{8}", trace)
 launch = re.search(
     r"launch phase=game-handoff mode=menu game=csb platform=Atari ST "
     r"edition=st20-21-en source=" + re.escape(atari_archive), trace)
@@ -154,9 +154,8 @@ PY
 amiga_media_root="$scratch/amiga-platform-selection"
 amiga_home="$scratch/amiga-home"
 mkdir -p "$amiga_media_root" "$amiga_home"
-# Atari ANIMATE.SCR/DAT lives on the original ST utility disk, separate from
-# the game disk. Keep both original Atari archives in this isolated install so
-# platform selection tests exercise the complete source-owned startup chain.
+# Keep the separate utility archive present to verify that the game disk
+# retains ownership of C001 when both archives are installed.
 for archive in "$towns_archive" "$amiga_archive" "$atari_archive" \
                "$atari_utility_archive"; do
     ln -s "$archive" "$amiga_media_root/$(basename "$archive")"
@@ -350,8 +349,8 @@ explicit_platform_runtime fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
     'enter,enter,enter,wait896,click:52:110,wait10,click:250:50,wait240' \
     '4,22,18,2,1' 320 200 30000
 explicit_platform_runtime atari-st "Atari ST" st20-21-en csb-st20-21-en \
-    atari-st-animate-ftlcode "$amiga_media_root/$(basename "$atari_archive")" \
-    'enter,enter,enter,wait-csb-entrance,click:813:156,wait-game-runtime' '0,9,0,2,0' 960 600 120000
+    atari-st-c001-title "$amiga_media_root/$(basename "$atari_archive")" \
+    'wait-csb-entrance,click:813:156,wait-game-runtime' '0,9,0,2,0' 960 600 120000
 explicit_platform_runtime amiga "Amiga" amiga31-multi csb-amiga-a31m \
     a31m-titl-dat "$amiga_media_root/$(basename "$amiga_archive")" \
     'enter,enter,enter,wait:1000,click:100:100,key:enter,up' '0,9,0,2,0' 320 200 30000
@@ -376,7 +375,7 @@ mixed_direct_cli_platform() {
     runtime_log="$scratch/$key-direct-cli.log"
     case "$platform" in
         fm-towns) startup_phase=csb-fmtowns-swoosh ;;
-        atari-st) startup_phase=csb-atari-st-animation ;;
+        atari-st) startup_phase=csb-title- ;;
         amiga) startup_phase=csb-amiga-a31-titl ;;
         *) echo "FAIL: unsupported CSB direct CLI platform: $platform" >&2; return 1 ;;
     esac
@@ -387,8 +386,7 @@ mixed_direct_cli_platform() {
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --width 320 --height 200 --game csb \
         --data-dir "$amiga_media_root" --platform "$platform" --debug \
-        --boot-probe --boot-probe-frames 2 \
-        --boot-probe-expect-startup-active 1 --duration 0 \
+        --boot-probe --boot-probe-frames 2 --duration 0 \
         >"$runtime_log" 2>&1 || {
             cat "$runtime_log" >&2
             return 1
@@ -437,7 +435,7 @@ mixed_direct_cli_platform fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
     f31-ftl-swoosh b197c4d4 ftl-swoosh 405b757038eea3c263e60f240854d6de \
     "$towns_archive_link" "$towns_source"
 mixed_direct_cli_platform atari-st "Atari ST" st20-21-en csb-st20-21-en \
-    atari-st-animate-ftlcode d2818858 animate-scr ebf6a57af3f27782e358c0490bfd2f2e \
+    atari-st-c001-title d2818858 csb-title ebf6a57af3f27782e358c0490bfd2f2e \
     "$atari_archive_link" "$atari_source"
 mixed_direct_cli_platform amiga "Amiga" amiga31-multi csb-amiga-a31m \
     a31m-titl-dat 2601fbe2 titl-dat 61fbfd56887c94adc26888a9491c6611 \

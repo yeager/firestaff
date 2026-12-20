@@ -5792,3 +5792,11 @@ the four Amiga variants. F31J direct ASCII output now uses the F0046
 source baseline; the scrolling bitmap retains its distinct F0696 offset.
 The raster test covers direct spaces and mixed Japanese text. Physical
 pointer timing and the original F31J font raster remain unverified.
+
+## CSB Atari game-disk title (2026-12-20)
+
+ST20/ST21 game launches now bind C001 from the selected game disk rather
+than the separate utility ANIMATE.SCR. The title uses its three source
+palettes and hands off to the native closed entrance. Synthetic M11 tests
+cover the title clock, palette phases and entrance transition on trv2.
+The full launcher test passed with original-media cases skipped.

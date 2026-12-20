@@ -14111,134 +14111,6 @@ static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
     m11_sync_csb_action_gates(state);
 }
 
-static int m11_csb_prepare_atari_st_animation_handoff(
-    M11_GameViewState *state)
-{
-    const CSB_V1_BootProfile *profile;
-    CSB_V1_AtariStAnimationTraceReceipt trace;
-    CSB_V1_AtariStAnimationSession *session = NULL;
-    char selected_source_root[FSP_PATH_MAX];
-    char sibling_utility_root[FSP_PATH_MAX];
-    char asset_container_root[FSP_PATH_MAX];
-    int opened = 0;
-
-    if (!state || !state->csbBootProfile) return 0;
-    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-        profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
-    memset(&trace, 0, sizeof(trace));
-    state->csbAtariStAnimationSourceRoot[0] = '\0';
-    selected_source_root[0] = '\0';
-    if (profile->asset_root[0] &&
-        csb_v1_atari_st_animation_session_open(profile->asset_root,
-            &session, &trace,
-            state->csbAtariStAnimationSoundData,
-            state->csbAtariStAnimationSoundBytes) && trace.valid &&
-        trace.waited_vbl_count != 0u) {
-        snprintf(selected_source_root, sizeof(selected_source_root), "%s",
-                 profile->asset_root);
-        opened = 1;
-    }
-    if (!opened) {
-        csb_v1_atari_st_animation_session_close(session);
-        session = NULL;
-        /* M12 passes the selected campaign as an archive member path, while
-         * Utility.stx is commonly packaged in the sibling Atari utility
-         * archive under the per-game data directory (for example
-         * data/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z).  The global
-         * data root is one directory too high for the archive discovery
-         * helper, so try the selected campaign's containing directory. */
-        asset_container_root[0] = '\0';
-        if (profile->asset_root[0]) {
-            const char *member_separator = strstr(profile->asset_root, "::");
-            size_t container_length = member_separator
-                ? (size_t)(member_separator - profile->asset_root)
-                : strlen(profile->asset_root);
-            if (container_length > 0u &&
-                container_length < sizeof(asset_container_root)) {
-                memcpy(asset_container_root, profile->asset_root,
-                       container_length);
-                asset_container_root[container_length] = '\0';
-            }
-        }
-        sibling_utility_root[0] = '\0';
-        if (asset_container_root[0] &&
-            FSP_ParentDir(sibling_utility_root,
-                sizeof(sibling_utility_root), asset_container_root) &&
-            csb_v1_atari_st_animation_session_open(sibling_utility_root,
-                &session, &trace,
-                state->csbAtariStAnimationSoundData,
-                state->csbAtariStAnimationSoundBytes) && trace.valid &&
-            trace.waited_vbl_count != 0u) {
-            snprintf(selected_source_root, sizeof(selected_source_root), "%s",
-                     sibling_utility_root);
-            opened = 1;
-        }
-    }
-    if (!opened) {
-        csb_v1_atari_st_animation_session_close(session);
-        session = NULL;
-        if (profile->utility_search_root[0] &&
-            csb_v1_atari_st_animation_session_open(
-                profile->utility_search_root, &session, &trace,
-                state->csbAtariStAnimationSoundData,
-                state->csbAtariStAnimationSoundBytes) && trace.valid &&
-            trace.waited_vbl_count != 0u) {
-            snprintf(selected_source_root, sizeof(selected_source_root), "%s",
-                     profile->utility_search_root);
-            opened = 1;
-        }
-    }
-    if (!opened) {
-        csb_v1_atari_st_animation_session_close(session);
-        session = NULL;
-        sibling_utility_root[0] = '\0';
-        if (FSP_DirExists(profile->utility_search_root) &&
-            FSP_ParentDir(sibling_utility_root,
-                sizeof(sibling_utility_root), profile->utility_search_root) &&
-            csb_v1_atari_st_animation_session_open(sibling_utility_root,
-                &session, &trace,
-                state->csbAtariStAnimationSoundData,
-                state->csbAtariStAnimationSoundBytes) && trace.valid &&
-            trace.waited_vbl_count != 0u) {
-            snprintf(selected_source_root, sizeof(selected_source_root), "%s",
-                     sibling_utility_root);
-            opened = 1;
-        }
-    }
-    if (!opened) {
-        csb_v1_atari_st_animation_session_close(session);
-        fprintf(stderr,
-                "firestaff: csb-atari-animation unavailable asset=%s utility=%s\n",
-                profile->asset_root,
-                profile->utility_search_root);
-        return 0;
-    }
-    state->csbAtariStAnimationSession = session;
-    snprintf(state->csbAtariStAnimationSourceRoot,
-             sizeof(state->csbAtariStAnimationSourceRoot), "%s",
-             selected_source_root);
-    if (trace.played_sound_count >
-        CSB_V1_ATARI_ST_ANIMATION_MAX_PLAYED_SOUNDS) return 0;
-    state->csbAtariStAnimationEndVbl = trace.waited_vbl_count;
-    fprintf(stderr, "firestaff: csb-atari-animation source=%s waited-vbl=%u\n",
-            state->csbAtariStAnimationSourceRoot,
-            (unsigned int)trace.waited_vbl_count);
-    state->csbAtariStAnimationSoundCount = trace.played_sound_count;
-    memset(state->csbAtariStAnimationSoundPlayed, 0,
-           sizeof(state->csbAtariStAnimationSoundPlayed));
-    memcpy(state->csbAtariStAnimationSoundPeriods,
-           trace.played_sound_periods,
-           sizeof(state->csbAtariStAnimationSoundPeriods));
-    memcpy(state->csbAtariStAnimationSoundVbls,
-           trace.played_sound_vbls,
-           sizeof(state->csbAtariStAnimationSoundVbls));
-    state->csbAtariStRuntimeHandoffComplete = 0;
-    state->csbAtariStSourceViewportValid = 0;
-    state->csbAtariStViewportRejectionLogged = 0;
-    return 1;
-}
-
 static void m11_csb_atari_st_vblank_palette_start(void *context)
 {
     M11_GameViewState *state = (M11_GameViewState *)context;
@@ -20566,17 +20438,18 @@ int M11_GameView_GetPresentationSpecialPalette(const M11_GameViewState* state)
     if (!state || !state->active) {
         return -1;
     }
-    /* Atari ST ANIM.C/ENTRANCE.C and the live F0128 renderer install palettes
-     * from the source ST media. A PC3.4 startup receipt may still carry a
-     * CSB special-palette id; presenting that indexed page through VGA palette
-     * 4..7 replaces the ST colors (notably turning the entrance viewport blue).
-     * Keep ST's already-installed indexed palette authoritative. */
+    /* The game-disk C001 title uses TITLE.C F0437's three palette
+     * transactions through the source-owned special palette below. Native
+     * ST C004/viewport drawing installs its own RGB3 palette, so keep that
+     * path free of the PC presentation override. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
-        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            (!state->csbState.startup_title_active ||
+             !state->csbStartupRuntimeAssetSession)) {
             return -1;
         }
     }
@@ -25189,35 +25062,18 @@ static int m11_csb_apply_boot_runtime_receipt(
     }
     if (receipt->profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         receipt->profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
-        /* The Atari package has an original ANIMATE.SCR/DAT startup program,
-         * not PC34 TITLE.C assets.  Do not attempt to open the PC34 surface
-         * session: it rejects the verified ST GRAPHICS.DAT before M11 gets a
-         * chance to show the real animation.  ANIM.C crosses into the
-         * separately-bound C232/Viewport runtime only at its final source
-         * VBlank (m11_csb_complete_atari_st_runtime_handoff). */
-        state->csbStartupExpectedPackageIdentity =
-            package_identity ? package_identity : 1u;
-        m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-        m11_csb_startup_init_state_receipt_to_m11(
-            state, &receipt->receipts.init_state);
-        state->csbState.startup_title_active = 1;
-        state->csbState.startup_entrance_active = 0;
-        state->csbAtariStAnimationVbl = 0u;
-        state->csbAtariStAnimationVblRemainder = 0u;
+        /* ReDMCSB STARTUP2.C:1392 and TITLE.C F0437 (MEDIA009_S20E_S21E)
+         * load C001 from the game disk. ANIMATE.SCR belongs to the utility
+         * disk and cannot own a game launch. Bind the C001-C005 session below.
+         * The native Atari VBlank state is still needed for the live game. */
         csb_v1_atari_st_vblank_init(&state->csbAtariStVBlank,
             m11_csb_atari_st_vblank_palette_start,
             m11_csb_atari_st_vblank_original_handler, state);
-        state->csbAtariStAnimationClockStarted = 0;
-        state->csbAtariStAnimationFrameBound = 0;
-        state->csbAtariStAnimationEndVbl = 0u;
+        state->csbAtariStAnimationVbl = 0u;
+        state->csbAtariStAnimationVblRemainder = 0u;
         state->csbAtariStRuntimeHandoffComplete = 0;
-        if (m11_csb_prepare_atari_st_animation_handoff(state)) {
-            return 1;
-        }
-        /* CSBWin's standard package can retain the authentic ST
-         * GRAPHICS.DAT/DUNGEON.DAT pair while omitting the optional Atari
-         * ANIMATE.SCR/DAT program.  Continue below through the verified
-         * GRAPHICS.DAT startup records; do not fake an Atari animation. */
+        state->csbAtariStTitleEntranceFadePhase = M11_CSB_ST_FADE_NONE;
+        state->csbAtariStTitleEntranceFadeStep = 0;
     }
     if (m11_csb_is_amiga_a35m_profile(receipt->profile)) {
         state->csbStartupExpectedPackageIdentity =
@@ -25411,7 +25267,23 @@ static M11_GameInputResult m11_csb_startup_apply_idle_receipt(
     if (!state || !receipt) {
         return M11_GAME_INPUT_IGNORED;
     }
-    m11_csb_startup_tick_receipt_to_m11(state, &receipt->tick_receipt);
+    {
+        const int title_was_active = state->csbState.startup_title_active;
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        m11_csb_startup_tick_receipt_to_m11(state, &receipt->tick_receipt);
+        if (title_was_active && !state->csbState.startup_title_active &&
+            state->csbState.startup_entrance_active && profile &&
+            (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+            /* F0437 returns to F0441. The native entrance owns its fade-in
+             * and wait loop as soon as the C001 title has finished. */
+            state->csbState.startup_entrance_source_step =
+                csb_v1_startup_entrance_wait_stage_pc34();
+            state->csbAtariStTitleEntranceFadePhase = M11_CSB_ST_FADE_IN;
+            state->csbAtariStTitleEntranceFadeStep = 0;
+        }
+    }
     if (receipt->finish_receipt_valid) {
         m11_csb_startup_command_state_receipt_to_m11(
             state,
@@ -39537,7 +39409,7 @@ static int m11_start_with_menu_newgame_policy(
                     return 0;
                 }
                 variant = "csb-st20-21-en";
-                handoff = "atari-st-animate-ftlcode";
+                handoff = "atari-st-c001-title";
                 /* The STX route has no later wrapper path from which a
                  * launcher consumer can recover the admitted package.
                  * Publish the same MD5-derived identity retained by M11 so
@@ -41596,11 +41468,9 @@ static int m11_get_boot_receipt(const M11_GameViewState* state,
         out->csbPresentedFrameWidth = state->csbState.presented_frame_width;
         out->csbPresentedFrameHeight = state->csbState.presented_frame_height;
         out->csbPresentedFrameHash = state->csbState.presented_frame_hash;
-        /* Atari ST startup is ANIMATE.SCR/DAT, not the PC34 host-view
-         * protocol below.  Report its live VBlank playback directly rather
-         * than letting a deliberately absent TITLE.C session masquerade as
-         * a completed runtime handoff. */
-        if (csb_profile &&
+        /* A separately bound utility animation may report its own clock.
+         * Game-disk C001 uses the normal source-owned title receipt below. */
+        if (state->csbAtariStAnimationSession && csb_profile &&
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_title_active) {
@@ -46830,7 +46700,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         }
         if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
-            state->csbState.startup_entrance_active) {
+            state->csbState.startup_entrance_active &&
+            !state->csbState.startup_title_active) {
             if (state->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_IN) {
                 if (++state->csbAtariStTitleEntranceFadeStep >= M11_CSB_ST_FADE_VBLANKS) {
                     state->csbAtariStTitleEntranceFadeStep = 0;

@@ -2,10 +2,14 @@
 
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
+#include "vga_palette_pc34_compat.h"
+#include "csb_v1_startup_real_asset_receipt.h"
+#include "firestaff/csb/v1/startup_sequence_pc34_compat.h"
 #include "dm2_v1_boot.h"
 #include "dm1_v1_vblank_timing.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures = 0;
@@ -27,6 +31,76 @@ static void expect_interval(uint32_t actual, uint32_t expected,
                 (unsigned int)expected, (unsigned int)actual);
         ++failures;
     }
+}
+
+/* A game-disk title owns the C001 clock even when no utility animation
+ * is bound. This exercises the public idle path with a synthetic session;
+ * original-media decoding and palette admission are tested separately. */
+static void test_csb_atari_game_title(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+        calloc(1, sizeof(*session));
+    int frame;
+    if (!view || !profile || !session) {
+        fprintf(stderr, "FAIL: allocate CSB Atari title fixture\n");
+        ++failures;
+        free(session);
+        free(profile);
+        free(view);
+        return;
+    }
+    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbStartupRuntimeAssetSession = session;
+    view->csbStartupExpectedPackageIdentity = 1u;
+    session->csbStartupPackageIdentity = 1u;
+    view->csbState.startup_title_active = 1;
+    view->csbState.startup_entrance_active = 1;
+    view->csbState.startup_title_source_step =
+        (int)csb_v1_startup_title_source_step_for_frame_pc34(0);
+    for (frame = 0; frame < csb_v1_startup_title_total_ticks_pc34(); ++frame) {
+        int expected_palette = frame < csb_v1_startup_title_presents_ticks_pc34()
+            ? VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_PRESENTS
+            : frame < csb_v1_startup_title_presents_ticks_pc34() +
+                      csb_v1_startup_title_chaos_zoom_ticks_pc34() +
+                      csb_v1_startup_title_chaos_hold_ticks_pc34()
+                ? VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS
+                : VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_STRIKES;
+        if (M11_GameView_GetPresentationSpecialPalette(view) != expected_palette) {
+            fprintf(stderr, "FAIL: CSB Atari C001 palette at frame %d\n", frame);
+            ++failures;
+            break;
+        }
+        if (frame + 1 == csb_v1_startup_title_total_ticks_pc34()) break;
+        (void)M11_GameView_AdvanceIdleTick(view);
+        if (!view->csbState.startup_title_active ||
+            view->csbState.startup_title_frame != frame + 1 ||
+            view->csbState.startup_title_source_step !=
+                (int)csb_v1_startup_title_source_step_for_frame_pc34(frame + 1)) {
+            fprintf(stderr, "FAIL: CSB Atari C001 title tick %d\n", frame);
+            ++failures;
+            break;
+        }
+    }
+    (void)M11_GameView_AdvanceIdleTick(view);
+    if (M11_GameView_GetPresentationSpecialPalette(view) != -1) {
+        fprintf(stderr, "FAIL: CSB Atari Entrance must retain its native palette\n");
+        ++failures;
+    }
+    if (view->csbState.startup_title_active ||
+        !view->csbState.startup_entrance_active ||
+        view->csbState.startup_entrance_source_step !=
+            csb_v1_startup_entrance_wait_stage_pc34()) {
+        fprintf(stderr, "FAIL: CSB Atari C001 did not hand off to Entrance\n");
+        ++failures;
+    }
+    free(session);
+    free(profile);
+    free(view);
 }
 
 int main(void) {
@@ -345,6 +419,7 @@ int main(void) {
         ++failures;
     }
 
+    test_csb_atari_game_title();
     if (failures != 0) return 1;
     puts("csb startup VBlank cadence tests passed");
     return 0;
