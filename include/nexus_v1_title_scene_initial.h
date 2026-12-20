@@ -222,6 +222,16 @@ int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Execute the state-zero branch in source order. The callback applies each
+ * external call to staged RAM and returns nonzero on success. It must not
+ * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.
+ * The caller owns hardware and resource effects represented by the calls. */
+typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
+int nexus_v1_title_state0_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
+
 typedef struct {
     Nexus_V1_TitleState2Event events[5];
     size_t count;

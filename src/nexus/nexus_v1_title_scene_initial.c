@@ -670,16 +670,36 @@ int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+static const Nexus_V1_TitleState0Event title_state0_events[] = {
+    {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
+    {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
+    {0x06038794,0,0,0,1}, {0x06038794,1,0,0,1},
+    {0x06038b30,0,0x18200,0x18200,7}, {0x06085e94,0x104,31,0,3}
+};
+
+static void title_state0_prefix(uint8_t *ram)
+{
+    initial_store_word(ram + 0x82d30, 0);
+    initial_store_long(ram + 0x82d28, 0);
+    initial_store_long(ram + 0x82d24, 0);
+    initial_store_long(ram + 0x6460c, 0);
+    initial_store_word(ram + 0x82d20, 1);
+}
+
+static void title_state0_scene(uint8_t *ram)
+{
+    initial_store_long(ram + 0x82d18, 1);
+    initial_store_long(ram + 0x82d0c, 0);
+    initial_store_word(ram + 0x82d10, 0);
+    initial_store_word(ram + 0x82d12, 1);
+    initial_store_long(ram + 0x82d60, 0x1a00);
+    initial_store_long(ram + 0x82d38, 0x18200);
+}
+
 int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan)
 {
     Nexus_V1_TitleState0Plan result = {0};
-    static const Nexus_V1_TitleState0Event events[] = {
-        {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
-        {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
-        {0x06038794,0,0,0,1}, {0x06038794,1,0,0,1},
-        {0x06038b30,0,0x18200,0x18200,7}, {0x06085e94,0x104,31,0,3}
-    };
     if (!verified || ram_size != 0x100000u ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
@@ -688,25 +708,49 @@ int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
     if (!initial_long(ram + 0x82d18)) {
         /* 060402C6..0604032E. R13 is zero and R9 is one on this
          * branch. The caller must execute the external calls before commit. */
-        initial_store_word(ram + 0x82d30, 0);
-        initial_store_long(ram + 0x82d28, 0);
-        initial_store_long(ram + 0x82d24, 0);
-        initial_store_long(ram + 0x6460c, 0);
-        initial_store_word(ram + 0x82d20, 1);
+        title_state0_prefix(ram);
         initial_store_long(ram + 0x49b58, 0);
-        initial_store_long(ram + 0x82d18, 1);
-        initial_store_long(ram + 0x82d0c, 0);
+        title_state0_scene(ram);
         initial_store_long(ram + 0x82d14, 0);
-        initial_store_word(ram + 0x82d10, 0);
-        initial_store_word(ram + 0x82d12, 1);
-        initial_store_long(ram + 0x82d60, 0x1a00);
-        initial_store_long(ram + 0x82d38, 0x18200);
-        memcpy(result.events, events, sizeof(events));
-        result.count = sizeof(events) / sizeof(events[0]);
+        memcpy(result.events, title_state0_events, sizeof(title_state0_events));
+        result.count = sizeof(title_state0_events) / sizeof(title_state0_events[0]);
         result.processed = 1;
     }
     *plan = result;
     return 1;
+}
+
+int nexus_v1_title_state0_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified,
+    Nexus_V1_TitleState0ApplyCall call, void *context, int *processed)
+{
+    uint8_t *staged;
+    int ok = 0;
+    if (!verified || !call || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18)) {
+        *processed = 0;
+        return 1;
+    }
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    title_state0_prefix(staged);
+    for (size_t i = 0; i < sizeof(title_state0_events) / sizeof(title_state0_events[0]); ++i) {
+        if (i == 3) initial_store_long(staged + 0x49b58, 0);
+        if (i == 7) title_state0_scene(staged);
+        if (!call(context, &title_state0_events[i], staged, ram_size)) goto done;
+    }
+    initial_store_long(staged + 0x82d14, 0);
+    memcpy(ram, staged, ram_size);
+    *processed = 1;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
 }
 
 static void title_state2_event(Nexus_V1_TitleState2Plan *plan,

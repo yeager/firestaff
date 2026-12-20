@@ -4517,3 +4517,9 @@ Its pending pointer and associated owner are cleared only when the pointer
 is nonzero. `nexus_v1_title_event_queue_reset` applies these direct stores.
 The caller still owns the subsequent 06023CD8 call with stack argument
 06046CA8. The SH comparison covers both pending-pointer branches.
+
+`nexus_v1_title_state0_apply` executes the state-zero stores and call
+callbacks in source order on staged RAM. The SH comparison checks the RAM
+at each call boundary and verifies that a failed callback leaves the
+original RAM unchanged. Callbacks still own the resource and hardware
+effects and must keep their changes within the staged image.
