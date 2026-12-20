@@ -4434,7 +4434,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                h->cpu.pc==0x4eccu || h->cpu.pc==0x4ecfu ||
                h->cpu.pc==0x4ed1u || h->cpu.pc==0x4ed4u ||
                h->cpu.pc==0x4ed7u || h->cpu.pc==0x4ed9u ||
-               h->cpu.pc==0x4edbu) &&
+               h->cpu.pc==0x4edbu || h->cpu.pc==0x4efau ||
+               h->cpu.pc==0x4efcu || h->cpu.pc==0x4efeu ||
+               h->cpu.pc==0x4f00u || h->cpu.pc==0x4f03u ||
+               h->cpu.pc==0x4f06u || h->cpu.pc==0x4f0eu ||
+               h->cpu.pc==0x4f10u) &&
               theron_v1_startup_jp_shape_frame(&h->bus)) ||
              (theron_v1_startup_jp_shape_frame(&h->bus) &&
               ((h->cpu.pc>=0x4f11u && h->cpu.pc<=0x4f2bu) ||
@@ -5122,7 +5126,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master &&
             theron_v1_startup_4e44_pixel_frame(&h->bus) &&
             ((h->cpu.pc>=0xb9deu && h->cpu.pc<=0xba11u) ||
-             (h->cpu.pc>=0xb92cu && h->cpu.pc<=0xb945u)) &&
+             (h->cpu.pc>=0xb92cu && h->cpu.pc<=0xb945u) ||
+             (theron_v1_startup_4e44_outline_pixel_frame(&h->bus) &&
+              h->cpu.pc>=0x59a5u && h->cpu.pc<=0x59b8u)) &&
             theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu)) {
             if (h->cpu.pc==0xba08u) {
                 if (!theron_v1_selected_bitmap_zero_begin(&b->startup_bitmap_source,

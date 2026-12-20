@@ -207,14 +207,95 @@ static bool message_nested_frame(TheronV1SceneColdMappedBus *b,
     return frame(b,sp,off,0x42be) &&
         theron_v1_native_stage_root_frame(b,sp,off+2u);
 }
+static const uint8_t draw_jp[]={0xad,0x68,0x47,0x85,0x00,0xad,0x69,0x47,0x85,0x01,0xad,0x46,0x47,0x85,0x10,0xad,0x47,0x47,0x85,0x11,0xad,0x48,0x47,0x8d,0x4a,0x47,0xad,0x49,0x47,0x8d,0x4b,0x47,0xad,0x4c,0x47,0x4a,0x85,0x04,0x8d,0x4f,0x47,0xad,0x50,0x47,0x8d,0x51,0x47,0x9c,0x96,0x48,0x44,0xc1};
+static const uint8_t draw_sub_jp[]={0xc2,0xb1,0x00,0x85,0xf9,0xc8,0xb1,0x00,0x85,0xf8,0x60};
+static const uint16_t draw_pc_jp[]={0x479d,0x47a0,0x47a2,0x47a5,0x47a7,0x47aa,0x47ac,0x47af,0x47b1,0x47b4,0x47b7,0x47ba,0x47bd,0x47c0,0x47c1,0x47c3,0x47c6,0x47c9,0x47cc,0x47cf};
+static const uint16_t draw_sub_pc_jp[]={0x4792,0x4793,0x4795,0x4797,0x4798,0x479a,0x479c};
+static const uint8_t draw_us[]={0xad,0x68,0x47,0x85,0x00,0xad,0x69,0x47,0x85,0x01,0xad,0x46,0x47,0x85,0x10,0xad,0x47,0x47,0x85,0x11,0xad,0x48,0x47,0x8d,0x4a,0x47,0xad,0x49,0x47,0x8d,0x4b,0x47,0xad,0x4c,0x47,0x85,0x04,0x8d,0x4f,0x47,0xad,0x50,0x47,0x8d,0x51,0x47,0x9c,0x72,0x48,0x44,0xc8};
+static const uint8_t draw_sub_us[]={0xb2,0x00,0x85,0xf8,0x60};
+static const uint16_t draw_pc_us[]={0x479e,0x47a1,0x47a3,0x47a6,0x47a8,0x47ab,0x47ad,0x47b0,0x47b2,0x47b5,0x47b8,0x47bb,0x47be,0x47c1,0x47c3,0x47c6,0x47c9,0x47cc,0x47cf};
+static const uint16_t draw_sub_pc_us[]={0x4799,0x479b,0x479d};
+
+static bool draw_pc(uint16_t pc,bool jp,bool *sub)
+{
+    const uint16_t *main_pc=jp ? draw_pc_jp : draw_pc_us;
+    const uint16_t *sub_pc=jp ? draw_sub_pc_jp : draw_sub_pc_us;
+    unsigned nm=jp ? sizeof draw_pc_jp/sizeof *main_pc : sizeof draw_pc_us/sizeof *main_pc;
+    unsigned ns=jp ? sizeof draw_sub_pc_jp/sizeof *sub_pc : sizeof draw_sub_pc_us/sizeof *sub_pc;
+    for(unsigned i=0;i<nm;i++) if(pc==main_pc[i]) { *sub=false;return true; }
+    for(unsigned i=0;i<ns;i++) if(pc==sub_pc[i]) { *sub=true;return true; }
+    return false;
+}
+static bool draw_owns(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,bool jp)
+{
+    bool sub;
+    if(!draw_pc(cpu->pc,jp,&sub)) return false;
+    unsigned off=sub ? 2u : 0u;
+    bool caller=frame(b,cpu->sp,off+2u,0x45e7) ||
+        frame(b,cpu->sp,off+2u,0x45ef) || frame(b,cpu->sp,off+2u,0x45f7);
+    return (!sub || frame(b,cpu->sp,0,0x47d0)) &&
+        frame(b,cpu->sp,off,0x4672) && caller &&
+        frame(b,cpu->sp,off+4u,0x42be) &&
+        theron_v1_native_stage_root_frame(b,cpu->sp,off+6u);
+}
+static bool message_bytes(TheronV1SceneColdMappedBus *,uint16_t,const uint8_t *,unsigned);
+static bool draw_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
+    unsigned *cycles,bool jp)
+{
+    const uint8_t *main=jp ? draw_jp : draw_us;
+    const uint8_t *helper=jp ? draw_sub_jp : draw_sub_us;
+    unsigned mlen=jp ? sizeof draw_jp : sizeof draw_us;
+    unsigned hlen=jp ? sizeof draw_sub_jp : sizeof draw_sub_us;
+    uint16_t start=jp ? 0x479d : 0x479e, hstart=jp ? 0x4792 : 0x4799;
+    if(!message_bytes(b,start,main,mlen) || !message_bytes(b,hstart,helper,hlen))
+        return false;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t op=c.pc>=start ? main[c.pc-start] : helper[c.pc-hstart];
+    const uint8_t *ins=c.pc>=start ? main+(c.pc-start) : helper+(c.pc-hstart);
+    unsigned n=0;
+    uint8_t lo,hi;
+    switch(op) {
+    case 0xad:
+        if(!rd(b,(uint16_t)(ins[1]|((uint16_t)ins[2]<<8)),&c.a)) return false;
+        select_nz(&c,c.a);c.pc+=3;n=5;break;
+    case 0x85:
+        if(!wr(b,(uint16_t)(0x2000u|ins[1]),c.a)) return false;
+        c.pc+=2;n=4;break;
+    case 0x8d: case 0x9c:
+        if(!wr(b,(uint16_t)(ins[1]|((uint16_t)ins[2]<<8)),op==0x9c ? 0 : c.a))
+            return false;
+        c.pc+=3;n=5;break;
+    case 0x4a:
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u));c.a>>=1;select_nz(&c,c.a);
+        ++c.pc;n=2;break;
+    case 0xc2: c.x=0;++c.pc;n=2;break;
+    case 0xc8: ++c.y;select_nz(&c,c.y);++c.pc;n=2;break;
+    case 0xb1: case 0xb2:
+        if(!rd(b,(uint16_t)(0x2000u|ins[1]),&lo) ||
+           !rd(b,(uint16_t)(0x2000u|(uint8_t)(ins[1]+1u)),&hi) ||
+           !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+(op==0xb1 ? c.y : 0)),&c.a))
+            return false;
+        select_nz(&c,c.a);c.pc+=2;n=7;break;
+    case 0x44:
+        if(!select_push(b,&c,0x47) || !select_push(b,&c,0xd0)) return false;
+        c.pc=hstart;n=8;break;
+    case 0x60:
+        if(!select_pop(b,&c,&lo) || !select_pop(b,&c,&hi) ||
+           (uint16_t)(lo|((uint16_t)hi<<8))!=0x47d0) return false;
+        c.pc=0x47d1;n=7;break;
+    default: return false;
+    }
+    *cpu=c;*cycles=n;return true;
+}
 bool theron_v1_startup_bram_message_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu)
 {
     bool jp;
     return b && b->bound && cpu && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
         b->mpr[2]==0x80 && b->mpr[7]==0 && message_region(b,&jp) &&
-        (message_main_pc(cpu->pc) || message_helper_pc(cpu->pc,jp)) &&
-        message_nested_frame(b,cpu->sp,cpu->pc,jp);
+        ((draw_owns(b,cpu,jp)) ||
+         ((message_main_pc(cpu->pc) || message_helper_pc(cpu->pc,jp)) &&
+          message_nested_frame(b,cpu->sp,cpu->pc,jp)));
 }
 static bool message_bytes(TheronV1SceneColdMappedBus *b,uint16_t addr,
     const uint8_t *bytes,unsigned size)
@@ -246,6 +327,7 @@ bool theron_v1_startup_bram_message_step(TheronV1SceneColdMappedBus *b,
     if (!cpu || !cycles || (cpu->p&0x28u) ||
         !theron_v1_startup_bram_message_owns(b,cpu) || !message_region(b,&jp))
         return false;
+    if(draw_owns(b,cpu,jp)) return draw_step(b,cpu,cycles,jp);
     uint16_t base=jp ? 0x4b21 : 0x4abc;
     uint8_t main[sizeof main_code],draw[sizeof draw_code];
     for(unsigned i=0;i<sizeof main;i++) main[i]=main_code[i];

@@ -158,7 +158,31 @@ static void region(const char *track,bool jp)
         read_at(&h.bus,0x4749)==read_at(&h.bus,0x464b) &&
         read_at(&h.bus,0x474c)==0x1e && read_at(&h.bus,0x4750)==2 &&
         read_at(&h.bus,0x21d2)==0x72 && read_at(&h.bus,0x21d3)==0x46);
+ /* The first draw copies its live descriptor, then calls the regional
+  * pointer helper. The next JSR is a separate renderer boundary. */
+ assert(theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
+ uint16_t source=(uint16_t)(read_at(&h.bus,0x4768) |
+                           (read_at(&h.bus,0x4769)<<8));
+ uint8_t y=h.cpu.y;
+ uint8_t low=read_at(&h.bus,(uint16_t)(source+(jp ? y : 0u)));
+ uint8_t high=jp ? read_at(&h.bus,(uint16_t)(source+(uint8_t)(y+1u))) : 0;
+ n=0;
+ while(h.cpu.pc!=0x47d1 && n++<100)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47d1 && h.cpu.sp==0xd1 &&
+        read_at(&h.bus,0x474a)==read_at(&h.bus,0x4748) &&
+        read_at(&h.bus,0x474b)==read_at(&h.bus,0x4749) &&
+        read_at(&h.bus,0x20f8)==(jp ? high : low));
+ if(jp) assert(read_at(&h.bus,0x20f9)==low && h.cpu.y==(uint8_t)(y+1u));
  assert(!theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
+ h.cpu=(TheronV1ColdCpu){.pc=draw,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
+ op=read_at(&h.bus,draw);
+ write_at(&h.bus,draw,(uint8_t)(op^1));
+ assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+ write_at(&h.bus,draw,op);
+ write_at(&h.bus,0x21d4,0);
+ assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
  h.cpu=(TheronV1ColdCpu){.pc=0x45dd,.sp=0xd5};
  stack(5,0x42be);stack(7,0x401d);
  op=read_at(&h.bus,0x45e1);write_at(&h.bus,0x45e1,(uint8_t)(op^1));

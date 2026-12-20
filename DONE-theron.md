@@ -16780,3 +16780,8 @@ JP $4EC3 and US $BA08 with zero position changes.
 Original-media tests cover the populated BRAM message prefix, JP outline
 returns and US outline continuation. Strict replay reached JP $4EFA and US
 $BA08 with zero position changes.
+
+## 2026-12-21 — regional outline continuation
+
+Original-media tests cover the BRAM draw prefix and regional bitmap returns.
+Strict replay reached JP $4EDD and US $4F38 with zero position changes.

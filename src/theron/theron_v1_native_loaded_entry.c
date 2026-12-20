@@ -16842,20 +16842,14 @@ static TheronV1LoadedEntryResult loaded_stage_slot_wait(
         !theron_v1_native_stage_root_frame(b,cpu->sp,depth+4u))
         return THERON_LOADED_ENTRY_INVALID;
     static const uint8_t delay[]={0x9c,0x33,0x3b,0xad,0x33,0x3b,0xf0,0xfb,0x60};
-    for (unsigned j=0;j<sizeof delay;j++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(wait+j),&v) || v!=delay[j])
-            return THERON_LOADED_ENTRY_INVALID;
-    static const uint8_t call[]={0x20,0,0x75,0x80,0xe9};
-    for (unsigned j=0;j<sizeof call;j++) {
-        uint8_t expected=j==1u ? (uint8_t)wait : call[j];
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x6dccu+j),&v) || v!=expected)
-            return THERON_LOADED_ENTRY_INVALID;
-    }
+    const uint8_t call[]={0x20,(uint8_t)wait,0x75,0x80,0xe9};
+    if (!loaded_cd_code_matches(b,wait,delay,sizeof delay) ||
+        !loaded_cd_code_matches(b,0x6dcc,call,sizeof call))
+        return THERON_LOADED_ENTRY_INVALID;
     if (lookup_wait) {
         const uint8_t call_lookup[]={0x20,(uint8_t)wait,0x75,0x80,0xb1,0x60};
-        for (unsigned j=0;j<sizeof call_lookup;j++)
-            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x6e04u+j),&v) || v!=call_lookup[j])
-                return THERON_LOADED_ENTRY_INVALID;
+        if (!loaded_cd_code_matches(b,0x6e04,call_lookup,sizeof call_lookup))
+            return THERON_LOADED_ENTRY_INVALID;
     }
     TheronV1ColdCpu c=*cpu;
     unsigned n;
@@ -17315,26 +17309,24 @@ static TheronV1LoadedEntryResult loaded_stage_panel_poll(
         0x20,0,0x75,0x20,0x63,0xe0,0xad,0x2d,0x22,0xf0,0x1b,0xc9,0x04,0xd0,0x1d,
         0xa9,0xff,0x8d,0x8d,0x27,0x20,0x80,0x7c,0x44,0x1e,0x60};
     static const uint8_t delay[]={0x9c,0x33,0x3b,0xad,0x33,0x3b,0xf0,0xfb,0x60};
-    for (unsigned i=0;i<sizeof code;i++) {
-        uint8_t want=i==6 || i==21 || i==36 ? (uint8_t)wait :
-            i==56 ? (jp ? 0x80 : 0x7e) : code[i];
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(entry+i),&v) || v!=want)
-            return THERON_LOADED_ENTRY_INVALID;
-    }
-    static const uint8_t countdown[]={0xce,0x8d,0x27,0xd0,0,0x60};
-    for (unsigned j=0;j<3;j++)
-        for (unsigned i=0;i<sizeof countdown;i++) {
-            uint8_t want=i==4 ? (uint8_t)(0xc3u+j*9u) : countdown[i];
-            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(entry+61u+j*6u+i),&v) || v!=want)
-                return THERON_LOADED_ENTRY_INVALID;
-        }
+    /* These instructions occupy one CD bank. Retain the validity checks
+     * while comparing contiguous spans. */
+    uint8_t expected[sizeof code];
+    memcpy(expected,code,sizeof expected);
+    expected[6]=expected[21]=expected[36]=(uint8_t)wait;
+    expected[56]=jp ? 0x80 : 0x7e;
+    if (!loaded_cd_code_matches(b,entry,expected,sizeof expected))
+        return THERON_LOADED_ENTRY_INVALID;
+    static const uint8_t countdown[][6]={
+        {0xce,0x8d,0x27,0xd0,0xc3,0x60},
+        {0xce,0x8d,0x27,0xd0,0xcc,0x60},
+        {0xce,0x8d,0x27,0xd0,0xd5,0x60}};
+    if (!loaded_cd_code_matches(b,(uint16_t)(entry+61u),&countdown[0][0],sizeof countdown))
+        return THERON_LOADED_ENTRY_INVALID;
     static const uint8_t done[]={0x9c,0x8d,0x27,0x60};
-    for (unsigned i=0;i<sizeof done;i++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(entry+79u+i),&v) || v!=done[i])
-            return THERON_LOADED_ENTRY_INVALID;
-    for (unsigned i=0;i<sizeof delay;i++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(wait+i),&v) || v!=delay[i])
-            return THERON_LOADED_ENTRY_INVALID;
+    if (!loaded_cd_code_matches(b,(uint16_t)(entry+79u),done,sizeof done) ||
+        !loaded_cd_code_matches(b,wait,delay,sizeof delay))
+        return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
     bool sub=c.pc>=wait && c.pc<=wait+8u;
     unsigned off=sub ? 2u : 0u;
@@ -22313,7 +22305,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
             if (dir_frame(b,cpu->sp,d,returns[i]))
                 return loaded_item_callback_body(b,cpu,cycles);
     }
-    if (cpu && cpu->pc>=0x45ddu && cpu->pc<=0x4b36u &&
+    if (cpu && ((cpu->pc>=0x45ddu && cpu->pc<=0x4673u) ||
+                (cpu->pc>=0x4792u && cpu->pc<=0x47cfu) ||
+                (cpu->pc>=0x4abcu && cpu->pc<=0x4ad1u) ||
+                (cpu->pc>=0x4b21u && cpu->pc<=0x4b36u)) &&
         theron_v1_startup_bram_message_owns(b,cpu))
         return theron_v1_startup_bram_message_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;

@@ -1081,12 +1081,21 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_startup_4e44_outline_pixel_frame(&ph->bus));
             assert(theron_v1_selected_pixel_read(raw,(size_t)len,md5,&probe->startup_pixel_source));
             assert(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&probe->startup_bitmap_source));
+            assert(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&probe->startup_rect_source));
             n=0;
             while(ph->cpu.pc!=0xb9deu && n++<6000u) {
                 probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(n<6000u && ph->cpu.sp==0xe1 && !probe->tia.active);
+            /* The restored inline pointer advances by six bytes before
+             * the indirect jump back into the second outline. */
+            n=0;
+            while(ph->cpu.pc!=0x4f38u && n++<200000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<200000u && ph->cpu.sp==0xe3u && !probe->tia.active);
             for(unsigned k=0;k<14;k++)
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,(uint16_t)(0x4f33+k),old_desc[k]));
             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f3b,prior_4f3b));
@@ -2569,7 +2578,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                     &probe->startup_rect_source));
                 unsigned bitmaps=0,second_calls=0,jumps=0;
                 n=0;
-                while(ph->cpu.pc!=0x4efau && n++<4000000u) {
+                while(ph->cpu.pc!=0x4eddu && n++<4000000u) {
                     if(ph->cpu.pc==0xb920u) ++bitmaps;
                     if(ph->cpu.pc==0x4f33u) ++second_calls;
                     if(ph->cpu.pc==0x59b6u) ++jumps;
@@ -2580,10 +2589,9 @@ static void check_region(const char *path,const char *md5,bool jp)
                         ph->cpu.pc,ph->cpu.sp,rr,n,bitmaps,jumps,ram[2],ram[1],ram[4],ram[3]);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
                 }
-                assert(n<4000000u && bitmaps==6 && second_calls==3 && jumps==6 &&
-                    ph->cpu.sp==0xe3);
-                assert(ph->cpu.x==9 && ph->cpu.y==8 && ph->cpu.sp==0xe3 &&
-                    ram[0x1e4]==0xdc && ram[0x1e5]==0x4e);
+                assert(n<4000000u && bitmaps==7 && second_calls==3 && jumps==7 &&
+                    ph->cpu.sp==0xe5);
+                assert(ph->cpu.x==3 && ph->cpu.sp==0xe5);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
