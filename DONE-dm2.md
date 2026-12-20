@@ -2559,3 +2559,17 @@ injury after one draw; seed 227 retains it after nine draws and ends at
 limit: an extra first draw would clear that injury. The existing M11
 original-media test separately proves the full-HP mouth click. A naturally
 injured M11 route and other Amiga potion powers remain open.
+
+## DOS intro held-frame palette, 2026-12-20
+
+The local `--game dm2` ten-second capture reproduced a bright yellow/blue
+palette on the moving INTRO film. A direct decoder capture of the same original
+MVE stream retained its dark source colors. M11 reset the indexed palette to
+SKULL's interface table at the start of every draw, then skipped the movie
+palette setter when the MVE presentation index had not advanced. The held-page
+path now restores the MVE DAC palette without recopying its pixels. The
+authentic DOS M12-to-M11 regression verifies that a second draw at the same
+source presentation index preserves both the indexed page and all 256 RGB6
+palette entries. A local ten-second `--game dm2` capture after the fix shows
+the expected dark film colors. This verifies the held-frame palette bug, not
+pixel parity for every film frame or the separate dungeon artwork report.

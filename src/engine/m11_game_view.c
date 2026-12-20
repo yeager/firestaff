@@ -3711,6 +3711,11 @@ render_paused_frame:
         state->dm2DosMveCopiedFrameValid &&
         state->dm2DosMveCopiedPresentationIndex ==
             state->dm2DosMvePresentationIndex) {
+        /* Draw resets the indexed palette to SKULL's interface table before
+         * entering this startup branch. A held MVE page still owns its DAC
+         * palette even though its pixel conversion can be skipped. */
+        if (M11_Render_SetIndexedPaletteRgb6(state->dm2DosMvePaletteRgb6) !=
+            M11_RENDER_OK) return -1;
         return 1;
     }
     if (M11_Render_SetIndexedPaletteRgb6(state->dm2DosMvePaletteRgb6) !=

@@ -1388,6 +1388,15 @@ available for visual comparison. Keep the reported PC viewport/HUD and full
 intro-palette symptoms open until a same-state original capture and the reported
 MacBook Pro M5 display are checked; these tests do not prove pixel parity.
 
+2026-12-20 DOS intro follow-up: The reported moving-film palette corruption
+was reproduced at ten seconds on the local `--game dm2` path. The indexed MVE
+page was retained between source presentations while M11 reset the DAC to the
+SKULL interface palette on each host draw. The held-page path now reapplies
+the MVE palette, with an original-media redraw regression. The first captured
+frame had passed its RGB digest before this fix, so that gate did not cover
+held frames. Dungeon artwork artifacts reported on the same DOS path remain
+open pending a same-pose screenshot and source comparison.
+
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
 `FIRESTAFF_MAIN_MENU_GAME=dm2-amiga` (90.80 s) against the installed original

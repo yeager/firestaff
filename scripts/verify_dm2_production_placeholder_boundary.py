@@ -206,10 +206,21 @@ def verify(repo: Path) -> list[str]:
     startup_panel_call = re.compile(
         r"if \(\(\(const M11_GameViewState \*\)state\)->dm2StartupSaveSelectActive\)"
         r"\s*\{\s*\(void\)m11_draw_dm2_save_dialogue_panel\(")
-    runtime_panel_call = re.compile(
-        r"if \(runtime_frame_accepted\)\s*\{[^{}]*"
-        r"\(void\)m11_draw_dm2_save_dialogue_panel\(")
-    if not startup_panel_call.search(m11) or not runtime_panel_call.search(m11):
+    runtime_gate = re.search(r"if \(runtime_frame_accepted\)\s*\{", m11)
+    runtime_panel_guarded = False
+    if runtime_gate:
+        depth = 1
+        for end in range(runtime_gate.end(), len(m11)):
+            if m11[end] == "{":
+                depth += 1
+            elif m11[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    runtime_panel_guarded = (
+                        "(void)m11_draw_dm2_save_dialogue_panel("
+                        in m11[runtime_gate.end():end])
+                    break
+    if not startup_panel_call.search(m11) or not runtime_panel_guarded:
         errors.append("M11 DM2 save-dialogue calls lost their source-state gates")
     boot_path = repo / "src/dm2/dm2_v1_boot.c"
     if boot_path.exists():

@@ -491,6 +491,8 @@ static void run_real_m12_dm2_handoff_if_available(void) {
         view.dm2DosMvePresenter.next_presentation_index <
             view.dm2DosMvePresenter.boundary_count) {
         unsigned char retainedMovieFrame[M11_FB_BYTES];
+        uint8_t retainedMoviePalette[256][3];
+        uint8_t heldMoviePalette[256][3];
         const uint64_t savedClockOrigin = view.dm2DosMvePresenter.clock_origin_us;
         const uint64_t savedLastHostTime = view.dm2DosMvePresenter.last_host_time_us;
         const uint64_t hostNow = SDL_GetTicksNS() / UINT64_C(1000);
@@ -499,6 +501,8 @@ static void run_real_m12_dm2_handoff_if_available(void) {
             view.dm2DosMvePresenter.boundaries[nextIndex].presentation_time_us;
         const uint64_t framePeriod = view.dm2DosMvePresenter.frame_period_us;
         memcpy(retainedMovieFrame, framebuffer, sizeof(retainedMovieFrame));
+        expect_true(M11_Render_CopyIndexedPaletteRgb6(retainedMoviePalette) == 1,
+                    "DM2 DOS MVE first page publishes its source DAC palette");
         /* Hold the next MVE deadline safely ahead so the second host draw must
          * retain, rather than decode, the previously submitted source page. */
         view.dm2DosMvePresenter.clock_origin_us =
@@ -509,6 +513,10 @@ static void run_real_m12_dm2_handoff_if_available(void) {
                         memcmp(retainedMovieFrame, framebuffer,
                                sizeof(retainedMovieFrame)) == 0,
                     "DM2 DOS MVE keeps the last source page visible between host redraws");
+        expect_true(M11_Render_CopyIndexedPaletteRgb6(heldMoviePalette) == 1 &&
+                        memcmp(retainedMoviePalette, heldMoviePalette,
+                               sizeof(heldMoviePalette)) == 0,
+                    "DM2 DOS MVE keeps its source DAC palette on held host redraws");
         view.dm2DosMvePresenter.clock_origin_us = savedClockOrigin;
         view.dm2DosMvePresenter.last_host_time_us = savedLastHostTime;
     }
