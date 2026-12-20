@@ -138,6 +138,13 @@ Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
     int skill, uint8_t aptitude, const uint8_t *rolls, size_t roll_count,
     size_t *rolls_used);
 
+/* Class 2 passes this bounded amount to the effect handler. Effect 3
+ * doubles the resolved skill first. Return 0 for invalid input, leaving
+ * amount unchanged. The effect handler's state writes remain separate. */
+int nexus_v1_magic_spell_effect2_amount(
+    const Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicSpellRecord *record,
+    int skill, uint16_t *amount);
+
 /* Class 3, effect 5 in 0602c5a4 adds a signed DM.BIN table entry to
  * the global 16-bit value at 060800a4. Return 0 for other effects or
  * invalid input. The output is unchanged on failure. Other effect

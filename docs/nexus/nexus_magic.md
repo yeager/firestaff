@@ -30,8 +30,8 @@ Firestaff UI declarations and diagnostic C code do not prove retail semantics.
   numeric choices and costs (1–6 mana) have been captured; their rune names
   and the Nexus menu's underlying coordinate-to-index table remain unidentified.
   Paired input captures establish the observed direction-to-index mapping. A
-  four-action sequence fills the composer buffer, but any final validator and cast path remain
-  unverified.
+  four-action sequence fills the composer buffer. Later captures verify the
+  submit event, record lookup and several bounded cast branches.
 
 See [`nexus_spells.md`](nexus_spells.md) for evidence hashes, capture details,
 and the bounded interpretation.
@@ -52,8 +52,9 @@ The source-derived `nexus_v1_magic_composer_undo` models command 7, including
 the fourth-slot cursor convention, refund, and row flags. Its UI position
 update remains caller-owned. Paired Ymir captures confirm the single-entry, two-entry and
 full-buffer undo results and the refund writes. The helpers have no production
-UI route or cast dispatch. Final sequence validation, target selection,
-effect dispatch, and save-file changes remain unverified.
+UI route or cast dispatch. Retail record lookup, skill checks, target search
+and selected effects are covered by the captures below. Full effect execution
+and save-file changes remain unverified.
 
 Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE` to the directory containing the
 hash-pinned Ymir action archives. Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to
@@ -327,3 +328,173 @@ then writes 120 at 0x06079af0. Its reason selects the word at
 `nexus_v1_magic_spell_reject` projects these writes. Sound and other
 callbacks remain separate. The private `rejection` captures and
 `nexus_magic_feedback_capture` verify all three rejection paths.
+
+## Retail spell skill callback value
+
+Before the skill check, 0602c60a draws a random value. The handler
+combines its low three bits with the selected power and record requirement
+and stores the low word at 0602c634. The result is later passed to the
+skill callback at the successful end of the handler.
+
+`nexus_v1_magic_spell_skill_value` computes this word from the first draw.
+The caller owns RNG ordering and the callback. The private
+`spell-skill-value` traces and `nexus_magic_skill_value_capture` compare
+the intermediate register and stored word for two retail records.
+
+`nexus_v1_magic_spell_prepare_rng` combines the initial draw with the
+subsequent skill rolls. Its consumed count includes the initial draw even
+when a skill check fails. Successful preparation publishes the record and
+callback value. A failed check also publishes them, with the score shifted
+right by the missing skill levels as at 0602c65a. The captured failed
+callback receives 16. The caller still owns the RNG and effect
+execution. The preparation capture test checks the observed initial draw
+and failure roll as well as incomplete and blocked preparations.
+
+## Retail class-2 effect amount
+
+For class 2, the handler at 0602c826 doubles the resolved skill when
+the effect byte is 3. It computes (skill * 2 + 4) * (power + 2), then
+bounds the result to 21 through 255 before calling the effect routine.
+The helper `nexus_v1_magic_spell_effect2_amount` returns this amount.
+The effect routine and its state changes remain separate.
+
+The private `spell-class2` Ymir traces identify record 12, skill 3 and
+the returned amount 48. The `nexus_magic_effect2_capture` test checks
+the captured result and the clamp boundaries.
+
+## Retail spell event preparation
+
+`nexus_v1_magic_cast_event_prepare` accepts a dequeued spell event and
+the selected champion's retail state. It combines the RNG-aware preparation
+with the observed unknown and blocked rejection writes. A ready result
+supplies the record and skill value for the caller's effect handler. On a
+skill failure, the caller runs the skill callback before applying rejection
+with `nexus_v1_magic_spell_reject`. The caller owns effect execution and
+successful cleanup. Other events and incomplete random input leave the
+composer unchanged.
+
+The preparation capture test exercises ready, blocked, failed, unknown,
+incomplete and unrelated-event paths using the captured champion rows.
+
+## Initial retail skill award writes
+
+The skill callback at 0603a094 first adds the scaled skill value to the
+selected XP entry and, for a subskill, its parent XP entry. When practice is
+below 32000, it adds the bounded value of the scaled award divided by eight.
+The byte at 06064570 controls the scale by adding one to the unsigned byte.
+
+`nexus_v1_magic_skill_award_base` applies these initial writes to the
+supplied champion row. Level-up processing, other row changes and callbacks
+remain separate. The private `spell-award-base` trace and
+`nexus_magic_award_base_capture` compare the selected practice and XP
+and the parent XP against a retail cast. A second capture checks the
+award value and initial writes for a failed skill check.
+
+## Ring scene composition
+
+`nexus_v1_magic_ring_compose_scene` overlays the source-bound ring on a
+supplied VDP1 scene and composes it with the supplied gameplay VDP2 state.
+The caller owns the two scratch surfaces and verifies that the state and
+draw order belong to the same frame. The capture test compares this path
+with composition of the corresponding Ymir framebuffer. The desktop
+presentation route remains unbound.
+
+## Champion row input bridge
+
+`nexus_v1_magic_composer_row_select` and
+`nexus_v1_magic_composer_row_input` apply ring selections directly to a
+Saturn-order champion row. The bridge reads and writes the composer,
+saved sequence, mana and attributes at their retail offsets. Direction
+edges and pointer coordinates resolve through the same selection logic.
+
+`nexus_v1_magic_composer_row_submit` applies a C press edge to the row
+and the event queue. A full queue leaves the row unchanged. The event
+consumer and desktop input routing remain separate.
+
+The private capture test compares direct, directional and pointer
+selections against six retail input traces and checks the submitted row
+and queued event. The caller must provide an authentic row and verified
+mode and resource state.
+
+The row event bridge also prepares a spell using the composer and skill
+state from the same row. Unknown and blocked casts apply the rejection
+writes immediately. A skill failure leaves the row intact until the caller
+runs the skill callback and invokes `nexus_v1_magic_cast_row_reject`.
+The capture test compares both preparation paths and verifies the deferred
+rejection writes.
+
+The award handler compares the parent skill level before and after the
+initial writes. `nexus_v1_magic_skill_award_levels` reports that comparison
+using the packed lookup's practice inclusion and equipment-bonus suppression.
+The captured awards verify the unchanged-level case and the initial row
+writes. A level increase still requires the remaining retail handler and
+its callbacks.
+
+### Captured parent level increase
+
+A dedicated Ymir `--debug` run used an isolated copy of the gameplay
+checkpoint with the parent skill 2 XP changed from 0 to 499. This
+instrumented state was prepared solely to trigger the original level-up
+path. The failed cast awarded 16 before the retail multiplier, producing
+32 XP and a parent level change from 1 to 2. The trace also records the
+subsequent level-up writes. The priest and wizard branches are covered below.
+
+The private `spell-levelup` bundle includes the initial row, complete
+bounded SH-2 write trace, input trace and final high work RAM. The trace
+SHA-256 is `434496c54bd03c7ffd519a064a7d9c970aaa2b53a002a214eb781144229d3fe0`.
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the parent evidence directory
+and run `nexus_magic_levelup_capture` to verify the initial writes and
+level comparison against the captured execution.
+
+### Priest level-up writes
+
+`nexus_v1_magic_priest_level_up` applies the parent-2 row writes after a
+reported level increase. It advances the shared retail random state and
+uses the low bit of the source word at 0604b98c. The caller owns the
+external notification at 0603a320 and the rest of the spell lifecycle.
+
+The instrumented level-up capture also records all eight random-state
+writes used by this branch. `nexus_magic_levelup_capture` compares the
+resulting state and the priest's stat and attribute writes with the trace.
+### Wizard level-up writes
+
+`nexus_v1_magic_wizard_level_up` applies the parent-3 row writes and
+advances the shared random state. A separate Ymir `--debug` run used an
+isolated checkpoint with parent skill 3 XP changed from 2000 to 3999
+solely to trigger the original level-up path. The successful cast increased
+the parent level from 4 to 5. The captured branch uses the second random
+bit plus one for the dexterity write, while the priest uses the first bit.
+
+Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the parent evidence directory
+and run `nexus_magic_wizard_levelup_capture`. The test verifies the private
+capture hashes, row writes and all nine random-state writes. Fighter and
+ninja branches and live gameplay integration remain open.
+
+### Combined spell skill award
+
+`nexus_v1_magic_spell_award` applies the initial skill writes and the
+supported priest or wizard level-up writes to the same champion row.
+It preserves the random state when no level is gained. Unsupported
+level-up branches leave the row and random state unchanged. The caller
+still owns the external notification. Both instrumented capture tests
+compare the combined result with the recorded skill and stat writes.
+
+### Successful cast cleanup
+
+`nexus_v1_magic_cast_row_finish` applies the five-byte fill at row +0x3e
+and resets the cursor at +0x3d. The successful handler performs this
+after the effect and before its skill callback. Sound and other callbacks
+remain caller-owned. Both level-up captures record the five fill writes,
+and the wizard trace also records the cursor reset.
+
+### Bounded timer cast transition
+
+`nexus_v1_magic_cast_row_apply_timer` combines the class-3 effect-5 timer
+write, successful composer cleanup and supported skill award writes. The
+caller must first complete cast preparation and supply the verified source
+data and random state at the skill callback. Sound and notifications remain
+caller-owned. Unsupported transitions leave the supplied state unchanged.
+
+`nexus_magic_timer_transition_capture` checks the combined operation using
+the timer-effect and wizard level-up captures. These are separate retail
+runs. The helper is not yet connected to the desktop gameplay dispatcher.

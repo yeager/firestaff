@@ -1,4 +1,5 @@
 #include "nexus_v1_magic_composer.h"
+#include "nexus_v1_magic_row.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -99,6 +100,59 @@ int main(int argc, char **argv)
     char *end;
     unsigned long action, applied;
     int result;
+    if ((argc == 6 && strcmp(argv[1], "--row") == 0) ||
+        (argc == 4 && strcmp(argv[1], "--row-submit") == 0)) {
+        uint8_t row[0x131], *dm = NULL;
+        unsigned selection = 255;
+        int32_t cost = -1;
+        Nexus_V1_SaturnEventQueue queue = {0};
+        if (fread(row, 1, sizeof(row), stdin) != sizeof(row)) return 2;
+        if (strcmp(argv[1], "--row-submit") == 0) {
+            result = nexus_v1_magic_composer_row_submit(row, sizeof(row), &queue,
+                (uint16_t)strtoul(argv[2], NULL, 0), (uint16_t)strtoul(argv[3], NULL, 0));
+        } else {
+            FILE *source = fopen(argv[2], "rb");
+            long size;
+            if (!source || fseek(source, 0, SEEK_END) || (size = ftell(source)) < 0 ||
+                fseek(source, 0, SEEK_SET)) {
+                if (source) fclose(source);
+                return 2;
+            }
+            dm = malloc((size_t)size);
+            if (!dm || fread(dm, 1, (size_t)size, source) != (size_t)size) {
+                free(dm); fclose(source); return 2;
+            }
+            fclose(source);
+            uint16_t mode = (uint16_t)strtoul(argv[4], NULL, 0);
+            int bypass = atoi(argv[5]);
+            if (argv[3][0] == 's') {
+                selection = (unsigned)strtoul(argv[3] + 2, NULL, 10);
+                result = nexus_v1_magic_composer_row_select(row, sizeof(row), selection,
+                    dm, (size_t)size, mode, bypass, &cost);
+            } else {
+                Nexus_V1_MagicRingInput input = {0};
+                if (argv[3][0] == 'p') {
+                    input.kind = NEXUS_MAGIC_RING_POINTER;
+                    if (sscanf(argv[3], "p:%d:%d", &input.x, &input.y) != 2) {
+                        free(dm); return 2;
+                    }
+                } else {
+                    input.kind = NEXUS_MAGIC_RING_DIRECTION;
+                    if (sscanf(argv[3], "d:%u", &input.directions) != 1) {
+                        free(dm); return 2;
+                    }
+                }
+                result = nexus_v1_magic_composer_row_input(row, sizeof(row), &input,
+                    &selection, dm, (size_t)size, mode, bypass, &cost);
+            }
+            free(dm);
+        }
+        printf("%d %u %ld %u %ld ", result, selection, (long)cost,
+            queue.count, queue.count ? (long)queue.records[0].id : 0L);
+        for (size_t i = 0; i < sizeof(row); ++i) printf("%02x", row[i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc == 3 && strcmp(argv[1], "--direction") == 0) {
         unsigned selection = 255;
         result = nexus_v1_magic_direction_selection(
