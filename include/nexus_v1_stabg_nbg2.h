@@ -24,6 +24,13 @@ typedef struct {
 int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t dm_size,
     int dm_verified, uint8_t *vram, size_t vram_size);
 
+/* Reinitialize the source-owned name fill after checking that every name
+ * outside the active panel slots already has the retail blank value.
+ * The caller uploads the active panels afterward. Other names are preserved
+ * by rejecting an incompatible page. Failure leaves VRAM unchanged. */
+int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t dm_size,
+    int dm_verified, size_t panel_count, uint8_t *vram, size_t vram_size);
+
 /* Build 8bpp NBG2 character data and two-word names from the cached,
  * retail-verified STABG panels. character_base is a byte address aligned
  * to 32 bytes in VDP2 VRAM. Names refer to that address. The caller owns

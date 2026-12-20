@@ -377,9 +377,14 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     memcpy(cram, input->scene->cram, 4096U);
     if (!clear_captured_stat_slots(input, vram, cram)) return 0;
     if (input->display_panels_present) return 1;
-    if (input->party_count == 0) return clear_captured_slots(input, vram);
-    return clear_captured_slots(input, vram) &&
-        nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
+    if (!clear_captured_slots(input, vram)) return 0;
+    if (input->name_source_verified && input->name_page_base == 0x60000U) {
+        /* An incompatible page retains its existing names. */
+        (void)nexus_v1_stabg_nbg2_rebuild_names(input->name_source_dm,
+            input->name_source_dm_size, 1, input->party_count, vram, 0x80000U);
+    }
+    if (input->party_count == 0) return 1;
+    return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
             input->name_page_base, 1U, 0U);

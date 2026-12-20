@@ -116,6 +116,15 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     memset(vram + 0x60000u, 0x5a, 0x1000u);
     ok = ok && nexus_v1_stabg_nbg2_initialize_names(dm, 555144u, 1, vram, 0x80000u) &&
         !memcmp(vram, profile->display->vram, 0x80000u);
+    /* A replaced panel may contain arbitrary names. Other cells must match
+     * the retail fill before the page can be reconstructed. */
+    memset(vram + 0x60004u, 0x5a, 8u * 4u);
+    ok = ok && nexus_v1_stabg_nbg2_rebuild_names(dm, 555144u, 1, 1, vram, 0x80000u) &&
+        !memcmp(vram, profile->display->vram, 0x80000u);
+    vram[0x60000u] ^= 1u;
+    ok = ok && !nexus_v1_stabg_nbg2_rebuild_names(dm, 555144u, 1, 1, vram, 0x80000u) &&
+        vram[0x60000u] == (uint8_t)(profile->display->vram[0x60000u] ^ 1u);
+    vram[0x60000u] ^= 1u;
     dm[0x3b90c] ^= 0x80u;
     ok = ok && !nexus_v1_stabg_nbg2_initialize_names(dm, 555144u, 1, vram, 0x80000u) &&
         !memcmp(vram, profile->display->vram, 0x80000u);

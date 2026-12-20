@@ -44,6 +44,22 @@ int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t size,
+    int verified, size_t count, uint8_t *vram, size_t vram_size)
+{
+    uint32_t name;
+    size_t i;
+    if (!verified || !dm || size < 0x3b94cu || !vram || vram_size != 0x80000u ||
+        count > NEXUS_STABG_NBG2_MAX_SLOTS) return 0;
+    name = stabg_long(dm + 0x3b948);
+    for (i = 0; i < 0x1000u / 4u; ++i) {
+        size_t row = i / 64u, column = i % 64u;
+        if (row < 6u && column >= 1u && column < 1u + count * 8u) continue;
+        if (stabg_long(vram + 0x60000u + i * 4u) != name) return 0;
+    }
+    return nexus_v1_stabg_nbg2_initialize_names(dm, size, verified, vram, vram_size);
+}
+
 int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
     const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
     uint32_t page, size_t *count, int *leader)

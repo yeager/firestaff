@@ -87,6 +87,11 @@ typedef struct {
     int marker_after_scene;
     /* Optional decoded retail MENU.BPK dash icon, 16 by 14 indexed pixels. */
     const uint8_t *dash_icon;
+    /* Optional verified DM.BIN for rebuilding the NBG2 name fill.
+     * The source must remain alive through all renders using this input. */
+    const uint8_t *name_source_dm;
+    size_t name_source_dm_size;
+    int name_source_verified;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

@@ -784,6 +784,11 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     }
     session->hud = hud;
     session->hud.scene = &session->display;
+    if (verified_ram && source->dm) {
+        session->hud.name_source_dm = source->dm;
+        session->hud.name_source_dm_size = source->dm_size;
+        session->hud.name_source_verified = 1;
+    }
     session->marker = *hud.marker;
     session->hud.marker = &session->marker;
     session->hud.workspace = NULL;

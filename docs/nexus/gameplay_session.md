@@ -295,3 +295,9 @@ It reads the destination and blank name from DM.BIN at `0604b90c` and
 page and character data retain their existing owners. The cold capture
 regression poisons that span and verifies the restored bytes against the
 authentic VDP2 image.
+
+Verified gameplay sessions also use this fill when preparing the HUD. Before
+reinitializing, the renderer checks every name outside the active panel slots
+against the retail blank name. It retains the existing page if any other names
+are present, then uploads the active panels normally. The cold capture test
+checks both panel replacement and rejection of an incompatible page.
