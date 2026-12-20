@@ -1,3 +1,5 @@
+#include "theron_v1_startup_far_return.h"
+#include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_selected_bitmap_tail.h"
 #include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_selected_pixel.h"
@@ -10,6 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static uint8_t test_read(void *ctx,uint16_t a)
+{ uint8_t v=0; (void)theron_v1_scene_cold_bus_read(ctx,a,&v); return v; }
+static void test_write(void *ctx,uint16_t a,uint8_t v)
+{ (void)theron_v1_scene_cold_bus_write(ctx,a,v); }
 static bool io_read(void *,uint32_t,uint8_t *);
 static bool io_write(void *,uint32_t,uint8_t);
 static void word(uint8_t *r,unsigned off,uint16_t v)
@@ -28,6 +34,8 @@ int main(void)
  long n=ftell(f); assert(n>0 && !fseek(f,0,SEEK_SET));
  uint8_t *raw=malloc(n),*cd=calloc(1,262144),ram[8192]={0},backup[2048]={0};
  assert(raw && cd && fread(raw,1,n,f)==(size_t)n); fclose(f);
+ TheronV1StartupFarSource far;
+ assert(theron_v1_startup_far_source_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&far));
  TheronV1SelectedBitmapSource s; TheronV1SelectedRectAddressSource rect;
  TheronV1SelectedPixelSource pixel;
  assert(theron_v1_selected_pixel_read(raw,n,THERON_TRACK02_MD5_JP_BIN,&pixel));
@@ -280,6 +288,35 @@ int main(void)
   assert(cpu.pc==0xda4b && bus.mpr[5]==(nested?0x71:0x70) && cycles==5);
   assert(theron_v1_selected_bitmap_tail_step(&rect,&s,&bus,&cpu,&cycles));
   assert(cpu.pc==0x4622 && cpu.sp==(uint8_t)(sp+5u) && cycles==7);
+  if (!nested) {
+   uint8_t saved_ram[8192],saved_mpr[8]; memcpy(saved_ram,ram,sizeof ram); memcpy(saved_mpr,bus.mpr,8);
+   TheronV1SystemIrq1Cpu c={.core={cpu.pc,cpu.p,cpu.sp},.a=cpu.a,.x=cpu.x,.y=cpu.y};
+   TheronV1HostCpuIrqBus io={.context=&bus,.read=test_read,.peek=test_read,.write=test_write};
+   assert(theron_v1_startup_far_return_step(&far,0x6bu,&c,bus.mpr,&io)==THERON_START_FRET_INVALID);
+   for(unsigned i=0;i<5;i++) {
+    TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(&far,0x6a,&c,bus.mpr,&io);
+    if(r!=(i==4?THERON_START_FRET_CALLER:THERON_START_FRET_STEP)) {
+     fprintf(stderr,"return failed i=%u pc=%04x sp=%02x p=%02x mpr6=%02x\n",i,c.core.pc,c.core.sp,c.core.p,bus.mpr[6]); abort();
+    }
+   }
+   assert(c.core.pc==0x5dee && c.core.sp==0xf0 && bus.mpr[6]==0x6a);
+   ram[0x1f3]^=1u;
+   assert(!theron_v1_startup_selected_glyph_resume_step(&far,&c,bus.mpr,&io,&cycles));
+   ram[0x1f3]^=1u;
+   assert(theron_v1_startup_selected_glyph_resume_step(&far,&c,bus.mpr,&io,&cycles));
+   assert(c.core.pc==0xce19 && c.core.sp==0xf2 && cycles==7);
+   ram[0]=0x68; /* live mapper base at $2000 */
+   TheronV1ColdCpu cc={c.core.pc,c.a,c.x,c.y,c.core.p,c.core.sp};
+   unsigned steps=0;
+   while(cc.pc!=0xce2cu && steps++<2000) {
+    if(!theron_v1_startup_selected_caller_step(&bus,&cc,true,&cycles)) {
+     fprintf(stderr,"caller failed a=%02x p=%02x x=%02x y=%02x pc=%04x sp=%02x mpr3=%02x\n",cc.a,cc.p,cc.x,cc.y,cc.pc,cc.sp,bus.mpr[3]); abort();
+    }
+   }
+   assert(cc.pc==0xce2c && steps<2000);
+   fprintf(stderr,"PASS direct DA48->4622->5DEE->CE19 selected caller to CE2C steps=%u\n",steps);
+   memcpy(ram,saved_ram,sizeof ram); memcpy(bus.mpr,saved_mpr,8);
+  }
   uint8_t *code=cd+5u*8192u+(0xda40u&8191u);
   code[0]^=1; assert(!theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true)); code[0]^=1;
  }

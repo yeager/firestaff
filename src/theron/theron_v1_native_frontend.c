@@ -53,6 +53,7 @@ struct TheronV1NativeFrontend {
     enum { POINTER_BUTTON_IDLE, POINTER_BUTTON_DIRECT, POINTER_BUTTON_STEER,
         POINTER_BUTTON_BLOCKED } pointer_button_mode;
     int pointer_x,pointer_y;
+    int pointer_raster_x,pointer_raster_y;
     bool pointer_left,pointer_right,pointer_detached;
     uint8_t pointer_pending, pointer_inventory_mode, pointer_world_down;
     /* Physical key identities distinguish aliases and preserve the order
@@ -316,16 +317,16 @@ void theron_v1_native_frontend_key_release(TheronV1NativeFrontend *s,unsigned ke
             s->key_controls[i].bits=0;
 }
 
-/* Convert the same normalized active raster used by the presenter. */
+/* Inventory markers use active raster pixels, before normalization. */
 static TheronV1InventorySteer inventory_steer_at(const TheronV1NativeFrontend *s,
     const TheronV1HostInventoryView *view,int x,int y,bool physical,bool validate)
 {
     if (!s || !s->viewport || !view || !view->valid ||
-        x<0 || x>=320 || y<0 || y>=200) return THERON_INVENTORY_UNSUPPORTED;
+        x<0 || y<0) return THERON_INVENTORY_UNSUPPORTED;
     const Theron_V1_Viewport *v=s->viewport;
     int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
     int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
-    if (w<=0 || w>1024 || h<=0 || h>1024) return THERON_INVENTORY_UNSUPPORTED;
+    if (w<=0 || w>1024 || h<=0 || h>1024 || x>=w || y>=h) return THERON_INVENTORY_UNSUPPORTED;
     TheronV1InventoryTarget current;
     if (!theron_v1_host_inventory_target(view->mode,view->aux,view->table,
             sizeof view->table,&current)) return THERON_INVENTORY_UNSUPPORTED;
@@ -334,17 +335,18 @@ static TheronV1InventorySteer inventory_steer_at(const TheronV1NativeFrontend *s
      */
     return theron_v1_host_inventory_steer(view->mode,view->aux,view->table,
         sizeof view->table,validate?current.sprite_x:view->x,
-        validate?current.sprite_y:view->y,x*w/320,y*h/200,physical);
+        validate?current.sprite_y:view->y,x,y,physical);
 }
 
 /* Match the bounded source cursor region used by the pointer adapter.
  * Coordinates here are in the normalized active image after unprojection. */
-static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y)
+static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y,
+    int raster_x,int raster_y)
 {
     if (!s || !s->viewport || x<0 || x>=320 || y<0 || y>=200) return false;
     TheronV1HostInventoryView view;
     if (s->bridge && theron_v1_native_boot_bridge_inventory(s->bridge,&view))
-        return inventory_steer_at(s,&view,x,y,false,true)!=THERON_INVENTORY_UNSUPPORTED;
+        return inventory_steer_at(s,&view,raster_x,raster_y,false,true)!=THERON_INVENTORY_UNSUPPORTED;
     const Theron_V1_Viewport *v=s->viewport;
     int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
     int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
@@ -369,7 +371,7 @@ static uint8_t sample_pointer_pad_at(TheronV1NativeFrontend *s,uint8_t held,
     /* Unsupported targets cannot consume a pending click. Keep a held
      * button blocked until release instead of retargeting it on re-entry. */
     if (cursor.valid && s->pointer.owned &&
-        !pointer_target_supported(s,s->pointer.x,s->pointer.y)) {
+        !pointer_target_supported(s,s->pointer.x,s->pointer.y,s->pointer_raster_x,s->pointer_raster_y)) {
         block_pointer_target(s);
         return held;
     }
@@ -459,7 +461,7 @@ static uint8_t sample_inventory_pad(TheronV1NativeFrontend *s,
     else if (s->pointer_button_mode==POINTER_BUTTON_IDLE)
         s->pointer_button_mode=POINTER_BUTTON_STEER;
     TheronV1InventorySteer route=inventory_steer_at(s,view,
-        s->pointer.x,s->pointer.y,false,false);
+        s->pointer_raster_x,s->pointer_raster_y,false,false);
     uint8_t pointer_buttons=0, pending=0;
     if (s->pointer_button_mode==POINTER_BUTTON_STEER) {
         if (s->pointer_left) pointer_buttons|=THERON_PAD_I;
@@ -570,6 +572,23 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
     bool left,bool right,bool focused)
 {
     if (!s) return;
+    int raster_x=-1, raster_y=-1;
+    if (s->viewport && x>=0 && x<320 && y>=0 && y<200) {
+        const Theron_V1_Viewport *v=s->viewport;
+        if (v->native_projection.width) {
+            /* Use the same presented pixel as scanout, without rounding it
+             * through the normalized active coordinate a second time. */
+            if (v->native_projection.width>0 && v->native_projection.width<=1024 &&
+                v->native_projection.height>0 && v->native_projection.height<=1024 &&
+                v->native_projection.x>=-1024 && v->native_projection.x<=1024 &&
+                v->native_projection.y>=-1024 && v->native_projection.y<=1024) {
+                raster_x=x*v->native_projection.width/320-v->native_projection.x;
+                raster_y=y*v->native_projection.height/200-v->native_projection.y;
+            }
+        } else if (v->fb.w>0 && v->fb.w<=1024 && v->fb.h>0 && v->fb.h<=1024) {
+            raster_x=x*v->fb.w/320; raster_y=y*v->fb.h/200;
+        }
+    }
     /* The host supplies coordinates normalized over the presented image.
      * Convert back to the active raster before the pad adapter steers. */
     if (s->viewport && s->viewport->native_projection.width &&
@@ -625,7 +644,7 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         !theron_v1_native_boot_bridge_cursor(s->bridge).valid;
     if (world_cursor_unavailable || (s->viewport && s->viewport->native_vdc_frame_ready &&
         (inventory_mode || world_mode || theron_v1_native_boot_bridge_cursor(s->bridge).valid) &&
-        !pointer_target_supported(s,x,y))) {
+        !pointer_target_supported(s,x,y,raster_x,raster_y))) {
         s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
         s->pointer_left=left; s->pointer_right=right;
         block_pointer_target(s);
@@ -673,6 +692,7 @@ void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
         if (!s->pointer_right && !right) s->pointer_pending&=(uint8_t)~THERON_PAD_II;
     }
     s->pointer_seen=true; s->pointer_x=x; s->pointer_y=y;
+    s->pointer_raster_x=raster_x; s->pointer_raster_y=raster_y;
     s->pointer_left=left; s->pointer_right=right;
     if (!left && !right && !s->pointer_pending)
         s->pointer_inventory_mode=0;

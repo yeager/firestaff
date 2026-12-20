@@ -16485,3 +16485,9 @@ Original regional fixtures exercise the native serializer, timed BRAM read
 and write, file persistence and cold readback. The strict replay reached
 JP $5BA3 and US $5983 with zero position changes. Replay receipts retain
 stop stack, registers and memory mappings for diagnosis.
+
+## 2026-12-20 — extend selected startup and inventory pointing
+
+Original-media tests cover selected-slot stack routing, the US inline helper
+and projected inventory pointer edges. The strict replay reached JP $DA0B
+and US $B9AD with zero position changes.

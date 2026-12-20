@@ -256,6 +256,23 @@ static bool run(const char *path,const char *md5,bool jp)
   C(theron_v1_startup_4e44_bitmap_call(&bus,&cpu,&n) && n==7 &&
     cpu.pc==0x5983 && cpu.sp==0xe5 && ram[0x1e6]==0xac && ram[0x1e7]==0xb9);
  }
+ if(!jp) {
+  const uint8_t outer[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  for(unsigned variant=0;variant<2;variant++) {
+   bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+   memcpy(ram+0x1ea,outer,sizeof outer);
+   w(ram,0xe5,1,0xb9ac); w(ram,0xe5,3,variant?0x4e54:0x4e46);
+   cpu=(TheronV1ColdCpu){.pc=0x5983,.sp=0xe5,.p=0};
+   steps=0;
+   while(cpu.pc!=0xb9ad && steps++<40) {
+    cd[0x1983]^=1; C(!theron_v1_startup_4e44_inline_step(&bus,&cpu,&n)); cd[0x1983]^=1;
+    C(theron_v1_startup_4e44_inline_step(&bus,&cpu,&n) && n>0);
+   }
+   C(steps<40 && cpu.pc==0xb9ad && cpu.sp==0xe7 &&
+     ram[1]==(variant?0x54:0x46) && ram[2]==0x4e && ram[3]==0xad && ram[4]==0xb9);
+  }
+ }
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

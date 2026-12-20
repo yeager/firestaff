@@ -84,6 +84,44 @@ int main(int argc,char **argv)
     assert(theron_v1_native_frontend_pointer_button(&s,0x5a+8,y+8,false,false,true));
     ram[0x922]=1;
     assert(read_pad(&t,&s,true,0)==0 && !s.pointer_pending);
+    /* Projected display: the second small inventory marker starts on an
+     * active pixel that cannot be represented exactly by the intermediate
+     * normalized active coordinate in the JP raster. Exercise the same
+     * presented-point conversion used after SDL drawable mapping.
+     */
+    ram[0x922]=0; ram[0x90d]=0x10; ram[0x90e]=0;
+    ptr=jp?0x793fu:0x794du;
+    cd[base+lut+32u]=(uint8_t)ptr;
+    cd[base+lut+33u]=(uint8_t)(ptr>>8);
+    memcpy(cd+base+(ptr&8191u),tables[1],20);
+    TheronV1InventoryTarget first,second;
+    assert(theron_v1_host_inventory_target(0x10,0,tables[1],128,&first));
+    assert(theron_v1_host_inventory_target(0x10,1,tables[1],128,&second));
+    assert(first.sprite_x==12 && second.sprite_x==40);
+    assert(second.sprite_y==(jp?102:94));
+    ram[0xe3a+d]=(uint8_t)first.sprite_x;
+    ram[0xe7a+d]=(uint8_t)first.sprite_y;
+    v.native_projection.width=341; v.native_projection.height=232;
+    v.native_projection.x=0; v.native_projection.y=19;
+    v.native_projection.active_width=320; v.native_projection.active_height=224;
+    TheronV1NativeFrontend projected={0};
+    projected.bridge=(TheronV1NativeBootBridge *)&t; projected.viewport=&v;
+    int nx,ny;
+    assert(theron_v1_host_pointer_presented_point(76,jp?210:196,640,400,&nx,&ny));
+    assert(nx*341/320==(int)second.sprite_x);
+    assert(ny*232/200-19==(int)second.sprite_y);
+    assert(theron_v1_native_frontend_pointer_button(&projected,nx,ny,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&projected,nx,ny,false,false,true));
+    assert(read_pad(&t,&projected,false,0)==THERON_PAD_RIGHT);
+    ram[0x90e]=1; ram[0xe3a+d]=(uint8_t)second.sprite_x;
+    ram[0xe7a+d]=(uint8_t)second.sprite_y;
+    assert(read_pad(&t,&projected,false,0)==0);
+    assert(read_pad(&t,&projected,true,0)==THERON_PAD_I);
+    assert(read_pad(&t,&projected,true,0)==0);
+    /* Outside the projected active raster must never be a click. */
+    assert(theron_v1_native_frontend_pointer_button(&projected,nx,0,false,true,true));
+    assert(theron_v1_native_frontend_pointer_button(&projected,nx,0,false,false,true));
+    assert(read_pad(&t,&projected,true,0)==0);
     puts("PASS: native inventory frontend pointer latch");
     return 0;
 }

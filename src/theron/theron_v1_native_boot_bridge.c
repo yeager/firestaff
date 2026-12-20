@@ -1456,9 +1456,17 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                     goto invalid;
                 c=startup_cpu(cpu); break;
             }
+            if (c.core.pc==(jp?0x5ba3u:0x5ba5u) ||
+                c.core.pc==(jp?0x5ba6u:0x5ba8u) ||
+                c.core.pc==(jp?0x5ba9u:0x5babu)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_cf3a_step(&h->bus,&cpu,&cycles,jp))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
             if (c.core.pc==(jp?0x5b97u:0x5b99u) ||
                 c.core.pc==(jp?0x4578u:0x457eu))
-                return boundary(b,0); /* empty-slot callee or reverse gateway */
+                return boundary(b,0); /* next caller or reverse gateway */
             if (c.core.pc==(jp?0xce3cu:0xce4fu) && c.core.sp==0xf2u) {
                 TheronV1ColdCpu cpu=startup_cold(c);
                 if (!theron_v1_startup_selected_slot_tii(&b->tia,&h->bus,&cpu,jp,
@@ -2829,6 +2837,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_scene_draw_step(&h->bus,&h->cpu,&cycles,
                     b->startup_far_source.jp) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            theron_v1_startup_4e44_inline_owns(&h->bus,&h->cpu)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_startup_4e44_inline_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

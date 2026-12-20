@@ -38,6 +38,13 @@ static bool selected_scene_bit(TheronV1SceneColdMappedBus *b,
   * $CCBA, retaining its raw return $CCBC beneath the far gateway.
   * The earlier $CCA5 scene call instead retains $CCA7. */
  uint8_t outerlo=jp?0x94:0xa7;
+ /* The selected-slot empty path retains the $CD3F/$CD52 caller
+  * rather than the reference scene's $D84E/$D861 caller. */
+ if (jp && site==0xce57u && eq(b,st(cpu->sp,5),0xa9)) {
+  if (!eq(b,0xcca7u,0x20) || !eq(b,0xcca8u,0x3f) ||
+      !eq(b,0xcca9u,0xcd)) return false;
+  outerlo=0xa9;
+ }
  if (!jp && site==0xce6au && eq(b,st(cpu->sp,5),0xbc)) {
   if (!eq(b,0xccbau,0x20) || !eq(b,0xccbbu,0x52) ||
       !eq(b,0xccbcu,0xcd)) return false;
@@ -532,4 +539,71 @@ bool theron_v1_startup_4e44_bitmap_call(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu next=*c;
  if(!push(b,&next,0xb9) || !push(b,&next,0xac)) return false;
  next.pc=0x5983; *c=next; *cycles=7; return true;
+}
+
+/* The bitmap's inline helper consumes the JSR at $B9AA and the
+ * $4E44/$4E52 descriptor return. The selected gateway remains below it. */
+bool theron_v1_startup_4e44_inline_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
+    !low_4e31_frame(b,0xe9,0) || c->pc<0x5983 || c->pc>0x59a2) return false;
+ unsigned off=c->pc-0x5983u;
+ uint8_t expected=off==0?0xe5u:off==1?0xe6u:off<=14u?0xe7u:
+    off<=17u?0xe8u:off<=20u?0xe9u:off==21u?0xe8u:0xe7u;
+ if(c->sp!=expected) return false;
+ if(off==0 && !word(b,0x21e6,0xb9ac)) return false;
+ if(off==1 && !eq(b,0x21e7,0xb9)) return false;
+ if(off<=20u && !word(b,0x21e8,0x4e46) && !word(b,0x21e8,0x4e54)) return false;
+ if(off>=20u && !word(b,0x2001,0x4e46) && !word(b,0x2001,0x4e54)) return false;
+ if(off>=12u && !word(b,0x2003,0xb9ad)) return false;
+ return true;
+}
+bool theron_v1_startup_4e44_inline_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xfa,0x7a,0xe8,0xd0,0x01,0xc8,0x86,0x03,
+  0x84,0x04,0xa6,0x01,0xa4,0x02,0x68,0x85,0x01,0x68,0x85,0x02,
+  0x5a,0xda,0xa0,0x01,0xb1,0x01,0xaa,0xc8,0xb1,0x01,0xa8,0x6c,0x03,0x20};
+ if(!cycles || !theron_v1_startup_4e44_inline_owns(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0x5983u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
+ switch(c.pc-0x5983u) {
+ case 0: if(!pop(b,&c,&c.x)) return false; nz(&c,c.x); ++c.pc; n=4; break;
+ case 1: if(!pop(b,&c,&c.y)) return false; nz(&c,c.y); ++c.pc; n=4; break;
+ case 2: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+ case 3: c.pc+=(c.p&2u)?2u:3u; n=(c.p&2u)?2:4; break;
+ case 5: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+ case 6: if(!wr(b,0x2003,c.x)) return false; c.pc+=2; n=4; break;
+ case 8: if(!wr(b,0x2004,c.y)) return false; c.pc+=2; n=4; break;
+ case 10: case 12:
+  if(!rd(b,(uint16_t)(c.pc==0x598d?0x2001u:0x2002u),
+      c.pc==0x598d?&c.x:&c.y)) return false;
+  nz(&c,c.pc==0x598d?c.x:c.y); c.pc+=2; n=4; break;
+ case 14: case 17:
+  if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+ case 15: case 18:
+  if(!wr(b,c.pc==0x5992?0x2001:0x2002,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 20: case 21:
+  if(!push(b,&c,c.pc==0x5997?c.y:c.x)) return false;
+  ++c.pc; n=3; break;
+ case 22: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 24: case 28:
+  if(!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi) ||
+     !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=7; break;
+ case 26: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+ case 27: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+ case 30: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+ case 31:
+  if(!rd(b,0x2003,&lo) || !rd(b,0x2004,&hi) ||
+     (lo|((unsigned)hi<<8))!=0xb9ad) return false;
+  c.pc=0xb9ad; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
 }

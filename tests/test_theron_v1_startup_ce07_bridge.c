@@ -59,6 +59,31 @@ static void check_region(const char *path,const char *md5,bool jp)
     assert(b.startup_c7_child_far && !b.startup_c7_prefix_active &&
         host.cpu.sp==0xdf && host.cpu.a==8 && host.cpu.y==8 && host.bus.mpr[5]==0x70);
     assert(ram[0x1e0]==(jp?0x00:0x0e) && ram[0x1e1]==0xc8);
+    /* Direct selected empty-slot JSR into the bit setter. The caller
+     * retains its selected far frame after the setter's RTS. */
+    memset(&b,0,sizeof b); memset(ram,0,8192);
+    assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+    memcpy(ram+0x1f3,frame,sizeof frame);
+    ram[0]=0x68;
+    ram[0x1f1]=jp?0x59:0x6c; ram[0x1f2]=0xce;
+    host.bus.mpr[2]=0x68; host.bus.mpr[3]=0x6b;
+    host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x6a;
+    host.cpu=(TheronV1ColdCpu){.pc=jp?0x5ba3:0x5ba5,.sp=0xf0,
+                             .a=0x5b,.x=0,.y=8,.p=0};
+    b.stage.stage2.host=&host; b.startup_ready=true;
+    b.startup_ground_selected_glyph_far=true;
+    b.startup_phase=START_RESTORE; b.speed=THERON_CPU_CLOCK_HIGH;
+    unsigned bit=(jp?0x296fu:0x2970u)&8191u;
+    ram[bit]=0x04;
+    for(unsigned i=0;i<3;i++) {
+      b.remaining=0;
+      assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+      assert(b.remaining==(i==2?21u:15u));
+    }
+    assert(host.cpu.pc==(jp?0xce5a:0xce6d) && host.cpu.sp==0xf2 && ram[bit]==0x5f);
+    b.remaining=0;
+    assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+    assert(host.cpu.pc==(jp?0xd9fb:0xda0e) && host.cpu.sp==0xf0);
     free(raw); free(cd); free(ram);
 }
 int main(void)

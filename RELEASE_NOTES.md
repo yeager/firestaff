@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected startup frames and preserve projected inventory pointer edges.
+
 - Verify native Theron BRAM roundtrips and retain replay stop diagnostics.
 
 - Extend native Theron nested glyph and US startup paths and permit validated cold BRAM writes.
