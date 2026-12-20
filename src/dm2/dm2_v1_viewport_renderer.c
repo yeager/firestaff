@@ -727,11 +727,27 @@ int dm2_v1_viewport_build_indoor_live_missile_plan(
         ++visible_count;
     }
     memset(snapshots, 0, sizeof(snapshots));
-    if (!dm2_v1_runtime_snapshot_visible_missile_chains(
-            map, visible_cells, visible_count, (uint8_t)dir, snapshots,
-            DM2_V1_MAX_INDOOR_LIVE_MISSILES, &snapshot_count)) {
-        out_plan->valid = 0;
-        return 0;
+    for (size_t i = 0u; i < visible_count; ++i) {
+        DM2_V1_RuntimeVisibleMissileSnapshot cell_snapshots[
+            DM2_V1_MAX_INDOOR_LIVE_MISSILES];
+        size_t cell_count = 0u;
+        if (!dm2_v1_runtime_snapshot_visible_missile_chains(
+                map, &visible_cells[i], 1u, (uint8_t)dir,
+                cell_snapshots, DM2_V1_MAX_INDOOR_LIVE_MISSILES,
+                &cell_count)) {
+            /* A malformed chain in one visible cell must not suppress a
+             * valid missile in another cell. The lower snapshot remains
+             * atomic; expose the skipped cell as a partial viewport plan. */
+            out_plan->partial = 1;
+            continue;
+        }
+        if (cell_count > DM2_V1_MAX_INDOOR_LIVE_MISSILES - snapshot_count) {
+            out_plan->valid = 0;
+            return 0;
+        }
+        memcpy(snapshots + snapshot_count, cell_snapshots,
+               cell_count * sizeof(*snapshots));
+        snapshot_count += cell_count;
     }
 
     /* DM2_DRAW_PLAYER_TILE calls the center-cell static-object pass after

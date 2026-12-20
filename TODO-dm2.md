@@ -2172,6 +2172,18 @@ Consume the authenticated live-missile source draw plan through the source
 post-cast viewport pixels and source order. The existing hit test alone proves
 gameplay state, not projectile rendering.
 
+2026-12-20 DOS live missile viewport-plan follow-up: the strengthened
+SKSAVE1 Fireball fixture has a valid center-tile DB14, but two neighboring
+DB4 roots in that loaded map have `0xffff` next links. The strict batched G1
+snapshot rejects those cells and previously discarded the entire viewport
+missile plan. The viewport now snapshots each source-visible cell separately,
+keeps valid events, and marks the plan partial when a cell is rejected; the
+lower-level graph validator remains atomic. The DOS fixture proves that the
+Fireball reaches a source current-slot draw call at pass 20 while the plan is
+partial. The FMTowns current-slot and lower-level invalid-graph tests pass.
+This is scheduling evidence only: the source `TEMP_PICST` image choice and
+transform are still needed before the missile becomes visible.
+
 2026-10-28 live DB14 source selector binding: each indoor missile event now
 retains the selector resolved from its active record pool and linked object.
 Events without a valid selector identity are omitted and mark the plan partial;

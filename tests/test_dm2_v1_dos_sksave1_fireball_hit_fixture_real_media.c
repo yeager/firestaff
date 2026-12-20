@@ -7,6 +7,7 @@
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_spell.h"
+#include "dm2_v1_viewport_renderer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +36,11 @@ int main(void)
     DM2_V1_G1DirectMissileReceipt missile = {0};
     DM2_V1_G1FlyingItemSelectorReceipt selector = {0};
     DM2_V1_G1MissileTimerReceipt timer = {0};
+    DM2_V1_ViewportState viewport = {0};
+    DM2_V1_IndoorLiveMissilePlan live_plan = {0};
+    DM2_V1_IndoorLiveMissileDrawPlan live_draw_plan = {0};
+    uint8_t creature_draw_success[DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
+                                 [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT] = {{0}};
     uint8_t runes[4] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
     int stage = 0, ok = 0;
     uint16_t ai_flags = 0;
@@ -86,6 +92,33 @@ int main(void)
         dm2_v1_runtime_live_missile_timer_receipt(
             cast.missile_record, &timer));
     stage = 4;
+    viewport.party_x = 15;
+    viewport.party_y = 8;
+    viewport.party_dir = 0;
+    viewport.dungeon_level = 2;
+    REQUIRE(dm2_v1_viewport_build_indoor_live_missile_plan(
+        &viewport, &live_plan) && live_plan.valid && live_plan.partial &&
+        dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+            &live_plan, creature_draw_success, &live_draw_plan) &&
+        live_draw_plan.valid && live_draw_plan.partial);
+    {
+        int found = 0;
+        for (int i = 0; i < live_draw_plan.event_count; ++i) {
+            const DM2_V1_IndoorLiveMissileDrawEvent *draw =
+                &live_draw_plan.events[i];
+            const DM2_V1_IndoorLiveMissileEvent *event =
+                &live_plan.events[draw->missile_event_index];
+            if (event->live.source.object_id == (uint16_t)cast.missile_record &&
+                draw->draw_kind == DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT &&
+                event->source_cell == 0 && event->source_pass == 20 &&
+                event->selector.identity_hash == selector.identity_hash) {
+                found = 1;
+                break;
+            }
+        }
+        REQUIRE(found);
+    }
+    stage = 5;
     REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1106, &before) &&
         before.valid && before.caii_slot != 255 && before.hp == 30);
     REQUIRE(dm2_v1_runtime_schedule_creature_at(2, 15, 7, &schedule) &&

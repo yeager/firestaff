@@ -2542,6 +2542,12 @@ the test checks the wound receipt. The original save and retail
 spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
 path for this strengthened fixture, not a successful unmodified retail cast.
 
+The viewport-plan extension of this fixture now confirms that its live DB14
+also reaches the center-tile source current-slot draw call at pass 20. Two
+other visible DB4 roots in the loaded save have `0xffff` next links, so the
+viewport marks their source-chain scans partial while retaining the valid
+Fireball event. This does not yet prove any projectile pixels were drawn.
+
 ## Amiga original potion healing and clamp fixture, 2026-12-20
 
 A separate New Game original-media fixture uses the authentic map-24 kind-8
