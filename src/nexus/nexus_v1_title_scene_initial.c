@@ -527,12 +527,12 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
 }
 
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks)
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
 {
     uint8_t registers[0x120] = {0};
     uint32_t next;
     uint16_t dirty;
-    if (!verified || ram_size != 0x100000U ||
+    if (!verified || ram_size != 0x100000U || input_sample > 36 ||
         !initial_separate(dm, dm_size, ram, ram_size)) return 0;
     registers[0x98] = ram[0x95310];
     registers[0x99] = ram[0x95311];

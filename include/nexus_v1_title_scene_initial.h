@@ -138,11 +138,13 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t *next_scale);
 
 /* Apply the same tick to owned high work RAM and its VDP2 shadows.
- * The caller establishes the active title zoom boundary and tick count.
- * Failure leaves RAM unchanged. The resulting shadows can be consumed by
+ * The caller establishes the active title state, completed input processing
+ * and initialized zoom display flag. A signed input sample above 36 skips
+ * the zoom at 0604085A..06040860. A skipped or invalid tick returns zero and
+ * leaves RAM unchanged. The resulting shadows can be consumed by
  * nexus_v1_vdp2_scene_registers_from_shadow. */
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks);
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
 
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,

@@ -14,14 +14,14 @@ import tempfile
 from verify_nexus_title_vdp2_init_sh2 import ASSEMBLY, LINKER, DM_HASH, digest, profile
 
 
-def harness(scale, ticks):
+def harness(scale, ticks, sample):
     inverse = (1 << 32) // scale
     y_arg, x_arg = (scale - 65536) * 60, (scale - 65536) * 160
     y_result, x_result = (y_arg << 16) // scale, (x_arg << 16) // scale
-    # The original routine is entered at 0604087a with R11 bound to its
-    # scale global and the caller's tick on the stack. Stop before the
-    # unrelated state-transition logic at 060408d6.
-    dirty = {1: 0, 7: 1, 2: 2, 2000: 0xffff}[ticks]
+    # Enter the original input gate at 06040848 with the scale global
+    # bound to R11 and the caller's tick on the stack. The preceding
+    # input-processing call is replaced by RTS. Stop at 060408d6.
+    dirty = {1: 0, 7: 1, 2: 2, 3: 0xffff, 4: 0, 2000: 0xffff}[ticks]
     setup = """    mov.l div_addr,r1
     mov.l jump0,r0
     mov.l r0,@r1
@@ -43,6 +43,18 @@ def harness(scale, ticks):
     add #2,r1
     mov.l finish_target,r0
     mov.l r0,@r1
+    mov.l input_call,r1
+    mov.l return_pair,r0
+    mov.l r0,@r1
+    mov.l input_pointer,r1
+    mov.l input_object,r0
+    mov.l r0,@r1
+    mov.l input_object,r1
+    mov.w input_sample,r0
+    mov.w r0,@(2,r1)
+    mov.l flag_addr,r1
+    mov #1,r0
+    mov.w r0,@r1
     mov.l dirty_addr,r1
     mov.w dirty_value,r0
     mov.w r0,@r1
@@ -75,6 +87,12 @@ jump1: .long 0x00090009
 div_target: .long div_stub
 end_addr: .long 0x060408d6
 finish_target: .long finish
+input_call: .long 0x06018faa
+input_pointer: .long 0x06064564
+input_object: .long 0x060f0000
+input_sample: .word {sample}
+    .align 2
+flag_addr: .long 0x06082d30
 dirty_addr: .long 0x06097404
 dirty_value: .word {dirty}
     .align 2
@@ -82,7 +100,7 @@ control_addr: .long 0x06095310
 scale_addr: .long 0x06082d38
 scale_value: .long {scale:#x}
 tick_value: .long {ticks:#x}
-tick_entry: .long 0x0604087a
+tick_entry: .long 0x06040848
 div_scale: .long {scale:#x}
 div_one: .long 0x10000
 div_x_arg: .long {x_arg:#x}
@@ -151,11 +169,13 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for scale, ticks in ((0x18200, 1), (0x14000, 7), (0x10000, 2), (0x18200, 2000)):
+    for scale, ticks, sample in ((0x18200, 1, 0), (0x14000, 7, 36),
+                                 (0x10000, 2, 0), (0x18200, 2000, 0),
+                                 (0x18200, 3, 37), (0x18200, 4, -1)):
         with tempfile.TemporaryDirectory(prefix="nexus-zoom-", dir=args.scratch) as tmp:
             work = Path(tmp)
             (work / "dm.bin").symlink_to(dm)
-            (work / "harness.s").write_text(harness(scale, ticks))
+            (work / "harness.s").write_text(harness(scale, ticks, sample))
             (work / "link.ld").write_text(LINKER)
             subprocess.run([commands[1], "-big", "-o", "harness.o", "harness.s"],
                            cwd=work, check=True, timeout=30)
@@ -166,13 +186,18 @@ def main():
         if len(run.stdout) != 0x200000:
             raise ValueError("Expected before and after work RAM images")
         before, ram = run.stdout[:0x100000], run.stdout[0x100000:]
+        if sample > 36:
+            if before[:0xFE000] != ram[:0xFE000]:
+                raise ValueError("Input gate unexpectedly executed the zoom tick")
+            print(f"PASS: sample={sample} skips zoom")
+            continue
         changed = [i for i in range(0xFE000) if before[i] != ram[i]]
         allowed = ((0x82d38, 0x82d3c), (0x952e8, 0x952f8), (0x95310, 0x95312), (0x97400, 0x97406))
         if any(not any(lo <= i < hi for lo, hi in allowed) for i in changed):
             unexpected = [hex(i) for i in changed
                           if not any(lo <= i < hi for lo, hi in allowed)]
             raise ValueError(f"Unexpected original writes: {unexpected[:20]}")
-        dirty = {1: 0, 7: 1, 2: 2, 2000: 0xffff}[ticks]
+        dirty = {1: 0, 7: 1, 2: 2, 3: 0xffff, 4: 0, 2000: 0xffff}[ticks]
         if int.from_bytes(ram[0x97400:0x97404], "big") != 4 or int.from_bytes(
                 ram[0x97404:0x97406], "big") != (1 if dirty <= 1 else dirty):
             raise ValueError(f"Unexpected display shadow control: {ram[0x97400:0x97406].hex()}")

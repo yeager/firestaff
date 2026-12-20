@@ -4253,3 +4253,8 @@ shadows and display dirty state for the existing shadow-based renderer. The
 QEMU harness checks the write range and display control values, including
 pre-existing dirty values. The caller still establishes the active title
 state and tick count.
+
+The original input gate at `0604085A..06040860` is checked before the tick. A signed
+input word above 36 skips the zoom. QEMU checks 36, 37 and a negative
+input as well as the zoom arithmetic. The caller supplies the processed
+input sample and establishes the initialized display flag.

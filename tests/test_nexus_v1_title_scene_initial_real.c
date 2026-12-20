@@ -105,8 +105,9 @@ int main(int argc, char **argv)
         owned[0x95311] |= 1;
         owned[0x97404] = 0; owned[0x97405] = 0;
         memcpy(expected, owned, 0x100000);
-        if (nexus_v1_title_zoom_tick_apply(dm,555144,owned,0x100000,0,1) ||
-            nexus_v1_title_zoom_tick_apply(dm,555143,owned,0x100000,1,1) ||
+        if (nexus_v1_title_zoom_tick_apply(dm,555144,owned,0x100000,0,1,0) ||
+            nexus_v1_title_zoom_tick_apply(dm,555143,owned,0x100000,1,1,0) ||
+            nexus_v1_title_zoom_tick_apply(dm,555144,owned,0x100000,1,1,37) ||
             memcmp(owned,expected,0x100000)) return 84;
         store_longword(expected + 0x82d38, 0x181d0);
         store_longword(expected + 0x952e8, 0x0035e2d1);
@@ -116,7 +117,7 @@ int main(int argc, char **argv)
         expected[0x95311] &= (uint8_t)~1U;
         store_longword(expected + 0x97400, 4);
         expected[0x97405] = 1;
-        if (!nexus_v1_title_zoom_tick_apply(dm,555144,owned,0x100000,1,1) ||
+        if (!nexus_v1_title_zoom_tick_apply(dm,555144,owned,0x100000,1,1,36) ||
             memcmp(owned,expected,0x100000)) return 85;
         free(owned); free(expected);
     }
