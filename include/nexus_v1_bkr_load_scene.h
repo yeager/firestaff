@@ -36,6 +36,15 @@ int nexus_v1_bkr_render_load_grid_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+/* Render the observed cartridge-active layout. Null slot pointers denote
+ * empty slots. The selected cartridge slot is zero-based. */
+int nexus_v1_bkr_render_cartridge_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 typedef struct {
     uint16_t color;
     int ascending;
@@ -74,6 +83,10 @@ int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pul
  * The caller must establish that this layout is active. Failure leaves the
  * supplied surface unchanged. Other VDP1 state remains the caller's concern. */
 int nexus_v1_bkr_draw_first_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size);
+
+/* Draw the controls observed while the cartridge device is active. */
+int nexus_v1_bkr_draw_cartridge_load_controls(
     Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size);
 
 /* Compose the observed first-slot layout with source-owned VDP1 controls.

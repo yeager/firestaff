@@ -22,6 +22,9 @@ typedef struct {
     char comment[11];
 } SaturnBkrEntryWork;
 
+static int render_slot_border_rect(unsigned origin_x, unsigned origin_y,
+    unsigned height, uint8_t color_index, uint8_t *nbg0, size_t nbg0_size);
+
 static uint16_t read_be16(const uint8_t *bytes)
 {
     return (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
@@ -38,6 +41,14 @@ static int32_t read_be_s16(const uint8_t *bytes)
 {
     uint32_t value = read_be16(bytes);
     return (value & 0x8000U) != 0U ? (int32_t)value - 0x10000 : (int32_t)value;
+}
+
+/* FUN_06021cfc enumerates one internal slot and four cartridge slots. */
+static int nexus_slot_name(const char name[12])
+{
+    return name && memcmp(name, "DMNEXUS__0", 10U) == 0 &&
+        name[10] >= '1' && name[10] <= '4' && name[11] == '\0'
+        ? name[10] - '0' : 0;
 }
 
 static int load_grid_valid(const Nexus_V1_SaturnBkrLoadGrid *g)
@@ -365,6 +376,134 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
         rlowfix, rlowfix_size, nbg0, nbg0_size);
 }
 
+typedef struct {
+    uint16_t bank, index;
+} BkrFontGlyph;
+
+static int render_bound_glyphs_nbg0(const BkrFontGlyph *glyphs, size_t count,
+    unsigned x, unsigned y, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    static const size_t offsets[3] = {0xc0U, 0x1c2cU, 0x3f78U};
+    static const size_t sizes[3] = {0x1b6cU, 0x234cU, 0x63fcU};
+    uint8_t pixels[16][144];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    unsigned width[16], total = 0;
+    if (!glyphs || !count || count > 16U || !font || font_size != 72332U ||
+        !nbg0 || nbg0_size < 320U * 224U || x > 320U || y > 224U - 12U)
+        return 0;
+    for (size_t i = 0; i < font_size; ++i) {
+        hash ^= font[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x502ca7bf4563457b)) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        unsigned bank = glyphs[i].bank;
+        if (bank > 2U) return 0;
+        width[i] = bank ? 12U : 6U;
+        total += width[i];
+        if (total > 320U - x ||
+            !nexus_v1_font012_decode_glyph(font + offsets[bank], sizes[bank],
+                bank, glyphs[i].index, pixels[i], sizeof(pixels[i]))) return 0;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        for (unsigned row = 0; row < 12U; ++row)
+            for (unsigned col = 0; col < width[i]; ++col) {
+                uint8_t value = (uint8_t)(3U - pixels[i][row * width[i] + col]);
+                if (value) nbg0[(y + row) * 320U + x + col] = value;
+            }
+        x += width[i];
+    }
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_render_empty_slot_nbg0(unsigned x, unsigned y,
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    /* Retail empty-cell text 空き uses FONT012 banks 2 and 1. */
+    static const BkrFontGlyph glyphs[] = {{2U, 26U}, {1U, 14U}};
+    return render_bound_glyphs_nbg0(glyphs, 2U, x, y, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    /* Captured active cartridge heading, including the half-width text. */
+    static const BkrFontGlyph glyphs[] = {
+        {0U,193U}, {0U,13U}, {0U,222U}, {0U,256U}, {0U,217U}, {0U,206U},
+        {0U,50U}, {0U,33U}, {0U,45U}, {2U,240U}, {2U,505U}
+    };
+    return render_bound_glyphs_nbg0(glyphs, sizeof(glyphs) / sizeof(glyphs[0]),
+        111U, 30U, font, font_size, nbg0, nbg0_size);
+}
+
+int nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size)
+{
+    const size_t size = 320U * 224U;
+    uint8_t *plane;
+    uint8_t panel[9728];
+    Nexus_V1_BpkSurfaceEntry surface;
+    size_t written = 0;
+    int ok;
+    if (!cartridge || selected >= 4U || !nbg0 || nbg0_size < size ||
+        (internal && nexus_slot_name(internal->name) != 1)) return 0;
+    for (unsigned i = 0; i < 4U; ++i)
+        if (cartridge[i] && nexus_slot_name(cartridge[i]->name) != (int)i + 1)
+            return 0;
+    plane = calloc(size, 1U);
+    if (!plane) return 0;
+    ok = nexus_v1_bpk_load_panel_base(menu, menu_size, plane, size) &&
+        nexus_v1_bpk_archive_decode_surface(menu, menu_size, 57U, panel, sizeof(panel),
+            &surface, &written) == NEXUS_V1_BPK_DECODE_OK &&
+        surface.width == 128U && surface.height == 76U && written == sizeof(panel);
+    if (ok) {
+        /* The first-slot base excludes its selection outline. Restore the
+         * unselected background from entry 57. The row separator is clipped
+         * one pixel inside each edge in the retail writer. */
+        for (unsigned y = 56U; y < 70U; ++y)
+            for (unsigned x = 26U; x < 134U; ++x) {
+                unsigned sy = y == 68U && (x == 26U || x == 133U) ? 67U : y;
+                plane[y * 320U + x] = panel[(sy - 28U) * 128U + x - 16U];
+            }
+    }
+    if (ok) {
+        ok = nexus_v1_bpk_archive_decode_surface(menu, menu_size, 58U, panel, sizeof(panel),
+            &surface, &written) == NEXUS_V1_BPK_DECODE_OK &&
+            surface.width == 128U && surface.height == 76U && written == sizeof(panel);
+    }
+    if (ok) {
+        /* The cartridge separators end inside the cell edges. The adjacent
+         * source row supplies the background at those clipped endpoints. */
+        for (unsigned i = 0; i < 4U; ++i) {
+            unsigned y = 58U + i * 13U;
+            plane[y * 320U + 186U] = panel[(y - 29U) * 128U + 10U];
+            plane[y * 320U + 293U] = panel[(y - 29U) * 128U + 117U];
+        }
+    }
+    if (ok) ok = nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+        font, font_size, plane, size);
+    if (ok) ok = internal
+        ? nexus_v1_saturn_bkr_render_slot_label_at_nbg0(internal, 26U, 56U,
+              font, font_size, plane, size)
+        : nexus_v1_saturn_bkr_render_empty_slot_nbg0(26U, 56U, font, font_size, plane, size);
+    for (unsigned i = 0; ok && i < 4U; ++i) {
+        unsigned y = 47U + i * 13U;
+        ok = cartridge[i]
+            ? nexus_v1_saturn_bkr_render_slot_label_at_nbg0(cartridge[i], 186U, y,
+                  font, font_size, plane, size)
+            : nexus_v1_saturn_bkr_render_empty_slot_nbg0(186U, y, font, font_size, plane, size);
+    }
+    if (ok) ok = render_slot_border_rect(186U, 47U + selected * 13U,
+                                         13U, 0x83U, plane, size);
+    if (ok) memcpy(nbg0, plane, size);
+    free(plane);
+    return ok;
+}
+
 int nexus_v1_saturn_bkr_render_load_heading_nbg0(
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t *nbg0, size_t nbg0_size)
@@ -625,15 +764,6 @@ done:
     free(claimed);
     *out_receipt = receipt;
     return ok;
-}
-
-/* FUN_06021cfc enumerates one internal slot and four cartridge slots.
- * The retail filename template changes its last digit from '1' to '4'. */
-static int nexus_slot_name(const char name[12])
-{
-    return name && memcmp(name, "DMNEXUS__0", 10U) == 0 &&
-        name[10] >= '1' && name[10] <= '4' && name[11] == '\0'
-        ? name[10] - '0' : 0;
 }
 
 int nexus_v1_saturn_bkr_nexus_payload_probe(

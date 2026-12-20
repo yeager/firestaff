@@ -165,6 +165,22 @@ int nexus_v1_saturn_bkr_render_slot_label_nbg0(
     const uint8_t *rlowfix, size_t rlowfix_size,
     uint8_t *nbg0, size_t nbg0_size);
 
+/* Draw the captured empty-cell text or active cartridge heading from the
+ * authenticated Japanese RLOWFIX FONT012 resources. */
+int nexus_v1_saturn_bkr_render_empty_slot_nbg0(unsigned x, unsigned y,
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size);
+int nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+    const uint8_t *font, size_t font_size, uint8_t *nbg0, size_t nbg0_size);
+
+/* Compose the observed cartridge-active layout. Null entries denote empty
+ * slots. Cartridge entries are indexed by retail slot number minus one.
+ * The selected slot is zero-based. Failure leaves NBG0 unchanged. */
+int nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    uint8_t *nbg0, size_t nbg0_size);
+
 /* Draw the six Japanese glyphs of the observed Load heading from the
  * authenticated FONT012 bank in RLOWFIX. The source glyph order and
  * placement are bound to the frame-536 writer trace. Zero is transparent. */

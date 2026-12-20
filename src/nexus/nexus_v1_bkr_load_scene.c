@@ -63,23 +63,22 @@ static uint16_t bkr_bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
-int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,
-    unsigned icon, uint8_t *pixels, size_t capacity)
+static int decode_load_icon_entry(const uint8_t *menu, size_t menu_size,
+    unsigned entry, uint8_t *pixels, size_t capacity)
 {
-    /* Frame 559 commands 11..13 join MENU.BPK entries 90, 96, 97. */
-    static const unsigned entries[3] = {90U, 96U, 97U};
     uint8_t decoded[256];
     Nexus_V1_BpkSurfaceEntry image;
     uint64_t hash = UINT64_C(14695981039346656037);
     size_t i, written = 0;
-    if (!menu || menu_size != 89060U || icon >= 3U ||
+    if (!menu || menu_size != 89060U ||
+        (entry != 90U && entry != 96U && entry != 97U && entry != 133U && entry != 134U) ||
         !pixels || capacity < sizeof(decoded)) return 0;
     for (i = 0; i < menu_size; ++i) {
         hash ^= menu[i];
         hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x1168fc3639471580) ||
-        nexus_v1_bpk_archive_decode_surface(menu, menu_size, entries[icon],
+        nexus_v1_bpk_archive_decode_surface(menu, menu_size, entry,
             decoded, sizeof(decoded), &image, &written) != NEXUS_V1_BPK_DECODE_OK ||
         image.width != 16U || image.height != 16U ||
         image.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP ||
@@ -88,9 +87,17 @@ int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,
     return 1;
 }
 
-int nexus_v1_bkr_rasterize_load_icon_source(
+int nexus_v1_bkr_load_icon_decode(const uint8_t *menu, size_t menu_size,
+    unsigned icon, uint8_t *pixels, size_t capacity)
+{
+    static const unsigned entries[3] = {90U, 96U, 97U};
+    return icon < 3U && decode_load_icon_entry(menu, menu_size, entries[icon], pixels, capacity);
+}
+
+static int rasterize_load_icon_entry(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *menu, size_t menu_size, unsigned icon,
+    unsigned entry,
     const uint8_t *command_bus, size_t command_size,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
@@ -107,7 +114,7 @@ int nexus_v1_bkr_rasterize_load_icon_source(
         bkr_bus_word(command_bus + 4U) != 0x00a0U ||
         bkr_bus_word(command_bus + 6U) != 0x6000U ||
         bkr_bus_word(command_bus + 10U) != 0x0210U ||
-        !nexus_v1_bkr_load_icon_decode(menu, menu_size, icon, pixels, sizeof(pixels))) return 0;
+        !decode_load_icon_entry(menu, menu_size, entry, pixels, sizeof(pixels))) return 0;
     for (i = 0; i < sizeof(command); i += 2U) {
         command[i] = command_bus[i + 1U];
         command[i + 1U] = command_bus[i];
@@ -126,6 +133,22 @@ int nexus_v1_bkr_rasterize_load_icon_source(
     input.sys_clip_v = state->sys_clip_v;
     input.single_density_verified = 1;
     return nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(surface, &input, receipt);
+}
+
+int nexus_v1_bkr_rasterize_load_icon_source(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, unsigned icon,
+    const uint8_t *command_bus, size_t command_size,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt)
+{
+    static const unsigned entries[3] = {90U, 96U, 97U};
+    if (icon >= 3U) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return rasterize_load_icon_entry(surface, menu, menu_size, icon, entries[icon],
+        command_bus, command_size, state, receipt);
 }
 
 int nexus_v1_bkr_rasterize_load_icon(
@@ -157,8 +180,8 @@ static void bkr_command_bus(const uint16_t words[16], uint8_t bus[32])
     }
 }
 
-int nexus_v1_bkr_draw_first_load_controls(
-    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+static int draw_load_controls(Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *menu, size_t menu_size, int cartridge)
 {
     /* Frame 559, command rows 11..14 in the paired Japanese Ymir trace.
      * Source addresses describe the observed commands. The source adapter
@@ -174,6 +197,7 @@ int nexus_v1_bkr_draw_first_load_controls(
         {0x1005,0x003c,0x00e0,0x700c,0x8a4c,0x0318,0x011f,0x00ab,
          0x0139,0x00ab,0x0139,0x00c5,0x011f,0x00c5,0,0}
     };
+    static const unsigned entries[2][3] = {{90U, 96U, 97U}, {90U, 133U, 134U}};
     Nexus_V1_SceneVdp1WordSurface *scratch;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
@@ -190,8 +214,8 @@ int nexus_v1_bkr_draw_first_load_controls(
     for (unsigned icon = 0; icon < 3U; ++icon) {
         state.command_index = (uint16_t)(11U + icon);
         bkr_command_bus(commands[icon], bus);
-        if (!nexus_v1_bkr_rasterize_load_icon_source(scratch, menu, menu_size,
-                icon, bus, sizeof(bus), &state, &receipt)) goto done;
+        if (!rasterize_load_icon_entry(scratch, menu, menu_size, icon,
+                entries[cartridge][icon], bus, sizeof(bus), &state, &receipt)) goto done;
     }
     {
         Nexus_V1_Vdp1YmirCaptureInput input = {0};
@@ -216,6 +240,18 @@ int nexus_v1_bkr_draw_first_load_controls(
 done:
     free(scratch);
     return ok;
+}
+
+int nexus_v1_bkr_draw_first_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+{
+    return draw_load_controls(surface, menu, menu_size, 0);
+}
+
+int nexus_v1_bkr_draw_cartridge_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+{
+    return draw_load_controls(surface, menu, menu_size, 1);
 }
 
 int nexus_v1_bkr_compose_first_load_controls_scene(
@@ -272,6 +308,7 @@ int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pul
 static int render_load_scene(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrLoadGrid *grid,
     const Nexus_V1_SaturnBkrEntry *entry, size_t entry_count,
+    const Nexus_V1_SaturnBkrEntry *const *cartridge, unsigned selected,
     const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
@@ -301,15 +338,22 @@ static int render_load_scene(
     if (!b) return 0;
     if (!nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size, rhifix, rhifix_size,
             animation_index, palette, 256U) ||
-        !nexus_v1_bkr_draw_first_load_controls(&b->controls, menu, menu_size)) goto done;
+        !(cartridge ? nexus_v1_bkr_draw_cartridge_load_controls(&b->controls, menu, menu_size) :
+                      nexus_v1_bkr_draw_first_load_controls(&b->controls, menu, menu_size))) goto done;
     /* The NBG0 producer needs tightly packed rows before the bitmap upload. */
     {
         uint8_t *plane = malloc(NEXUS_FB_W * NEXUS_FB_H);
         if (!plane) goto done;
-        int composed = grid ? nexus_v1_saturn_bkr_compose_load_grid_nbg0(grid, entry,
-            entry_count, menu, menu_size, rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H) :
-            nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(entry, menu, menu_size,
-            rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
+        int composed;
+        if (cartridge)
+            composed = nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(entry, cartridge, selected,
+                menu, menu_size, rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
+        else if (grid)
+            composed = nexus_v1_saturn_bkr_compose_load_grid_nbg0(grid, entry,
+                entry_count, menu, menu_size, rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
+        else
+            composed = nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(entry, menu, menu_size,
+                rlowfix, rlowfix_size, plane, NEXUS_FB_W * NEXUS_FB_H);
         if (!composed) {
             free(plane);
             goto done;
@@ -343,7 +387,7 @@ int nexus_v1_bkr_render_first_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
-    return render_load_scene(output, NULL, entry, 1, menu, menu_size, rlowfix, rlowfix_size,
+    return render_load_scene(output, NULL, entry, 1, NULL, 0, menu, menu_size, rlowfix, rlowfix_size,
         rhifix, rhifix_size, animation_index, control_color, receipt);
 }
 
@@ -358,8 +402,24 @@ int nexus_v1_bkr_render_load_grid_scene(
         if (receipt) memset(receipt, 0, sizeof(*receipt));
         return 0;
     }
-    return render_load_scene(output, grid, entries, entry_count, menu, menu_size,
+    return render_load_scene(output, grid, entries, entry_count, NULL, 0, menu, menu_size,
         rlowfix, rlowfix_size, rhifix, rhifix_size, animation_index, control_color, receipt);
+}
+
+int nexus_v1_bkr_render_cartridge_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned selected,
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    if (!cartridge) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return render_load_scene(output, NULL, internal, 0, cartridge, selected,
+        menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+        animation_index, control_color, receipt);
 }
 
 static int load_presenter_valid(const Nexus_V1_BkrLoadPresenter *p)

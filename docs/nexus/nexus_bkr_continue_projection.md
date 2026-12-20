@@ -348,8 +348,27 @@ step (108, 13), four rows and selected row 2. The internal single-row
 control has a 14-pixel step. The grid compositor uses the control's
 height for the selection border.
 
+The cartridge-active renderer reconstructs both panels, the empty-cell
+text, the cartridge heading, the selected row outline and the VDP1
+controls from MENU.BPK and RLOWFIX.BIN. The empty text uses FONT012
+banks 2 and 1, glyphs 26 and 14. The active heading combines half-width
+and full-width glyphs. The active VDP1 controls use MENU.BPK entries
+90, 133 and 134. The source-owned scene matched the complete visible
+frame composed from the paired Ymir VDP1 and VDP2 capture. Four captures
+cover all selected cartridge rows, including the empty first slot.
+The source renderer is `nexus_v1_bkr_render_cartridge_load_scene`.
+
 Set `FIRESTAFF_NEXUS_MULTICARD_WRAM` to the selected-slot WorkRAM
 capture and `FIRESTAFF_NEXUS_MULTICARD_BKR` to the isolated cartridge
-image to exercise these paths. The current grid compositor still
-requires a supplied label for every cell. Empty cells, device headings,
-and live menu dispatch remain to be bound.
+image to exercise slot and geometry checks. Set
+`FIRESTAFF_NEXUS_MULTICARD_VRAM` to the paired VDP2 VRAM snapshot
+and `FIRESTAFF_NEXUS_MULTICARD_VDP1_FBS` to its VDP1 framebuffer.
+For the full scene comparison, set `FIRESTAFF_NEXUS_MULTICARD_DISPLAY`
+to a directory containing those files under their standard dump names,
+along with `vdp2-cram.bin` and `vdp2-registers.bin`. The usual
+MENU.BPK, RLOWFIX.BIN and RHIFIX.BIN variables are also required.
+Optional `FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY`,
+`FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY` and
+`FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY` provide the other selected rows
+in the same directory format.
+The live title and menu dispatch still need to bind this scene.

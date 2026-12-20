@@ -522,6 +522,204 @@ done:
     return ok;
 }
 
+static int verify_multicard_glyphs(const uint8_t *font, size_t font_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_VRAM");
+    static uint8_t plane[320 * 224];
+    uint8_t *vram = NULL;
+    size_t size = 0;
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &vram, &size) || size != 0x80000U) goto done;
+    memset(plane, 0, sizeof(plane));
+    if (!nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+            font, font_size, plane, sizeof(plane)) ||
+        !nexus_v1_saturn_bkr_render_empty_slot_nbg0(
+            186, 47, font, font_size, plane, sizeof(plane))) goto done;
+    /* Compare foreground and transparency to the captured NBG0 bitmap.
+     * Other palette indices belong to the underlying BPK panel. */
+    for (unsigned y = 30; y < 59; ++y)
+        for (unsigned x = 111; x < 210; ++x) {
+            uint8_t expected, actual;
+            if (!((y < 42 && x < 189) ||
+                  (y >= 47 && x >= 186))) continue;
+            expected = vram[y * 512U + x];
+            if (expected > 3U) expected = 0;
+            actual = plane[y * 320U + x];
+            if (actual != expected) goto done;
+        }
+    memset(plane, 0x7f, sizeof(plane));
+    if (nexus_v1_saturn_bkr_render_empty_slot_nbg0(
+            300, 47, font, font_size, plane, sizeof(plane)) ||
+        nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(
+            font, font_size - 1U, plane, sizeof(plane))) goto done;
+    for (size_t i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7fU) goto done;
+    ok = 1;
+done:
+    free(vram);
+    return ok;
+}
+
+static int verify_cartridge_panels(const Nexus_V1_SaturnBkrEntry *internal,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size)
+{
+    const char *card_path = getenv("FIRESTAFF_NEXUS_MULTICARD_BKR");
+    const char *vram_path = getenv("FIRESTAFF_NEXUS_MULTICARD_VRAM");
+    static uint8_t plane[320 * 224];
+    Nexus_V1_SaturnBkrNexusFileReceipt receipt;
+    Nexus_V1_SaturnBkrEntry entries[4];
+    const Nexus_V1_SaturnBkrEntry *slots[4] = {NULL, NULL, NULL, NULL};
+    uint8_t payload[20480], *vram = NULL;
+    size_t size = 0, mismatches = 0;
+    int ok = 0;
+    if (!card_path || !*card_path || !vram_path || !*vram_path) return 1;
+    for (unsigned slot = 2; slot <= 4; ++slot) {
+        if (!nexus_v1_saturn_bkr_read_nexus_slot(card_path, slot, payload,
+                sizeof(payload), &receipt)) goto done;
+        entries[slot - 1U] = receipt.entry;
+        slots[slot - 1U] = &entries[slot - 1U];
+    }
+    if (!read_file(vram_path, &vram, &size) || size != 0x80000U ||
+        !nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(internal, slots, 2,
+            menu, menu_size, font, font_size, plane, sizeof(plane))) goto done;
+    for (unsigned y = 0; y < 224; ++y)
+        for (unsigned x = 0; x < 320; ++x)
+            if (plane[y * 320U + x] != vram[y * 512U + x]) {
+                if (mismatches < 12)
+                    fprintf(stderr, "NBG0 mismatch (%u,%u): %u/%u\n", x, y,
+                        plane[y * 320U + x], vram[y * 512U + x]);
+                ++mismatches;
+            }
+    if (mismatches) {
+        fprintf(stderr, "NBG0 mismatches: %zu\n", mismatches);
+        goto done;
+    }
+    memset(plane, 0x7f, sizeof(plane));
+    if (nexus_v1_saturn_bkr_compose_cartridge_load_nbg0(internal, slots, 4,
+            menu, menu_size, font, font_size, plane, sizeof(plane))) goto done;
+    for (size_t i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7fU) goto done;
+    ok = 1;
+done:
+    free(vram);
+    return ok;
+}
+
+static int verify_cartridge_controls(const uint8_t *menu, size_t menu_size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_VDP1_FBS");
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL;
+    uint8_t *fb = NULL;
+    size_t size = 0, mismatches = 0;
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &fb, &size) || size != 0x80000U) goto done;
+    surface = calloc(1U, sizeof(*surface));
+    if (!surface || !nexus_v1_bkr_draw_cartridge_load_controls(surface, menu, menu_size))
+        goto done;
+    for (unsigned y = 0; y < NEXUS_FB_H; ++y)
+        for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+            size_t bus = (y * 512U + x) * 2U;
+            uint16_t expected = (uint16_t)(((uint16_t)fb[bus] << 8U) | fb[bus + 1U]);
+            if (surface->words[y * NEXUS_FB_W + x] != expected) {
+                if (mismatches < 12)
+                    fprintf(stderr, "Cartridge VDP1 mismatch at %u,%u: %04x/%04x owner=%u\n",
+                        x, y, surface->words[y * NEXUS_FB_W + x], expected,
+                        surface->command_owner[y * NEXUS_FB_W + x]);
+                ++mismatches;
+            }
+        }
+    if (mismatches) {
+        fprintf(stderr, "Cartridge VDP1 mismatches: %zu\n", mismatches);
+        goto done;
+    }
+    ok = 1;
+done:
+    free(surface);
+    free(fb);
+    return ok;
+}
+
+static int verify_cartridge_scene_at(const char *root, unsigned selected,
+    const Nexus_V1_SaturnBkrEntry *internal, const uint8_t *menu, size_t menu_size,
+    const uint8_t *font, size_t font_size)
+{
+    const char *card = getenv("FIRESTAFF_NEXUS_MULTICARD_BKR");
+    const char *rhifix_path = getenv("FIRESTAFF_NEXUS_RHIFIX_FILE");
+    const char *files[] = {"vdp1-fbs.bin", "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+    const size_t sizes[] = {0x80000U, 0x80000U, 0x1000U, 512U};
+    uint8_t *data[4] = {NULL}, *rhifix = NULL, payload[20480];
+    size_t lengths[4] = {0}, rhifix_size = 0;
+    Nexus_V1_SaturnBkrNexusFileReceipt file_receipt;
+    Nexus_V1_SaturnBkrEntry entries[4];
+    const Nexus_V1_SaturnBkrEntry *slots[4] = {NULL, NULL, NULL, NULL};
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL;
+    Nexus_V1_Vdp2SceneFrame *actual = NULL, *expected = NULL;
+    Nexus_V1_Vdp2SceneInput display = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    uint16_t palette[256], color, animated;
+    unsigned phase;
+    char path[2048];
+    int ok = 0;
+    if (!root || !*root) return 1;
+    if (!card || !rhifix_path || !read_file(rhifix_path, &rhifix, &rhifix_size)) goto done;
+    for (unsigned i = 0; i < 4U; ++i) {
+        int n = snprintf(path, sizeof(path), "%s/%s", root, files[i]);
+        if (n < 0 || (size_t)n >= sizeof(path) ||
+            !read_file(path, &data[i], &lengths[i]) || lengths[i] != sizes[i]) goto done;
+    }
+    for (unsigned slot = 2; slot <= 4; ++slot) {
+        if (!nexus_v1_saturn_bkr_read_nexus_slot(card, slot, payload,
+                sizeof(payload), &file_receipt)) goto done;
+        entries[slot - 1U] = file_receipt.entry;
+        slots[slot - 1U] = &entries[slot - 1U];
+    }
+    color = (uint16_t)(((uint16_t)data[2][0x18] << 8U) | data[2][0x19]);
+    animated = (uint16_t)(((uint16_t)data[2][0x106] << 8U) | data[2][0x107]);
+    for (phase = 0; phase < 32U; ++phase)
+        if (nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size, rhifix,
+                rhifix_size, phase, palette, 256U) && palette[0x83] == animated) break;
+    if (phase == 32U) goto done;
+    surface = calloc(1U, sizeof(*surface));
+    actual = malloc(sizeof(*actual));
+    expected = malloc(sizeof(*expected));
+    if (!surface || !actual || !expected) goto done;
+    for (unsigned y = 0; y < NEXUS_FB_H; ++y)
+        for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+            size_t bus = (y * 512U + x) * 2U;
+            surface->words[y * NEXUS_FB_W + x] =
+                (uint16_t)(((uint16_t)data[0][bus] << 8U) | data[0][bus + 1U]);
+        }
+    display.display = surface;
+    display.display_state_verified = 1;
+    display.vram = data[1]; display.vram_size = lengths[1];
+    display.cram = data[2]; display.cram_size = lengths[2];
+    display.registers = data[3]; display.registers_size = lengths[3];
+    if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &display, &receipt) ||
+        !nexus_v1_bkr_render_cartridge_load_scene(actual, internal, slots, selected,
+            menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt) ||
+        memcmp(actual, expected, sizeof(*actual))) goto done;
+    ok = 1;
+done:
+    for (unsigned i = 0; i < 4U; ++i) free(data[i]);
+    free(rhifix); free(surface); free(actual); free(expected);
+    return ok;
+}
+
+static int verify_cartridge_scene(const Nexus_V1_SaturnBkrEntry *internal,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size)
+{
+    const char *roots[4] = {getenv("FIRESTAFF_NEXUS_MULTICARD_DISPLAY"),
+                            getenv("FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY"),
+                            getenv("FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY"),
+                            getenv("FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY")};
+    const unsigned selected[4] = {2U, 0U, 1U, 3U};
+    for (unsigned i = 0; i < 4U; ++i)
+        if (roots[i] && *roots[i] &&
+            !verify_cartridge_scene_at(roots[i], selected[i], internal,
+                menu, menu_size, font, font_size)) return 0;
+    return 1;
+}
+
 static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE");
@@ -599,6 +797,10 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
                         plane, sizeof(plane))) ok = 0;
                 if (menu && !verify_load_grid(entry, menu, menu_size, font, size, plane)) ok = 0;
                 if (menu && !verify_multicard_grid(entry, menu, menu_size, font, size)) ok = 0;
+                if (!verify_multicard_glyphs(font, size)) ok = 0;
+                if (!verify_cartridge_panels(entry, menu, menu_size, font, size)) ok = 0;
+                if (!verify_cartridge_controls(menu, menu_size)) ok = 0;
+                if (!verify_cartridge_scene(entry, menu, menu_size, font, size)) ok = 0;
             }
             if (menu && !verify_load_palette(menu, menu_size, plane, sizeof(plane)))
                 ok = 0;
