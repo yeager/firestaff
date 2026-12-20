@@ -4868,3 +4868,7 @@ A read-only census found six additional mixed DB4/item squares: map 20
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
 on the first step at all six; their item visibility and click outcomes
 remain untested.
+Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
+overflow restores original-media direction-2/3 pickup tests, but SKProject
+itself reads outside its declared eight-row table. Exact binary behavior for
+that undefined read and other Mac item/creature combinations remains open.

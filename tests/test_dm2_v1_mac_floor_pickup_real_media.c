@@ -163,6 +163,13 @@ int main(void)
         dm2_v1_dungeon_get_next_thing(
             dungeon, (uint16_t)(0x2831 | (place_cell << 14))) != 0xfffe)
         goto fail;
+    {
+        int blocked = 1;
+        if (place_cell != 2 ||
+            !dm2_v1_runtime_floor_item_creature_blocks_click(
+                9, 1, 6, 2u, &blocked) || blocked)
+            goto fail;
+    }
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&state, frame, 320, 200);
     click_x = -1;

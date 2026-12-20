@@ -15490,6 +15490,7 @@ int dm2_v1_skproject_query_1c9a_03cf(
             uint32_t row = 2u * (uint32_t)direction + (uint32_t)step;
             if (row >= table1d62b0_rows) {
                 receipt.blocked_table_bounds = 1;
+                receipt.blocked_step_table_bounds = 1;
                 *out_handle = 0xffffu;
                 if (out_receipt) *out_receipt = receipt;
                 return 0;

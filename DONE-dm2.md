@@ -2060,6 +2060,16 @@ pixel overlap, natural navigation or all editions.
 
 ## DM2 DOS floor-item creature admission (2026-12-19)
 
+Macintosh regression correction: SKProject's five-position query advances
+`table1d62b0` after a scan even for source directions 2/3, although the
+declared table has only eight rows. Firestaff now distinguishes this step-row
+bounds receipt from other invalid query receipts and admits a Macintosh floor
+click when no blocking creature was found. Other invalid receipts still
+reject, and DOS behavior is unchanged. The original Mac floor round-trip and
+linked-pile fixtures exercise direction 2 and 3 clicks; the DOS map-7 grounded
+creature fixture still rejects its click. The source out-of-bounds read has
+undefined behavior, so this safe admission rule does not prove binary parity.
+
 SKProject `SKULLWIN/c_gui_vp.cpp:3943-4002` publishes an ordinary floor
 item click zone when its five-position creature search finds no creature,
 finds a floating creature, or finds AI W30 high-byte bit 0x20. Firestaff now

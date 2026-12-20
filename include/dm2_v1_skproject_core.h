@@ -5926,6 +5926,7 @@ typedef struct {
     int blocked_missing_callback;
     int blocked_missing_table;
     int blocked_table_bounds;
+    int blocked_step_table_bounds;
     int blocked_missing_record;
     int blocked_missing_ai_spec;
     int blocked_query_098d;

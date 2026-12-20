@@ -7126,7 +7126,19 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
         &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
         dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, &handle, &receipt);
-    if (query.failed || !receipt.valid) return 0;
+    if (query.failed || !receipt.valid) {
+        /* SKProject advances table1d62b0 even after a scan step;
+         * directions 2/3 can read beyond its eight declared rows. Admit a
+         * Mac floor click when the scan found no blocking creature and the
+         * sole failure is this step-table access. Other invalid receipts
+         * remain closed. */
+        if (!query.failed && !receipt.valid &&
+            receipt.blocked_step_table_bounds && !receipt.found &&
+            handle == 0xffffu &&
+            (rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+             rt->boot->platform == DM2_PLATFORM_MAC_FR)) return 1;
+        return 0;
+    }
     if (handle == 0xffffu) return 1;
     record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
     if (!record || !dm2_v1_caii_source_owner_ai_spec_def(
