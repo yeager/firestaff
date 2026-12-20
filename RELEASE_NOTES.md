@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve CSB Atari resting keyboard ownership without blocking pointer wake.
+
+- Close the CSB Amiga inventory container before entering rest.
+
 - Match CSB Atari source selection of non-alcove ornaments on marked fake walls.
 
 - Restore native Amiga CSB status hand frames and their ownership rules.

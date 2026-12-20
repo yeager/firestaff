@@ -57427,11 +57427,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
             if (control_command == 140 || control_command == 145) {
-                /* F31 C145 closes C017 through F0355 before entering rest.
-                 * Preserve its owner until that close has run. */
+                /* C145 closes C017 through F0355 before entering rest.
+                 * Preserve the F31/Amiga owner until that close has run. */
                 if (control_command != 145 ||
-                    !m11_csb_is_fmtowns_profile(
-                        (const CSB_V1_BootProfile *)state->csbBootProfile))
+                    (!m11_csb_is_fmtowns_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                     !m11_csb_is_amiga_profile(
+                        (const CSB_V1_BootProfile *)state->csbBootProfile)))
                     state->inventoryPanelActive = 0;
                 return M11_GameView_HandleInput(state, control_command == 140
                     ? M12_MENU_INPUT_SAVE_GAME : M12_MENU_INPUT_REST_TOGGLE);
@@ -92374,10 +92376,10 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
     if (input == M12_MENU_INPUT_REST_TOGGLE) {
         /* ReDMCSB COMMAND.C:2338-2345 calls F0355(C04) before
          * F0456/F0379. F0355 clears G0423 and closes the chest in
-         * PANEL.C:2315-2320. Keep the F31 inventory mirrors in sync
-         * before switching to the resting input list. */
-        if (state->inventoryPanelActive && m11_csb_is_fmtowns_profile(
-                (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+         * PANEL.C:2315-2320 on Amiga and F31. */
+        if (state->inventoryPanelActive &&
+            (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+             m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))) {
             (void)m11_toggle_champion_inventory(
                 state, m11_inventory_champion_index(state));
             if (state->inventoryPanelActive) return M11_GAME_INPUT_IGNORED;

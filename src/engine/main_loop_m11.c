@@ -90,6 +90,7 @@
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
+#include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
 #include "m11_csb_atari_entrance_viewport.h"
 #include "m11_csb_fmtowns_game_clock.h"
@@ -12692,9 +12693,18 @@ static int m11_game_view_supports_held_motion_input(
 static int m11_csb_sdl_key_to_menu_input(const M11_GameViewState *view,
                                          int key, int ctrlDown, M12_MenuInput* outInput) {
     CsbV1KeyboardKeyPc34Compat csbKey = CSB_V1_KEYBOARD_KEY_NONE;
+    const CSB_V1_BootProfile *profile = view
+        ? (const CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    int atari = profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                            profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+    if (view && csb_native_rest_atari_ignores_host_keys(
+            atari, view->active, view->resting,
+            view->graphicsPopupActive || view->dialogOverlayActive,
+            view->csbDiskMenuActive, view->csbGameFrozen)) {
+        if (outInput) *outInput = M12_MENU_INPUT_NONE;
+        return 1;
+    }
     if (key == SDLK_DELETE || key == SDLK_HELP) {
-        const CSB_V1_BootProfile *profile = view
-            ? (const CSB_V1_BootProfile *)view->csbBootProfile : NULL;
         if (!profile || (profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
                          profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
                          profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&

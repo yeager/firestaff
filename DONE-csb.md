@@ -1,3 +1,19 @@
+## CSB Atari resting keyboard ownership (2026-12-20)
+
+COMMAND.C G0460/G0461 contain no Atari keyboard commands. The native
+host translation now consumes keyboard events during Atari rest outside
+host-owned overlays, while preserving pointer wake and programmatic
+commands. The focused boundary test covers the ownership exceptions.
+Interactive original-hardware verification remains open.
+
+## CSB Amiga rest from inventory (2026-12-20)
+
+C145 now preserves the inventory owner until F0355 closes its container
+before rest, matching COMMAND.C:2336-2346 and PANEL.C:2315-2322.
+A synthetic native pointer regression covers all four Amiga variants.
+An A/B test on the build host confirms the previous owner remained open
+before the fix. Real container contents and visual parity remain unverified.
+
 ## CSB Atari fake-wall ornament selection (2026-12-20)
 
 ReDMCSB DUNGEON.C F0172:2652-2660 passes the closed fake-wall
