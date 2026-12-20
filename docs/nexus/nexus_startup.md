@@ -3532,8 +3532,7 @@ from 06089038 and then from 060116b0. The trace also records 57 zero writes
 at the instruction boundary following the store at 060125d0. The final
 captured Work RAM contains mode two and both scales equal to -256000.
 These observations establish the title writes and intervening resets for
-this boot. The mode value at the gameplay viewport call remains to be
-correlated within the same trace.
+this boot.
 The trace SHA-256 is
 `c0dde05e3a57d5389ef2814e38ed4d81de8099d0d28989e824b58dbaedfd282e`.
 Set `FIRESTAFF_NEXUS_PROJECTION_MODE_TRACE` to the trace CSV and run
@@ -3567,6 +3566,15 @@ It contains mode two, both dividends at 256 and both scales at -256000.
 Set `FIRESTAFF_NEXUS_GAMEPLAY_COLD_PROJECTION_RAM` to this RAM capture
 and run `ctest -R nexus_gameplay_projection_cold_sh2` for the independent
 bounded SH-2 comparison against the cold-boot state.
+
+Another cold boot traced the read at 060896b4. At VDP1 frame 13134,
+the caller was 06025200, returning to 0602e5ee, with both axis arguments
+at 256. The register snapshot records the state before the read and
+therefore does not directly record the loaded mode value. The final RAM
+capture and the separate mode-write trace provide the corresponding state
+and writer evidence. Set `FIRESTAFF_NEXUS_PROJECTION_READ_TRACE_DIR` to
+the directory containing the read trace and register snapshots, then run
+`ctest -R nexus_projection_read_trace`.
 
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
