@@ -1,4 +1,5 @@
 #include "nexus_v1_saturn_event.h"
+#include "nexus_v1_game.h"
 
 static int queue_valid(const Nexus_V1_SaturnEventQueue *queue) {
     return queue && queue->read_cursor < NEXUS_V1_SATURN_EVENT_CAPACITY &&
@@ -26,6 +27,15 @@ int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
     queue->read_cursor = (queue->read_cursor + 1) %
                          NEXUS_V1_SATURN_EVENT_CAPACITY;
     return 1;
+}
+
+int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
+                                uint16_t previous_pad, uint16_t current_pad) {
+    const uint16_t y_mask = 0x0020U;
+    const Nexus_V1_SaturnEvent event = {NEXUS_EV_GO_SPELL, 0, 0};
+    if (!queue_valid(queue)) return -1;
+    if (!(previous_pad & y_mask) || (current_pad & y_mask)) return 0;
+    return nexus_v1_saturn_event_push(queue, event);
 }
 
 static uint16_t read_be16(const uint8_t *data) {

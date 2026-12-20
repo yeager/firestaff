@@ -28,6 +28,12 @@ int nexus_v1_saturn_event_push(Nexus_V1_SaturnEventQueue *queue,
 int nexus_v1_saturn_event_pop(Nexus_V1_SaturnEventQueue *queue,
                               Nexus_V1_SaturnEvent *output);
 
+/* Queue the observed gameplay EV_GO_SPELL on a Saturn Y press edge.
+ * Pad words are active low. The caller admits the gameplay context.
+ * Return values follow nexus_v1_saturn_event_push. */
+int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
+                                uint16_t previous_pad, uint16_t current_pad);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

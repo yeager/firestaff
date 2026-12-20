@@ -160,3 +160,22 @@ framebuffer's composition. This checks integration with the existing VDP2
 compositor for the six captured states. Other scene pixels still come from
 the capture. The ring path uses caller-owned scratch for its intermediate
 draws.
+
+## Gameplay entry
+
+A paired Japanese retail Ymir capture from a gameplay checkpoint records
+an active-low Y press (pad bit 0x20). The control has no queue writes.
+The Y run queues (21, 0, 0) at frame 5, and the dispatcher reads the
+corresponding table entry at frame 6. The authenticated DM.BIN names
+event 21 `EV_GO_SPELL` and resolves it to file offset 0x75e.
+
+`nexus_v1_saturn_magic_open` queues that event on a Y press edge. The
+caller must establish the gameplay context. This helper does not yet
+execute the retail handler or publish the Magic window.
+
+Set `FIRESTAFF_NEXUS_MAGIC_ENTRY_EVIDENCE` to the capture directory and
+`FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to the Japanese retail DM.BIN.
+The `nexus_magic_entry_capture` test authenticates both inputs and
+checks the pad, queue, dispatch and C helper against the captured values.
+The private evidence receipt is `nexus-magic-entry-20261220` on the
+evidence disk.
