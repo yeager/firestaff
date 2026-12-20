@@ -27,7 +27,8 @@ def main():
         return 77
     if not Path(menu).is_file() or not Path(root).is_dir():
         return 77
-    if hashlib.sha256(Path(menu).read_bytes()).hexdigest() != (
+    menu_bytes = Path(menu).read_bytes()
+    if hashlib.sha256(menu_bytes).hexdigest() != (
         "740ab2a864f04b89cddb172ce2560044fcc8c6a7f98ae2fe50461aa8da886636"
     ):
         raise SystemExit("Expected the Japanese retail MENU.BPK")
@@ -47,6 +48,8 @@ def main():
             vram = read_dump("vdp1-vram.bin")
             ram = read_dump("wram-hi.bin")
             framebuffer = read_dump("vdp1-fbs.bin")
+            cram = read_dump("vdp2-cram.bin")
+            registers = read_dump("vdp2-registers.bin")
             trace = list(csv.DictReader(io.StringIO(read_dump("vdp1-command-trace.csv").decode())))
         commands = [r for r in trace if r["index"] == "88"]
         if not commands:
@@ -61,6 +64,16 @@ def main():
         decoded = subprocess.check_output([sys.argv[1], menu, str(selection)])
         if len(decoded) != 224 or decoded != vram[address:address + 224]:
             raise SystemExit(f"Decoded source differs from VDP1 VRAM: {name}")
+        joined = subprocess.check_output(
+            [sys.argv[1], "--palette", menu, str(selection)],
+            input=cram + registers[:0x120])
+        palette = struct.unpack(">256H", joined)
+        used = set(decoded) - {0}
+        for index, value in enumerate(palette):
+            expected = struct.unpack_from(">H", menu_bytes, len(menu_bytes) - 512 + 2 * index)[0]
+            actual = struct.unpack_from(">H", cram, 2 * index)[0]
+            if value != (expected if index in used else 0) or (index in used and value != actual):
+                raise SystemExit(f"Palette join mismatch: {name}, index {index}")
         # Command 88 is a scaled sprite with zoom point 5. The word
         # framebuffer is 512 pixels wide even in the 320-pixel display mode.
         command = struct.pack(">16H", *(word(i) for i in range(16))).hex()

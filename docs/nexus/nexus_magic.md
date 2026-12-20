@@ -121,3 +121,9 @@ verified clipping state. The same six captures check every written word
 against Ymir's framebuffer. The test also rejects a modified VRAM span
 without changing the destination. This path does not publish the live menu
 or compose VDP2 colors.
+
+The companion palette join compares the nontransparent indices used by each
+selected surface with the source PALT words and same-state VDP2 CRAM. It
+requires the captured type-6, zero-offset register profile. Unused entries
+remain zero. The six-capture test checks the joined words and rejects a
+modified CRAM entry. VDP2 priority and color calculation remain separate.

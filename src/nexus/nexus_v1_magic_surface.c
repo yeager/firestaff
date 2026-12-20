@@ -37,6 +37,35 @@ static uint16_t magic_bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
+int nexus_v1_magic_surface_palette(
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    uint16_t *palette, size_t palette_count)
+{
+    uint8_t pixels[NEXUS_V1_MAGIC_SURFACE_BYTES];
+    uint16_t source[NEXUS_V1_BPK_PALT_ENTRY_COUNT], joined[256] = {0};
+    uint64_t hash;
+    size_t i;
+    if (!cram || cram_size != 0x1000U || !registers || registers_size < 0x120U ||
+        !palette || palette_count < 256U ||
+        magic_bus_word(registers) != 0x8000U ||
+        magic_bus_word(registers + 0x0eU) != 0x0300U ||
+        magic_bus_word(registers + 0xe0U) != 0x1536U ||
+        magic_bus_word(registers + 0xe6U) != 0U ||
+        !nexus_v1_magic_surface_decode(menu, menu_size, selection, pixels, sizeof(pixels)) ||
+        nexus_v1_bpk_archive_copy_palette_words_be16(menu, menu_size, source, &hash) != 0)
+        return 0;
+    for (i = 0; i < sizeof(pixels); ++i) {
+        unsigned index = pixels[i];
+        if (!index) continue;
+        if (magic_bus_word(cram + index * 2U) != source[index]) return 0;
+        joined[index] = source[index];
+    }
+    memcpy(palette, joined, sizeof(joined));
+    return 1;
+}
+
 int nexus_v1_magic_surface_rasterize(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *menu, size_t menu_size, unsigned selection,

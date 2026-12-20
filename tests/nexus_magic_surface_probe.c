@@ -9,13 +9,15 @@ int main(int argc, char **argv)
     FILE *f;
     unsigned selection;
     int raster = argc == 5 && strcmp(argv[1], "--raster") == 0;
-    if ((!raster && argc != 3) || !(f = fopen(argv[raster ? 2 : 1], "rb"))) return 2;
+    int palette_mode = argc == 4 && strcmp(argv[1], "--palette") == 0;
+    if ((!raster && !palette_mode && argc != 3) ||
+        !(f = fopen(argv[raster || palette_mode ? 2 : 1], "rb"))) return 2;
     if (fread(menu, 1, sizeof(menu), f) != sizeof(menu) || fgetc(f) != EOF) {
         fclose(f);
         return 2;
     }
     fclose(f);
-    selection = (unsigned)strtoul(argv[raster ? 3 : 2], NULL, 10);
+    selection = (unsigned)strtoul(argv[raster || palette_mode ? 3 : 2], NULL, 10);
     memset(pixels, 0x5a, sizeof(pixels));
     memcpy(before, pixels, sizeof(pixels));
     /* Invalid inputs and altered retail data must leave the output intact. */
@@ -29,6 +31,29 @@ int main(int argc, char **argv)
         memcmp(before, pixels, sizeof(pixels))) return 3;
     menu[0] ^= 1U;
     if (nexus_v1_magic_surface_decode(menu, sizeof(menu), selection, pixels, sizeof(pixels))) {
+        if (palette_mode) {
+            uint8_t cram[0x1000], registers[0x120];
+            uint16_t palette[256];
+            size_t i;
+            unsigned index = 0;
+            if (fread(cram, 1, sizeof(cram), stdin) != sizeof(cram) ||
+                fread(registers, 1, sizeof(registers), stdin) != sizeof(registers)) return 2;
+            while (index < sizeof(pixels) && !pixels[index]) ++index;
+            if (index == sizeof(pixels)) return 3;
+            memset(palette, 0x5a, sizeof(palette));
+            cram[(size_t)pixels[index] * 2U] ^= 1U;
+            if (nexus_v1_magic_surface_palette(menu, sizeof(menu), selection,
+                    cram, sizeof(cram), registers, sizeof(registers), palette, 256)) return 3;
+            for (i = 0; i < 256; ++i) if (palette[i] != 0x5a5aU) return 3;
+            cram[(size_t)pixels[index] * 2U] ^= 1U;
+            if (!nexus_v1_magic_surface_palette(menu, sizeof(menu), selection,
+                    cram, sizeof(cram), registers, sizeof(registers), palette, 256)) return 3;
+            for (i = 0; i < 256; ++i) {
+                if (putchar(palette[i] >> 8U) == EOF ||
+                    putchar(palette[i] & 255U) == EOF) return 2;
+            }
+            return 0;
+        }
         if (raster) {
             Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
             Nexus_V1_SceneVdp1RasterState state = {0};

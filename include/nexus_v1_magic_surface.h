@@ -16,6 +16,17 @@
 int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
     unsigned selection, uint8_t *pixels, size_t capacity);
 
+/* Join the used nonzero indices of one decoded surface to MENU.BPK PALT
+ * and the same-state VDP2 CRAM. Only the observed type-6, zero-offset
+ * profile is supported. Unused entries and transparent index zero are
+ * returned as zero. The caller retains VDP2 priority and color calculation.
+ * Failure leaves the output unchanged. */
+int nexus_v1_magic_surface_palette(
+    const uint8_t *menu, size_t menu_size, unsigned selection,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    uint16_t *palette, size_t palette_count);
+
 /* Rasterize the observed top-left-scaled selection into native VDP1 words.
  * command_bus and vram_bus use Saturn bus byte order. The caller binds the
  * command and clipping state to the active scene. The source bytes must match
