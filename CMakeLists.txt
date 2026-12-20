@@ -20540,6 +20540,13 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;push-pull;resume;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_m11_push_pull_speed_aura_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+            --push-pull-real-media-speed-aura 1)
+    set_tests_properties(dm2_v1_dos_m11_push_pull_speed_aura_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;speed-aura;resume;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_wall_generator_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media
             --wall-generator-real-media-only)
@@ -67447,6 +67454,13 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PROPER
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;strengthened-fixture")
+add_test(NAME test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media
+    COMMAND test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media --retail-stats)
+set_tests_properties(test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;retail-stats-fixture")
 
 add_executable(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
     tests/test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media.c)

@@ -1639,8 +1639,8 @@ SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
 body on exactly the eighth runtime tick, with no partial earlier move, and
-reduces eligible heroes' stamina. Five
-other arrow previews are blocked in this map pose without moving the party or
+reduces eligible heroes' stamina. Five other arrow previews are blocked in
+this map pose without moving the party or
 body or changing stamina. A separate pending transaction is cancelled when
 the party pose changes before reentry; the DB4 body remains in place after 16
 ticks. Eleven authentic-media tests and the data-free pending-state test pass.
@@ -1662,6 +1662,30 @@ each eligible living hero, clamped to zero. The unchanged-save baseline test
 still verifies the successful arrow-1 move. This fixture does not establish
 an unchanged-retail-seed failure rate or full RNG parity.
 
+## DM2 DOS push/pull two-cell chain ownership (2026-12-20)
+
+The authentic SKSAVE0 arrow-1 transaction checks the source and destination
+tile chains before and after the eight-tick move. Starting from each dungeon
+tile root, the live decoded-pool and raw-dungeon next links agree when their
+terminal NULL and END markers are interpreted as exhausted links. The fixture
+contains both terminal forms. The DB4 handle leaves the source and enters the
+destination, and the complete set of handles in those two cells is conserved.
+An in-memory nonterminal link mismatch is rejected, and the original bytes
+are restored before the click.
+All eleven push/pull original-media tests and three nearby DOS floor/chest
+checks pass. This does not prove other cells, save/reload persistence or a
+command-4 pull success.
+
+## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
+
+An isolated authentic SKSAVE0 fixture raises one hero's spell skill and mana
+only in memory, then casts Aura of Speed through the committed runtime spell
+path. Arrow 1 moves the party and DB4 body on the click with zero runtime
+ticks, while the two affected tile chains conserve their record handles.
+The unchanged-save baseline still completes after exactly eight ticks. This
+checks the source Aura of Speed walk-delay branch in this pose; it does not
+establish natural spell availability or other immediate movement branches.
+
 ## DM2 DOS WIELD positive-hit fixture (2026-12-19)
 
 A separate SKSAVE1 test keeps the original archive and baseline miss test
@@ -1674,6 +1698,18 @@ combat-window and map-scale rules. This verifies the bound positive-hit,
 pending-damage, HP and XP paths for the fixture. It does not verify natural
 CAII activation, unchanged retail RNG,
 level-up behavior, or the combat UI.
+
+## DM2 DOS WIELD retail-stat positive hit (2026-12-20)
+
+The SKSAVE1 WIELD fixture also runs with hero 3's saved abilities, skills,
+stamina and the saved RNG seed unchanged. The source moverec candidate owner
+still activates the authentic map-25 DB4, and the fixture selects hero 3,
+swaps its hand item and sets the adjacent party pose in memory. The WIELD
+calculation hits for two damage, which becomes DB4 HP 1000 to 998 on the
+scheduled think tick. Aggregate skill 0 and learned skill 5 each gain 18 XP.
+The baseline miss and strengthened hit tests also pass. This proves one
+retail-stat hit under the stated fixture conditions, not natural CAII
+activation, continuous campaign input or complete combat parity.
 
 ## DM2 DOS wall creature generator (2026-12-19)
 

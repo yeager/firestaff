@@ -52,7 +52,8 @@ SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
 An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
 failed lift: the party and body stay put and each eligible hero pays the
 source five-point cost, clamped to zero. Command 4 pull success, unmodified
-retail RNG outcomes, and complete record-chain integrity remain open.
+retail RNG outcomes, and record-chain integrity outside the verified arrow-1
+source/destination cells remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
@@ -73,8 +74,10 @@ a valid miss; that test added no successful-hit, creature-HP, or XP proof.
 Local verification used the
 original SKSAVE1 and DOS-English GRAPHICS.DAT without modifying either.
 The separate strengthened SKSAVE1 fixture in DONE-dm2.md now proves a
-positive hit with creature HP and hero XP postconditions. A positive hit with
-unmodified retail hero stats, CAII activation and RNG remains unverified.
+positive hit with creature HP and hero XP postconditions. A second fixture
+keeps the saved hero stats and RNG seed, and proves the same HP/XP outcome
+after in-memory CAII activation, hero selection, hand swap and party pose.
+Natural CAII activation and a continuous retail input/RNG trace remain open.
 
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
 v1e0228-equivalent state until release, and the eye uses original CHARSHEET/0
@@ -1502,6 +1505,24 @@ pending; after 16 ticks, the party stays at the new pose and the DB4 body
 stays at its source. Add original-media tests for other countdown branches,
 stale creature, command 3 versus 4–6 ordering, stamina/RNG, turning and
 DB4 ownership before calling the handoff fully verified.
+An isolated SKSAVE0 Aura of Speed spell fixture now verifies arrow 1's
+immediate move with zero runtime ticks; natural spell availability and other
+immediate branches remain unverified.
+The authentic arrow-1 fixture now verifies the decoded and raw next links
+from both affected dungeon tile roots before and after relocation. The
+decoded DB4 pool ends this SKSAVE0 chain in NULL,
+while the mounted dungeon uses END; both are terminal in Firestaff's bounded
+creature lookup. The live mirror check now admits that terminal equivalence,
+and the fixture checks body membership plus conservation of every record
+handle across the two cells. It rejects a temporary in-memory nonterminal
+link mismatch and restores the original bytes before input. The alternate
+`(8,10,W)` command-4 pose has no
+opaque front-body hit; `(7,9,S)` renders the body but rejects arrow 2 at
+preview. A diagnostic `(7,11,N)` pose also has no admitted opaque front-body
+hit in the authentic SKSAVE0 viewport. A command-4 success fixture therefore
+needs a different saved body or a route with a suitable party step; it remains
+open, as do other
+record chains and source-to-runtime save persistence.
 
 2026-12-19 DM2 movement RNG order (source-backed, original-media check open):
 SKProject v5 `skmove.cpp::DM2_PERFORM_MOVE` calls
@@ -1517,7 +1538,9 @@ now makes both source calls and applies the DOS aura mutation; Aura of Speed
 skips the delay-pass query. The DOS helper has a data-free regression, and the
 local app and DM2 integration target build. The local DM2 archive is now
 available; the specific enchanted-hero and Aura of Speed cases have not been
-run against it. Verify live RNG,
+run against it for RNG and stamina receipts. An isolated SKSAVE0 spell fixture
+does verify Aura of Speed's immediate push/pull movement, without those
+receipts. Verify live RNG,
 stamina and movement receipts with a strength-enchanted hero and Aura of Speed
 before calling gameplay parity for these branches.
 

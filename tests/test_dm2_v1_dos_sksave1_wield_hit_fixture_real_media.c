@@ -1,6 +1,6 @@
-/* Authentic DOS SKSAVE1 records with an explicitly strengthened, in-memory
- * WIELD fixture. The baseline retail miss test remains separate. This proves
- * the live damage/XP/think handoff, not an unmodified retail input/RNG trace. */
+/* Authentic DOS SKSAVE1 records with separate strengthened and retail-stat
+ * WIELD modes. The baseline retail miss test remains separate. These prove
+ * the live damage/XP/think handoff, not a natural campaign input trace. */
 
 #include "dm2_v1_boot.h"
 #include "dm2_v1_creature.h"
@@ -21,8 +21,10 @@ static int readable(const char *path)
     return 1;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    int retail_stats = argc == 2 &&
+        strcmp(argv[1], "--retail-stats") == 0;
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
     const char *save = getenv("FIRESTAFF_DM2_SKSAVE1");
     DM2_V1_BootStartupLaunch launch;
@@ -39,11 +41,15 @@ int main(void)
     uint32_t changed_skills = 0u;
     int skill_changes = 0;
     int original_map;
+    DM2_V1_Hero saved_hero;
+    uint32_t saved_random_seed;
     int ok = 0;
 
 #define REQUIRE(condition, message) do { \
     if (!(condition)) { fputs("FAIL: " message "\n", stderr); goto cleanup; } \
 } while (0)
+
+    if (argc != 1 && !retail_stats) return 2;
 
     if (!archive || !save || !readable(archive)) {
         puts("SKIP: local original DOS archive and SKSAVE1 are required");
@@ -71,6 +77,8 @@ int main(void)
     REQUIRE(dm2_v1_get_creature_at(&candidate->record_pools,
                                   &candidate->dungeon, 25, 3, 3) == 0x1091,
             "authentic map-25 DB4 target");
+    saved_hero = candidate->party.hero[3];
+    saved_random_seed = candidate->source_random_seed;
 
     /* SKProject c_moverec.cpp:980-984 can activate a moved nonstatic DB4.
      * Invoke that existing candidate owner with the authentic record and
@@ -85,21 +93,27 @@ int main(void)
             "source moverec CAII activation");
     REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(
                 candidate, original_map), "candidate map restore");
+    if (retail_stats)
+        REQUIRE(memcmp(&candidate->party.hero[3], &saved_hero,
+                       sizeof(saved_hero)) == 0 &&
+                candidate->source_random_seed == saved_random_seed,
+                "CAII activation changed saved hero or RNG seed");
 
-    /* Strengthen only hero 3 in the retained candidate. The original save
-     * and archive are read-only, and the unmodified miss regression remains
-     * the retail baseline. */
-    DM2_V1_Hero *hero = &candidate->party.hero[3];
-    for (int ability = 0; ability < DM2_NUM_ABILITIES; ++ability) {
-        hero->ability[ability][0] = 100;
-        hero->ability[ability][1] = 100;
+    /* The default fixture strengthens hero 3 in memory. The retail-stat mode
+     * retains all saved hero values. Both keep the original archive read-only. */
+    if (!retail_stats) {
+        DM2_V1_Hero *hero = &candidate->party.hero[3];
+        for (int ability = 0; ability < DM2_NUM_ABILITIES; ++ability) {
+            hero->ability[ability][0] = 100;
+            hero->ability[ability][1] = 100;
+        }
+        for (int major = 0; major < 5; ++major)
+            for (int minor = 0; minor < 4; ++minor)
+                hero->skill[major][minor] = 10000;
+        hero->curStamina = hero->maxStamina;
     }
-    for (int major = 0; major < 5; ++major)
-        for (int minor = 0; minor < 4; ++minor)
-            hero->skill[major][minor] = 10000;
-    hero->curStamina = hero->maxStamina;
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile),
-            "strengthened SKSAVE1 commit");
+            "SKSAVE1 commit");
 
     REQUIRE(dm2_v1_boot_runtime_swap_inventory_slot(
                 launch.profile, 2, 7, &swap) && swap.status,
@@ -172,7 +186,8 @@ int main(void)
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "think timer did not apply pending damage to DB4 HP");
 
-    printf("PASS: strengthened SKSAVE1 WIELD applies %d pending damage to DB4 HP %u -> %u and raises %d live skill entries (mask %05x, total XP delta %lld)\n",
+    printf("PASS: %s SKSAVE1 WIELD applies %d pending damage to DB4 HP %u -> %u and raises %d live skill entries (mask %05x, total XP delta %lld)\n",
+           retail_stats ? "retail-stat" : "strengthened",
            pending.pending_damage, before.hp, after.hp, skill_changes,
            changed_skills, (long long)xp_delta);
     ok = 1;
