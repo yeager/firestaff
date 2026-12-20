@@ -30,8 +30,8 @@ Firestaff UI declarations and diagnostic C code do not prove retail semantics.
   numeric choices and costs (1–6 mana) have been captured; their rune names
   and the Nexus menu's underlying coordinate-to-index table remain unidentified.
   Paired input captures establish the observed direction-to-index mapping. A
-  four-action sequence fills the composer buffer, but any final validator and cast path remain
-  unverified.
+  four-action sequence fills the composer buffer. Later captures verify the
+  submit event, record lookup and several bounded cast branches.
 
 See [`nexus_spells.md`](nexus_spells.md) for evidence hashes, capture details,
 and the bounded interpretation.
@@ -52,8 +52,9 @@ The source-derived `nexus_v1_magic_composer_undo` models command 7, including
 the fourth-slot cursor convention, refund, and row flags. Its UI position
 update remains caller-owned. Paired Ymir captures confirm the single-entry, two-entry and
 full-buffer undo results and the refund writes. The helpers have no production
-UI route or cast dispatch. Final sequence validation, target selection,
-effect dispatch, and save-file changes remain unverified.
+UI route or cast dispatch. Retail record lookup, skill checks, target search
+and selected effects are covered by the captures below. Full effect execution
+and save-file changes remain unverified.
 
 Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE` to the directory containing the
 hash-pinned Ymir action archives. Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to
