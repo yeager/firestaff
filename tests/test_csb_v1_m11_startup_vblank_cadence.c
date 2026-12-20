@@ -2,7 +2,7 @@
 
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
-#include "vga_palette_pc34_compat.h"
+#include "../src/engine/m11_csb_atari_st_title.h"
 #include "csb_v1_startup_real_asset_receipt.h"
 #include "firestaff/csb/v1/startup_sequence_pc34_compat.h"
 #include "dm2_v1_boot.h"
@@ -36,7 +36,7 @@ static void expect_interval(uint32_t actual, uint32_t expected,
 /* A game-disk title owns the C001 clock even when no utility animation
  * is bound. This exercises the public idle path with a synthetic session;
  * original-media decoding and palette admission are tested separately. */
-static void test_csb_atari_game_title(void)
+static void test_csb_atari_game_title(int variant)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
@@ -51,7 +51,7 @@ static void test_csb_atari_game_title(void)
         free(view);
         return;
     }
-    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile->variant_id = variant;
     view->active = 1;
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = profile;
@@ -62,34 +62,15 @@ static void test_csb_atari_game_title(void)
     view->csbState.startup_entrance_active = 1;
     view->csbState.startup_title_source_step =
         (int)csb_v1_startup_title_source_step_for_frame_pc34(0);
-    for (frame = 0; frame < csb_v1_startup_title_total_ticks_pc34(); ++frame) {
-        int expected_palette = frame < csb_v1_startup_title_presents_ticks_pc34()
-            ? VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_PRESENTS
-            : frame < csb_v1_startup_title_presents_ticks_pc34() +
-                      csb_v1_startup_title_chaos_zoom_ticks_pc34() +
-                      csb_v1_startup_title_chaos_hold_ticks_pc34()
-                ? VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS
-                : VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_STRIKES;
-        if (M11_GameView_GetPresentationSpecialPalette(view) != expected_palette) {
-            fprintf(stderr, "FAIL: CSB Atari C001 palette at frame %d\n", frame);
-            ++failures;
-            break;
-        }
-        if (frame + 1 == csb_v1_startup_title_total_ticks_pc34()) break;
-        (void)M11_GameView_AdvanceIdleTick(view);
+    for (frame = 0; frame < M11_CSB_ST_TITLE_TICKS; ++frame) {
         if (!view->csbState.startup_title_active ||
-            view->csbState.startup_title_frame != frame + 1 ||
-            view->csbState.startup_title_source_step !=
-                (int)csb_v1_startup_title_source_step_for_frame_pc34(frame + 1)) {
-            fprintf(stderr, "FAIL: CSB Atari C001 title tick %d\n", frame);
+            view->csbState.startup_title_frame != frame ||
+            M11_GameView_GetPresentationSpecialPalette(view) != -1) {
+            fprintf(stderr, "FAIL: CSB Atari native title tick %d\n", frame);
             ++failures;
             break;
         }
-    }
-    (void)M11_GameView_AdvanceIdleTick(view);
-    if (M11_GameView_GetPresentationSpecialPalette(view) != -1) {
-        fprintf(stderr, "FAIL: CSB Atari Entrance must retain its native palette\n");
-        ++failures;
+        (void)M11_GameView_AdvanceIdleTick(view);
     }
     if (view->csbState.startup_title_active ||
         !view->csbState.startup_entrance_active ||
@@ -103,7 +84,46 @@ static void test_csb_atari_game_title(void)
     free(view);
 }
 
+static void test_csb_st_title_source(void)
+{
+    static unsigned char source[320 * 200], raster[320 * 200];
+    source[137 * 320] = 15;
+    source[0] = 3;
+    source[3 * 320] = 3;
+    source[3 * 320 + 19] = 6;
+    source[80 * 320] = 12;
+    if (m11_csb_st_title_color(7, 0) != 0x002 ||
+        m11_csb_st_title_color(15, 15) != 0x777 ||
+        m11_csb_st_title_color(23, 15) != 0x002 ||
+        m11_csb_st_title_color(31, 3) != 0x541 ||
+        m11_csb_st_title_color(59, 10) != 0 ||
+        m11_csb_st_title_color(59, 12) != 0x700 ||
+        m11_csb_st_title_color(61, 12) != 0x600 ||
+        m11_csb_st_title_color(68, 12) != 0) {
+        fprintf(stderr, "FAIL: ST F0436 palette boundaries\n");
+        ++failures;
+    }
+    m11_csb_st_title_raster(8, source, raster);
+    if (raster[90 * 320] != 15 || raster[0] != 0) {
+        fprintf(stderr, "FAIL: ST C424 presents\n"); ++failures;
+    }
+    m11_csb_st_title_raster(32, source, raster);
+    if (raster[74 * 320 + 136] != 3 ||
+        raster[74 * 320 + 139] != 6 || raster[0] != 0) {
+        fprintf(stderr, "FAIL: ST first C425 48x12\n"); ++failures;
+    }
+    m11_csb_st_title_raster(49, source, raster);
+    if (raster[40 * 320] != 3) {
+        fprintf(stderr, "FAIL: ST final C425 320x80\n"); ++failures;
+    }
+    m11_csb_st_title_raster(52, source, raster);
+    if (raster[118 * 320] != 12 || raster[40 * 320] != 3) {
+        fprintf(stderr, "FAIL: ST C426 overlay\n"); ++failures;
+    }
+}
+
 int main(void) {
+    test_csb_st_title_source();
     M11_GameViewState view;
     unsigned char swoosh[9078];
     int index;
@@ -419,7 +439,8 @@ int main(void) {
         ++failures;
     }
 
-    test_csb_atari_game_title();
+    test_csb_atari_game_title(CSB_V1_VARIANT_ST20_EN);
+    test_csb_atari_game_title(CSB_V1_VARIANT_ST21_EN);
     if (failures != 0) return 1;
     puts("csb startup VBlank cadence tests passed");
     return 0;

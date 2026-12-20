@@ -3154,6 +3154,6 @@ the final image; A31M/A35M and A35E return to APPB.
 
 ## CSB Atari title follow-up
 
-Compare the new game-disk C001 path and fades with matching Hatari frames
-on ST20/ST21 original media. The separate FTL boot logo and precise native
-title cadence remain unverified.
+Compare the ST20/ST21 title zoom and intermediate fades with matching
+Hatari frames. The initial palette, CPU-dependent bitmap preparation and
+separate FTL boot logo remain unverified.

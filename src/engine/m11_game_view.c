@@ -1,4 +1,5 @@
 #include "firestaff_amg_decode.h"
+#include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
 #include "csb_native_freeze_pointer.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
@@ -20438,20 +20439,14 @@ int M11_GameView_GetPresentationSpecialPalette(const M11_GameViewState* state)
     if (!state || !state->active) {
         return -1;
     }
-    /* The game-disk C001 title uses TITLE.C F0437's three palette
-     * transactions through the source-owned special palette below. Native
-     * ST C004/viewport drawing installs its own RGB3 palette, so keep that
-     * path free of the PC presentation override. */
+    /* The ST C001 presenter installs its own native RGB3 palette on every
+     * source VBlank, including the intermediate F0436 steps. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
-        if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-             profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
-            (!state->csbState.startup_title_active ||
-             !state->csbStartupRuntimeAssetSession)) {
-            return -1;
-        }
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) return -1;
     }
     if (!m11_csb_startup_package_identity_current(state)) return -1;
     /* ReDMCSB ENTRANCE.C F0807 presents F31's verified C004 page after
@@ -23142,6 +23137,44 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
 /* Atari ST CSB owns ANIMATE.SCR/ANIMATE.DAT rather than the PC34 TITLE.C
  * surface set. Preserve its four-bit page and P4B1 palette through M11; the
  * ordinary PC34 startup path remains the fallback for every other variant. */
+/* The native ST title is owned by TITLE.C MEDIA009, rather than the
+ * Amiga-compatible PC34 title plan. The verified session still owns C001. */
+static int m11_csb_present_atari_st_game_title(M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_StartupRuntimeAssetSession_PC34 *session;
+    const CSB_V1_StartupRuntimeSurface_PC34 *title;
+    uint8_t rgb6[256][3];
+    uint8_t raster[320u * 200u];
+    unsigned frame;
+    if (!state || !framebuffer || !state->csbBootProfile ||
+        !state->csbState.startup_title_active) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
+    if (!m11_csb_startup_package_identity_current(state)) return 0;
+    session = (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
+        state->csbStartupRuntimeAssetSession;
+    if (!session || !session->valid || !session->real_asset_matched)
+        return 0;
+    title = &session->surfaces.surfaces[CSB_V1_STARTUP_RUNTIME_SURFACE_TITLE_PC34];
+    if (!title->valid || !title->pixels || title->source_asset_id != 1 ||
+        title->width != 320 || title->height != 200 ||
+        !title->decode_receipt.valid) return 0;
+    frame = (unsigned)state->csbState.startup_title_frame;
+    for (unsigned i = 0; i < 256; ++i) {
+        uint16_t color = m11_csb_st_title_color(frame, i & 15u);
+        rgb6[i][0] = (uint8_t)(((color >> 8) & 7u) * 9u);
+        rgb6[i][1] = (uint8_t)(((color >> 4) & 7u) * 9u);
+        rgb6[i][2] = (uint8_t)((color & 7u) * 9u);
+    }
+    if (!m11_csb_atari_st_set_palette(rgb6)) return 0;
+    m11_csb_st_title_raster(frame, title->pixels, raster);
+    m11_csb_present_startup_raster(raster, framebuffer, width, height);
+    return 1;
+}
+
 static int m11_csb_present_atari_st_startup(M11_GameViewState *state,
                                             unsigned char *framebuffer,
                                             int framebuffer_width,
@@ -46903,6 +46936,27 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_boot_startup_active_from_capture(state)) {
+            if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                 csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+                state->csbState.startup_title_active &&
+                state->csbStartupRuntimeAssetSession) {
+                /* The ST title's F0436 and 18 zoom frames own the clock.
+                 * Only the terminal handoff enters the shared startup
+                 * receipt, which transfers ownership to ENTRANCE.C. */
+                if (state->csbState.startup_title_frame + 1 <
+                    M11_CSB_ST_TITLE_TICKS) {
+                    ++state->csbState.startup_title_frame;
+                    state->csbState.startup_title_source_step = (int)
+                        csb_v1_startup_title_source_step_for_frame_pc34(
+                            state->csbState.startup_title_frame);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                state->csbState.startup_title_frame =
+                    csb_v1_startup_title_total_ticks_pc34() - 1;
+                state->csbState.startup_title_source_step = (int)
+                    csb_v1_startup_title_source_step_for_frame_pc34(
+                        state->csbState.startup_title_frame);
+            }
             /* F0441's F0022 waits for 20 video VSYNCs. F0438 then
              * waits three G0317 Timer-A ticks between composites.
              * These source clocks have distinct ownership. */
@@ -100999,6 +101053,17 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                        (size_t)framebufferWidth *
                            (size_t)framebufferHeight);
             }
+            m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+        if (state->csbState.startup_title_active &&
+            m11_csb_present_atari_st_game_title(csb_state, framebuffer,
+                                                 framebufferWidth,
+                                                 framebufferHeight)) {
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;

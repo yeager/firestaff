@@ -1461,6 +1461,29 @@ static void check_atari_floor_pit_material_plan(void)
     };
     size_t index;
 
+    /* F0116/F0117/F0118 skip the far pit bitmap when M554 is set.
+     * Only the nearer views have an invisible-pit bitmap. */
+    {
+        static const CSB_V1_CSBWinViewportWall far_walls[] = {
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3,
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1
+        };
+        static const uint16_t graphics[] = { 49u, 50u, 49u };
+        static const uint8_t rectangles[] = { 11u, 10u, 9u };
+        for (index = 0u; index < sizeof(far_walls) / sizeof(far_walls[0]); ++index) {
+            uint16_t graphic = 0u;
+            uint8_t rect = UINT8_MAX;
+            int mirrored = -1;
+            CHECK(csb_v1_csbwin_atari_floor_pit_material(
+                far_walls[index], 0, &graphic, &mirrored, &rect));
+            CHECK(graphic == graphics[index] && rect == rectangles[index] &&
+                  mirrored == (index == 2u));
+            CHECK(!csb_v1_csbwin_atari_floor_pit_material(
+                far_walls[index], 1, &graphic, &mirrored, &rect));
+        }
+    }
+
     for (index = 0u; index < sizeof(cases) / sizeof(cases[0]); ++index) {
         uint16_t graphic = 0u;
         uint8_t rect = UINT8_MAX;
