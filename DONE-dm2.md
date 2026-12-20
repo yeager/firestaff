@@ -2154,6 +2154,13 @@ persistence and other editions remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+DOS floor placement now clears only the cursor after appending the held
+record to the floor chain. The original-media New Game pickup and placement
+test checks the resulting floor record, empty cursor, and an occupied,
+different active hand slot in both the runtime and session snapshot. This
+covers the tested placement path; wall interactions and failed-placement
+rollback remain unverified.
+
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks
 now preserve the active hero's equipped hand when moving an unrelated item

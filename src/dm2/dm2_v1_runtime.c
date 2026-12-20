@@ -22396,7 +22396,7 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         !dm2_runtime_record_chain_mirrors_complete(
             rt, dungeon, rt->dungeon_level, x, y, placed,
             &contains, NULL) || !contains ||
-        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0) {
         memcpy(pool_held, pool_held_link, 2);
         memcpy(raw_held, raw_held_link, 2);
         if (pool_tail) {
