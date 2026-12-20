@@ -113,3 +113,63 @@ fade:
         return THERON_SAVE_BOOT_FADE;
     }
 }
+
+/* The loaded slot and recovery entries differ by four bytes. The entire
+ * following sequence is common to both original programs. */
+bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0x78,0x64,0xf5,0x58,0x78,0xa5,0xf3,0x29,0x3f,0x85,0xf3,
+        0x03,0x05,0x8d,0x02,0x00,0xa5,0xf4,0x8d,0x03,0x00,0x58,
+        0x82,0xa0,0x02,0x9c,0x02,0x04,0x9c,0x03,0x04,
+        0x9c,0x04,0x04,0x9c,0x05,0x04,0xca,0xd0,0xf7,0x88,0xd0,0xf4,
+        0x20,0x5a,0xe0
+    };
+    if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+       b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]<0x68 ||
+       b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
+        return false;
+    int slot=entry(b);
+    if(slot==-2) return false;
+    uint16_t base=slot==-1 ? 0x4019u : 0x4015u;
+    if(!bytes(b,base,code,sizeof code)) return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=(uint16_t)(c.pc-base),n=0;
+#define R(a,v) theron_v1_scene_cold_bus_read(b,(a),&(v))
+#define W(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    switch(off) {
+    case 0: case 4: c.p|=4u; ++c.pc; n=2; break;
+    case 1: if(!W(0x20f5,0)) return false; c.pc+=2; n=4; break;
+    case 3: case 21: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+    case 5: case 16:
+        if(!R(off==5 ? 0x20f3 : 0x20f4,c.a)) return false;
+        nz(&c); c.pc+=2; n=4; break;
+    case 7: c.a&=0x3fu; nz(&c); c.pc+=2; n=2; break;
+    case 9: if(!W(0x20f3,c.a)) return false; c.pc+=2; n=4; break;
+    case 11: if(!W(0,5)) return false; c.pc+=2; n=4; break;
+    case 13: case 18:
+        if(!W(off==13 ? 2 : 3,c.a)) return false;
+        c.pc+=3; n=6; break;
+    case 22: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags. */
+    case 23: c.y=2; c.p&=(uint8_t)~0x82u;
+        c.pc+=2; n=2; break;
+    case 25: case 28: case 31: case 34:
+        if(!W((uint16_t)(0x0402u+(off-25u)/3u),0)) return false;
+        c.pc+=3; n=6; break;
+    case 37:
+        --c.x; c.p=(uint8_t)((c.p&~0x82u)|(c.x&0x80u)|(c.x==0 ? 2u : 0u));
+        ++c.pc; n=2; break;
+    case 38: case 41:
+        if(!(c.p&2u)) { c.pc=(uint16_t)(c.pc+2u+(off==38 ? -9 : -12)); n=4; }
+        else { c.pc+=2; n=2; }
+        break;
+    case 40:
+        --c.y; c.p=(uint8_t)((c.p&~0x82u)|(c.y&0x80u)|(c.y==0 ? 2u : 0u));
+        ++c.pc; n=2; break;
+    default: return false;
+    }
+#undef R
+#undef W
+    *cpu=c; *cycles=n; return true;
+}

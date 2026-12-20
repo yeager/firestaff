@@ -28,8 +28,8 @@ int main(void)
             assert(v==(uint8_t)(0x30u|((~nibble)&15u)));
         }
     }
-    /* SEL rising advances the tap, while SEL+CLR resets it. Other ports
-     * have no held buttons, even when port one has a button held. */
+    /* SEL rising advances the tap, while SEL+CLR resets it. Only port
+     * one is connected. Disconnected ports return a zero nibble. */
     p.held=8;
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
@@ -37,9 +37,9 @@ int main(void)
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
     for (unsigned port=0;port<5;port++) {
         assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
-        assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) &&
-            v==(port<4 ? 0x3f : 0x30));
+        assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x30);
         assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+        assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x30);
     }
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
@@ -131,7 +131,7 @@ int main(void)
     assert(mouse.mouse_pending==3);
     assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
     mouse.read_index=1;
-    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x30);
     assert(mouse.mouse_pending==3);
     mouse.read_index=0;
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
@@ -143,7 +143,7 @@ int main(void)
     assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3e);
     mouse.read_index=1;
-    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x30);
     mouse.read_index=0;
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x32);

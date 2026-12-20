@@ -1027,6 +1027,43 @@ static bool run(const char *path,const char *md5,bool jp)
    }
   }
  }
+ /* A loaded RTS drains before the selected ground return is routed.
+  * Use the original mapped code and the live selected-frame shape. */
+ memset(&b,0,sizeof b); h=&b.stage.runtime.host;
+ for(unsigned i=0;i<32u*8192u;i++) {
+  size_t o=base+i, q=o/2048u*2352u+16u+o%2048u;
+  cd[i]=raw[q];
+ }
+ memset(ram,0,8192);
+ C(theron_v1_scene_cold_bus_bind(&h->bus,&storage,
+    (uint8_t[]){0xff,0xf8,0x68,0x6b,0x6a,0x70,0x6b,0},false));
+ cd[0x36]=jp?0x4a:0x50;
+ ram[0x1e6]=6;
+ w(ram,0xe3,5,jp?0x4577:0x457d);
+ w(ram,0xe3,7,jp?0xc819:0xc827);
+ w(ram,0xe3,9,jp?0x4577:0x457d);
+ w(ram,0xe3,11,jp?0x4621:0x4627); ram[0x1f0]=0x6a;
+ w(ram,0xe3,14,jp?0xce0b:0xce1e);
+ w(ram,0xe3,16,jp?0x4577:0x457d);
+ w(ram,0xe3,18,jp?0xcca9:0xccbc);
+ w(ram,0xe3,20,jp?0x4577:0x457d);
+ w(ram,0xe3,22,jp?0x4621:0x4627); ram[0x1fb]=0x69;
+ w(ram,0xe3,25,jp?0x4204:0x4207); w(ram,0xe3,27,0x403f);
+ ram[1]=jp?0x47:0x55; ram[2]=0xc8;
+ ram[3]=jp?0x3d:0x63; ram[4]=0x5e;
+ b.stage.stage2.host=h; b.stage.stage2.audio=&audio;
+ b.phase=BOOT_LOADED_DRAIN; b.startup_far_source.jp=jp;
+ b.speed=THERON_CPU_CLOCK_HIGH; b.previous=0x04;
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0x59a3:0x59a5,.sp=0xe3,.a=5,.x=5,.y=1};
+ ram[0x1e8]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ C(b.phase==BOOT_LOADED_DRAIN && !b.startup_ground_cont_phase);
+ ram[0x1e8]^=1u; b.boundary=false;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(b.phase==BOOT_LOADED && b.startup_ground_cont_phase==4u &&
+   b.previous==0x04 && h->cpu.pc==(jp?0x59a3:0x59a5) && h->cpu.sp==0xe3);
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP &&
+   h->cpu.pc==(jp?0x59a4:0x59a6) && b.remaining==6);
  ok=true;
 done: if(f) fclose(f); free(raw); free(ram); free(cd); return ok;
 }

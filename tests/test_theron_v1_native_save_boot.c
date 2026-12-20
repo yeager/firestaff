@@ -5,6 +5,17 @@
 #include <string.h>
 
 static uint8_t ram[8192],cd[THERON_COLD_BUS_CD_BYTES],backup[2048];
+typedef struct { unsigned count[6],vdc[4]; } PostIo;
+static bool post_io(void *context,uint32_t physical,uint8_t value)
+{
+    PostIo *io=context;
+    if((physical>>13)!=0xffu) return false;
+    unsigned a=physical&8191u;
+    if(a<4u) { ++io->vdc[a]; return true; }
+    if(a>=0x402u && a<=0x405u && value==0) { ++io->count[a-0x400u]; return true; }
+    return false;
+}
+
 static void run(const char *path,unsigned slot,bool jp)
 {
     FILE *f=fopen(path,"rb"); assert(f);
@@ -57,6 +68,28 @@ static void run(const char *path,unsigned slot,bool jp)
         }
     }
     assert(n==1);
+    PostIo io={0};
+    bus.storage.write_other=post_io; bus.storage.other_context=&io;
+    c=(TheronV1ColdCpu){.pc=slot==6 ? 0x4019 : 0x4015,.sp=0xff,.p=0x84};
+    uint16_t post=c.pc;
+    unsigned post_steps=0;
+    while(c.pc!=(uint16_t)(post+0x2bu) && post_steps++<4000u) {
+        unsigned cycles=0;
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&cycles) && cycles);
+    }
+    assert(post_steps<4000u && c.sp==0xff && c.x==0 && c.y==0 && (c.p&2u));
+    assert(io.vdc[0]==1 && io.vdc[2]==1 && io.vdc[3]==1);
+    assert(io.count[2]==1 && io.count[3]==1 && io.count[4]==512 && io.count[5]==512);
+    assert((ram[0xf3]&0xc0u)==0 && ram[0xf5]==0);
+    unsigned untouched=123; TheronV1ColdCpu stopped=c;
+    assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
+    assert(!memcmp(&c,&stopped,sizeof c) && untouched==123);
+    for(unsigned i=0;i<0x2eu;i++) {
+        uint8_t *p=cd+24u*8192u+(post-0x4000u)+i,old=*p;
+        *p^=1u; c=(TheronV1ColdCpu){.pc=post,.sp=0xff}; stopped=c;
+        assert(!theron_v1_native_save_boot_post_step(&bus,&c,&untouched));
+        assert(!memcmp(&c,&stopped,sizeof c) && untouched==123); *p=old;
+    }
     unsigned base=slot==6 ? 0x12u : 0x0eu;
     uint16_t raw=(uint16_t)(0x4000u+base+6u);
     for(unsigned i=0;i<7;i++) {

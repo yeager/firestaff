@@ -5114,6 +5114,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
         }
+        /* The loaded owner's RTS can land on the selected ground
+         * return helper. Admit it only after the RTS clocks drain. */
+        if (gr_cont_return_resume(&h->bus,&h->cpu,b->startup_far_source.jp)) {
+            b->startup_ground_cont_phase=4u;
+            b->phase=BOOT_LOADED;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (h->cpu.pc==0x4050u &&
             theron_v1_native_scene_main_owns(&b->game.scene_main_source,&h->bus,h->cpu.pc)) {
             if (!theron_v1_native_game_timed_scene_main_handoff(&b->game,b->previous))

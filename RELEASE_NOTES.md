@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Resume native Theron ground returns after the loaded RTS and correct disconnected controller port reads.
+
+- Extend native Theron post-save startup through VDC setup and VCE clearing.
+
 - Extend native Theron save initialization through the System Card PSG return. Interactive save and reload and dungeon play remain unverified.
 
 - Extend native Theron post-save initialization and regional tile caller handling. Dungeon play remains unverified.

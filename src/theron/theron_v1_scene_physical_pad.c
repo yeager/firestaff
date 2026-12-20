@@ -114,8 +114,9 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
         /* Only the first port is connected. SEL advances the multitap
          * index, and SEL+CLR resets it to the first port. */
         if (p->read_index) {
-            /* Unpressed pads 2..5 and an exhausted tap. */
-            *value=p->read_index<5u ? 0x3f : 0x30; return true;
+            /* Ports 2..5 are disconnected, as is an exhausted tap.
+             * PCE Fast INPUT_Read returns the disconnected nibble 0. */
+            *value=0x30; return true;
         }
         if (p->mouse_clock) {
             uint8_t buttons=p->mouse.buttons;

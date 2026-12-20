@@ -1,3 +1,18 @@
+## 2026-12-20 — drain selected returns and correct disconnected pads
+
+The loaded RTS now transfers to the selected ground return after its
+clock debt drains. A bridge regression covers both regional frames.
+Disconnected pad ports now return the disconnected value at both select
+levels, matching the PCE Fast reference. Full dungeon play remains
+unverified.
+
+## 2026-12-20 — extend post-PSG initialization
+
+The native post-save path now executes the source-owned VDC setup and
+VCE clearing loop through $4040/$4044. Original JP and US track tests
+cover all fixed and slot entries and reject altered source bytes.
+Interactive save and reload and dungeon play remain unverified.
+
 ## 2026-12-20 — resume the selected ground return
 
 The native bridge now resumes the timed selected ground return after the

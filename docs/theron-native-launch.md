@@ -2220,3 +2220,14 @@ The selected ground return can also arrive from the loaded owner after the
 wrapper restores MPR5. The bridge resumes the existing timed return only
 when the regional source bytes, stack frame and VDC pointer match.
 Original-track tests cover both arrivals and reject altered frames.
+
+The post-PSG initialization executes the regional fixed or slot entry
+through the VDC setup and clocked VCE clearing loop. The original JP and
+US tracks share these instructions. Tests cover all seven entries, their
+writes and instruction clocks, and reject altered source bytes. The next
+System Card call at $4040/$4044 remains a boundary.
+
+The loaded RTS drains its clock before the selected ground return is
+admitted. A bridge test covers the handoff and a rejected stack frame.
+Disconnected physical pad ports return the PCE Fast disconnected value
+for both select levels. The connected pad and mouse retain their packets.
