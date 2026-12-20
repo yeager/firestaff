@@ -76,6 +76,8 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
         if (!view.dm2LastRuntimeFrameAccepted) goto fail;
     }
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (cell == 2 && !dm2_v1_runtime_floor_object_is_chest(0x2402u))
+        goto fail;
     stage = 3;
     if (!dungeon || find_floor_record(dungeon, 2, 1, 0x601eu) < 0 ||
         M11_GameView_HandlePointerButton(&view, 115, 125,
@@ -92,16 +94,34 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
         viewport.rect.w != 224 || viewport.rect.h != 136 ||
         !dm2_v1_boot_query_expanded_rect_receipt(profile,
             (uint16_t)(0x2f8u + cell), &zone) || !zone.valid) goto fail;
-    for (int y = viewport.rect.y + zone.rect.y;
-         y < viewport.rect.y + zone.rect.y + zone.rect.h && click_x < 0;
-         ++y)
-        for (int x = viewport.rect.x + zone.rect.x;
-             x < viewport.rect.x + zone.rect.x + zone.rect.w; ++x)
-            if (!dm2_v1_runtime_route_viewport_click(x, y, &click)) {
-                click_x = x;
-                click_y = y;
-                break;
-            }
+    if (cell == 2) {
+        const uint8_t *map_container = dm2_v1_dungeon_get_thing_record(
+            dungeon, 0x6405u, NULL, NULL, NULL);
+        /* The original map-24 DB9 type-1 item is rendered at this opaque
+         * c_rwbb point. SPX v4 skcore.cpp:3414 only takes the chest branch
+         * for a type-0 container, then skuievnt.cpp:602-613 falls through
+         * to the floor rectangle. */
+        if (!map_container ||
+            ((dm2_v1_dungeon_read_record_u16(
+                dungeon, map_container + 4) >> 1) & 3u) != 1u ||
+            dm2_v1_runtime_floor_object_is_chest(0x6405u) ||
+            !dm2_v1_runtime_route_viewport_click(126, 132, &click) ||
+            !click.accepted || click.target_kind != 1u ||
+            (((uint16_t)click.object_id & 0x3fffu) != 0x2405u)) goto fail;
+        click_x = 126;
+        click_y = 132;
+    } else {
+        for (int y = viewport.rect.y + zone.rect.y;
+             y < viewport.rect.y + zone.rect.y + zone.rect.h && click_x < 0;
+             ++y)
+            for (int x = viewport.rect.x + zone.rect.x;
+                 x < viewport.rect.x + zone.rect.x + zone.rect.w; ++x)
+                if (!dm2_v1_runtime_route_viewport_click(x, y, &click)) {
+                    click_x = x;
+                    click_y = y;
+                    break;
+                }
+    }
     if (click_x < 0 || click_y < 0 ||
         find_floor_record(dungeon, dest_x, 1, 0x601eu) >= 0) goto fail;
     stage = 5;

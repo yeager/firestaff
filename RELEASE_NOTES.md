@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Let an occupied DM2 Amiga floor click fall through to its decoded cell
+  rectangle when the rendered object is not a chest; verify the original
+  map-24 map-container case.
+
 - Verify DM2 Amiga floor placement in all four source floor cells at the
   original-media map-24 pose, including tile, orientation and cursor state.
 

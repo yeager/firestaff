@@ -64312,9 +64312,9 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
     }
 
     /* SKWINSPX v4 skuievnt.cpp:519-539,602-613 gives c_rwbb zones priority
-     * over the floor-cell rectangle fallback. The original Amiga FC0D rows
-     * resolve inside Rect 7 after adding its viewport origin. Only place on
-     * an unclaimed point, leaving source targets to their own handlers. */
+     * over the floor-cell rectangle fallback. A non-chest floor hit that
+     * declines _121e_03ae still reaches that fallback on Amiga. Keep the
+     * source chest owner and other target kinds ahead of placement. */
     if (state->dm2BootProfile &&
         (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
              DM2_PLATFORM_PC_EN ||
@@ -64324,7 +64324,12 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
              (const DM2_V1_BootProfile *)state->dm2BootProfile)) &&
         dm2_v1_runtime_get_leader_hand_object() != 0u &&
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu &&
-        !dm2_v1_runtime_route_viewport_click(x, y, &receipt) &&
+        (!dm2_v1_runtime_route_viewport_click(x, y, &receipt) ||
+         (m11_dm2_is_amiga_profile(
+              (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
+          receipt.accepted && receipt.target_kind == 1u &&
+          !dm2_v1_runtime_floor_object_is_chest(
+              (uint16_t)receipt.object_id))) &&
         dm2_v1_runtime_place_hand_on_floor(x, y)) {
         m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
