@@ -83,7 +83,25 @@ static void source_filled_box(C06_Box box, int width, uint8_t fill_color,
     fill((C06_Box){outer.left, outer.right, box.bottom + 1, outer.bottom}, fill_color, pixels);
 }
 
-/* ReDMCSB CEDT030.C F7338: six 5-bit rows separated by 0x46 (=70) bytes. */
+/* ReDMCSB CEDTTXT.C F7338: six rows in the 70-glyph C06 font. */
+/* F7338 copies six pixels starting at bit 3 of each eight-bit
+ * expanded glyph. The sixth pixel is bit 7 of the next glyph. F7337
+ * leaves the 16-pixel row padding in the zero-initialized G7170 buffer
+ * untouched, so the final glyph's sixth pixel is palette index zero. */
+static uint8_t c06_font_pixel(const CSB_V1_FmtownsUtilityFontReceipt *font,
+                               unsigned int row, uint8_t character,
+                               unsigned int column, uint8_t foreground,
+                               uint8_t background)
+{
+    size_t glyph = (size_t)character - 0x20u;
+    size_t offset = (size_t)row * C06_FONT_GLYPHS + glyph;
+    if (column < C06_FONT_BITS)
+        return font->source_bytes[offset] & (0x10u >> column)
+            ? foreground : background;
+    if (glyph + 1u == C06_FONT_GLYPHS) return 0u;
+    return font->source_bytes[offset + 1u] & 0x80u ? foreground : background;
+}
+
 static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
                  uint8_t foreground, uint8_t background,
                  const uint8_t *string, size_t max_bytes, uint8_t *pixels)
@@ -98,13 +116,12 @@ static void text(const CSB_V1_FmtownsUtilityFontReceipt *font, int x, int y,
             continue;
         }
         for (row = 0; row < C06_FONT_ROWS; ++row) {
-            uint8_t bits = font->source_bytes[(size_t)row * C06_FONT_GLYPHS +
-                                               character - 0x20u];
-            for (column = 0; column < C06_FONT_BITS; ++column) {
+            for (column = 0; column <= C06_FONT_BITS; ++column) {
                 C06_Box pixel = { x + column, x + column, y - 4 + row,
                                   y - 4 + row };
-                fill(pixel, (bits & (uint8_t)(0x10u >> column)) ? foreground :
-                     background, pixels);
+                fill(pixel, c06_font_pixel(font, (unsigned int)row, character,
+                                           (unsigned int)column, foreground,
+                                           background), pixels);
             }
         }
         x += 6;
@@ -388,12 +405,12 @@ static void c06_japanese_c06_font_text(
     for (at = 0u; at < count; ++at) {
         unsigned int row, col;
         for (row = 0u; row < 6u; ++row) {
-            uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + text_bytes[at]-0x20u];
-            for (col = 0u; col < 5u; ++col) {
+            for (col = 0u; col <= C06_FONT_BITS; ++col) {
                 int px = (x+(int)at*6+(int)col)*2;
                 int py = (baseline-4+(int)row)*2;
                 c06_japanese_fill((C06_Box){px,px+1,py,py+1},
-                    bits & (0x10u >> col) ? foreground : background, pixels);
+                    c06_font_pixel(font, row, text_bytes[at], col,
+                                   foreground, background), pixels);
             }
         }
     }
@@ -610,18 +627,10 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
             if (!c06_japanese_text((left+2)*2, (9-14)*2,
                     i == selected_index ? C09_GOLD : C15_WHITE,
                     C01_DARK_GRAY, name, name_sizes[i], pixels)) return 0;
-        } else for (x = 0u; x < name_sizes[i]; ++x) {
-            unsigned int row, col;
-            for (row = 0u; row < 6u; ++row) {
-                uint8_t bits = font->source_bytes[row*C06_FONT_GLYPHS + name[x]-0x20u];
-                for (col = 0u; col < 5u; ++col) {
-                    int px = (left+2+(int)x*6+(int)col)*2;
-                    int py = (5+(int)row)*2;
-                    c06_japanese_fill((C06_Box){px,px+1,py,py+1},
-                        bits & (0x10u >> col) ? (i == selected_index ? C09_GOLD : C15_WHITE)
-                                               : C01_DARK_GRAY, pixels);
-                }
-            }
+        } else {
+            c06_japanese_c06_font_text(font, left + 2, 9,
+                i == selected_index ? C09_GOLD : C15_WHITE,
+                C01_DARK_GRAY, name, name_sizes[i], pixels);
         }
         c06_japanese_box((C06_Box){portrait_x[i]*2,(portrait_x[i]+31)*2+1,28,85},
                          2, i == selected_index ? C15_WHITE : C00_BLACK,

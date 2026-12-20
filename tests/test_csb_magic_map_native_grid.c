@@ -95,8 +95,7 @@ static int check_grid(CSB_V1_VariantId variant, int viewport_y)
     boot->runtime.party_x = boot->runtime.party_y = 3;
     for (i = 0; i < CSB_V1_SLOT_COUNT; ++i)
         boot->runtime.party_state.Champions[0].Slots[i] = THING_NONE;
-    boot->runtime.party_state.Champions[0].Slots[
-        amiga ? CSB_V1_SLOT_ACTION_HAND : CHAMPION_SLOT_ACTION_HAND] =
+    boot->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
         THING_TYPE_SCROLL << 10;
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = boot;
@@ -118,6 +117,18 @@ static int check_grid(CSB_V1_VariantId variant, int viewport_y)
     view->assetLoader.cache[0] = (M11_AssetSlot){1, 12, 112, 49, icons};
     view->assetLoader.cache[1] = (M11_AssetSlot){1, 24, 144, 73, panel};
 
+    /* Both native formats store C01 at raw slot 1. Host slot 20 is
+     * unrelated backpack storage and must not open the map. */
+    if (!amiga) {
+        CSB_V1_Champion *champion = &boot->runtime.party_state.Champions[0];
+        champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        champion->Slots[CHAMPION_SLOT_ACTION_HAND] = THING_TYPE_SCROLL << 10;
+        if (M11_GameView_CsbPresentMagicMapEvent(view, &presentation,
+                                                CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE))
+            goto done;
+        champion->Slots[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+        champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_SCROLL << 10;
+    }
     memset(frame, 0x5a, sizeof(frame));
     ok = M11_GameView_CsbPresentMagicMapEvent(view, &presentation,
                                               CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE) &&

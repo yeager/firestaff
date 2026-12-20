@@ -329,9 +329,7 @@ static int m11_csb_magic_map_scroll(const M11_GameViewState *state, int eye)
     /* F0347 reads the inventory champion's native action hand; F0342
      * instead receives the leader hand. The M11 party mirror may lag. */
     thing = eye ? DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
-        boot->runtime.party_state.Champions[index].Slots[
-            m11_csb_is_amiga_profile(boot) ? CSB_V1_SLOT_ACTION_HAND :
-            CHAMPION_SLOT_ACTION_HAND];
+        boot->runtime.party_state.Champions[index].Slots[CSB_V1_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
         !csb_v1_runtime_decode_scroll_text_pc34(&boot->runtime, thing,

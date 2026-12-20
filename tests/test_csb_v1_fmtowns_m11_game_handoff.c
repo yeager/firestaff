@@ -6011,11 +6011,29 @@ int main(void)
                           utility_frame, sizeof(utility_frame), &utility_render) &&
                       utility_frame[63u * 320u + 77u] == 0u &&
                       utility_frame[64u * 320u + 90u] == 0u &&
-                      utility_frame[62u * 320u + 76u] == 2u,
+                      utility_frame[62u * 320u + 76u] == 2u &&
+                      /* F7338's sixth column is background for retail G1103. */
+                      utility_frame[108u * 320u + 182u] == 0u,
                   "F31E F7083 draws the initial list without a selected-row inversion");
             {
+                /* Exercise F7338's next-byte high bit with a synthetic
+                 * font, including a nonzero background in the button. */
+                CSB_V1_FmtownsUtilityFontReceipt synthetic_font = utility_font;
+                synthetic_font.source_bytes['O' - 0x20u] |= 0x80u;
+                CHECK(csb_v1_fmtowns_utility_render_file_picker(
+                          &utility_handoff, &synthetic_font, &fresh_picker,
+                          utility_frame, sizeof(utility_frame), &utility_render) &&
+                      utility_frame[108u * 320u + 182u] == 15u,
+                      "F31E F7338 sixth pixel uses the next font byte's high bit");
+                CHECK(csb_v1_fmtowns_utility_render_file_picker(
+                          &utility_handoff, &utility_font, &fresh_picker,
+                          utility_frame, sizeof(utility_frame), &utility_render),
+                      "F31E restores the authentic font after the synthetic probe");
+            }
+            {
                 /* F7080: bitmap origin (77,63), G7050=3, G7051=6;
-                 * F7338 writes five glyph columns starting at baseline-4. */
+                 * F7338 copies five glyph columns and one spacing column
+                 * starting at baseline-4. */
                 unsigned char ch = (unsigned char)
                     utility_portrait_catalog.entries[0].filename[0];
                 size_t r, c;
@@ -6091,7 +6109,7 @@ int main(void)
               "F7072/F7030 draw expanded dialog and button strips");
         {
             /* F7070 centers each G7070 line using six pixels per character.
-             * F7338 draws five glyph columns, six rows, at baseline - 4.
+             * F7338 copies six columns and six rows at baseline - 4.
              * The arrow bitmap is confined to G2284, left of the title. */
             static const char *const lines[] = {"PLEASE SELECT", "A PORTRAIT"};
             static const int left[] = {163, 172};

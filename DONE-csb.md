@@ -5261,3 +5261,14 @@ portrait catalog now admits 200 entries, and a synthetic picker test scrolls
 to the final entry. The Windows and macOS handoff test targets reserve
 16 MiB of stack for their nested M11 states. A real user portrait disk with
 200 entries has not been compared against the original utility.
+
+## CSB FM Towns utility glyph spacing and map selection (2026-12-20)
+
+F7338 copies six pixels per glyph from the expanded C06 font. The renderer
+now includes the sixth pixel from the next glyph's high bit or the zeroed
+row padding. Both language paths use the same source calculation. The
+focused font probe covers synthetic high bits and the final glyph.
+
+F0347 now reads the native action-hand slot for both Amiga and F31.
+The public map test distinguishes that slot from the unrelated host
+backpack index. Full original-media UI comparison remains open.
