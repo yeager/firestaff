@@ -3405,10 +3405,12 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
  * CODE(8)+0x0446 takes the first matching object and +0x025c masks its Rect
  * ID with 0x3fff before the original Mac RAW4 rectangle lookup. The event
  * dispatcher at CODE(8)+0x1ad8 sends events 20..65 as event-20 to
- * CODE(10)+0x1e3c, which subtracts eight for champion inventory slots. */
+ * CODE(10)+0x1e3c, which subtracts eight for champion inventory slots.
+ * The same view-8 chain contains record 58: event 70, Rect 0x8221, flags 2.
+ * c_input.cpp dispatches event 70 to PLAYER_CONSUME_OBJECT. */
 static int m11_dm2_mac_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
-    int *out_slot)
+    int *out_slot, int *out_mouth)
 {
     const uint8_t *code8 = NULL, *code10 = NULL, *data = NULL, *zero = NULL;
     size_t code8_size = 0u, code10_size = 0u, data_size = 0u, zero_size = 0u;
@@ -3417,7 +3419,9 @@ static int m11_dm2_mac_inventory_slot_at_pointer(
     size_t written = 0u, zi = 0u;
     int found = 0;
     if (out_slot) *out_slot = -1;
-    if (!profile || !out_slot || !profile->mac_application_resource ||
+    if (out_mouth) *out_mouth = 0;
+    if (!profile || !out_slot || !out_mouth ||
+        !profile->mac_application_resource ||
         !m11_dm2_is_mac_profile(profile) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
     if (dm2_v1_mac_resource_find(profile->mac_application_resource,
@@ -3475,6 +3479,12 @@ static int m11_dm2_mac_inventory_slot_at_pointer(
             y >= rect.rect.y && y < rect.rect.y + rect.rect.h) {
             if (event >= 32u && event < 28u + DM2_V1_INV_SLOT_COUNT) {
                 *out_slot = (int)event - 28;
+                found = 1;
+            } else if (record == 58u && event == 70u &&
+                       m11_dm2_mac_source_word(source) == 0x0046u &&
+                       m11_dm2_mac_source_word(source + 2u) == 0x8221u &&
+                       rect_id == 0x0221u && flags == 0x0002u) {
+                *out_mouth = 1;
                 found = 1;
             }
             break;
@@ -15085,6 +15095,11 @@ static int m11_csb_complete_amiga_a35e_direct_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_opening_active = 0;
     state->csbState.startup_entrance_opening_step = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 
@@ -15112,6 +15127,11 @@ static int m11_csb_complete_amiga_a31e_direct_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_opening_active = 0;
     state->csbState.startup_entrance_opening_step = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 
@@ -17346,6 +17366,11 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     state->csbState.startup_entrance_opening_step = 0;
     state->csbAmigaAppbSelectionActive = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
+    /* ENTRANCE.C F0439 fades the blank palette to G0020 after
+     * drawing C004. Do not expose the entrance at full brightness
+     * on the first frame after the native C03 handoff. */
+    m11_csb_amiga_entrance_begin_fade(
+        &state->csbEntranceCreditsFadePhase, &state->csbEntranceCreditsFadeStep);
     return 1;
 }
 
@@ -52728,6 +52753,20 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return m11_dm2_handle_preselection_input(state, input);
     }
 
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbState.startup_title_active && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+            /* ANIM.C presents TITL without a break instruction. SWITCH.C
+             * F1288 drains queued input and accepts only mouse presses in
+             * its language zones. Do not mark gameplay arrows for keys
+             * while either native screen owns input. */
+            return M11_GAME_INPUT_IGNORED;
+        }
+    }
+
     if (!state->gameWon && !state->mapOverlayActive &&
         !state->inventoryPanelActive) {
         m11_mark_v1_movement_arrow_visual(state, input);
@@ -57646,8 +57685,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         DM2_V1_BootProfile *profile =
             (DM2_V1_BootProfile *)state->dm2BootProfile;
         int slot = -1;
+        int mouth = 0;
         if (m11_dm2_mac_inventory_slot_at_pointer(profile, x, y,
-                                                   buttonMask, &slot)) {
+                                                   buttonMask, &slot, &mouth)) {
+            if (mouth) {
+                if (!dm2_v1_runtime_consume_potion_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             DM2_V1_BootRuntimeInventoryReceipt receipt;
             int champion_index =
                 dm2_v1_runtime_get_inventory_eye_champion_index();
@@ -62806,22 +62852,27 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state, int viewCell)
     return 1;
 }
 
-/* Only the last completed F31 viewport may supply C04/C05 input zones.
- * A move or turn invalidates the old page even before the next redraw. */
+/* F0377 reads C05 from the last rendered page. A button in the live
+ * dungeon cannot authorize a click on a stale or absent viewport. */
+static int m11_csb_fmtowns_viewport_current(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    if (!state || !profile || !state->csbAtariStSourceViewportValid)
+        return 0;
+    runtime = &profile->runtime;
+    return state->csbAtariStSourceViewportLevel == runtime->current_level &&
+        state->csbAtariStSourceViewportX == runtime->party_x &&
+        state->csbAtariStSourceViewportY == runtime->party_y &&
+        state->csbAtariStSourceViewportDirection == runtime->party_dir;
+}
+
 static int m11_csb_fmtowns_alcove_hit(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     int wall, int x, int y)
 {
     const M11_CSBRenderedFloorTarget *box;
-    const CSB_V1_RuntimeProfile *runtime;
-    if (!state || !profile || !state->csbAtariStSourceViewportValid)
-        return 0;
-    runtime = &profile->runtime;
-    if (state->csbAtariStSourceViewportLevel != runtime->current_level ||
-        state->csbAtariStSourceViewportX != runtime->party_x ||
-        state->csbAtariStSourceViewportY != runtime->party_y ||
-        state->csbAtariStSourceViewportDirection != runtime->party_dir)
-        return 0;
+    if (!m11_csb_fmtowns_viewport_current(state, profile)) return 0;
     box = wall ? &state->csbFmtownsSourceAlcoveWall :
                  &state->csbFmtownsSourceAlcoveClick;
     return box->valid && x >= 0 && x < 224 && y >= 0 && y < 136 &&
@@ -62936,9 +62987,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             : m11_csb_is_amiga_profile(profile)
                 ? m11_csb_amiga_door_button_contains(state, localX, localY)
                 : m11_csb_is_fmtowns_profile(profile)
-                ? csb_v1_fmtowns_f0377_door_button_contains(
-                    profile->fmtowns_layout696_bytes,
-                    profile->fmtowns_layout696_size, localX, localY)
+                ? (m11_csb_fmtowns_viewport_current(state, profile) &&
+                   csb_v1_fmtowns_f0377_door_button_contains(
+                       profile->fmtowns_layout696_bytes,
+                       profile->fmtowns_layout696_size, localX, localY))
                 : m11_point_in_source_box(localX, localY,
                                           kCsbDoorButtonD1CBox);
         if (doorButtonHit &&
@@ -75010,7 +75062,7 @@ static int m11_csb_runtime_palette_index(
                 icon_index <= 7) {
                 const uint16_t word = (uint16_t)record[2] |
                     ((uint16_t)record[3] << 8);
-                charges[champion_index * 2 + slot] =
+                charges[champion_index * 2 + CSB_V1_SLOT_ACTION_HAND - slot] =
                     (uint8_t)((word >> 10) & 0x0fu);
             }
         }

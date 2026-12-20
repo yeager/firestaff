@@ -2049,7 +2049,7 @@ surface. This proves that test-selected pose and item, not the campaign's
 natural navigation route or every large pile and platform. The global 256
 item bound and exact source zone admission across all view cells remain open.
 
-## DM2 DOS map-24 item-cache lifetime (2026-12-20)
+## DM2 map-24 item-cache lifetime (2026-12-20)
 
 The original map-24 `(2,1)` pile contains 89 objects. Its 86 presented
 item materials exceeded the boot GDAT cache's 16 reusable image slots.
@@ -2064,13 +2064,41 @@ original party teleporter to map 24, then walks west through normal runtime
 movement. At `(5,1)`, `(4,1)` and `(3,1)`, M11 accepts frames with 86 item
 materials and no blocked draws. From `(3,1)`, an M11 pointer click picks up
 original DB8 `0x201e` into the cursor. This proves that test-selected
-navigation and pickup path. The test selects hero 0's action hand through the
-runtime API, opens the inventory panel through M11 input, and uses the
-original M11 mouth event to consume that source-kind-8 potion: HP rises from
-830 to 893, while mana, stamina and equipped hand slots stay unchanged. The same
-DB8 becomes an empty flask (`W2=0x1400`) in the cursor and remains detached
-from the floor chain. This does not prove natural campaign arrival at map 41,
-allocation-failure behavior, other potion kinds, or other editions.
+navigation and pickup path. The test selects hero 0's action hand through its
+source-positioned M11 pointer event, opens the inventory panel through M11
+input, and uses the original M11 mouth event to consume that source-kind-8
+potion: HP rises from 830 to 893, while mana, stamina and equipped hand slots
+stay unchanged. The same DB8 becomes an empty flask (`W2=0x1400`) in the
+cursor and remains detached from the floor chain. This does not prove natural
+campaign arrival at map 41, allocation-failure behavior, or other potion kinds.
+
+A separate original Macintosh NEW GAME test takes the same map-41 party
+teleporter and walks to map-24 `(5,1)`. M11 accepts a frame with 85 item
+materials, 85 item traces and no blocked draws. From `(3,1)`, a source-admitted
+M11 click picks up original DB8 `0xa01d` (class 19/14, `W2=0x8e0f`) into the
+cursor and removes it from the floor chain. After a test-side action-hand
+selection, the original Mac F1 inventory route opens CHARSHEET and its
+CODE(8) view-8 event 70 at RAW4 rectangle `0x221` consumes the kind-8 potion.
+The cursor receives a new empty DB8 flask (class 19/20, big-endian
+`W2=0x1400`) whose pool and raw records agree; the equipped hand and floor
+chain stay unchanged. SKProject clamps Mac HP after consumption. The tested
+hero starts at full HP and remains there, so the numerical gain and clamp
+cannot be separated by this test. Mac injury RNG, other potion kinds, food,
+water, action-hand pointer selection and other Mac editions remain open.
+An untracked, temporary private candidate fixture changed only hero 0's
+pre-commit HP from 830 to 730. The same original DB8 and M11 pickup/mouth
+route raised HP to 793 (`730 + 830 / 13`) and kept the empty-flask checks.
+This verifies positive healing in the private candidate; the committed
+baseline still tests the unmodified full-HP pose. The fixture does not prove
+a naturally injured Mac pose or isolate the full-HP clamp.
+Original Amiga and FM Towns NEW GAME tests also take the map-41 party
+teleporter and reach map-24 `(5,1)`. Each accepts an M11 frame with 86
+item material commands and traces and no blocked draws. The Amiga test then
+walks to `(3,1)`, confirms the original DB8 `0x601e` viewport target at
+`(115,125)` and picks it up through M11. The cursor and session snapshot own
+that handle and the original floor chain no longer contains it. This proves
+the Amiga pickup path at this test-selected pose; Amiga potion consumption,
+other floor cells and FM Towns pickup/consumption remain unverified.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 

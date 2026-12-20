@@ -3979,8 +3979,47 @@ static void check_f31_eye_button(M11_GameViewState *view)
     *view = saved;
 }
 
+/* PANEL.C F0337 scans action before ready, then sorts only four
+ * entries. The fifth contribution depends on the original hand order. */
+static void check_csb_f0337_hand_order(void)
+{
+    static const unsigned char charges[8] = {8, 5, 3, 5, 6, 1, 2, 6};
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    uint8_t records[8 * 4] = {0};
+    if (!profile || !dungeon || !view) {
+        CHECK(0, "F0337 synthetic hand-order fixture allocated");
+        free(view); free(dungeon); free(profile);
+        return;
+    }
+    dungeon->raw_data = records;
+    dungeon->raw_size = sizeof(records);
+    dungeon->level_count = 1;
+    dungeon->map_experience_multiplier[0] = 1;
+    dungeon->thing_type_counts[THING_TYPE_WEAPON] = 8;
+    profile->runtime.dungeon_handle = dungeon;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 4;
+    for (int i = 0; i < 8; ++i) {
+        unsigned int word = 0x8002u | ((unsigned int)charges[i] << 10);
+        records[i * 4 + 2] = (uint8_t)word; /* object subtype 2: torch */
+        records[i * 4 + 3] = (uint8_t)(word >> 8);
+        profile->runtime.party_state.Champions[i / 2].Slots[1 - (i % 2)] =
+            (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+    }
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    /* Source total 99 selects C00. Reversing each hand pair gives 98,
+     * selecting C01, because the first unsorted remainder changes. */
+    CHECK(M11_GameView_GetDungeonPaletteIndex(view) == 0,
+          "CSB F0337 uses action-before-ready hand order for light");
+    free(view); free(dungeon); free(profile);
+}
+
 int main(void)
 {
+    check_csb_f0337_hand_order();
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
     const char *archive_data_dir =
         getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR");

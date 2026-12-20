@@ -85,6 +85,47 @@ static int test_exact_paula_period_ratio(void)
     return ok;
 }
 
+/* ANIM.C F1223 and ANIMSND.C F1231 use the direct period 650,
+ * independent of F0709's 72800/source-period conversion. */
+static int test_enda_pal_period_ratio(void)
+{
+    static int8_t source[65535];
+    static const size_t lengths[] = {1u, 4u, 4096u, 64873u};
+    float *stereo = (float *)malloc(262144u * 2u * sizeof(float));
+    const uint64_t denominator = 650u * (uint64_t)M11_AUDIO_SAMPLE_RATE;
+    int ok = 1;
+    if (!stereo) return 0;
+    for (size_t i = 0u; i < sizeof(source); ++i) source[i] = (int8_t)(i % 127u);
+    for (size_t i = 0u; i < sizeof(lengths) / sizeof(lengths[0]); ++i) {
+        size_t frames = 0u;
+        size_t expected = (size_t)((lengths[i] * denominator + 3546894u) / 3546895u);
+        ok &= expect(M11_Audio_RenderCsbAmigaEndaPcm(source, lengths[i],
+                         255u, 127u, stereo, expected, &frames) && frames == expected,
+                     "ENDA duration follows the PAL direct device period");
+        if (frames == expected) {
+            for (size_t f = 0u; f < frames; ++f) {
+                size_t index = (size_t)((uint64_t)f * 3546895u / denominator);
+                float sample = (float)source[index] / 128.0f;
+                if (stereo[2u * f] != sample || stereo[2u * f + 1u] != sample * 0.5f) {
+                    ok &= expect(0, "ENDA sample positions follow the PAL clock");
+                    break;
+                }
+            }
+        }
+        ok &= expect(!M11_Audio_RenderCsbAmigaEndaPcm(source, lengths[i],
+                         255u, 127u, stereo, expected - 1u, &frames) && frames == 0u,
+                     "ENDA rejects a truncated PAL buffer");
+    }
+    {
+        size_t frames = 0u;
+        ok &= expect(!M11_Audio_RenderCsbAmigaEndaPcm(source, 64874u,
+                         255u, 127u, stereo, 262144u, &frames) && frames == 0u,
+                     "ENDA rejects a duration beyond the frame limit");
+    }
+    free(stereo);
+    return ok;
+}
+
 /* F1248/F1240 replaces an active equal-priority ENDA cue. A paused
  * SDL device makes the queued-byte count independent of host timing. */
 static int test_enda_replaces_active_cue(void)
@@ -315,6 +356,7 @@ int main(void)
                  "ENDA rejects a mismatched authenticated source hash");
     M11_Audio_Shutdown(&state);
     ok &= test_exact_paula_period_ratio();
+    ok &= test_enda_pal_period_ratio();
     ok &= test_two_runtime_pairs();
     ok &= test_enda_replaces_active_cue();
     return ok ? 0 : 1;

@@ -5572,3 +5572,39 @@ during playback, independent of the gameplay speed setting. ReDMCSB
 ANIM.C F1204/F1205 and VBLANK.C F0577 own the source waits. The focused
 M11 test and host build pass on trv2. Physical presentation timing
 remains unverified.
+
+The ENDA cue also uses the PAL Paula clock. ANIM.C F1223 and ANIMSND.C
+F1231 pass a direct device period of 650. Exact duration, sample positions
+and frame-limit tests pass on trv2. Original hardware audio remains
+unmeasured.
+
+## CSB light ordering and FM Towns door input (2026-12-20)
+
+PANEL.C F0337 scans the action hand before the ready hand and sorts only
+four entries. The M11 palette query now preserves that order for the
+unsorted fifth contribution. A synthetic public-query test covers the
+threshold difference.
+
+F31 door-button input now requires a viewport page for the current
+level, position and direction. The host build and synthetic palette query pass on trv2. A local search
+finds candidate doors in original CDATA and CJDATA. Interactive
+original-media input remains unverified.
+
+## CSB Amiga title input ownership (2026-12-20)
+
+A31M/A35M TITL and APPB no longer mark gameplay movement arrows on
+keyboard input. SWITCH.C F1288 accepts language selection through mouse
+zones. The public input regression covers both variants and screens on
+trv2. F31E/J stale/current door-button receipts also pass a media-free
+public pointer test on trv2. Visual capture remains open.
+
+## CSB Amiga entrance fade and Atari door ornaments (2026-12-20)
+
+ENTRANCE.C F0439 fades the blank palette to G0020 after drawing C004.
+The Amiga direct and language-selected handoffs now start the 15-VBL
+fade using the existing source palette progression. The focused fade
+and launcher tests pass on trv2. Original video comparison remains open.
+
+The native Atari door ornament plan now uses the G0196 coordinate-set
+indices from DUNVIEW.C:917-929. A focused test covers all 12 ornaments
+at three depths. Native frame comparison remains open.

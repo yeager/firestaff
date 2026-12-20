@@ -305,14 +305,32 @@ borrowed item pixel pointers were invalidated while the list was built,
 blocking the M11 frame. Frame-owned copies now let a test-selected party
 enter map 24 through its original map-41 teleporter, walk toward the pile,
 render all 86 materials and pick up original DB8 `0x201e` through M11.
-After runtime action-hand selection and M11 inventory-panel opening, the
-original kind-8 potion reaches the M11 mouth event, raises hero HP from 830
-to 893 and becomes an empty flask in the cursor. Other potion kinds and
-natural campaign arrival at map 41 remain unverified.
+After source-positioned M11 action-hand selection and inventory-panel
+opening, the original kind-8 potion reaches the M11 mouth event, raises
+hero HP from 830 to 893 and becomes an empty flask in the cursor. Other
+potion kinds and natural campaign arrival at map 41 remain unverified.
+An original Macintosh test takes the same teleporter, presents 85 item
+materials at map-24 `(5,1)`, and picks up original kind-8 DB8 `0xa01d`
+through M11 at `(3,1)` with floor-chain detachment. Mac potion consumption
+now passes for the original uninjured kind-8 potion: after test-side action-
+hand selection, F1 opens CHARSHEET and its source event 70 yields an empty
+big-endian flask with pool/raw agreement. HP starts and ends at max, so the
+numerical gain and Mac clamp remain unseparated by this test. Injured heroes,
+other Mac potion kinds, food/water mouth use and hand-pointer selection remain
+open. Original Amiga and FM Towns tests also reach map-24 `(5,1)`
+through the party teleporter and present 86 item materials without blocked
+draws. The Amiga test now continues to `(3,1)` and picks up original DB8
+`0x601e` through an M11 viewport click, checking cursor, floor-chain detach
+and session snapshot. Amiga potion consumption and FM Towns pickup/consumption
+remain open.
+An untracked, temporary Mac candidate fixture lowered only hero 0's HP from
+830 to 730 before NEW GAME commit, then reused the original DB8 and M11
+pickup/mouth route. HP rose to 793, matching `730 + 830 / 13`. This proves
+positive healing for that private candidate, not an unmodified injured
+original-media pose or the full-HP clamp. The baseline test remains unchanged.
 Natural campaign navigation to map 19's water square, exact source zone
-admission
-across all view cells, multiple dense visible squares that exceed the global
-256-item bound, and other platform cases remain open. SKProject
+admission across all view cells, multiple dense visible squares that exceed
+the global 256-item bound, and other platform cases remain open. SKProject
 `SKULLWIN/c_gui_vp.cpp:3935-4066` and `c_events.cpp:~785-900` walk record
 links beyond eight items. Verify exact source click-zone activation and
 16-position wrapping across other maps and editions. In particular,

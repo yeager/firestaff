@@ -26,6 +26,19 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Restore the CSB Amiga entrance fade-in and Atari door ornament coordinates.
+
+- Keep gameplay keys from changing movement indicators during CSB Amiga multilingual title and language selection.
+
+- Preserve CSB torch-light hand order and reject stale FM Towns door-button input.
+
+- Align CSB Amiga ending audio with the PAL source clock.
+
+- Render dense DM2 item piles on DOS, Macintosh, Amiga and FM Towns; pick up
+  original pile items through M11 on DOS, Macintosh and Amiga. Consume the
+  original Macintosh healing potion through the inventory mouth. Other
+  potions and Amiga/FM Towns consumption remain unverified.
+
 - Run the CSB Amiga ending on the source PAL VBlank cadence.
 
 - Bind CSB FM Towns alcove input zones to the displayed viewport.

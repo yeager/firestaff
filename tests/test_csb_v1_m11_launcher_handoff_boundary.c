@@ -11556,6 +11556,46 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
 
 /* PANEL.C F0355:2267-2284 checks the requested champion and held
  * controls before changing G0423 on each native edition. */
+static void test_csb_amiga_title_keyboard_without_media(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_MULTI, CSB_V1_VARIANT_AMIGA35_MULTI
+    };
+    static const M12_MenuInput inputs[] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_LEFT,
+        M12_MENU_INPUT_RIGHT, M12_MENU_INPUT_ACCEPT, M12_MENU_INPUT_ACTION
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate CSB Amiga title input fixture");
+        free(view);
+        free(profile);
+        return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbState.startup_title_active = 1;
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        for (int appb = 0; appb <= 1; ++appb) {
+            view->csbAmigaAppbSelectionActive = appb;
+            for (size_t j = 0; j < sizeof(inputs) / sizeof(inputs[0]); ++j) {
+                expect_true(M11_GameView_HandleInput(view, inputs[j]) ==
+                                M11_GAME_INPUT_IGNORED &&
+                            view->csbState.startup_title_active &&
+                            view->csbAmigaAppbSelectionActive == appb &&
+                            !view->v1MovementArrowVisualMask &&
+                            !view->v1MovementArrowVisualTicks,
+                            "CSB Amiga TITL/APPB ignores gameplay keys without visual changes");
+            }
+        }
+    }
+    free(profile);
+    free(view);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -11848,6 +11888,7 @@ static void test_fmtowns_native_acting_owner_without_media(void) {
 
 
 int main(void) {
+    test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();

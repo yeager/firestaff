@@ -22,6 +22,35 @@ static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
     return 0;
 }
 
+static int select_hero_zero_hand_by_pointer(M11_GameViewState *view,
+                                             DM2_V1_DungeonInputOwner *input)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    unsigned event;
+    if (!view || !input ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+        hero.party_position < 0 || hero.party_position > 3)
+        return 0;
+    /* PC action-hand events use formation position relative to facing. */
+    event = 116u + 2u * (unsigned)(
+        (hero.party_position - dm2_v1_runtime_get_party_dir() + 4) & 3);
+    for (int y = 0; y < M11_FB_HEIGHT; ++y)
+        for (int x = 0; x < M11_FB_WIDTH; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            if (!dm2_v1_dungeon_input_owner_route(
+                    input, (int16_t)x, (int16_t)y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &route) ||
+                !route.accepted || route.event_index != event)
+                continue;
+            return M11_GameView_HandlePointerButton(
+                       view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                       M11_GAME_INPUT_REDRAW &&
+                   dm2_v1_runtime_get_active_champion_index() == 0 &&
+                   dm2_v1_runtime_get_active_hand() == 0;
+        }
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -138,13 +167,13 @@ int main(void)
         !dm2_v1_skproject_query_cls2_from_record(
             selected, pools, &cls2, &cls2_receipt) || cls2 != 14u ||
         dm2_v1_runtime_get_active_champion_index() != -1 ||
-        !dm2_v1_runtime_activate_action_hand(0, 0) ||
+        !dm2_v1_dungeon_input_owner_init(
+            &input, ((DM2_V1_BootProfile *)view.dm2BootProfile)->graphics_md5) ||
+        !select_hero_zero_hand_by_pointer(&view, &input) ||
         dm2_v1_runtime_get_active_champion_index() != 0 ||
         dm2_v1_runtime_get_active_hand() != 0 ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
-        hero_before.cur_hp != 830 || hero_before.max_hp != 830 ||
-        !dm2_v1_dungeon_input_owner_init(
-            &input, ((DM2_V1_BootProfile *)view.dm2BootProfile)->graphics_md5))
+        hero_before.cur_hp != 830 || hero_before.max_hp != 830)
         goto fail;
     for (int hero = 0; hero < 4; ++hero)
         for (int hand = 0; hand < 2; ++hand)
