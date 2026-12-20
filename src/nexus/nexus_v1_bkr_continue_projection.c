@@ -369,6 +369,28 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
+    uint32_t object_flags)
+{
+    if (!table || table_size < NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES ||
+        !object_flags || (object_flags & 3U)) return -1;
+    /* FUN_060312cc calls FUN_0602d650 with (0x80, object+0x58, 0, 1).
+     * The caller resolves the source pointer and owns subsequent dispatch. */
+    for (size_t i = 0; i < NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES; i += 8U) {
+        uint8_t *slot = table + i;
+        if (slot[0]) continue;
+        slot[0] = 0x80U;
+        slot[1] = 0;
+        project_word(slot + 2, 1U);
+        slot[4] = (uint8_t)(object_flags >> 24);
+        slot[5] = (uint8_t)(object_flags >> 16);
+        slot[6] = (uint8_t)(object_flags >> 8);
+        slot[7] = (uint8_t)object_flags;
+        return 1;
+    }
+    return 0;
+}
+
 int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, unsigned champion,
     uint8_t *row, size_t row_size)

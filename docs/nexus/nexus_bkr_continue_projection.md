@@ -595,6 +595,12 @@ word at object +0x0c changing from 0x0003 to 0x0203. The paired pointer
 trace records the pointed-to long changing from 0x21 to 0x221 at
 `0x060314f2`. Later callbacks also write that location.
 
+A third replay captures `FUN_0602d650` appending the eight-byte event
+`80 00 00 01 06 07 a5 84` to the first free timeline slot. The pointer
+is specific to this allocation. `nexus_v1_bkr_continue_append_object_event`
+models this callback's event insertion and leaves subsequent dispatch to the
+caller. The flag verifier checks the pool, pointer and timeline traces.
+
 `nexus_v1_bkr_continue_project_object_flag` applies the direct word and
 returns whether the caller must perform the pointer update and dispatch.
 It leaves those operations to the owner of the live allocation. Verify the

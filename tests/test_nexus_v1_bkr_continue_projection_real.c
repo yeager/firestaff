@@ -706,14 +706,25 @@ static int check_object_probe(const char *variable, int flag)
             size - part, &objects) || objects.object_count != 4U) return 0;
     record = section + part + objects.objects_offset;
     if (flag) {
+        uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES], saved[sizeof(timeline)];
+        unsigned count;
         if (!(record[0] & 0x80U)) return 0;
         memset(row, 0x5a, sizeof(row));
         row[0x0c] = 0;
         row[0x0d] = 3;
         memcpy(expected, row, sizeof(row));
         expected[0x0c] = 2;
-        return nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) == 1 &&
-            !memcmp(row, expected, sizeof(row));
+        if (nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) != 1 ||
+            memcmp(row, expected, sizeof(row)) ||
+            !nexus_v1_bkr_continue_project_timeline(&receipt.entry, payload, sizeof(payload),
+                timeline, sizeof(timeline), &count) || count != 0) return 0;
+        memcpy(saved, timeline, sizeof(saved));
+        if (nexus_v1_bkr_continue_append_object_event(timeline, sizeof(timeline) - 1U,
+                0x0607a584U) != -1 || memcmp(timeline, saved, sizeof(saved))) return 0;
+        /* Pointer and eight bytes are observed in the diagnostic Ymir trace. */
+        memcpy(saved, "\x80\x00\x00\x01\x06\x07\xa5\x84", 8);
+        return nexus_v1_bkr_continue_append_object_event(timeline, sizeof(timeline),
+            0x0607a584U) == 1 && !memcmp(timeline, saved, sizeof(saved));
     }
     /* The diagnostic card was made solely to capture the non-skipped
      * retail branch. Ymir wrote its first pair to object +0x5c/+0x5e. */

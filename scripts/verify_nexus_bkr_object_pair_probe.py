@@ -42,6 +42,14 @@ def main():
                     store_tuple(before[0]) == (0x0607a584, 4, 0x21) and
                     store_tuple(indirect[0]) == (0x0607a584, 4, 0x221),
                     "indirect flag store differs")
+            timeline = trace(args.evidence / "timeline")
+            for pc, expected in ((0x0602d67e, (0x06079b50, 1, 0x80)),
+                                 (0x0602d682, (0x06079b54, 4, 0x0607a584)),
+                                 (0x0602d686, (0x06079b51, 1, 0)),
+                                 (0x0602d68a, (0x06079b52, 2, 1))):
+                observed = stores(timeline, 0x0602d650, pc)
+                require(len(observed) == 1 and store_tuple(observed[0]) == expected,
+                        "object timeline event differs")
             print("PASS: diagnostic object flag stores match Ymir")
             return
         for pc, address, value in ((0x060313f0, 0x06080d3c, pair[0]),

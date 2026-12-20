@@ -157,6 +157,12 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count);
 
+/* FUN_0602d650 called by the flagged object path appends an eight-byte
+ * event to the first free timeline slot. object_flags is the source pointer
+ * from object +0x58. Return 1 on append, 0 when full, or -1 on invalid input. */
+int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
+    uint32_t object_flags);
+
 /* Apply the decompiled Continue record copies to an existing Saturn-order
  * runtime row. Unmapped bytes are preserved. This does not initialize the
  * entire row or apply the surrounding world state. The payload is validated
