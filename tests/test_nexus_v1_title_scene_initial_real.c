@@ -69,6 +69,18 @@ int main(int argc, char **argv)
         (uint32_t)projection.dividend_y != longword(ram + 0x970f0) ||
         (uint32_t)projection.scale_x != longword(ram + 0x970f4) ||
         (uint32_t)projection.scale_y != longword(ram + 0x970f8)) return 19;
+    if (!nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,1) ||
+        nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0xfffff,1) ||
+        nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,0)) return 20;
+    {
+        static const size_t globals[] = {0x970e0,0x970ec,0x970f0,0x970f4,
+                                         0x970f8,0x970fc,0x97100};
+        for (size_t i = 0; i < sizeof(globals)/sizeof(globals[0]); ++i) {
+            ram[globals[i] + 3] ^= 1u;
+            if (nexus_v1_title_initial_projection_matches_ram(dm,555144,ram,0x100000,1)) return 21;
+            ram[globals[i] + 3] ^= 1u;
+        }
+    }
     if (!nexus_v1_title_initial_projection_from_dm(dm,555144,&static_projection) ||
         static_projection.depth_min != projection.depth_min ||
         static_projection.depth_max != projection.depth_max ||

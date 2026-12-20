@@ -3863,6 +3863,12 @@ the scene. Lower modes retain their preceding scales in the SH-2 routine.
 The authenticated title binding test rejects altered scales and invalid mode
 words without changing the existing binding.
 
+At the initial loader boundary, the host also checks the mode, both dividends,
+both scales and both depth limits against the title caller's initialization.
+The root word comes from the supplied RAM at that boundary. The real-data test
+checks each altered global independently. Later scene updates use the active
+projection binding.
+
 ### Capturing Configuration setting writes
 
 The host Configuration controls select the visible left and right options

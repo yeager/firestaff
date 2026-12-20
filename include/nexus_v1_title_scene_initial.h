@@ -35,6 +35,11 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
 int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialProjection *output);
 
+/* Check the projection globals at the initial title caller boundary. The
+ * caller establishes the timing and ownership of the supplied work RAM. */
+int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified);
+
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must
  * establish that they remain active before using them for a live scene.

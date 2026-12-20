@@ -3,6 +3,7 @@
 #include "nexus_v1_live_scene_pose.h"
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_initial_angle.h"
+#include "nexus_v1_title_scene_initial.h"
 #include <limits.h>
 #include <string.h>
 
@@ -74,7 +75,9 @@ int nexus_v1_title_host_bind_initial_from_loader(Nexus_TitleScreen *title,
     Nexus_TitleScreen staged_title;
     Nexus_V1_TitleHostBinding staged_host;
     Nexus_V1_TitleSceneBinding staged_scene;
-    if (!title || !host || !storage) return 0;
+    if (!title || !host || !storage ||
+        !nexus_v1_title_initial_projection_matches_ram(host->dm, host->dm_size,
+            ram, ram_size, verified)) return 0;
     staged_title = *title;
     staged_host = *host;
     if (!nexus_v1_title_host_bind_from_work_ram(&staged_title, &staged_host,

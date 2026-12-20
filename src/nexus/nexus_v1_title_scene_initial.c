@@ -73,6 +73,23 @@ int nexus_v1_title_initial_projection_from_dm(const uint8_t *dm, size_t size,
     return nexus_v1_title_initial_projection(dm, size, root_word, output);
 }
 
+int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified)
+{
+    Nexus_V1_TitleInitialProjection p;
+    uint16_t root;
+    if (!verified || !ram || ram_size != 0x100000u) return 0;
+    root = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
+    if (!nexus_v1_title_initial_projection(dm, dm_size, root, &p)) return 0;
+    return (uint32_t)initial_long(ram + 0x970e0) == p.mode &&
+        initial_long(ram + 0x970ec) == p.dividend_x &&
+        initial_long(ram + 0x970f0) == p.dividend_y &&
+        initial_long(ram + 0x970f4) == p.scale_x &&
+        initial_long(ram + 0x970f8) == p.scale_y &&
+        initial_long(ram + 0x970fc) == p.depth_min &&
+        initial_long(ram + 0x97100) == p.depth_max;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
