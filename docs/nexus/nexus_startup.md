@@ -4281,3 +4281,12 @@ The original state-two display calls include sprite priority reset and
 clear operations. `scripts/verify_nexus_title_sprite_priorities_sh2.py`
 checks their shadow writes under QEMU. The reset uses the source order
 1, 2, 3, 0, 5, 4, 7, 6 in bus byte order.
+
+The state-two sprite priority and normal display operations have bounded
+native implementations. The normal display helper accepts the two verified
+retail layer configurations with VRAM mode zero and priorities through seven.
+It updates the display shadows and dirty flags. Other configurations are
+rejected before any writes.
+`scripts/verify_nexus_title_normal_display_sh2.py` checks the original
+enable and disable routines against seeded work-RAM images for both layers.
+The caller must still execute the remaining planned effects in source order.

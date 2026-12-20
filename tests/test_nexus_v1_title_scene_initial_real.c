@@ -137,6 +137,73 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        static const uint8_t seed[8] = {0xab,0xcd,0xef,0x12,0x34,0x56,0x78,0x9a};
+        static const uint8_t reset[8] = {0xa1,0xc2,0xe3,0x10,0x35,0x54,0x77,0x96};
+        static const uint8_t clear[8] = {0xa0,0xc0,0xe0,0x10,0x30,0x50,0x70,0x90};
+        if (!owned || !expected) return 91;
+        for (unsigned i = 0; i < 2; ++i) {
+            Nexus_V1_TitleState2Call call = i ? NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES :
+                NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES;
+            memcpy(owned,ram,0x100000);
+            memcpy(owned + 0x96174,seed,8);
+            owned[0x961a4] = 1;
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_state2_sprite_priorities(dm,555144,owned,0x100000,1,
+                    NEXUS_V1_TITLE_STATE2_FADE) ||
+                nexus_v1_title_state2_sprite_priorities(dm,555143,owned,0x100000,1,call) ||
+                memcmp(owned,expected,0x100000)) return 92;
+            memcpy(expected + 0x96174,i ? clear : reset,8);
+            expected[0x961a4] = 0x41;
+            if (!nexus_v1_title_state2_sprite_priorities(dm,555144,owned,0x100000,1,call) ||
+                memcmp(owned,expected,0x100000)) return 93;
+        }
+        free(owned); free(expected);
+    }
+    {
+        static const uint8_t config[2][16] = {
+            {0,1,0,0,0,1,1,0,0,0,0,0,0x25,0xe0,0,0},
+            {0,0,0,0,0,1,0,0,0,0,0,0,0x25,0xe5,0xc0,0}
+        };
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 94;
+        for (unsigned layer = 0; layer < 2; ++layer) {
+            for (unsigned enabled = 0; enabled < 2; ++enabled) {
+                Nexus_V1_TitleState2Call call = enabled ? NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL :
+                    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
+                size_t cfg = 0x80af8 + layer * 0x4c;
+                memcpy(owned,ram,0x100000);
+                memcpy(owned + cfg,config[layer],16);
+                owned[cfg] = (uint8_t)!enabled;
+                memset(owned + 0x95286,0x5a,128);
+                owned[0x96148] = owned[0x96149] = 0;
+                owned[0x9617d - layer] = 0x55;
+                owned[0x961a4] = 1;
+                store_longword(owned + 0x4b94c + layer*4,4);
+                memcpy(expected,owned,0x100000);
+                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                        call,2) || memcmp(owned,expected,0x100000)) return 95;
+                expected[cfg] = (uint8_t)enabled;
+                if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
+                else expected[0x95299] &= (uint8_t)~(1U << layer);
+                expected[0x952a1 - layer] = layer ? 0x50 : 0x13;
+                memset(expected + 0x952a8 + layer*2,0,2);
+                expected[0x952b3] = layer ? 0x52 : 0x58;
+                expected[0x952b5] = layer ? 0x0a : 0x50;
+                memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
+                expected[0x9617d - layer] = enabled ? 4 : 0;
+                expected[0x961a4] |= 0x20;
+                if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                        call,layer) || memcmp(owned,expected,0x100000)) return 96;
+                owned[cfg + 1] ^= 0x80;
+                memcpy(expected,owned,0x100000);
+                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                        call,layer) || memcmp(owned,expected,0x100000)) return 97;
+            }
+        }
+        free(owned); free(expected);
+    }
     if (!verify_state2(dm, ram)) return 90;
     {
         uint8_t registers[0x120], expected[0x120];

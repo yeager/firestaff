@@ -185,6 +185,19 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Plan *plan);
 
+/* Execute the sprite-priority shadow writes of a state-two reset or clear
+ * event. The caller executes events in the returned order. Other shadow
+ * bits remain unchanged. Failure leaves RAM unchanged. */
+int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call);
+
+/* Apply the normal-background enable or disable call for the two verified
+ * retail title configurations. The source configuration and VRAM mode must
+ * match the supported profile. Failure leaves RAM unchanged. */
+int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
+    unsigned layer);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

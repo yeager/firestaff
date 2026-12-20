@@ -621,6 +621,62 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call)
+{
+    static const uint8_t reset[8] = {1, 2, 3, 0, 5, 4, 7, 6};
+    if (!verified || ram_size != 0x100000U ||
+        (call != NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES &&
+         call != NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES) ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    for (size_t i = 0; i < 8; ++i) {
+        uint8_t priority = call == NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES ?
+            reset[i] : 0;
+        ram[0x96174 + i] = (uint8_t)((ram[0x96174 + i] & 0xf0U) | priority);
+    }
+    ram[0x961a4] |= 0x40U;
+    return 1;
+}
+
+int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
+    unsigned layer)
+{
+    /* The two live title configurations checked against 060846F2. */
+    static const uint8_t configs[2][16] = {
+        {0x00,0x01,0x00,0x00,0x00,0x01,0x01,0x00,0x00,0x00,0x00,0x00,0x25,0xe0,0x00,0x00},
+        {0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x25,0xe5,0xc0,0x00}
+    };
+    uint8_t *config;
+    uint32_t priority;
+    int enabled;
+    if (!verified || ram_size != 0x100000U || layer > 1U ||
+        (call != NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL &&
+         call != NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL) ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    config = ram + 0x80af8 + layer * 0x4c;
+    priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
+    if (memcmp(config + 1, configs[layer] + 1, 15) ||
+        ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
+    enabled = call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL;
+    config[0] = (uint8_t)enabled;
+    if (enabled) ram[0x95299] |= (uint8_t)(1U << layer);
+    else ram[0x95299] &= (uint8_t)~(1U << layer);
+    /* Character format, pattern name, plane size and map selection. */
+    if (!layer) ram[0x952a1] = (uint8_t)((ram[0x952a1] & 0x80U) | 0x13U);
+    else ram[0x952a0] = (uint8_t)((ram[0x952a0] & 0xc0U) | 0x10U);
+    initial_store_word(ram + 0x952a8 + layer * 2, 0);
+    ram[0x952b3] &= (uint8_t)(layer ? 0xf3U : 0xfcU);
+    ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
+    memset(ram + 0x952b8 + layer * 4, layer ? 0x17 : 0, 4);
+    /* 06085B04 replaces the whole normal priority byte. */
+    ram[0x9617d - layer] = (uint8_t)(enabled ? priority : 0);
+    ram[0x961a4] |= 0x20U;
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
