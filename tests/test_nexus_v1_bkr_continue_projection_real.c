@@ -124,7 +124,8 @@ static int check_moved_cards(const Nexus_V1_Level *level)
     return 1;
 }
 
-static int check_entity_pairs(const uint8_t *section, size_t size, size_t count,
+static int check_level_tables(const uint8_t *initial, size_t initial_size, size_t initial_count,
+    const uint8_t *section, size_t size, size_t count,
     const uint8_t *states, size_t state_size, size_t state_count,
     const uint8_t *level_states, size_t level_size, size_t level_count)
 {
@@ -142,6 +143,21 @@ static int check_entity_pairs(const uint8_t *section, size_t size, size_t count,
         firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
         strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a") ||
         count != 1 || size < 2) return 0;
+    if (initial_count != 8 || initial_size < initial_count * 4U) return 0;
+    for (size_t i = 0; i < initial_count; ++i) {
+        uint8_t scratch[16], before[16];
+        const uint8_t *r = initial + i * 4U;
+        memcpy(scratch, wram + 0x675d4U, sizeof(scratch));
+        memcpy(before, scratch, sizeof(before));
+        if (nexus_v1_bkr_continue_project_level_scratch(r, 3, i, scratch, sizeof(scratch)) ||
+            memcmp(scratch, before, sizeof(scratch)) ||
+            !nexus_v1_bkr_continue_project_level_scratch(r, 4, i, scratch, sizeof(scratch)) ||
+            scratch[0] != 0x10 || scratch[1] != (r[1] & 7U) ||
+            memcmp(scratch + 2, before + 2, 4) || scratch[6] != r[2] ||
+            scratch[7] != (uint8_t)(i << 4) || scratch[8] != ((r[1] & 8U) != 0) ||
+            scratch[14] != 0 || scratch[15] != r[3]) return 0;
+        for (unsigned j = 9; j < 14; ++j) if (scratch[j]) return 0;
+    }
     /* The captured context points to the 512-entry table at 0x06064dd4.
      * The first blank after this gameplay capture is slot 32. */
     memcpy(table, wram + 0x64dd4U, sizeof(table));
@@ -369,7 +385,10 @@ static int check_card(const char *root, const Corpus *c)
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
-        if (c == &corpus[0] && !check_entity_pairs(bytes + level->offset + layout.parts[1].offset,
+        if (c == &corpus[0] && !check_level_tables(
+                bytes + level->offset + layout.parts[0].offset,
+                layout.parts[0].span, layout.parts[0].count,
+                bytes + level->offset + layout.parts[1].offset,
                 layout.parts[1].span, layout.parts[1].count,
                 bytes + level->offset + layout.parts[2].offset,
                 layout.parts[2].span, layout.parts[2].count,

@@ -74,6 +74,23 @@ def verify(card, root):
     section = card[level:level + word(card, 0x32)]
     require(len(section) == 0x148, "unexpected level section")
     parts = [(word(section, 4 + i * 4), word(section, 6 + i * 4)) for i in range(9)]
+    initial = trace(root / "initial")
+    offset, count = parts[0]
+    require(count == 8, "unexpected initial record count")
+    base = 0x060675d4
+    expected = {pc: [] for pc in (0x06021964, 0x06021970, 0x0602198a,
+                                  0x06021990, 0x06021998, 0x060219a6, 0x060219b4)}
+    for i in range(count):
+        source = section[offset + i * 4:offset + (i + 1) * 4]
+        for pc, field, width, value in (
+                (0x06021964, 0, 1, 0x10), (0x06021970, 1, 1, source[1] & 7),
+                (0x0602198a, 6, 1, source[2]), (0x06021990, 7, 1, (i & 15) << 4),
+                (0x06021998, 14, 2, source[3]), (0x060219a6, 8, 1, int(bool(source[1] & 8)))):
+            expected[pc].append((base + field, width, value))
+        expected[0x060219b4].extend((base + field, 1, 0) for field in range(9, 14))
+    for pc, values in expected.items():
+        require([store_tuple(r) for r in stores(initial, 0x06021926, pc)] == values,
+                "initial scratch stores differ")
     entity = trace(root / "entity")
     pairs = section[parts[1][0]:parts[1][0] + parts[1][1] * 2]
     first = stores(entity, 0x060219e6, 0x06021a00)
@@ -112,7 +129,7 @@ def verify(card, root):
         low = (starts[start] >> 8) & 0x0f
         require(store_tuple(words[i]) == (start + 8, 4, 0x01000000 if state == 0x10 else 0) and
                 store_tuple(flags[i]) == (start + 2, 1, state | low), "level entry store differs")
-    print("PASS: retail pair, 46 entity states and 8 level entry states match Ymir stores")
+    print("PASS: initial scratch, retail pair, 46 entity states and 8 level entries match Ymir stores")
 
 
 def main():

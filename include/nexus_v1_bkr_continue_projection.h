@@ -92,6 +92,12 @@ typedef struct {
 int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     Nexus_V1_BkrLevelObjects *objects);
 
+/* Direct scratch-record stores in FUN_06021926. Bytes +2..+5 come from
+ * indirect callbacks and remain unchanged. index is the record ordinal. */
+#define NEXUS_V1_BKR_LEVEL_SCRATCH_BYTES 16U
+int nexus_v1_bkr_continue_project_level_scratch(const uint8_t *record, size_t size,
+    size_t index, uint8_t *scratch, size_t scratch_size);
+
 /* Apply the direct header stores from FUN_060312cc to an existing
  * Saturn-order object. Allocation, indirect stores and the remaining
  * object fields are owned by the caller. Failure leaves the row unchanged. */

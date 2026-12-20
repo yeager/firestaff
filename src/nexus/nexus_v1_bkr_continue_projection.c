@@ -162,6 +162,24 @@ int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_level_scratch(const uint8_t *record, size_t size,
+    size_t index, uint8_t *scratch, size_t scratch_size)
+{
+    uint8_t source[4];
+    if (!record || size < sizeof(source) || !scratch ||
+        scratch_size < NEXUS_V1_BKR_LEVEL_SCRATCH_BYTES) return 0;
+    memcpy(source, record, sizeof(source));
+    scratch[0] = 0x10U;
+    scratch[1] = source[1] & 7U;
+    scratch[6] = source[2];
+    scratch[7] = (uint8_t)((index & 15U) << 4);
+    scratch[8] = (source[1] & 8U) ? 1U : 0U;
+    memset(scratch + 9, 0, 5);
+    scratch[14] = 0;
+    scratch[15] = source[3];
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size)
 {

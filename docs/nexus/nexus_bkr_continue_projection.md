@@ -492,6 +492,11 @@ exercises menu presentation, navigation, rejected load and return to title.
 
 ### Saved level objects
 
+`nexus_v1_bkr_continue_project_level_scratch` applies the direct
+stores of `FUN_06021926` for one four-byte part-0 record. The caller
+supplies the record ordinal. The helper preserves bytes +2 through +5,
+which the retail routine obtains through indirect callbacks.
+
 `nexus_v1_bkr_continue_level_objects` bounds the ninth level part as read by
 `FUN_060312cc`. It follows the byte-sized auxiliary offset, handles the
 five- and six-byte auxiliary records, and aligns the following object stream
@@ -535,17 +540,18 @@ the captured WorkRAM table at 0x060d1b44.
 
 ### Frame-409 loader writes
 
-Two bounded Ymir `--debug` replays record the actual Continue writes.
+Three bounded Ymir `--debug` replays record the actual Continue writes.
 The first records the part-1 pair and all 46 part-2 bytes at the
 instructions in `FUN_060219e6` and `FUN_06021a22`. The second records
 all eight part-3 writes from `FUN_06021ac4`, including their preserved
-low nibbles and four-byte values. Both bundles report zero dropped rows.
+low nibbles and four-byte values. The third records the direct scratch
+stores for all eight part-0 records. All bundles report zero dropped rows.
 These traces establish the direct stores. The indirect callback branches
 remain separate work.
 
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
-both trace bundles and CSV files. Verify it with the original two-champion
+the trace bundles and CSV files. Verify it with the original two-champion
 card using
 
 ```sh
@@ -559,7 +565,8 @@ with the prepared title state in slot 3. The state file SHA-256 was
 `5305322a5a329926ad310627c5e98caef77dd177569478486575c1b2dbbdf1cf`.
 The pad schedule was `0:down:5 30:a:5 250:left:5 300:a:5 400:a:5`,
 passed as separate `--capture-pad-input` arguments. The trace ranges
-were `0x06064dd4..0x060675d4` and `0x060d1b44..0x060d1bd4`.
+were `0x06064dd4..0x060675d4`, `0x060d1b44..0x060d1bd4` and
+`0x060675d4..0x06067654`.
 Use the paired profile and state to reproduce the addresses.
 
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
