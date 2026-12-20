@@ -46070,6 +46070,15 @@ add_executable(test_nexus_v1_dgn_material_raster
     set_tests_properties(csb_v1_atari_message_area PROPERTIES
         LABELS "tier2;csb;atari;data_free")
 
+    add_executable(test_csb_v1_atari_st_cursor
+        tests/test_csb_v1_atari_st_cursor.c)
+    target_include_directories(test_csb_v1_atari_st_cursor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_atari_st_cursor
+        COMMAND test_csb_v1_atari_st_cursor)
+    set_tests_properties(csb_v1_atari_st_cursor PROPERTIES
+        LABELS "tier2;csb;atari;unit;data_free")
+
     add_executable(test_csb_v1_atari_hud_bar_graphs
         tests/test_csb_v1_atari_hud_bar_graphs.c
         src/csb/csb_v1_atari_hud_bar_graphs.c

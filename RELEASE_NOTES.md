@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve native CSB Amiga scroll text spacing and restore Atari ST cursor artwork and zones.
+
 - Avoid a redundant indexed palette conversion on each CSB Amiga gameplay frame.
 
 - Restore CSB FM Towns entrance keyboard commands for Return and Ctrl+Q.

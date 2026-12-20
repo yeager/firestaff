@@ -104,6 +104,7 @@ enum {
 #include "csb_v1_csbwin_viewport_graphics_map.h"
 #include "csb_v1_viewport_f0110_door_button_pc34_compat.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "csb_v1_atari_st_cursor.h"
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
 #include "m11_csb_atari_st_fade.h"
@@ -16003,8 +16004,8 @@ int m11_csb_draw_amiga_scroll_panel(
             unsigned char glyph = (unsigned char)lines[i][c];
             if (glyph >= 'A' && glyph <= 'Z') glyph -= 64u;
             else if (glyph >= 0x7bu) glyph -= 96u;
-            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
-                                   x + (int)c * 6, 33 + y, glyph, 0u, 15, 1);
+            m11_csb_amiga_draw_text_char(&state->originalFont, fb, width, height,
+                                         x + (int)c * 6, 33 + y, glyph, 0u, 15, 1);
         }
     }
     return 1;
@@ -55858,6 +55859,7 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     M12_MenuInput previous_theron_control = M12_MENU_INPUT_NONE;
     M12_MenuInput current_theron_control = M12_MENU_INPUT_NONE;
     int track_theron_control = 0;
+    int csb_cursor_moved = 0;
     if (state && state->dm1IigsActive) {
         if (state->v1FoodCommandPending) return M11_GAME_INPUT_IGNORED;
         state->pointerPositionKnown = 1;
@@ -55950,6 +55952,8 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         return previous!=M11_GameView_TheronNativePanelBitsAt(x,y) ?
             M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
+    csb_cursor_moved = !state->pointerPositionKnown ||
+        state->pointerX != x || state->pointerY != y;
     state->pointerPositionKnown = 1;
     state->pointerX = x;
     state->pointerY = y;
@@ -55978,6 +55982,10 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
     }
+    /* A source-drawn Atari cursor must be erased and presented at its new
+     * position even while the game clock is waiting for input. */
+    if (csb_cursor_moved && M11_GameView_CsbAtariCursorReady(state))
+        return M11_GAME_INPUT_REDRAW;
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2State.leader_hand_object != 0u &&
         M11_GameView_Dm2LeaderHandObjectIconAvailable(state)) {
@@ -84153,6 +84161,55 @@ static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
     return 1;
 }
 
+static CsbStCursor s_csb_st_cursor;
+static char s_csb_st_cursor_path[512];
+static int s_csb_st_cursor_valid;
+
+int M11_GameView_CsbAtariCursorReady(const M11_GameViewState* state)
+{
+    const CSB_V1_BootProfile *p;
+    if (!state || !state->active || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->pointerPositionKnown || state->csbAtariStHeldChampionIconOrdinal ||
+        state->csbState.startup_title_active ||
+        state->csbState.startup_entrance_active ||
+        !(p = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        (p->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         p->variant_id != CSB_V1_VARIANT_ST21_EN) ||
+        !p->graphics_verified ||
+        strcmp(p->graphics_md5, "ebf6a57af3f27782e358c0490bfd2f2e") ||
+        !p->graphics_path[0]) return 0;
+    if (!s_csb_st_cursor_valid || strcmp(s_csb_st_cursor_path, p->graphics_path)) {
+        s_csb_st_cursor_valid = csb_st_cursor_load(p->graphics_path, p->media_graphics_bytes,
+            p->media_graphics_size, &s_csb_st_cursor);
+        if (!s_csb_st_cursor_valid) return 0;
+        snprintf(s_csb_st_cursor_path, sizeof(s_csb_st_cursor_path), "%s", p->graphics_path);
+    }
+    return 1;
+}
+
+static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
+                                   unsigned char *fb, int w, int h)
+{
+    const CSB_V1_BootProfile *p;
+    const unsigned char *pixels;
+    int type, inventory, x, y;
+    if (!fb || !M11_GameView_CsbAtariCursorReady(s)) return 0;
+    p = (const CSB_V1_BootProfile *)s->csbBootProfile;
+    inventory = s->inventoryPanelActive ? m11_inventory_champion_index(s) + 1 : 0;
+    type = csb_st_cursor_type(s->pointerX, s->pointerY, p->runtime.champion_count,
+        inventory, p->runtime.leader_index,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
+    if (type == CSB_ST_CURSOR_OBJECT) return 0;
+    pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
+    for (y = 0; y < 16; ++y) for (x = 0; x < 16; ++x) {
+        int dx = s->pointerX+x, dy = s->pointerY+y;
+        unsigned char color = pixels[y*16+x];
+        if (color != 12 && dx >= 0 && dx < w && dy >= 0 && dy < h)
+            fb[dy*w+dx] = color;
+    }
+    return 1;
+}
+
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -84163,6 +84220,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     uint8_t pointerBitmap[REDMCSB_F0702_POINTER_BITMAP_BYTES_PC34];
     int iconIndex;
     if (M11_GameView_Dm1SourcePointerHidden(state)) return;
+    if (m11_draw_csb_st_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     /* GS composes its source-owned icon cursor in the native Draw path. */
     if (!state || state->dm1IigsActive || !framebuffer || !state->pointerPositionKnown ||

@@ -5846,3 +5846,13 @@ back-face sensors on ST20/ST21 while preserving F31 behavior. Tests cover
 all directions, atlas clipping and transparency. The ST21 original contains
 the expected C026 atlas and C127 sensors. Matched in-game pixels remain
 unverified.
+
+## CSB Amiga scroll spacing and Atari pointer (2026-12-20)
+
+The Amiga scroll uses the five-column source glyph blit and preserves the
+sixth column of the panel. Atari ST20/ST21 arrow and hand pixels are decoded
+from the verified original GRAPHICS.DAT item 562, with F0073 pointer zones.
+Pointer movement requests a redraw while the source clock waits for input.
+Synthetic planar and public pointer-render tests pass. Held champion cursors
+retain the host fallback pending a source-backed implementation. Matched
+interactive cursor timing remains unverified.
