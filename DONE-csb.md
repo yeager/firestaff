@@ -1,3 +1,11 @@
+## CSB FM Towns retail graphics batch verification (2026-12-20)
+
+The original-media graphics regression now decodes every classified image
+through the production item lookup for both F31E and F31J. Local matching
+media produced 673 decoded images per edition, with no failures. Pixel
+receipts also match an independent logical-pixel interpretation of ReDMCSB
+IMAGE2.C F0689. This does not verify interactive viewport composition.
+
 ## CSB Atari resting keyboard ownership (2026-12-20)
 
 COMMAND.C G0460/G0461 contain no Atari keyboard commands. The native

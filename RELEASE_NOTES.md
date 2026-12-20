@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify every classified CSB FM Towns image in both retail editions.
+
 - Preserve CSB Atari resting keyboard ownership without blocking pointer wake.
 
 - Close the CSB Amiga inventory container before entering rest.

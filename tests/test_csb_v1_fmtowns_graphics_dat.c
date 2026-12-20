@@ -244,6 +244,76 @@ static void test_f31_cedt_ascii_font_metrics(void) {
            "F31 CEDT ASCII route rejects Japanese bytes");
 }
 
+/* Fold a 32-bit value in little-endian order for the source raster receipt. */
+static uint32_t f31_batch_hash_word(uint32_t hash, uint32_t value)
+{
+    for (unsigned i = 0u; i < 4u; ++i) {
+        hash = (hash ^ (uint8_t)(value >> (i * 8u))) * 16777619u;
+    }
+    return hash;
+}
+
+/* Exercise the production item lookup and decoder for every image in
+ * each retail edition, including the Japanese payload. Data records and
+ * empty slots are classified by their native header before decoding. */
+static void assert_real_f31_image_batch(const uint8_t *data, size_t size,
+                                        uint32_t expected_images,
+                                        uint32_t source_hash,
+                                        const char *edition)
+{
+    size_t offset = 4u + 728u * 8u;
+    unsigned decoded = 0u, failed = 0u, skipped = 0u;
+    uint32_t raster_hash = 2166136261u;
+    if (!data || size < offset || !csb_v1_fmtowns_graphics_probe(data, size) ||
+        rd16le(data + 2u) != 728u) {
+        ASSERT(0, "F31 image batch has a valid container");
+        return;
+    }
+    for (uint16_t i = 0u; i < 728u; ++i) {
+        uint16_t comp = rd16le(data + 4u + (size_t)i * 2u);
+        uint16_t width = rd16le(data + 4u + 728u * 4u + (size_t)i * 4u);
+        uint16_t height = rd16le(data + 4u + 728u * 4u + (size_t)i * 4u + 2u);
+        if (offset > size || comp > size - offset) {
+            ASSERT(0, "F31 image batch payload stays within container");
+            return;
+        }
+        if (comp < 4u || !width || !height || width > 640u || height > 400u ||
+            rd16le(data + offset) != width || rd16le(data + offset + 2u) != height) {
+            ++skipped;
+        } else {
+            size_t capacity = (size_t)width * height;
+            uint8_t *pixels = (uint8_t *)malloc(capacity);
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            if (pixels && csb_v1_fmtowns_graphics_decode_item(
+                    data, size, i, pixels, capacity, &receipt) &&
+                receipt.valid && receipt.width == width && receipt.height == height)
+            {
+                ++decoded;
+                raster_hash = f31_batch_hash_word(raster_hash, i);
+                raster_hash = f31_batch_hash_word(raster_hash, width);
+                raster_hash = f31_batch_hash_word(raster_hash, height);
+                raster_hash = f31_batch_hash_word(raster_hash, receipt.pixel_fnv1a);
+            }
+            else {
+                ++failed;
+                printf("FAIL %s image %u: %ux%u\n", edition, i, width, height);
+            }
+            free(pixels);
+        }
+        offset += comp;
+    }
+    printf("  %s batch: %u decoded, %u failed, %u skipped\n",
+           edition, decoded, failed, skipped);
+    ASSERT(decoded >= 650u, "F31 batch decodes at least 650 images");
+    ASSERT(failed == 0u && decoded == expected_images,
+           "F31 batch decodes every classified image");
+    /* ReDMCSB IMAGE2.C F0689/F0685/F0686/F1003. An independent
+     * logical-pixel implementation produced these receipts from the
+     * hash-identified retail sets. Fold index, width, height and pixel FNV
+     * for each image, in source order. No original pixels are embedded. */
+    ASSERT(raster_hash == source_hash, "F31 batch matches source raster receipt");
+}
+
 static void test_real_data(void) {
     char path_en[512], path_jp[512];
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
@@ -370,50 +440,7 @@ static void test_real_data(void) {
         }
     }
 
-    /* Batch decode all image items */
-    {
-        size_t payload_start = 4u + 728u * 2u + 728u * 2u + 728u * 4u;
-        size_t item_off = payload_start;
-        uint16_t decoded = 0, failed = 0, skipped = 0;
-        uint16_t i;
-        for (i = 0; i < 728; i++) {
-            uint16_t comp = rd16le(data + 4 + i * 2);
-            uint16_t cw = rd16le(data + 4 + 728*4 + i*4);
-            uint16_t ch = rd16le(data + 4 + 728*4 + i*4 + 2);
-
-            if (comp == 0 || cw == 0 || ch == 0 || cw > 640 || ch > 400 ||
-                comp < 4) {
-                skipped++;
-                item_off += comp;
-                continue;
-            }
-            /* Skip data records where item header doesn't match container */
-            {
-                uint16_t iw = rd16le(data + item_off);
-                uint16_t ih = rd16le(data + item_off + 2);
-                if (iw != cw || ih != ch) {
-                    skipped++;
-                    item_off += comp;
-                    continue;
-                }
-            }
-
-            size_t pixel_count = (size_t)cw * ch;
-            uint8_t *pixels = (uint8_t *)calloc(1, pixel_count);
-            if (pixels) {
-                int ok = csb_v1_fmtowns_img2_decode(
-                    data + item_off, comp, cw, ch,
-                    pixels, pixel_count, NULL);
-                if (ok) decoded++;
-                else { failed++; printf("  FAIL item %u: %ux%u comp=%u\n", i, cw, ch, comp); }
-                free(pixels);
-            }
-            item_off += comp;
-        }
-        printf("  Batch: %u decoded, %u failed, %u skipped\n",
-               decoded, failed, skipped);
-        ASSERT(decoded >= 650, "batch decode >=650 items");
-    }
+    assert_real_f31_image_batch(data, size, receipt.image_item_count, 0xe66dabcdU, "EN");
 
     free(data);
 
@@ -443,6 +470,7 @@ static void test_real_data(void) {
         printf("  JP: %u images, %u empty, %u data records\n",
                receipt.image_item_count, receipt.empty_item_count,
                receipt.data_item_count);
+        assert_real_f31_image_batch(data, size, receipt.image_item_count, 0xb54851b3U, "JP");
         free(data);
     } else {
         printf("SKIP: FM Towns CSB Japanese GRAPHICS.DAT not available\n");
