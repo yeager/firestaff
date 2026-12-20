@@ -757,3 +757,9 @@ The optional `tests/test_nexus_v1_runtime_pitch_pointer.sh` regression uses
 Xvfb and xdotool to send physical keyboard events to the debug retail scene.
 It requires the same capture variables as the runtime camera input test and
 checks the pitch at both pointer toggles.
+
+`tests/test_nexus_v1_runtime_mouse_hold.sh` exercises a physical primary-button
+hold on the movement pad and checks that repeats stop after release. With
+`--debug`, accepted held actions emit `pointer-hold` receipts at the mapped
+source coordinates. The test uses an isolated Xvfb display and the same retail
+capture variables as the camera input test.

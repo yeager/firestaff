@@ -13974,7 +13974,13 @@ static M11_GameInputResult m11_held_nexus_mouse_motion(M11_GameViewState *view)
     pad = &view->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
     if (M11_NexusMovementPadInputAt(x, y, pad->x1, pad->y1, pad->x2, pad->y2) ==
         M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
-    return m11_current_mouse_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    {
+        M11_GameInputResult result = m11_current_mouse_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (result != M11_GAME_INPUT_IGNORED)
+            m11_debug_game_pointer(view, "pointer-hold", x, y, result);
+        return result;
+    }
 }
 
 static int m11_nexus_scene_active(const M11_GameViewState *view)
