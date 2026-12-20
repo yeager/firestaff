@@ -908,7 +908,8 @@ typedef struct {
 } DM1_WallFrame;
 
 typedef enum {
-    /* Transaction only. F0116 has no D3L button draw. */
+    /* Transactions without an F0110 button draw. */
+    DM1_VIEW_DOOR_TRANSACTION_D2L = -2,
     DM1_VIEW_DOOR_TRANSACTION_D3L = -1,
     DM1_VIEW_DOOR_BUTTON_D3R = 0, /* C0_VIEW_DOOR_BUTTON_D3R */
     DM1_VIEW_DOOR_BUTTON_D3C = 1, /* C1_VIEW_DOOR_BUTTON_D3C */

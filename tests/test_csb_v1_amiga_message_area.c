@@ -156,6 +156,15 @@ int main(void)
         CHECK(memcmp(&a, &before, sizeof(a)) == 0);
         CHECK(!csb_amiga_message_print(&a, font, sizeof(font), "\200", 3, 10, &waited));
         CHECK(memcmp(&a, &before, sizeof(a)) == 0);
+        /* F0045 advances a non-bottom row without clearing G0355.
+         * F0046 waits for the prior direct fragment before drawing the
+         * wrapped continuation. */
+        csb_amiga_message_init(&a);
+        a.row = 0;
+        a.column = 300;
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "AA AA", 3, 10, &waited));
+        CHECK(waited == 1 && a.row == 1 && a.column == 24);
+        CHECK(a.screen[0][300] == 3 && a.screen[7][12] == 3);
         /* F0646 splits an overlong word even without a space. */
         {
             char word[61];
