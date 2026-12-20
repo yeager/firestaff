@@ -1772,6 +1772,28 @@ typedef struct {
     uint32_t palette_hash;
 } DM2_V1_IndoorLiveMissilePicstPlan;
 
+/* DRAW_TELEPORTER_TILE source command before special-effects composition. */
+typedef struct {
+    int valid;
+    uint8_t source_cell;
+    uint8_t category;
+    uint8_t index;
+    uint8_t effect_base;
+    uint8_t effect_field;
+    uint8_t mask_field;
+    uint8_t mask_present;
+    uint8_t mask_mirror;
+    uint8_t input_width;
+    uint8_t input_height;
+    uint16_t rect_id;
+    int16_t source_x;
+    int16_t source_y;
+    DM2_V1_ViewportRect destination;
+    uint32_t raw4_hash;
+    uint32_t effect_material_hash;
+    uint32_t mask_material_hash;
+} DM2_V1_ViewportTeleporterTilePlan;
+
 typedef struct {
     DM2_V1_ItemRender item;
     int item_present;
@@ -1956,6 +1978,11 @@ typedef struct {
     int dirty;                 /* 1=viewport needs full redraw */
     int tick_count;           /* frame counter for weather animation */
     uint32_t random_seed;      /* skproject RAND02-compatible render seed */
+    uint32_t (*source_rand24)(void *user);
+    int (*source_randbit)(void *user);
+    void *source_rand_user;
+    DM2_V1_ViewportTeleporterTilePlan last_source_teleporter_tile_plan;
+    int source_teleporter_effect_drawn_count;
 
     DM2_V1_ViewportAssetFetch asset_fetch;
     void *asset_user;
@@ -2826,6 +2853,10 @@ int dm2_v1_viewport_plan_indoor_live_missile_picst(
     const DM2_V1_ViewportState *s,
     const DM2_V1_IndoorLiveMissileEvent *event,
     DM2_V1_IndoorLiveMissilePicstPlan *out_plan);
+int dm2_v1_viewport_plan_teleporter_tile(
+    const DM2_V1_ViewportState *s, int source_cell,
+    uint8_t category, uint8_t index,
+    DM2_V1_ViewportTeleporterTilePlan *out_plan);
 int dm2_v1_viewport_build_carried_item_render_plan(
     const DM2_V1_ViewportState *s,
     DM2_V1_CarriedItemRenderPlan *out_plan);

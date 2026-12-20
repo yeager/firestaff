@@ -403,7 +403,7 @@ void dm2_v1_blit_blitline_48_plain(DM2_V1_BlitterState *st,
     const uint8_t *pal = st->cb.get_pal16to256(st->cb.ctx);
 
     if (IS_ODD(srcofs)) {
-        dest256[destofs++] = pal[pix16_ltor(src16[srcofs / 2])];
+        dest256[destofs++] = pal[pix16_getr(src16[srcofs / 2])];
         srcofs++;
         pixels--;
     }

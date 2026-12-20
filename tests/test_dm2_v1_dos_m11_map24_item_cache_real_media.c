@@ -2,6 +2,7 @@
 #include "render_sdl_m11.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_drops.h"
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_skproject_core.h"
@@ -59,6 +60,8 @@ int main(void)
     DM2_V1_StartupMenuPointerLayout menu;
     DM2_V1_ViewportM11FrameReceipt frame;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    DM2_V1_ViewportState teleporter_viewport = {0};
+    DM2_V1_ViewportTeleporterTilePlan teleporter_plan = {0};
     DM2_V1_DungeonInputOwner input;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
     const DM2_V1_DungeonData *dungeon = NULL;
@@ -71,6 +74,7 @@ int main(void)
     uint8_t pixels[M11_FB_WIDTH * M11_FB_HEIGHT];
     int click_x = -1, click_y = -1;
     uint16_t selected = 0;
+    uint32_t source_rng_before = 0u, source_rng_after = 0u;
     int stage = 0, started = 0;
 
     if (!archive || !archive[0]) return 77;
@@ -101,6 +105,52 @@ int main(void)
             menu.new_game.y + menu.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !view.dm2State.level_loaded) goto fail;
+
+    /* Original DOS map 3 has one visible tile-class-5 teleporter at
+     * (7,6), viewed from the passable (7,7) square facing north. */
+    dm2_v1_runtime_set_position(3, 7, 7, 0);
+    teleporter_viewport.asset_profile = view.dm2BootProfile;
+    teleporter_viewport.asset_loader = dm2_v1_boot_asset_loader(
+        (DM2_V1_BootProfile *)view.dm2BootProfile);
+    if (!dm2_v1_viewport_plan_teleporter_tile(
+            &teleporter_viewport, 3, 24u, 0u, &teleporter_plan) ||
+        !teleporter_plan.valid || teleporter_plan.rect_id != 0x02c1u ||
+        teleporter_plan.effect_base != 0x3du ||
+        teleporter_plan.effect_field != 20u ||
+        teleporter_plan.mask_present ||
+        teleporter_plan.input_width != 160u ||
+        teleporter_plan.input_height != 111u ||
+        !teleporter_plan.raw4_hash ||
+        !teleporter_plan.effect_material_hash) goto fail;
+    {
+        int w = 0, h = 0, max_pixel = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *image = dm2_v1_asset_load_image_field(
+            teleporter_viewport.asset_loader, 24u, 0u, 20u,
+            &w, &h, &format);
+        if (!image) goto fail;
+        for (int i = 0; i < w * h; ++i)
+            if (image[i] > max_pixel) max_pixel = image[i];
+        dm2_v1_asset_free_pixels(image);
+        if (w != 32 || h != 32 || max_pixel > 15) goto fail;
+    }
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.blocked_material_draws != 0 ||
+        ownership.source_teleporter_effect_gdat_blits != 1 ||
+        ownership.source_teleporter_effect_material_hash !=
+            teleporter_plan.effect_material_hash) goto fail;
+    {
+        DM2_V1_DropRng expected_rng = {0};
+        expected_rng.random = source_rng_before;
+        (void)dm2_v1_drops_rand24(&expected_rng);
+        (void)dm2_v1_drops_randbit(&expected_rng);
+        if (source_rng_after != expected_rng.random) goto fail;
+    }
 
     /* DOS original DB1 map41 (6,22) is a party teleporter to map24 (7,1).
      * Only the live party pose is moved to its passable north neighbor. */

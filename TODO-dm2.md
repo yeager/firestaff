@@ -4794,14 +4794,13 @@ support.
   cover only the tested paths.
 - Verify native teleporter field pixels and interactive visibility against an
   instrumented original. The source-owned renderer resolves per-cell RAW4
-  geometry and uses TELEPORTERS/0/0x14 with the native mask and flip. Local
-  DOS and FM Towns probes verify all 16 source crops are (0,0), and a
-  synthetic dispatch test covers geometry, mask and random-state advancement.
-  Full framebuffer parity, light/palette behavior, RNG cadence and
-  moving/hidden teleporter cases remain open. The legacy map-chip path is
-  still used outside source-authenticated scenes. The DOS map-41 teleporter
-  at (6,22) has an existing movement fixture and is a candidate for a
-  matched original-frame comparison.
+  geometry, mask and flip. Its source-cell-3 path at original DOS map 3
+  `(7,7,north)` uses the packed special-effects blitter and shared source RNG;
+  the original-media fixture verifies an accepted frame and material receipt.
+  Other cells still use the approximate decoded-image haze path. Full
+  framebuffer parity, light/palette behavior, RNG cadence and moving/hidden
+  teleporter cases remain open. The DOS map-41 DB1 teleporter has a movement
+  fixture but is not a visible tile-class-5 effect fixture.
 - Amiga inventory graphics are decoded, but pointer-to-slot input remains
   unresolved. SKProject v5 `uiinput.cpp` maps already-decoded events 20..65
   to inventory slots; it does not define Amiga pointer coordinates or their
