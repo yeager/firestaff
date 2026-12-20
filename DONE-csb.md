@@ -6023,3 +6023,11 @@ ReDMCSB GAMELOOP.C:150-219 owns CSB's input wait. Held movement now
 samples on the CSB idle tick, and SDL autorepeat no longer independently
 dispatches movement or turns. The focused cadence and default WASD/QE
 mapping test passes on trv2. Interactive keyboard timing remains unverified.
+
+## CSB Atari foreground door frame and pit (2026-12-20)
+
+DUNVIEW.C F0127 now draws the side-facing door frame and open floor pit
+before the ceiling pit and object pass. The frame uses the native wall-set
+graphic and composites the Thieves Eye hole before the transparent blit.
+The original-media test covers the normal frame and pit; interactive and
+Thieves Eye comparisons remain unverified.

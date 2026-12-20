@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Atari foreground side-door frames and open floor pits in ReDMCSB draw order.
+
 - Restore the CSB Atari nearest ceiling-pit pass before foreground objects.
 
 - Rotate CSB held movement keys fairly so a held forward key does not starve turns or strafing.

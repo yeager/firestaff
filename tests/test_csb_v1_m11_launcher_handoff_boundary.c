@@ -7148,7 +7148,7 @@ extern int M11_GameView_TestPresentCsbAtariCachedViewport(
  * geometry and before F0115. Exercise the actual Atari source-frame owner
  * with the same original graphics as the surrounding fixture. Synthetic
  * maps isolate the one upper square without altering original media. */
-static void expect_atari_f0c_ceiling_pit(M11_GameViewState *view,
+static void expect_atari_f0c_geometry(M11_GameViewState *view,
                                           CSB_V1_BootProfile *profile,
                                           const CSB_V1_DungeonData *original)
 {
@@ -7196,6 +7196,7 @@ static void expect_atari_f0c_ceiling_pit(M11_GameViewState *view,
     profile->runtime.current_level = 0;
     profile->runtime.party_x = profile->runtime.party_y = 5;
     profile->runtime.party_dir = 0;
+    profile->runtime.party_state.Event73CountThievesEye = 0;
     view->csbAtariStSourceViewportValid = 0;
     M11_GameView_TestPrepareCsbAtariSourceFrame(view);
     if (!view->csbAtariStSourceViewportValid) {
@@ -7229,6 +7230,44 @@ static void expect_atari_f0c_ceiling_pit(M11_GameViewState *view,
                         view->csbAtariStSourceViewport[y * 224 + x])
                         changed = -1;
         expect_true(changed > 0, "Atari F0C changes stay inside C068");
+    }
+    if (changed > 0) {
+        int frame_changed = 0, outside = 0;
+        squares[121 + 5 * 11 + 5] = 0x40;
+        squares[5 * 11 + 5] = 0x80; /* door side, axis matches direction 0 */
+        profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+        profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+        view->csbAtariStSourceViewportValid = 0;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        expect_true(view->csbAtariStSourceViewportValid,
+                    "Atari F0C side-door source frame is admitted");
+        if (view->csbAtariStSourceViewportValid) {
+            for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x)
+                    if (closed[y * 224 + x] !=
+                        view->csbAtariStSourceViewport[y * 224 + x]) {
+                        if (x >= 96 && x <= 127 && y <= 122) ++frame_changed;
+                        else ++outside;
+                    }
+            expect_true(frame_changed > 0 && outside == 0,
+                        "Atari F0C side-door paints only G0172");
+        }
+    }
+    squares[5 * 11 + 5] = 0x48; /* open, visible pit under the party */
+    profile->runtime.csbwin_random_seed = saved.csbwin_random_seed;
+    profile->runtime.csbwin_random_seed_valid = saved.csbwin_random_seed_valid;
+    view->csbAtariStSourceViewportValid = 0;
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    expect_true(view->csbAtariStSourceViewportValid,
+                "Atari F0C floor-pit source frame is admitted");
+    if (view->csbAtariStSourceViewportValid) {
+        int pit_changed = 0;
+        rect = &layout.floor_pit_rectangles[1];
+        for (int y = rect->y1; y <= rect->y2 && y < 136; ++y)
+            for (int x = rect->x1; x <= rect->x2 && x < 224; ++x)
+                pit_changed += closed[y * 224 + x] !=
+                               view->csbAtariStSourceViewport[y * 224 + x];
+        expect_true(pit_changed > 0, "Atari F0C open pit paints G0150");
     }
 done:
     profile->runtime = saved;
@@ -7480,7 +7519,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     if (profile) {
-        expect_atari_f0c_ceiling_pit(view, profile, candidate);
+        expect_atari_f0c_geometry(view, profile, candidate);
         expect_atari_mini_teleporter_field(view, candidate, profile);
         expect_atari_mini_random_wall_ornament(view, candidate, profile);
     } else {
