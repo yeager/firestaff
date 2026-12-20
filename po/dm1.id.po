@@ -2653,6 +2653,7 @@ msgstr "PERMAINAN DIBEKUKAN"
 #: src/engine/m11_game_view.c:102876 src/engine/m11_game_view.c:102879
 #: src/engine/m11_game_view.c:102884 src/engine/m11_game_view.c:102755
 #: src/engine/m11_game_view.c:102820 src/engine/m11_game_view.c:102835
+#: src/engine/m11_game_view.c:102845
 msgid "RESTART THIS GAME"
 msgstr "MULAI ULANG PERMAINAN INI"
 
@@ -2853,5 +2854,6 @@ msgstr "MULAI ULANG PERMAINAN INI"
 #: src/engine/m11_game_view.c:102877 src/engine/m11_game_view.c:102880
 #: src/engine/m11_game_view.c:102885 src/engine/m11_game_view.c:102756
 #: src/engine/m11_game_view.c:102821 src/engine/m11_game_view.c:102836
+#: src/engine/m11_game_view.c:102846
 msgid "QUIT GAME"
 msgstr "KELUAR DARI PERMAINAN"
