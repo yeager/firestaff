@@ -260,4 +260,103 @@ static inline bool theron_v1_startup_selected_surface_step(
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Selected list continuation. Calls are executed with their real stack
+ * frames. The drawing callees and the US final jump remain handoffs. */
+static inline bool theron_v1_startup_selected_list_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+ const uint8_t jc[]={0x20,0x20,0xa1,0x44,0x0e,0x7a,0xc8,0x80,0xe5,
+                    0x8c,0x74,0x28,0x60,0x5a,0x20,0x15,0xa4};
+ const uint8_t uc[]={0xc2,0xa2,0x35,0x62,0x48,0xb1,0x99,0xf0,0x1e,
+  0xc9,0x0a,0xf0,0x16,0xc9,0x20,0xd0,0x11,0xe0,0x00,0x10,0x0b,
+  0xa2,0x35,0x68,0x48,0xa8,0xa9,0x0d,0x91,0x99,0x80,0x03,
+  0x68,0x5a,0xca,0x68,0xc8,0x80,0xdd,0x98,0x7a,0xc9,0x00,
+  0xf0,0x10,0xe0,0x00,0x10,0x04,0xa9,0x0d,0x91,0x99,
+  0x20,0x1b,0xa3,0xa9,0x46,0x8d,0x34,0x29,0xa2,0x05,0x4c,0x84,0x5e};
+ uint8_t m4,m5,lo,hi,v;
+ if(!cpu || !cycles || (cpu->p&0x28u) || !sc_frame(b,jp) || !sc_region(b,jp) ||
+    b->mpr[5]!=0x71u || !dc_r(b,0x21ef,&m4) || m4!=b->mpr[4] ||
+    !dc_r(b,0x21f0,&m5) || m5<0x68u || m5>0x87u ||
+    !sc_code(b,jp?0xa4a8u:0x5e1eu,jp?jc:uc,jp?sizeof jc:sizeof uc))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+#define R(a,v) do { if(!dc_r(b,(a),&(v))) return false; } while(0)
+#define W(a,v) do { if(!dc_w(b,(a),(v))) return false; } while(0)
+ if(jp) {
+  if(c.sp!=((c.pc==0xa4a8u || c.pc==0xa4b6u)?0xebu:0xecu) ||
+     !sc_word(b,0xed,0x5e1bu))
+   return false;
+  switch(c.pc) {
+  case 0xa4a8: case 0xa4b6:
+   if(!sc_jsr(b,&c,c.pc==0xa4a8u?0xa120u:0xa415u)) return false;
+   n=7; break;
+  case 0xa4b1: W(0x2874,c.y); c.pc+=3; n=5; break;
+  case 0xa4b4:
+   if(!dc_pop(b,&c,&lo) || !dc_pop(b,&c,&hi)) return false;
+   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+  case 0xa4b5:
+   if(!dc_push(b,&c,c.y)) return false;
+   ++c.pc; n=3; break;
+  default: return false;
+  }
+ } else {
+  /* The two stack bytes above the saved bank pair hold temporary A/Y. */
+  if(c.sp!=0xeeu && c.sp!=0xedu) return false;
+  switch(c.pc) {
+  case 0x5e1e: if(c.sp!=0xeeu) return false; c.y=0; ++c.pc; n=2; break;
+  case 0x5e1f: case 0x5e33: case 0x5e5b:
+   c.x=c.pc==0x5e5bu?5u:0x35u; dc_nz(&c,c.x); c.pc+=2; n=2; break;
+  case 0x5e21: c.a=0; ++c.pc; n=2; break;
+  case 0x5e22: case 0x5e36:
+   if(!dc_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
+  case 0x5e23:
+   R(0x2099,lo); R(0x209a,hi); R((uint16_t)((lo|((unsigned)hi<<8))+c.y),c.a);
+   dc_nz(&c,c.a); c.pc+=2; n=7; break;
+  case 0x5e25: case 0x5e29: case 0x5e49: {
+   bool take=(c.p&2u)!=0;
+   c.pc=c.pc==0x5e25u?(take?0x5e45u:0x5e27u):
+        c.pc==0x5e29u?(take?0x5e41u:0x5e2bu):(take?0x5e5bu:0x5e4bu);
+   n=take?4:2; break;
+  }
+  case 0x5e27: case 0x5e2b: case 0x5e47: {
+   uint8_t rhs=c.pc==0x5e27u?10u:c.pc==0x5e2bu?0x20u:0u;
+   c.p=(uint8_t)((c.p&~1u)|(c.a>=rhs)); dc_nz(&c,(uint8_t)(c.a-rhs));
+   c.pc+=2; n=2; break;
+  }
+  case 0x5e2d: {
+   bool take=!(c.p&2u); c.pc=take?0x5e40u:0x5e2fu; n=take?4:2; break;
+  }
+  case 0x5e2f: case 0x5e4b:
+   c.p|=1u; dc_nz(&c,c.x); c.pc+=2; n=2; break;
+  case 0x5e31: case 0x5e4d: {
+   bool take=!(c.p&0x80u); c.pc=c.pc==0x5e31u?(take?0x5e3eu:0x5e33u):
+    (take?0x5e53u:0x5e4fu); n=take?4:2; break;
+  }
+  case 0x5e35: case 0x5e3e: case 0x5e41: case 0x5e46:
+   if(!dc_pop(b,&c,&c.a)) return false;
+   dc_nz(&c,c.a); ++c.pc; n=4; break;
+  case 0x5e37: c.y=c.a; dc_nz(&c,c.y); ++c.pc; n=2; break;
+  case 0x5e38: case 0x5e4f:
+   c.a=0x0d; dc_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0x5e3a: case 0x5e51:
+   R(0x2099,lo); R(0x209a,hi); W((uint16_t)((lo|((unsigned)hi<<8))+c.y),c.a);
+   c.pc+=2; n=7; break;
+  case 0x5e3c: c.pc=0x5e41; n=4; break;
+  case 0x5e3f:
+   if(!dc_push(b,&c,c.y)) return false;
+   ++c.pc; n=3; break;
+  case 0x5e40: --c.x; dc_nz(&c,c.x); ++c.pc; n=2; break;
+  case 0x5e42: ++c.y; dc_nz(&c,c.y); ++c.pc; n=2; break;
+  case 0x5e43: c.pc=0x5e22; n=4; break;
+  case 0x5e45: c.a=c.y; dc_nz(&c,c.a); ++c.pc; n=2; break;
+  case 0x5e53: if(!sc_jsr(b,&c,0xa31b)) return false; n=7; break;
+  case 0x5e5d: c.pc=0x5e84; n=4; break;
+  default: return false;
+  }
+ }
+#undef R
+#undef W
+ *cpu=c; *cycles=n; return true;
+}
 #endif

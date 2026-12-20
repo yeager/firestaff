@@ -2373,3 +2373,11 @@ by original-media tests.
 The $3221 pointer setter returns into the $4C49 four-entry record
 loop. Original-media tests check the source data, carry handling and
 the next $4C62 handoff.
+
+The direct $4C62 mapper and $4C71 prefix now preserve the bank
+stack through the call to $33A1. The selected surface list executes
+through the regional next calls and returns in composed JP/US tests.
+
+The $33A1 prefix selects the source bank through $33BF. Original-media
+tests cover all four threshold branches and preserve the saved mapper
+frame. The selected list prefixes reach their regional next handoffs.

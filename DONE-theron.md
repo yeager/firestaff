@@ -16428,3 +16428,11 @@ return frame.
 The $3221 pointer setter now returns into the $4C49 four-entry
 record loop. Composed original JP/US tests verify each iteration,
 including carry reset and the handoff at $4C62.
+
+The direct record loop now preserves its bank stack through $4C62
+and reaches the $33A1 call. The selected surface path covers the
+regional list and spacing prefixes through their next calls or returns.
+
+The $33A1 prefix now selects and maps the source bank through $33BF.
+Original JP/US tests exercise all four threshold paths and the saved
+mapper frame.

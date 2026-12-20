@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron record mapper and selected surface list.
+
 - Extend the native Theron record loop after the pointer setter.
 
 - Extend the native Theron startup scan and selected surface caller.

@@ -2354,6 +2354,26 @@ static void check_loop4c49(const char *path,bool jp)
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x10a3+i,1,1,f)==1);
     }
+    for(unsigned i=0;i<15;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1ef800u+0x4c62u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+0xc62u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<15;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1ef800u+0x4b00u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+0xb00u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<47;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1ef800u+0x4c71u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+0xc71u+i,1,1,f)==1);
+    }
+    for(unsigned i=0;i<30;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1ba1u+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x13a1u+i,1,1,f)==1);
+    }
     fclose(f);
     static const uint8_t frame[]={0x48,0x4c,0x11,0x4a,0xbc,0x42,
         0x9c,0x42,0x60,0x3e,0x1d,0x40};
@@ -2365,6 +2385,7 @@ static void check_loop4c49(const char *path,bool jp)
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     static const uint8_t indices[]={0,1,63,255};
     for(unsigned k=0;k<sizeof indices;k++) {
+        memcpy(ram+0x1f4,frame,sizeof frame);
         cd[base+0xec1]=indices[k]; ram[0x1008]=(uint8_t)(k*83u);
         uint8_t expected[4],sum[4],y=(uint8_t)(indices[k]*4u);
         for(unsigned j=0;j<4;j++) {
@@ -2379,6 +2400,56 @@ static void check_loop4c49(const char *path,bool jp)
         assert(steps<100u && cpu.pc==0x4c62 && cpu.sp==0xf5 && cpu.x==4 &&
             cpu.y==(uint8_t)(y+4u) && ram[2]==0xa3 && ram[3]==0x30);
         assert(!memcmp(ram+0x1447,expected,4) && !memcmp(ram+0x1b7e,sum,4));
+        ram[0x1009]=0x70;
+        steps=0;
+        while(cpu.pc!=0x4c71 && steps++<30u)
+            assert(theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles) && cycles);
+        assert(steps<30u && cpu.pc==0x4c71 && cpu.sp==0xf1);
+        assert(bus.mpr[3]==0x70 && bus.mpr[4]==0x71 &&
+            bus.mpr[5]==0x72 && bus.mpr[6]==0x73);
+        assert(ram[0x1f2]==0x6f && ram[0x1f3]==0x6e &&
+            ram[0x1f4]==0x6d && ram[0x1f5]==0x81);
+        for(unsigned j=0;j<47;j++) {
+            cd[base+0xc71u+j]^=1; TheronV1ColdCpu copy=cpu;
+            assert(!theron_v1_native_stage_49d3_step(&bus,&copy,&cycles));
+            cd[base+0xc71u+j]^=1;
+        }
+        for(unsigned j=0;j<4;j++) {
+            ram[0x1f2u+j]^=1; TheronV1ColdCpu copy=cpu;
+            assert(!theron_v1_native_stage_49d3_step(&bus,&copy,&cycles));
+            ram[0x1f2u+j]^=1;
+        }
+        steps=0;
+        while(cpu.pc!=0x33a1 && steps++<30u)
+            assert(theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles) && cycles);
+        assert(steps<30u && cpu.pc==0x33a1 && cpu.sp==0xef);
+        assert(ram[0]==0x47 && ram[1]==0x34 && ram[0x2e]==0 &&
+            ram[0x30]==0 && ram[0x10]==0 && ram[0x2f]==0x60 &&
+            ram[0x31]==0x60 && ram[0x11]==0x60);
+        assert(ram[0x0e]==cd[base+0xec3] && ram[0x0f]==cd[base+0xec4] &&
+            ram[0x12]==cd[base+0xec7] && ram[0x13]==cd[base+0xec8]);
+        static const uint8_t thresholds[]={0x00,0x80,0xa0,0xc0};
+        for(unsigned t=0;t<4;t++) {
+            TheronV1ColdCpu entry=cpu;
+            ram[0x11]=thresholds[t];
+            entry.pc=0x33a1; entry.sp=0xef;
+            for(unsigned j=0;j<30;j++) {
+                ram[0x13a1u+j]^=1; TheronV1ColdCpu copy=entry;
+                assert(!theron_v1_native_stage_49d3_step(&bus,&copy,&cycles));
+                ram[0x13a1u+j]^=1;
+            }
+            unsigned y=t;
+            uint8_t expected_bank=(uint8_t)(ram[0x1447u+y]+ram[0x1008]);
+            unsigned n=0;
+            while(entry.pc!=0x33bf && n++<30u)
+                assert(theron_v1_native_stage_49d3_step(&bus,&entry,&cycles) && cycles);
+            assert(n<30u && entry.pc==0x33bf && entry.sp==0xee && entry.y==y &&
+                bus.mpr[2]==expected_bank && ram[0x1ef]==0x80);
+            assert(theron_v1_scene_cold_bus_set_mpr(&bus,2,0x80));
+        }
+        for(unsigned j=0;j<4;j++)
+            assert(theron_v1_scene_cold_bus_set_mpr(&bus,3u+j,
+                (const uint8_t[]){0x81,0x6d,0x6e,0x6f}[j]));
     }
     free(cd);
 }

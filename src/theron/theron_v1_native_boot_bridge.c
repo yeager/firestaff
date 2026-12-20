@@ -1467,9 +1467,18 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                     goto invalid;
                 c=startup_cpu(cpu); break;
             }
-            if (c.core.pc==(jp?0xa4a8u:0x5e1eu) ||
-                (jp && (c.core.pc==0xa4b1u || c.core.pc==0xa4b5u)))
-                return boundary(b,0); /* next drawing call or list exit */
+            if ((jp && (c.core.pc==0xa120u || c.core.pc==0xa415u ||
+                         c.core.pc==0x5e1cu)) ||
+                (!jp && (c.core.pc==0xa31bu || c.core.pc==0x5e84u)))
+                return boundary(b,0); /* next drawing callee or list exit */
+            if ((jp && (c.core.pc==0xa4a8u ||
+                         (c.core.pc>=0xa4b1u && c.core.pc<=0xa4b6u))) ||
+                (!jp && c.core.pc>=0x5e1eu && c.core.pc<=0x5e5du)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_list_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
             if ((jp && c.core.pc>=0xa48cu && c.core.pc<=0xa4a7u) ||
                 (!jp && c.core.pc>=0xa2feu && c.core.pc<=0xa309u)) {
                 TheronV1ColdCpu cpu=startup_cold(c);

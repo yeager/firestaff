@@ -687,6 +687,32 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
      assert(probe.sp==(exits[j]==0xa4a8?0xebu:0xecu));
     }
    }
+   if(jp) {
+    const uint16_t entries[]={0xa4a8,0xa4b1,0xa4b5};
+    const uint16_t exits[]={0xa120,0x5e1c,0xa415};
+    for(unsigned j=0;j<3;j++) {
+     TheronV1ColdCpu probe=dc; probe.pc=entries[j]; probe.sp=j==0?0xeb:0xec;
+     word(ram,0xec,1,0x5e1b);
+     unsigned limit=0;
+     while(probe.pc!=exits[j]) {
+      assert(++limit<4 && theron_v1_startup_selected_list_step(
+          bus,&probe,true,&cycles) && cycles);
+     }
+     assert(probe.sp==(j==1?0xee:0xe9));
+    }
+   } else {
+    for(unsigned j=0;j<2;j++) {
+     TheronV1ColdCpu probe=dc;
+     ram[0x99]=0x80; ram[0x9a]=0x20;
+     ram[0x80]=j?0x41:0; ram[0x81]=0x20; ram[0x82]=0;
+     unsigned limit=0;
+     while(probe.pc!=0xa31bu && probe.pc!=0x5e84u) {
+      assert(++limit<100 && theron_v1_startup_selected_list_step(
+          bus,&probe,false,&cycles) && cycles);
+     }
+     assert(probe.pc==(j?0xa31bu:0x5e84u));
+    }
+   }
    bus->mpr[5]=old5;
    free(vdc);
   }
