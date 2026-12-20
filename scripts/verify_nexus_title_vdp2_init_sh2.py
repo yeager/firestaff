@@ -112,6 +112,33 @@ format_config: .long 0x06080af8
 format_seed: .word 0x5aa5
 pattern_seed: .word 0x2afe
     .align 2
+zoom_div_addr: .long 0x060873c4
+zoom_patch0: .long 0xd001402b
+zoom_patch1: .long 0x00090009
+zoom_target: .long zoom_div_stub
+zoom_entry: .long 0x06038b30
+zoom_scale: .long 0x06040384
+zoom_x: .long 0x060952f0
+zoom_y: .long 0x060952f4
+zoom_control: .long 0x06095310
+zoom_div_stub:
+    mov.l zoom_one,r0
+    cmp/eq r0,r4
+    bf zoom_invalid
+    mov.l zoom_expected,r0
+    cmp/eq r0,r5
+    bf zoom_invalid
+    mov.l zoom_quotient,r0
+    rts
+    nop
+zoom_invalid:
+    mov #0,r0
+    rts
+    nop
+    .align 2
+zoom_one: .long 0x00010000
+zoom_expected: .long 0x00018200
+zoom_quotient: .long @ZOOM_QUOTIENT@
 .section .ram,"awx"
 .space 0x10000
 .incbin "dm.bin"
@@ -148,7 +175,7 @@ def profile(ram):
     return bytes(result)
 
 
-def display_control_harness():
+def display_control_harness(scale):
     """Capture each original display-control call after initial setup."""
     write = """    mov #4,r3
     mov #1,r4
@@ -175,13 +202,38 @@ def display_control_harness():
     for field in ("format_character", "format_pattern", "format_plane"):
         calls += f"    mov.l {field},r1\n    mov.w format_seed,r0\n    mov.w r0,@r1\n"
     calls += "    mov.l normal_enable,r1\n    mov #0,r4\n    jsr @r1\n    nop\n" + write
-    return ASSEMBLY.replace(write, write + calls, 1)
+    # Saturn's on-chip division unit is unavailable in Linux user mode.
+    # Replace its helper with a checked implementation of this one quotient.
+    calls += """    mov.l zoom_div_addr,r1
+    mov.l zoom_patch0,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l zoom_patch1,r0
+    mov.l r0,@r1
+    add #4,r1
+    mov.l zoom_target,r0
+    mov.l r0,@r1
+"""
+    for field in ("zoom_x", "zoom_y", "zoom_control"):
+        calls += f"    mov.l {field},r1\n    mov.w format_seed,r0\n    mov.w r0,@r1\n"
+        if field != "zoom_control":
+            calls += "    add #2,r1\n    mov.w r0,@r1\n"
+    calls += """    mov.l zoom_entry,r1
+    mov #0,r4
+    mov.l zoom_scale,r5
+    mov.l @r5,r5
+    mov r5,r6
+    jsr @r1
+    nop
+""" + write
+    return ASSEMBLY.replace(write, write + calls, 1).replace(
+        "@ZOOM_QUOTIENT@", hex((1 << 32) // scale))
 
 
 def verify_display_controls(output):
     """Check BGON and priority effects against executed retail instructions."""
     size = 0x100000
-    if len(output) != size * 11:
+    if len(output) != size * 12:
         raise ValueError("Unexpected SH execution output size")
     previous = profile(output[:size])
     if digest(previous) != PROFILE_HASH:
@@ -207,6 +259,12 @@ def verify_display_controls(output):
         previous = current
     for index in (9, 10):
         verify_nbg0_format(output[index * size:(index + 1) * size])
+    expected = bytearray(profile(output[10 * size:11 * size]))
+    inverse = (1 << 32) // 0x18200
+    expected[0x78:0x80] = inverse.to_bytes(4, "big") * 2
+    expected[0x98:0x9a] = bytes.fromhex("5aa4")
+    if profile(output[11 * size:12 * size]) != expected:
+        raise ValueError("Original title NBG0 zoom projection differs")
     return profile(output[:size])
 
 
@@ -235,8 +293,12 @@ def main():
     parser.add_argument("--compare-ram", type=Path)
     args = parser.parse_args()
     dm = args.dm.resolve(strict=True)
-    if dm.stat().st_size != 555144 or digest(dm.read_bytes()) != DM_HASH:
+    dm_bytes = dm.read_bytes()
+    if len(dm_bytes) != 555144 or digest(dm_bytes) != DM_HASH:
         raise ValueError("Retail DM.BIN identity mismatch")
+    scale = int.from_bytes(dm_bytes[0x30384:0x30388], "big")
+    if scale != 0x18200:
+        raise ValueError("Unexpected title zoom scale")
     comparison = None
     if args.compare_ram:
         ram = args.compare_ram.read_bytes()
@@ -252,7 +314,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="nexus-vdp2-", dir=args.scratch) as directory:
         work = Path(directory)
         (work / "dm.bin").symlink_to(dm)
-        (work / "harness.s").write_text(display_control_harness())
+        (work / "harness.s").write_text(display_control_harness(scale))
         (work / "link.ld").write_text(LINKER)
         subprocess.run([tools[1], "-big", "-o", "harness.o", "harness.s"],
                        cwd=work, check=True, timeout=30)
@@ -264,6 +326,7 @@ def main():
     print("PASS: original VDP2 initialization profile", digest(actual))
     print("PASS: eight original normal-background display-control transitions")
     print("PASS: original NBG0 format restores CHCTLA, PNCN0 and PLSZ fields")
+    print("PASS: original title zoom stores the reciprocal in both NBG0 axes")
     if comparison is not None:
         differences = [(offset, actual[offset:offset + 2], comparison[offset:offset + 2])
                        for register, _, size in BANKS

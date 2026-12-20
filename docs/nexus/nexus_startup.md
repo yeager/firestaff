@@ -4219,3 +4219,13 @@ configuration and deliberately varied diagnostic inputs. The native
 NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
 other fields. This projection covers the format fields only, and still
 requires the remaining map, scroll, cycle and display state.
+
+The initial mode-zero title call at 06040150 supplies the scale at 06040384
+to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
+authenticated DM.BIN and projects the reciprocal and associated control bit
+into a bus-order register image. The SH harness executes the original caller's
+zoom operation with seeded registers. Its division helper is replaced with a
+checked calculation for this specific input because Linux user mode does
+not provide the Saturn's SH-2 division unit. The title witness represents a
+later zoom state. The caller must establish the initial mode and timing
+before applying this projection.

@@ -59,6 +59,20 @@ int main(int argc, char **argv)
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
     {
+        uint8_t registers[0x120], expected[0x120];
+        memset(registers, 0x5a, sizeof(registers));
+        registers[0x99] = 0xa5;
+        memcpy(expected, registers, sizeof(expected));
+        if (nexus_v1_title_initial_nbg0_zoom(dm,555143,registers,sizeof(registers)) ||
+            nexus_v1_title_initial_nbg0_zoom(dm,555144,registers,0x11f) ||
+            memcmp(registers,expected,sizeof(registers))) return 77;
+        store_longword(expected + 0x78, 0xa9c8);
+        store_longword(expected + 0x7c, 0xa9c8);
+        expected[0x99] &= (uint8_t)~1U;
+        if (!nexus_v1_title_initial_nbg0_zoom(dm,555144,registers,sizeof(registers)) ||
+            memcmp(registers,expected,sizeof(registers))) return 78;
+    }
+    {
         uint8_t control[20], position[20], before[20];
         memset(control, 0x5a, sizeof(control));
         memset(position, 0xa5, sizeof(position));

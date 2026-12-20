@@ -121,6 +121,13 @@ int nexus_v1_title_initial_projection_matches_ram(const uint8_t *dm, size_t dm_s
 int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Project the initial title-mode-zero NBG0 zoom call at 06040388.
+ * The caller establishes the mode-zero initialization boundary. Registers
+ * use Saturn bus byte order. Other screen state and game bookkeeping remain
+ * independently owned. Failure leaves the register image unchanged. */
+int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *registers, size_t registers_size);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

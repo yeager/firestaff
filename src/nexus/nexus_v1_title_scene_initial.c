@@ -475,6 +475,27 @@ int nexus_v1_title_initial_projection_apply(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_nbg0_zoom(const uint8_t *dm, size_t dm_size,
+    uint8_t *registers, size_t registers_size)
+{
+    uint32_t scale, inverse;
+    if (!registers || registers_size < 0x120U ||
+        !initial_separate(dm, dm_size, registers, 0x120U) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06040150's initial state calls 06038B30(0, scale, scale).
+     * 06085456 uses the signed 32.32 division at 060873C4 to obtain
+     * the 16.16 reciprocal. The source scale is within the clamp limits. */
+    scale = (uint32_t)initial_long(dm + 0x30384);
+    if (scale != UINT32_C(0x00018200) ||
+        (uint32_t)initial_long(dm + 0x30388) != UINT32_C(0x06038b30))
+        return 0;
+    inverse = (uint32_t)(UINT64_C(0x100000000) / scale);
+    initial_store_long(registers + 0x78, inverse);
+    initial_store_long(registers + 0x7c, inverse);
+    registers[0x99] &= (uint8_t)~1U;
+    return 1;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {
