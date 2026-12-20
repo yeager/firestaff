@@ -1,3 +1,10 @@
+## 2026-12-20 — extend low-frame caller returns
+
+The JP low-object gateway returns through its regional trampoline in
+original-media tests. Strict replay reaches JP $A336 and US $DABA with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
 ## 2026-12-20 — extend low-frame renderer and row ownership
 
 The source-qualified JP mapper resumes the compact row path.

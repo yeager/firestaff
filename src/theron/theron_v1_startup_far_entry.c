@@ -576,6 +576,23 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 startup_object_byte(b,c->core.sp,1u)!=c->y ||
                 !startup_object_lookup_parent(b,s->jp,c->core.sp))
                 return THERON_START_FAR_INVALID;
+        } else if (nested==11 && s->jp && c->core.sp==0xe3u) {
+            /* $D304 is reached through the low-JP direction call.
+             * The two saved X bytes belong to $D2F8 and $D68E. */
+            uint8_t sp=c->core.sp;
+            const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+                0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+            if (mpr[6]!=0x6cu || mpr[3]!=0x6fu || mpr[5]!=0x70u ||
+                b->peek(b->context,0x4036u)!=0x4au ||
+                !startup_object_pair(b,sp,2u,0x4577u) ||
+                !startup_object_pair(b,sp,4u,0x4621u) ||
+                b->peek(b->context,0x21e9u)!=0x6au ||
+                !startup_object_pair(b,sp,7u,0xd699u) ||
+                !startup_object_pair(b,sp,10u,0xdb5du))
+                return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof outer;i++)
+                if(b->peek(b->context,(uint16_t)(0x21efu+i))!=outer[i])
+                    return THERON_START_FAR_INVALID;
         } else if (nested==11) {
             bool second=c->core.sp==0xdfu;
             bool selected=c->core.sp==0xe7u;
@@ -743,6 +760,12 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
              nested==7?(s->jp?0xcc77u:0xcc85u):nested==6?(s->jp?0xcde0u:0xcdeeu):nested==5?0xcf02u:
              nested==15?0xca9au:nested==4?0xddb3u:nested==0?0xd3d7u:nested==1?0xd4e4u:nested==2?
                 (s->jp?0xda6du:0xdb9fu):0xd55fu):0xd5fau;
+        if (nested==11 && s->jp) {
+            const uint8_t expected[]={0x20,0x3a,0x45,0x02,0x5a,0xb9,0xf7,0x29};
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
         if (nested==10 && s->jp) {
             const uint8_t expected[]={0x20,0x3a,0x45,0x06,0x73,0x36,0x20,0xb6};
             for(unsigned i=0;i<sizeof expected;i++)

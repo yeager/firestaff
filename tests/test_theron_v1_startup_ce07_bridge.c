@@ -76,6 +76,11 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(k<1000u && ph->cpu.sp==0xe1u);
+            /* Resume the post-tile caller using the same authentic frame. */
+            ph->cpu.pc=0xa2feu; ph->cpu.sp=0xe3u;
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(ph->cpu.pc==0xa300u && probe->startup_low_jp_resume);
         } else {
             /* Resume the separately authenticated US row owner at its mapper exit. */
             ph->cpu.pc=0xa156u; ph->cpu.sp=0xe3u; ph->bus.mpr[4]=0x74u;
@@ -2381,7 +2386,69 @@ static void check_region(const char *path,const char *md5,bool jp)
                                                         assert(theron_v1_startup_object_step(&host.bus,
                                                             &host.cpu,&object_cycles,true)==
                                                             THERON_START_OBJECT_STEP && object_cycles);
-                                                    assert(host.cpu.pc==0xd304u);
+                                                    assert(host.cpu.pc==0xd304u &&
+                                                        host.cpu.sp==0xe3u);
+                                                    cpu=startup_cpu(host.cpu);
+                                                    far=(TheronV1StartupFarEntry){0};
+                                                    ram[0x1ed]^=1;
+                                                    assert(theron_v1_startup_far_entry_step(
+                                                        &b.startup_far_source,&far,&cpu,
+                                                        host.bus.mpr,&io)==THERON_START_FAR_INVALID);
+                                                    ram[0x1ed]^=1;
+                                                    n=0;
+                                                    do {
+                                                        fr=theron_v1_startup_far_entry_step(
+                                                            &b.startup_far_source,&far,&cpu,
+                                                            host.bus.mpr,&io);
+                                                        assert(fr!=THERON_START_FAR_INVALID &&
+                                                            ++n<100u);
+                                                    } while(fr==THERON_START_FAR_STEP);
+                                                    assert(cpu.core.pc==0xd73bu &&
+                                                        cpu.core.sp==0xdeu && host.bus.mpr[6]==0x6eu);
+                                                    assert(ram[0x1df]==0x21 && ram[0x1e0]==0x46 &&
+                                                        ram[0x1e1]==0x6c && ram[0x1e2]==0x08 &&
+                                                        ram[0x1e3]==0xd3 && ram[0x1e5]==0x77 &&
+                                                        ram[0x1e6]==0x45);
+                                                    host.cpu=(TheronV1ColdCpu){cpu.core.pc,
+                                                        cpu.a,cpu.x,cpu.y,cpu.core.p,cpu.core.sp};
+                                                    steps=0;
+                                                    while(host.cpu.pc!=0xd75eu && steps++<100u) {
+                                                        assert(theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles)==
+                                                            THERON_LOADED_ENTRY_STEP);
+                                                        assert(object_cycles);
+                                                    }
+                                                    assert(steps<100u && host.cpu.sp==0xdbu);
+                                                    /* Independently exercise the reverse gateway
+                                                     * with the frame left by the real call. The
+                                                     * $D75E child remains a separate handoff. */
+                                                    host.cpu.pc=0x4578u; host.cpu.sp=0xdeu;
+                                                    ram[0x1ed]^=1;
+                                                    assert(theron_v1_native_loaded_entry_step(
+                                                        &host.bus,&host.cpu,&object_cycles)==
+                                                        THERON_LOADED_ENTRY_INVALID);
+                                                    ram[0x1ed]^=1;
+                                                    for(steps=0;host.cpu.pc!=0x4622u && steps<30u;steps++)
+                                                        assert(theron_v1_native_loaded_entry_step(
+                                                            &host.bus,&host.cpu,&object_cycles)==
+                                                            THERON_LOADED_ENTRY_STEP && object_cycles);
+                                                    assert(host.cpu.pc==0x4622u && host.cpu.sp==0xe0u);
+                                                    TheronV1SceneColdHost *saved_host=b.stage.stage2.host; b.stage.stage2.host=&host;
+                                                    b.startup_ready=true;
+                                                    b.startup_object_deep_far=true;
+                                                    b.startup_low_us_restore=false; b.startup_low_jp_deep=false;
+                                                    b.startup_low_jp_restore=false; b.startup_ground_outer_restore=false;
+                                                    b.startup_ground_selected_glyph_far=false;
+                                                    b.startup_phase=START_RESTORE;
+                                                    TheronV1BootBridgeResult rr;
+                                                    for(steps=0;b.startup_phase==START_RESTORE && steps<30u;steps++) {
+                                                        b.remaining=0;
+                                                        assert(step_startup_scene(&b,&rr) &&
+                                                            rr==THERON_BOOT_BRIDGE_STEP);
+                                                    }
+                                                    b.stage.stage2.host=saved_host;
+                                                    assert(host.cpu.pc==0xd309u && host.bus.mpr[6]==0x6cu &&
+                                                        !b.startup_object_deep_far);
                                                     assert(!ctx.failed);
                                                     host.cpu=saved_cpu;
                                                     memcpy(ram,saved_ram,8192);

@@ -266,6 +266,23 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
                    s->jp?0xd81du:0xd830u)) {
         if (saved!=0x6au || !startup_object_selected_parent(b,s->jp,sp,depth+3u))
             return THERON_START_FRET_INVALID;
+    } else if (object_tail && s->jp && pair(b,sp,depth+8u,0xd699u)) {
+        if (saved!=0x6cu ||
+            !pair(b,sp,depth+3u,0x4577u) ||
+            !pair(b,sp,depth+5u,0x4621u) ||
+            b->peek(b->context,stack(sp,depth+7u))!=0x6au ||
+            !pair(b,sp,depth+8u,0xd699u) ||
+            !pair(b,sp,depth+11u,0xdb5du) ||
+            !pair(b,sp,depth+13u,0x4577u) ||
+            !pair(b,sp,depth+15u,0xce5cu) ||
+            !pair(b,sp,depth+17u,0x4577u) ||
+            !pair(b,sp,depth+19u,0xcca9u) ||
+            !pair(b,sp,depth+21u,0x4577u) ||
+            !pair(b,sp,depth+23u,0x4621u) ||
+            b->peek(b->context,stack(sp,depth+25u))!=0x69u ||
+            !pair(b,sp,depth+26u,0x4204u) ||
+            !pair(b,sp,depth+28u,0x403fu))
+            return THERON_START_FRET_INVALID;
     } else if (object_tail) {
         if (saved!=0x6cu || !pair(b,sp,nested_depth+3u,s->jp?0x4577u:0x457du) ||
             !startup_object_direction_parent(b,s->jp,sp,nested_depth+5u))
