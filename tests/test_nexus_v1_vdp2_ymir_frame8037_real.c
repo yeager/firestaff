@@ -59,7 +59,7 @@ static int verify_title_nbg1(const Nexus_V1_Vdp2SceneInput *input)
         if (frame->rgba[i] != plane->rgba_buffer[i]) goto done;
     }
     if (!visible) goto done;
-    regs[0xf0] = 1;
+    regs[0xf0] = 8; /* Reserved priority bits remain unsupported. */
     frame->rgba[0] = UINT32_C(0x5a5a5a5a);
     if (nexus_v1_vdp2_scene_compose_title_nbg1(frame, &projected, &composed) ||
         frame->rgba[0] != UINT32_C(0x5a5a5a5a)) goto done;
@@ -67,6 +67,7 @@ static int verify_title_nbg1(const Nexus_V1_Vdp2SceneInput *input)
         Nexus_V1_Vdp2SceneFrame *reference = malloc(sizeof(*reference));
         if (!reference) goto done;
         regs[0x21] = 3;
+        regs[0xf0] = 0;
         regs[0xf8] = regs[0xf9] = 4;
         regs[0xf1] = 2; regs[0xf3] = 3;
         regs[0xf4] = 5; regs[0xf5] = 4;
@@ -386,6 +387,25 @@ int main(int argc, char **argv)
                 fprintf(stderr, "source scene mismatch pixel %u\n", pixel);
                 free(words); free(scene); goto done;
             }
+        }
+        {
+            Nexus_V1_Vdp2SceneFrame *stacked = malloc(sizeof(*stacked));
+            uint8_t regs[REGISTER_BYTES];
+            if (!stacked || !nexus_v1_vdp2_scene_compose_title_nbg1(stacked,
+                    &scene_input, &scene_receipt) || memcmp(stacked, scene, sizeof(*scene))) {
+                fprintf(stderr, "title priority stack differs from frame 8037\n");
+                free(stacked); free(words); free(scene); goto done;
+            }
+            memcpy(regs, scene_input.registers, sizeof(regs));
+            regs[0xf1] ^= 1U;
+            scene_input.registers = regs;
+            if (nexus_v1_vdp2_scene_compose_title(stacked, &scene_input, &scene_receipt) ||
+                !nexus_v1_vdp2_scene_compose_title_nbg1(stacked, &scene_input, &scene_receipt)) {
+                fprintf(stderr, "live sprite priority profile rejected\n");
+                free(stacked); free(words); free(scene); goto done;
+            }
+            scene_input.registers = registers.data;
+            free(stacked);
         }
         {
             uint8_t *bytes = malloc(RGBX_BYTES);

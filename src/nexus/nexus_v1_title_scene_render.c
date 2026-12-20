@@ -291,7 +291,14 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
                     &result.composition)) return 0;
         } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display,
-                       &result.composition)) return 0;
+                       &result.composition)) {
+            /* The priority stack also supports valid title profiles whose
+             * sprite registers or back screen differ from the fast path. */
+            if (!display.registers || display.registers_size < 0x22U ||
+                display.registers[0x20] || display.registers[0x21] != 1U ||
+                !nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
+                    &result.composition)) return 0;
+        }
         *title_receipt = result;
     }
     return 1;

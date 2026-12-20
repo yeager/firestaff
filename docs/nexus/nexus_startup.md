@@ -4671,3 +4671,9 @@ the priority stack. The frame-300 test checks each enabled layer against
 the authenticated capture, and M11 exercises the corresponding session
 dispatch. The stack accepts live priority registers for all eight masks.
 Other VDP2 modes remain subject to the existing profile checks.
+
+For NBG0-only frames, the title scene first tries the bounded bitmap path.
+If its fixed sprite or back-screen constraints reject the state, the title
+scene can use the validated priority stack. Both paths match every pixel of
+the authenticated frame-8037 reference. A changed sprite priority is also
+checked for admission by the stack.
