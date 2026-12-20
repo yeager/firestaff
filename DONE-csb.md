@@ -1,3 +1,10 @@
+## CSB manifest parsing (2026-12-20)
+
+The manifest line trimmer now handles overlapping source and destination
+buffers. An optimized build reproduced the previous failure on the
+formatted manifest fixture. The corrected test uses an exclusive,
+working-directory fixture and passes concurrently on the build host.
+
 ## CSB Atari closed floor pits (2026-12-20)
 
 DUNGEON.C F0172 classifies closed pits as corridors. The Atari viewport

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Fix overlapping memory during CSB modern asset manifest parsing.
+
 - Draw CSB Atari floor pits only when the source square is open.
 
 
