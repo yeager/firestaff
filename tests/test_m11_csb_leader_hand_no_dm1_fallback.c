@@ -649,6 +649,8 @@ static void check_amiga_scroll_panel(void)
     check(frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
           frame[122*320+161] == 0 && frame[122*320+162] == 15,
           "C560 centered A/B glyphs use black on white, seven-pixel leading");
+    check(frame[115*320+166] == 0xee && frame[122*320+166] == 0xee,
+          "Amiga scroll preserves the sixth panel column");
     /* F0168 G0255 entry 9 emits 0x7f. F0340 subtracts 96, yielding
      * native font glyph 31. The byte is not a terminator. */
     write_u16(raw + 40, (30u << 10) | (9u << 5) | 28u);
