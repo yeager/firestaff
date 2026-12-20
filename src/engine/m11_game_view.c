@@ -102765,6 +102765,15 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             /* The scale-aware return modal draws its own prompt and choices
              * above; skip the generic plaque/choice renderer so the text
              * does not double-paint or reuse the fixed 40-character split. */
+        } else if (drewSourceBackdrop &&
+                   state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                   state->csbBootProfile && state->originalFontAvailable &&
+                   m11_csb_draw_dialog_amiga_message(&state->originalFont,
+                       framebuffer, framebufferWidth, framebufferHeight,
+                       M11_VIEWPORT_X, M11_VIEWPORT_Y,
+                       ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id,
+                       state->dialogChoiceCount, state->dialogOverlayText)) {
+            /* The native one-line Amiga message is already drawn. */
         } else if (drewSourceBackdrop) {
             char line1[80], line2[128];
             int lineCount = m11_dialog_source_split_two_lines(

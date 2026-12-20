@@ -1311,12 +1311,13 @@ int csb_v1_fmtowns_utility_render_japanese_file_picker(
             }
         }
     }
-    /* F7034 centers the text using F7342's measured width. */
+    /* F7034 centers using F7342's width. G7066 is 88 logical pixels
+     * in F31J (three 16px pairs and five 8px ANK characters). */
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,101,118}),
                             2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,126,143}),
                             2, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    if (!c06_japanese_text(404 - 160 / 2, 204, C15_WHITE, C00_BLACK,
+    if (!c06_japanese_text(404 - 176 / 2, 204, C15_WHITE, C00_BLACK,
                            new_disk, sizeof(new_disk), pixels) ||
         !c06_japanese_text(404 - 80 / 2, 254, C15_WHITE, C00_BLACK,
                            cancel, sizeof(cancel), pixels)) return 0;

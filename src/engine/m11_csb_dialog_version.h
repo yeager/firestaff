@@ -52,4 +52,39 @@ static inline int m11_csb_draw_dialog_version(
     return 1;
 }
 
+/* DIALOG.C F0427, MEDIA718: C469 (one choice) and C471
+ * (multiple choices) are centered 188-pixel zones in Amiga C696.
+ * Handle the one-line case only. Longer or non-ASCII text keeps the
+ * existing path until the native wrapping rules are implemented. */
+static inline int m11_csb_draw_dialog_amiga_message(
+    const M11_FontState *font, unsigned char *pixels, int width, int height,
+    int viewport_x, int viewport_y, CSB_V1_VariantId variant,
+    int choices, const char *text)
+{
+    size_t n = 0;
+    int x, y;
+    if (variant != CSB_V1_VARIANT_AMIGA31_EN &&
+        variant != CSB_V1_VARIANT_AMIGA31_MULTI &&
+        variant != CSB_V1_VARIANT_AMIGA35_EN &&
+        variant != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
+    if (!M11_Font_IsLoaded(font) || !pixels || !text || choices < 1 || choices > 4)
+        return 0;
+    while (text[n]) {
+        unsigned char ch = (unsigned char)text[n];
+        if (n >= 27 || ch < 32 || ch >= 128) return 0;
+        ++n;
+    }
+    if (!n) return 0;
+    /* F0645 width is 6*n-1. F0427 allows 188-(188>>3).
+     * Its baseline is zone top + ((height-5)>>1) + 5;
+     * F0644 starts the glyph at baseline-4. */
+    x = viewport_x + ((224 - (int)(6 * n - 1)) >> 1);
+    y = viewport_y + (choices == 1 ? 12 + ((73 - 5) >> 1) + 1
+                                   : 14 + ((36 - 5) >> 1) + 1);
+    for (size_t i = 0; i < n; ++i)
+        m11_csb_amiga_draw_text_char(font, pixels, width, height,
+            x + (int)i * 6, y, (unsigned char)text[i], 11u, 5, 1);
+    return 1;
+}
+
 #endif

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Align short CSB Amiga dialog messages and the F31J NEW DISK label with native layout.
+
 - Preserve the spacing column in CSB Amiga dialog version labels.
 
 - Correct CSB FM Towns Japanese direct ASCII message baselines.

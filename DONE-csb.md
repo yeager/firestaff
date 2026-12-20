@@ -5882,3 +5882,9 @@ An original font-ROM capture remains necessary for glyph pixel parity.
 ## CSB Amiga dialog version spacing (2026-12-20)
 
 DIALOG.C F0427 and TEXT2.C F0644 draw five pixels and advance six on Amiga. The version label now preserves the spacing column. A focused synthetic pixel test covers the four supported Amiga variants. Original-frame comparison remains open.
+
+## CSB native dialog text and F31J picker alignment (2026-12-20)
+
+Amiga F0427 uses the C469/C471 centered text zone and F0644 five-pixel glyphs with a six-pixel advance. The live dialog now uses this path for bounded single-line ASCII messages. Longer and non-ASCII messages retain the existing renderer. Synthetic raster checks cover both zone heights.
+
+F31J F7034 measures G7066 as 88 logical pixels, placing NEW DISK at x=158 before doubling. The picker now uses that origin. The original-media test checks the label against the bound font ROM when available. Full dialog and original-frame parity remain open.

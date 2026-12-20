@@ -82,5 +82,33 @@ int main(void)
                 }
         }
     }
+    {
+        M11_FontState font = {0};
+        unsigned char frame[320 * 200];
+        font.loaded = 1;
+        font.bitmap['A'] = font.bitmap['B'] = font.bitmap['C'] = 0x10;
+        for (int count = 1; count <= 4; ++count) {
+            int top = count == 1 ? 80 : 63;
+            memset(frame, 0xee, sizeof(frame));
+            if (!m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200,
+                    0, 33, CSB_V1_VARIANT_AMIGA31_MULTI, count, "ABC")) return 1;
+            for (int y = 0; y < 200; ++y)
+                for (int x = 0; x < 320; ++x) {
+                    unsigned char expected = 0xee;
+                    if (y >= top && y < top + 6 && x >= 103 && x < 120) {
+                        int col = (x - 103) % 6;
+                        if (col < 5) expected = y == top && col == 0 ? 11 : 5;
+                    }
+                    if (frame[y * 320 + x] != expected) {
+                        fprintf(stderr, "Amiga message mismatch at %d,%d\n", x, y);
+                        return 1;
+                    }
+                }
+        }
+        if (m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200, 0, 33,
+                CSB_V1_VARIANT_AMIGA35_EN, 3, "1234567890123456789012345678") ||
+            m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200, 0, 33,
+                CSB_V1_VARIANT_ST21_EN, 3, "ABC")) return 1;
+    }
     return 0;
 }

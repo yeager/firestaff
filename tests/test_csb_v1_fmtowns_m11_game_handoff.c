@@ -5756,6 +5756,36 @@ int main(int argc, char **argv)
               pixels[296u * 640u + 200u] == 15u &&
               pixels[102u * 640u + 130u] == 12u,
               "F31J original portrait picker renders through the native font host");
+        if (pixels && first.valid && fmtowns_tbios_shim_has_rom_pc34()) {
+            /* F7034 centers G7066 at logical x=202. F7342 measures
+             * three 16px pairs and five 8px ANK characters. */
+            static const uint8_t label[] = {
+                0x90,0x56,0x82,0xb5,0x82,0xa2,0xc3,0xde,0xa8,0xbd,0xb8
+            };
+            int x = 316, bad = 0;
+            for (size_t at = 0; at < sizeof(label); ) {
+                uint8_t glyph[32] = {0}, gw = 0, gh = 0;
+                size_t count = 0;
+                int lead = label[at++];
+                int pair = (lead >= 0x81 && lead <= 0x9f) ||
+                           (lead >= 0xe0 && lead <= 0xfc);
+                int ok = pair ? fmtowns_bios_host_fetch_sjis_glyph_pc34(
+                    (uint8_t)lead, label[at++], glyph, sizeof(glyph),
+                    &count, &gw, &gh) == FMTOWNS_BIOS_HOST_OK &&
+                    count == 32 && gw == 16 && gh == 16 :
+                    fmtowns_tbios_shim_fetch_ank_glyph_pc34((uint8_t)lead, glyph);
+                if (!ok) ++bad;
+                for (int row = 0; row < 32; ++row)
+                    for (int col = 0; col < (pair ? 32 : 16); ++col) {
+                        int bit = glyph[(row / 2) * 2 + col / 16] &
+                                  (0x80u >> ((col / 2) & 7));
+                        if (pixels[(204 + row) * 640 + x + col] != (bit ? 15 : 0))
+                            ++bad;
+                    }
+                x += pair ? 32 : 16;
+            }
+            CHECK(!bad && x == 492, "F31J NEW DISK uses the source-centered raster");
+        }
         CHECK(pixels && first.valid && csb_v1_fmtowns_utility_file_picker_input(
                   &picker, 140, 120, &command, &index) &&
               command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN &&
