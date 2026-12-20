@@ -2852,6 +2852,18 @@ int main(int argc, char **argv)
                                                                                 int32_t old_pitch = state.camera.angles[0] < 0x8000u
                                                                                     ? state.camera.angles[0] : (int32_t)state.camera.angles[0] - 0x10000;
                                                                                 int32_t new_pitch, step;
+                                                                                if (state.camera.angles[0] != 0 ||
+                                                                                    nexus_viewport_step_gameplay_view(&viewport, 1) != 1 ||
+                                                                                    nexus_viewport_source_scene_ready(&viewport)) return 289;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    (int64_t)installed->camera.origin_translation[1] - original_y != 0x80 * 8 ||
+                                                                                    nexus_viewport_step_gameplay_view(&viewport, 0) != 1 ||
+                                                                                    nexus_viewport_source_scene_ready(&viewport)) return 289;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    installed->camera.origin_translation[1] != original_y ||
+                                                                                    installed->vertical_step != original_step) return 289;
                                                                                 if (!ram || size != 0x100000 ||
                                                                                     !nexus_v1_gameplay_scene_state_decode(ram, (size_t)size, 1, &pitched)) return 287;
                                                                                 new_pitch = pitched.camera.angles[0] < 0x8000u

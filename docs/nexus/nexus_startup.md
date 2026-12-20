@@ -3668,6 +3668,10 @@ difference. The pitched-capture regression checks the translation, repeated
 refresh and restoration of the original step. An out-of-range step rejects
 the refresh before changing the session.
 
+A pitch or depth change marks the owned viewport frame as pending until it
+has been rendered again. Retired bindings reject further view steps. The
+viewport depth-step regression covers changes, stationary input and retirement.
+
 With `native_menu` enabled, the host binding stages the reducer's selection
 and marker using the authenticated layout and verified descriptor table.
 It advances the retained publication and camera after a successful render.
