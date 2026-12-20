@@ -16424,3 +16424,7 @@ The selected surface callee now reaches JP $A4A8 or its list exits,
 and US returns to $5E1E. The direct startup path also executes the
 original $3221 pointer setter. Composed tests verify its source and
 return frame.
+
+The $3221 pointer setter now returns into the $4C49 four-entry
+record loop. Composed original JP/US tests verify each iteration,
+including carry reset and the handoff at $4C62.

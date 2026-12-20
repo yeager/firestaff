@@ -2333,10 +2333,60 @@ static void check_ram3221(const char *path,bool jp)
     assert(cpu.pc==0x4c49 && cpu.sp==0xf5 && ram[2]==0xa3 && ram[3]==0x30);
     free(cd);
 }
+/* Compose the work-RAM setter with the original selected-record loop. */
+static void check_loop4c49(const char *path,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x80u-0x68u)*8192u;
+    unsigned user=(jp?224u:225u)*2048u+0x1ef800u+0x4c49u;
+    for(unsigned i=0;i<25;i++) {
+        unsigned u=user+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(cd+base+0xc49u+i,1,1,f)==1);
+    }
+    assert(!fseek(f,jp?0x2bc1c1L:0x2bcaf1L,SEEK_SET));
+    assert(fread(ram+0x1221,1,9,f)==9);
+    user=(jp?224u:225u)*2048u+0x1ef800u+0x4d00u;
+    for(unsigned i=0;i<256;i++) {
+        unsigned u=user+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x10a3+i,1,1,f)==1);
+    }
+    fclose(f);
+    static const uint8_t frame[]={0x48,0x4c,0x11,0x4a,0xbc,0x42,
+        0x9c,0x42,0x60,0x3e,0x1d,0x40};
+    memcpy(ram+0x1f4,frame,sizeof frame);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x6d,0x6e,0x6f,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    static const uint8_t indices[]={0,1,63,255};
+    for(unsigned k=0;k<sizeof indices;k++) {
+        cd[base+0xec1]=indices[k]; ram[0x1008]=(uint8_t)(k*83u);
+        uint8_t expected[4],sum[4],y=(uint8_t)(indices[k]*4u);
+        for(unsigned j=0;j<4;j++) {
+            expected[j]=ram[0x10a3+(uint8_t)(y+j)];
+            unsigned n=expected[j]+ram[0x1008];
+            sum[j]=(uint8_t)n;
+        }
+        TheronV1ColdCpu cpu={.pc=0x3221,.sp=0xf3,.p=0x80};
+        unsigned cycles,steps=0;
+        while(cpu.pc!=0x4c62 && steps++<100u)
+            assert(theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles) && cycles);
+        assert(steps<100u && cpu.pc==0x4c62 && cpu.sp==0xf5 && cpu.x==4 &&
+            cpu.y==(uint8_t)(y+4u) && ram[2]==0xa3 && ram[3]==0x30);
+        assert(!memcmp(ram+0x1447,expected,4) && !memcmp(ram+0x1b7e,sum,4));
+    }
+    free(cd);
+}
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp || !us) return 77;
+    check_loop4c49(jp,true); check_loop4c49(us,false);
     check_ram3221(jp,true); check_ram3221(us,false);
     check_record54(jp,true); check_record54(us,false);
     check_stage_dispatch();

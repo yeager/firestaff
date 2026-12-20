@@ -2369,3 +2369,7 @@ The selected surface callee reaches JP $A4A8 or its list exits and
 returns to US $5E1E. The direct path executes the original $3221
 pointer setter and returns to $4C49. These bounded handoffs are covered
 by original-media tests.
+
+The $3221 pointer setter returns into the $4C49 four-entry record
+loop. Original-media tests check the source data, carry handling and
+the next $4C62 handoff.

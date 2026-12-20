@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron record loop after the pointer setter.
+
 - Extend the native Theron startup scan and selected surface caller.
 
 - Extend native Theron startup through the bank-$80 writer and selected slot continuation.
