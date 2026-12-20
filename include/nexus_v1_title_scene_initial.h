@@ -366,11 +366,16 @@ int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed);
 
 /* State five waits for the fade to finish. The callback owns the sound
- * initialization, display changes and fade operations on staged RAM.
+ * initialization and display changes on staged RAM.
  * The queue reset requires the disabled sound-service profile. */
 int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *processed,
     Nexus_V1_TitleState0ApplyCall call, void *context);
+
+/* State six waits for the sound transition and fade, then initializes
+ * the next source fade on staged RAM. */
+int nexus_v1_title_state6_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
 
 /* State seven returns to title initialization after the fade completes.
  * The sound request is placed in the retail packet queue. */

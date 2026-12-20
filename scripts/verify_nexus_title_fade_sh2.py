@@ -60,7 +60,7 @@ def main():
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
-    for mode, duration in ((0, 0), (1, 2), (3, 32), (3, 4), (4, 8)):
+    for mode, duration in ((0, 0), (1, 2), (1, 4), (2, 8), (3, 32), (3, 4), (4, 8)):
         for seed in (0, 0xabcdef12):
             with tempfile.TemporaryDirectory(prefix="nexus-fade-", dir=args.scratch) as tmp:
                 work = Path(tmp)
@@ -77,7 +77,8 @@ def main():
                 raise ValueError("Expected before and after work RAM images")
             before, after = run.stdout[:0x100000], run.stdout[0x100000:]
             expected = bytearray(before)
-            descriptor = {0: bytes(8), 1: bytes.fromhex("ff02000000020001"),
+            descriptor = {0: bytes(8), 1: bytes.fromhex("ff02000000020001" if duration == 2 else "ff04000000040001"),
+                          2: bytes.fromhex("fff9ff01fff80002"),
                           3: bytes.fromhex("00e00000ffe00003" if duration == 32 else "00fc0000fffc0003"),
                           4: bytes.fromhex("000700ff00080004")}[mode]
             expected[0x80af0:0x80af8] = descriptor

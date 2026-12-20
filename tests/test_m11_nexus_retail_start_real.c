@@ -60,12 +60,11 @@ static int title_state5_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     static const uint32_t calls[] = {0x060289dc, 0x06027342, 0x060388cc,
-        0x06038794, 0x06038794, 0x06038794, 0x06038d60};
+        0x06038794, 0x06038794, 0x06038794};
     int *index = context;
     (void)ram;
-    if (size != 0x100000u || *index >= 7 || event->call != calls[*index] ||
-        (*index >= 3 && *index <= 5 && event->r4 != (uint32_t)(*index - 3)) ||
-        (*index == 6 && (event->r4 != 1 || event->r5 != 4))) return 0;
+    if (size != 0x100000u || *index >= 6 || event->call != calls[*index] ||
+        (*index >= 3 && *index <= 5 && event->r4 != (uint32_t)(*index - 3))) return 0;
     ++*index;
     return 1;
 }
@@ -222,9 +221,20 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                                     nexus_v1_title_session_step_frame_with_input(title,
                                         &scene_state, 1, 0, 0, 0, 0,
                                         title_state5_test_call, &effects, &frame_result) &&
-                                    effects == 7 &&
+                                    effects == 6 &&
                                     title->scene_binding->scene->work_ram_high[0x82d1b] == 6 &&
                                     title->scene_binding->scene->work_ram_high[0x7983f] == 1;
+                            }
+                            if (good) {
+                                memset(config + 0x82d18, 0, 4); config[0x82d1b] = 6;
+                                memset(config + 0x7987c, 0, 4); config[0x7987f] = 2;
+                                memset(config + 0x80af6, 0, 2);
+                                good = nexus_v1_title_session_update_from_work_ram(title,
+                                    config, 0x100000u, 1, &scene_state) &&
+                                    nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                    title->scene_binding->scene->work_ram_high[0x82d1b] == 7 &&
+                                    title->scene_binding->scene->work_ram_high[0x80af7] == 2;
                             }
                             if (good) {
                                 memset(config + 0x82d18, 0, 4); config[0x82d1b] = 7;

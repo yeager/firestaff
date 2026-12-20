@@ -1146,7 +1146,8 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration)
 {
     if (!verified || ram_size != 0x100000U ||
-        !((mode == 1U && duration == 2U) ||
+        !((mode == 1U && (duration == 2U || duration == 4U)) ||
+          (mode == 2U && duration == 8U) ||
           (mode == 3U && (duration == 32U || duration == 4U)) ||
           (mode == 4U && duration == 8U)) ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
@@ -1154,11 +1155,11 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     /* 06038D60 initializes the descriptor, sets color offset A and advances
      * the first component after the signed division. These source paths
      * are checked by the SH instruction harness. */
-    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 1U ? 0xff02U :
-        mode == 3U ? (duration == 32U ? 224 : 252) : 7));
-    initial_store_word(ram + 0x80af2, (uint16_t)(mode == 4U ? 255 : 0));
-    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? 2 :
-        mode == 3U ? -(int)duration : 8));
+    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 1U ? 0xff00U | duration :
+        mode == 2U ? 0xfff9U : mode == 3U ? (duration == 32U ? 224 : 252) : 7));
+    initial_store_word(ram + 0x80af2, (uint16_t)(mode == 2U ? 0xff01U : mode == 4U ? 255 : 0));
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? duration :
+        mode == 2U || mode == 3U ? -(int)duration : 8));
     initial_store_word(ram + 0x80af6, (uint16_t)mode);
     ram[0x96193] |= 0x47U;
     ram[0x96195] &= 0xf8U;
@@ -1389,8 +1390,7 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     static const Nexus_V1_TitleState0Event effects[] = {
         {0x060289dcU, 0, 0, 0, 0}, {0x06027342U, 0, 0, 0, 0},
         {0x060388ccU, 0, 0, 0, 0}, {0x06038794U, 0, 0, 0, 1},
-        {0x06038794U, 1, 0, 0, 1}, {0x06038794U, 2, 0, 0, 1},
-        {0x06038d60U, 1, 4, 0, 2}
+        {0x06038794U, 1, 0, 0, 1}, {0x06038794U, 2, 0, 0, 1}
     };
     if (!verified || ram_size != 0x100000U ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
@@ -1416,8 +1416,43 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
         event = effects[i];
         if (!call(context, &event, staged, ram_size)) goto failed;
     }
+    if (!nexus_v1_title_state2_fade(dm, dm_size, staged, ram_size, 1, 1, 4))
+        goto failed;
     /* The source tail call 06028692 records the new sound address. */
     initial_store_long(staged + 0x798e0, 0x00a304a7U);
+    memcpy(ram, staged, ram_size);
+    free(staged);
+    *processed = 1;
+    return 1;
+failed:
+    free(staged);
+    return 0;
+}
+
+int nexus_v1_title_state6_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed)
+{
+    uint8_t *staged;
+    int32_t count;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 6) { *processed = 0; return 1; }
+    count = initial_long(ram + 0x7987c);
+    if (count < 2 || ram[0x80af6] || ram[0x80af7]) { *processed = 1; return 1; }
+    if (initial_long(ram + 0x4be24)) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    if (!nexus_v1_title_event_queue_reset(dm, dm_size, staged, ram_size, 1)) goto failed;
+    /* 06038C8E(0) clears the transition-active word. */
+    initial_store_long(staged + 0x80c6c, 0);
+    initial_store_long(staged + 0x82d18, 7);
+    initial_store_long(staged + 0x49b58, 0);
+    if (!nexus_v1_title_state2_fade(dm, dm_size, staged, ram_size, 1, 2, 8))
+        goto failed;
     memcpy(ram, staged, ram_size);
     free(staged);
     *processed = 1;

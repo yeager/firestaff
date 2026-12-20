@@ -32,15 +32,15 @@ def main():
         (work / "native.c").write_text(
             '#include "nexus_v1_title_scene_initial.h"\n'
             'static const unsigned calls[] = {0x060289dc,0x06027342,0x060388cc,'
-            '0x06038794,0x06038794,0x06038794,0x06038d60};\n'
+            '0x06038794,0x06038794,0x06038794};\n'
             'static int effect(void *c, const Nexus_V1_TitleState0Event *e, uint8_t *r, size_t n) '
-            '{ int *i=c; (void)r; (void)n; if (*i>=7 || e->call!=calls[*i]) return 0; '
+            '{ int *i=c; (void)r; (void)n; if (*i>=6 || e->call!=calls[*i]) return 0; '
             'if (*i>=3 && *i<=5 && e->r4!=(unsigned)(*i-3)) return 0; '
-            'if (*i==6 && (e->r4!=1 || e->r5!=4)) return 0; ++*i; return 1; }\n'
+            '++*i; return 1; }\n'
             '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
             'uint8_t *r, size_t s, int *p) { int i=0; int ok='
             'nexus_v1_title_state5_step(d,n,r,s,1,p,effect,&i); '
-            'return ok && (i==0 || i==7); }\n')
+            'return ok && (i==0 || i==6); }\n')
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"), str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
@@ -50,7 +50,7 @@ def main():
                            ctypes.c_size_t, ctypes.POINTER(ctypes.c_int)]
         for fade in (0, 1, 0xffff):
             setup = ""
-            for address in (0x060289dc, 0x06027342, 0x060388cc, 0x06038794, 0x06038d60):
+            for address in (0x060289dc, 0x06027342, 0x060388cc, 0x06038794):
                 setup += (f"    mov.l patch_{address:x},r1\n    mov.w rtsword,r0\n"
                           "    mov.w r0,@r1\n    add #2,r1\n    mov #9,r0\n    mov.w r0,@r1\n")
             setup += """
@@ -99,7 +99,7 @@ fadevalue: .word @FADE@
     .align 2
 """
             wrapper = wrapper.replace("@FADE@", str(fade))
-            for address in (0x060289dc, 0x06027342, 0x060388cc, 0x06038794, 0x06038d60):
+            for address in (0x060289dc, 0x06027342, 0x060388cc, 0x06038794):
                 wrapper += f"patch_{address:x}: .long {address:#x}\n"
             asm = asm.replace('.section .ram,"awx"', wrapper + '.section .ram,"awx"')
             (work / "h.s").write_text(asm)

@@ -934,6 +934,17 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         free(staged);
         break;
     }
+    case 6: {
+        uint8_t *staged = malloc(0x100000u);
+        if (!staged) return 0;
+        memcpy(staged, session->ram, 0x100000u);
+        ok = nexus_v1_title_state6_step(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1, &output.processed);
+        if (ok && output.processed && staged[0x82d1b] == 7)
+            ok = nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state);
+        free(staged);
+        break;
+    }
     case 7: {
         uint8_t *staged = malloc(0x100000u);
         if (!staged) return 0;
