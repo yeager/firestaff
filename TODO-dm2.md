@@ -300,7 +300,17 @@ the first eight rendered items. The DOS corpus reaches 89 items on map 24
 `(2,1)`. Firestaff now has a bounded 256-item viewport and per-direction
 floor hit path separate from its 13 source click zones. An original DOS
 NEW GAME fixture proves water pickup from a test-selected adjacent pose.
-Natural campaign navigation to this square, exact source zone admission
+The map-24 pile exposed a separate 16-slot GDAT cache lifetime bug: 86
+borrowed item pixel pointers were invalidated while the list was built,
+blocking the M11 frame. Frame-owned copies now let a test-selected party
+enter map 24 through its original map-41 teleporter, walk toward the pile,
+render all 86 materials and pick up original DB8 `0x201e` through M11.
+After runtime action-hand selection and M11 inventory-panel opening, the
+original kind-8 potion reaches the M11 mouth event, raises hero HP from 830
+to 893 and becomes an empty flask in the cursor. Other potion kinds and
+natural campaign arrival at map 41 remain unverified.
+Natural campaign navigation to map 19's water square, exact source zone
+admission
 across all view cells, multiple dense visible squares that exceed the global
 256-item bound, and other platform cases remain open. SKProject
 `SKULLWIN/c_gui_vp.cpp:3935-4066` and `c_events.cpp:~785-900` walk record

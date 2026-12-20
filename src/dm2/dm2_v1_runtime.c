@@ -8685,13 +8685,15 @@ static uint32_t dm2_runtime_indexed_pixel_hash(const uint8_t *pixels,
 
 static void dm2_runtime_bind_g1_scene_static_item_materials(
     const DM2_V1_RuntimeState *rt,
-    DM2_V1_ViewportState *viewport)
+    DM2_V1_ViewportState *viewport,
+    uint8_t *owned_pixels[DM2_V1_G1_SCENE_STATIC_ITEM_MATERIAL_MAX])
 {
     DM2_V1_G1SceneStaticItemMaterial
         materials[DM2_V1_G1_SCENE_STATIC_ITEM_MATERIAL_MAX];
     int material_count = 0;
+    size_t owned_bytes = 0u;
 
-    if (!rt || !viewport || !rt->viewport_asset_fetch ||
+    if (!rt || !viewport || !owned_pixels || !rt->viewport_asset_fetch ||
         !rt->viewport_asset_palette_fetch) {
         dm2_v1_viewport_set_g1_scene_item_material_direct(
             viewport, 0, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, 0u, 0u);
@@ -8749,6 +8751,21 @@ static void dm2_runtime_bind_g1_scene_static_item_materials(
                 material->raw4_hash != candidate->source_static_object_raw4_hash ||
                 material->raw4_receipt_hash !=
                     candidate->source_static_object_raw4_receipt_hash) goto reject;
+            /* The boot GDAT item cache has sixteen reusable slots. A scene
+             * may contain more distinct sprites than slots, so a borrowed
+             * pointer can be evicted before the viewport validates or draws
+             * this frame. Keep a bounded frame-owned copy of the exact
+             * authenticated pixels until the synchronous render finishes. */
+            if (stride <= 0 || height <= 0 ||
+                (size_t)stride > (16u * 1024u * 1024u) / (size_t)height ||
+                (size_t)stride * (size_t)height >
+                    16u * 1024u * 1024u - owned_bytes) goto reject;
+            size_t pixel_bytes = (size_t)stride * (size_t)height;
+            owned_pixels[material_count] = (uint8_t *)malloc(pixel_bytes);
+            if (!owned_pixels[material_count]) goto reject;
+            memcpy(owned_pixels[material_count], pixels, pixel_bytes);
+            owned_bytes += pixel_bytes;
+            pixels = owned_pixels[material_count];
             materials[material_count].ready = 1;
             materials[material_count].item_category = candidate->item_category;
             materials[material_count].item_type = candidate->item_type;
@@ -8784,6 +8801,15 @@ reject:
         viewport, 0, 0, 0, 0, 0, 0, 0, NULL, 0, 0, 0, NULL, 0u, 0u);
     dm2_v1_viewport_set_g1_scene_static_item_materials_direct(
         viewport, NULL, 0);
+}
+
+static void dm2_runtime_release_g1_scene_static_item_pixels(
+    uint8_t *owned_pixels[DM2_V1_G1_SCENE_STATIC_ITEM_MATERIAL_MAX])
+{
+    for (int i = 0; i < DM2_V1_G1_SCENE_STATIC_ITEM_MATERIAL_MAX; ++i) {
+        free(owned_pixels[i]);
+        owned_pixels[i] = NULL;
+    }
 }
 
 static int dm2_runtime_g1_wall_button_receipt_matches(
@@ -19854,6 +19880,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                                   int view_w, int view_h) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_ViewportState viewport;
+    uint8_t *static_item_pixels[DM2_V1_G1_SCENE_STATIC_ITEM_MATERIAL_MAX] = {0};
     /* The original presentation bitmap is 224x136, but the current
      * source-material renderer still operates in the logical 320x200 M11
      * coordinate space before RECT_7 clips that bitmap.  Reserve the whole
@@ -20122,7 +20149,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     /* Keep the selected DB5/DB9 F9 bytes stable through this M11 frame.
      * The renderer consumes this direct receipt instead of resolving the
      * virtual GDAT address a second time. */
-    dm2_runtime_bind_g1_scene_static_item_materials(rt, &viewport);
+    dm2_runtime_bind_g1_scene_static_item_materials(
+        rt, &viewport, static_item_pixels);
     /* c_weather.cpp emits DistantEnvironment records before its image draw.
      * Generic weather intensity is not an image selector. Consume weather
      * pixels only when a source-owned slot was explicitly admitted and the
@@ -20250,6 +20278,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             g_dm2_last_render_failure_stage = 4;
             dm2_runtime_release_wall_ornament_plan(
                 &wall_ornament_render_plan);
+            dm2_runtime_release_g1_scene_static_item_pixels(static_item_pixels);
             return -1;
         }
     }
@@ -20358,6 +20387,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_last_render_failure_stage = 5;
         dm2_runtime_release_wall_ornament_plan(
             &wall_ornament_render_plan);
+        dm2_runtime_release_g1_scene_static_item_pixels(static_item_pixels);
         return -1;
     }
     if (rt->g1_scene_runtime_handoff.valid &&
@@ -20507,6 +20537,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     dm2_runtime_capture_door_render_receipt(&viewport);
     viewport.tick_count = rt->tick_count;
     dm2_v1_viewport_render(&viewport);
+    dm2_runtime_release_g1_scene_static_item_pixels(static_item_pixels);
     /* The wall plan is consumed synchronously by the viewport renderer. */
     dm2_runtime_release_wall_ornament_plan(&wall_ornament_render_plan);
     if (use_rect7_backbuffer &&

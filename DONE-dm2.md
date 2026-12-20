@@ -2049,6 +2049,29 @@ surface. This proves that test-selected pose and item, not the campaign's
 natural navigation route or every large pile and platform. The global 256
 item bound and exact source zone admission across all view cells remain open.
 
+## DM2 DOS map-24 item-cache lifetime (2026-12-20)
+
+The original map-24 `(2,1)` pile contains 89 objects. Its 86 presented
+item materials exceeded the boot GDAT cache's 16 reusable image slots.
+The runtime retained borrowed pixel pointers while fetching the whole list,
+so cache eviction changed earlier pixels before viewport validation. All 86
+materials were blocked and M11 rejected the frame. The binder now keeps
+bounded, frame-owned copies of authenticated item pixels through synchronous
+rendering and releases them on normal and early-return paths.
+
+An original DOS NEW GAME test selects a passable map-41 pose, enters the
+original party teleporter to map 24, then walks west through normal runtime
+movement. At `(5,1)`, `(4,1)` and `(3,1)`, M11 accepts frames with 86 item
+materials and no blocked draws. From `(3,1)`, an M11 pointer click picks up
+original DB8 `0x201e` into the cursor. This proves that test-selected
+navigation and pickup path. The test selects hero 0's action hand through the
+runtime API, opens the inventory panel through M11 input, and uses the
+original M11 mouth event to consume that source-kind-8 potion: HP rises from
+830 to 893, while mana, stamina and equipped hand slots stay unchanged. The same
+DB8 becomes an empty flask (`W2=0x1400`) in the cursor and remains detached
+from the floor chain. This does not prove natural campaign arrival at map 41,
+allocation-failure behavior, other potion kinds, or other editions.
+
 ## DM2 DOS current-square floor pickup (2026-12-19)
 
 SKProject `SKULLWIN/c_gui_vp.cpp:5403-5416` calls `DRAW_STATIC_OBJECT` for
