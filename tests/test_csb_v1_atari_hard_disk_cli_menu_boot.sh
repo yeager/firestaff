@@ -41,7 +41,7 @@ media_dir="$extraction_root/HardDisk/2009-02-22 PP"
 data_root="$scratch/data"
 mkdir -p "$extraction_root" "$data_root/csb"
 7z x -y -o"$extraction_root" "$archive" 'HardDisk/2009-02-22 PP/*' >/dev/null
-for required in GRAPHICS.DAT DUNGEON.DAT FTLCODE ANIMATE.DAT ANIMATE.SCR; do
+for required in GRAPHICS.DAT DUNGEON.DAT; do
     if [[ ! -f "$media_dir/$required" ]]; then
         echo "FAIL: authentic Atari hard-disk source is missing $required" >&2
         exit 1
@@ -95,9 +95,9 @@ for required in \
     'selected game=csb platform=Atari ST edition=st20-21-hd-en' \
     'sourceId=csb assetMd5=e0ce7ac5160ca5540e90cf09ab9fad49' \
     'variant=csb-st20-21-en' \
-    'phase=csb-atari-st-animation' \
-    'startupAnimation=animate-scr' \
-    'titleReady=1 levelLoaded=0'; do
+    'phase=csb-title-' \
+    'startupAnimation=csb-title' \
+    'titleReady=0 levelLoaded=0'; do
     if ! grep -Fq "$required" "$direct_log"; then
         printf 'FAIL: authentic CSB Atari hard-disk CLI route is missing %s\n' \
             "$required" >&2
@@ -113,7 +113,7 @@ runtime_log="$scratch/runtime.log"
     HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home" APPDATA="$scratch/home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 960 --height 600 --game csb --platform atari-st --data-dir "$data_root" \
-        --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156' \
+        --boot-probe --boot-probe-frames 180 --script 'wait-csb-entrance,click:813:156' \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0
 ) >"$runtime_log" 2>&1 || {
     cat "$runtime_log" >&2

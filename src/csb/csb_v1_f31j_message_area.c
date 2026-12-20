@@ -110,11 +110,11 @@ static int fragment(CSB_F31JMessageArea *a, const uint8_t *p, size_t n,
                     uint8_t color, uint32_t now, uint32_t *buffer, int pending)
 {
     int jp = japanese(p, n), x = a->column;
-    /* TEXT.C F0046 uses baseline C015.top + row*17 + 15 for
-     * direct screen output, and 17-2-(Japanese ? 0 : 1) for the
+    /* TEXT.C F0046 uses C015.top + row*17 + (Japanese ? 15 : 4)
+     * for direct output, and 17-2-(Japanese ? 0 : 1) for the
      * new-row bitmap. TEXT2.C F0644 places ASCII at baseline-4
      * and Japanese at baseline-15. */
-    int y = pending ? (jp ? 0 : 10) : a->row * 17 + (jp ? 0 : 11);
+    int y = pending ? (jp ? 0 : 10) : a->row * 17;
     uint32_t *dst = pending ? buffer : a->screen;
     int h = pending ? 17 : 33;
     for (size_t i = 0; i < n && p[i]; ) {

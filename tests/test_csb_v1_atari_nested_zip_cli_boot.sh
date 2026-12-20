@@ -22,9 +22,8 @@ title_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     exit 1
 }
 case "$title_output" in
-    # The nested ZIP preserves the same Atari ST ANIMATE.SCR title owner as
-    # the loose STX dump.  It is not a generic already-loaded CSB title.
-    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-atari-st-animation*startupAnimation=animate-scr*titleReady=1*levelLoaded=0*) ;;
+    # The selected game disk owns C001, including in the nested ZIP.
+    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=0*) ;;
     *)
         echo "FAIL: nested CSB Atari archive did not reach the source title"
         printf '%s\n' "$title_output" >&2
@@ -42,7 +41,7 @@ esac
 
 runtime_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156' \
+    --boot-probe --boot-probe-frames 180 --script 'wait-csb-entrance,click:813:156' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$runtime_output" >&2
     exit 1
@@ -63,7 +62,7 @@ fi
 
 movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156,wait:200,up' \
+    --boot-probe --boot-probe-frames 180 --script 'wait-csb-entrance,click:813:156,wait-game-runtime,up' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$movement_output" >&2
     exit 1

@@ -28150,6 +28150,17 @@ static int dm2_runtime_hand_is_chest(void *context, uint16_t item_ref)
            !dm2_runtime_hand_has_moneybox_list(query, item_ref);
 }
 
+int dm2_v1_runtime_floor_object_is_chest(uint16_t object)
+{
+    DM2_RuntimeHandActivationQuery query = {&g_dm2_runtime, -1};
+    if (dm2_v1_record_handle_pool((int16_t)object) != 9) return 0;
+    if (!g_dm2_runtime.record_pools_valid ||
+        !dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
+                                    (int16_t)object))
+        return 1;
+    return dm2_runtime_hand_is_chest(&query, object);
+}
+
 static int dm2_runtime_hand_is_map(void *context, uint16_t item_ref)
 {
     DM2_RuntimeHandActivationQuery *query = context;

@@ -62,8 +62,8 @@ for required in \
     'selected game=csb platform=Atari ST edition=st20-21-en' \
     'CSB READY: gameId=csb' \
     'variant=csb-st20-21-en' \
-    'handoff=atari-st-animate-ftlcode' \
-    'phase=csb-atari-st-animation'; do
+    'handoff=atari-st-c001-title' \
+    'phase=csb-title-'; do
     if ! grep -Fq "$required" "$direct_log"; then
         printf 'FAIL: CSB bare CLI AUTO route is missing %s\n' "$required" >&2
         cat "$direct_log" >&2
@@ -80,7 +80,7 @@ menu_log="$scratch/menu.log"
     HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 --data-dir "$data_root" \
-        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,click:250:50,wait240' \
         --duration 60000
 ) >"$menu_log" 2>&1 || {
     cat "$menu_log" >&2
@@ -90,7 +90,7 @@ expected_source="$data_root/csb/$(basename "$archive")::Floppy Disks ST/Chaos St
 if [[ $(grep -Fc 'launch phase=game-handoff' "$menu_log") != 1 ]] ||
    ! grep -Fq 'startup game=none mode=menu' "$menu_log" ||
    ! grep -Fq "launch phase=game-handoff mode=menu game=csb platform=Atari ST edition=st20-21-en source=$expected_source" "$menu_log" ||
-   ! grep -Fq 'handoff=atari-st-animate-ftlcode' "$menu_log"; then
+   ! grep -Fq 'handoff=atari-st-c001-title' "$menu_log"; then
     echo 'FAIL: isolated CSB-only M12 AUTO route did not launch authentic Atari ST media exactly once' >&2
     cat "$menu_log" >&2
     exit 1

@@ -81,6 +81,15 @@
   verify potion round trips through hand slot 0 and backpack slot 13 on
   original media.
 
+- Let an occupied DM2 Amiga floor click fall through to its decoded cell
+  rectangle when the rendered object is not a chest; verify the original
+  map-24 map-container case.
+- Use the selected CSB Atari game disk for C001 title playback and its entrance handoff.
+
+- Correct CSB Amiga entrance pointer visibility and F31J direct ASCII baseline.
+
+- Correct the CSB Atari title palettes to the original RGB3 values.
+
 - Verify DM2 Amiga floor placement in all four source floor cells at the
   original-media map-24 pose, including tile, orientation and cursor state.
 

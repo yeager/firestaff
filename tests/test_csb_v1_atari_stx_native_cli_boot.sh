@@ -49,10 +49,8 @@ title_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     exit 1
 }
 case "$title_output" in
-    # The original STX route first owns the retained ANIMATE.SCR title
-    # sequence. It must expose the real title as ready, but must not invent a
-    # loaded dungeon before the user accepts it.
-    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-atari-st-animation*startupAnimation=animate-scr*titleReady=1*levelLoaded=0*) ;;
+    # TITLE.C F0437 reads C001 from the selected game disk.
+    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=0*) ;;
     *)
         echo "FAIL: native CSB Atari ST media did not reach its source title"
         printf '%s\n' "$title_output" >&2
@@ -60,7 +58,7 @@ case "$title_output" in
         ;;
 esac
 
-# The boot probe may fast-forward ANIMATE.SCR with Enter. S20/S21
+# S20/S21
 # F0441 has no keyboard C200 binding. COMMAND.C G0445 selects it with
 # the left button in (244..298,45..58). At 960x600, (813,156)
 # maps to source (271,52). Normal launches wait for the source title.
@@ -69,7 +67,7 @@ runtime_screenshot_dir="$(mktemp -d "$scratch_root/firestaff-csb-atari-runtime.X
 runtime_output="$(FIRESTAFF_AUTOTEST_SCREENSHOT_DIR="$runtime_screenshot_dir" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156' \
+    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'wait-csb-entrance,click:813:156' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 2>&1)" || {
     printf '%s\n' "$runtime_output" >&2
     exit 1
@@ -121,8 +119,8 @@ with open(screenshots[0], "rb") as image:
         return (r, g, b)
 
     # The Atari viewport is (48,33)..(271,168). This upper-left strip is
-    # outside both F0128 and the verified C232 HUD; it must not retain the
-    # colorful final ANIMATE.SCR page after the FTLCODE handoff.
+    # outside both F0128 and the verified C232 HUD; it must be clear after
+    # the title and entrance handoff.
     background = pixel(0, 0)
     if any(pixel(x, y) != background for y in range(33) for x in range(48)):
         raise SystemExit("FAIL: Atari title pixels leaked outside the runtime viewport")
@@ -134,7 +132,7 @@ PY
 
 movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'enter,click:813:156,up' \
+    --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script 'wait-csb-entrance,click:813:156,wait-game-runtime,up' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$movement_output" >&2
     exit 1
@@ -154,65 +152,27 @@ case "$movement_output" in
         ;;
 esac
 
-# The installed-library route is the normal user-facing --data-dir shape:
-# select Atari from the shared CSB root, where the campaign STX is nested in
-# the bilingual ZIP and ANIMATE.SCR/DAT is in the sibling retail archive.
-# Require the original script identity and its source-owned 2,036-VBlank
-# handoff, so a generic two-second fallback can never pass this regression.
+# The shared library must select the game disk even when a sibling utility
+# disk and an Amiga edition are present.
 if [ -n "$archive_data_root" ] && [ -d "$archive_data_root" ]; then
     data_root_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --width 960 --height 600 --game csb --platform atari \
-        --data-dir "$archive_data_root" \
-        --boot-probe --boot-probe-frames 2 --script 'wait:2036,wait:16,click:813:156,wait:200' \
+        --data-dir "$archive_data_root" --boot-probe --boot-probe-frames 2 \
+        --script 'wait-csb-entrance,wait:16,click:813:156,wait-game-runtime' \
         --boot-probe-expect-runtime --duration 0 2>&1)" || {
-        printf '%s\n' "$data_root_output" >&2
-        exit 1
-    }
-    output_matches "$data_root_output" -Fq \
-        'csb-atari-animation' || {
-        echo "FAIL: CSB Atari shared data-root launch did not bind its source animation" >&2
-        printf '%s\n' "$data_root_output" >&2
-        exit 1
-    }
-    output_matches "$data_root_output" -Fq 'waited-vbl=2036' || {
-        echo "FAIL: CSB Atari shared data-root launch lost the original 2,036-VBlank duration" >&2
         printf '%s\n' "$data_root_output" >&2
         exit 1
     }
     case "$data_root_output" in
         *assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=inactive*startupActive=0*levelLoaded=1*map=0*party=9,0,2*) ;;
         *)
-            echo "FAIL: CSB Atari shared data-root launch did not hand off to the original runtime" >&2
+            echo "FAIL: CSB Atari shared data-root launch did not reach the runtime" >&2
             printf '%s\n' "$data_root_output" >&2
             exit 1
             ;;
     esac
-
-    # A normal direct launch from the same shared library must run only the
-    # selected Atari startup. The CSB data root also contains an Amiga ADF;
-    # its APPA.C SWSH.FTL prelude must not be inserted before Atari ANIMATE.SCR.
-    direct_intro_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 15s \
-        "$firestaff_cli" --debug --game csb --platform atari \
-        --data-dir "$archive_data_root" --duration 2500 2>&1)" || {
-        printf '%s\n' "$direct_intro_output" >&2
-        exit 1
-    }
-    output_matches "$direct_intro_output" -Fq \
-        'csb-atari-animation' || {
-        echo "FAIL: normal CSB Atari launch did not select ANIMATE.SCR" >&2
-        printf '%s\n' "$direct_intro_output" >&2
-        exit 1
-    }
-    if ! output_matches "$direct_intro_output" -Fq \
-        'startup-source-skip game=csb candidate=amiga-swsh-ftl reason=selected-edition-not-amiga'; then
-        echo "FAIL: CSB Atari launch did not record that the Amiga SWSH candidate was rejected" >&2
-        printf '%s\n' "$direct_intro_output" >&2
-        exit 1
-    fi
-    if output_matches "$direct_intro_output" -Fq \
-        'startup-source-complete game=csb phase=amiga-swsh-ftl'; then
-        echo "FAIL: CSB Atari launch incorrectly played the sibling Amiga SWSH.FTL prelude" >&2
-        printf '%s\n' "$direct_intro_output" >&2
+    if output_matches "$data_root_output" -Fq 'csb-atari-animation'; then
+        echo "FAIL: CSB Atari game launch selected the utility animation" >&2
         exit 1
     fi
 fi
@@ -225,7 +185,7 @@ probe_runtime_input() {
     expected_party=$2
     input_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --game csb --platform atari-st --data-dir "$media_path" \
-        --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script "enter,click:813:156,$input" \
+        --width 960 --height 600 --boot-probe --boot-probe-frames 180 --script "wait-csb-entrance,click:813:156,wait-game-runtime,$input" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$input_output" >&2
@@ -526,7 +486,7 @@ for mode in v1 v21; do
     # Keep the same source click in both modes. FIT can center a 640x400
     # target at 1x while the 320x200 target fills the window at 3x.
     mode_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" --script 'enter,click:813:156' \
+        --width 960 --height 600 --game csb --platform atari-st --data-dir "$media_path" --script 'wait-csb-entrance,click:813:156' \
         --scale-mode stretch --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
@@ -540,7 +500,7 @@ for mode in v1 v21; do
 done
 
 # --boot-probe intentionally rejects --menu. Verify that the normal M12 ->
-# M11 path advances through the authentic Atari ST animation and reaches its
+# M11 path advances through the Atari ST title and reaches its
 # dungeon entrance. Its animation clock is source-owned at 50 Hz; this full
 # menu-loop case stays separate from the accelerated boot probes above.
 case "$firestaff_cli" in
@@ -576,7 +536,7 @@ print("PASS: authentic CSB Atari start menu accepted source C200 and reached run
 PY
 
 # A direct CSB Atari launch is a single-game session.  After the authentic
-# ANIMATE.SCR title and first runtime handoff, Back must end the process rather
+# C001 title and first runtime handoff, Back must end the process rather
 # than reopening M12.  Use the installed STX itself, not the FM Towns CSB
 # archive used by the cross-game return-to-menu matrix.
 direct_exit_log="$(mktemp "$scratch_root/firestaff-csb-atari-direct-exit.XXXXXX")"

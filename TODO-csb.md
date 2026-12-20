@@ -3151,3 +3151,9 @@ The missing- and damaged-save F31E/J dialogs and the Amiga
 F1226-to-APPB host handoff are implemented. Compare the dialogs and the
 Amiga restart against matched original interactive captures. A31E retains
 the final image; A31M/A35M and A35E return to APPB.
+
+## CSB Atari title follow-up
+
+Compare the new game-disk C001 path and fades with matching Hatari frames
+on ST20/ST21 original media. The separate FTL boot logo and precise native
+title cadence remain unverified.

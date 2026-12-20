@@ -2438,5 +2438,8 @@ original-media fixture also rejects a point outside the rectangle without
 changing the cursor or chain. A second fixture starts independent original
 Amiga New Game sessions for cells 1, 2 and 3, picks up the original potion,
 and verifies each M11 placement destination, orientation, cursor/snapshot and
-pool/raw record. Occupied source click zones remain unverified. Mac and DOS
-floor pickup/placement regressions pass after the shared path change.
+pool/raw record. Cell 2 also verifies a placement through the opaque source
+click zone of original DB9 map container `0x6405` (type 1). The source chest
+guard recognizes authentic DB9 `0x2402`; chest interaction remains open.
+Mac and DOS floor pickup/placement regressions pass after the shared path
+change.

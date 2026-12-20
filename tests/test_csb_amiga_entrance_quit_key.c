@@ -84,6 +84,47 @@ int main(void) {
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;
+    /* F0441 shows after the entrance fade, retains the pointer during
+     * the switch delay, then hides it for F0438. F0442 hides it for
+     * credits and both fades. Verify each supported native edition. */
+    {
+        static const int variants[] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        view.csbState.startup_title_active = 0;
+        view.csbState.startup_entrance_active = 1;
+        for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+            profile.variant_id = variants[i];
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_IN;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+            CHECK(!m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbState.startup_entrance_opening_active = 1;
+            view.csbState.startup_entrance_opening_step = 0;
+            CHECK(!m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbState.startup_entrance_opening_step = 1;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbState.startup_entrance_opening_active = 0;
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_OUT;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbState.startup_entrance_credits_active = 1;
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_IN;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbState.startup_entrance_credits_active = 0;
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_IN;
+            CHECK(m11_csb_amiga_entrance_pointer_hidden(&view));
+            view.csbEntranceCreditsFadePhase = M11_CSB_ST_FADE_NONE;
+        }
+        profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+        view.csbState.startup_entrance_credits_active = 1;
+        CHECK(!m11_csb_amiga_entrance_pointer_hidden(&view));
+        view.csbState.startup_entrance_credits_active = 0;
+        view.csbState.startup_entrance_active = 0;
+        view.csbState.startup_entrance_opening_step = 0;
+    }
     /* USIO2.C only reports left and right mouse buttons. */
     profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
     view.csbState.startup_title_active = 1;

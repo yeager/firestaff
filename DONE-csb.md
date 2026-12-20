@@ -5776,3 +5776,27 @@ The host keyboard ingress now consumes keys during that initial wait.
 Focused tests cover both buttons across all four Amiga variants and
 reproduce the early dismissal before the correction. Physical input
 presentation remains unverified.
+
+## CSB Atari title palette (2026-12-20)
+
+The three title palettes now expand the ReDMCSB ST RGB3 words from
+DEFS.H and TITLE.C rather than using brighter approximations. The
+focused test checks all 48 entries. Interactive title raster and timing
+comparison remains separate.
+
+## CSB native pointer and F31J text baseline (2026-12-20)
+
+Amiga hides the pointer during entrance fades, door opening and credits,
+while retaining it during the entrance switch delay. A focused test covers
+the four Amiga variants. F31J direct ASCII output now uses the F0046
+source baseline; the scrolling bitmap retains its distinct F0696 offset.
+The raster test covers direct spaces and mixed Japanese text. Physical
+pointer timing and the original F31J font raster remain unverified.
+
+## CSB Atari game-disk title (2026-12-20)
+
+ST20/ST21 game launches now bind C001 from the selected game disk rather
+than the separate utility ANIMATE.SCR. The title uses its three source
+palettes and hands off to the native closed entrance. Synthetic M11 tests
+cover the title clock, palette phases and entrance transition on trv2.
+The full launcher test passed with original-media cases skipped.

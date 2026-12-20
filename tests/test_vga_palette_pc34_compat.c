@@ -170,30 +170,35 @@ static int test_specific_level_values(void) {
 
 static int test_csb_title_palettes(void) {
         const unsigned char* rgb;
+        /* ReDMCSB TITLE.C F0437 and DEFS.H MEDIA174 use Atari ST RGB3
+         * words for all three title phases. Expand each channel to RGB8. */
+        static const unsigned short words[3][16] = {
+                {0x002,0x002,0x002,0x002,0x002,0x002,0x002,0x002,
+                 0x002,0x002,0x002,0x002,0x002,0x002,0x002,0x777},
+                {0x002,0x002,0x002,0x541,0x421,0x651,0x531,0x002,
+                 0x772,0x002,0x002,0x002,0x002,0x002,0x002,0x700},
+                {0x002,0x002,0x002,0x541,0x421,0x651,0x531,0x002,
+                 0x772,0x002,0x000,0x002,0x700,0x002,0x002,0x700}
+        };
+        static const unsigned char levels[8] = {0,36,73,109,146,182,219,255};
+        static const unsigned int palettes[3] = {
+                VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_PRESENTS,
+                VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS,
+                VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_STRIKES
+        };
+        int phase, color;
 
-        /* ReDMCSB STARTND2.C F0437 / CSBWin _DisplayChaosStrikesBack:
-         * CSB starts from ST dark-blue 0x0002, unlike DM PC/F20 PRESENTS. */
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            0, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_PRESENTS);
-        if (!rgb || rgb[0] != 0 || rgb[1] != 0 || rgb[2] != 73) return 140;
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            15, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_PRESENTS);
-        if (!rgb || rgb[0] != 255 || rgb[1] != 255 || rgb[2] != 255) return 141;
+        for (phase = 0; phase < 3; ++phase) {
+                for (color = 0; color < 16; ++color) {
+                        unsigned short word = words[phase][color];
+                        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
+                            (unsigned char)color, palettes[phase]);
+                        if (!rgb || rgb[0] != levels[(word >> 8) & 7] ||
+                            rgb[1] != levels[(word >> 4) & 7] ||
+                            rgb[2] != levels[word & 7]) return 139;
+                }
+        }
 
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            3, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS);
-        if (!rgb || rgb[0] != 182 || rgb[1] != 146 || rgb[2] != 36) return 142;
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            15, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_CHAOS);
-        if (!rgb || rgb[0] != 255 || rgb[1] != 0 || rgb[2] != 0) return 143;
-
-        /* STRIKES BACK changes palette slots 10 and 12 after its blit. */
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            10, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_STRIKES);
-        if (!rgb || rgb[0] != 0 || rgb[1] != 0 || rgb[2] != 0) return 144;
-        rgb = F9011_VGA_GetSpecialColorRgb_Compat(
-            12, VGA_PALETTE_PC34_SPECIAL_CSB_TITLE_STRIKES);
-        if (!rgb || rgb[0] != 255 || rgb[1] != 0 || rgb[2] != 0) return 145;
         return 0;
 }
 

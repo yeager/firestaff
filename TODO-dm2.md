@@ -347,12 +347,24 @@ snapshot clearance, floor-chain presence, pool/raw agreement and cell
 orientation. A second original-media fixture now verifies placement of the
 original held potion into cells 1, 2 and 3, each from an independent New Game
 session, with destination tile, orientation, cursor/snapshot and pool/raw
-agreement. Occupied c_rwbb zones, container interactions, other map poses and
-item classes remain unverified. SPX v4
+agreement. The cell-2 fixture now also places through an opaque c_rwbb hit
+on original DB9 map container `0x6405` (type 1), after the non-chest zone
+declines the held item. A separate original DB9 chest `0x2402` validates the
+chest guard, but chest interaction, other occupied object classes, other map
+poses and item classes remain unverified.
+The authentic Amiga New Game dungeon has DB9 chest `0x2402` on map 7 at
+`(14,11)`, but a private source-frame probe found no rendered c_rwbb target
+from four adjacent and four same-tile poses. A broader bounded scan found a
+rendered target for original DB9 chest `0x240e` on map 14 at `(6,13)`: the
+accepted frame from party pose `(5,13,1)` selects it at painted `(94,129)`.
+That diagnostic used an empty cursor. Use this original-media pose to verify
+the source closed/open chest state and held-item postconditions before
+implementing the chest branch.
+SPX v4
 `skuievnt.cpp:519-539,602-613` gives c_rwbb zones priority over the
 rectangle fallback, and `skcore.cpp:3361-3550` applies opaque-pixel and
-container rules there. Verify those branches separately before widening
-Amiga placement coverage beyond the four tested cells and map-24 pose.
+container rules there. Verify the chest branch separately before widening
+Amiga placement coverage beyond the tested map-24 pose.
 The same authentic map-24 pickup fixture has one champion. The M11 action
 hand pointer now selects that hero through the source `RECTZONE_075` draw
 placement, as verified in DONE-dm2.md. Amiga F1 now selects the native

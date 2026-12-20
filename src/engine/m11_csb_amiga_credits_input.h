@@ -27,6 +27,30 @@ static inline int m11_csb_amiga_startup_ignores_middle(
     }
 }
 
+/* ENTRANCE.C F0441 shows the pointer after F0439, then hides it
+ * after the 20-VBL switch delay and before F0438. F0442 hides it
+ * before fading to credits; F0439 shows it again after the return fade. */
+static inline int m11_csb_amiga_entrance_pointer_hidden(
+    const M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!view || !view->active || view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !view->csbState.startup_entrance_active ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        return view->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
+            view->csbState.startup_entrance_credits_active ||
+            (view->csbState.startup_entrance_opening_active &&
+             view->csbState.startup_entrance_opening_step > 0);
+    default:
+        return 0;
+    }
+}
+
 /* F0442 reads the current Atari mouse status after the credits fade.
  * A press held across the fade is still input, even without another DOWN. */
 static inline int m11_csb_atari_st_credits_waiting_for_mouse(
