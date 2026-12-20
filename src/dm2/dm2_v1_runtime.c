@@ -2465,6 +2465,11 @@ static int dm2_runtime_resolve_g1_scene_gdat(
     return 0;
 }
 
+int dm2_v1_runtime_set_cursor_hand_object(uint32_t object)
+{
+    return dm2_runtime_set_cursor_hand_object(&g_dm2_runtime, object);
+}
+
 static int dm2_runtime_promote_direct_g1_front_door(
     DM2_V1_RuntimeState *rt)
 {

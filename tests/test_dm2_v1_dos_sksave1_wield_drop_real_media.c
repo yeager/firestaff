@@ -32,18 +32,58 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
     if (!dungeon || !dungeon->record_graph_complete) return 0;
     {
         DM2_V1_BootRuntimeInventoryReceipt swap;
+        DM2_V1_RuntimeSourceHeroStateReceipt before;
         memset(&swap, 0, sizeof(swap));
+        memset(&before, 0, sizeof(before));
+        if (!dm2_v1_runtime_get_source_hero_state(0, &before)) return 0;
         if (!dm2_v1_boot_runtime_swap_inventory_slot(
                 profile, 2, 7, &swap) || !swap.status) {
             puts("Resume inventory swap did not commit");
             return 0;
         }
         {
+            DM2_V1_RuntimeSourceHeroStateReceipt after;
+            memset(&after, 0, sizeof(after));
+            if (!dm2_v1_runtime_get_source_hero_state(0, &after) ||
+                after.first_item != before.first_item ||
+                dm2_v1_runtime_get_leader_hand_object() != 0x1407u ||
+                dm2_v1_runtime_get_champion_inventory_object(2, 7) != swap.slot_object_after) {
+                puts("Inventory swap changed unrelated action hand");
+                return 0;
+            }
+        }
+        /* Swap the selected action hand itself, then reverse the exchange.
+         * The old public hand setter rewrote this slot a second time and
+         * could report failure after leaving it changed. */
+        {
+            DM2_V1_BootRuntimeInventoryReceipt hand_swap;
+            DM2_V1_BootRuntimeInventoryReceipt restore;
+            memset(&hand_swap, 0, sizeof(hand_swap));
+            memset(&restore, 0, sizeof(restore));
+            if (!dm2_v1_boot_runtime_swap_inventory_slot(
+                    profile, 0, 0, &hand_swap) || !hand_swap.status ||
+                dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                    hand_swap.slot_object_after ||
+                dm2_v1_runtime_get_leader_hand_object() !=
+                    hand_swap.leader_hand_after ||
+                !dm2_v1_boot_runtime_swap_inventory_slot(
+                    profile, 0, 0, &restore) || !restore.status ||
+                dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                    (uint16_t)before.first_item ||
+                dm2_v1_runtime_get_leader_hand_object() != 0x1407u) {
+                puts("Active action-hand swap did not round-trip");
+                return 0;
+            }
+        }
+        if (dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x1407u) != 0 ||
+            dm2_v1_runtime_set_cursor_hand_object(0xffffu) != 0)
+            return 0;
+        {
             DM2_V1_RuntimeSourceHeroStateReceipt state;
             memset(&state, 0, sizeof(state));
             if (!dm2_v1_runtime_get_source_hero_state(0, &state) ||
                 (uint16_t)state.first_item != 0x1407u ||
-                dm2_v1_runtime_get_leader_hand_object() != 0x1407u) {
+                dm2_v1_runtime_get_leader_hand_object() != 0xffffu) {
                 puts("Resume inventory swap did not update active source hand");
                 return 0;
             }

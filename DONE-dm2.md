@@ -2166,6 +2166,15 @@ chest. The eye-held cursor survey is only a preview. The short-lived
 eye-selected DB9 owner approximation has been removed. No DB9 child transfer,
 chest hitbox or save/reload parity is claimed.
 
+The inventory-slot swap now writes the selected hero slot and the cursor as
+separate owners. Its rollback also restores the cursor without rewriting the
+active action hand. An original DOS SKSAVE1 test exchanges hero 2 slot 7 while
+hero 0's hand stays unchanged, then exchanges and reverses hero 0's active
+hand slot. The WIELD miss fixture equips its test weapon explicitly; the
+separate positive WIELD hit fixture still passes its HP/XP postconditions.
+These tests establish the bounded slot transactions, not full inventory UI
+or save/reload parity.
+
 ## DM2 DOS action-hand chest owner receipt (2026-12-19)
 
 The runtime reads a DB9 chest from the selected hero's equipped action hand,

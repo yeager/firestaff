@@ -1,3 +1,11 @@
+2026-12-19 DM2 DOS inventory-slot ownership: the slot swap now changes only
+the clicked hero slot and the cursor, including rollback. An authentic
+SKSAVE1 test covers an unrelated hero slot and a round-trip of the active
+action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
+the miss fixture explicitly equips its weapon. Full inventory click routing,
+other editions, and save/reload persistence remain open. Floor placement and
+wall item interactions still need the same cursor-versus-equipped-slot audit.
+
 2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
 without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
 as saved tile data, so pit and stair movement looked up tiles in an empty map
