@@ -554,6 +554,34 @@ int nexus_v1_title_normal_map_initialize(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_maps_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
+{
+    uint8_t *staged;
+    if (!verified || ram_size != 0x100000U || vram_size != 0x80000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, vram, vram_size) ||
+        !initial_separate(ram, ram_size, vram, vram_size)) return 0;
+    staged = malloc(vram_size);
+    if (!staged) return 0;
+    memcpy(staged, vram, vram_size);
+    for (unsigned layer = 0; layer < 3; ++layer) {
+        if (!nexus_v1_title_normal_map_initialize(dm, dm_size, ram, ram_size,
+                verified, layer, staged, vram_size)) {
+            free(staged);
+            return 0;
+        }
+    }
+    /* 06038116 clears 32 bytes, then fills 0x1000 bytes at the
+     * fourth map base with 0x0f00 words through 06027CF6. */
+    memset(staged + 0x7e000U, 0, 32);
+    for (size_t i = 0; i < 0x1000U; i += 2)
+        initial_store_word(staged + 0x7c000U + i, 0x0f00U);
+    memcpy(vram, staged, vram_size);
+    free(staged);
+    return 1;
+}
+
 int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size)
 {

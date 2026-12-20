@@ -409,6 +409,20 @@ int main(int argc, char **argv)
             if (!nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,1,layer,vram,0x80000) ||
                 memcmp(vram,expected,0x80000)) return 133;
         }
+        memset(vram, 0x5a, 0x80000);
+        memcpy(expected, vram, 0x80000);
+        if (nexus_v1_title_maps_initialize(dm,555144,ram,0x100000,0,vram,0x80000) ||
+            memcmp(vram,expected,0x80000)) return 134;
+        for (unsigned layer = 0; layer < 3; ++layer)
+            if (!nexus_v1_title_normal_map_initialize(dm,555144,ram,0x100000,1,layer,
+                    expected,0x80000)) return 135;
+        memset(expected + 0x7e000, 0, 32);
+        for (size_t j = 0; j < 0x1000; j += 2) {
+            expected[0x7c000 + j] = 0x0f;
+            expected[0x7c001 + j] = 0;
+        }
+        if (!nexus_v1_title_maps_initialize(dm,555144,ram,0x100000,1,vram,0x80000) ||
+            memcmp(vram,expected,0x80000)) return 136;
         free(expected); free(vram);
     }
     {

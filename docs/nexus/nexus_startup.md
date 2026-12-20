@@ -4653,3 +4653,9 @@ VRAM image against the original routine for all three layers and three initial
 patterns. Supply the authenticated Japanese DM.BIN, a scratch directory,
 QEMU SH-4, SH binutils and a C compiler. M11 exercises the retail title,
 menu and New Game path with the retained map.
+
+The same verifier also compares the complete 06038108 initialization. Its
+fourth map fills 0x1000 bytes with 0x0f00 words and clears 32 bytes at
+0x7e000. The complete initializer is available for future VRAM reconstruction.
+The current title session retains the first two tile maps and reconstructs
+the back screen separately.
