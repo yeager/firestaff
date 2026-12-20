@@ -35,4 +35,10 @@ bool theron_v1_native_game_command_reference_restore_step(
 bool theron_v1_native_game_command_slot_frame(TheronV1SceneColdMappedBus *,bool jp);
 bool theron_v1_native_game_command_slot_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
+/* Selected $C458/$C466 far targets in bank $6F. The inline helper
+ * retains a synthetic $4577/$457D return until the target RTS. */
+bool theron_v1_native_game_command_far_target_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool jp,unsigned *cycles);
+bool theron_v1_native_game_command_far_target_frame(
+    TheronV1SceneColdMappedBus *,bool jp);
 #endif

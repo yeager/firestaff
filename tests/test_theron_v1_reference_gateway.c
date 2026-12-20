@@ -108,6 +108,48 @@ static bool run(const char *path,const char *md5,bool jp)
        mapped.core.sp==0xf2 && bus.mpr[6]==0x6a);
  CHECK(ram[0x1f3]==(jp?0x77:0x7d) && ram[0x1f4]==0x45 &&
        ram[0x1fb]==0x69);
+ /* Selected command calls enter bank $6F with the $4621 trampoline
+  * above the original slot frame. Execute the real inline helper and
+  * the bounded caller continuation, including the US zero branch. */
+ for(unsigned i=0;i<8192u;i++) {
+  size_t off=base+7u*8192u+i, physical=(off/2048u)*2352u+16u+off%2048u;
+  CHECK(physical<(size_t)len); cd[7u*8192u+i]=raw[physical];
+ }
+ for(unsigned kind=0;kind<2;kind++) for(unsigned branch=0;branch<2;branch++) {
+  bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[2]=0x68;
+  bus.mpr[3]=0x74; bus.mpr[4]=0x69; bus.mpr[5]=0x6a; bus.mpr[6]=0x6f; bus.mpr[7]=0;
+  word(ram,0x1e2,jp?0x4621:0x4627); ram[0x1e4]=0x6e;
+  word(ram,0x1e5,kind?0xc46a:0xc45c);
+  word(ram,0x1eb,jp?0x4621:0x4627); ram[0x1ed]=0x6a;
+  word(ram,0x1ee,jp?0x5d8f:0x5d91); word(ram,0x1f0,jp?0xcdbc:0xcdcf);
+  word(ram,0x1f3,jp?0x4577:0x457d); word(ram,0x1f5,jp?0xcca9:0xccbc);
+  word(ram,0x1f7,jp?0x4577:0x457d); word(ram,0x1f9,jp?0x4621:0x4627);
+  ram[0x1fb]=0x69; word(ram,0x1fc,jp?0x4204:0x4207); word(ram,0x1fe,0x403f);
+  ram[0xd6]=0x68; cd[7u*8192u+(0xcac7u&8191u)]=branch?1:0;
+  cpu=(TheronV1ColdCpu){kind?0xd07f:0xdac3,0x12,0x34,0x56,0,0xe1};
+  ram[0x1ed]^=1;
+  CHECK(!theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+  ram[0x1ed]^=1;
+  CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles) &&
+        cycles==7 && cpu.pc==(jp?0x453a:0x4540) && cpu.sp==0xdf);
+  uint8_t saved_len=kind?3:4;
+  for(unsigned i=0;cpu.pc!=(kind?0xd083u:0xdac7u) && i<40;i++) {
+   if(!theron_v1_native_game_command_helper_step(&bus,&cpu,jp,&cycles)) {
+    fprintf(stderr,"helper failed kind=%u jp=%u pc=%04x sp=%02x d6=%02x\n",kind,jp,cpu.pc,cpu.sp,ram[0xd6]); goto done;
+   }
+  }
+  CHECK(cpu.pc==(kind?0xd083:0xdac7) && cpu.sp==0xdf);
+  CHECK(cd[((jp?0x453au:0x4540u)&8191u)+0x37u]==saved_len);
+  CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles) && cycles==4);
+  if(!kind) { CHECK(cpu.pc==0xdac9); continue; }
+  for(unsigned i=0;cpu.pc!=0xd08cu && cpu.pc!=0x4578u && cpu.pc!=0x457eu && i<8;i++)
+   CHECK(theron_v1_native_game_command_far_target_step(&bus,&cpu,jp,&cycles));
+  if(branch) { CHECK(cpu.pc==0xd08c && cpu.sp==0xdf); continue; }
+  CHECK(cpu.pc==(jp?0x4578:0x457e) && cpu.sp==0xe1);
+  for(unsigned i=0;cpu.pc!=(jp?0x4622u:0x4628u) && i<30;i++)
+   CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,jp,&cycles));
+  CHECK(cpu.pc==(jp?0x4622:0x4628) && cpu.sp==0xe3 && cycles==7);
+ }
  ok=true;
 done:
  if(f) fclose(f);

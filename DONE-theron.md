@@ -15983,3 +15983,7 @@ state and screenshot match all 64,000 native static scanout pixels.
 
 The second ground bitmap return and selected DDB3 child now execute with
 original JP/US frame validation through $C764/$C772.
+
+The selected ground tail now performs its timed descriptor copy and enters
+$5E3A/$5E60. JP/US command target tests cover the $6F inline helper and
+the bounded continuation.

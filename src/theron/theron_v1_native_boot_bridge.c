@@ -1,3 +1,4 @@
+#include "theron_v1_startup_ground_tail.h"
 #include "theron_v1_startup_reference_far_frame.h"
 #include "theron_v1_syscard_ad_trans.h"
 #include "theron_v1_syscard_ad_read.h"
@@ -3885,12 +3886,26 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->startup_ground_far &&
+            (h->cpu.pc==(b->startup_far_source.jp?0xc764u:0xc772u) ||
+             h->cpu.pc==(b->startup_far_source.jp?0xc76bu:0xc779u))) {
+            bool jp=b->startup_far_source.jp;
+            if (h->cpu.pc==(jp?0xc764u:0xc772u)) {
+                if (!theron_v1_startup_ground_tail_transfer(&b->tia,&h->bus,&h->cpu,jp,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (!theron_v1_startup_ground_tail_call(&h->bus,&h->cpu,jp)) return boundary(b,0);
+            b->startup_ground_far=false;
+            b->previous=p;
+            b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_ground_far && h->bus.mpr[6]==0x6bu &&
             h->cpu.pc==(b->startup_far_source.jp?0x5d9cu:0x5d9eu)) {
             unsigned cycles=0;
             if (theron_v1_startup_5d97_step(&h->bus,&h->cpu,&cycles,b->startup_far_source.jp)
                 !=THERON_D55F_RETURN) return boundary(b,0);
-            b->startup_ground_far=false;
             b->previous=p;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

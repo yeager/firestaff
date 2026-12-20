@@ -2053,3 +2053,8 @@ The [observed JP motion receipt](theron-observed-motion-jp.md) records
 coordinate changes from an isolated original-game run. Its private trace
 validator checks source and artifact identities. A native movement receipt
 remains required.
+
+The selected ground continuation clocks the $C764/$C772 TII into the
+live inline descriptor and enters $5E3A/$5E60 with its caller frame.
+The command far targets validate their nested inline helper and bounded
+continuation through $DAC9 or $D08C. The following operations remain separate.

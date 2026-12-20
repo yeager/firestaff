@@ -4071,3 +4071,6 @@ coverage does not establish live movement or a game-driven save and reload.
 Continue $C764/$C772 through the inline descriptor and $5E3A/$5E60.
 An isolated original-game run shows movement through coordinate writes.
 Its BRAM creation record remains empty, and a stage-completion save is unverified.
+
+Connect the selected $5E3A/$5E60 renderer and command continuations
+after $DAC9/$D08C. Live native gameplay and a game-driven save remain open.

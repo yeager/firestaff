@@ -557,7 +557,28 @@ static bool run(const char *path,const char *md5,bool jp)
  C(far_steps<30u && h->cpu.sp==0xe5u && h->bus.mpr[6]==0x6bu &&
    b.startup_ground_far);
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
- C(h->cpu.pc==(jp?0xc764u:0xc772u) && h->cpu.sp==0xe7u && !b.startup_ground_far);
+ C(h->cpu.pc==(jp?0xc764u:0xc772u) && h->cpu.sp==0xe7u && b.startup_ground_far);
+ b.remaining=0;
+ /* The following TII writes the inline descriptor in mapped CD RAM.
+  * Clock it through the public bridge before the renderer JSR. */
+ C(audio.line==&line && audio.audio==&adpcm);
+ unsigned tailcode=3u*8192u+((jp?0xc764u:0xc772u)&8191u);
+ cd[tailcode]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ cd[tailcode]^=1u; b.boundary=false; b.remaining=0;
+ ram[0x1e8]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e8]^=1u; b.boundary=false; b.remaining=0;
+ far_steps=0;
+ do {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  b.remaining=0;
+ } while(b.tia.active && far_steps++<100u);
+ C(far_steps<100u && h->cpu.pc==(jp?0xc76bu:0xc779u) && h->cpu.sp==0xe7u);
+ C(cd[tailcode+12u]==ram[0x8a] && cd[tailcode+13u]==ram[0x8b]);
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ C(h->cpu.pc==(jp?0x5e3au:0x5e60u) && h->cpu.sp==0xe5u && !b.startup_ground_far);
+ C(ram[0x1e6]==(jp?0x6d:0x7b) && ram[0x1e7]==0xc7);
  b.remaining=0;
 
  /* The second band enters with the previous sprite X still in the CPU.
