@@ -15222,6 +15222,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
                 return M12_MENU_INPUT_NONE;
+            if (m11_csb_fmtowns_entrance_unbound_return(gameView,
+                    ev.key.key == SDLK_RETURN, ev.key.key == SDLK_KP_ENTER,
+                    (ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT |
+                                   SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0))
+                return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_qualified_return_ignored(gameView,
                     ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_CTRL) != 0))
                 return M12_MENU_INPUT_NONE;
@@ -16062,6 +16067,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         if (ev.type == SDL_KEYDOWN) {
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
+                return M12_MENU_INPUT_NONE;
+            if (m11_csb_fmtowns_entrance_unbound_return(gameView,
+                    ev.key.keysym.sym == SDLK_RETURN, ev.key.keysym.sym == SDLK_KP_ENTER,
+                    (ev.key.keysym.mod & (KMOD_CTRL | KMOD_SHIFT |
+                                          KMOD_ALT | KMOD_GUI)) != 0))
                 return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_qualified_return_ignored(gameView,
                     ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_CTRL) != 0))

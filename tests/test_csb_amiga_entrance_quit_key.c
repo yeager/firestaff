@@ -144,7 +144,20 @@ int main(void) {
     CHECK(!m11_csb_amiga_startup_ignores_middle(&view));
     CHECK(!m11_csb_amiga_startup_ignores_middle(NULL));
     view.csbState.startup_entrance_active = 1;
+    for (int language = 0; language < 2; ++language) {
+        profile.variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                        CSB_V1_VARIANT_FMTOWNS_EN;
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,0));
+        CHECK(m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
+        CHECK(m11_csb_fmtowns_entrance_unbound_return(&view,0,1,0));
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,0,0,1));
+        view.csbState.startup_entrance_credits_active = 1;
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,0,1,0));
+        view.csbState.startup_entrance_credits_active = 0;
+    }
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
     CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     CHECK(input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT);
     CHECK(m11_csb_entrance_quit_keydown(&view,1,1,1,&input) && input == M12_MENU_INPUT_NONE);
