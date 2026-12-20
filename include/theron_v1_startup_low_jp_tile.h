@@ -4,7 +4,7 @@
 
 /* The low-JP wrapper has its own saved registers and inline return.
  * The tile transfer writes main RAM and is clocked without a VDC wait. */
-static inline bool theron_v1_startup_low_jp_tile_frame(TheronV1SceneColdMappedBus *b)
+static inline bool gr_low_jp_frame(TheronV1SceneColdMappedBus *b,bool glyph_return)
 {
  static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
   0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
@@ -14,7 +14,7 @@ static inline bool theron_v1_startup_low_jp_tile_frame(TheronV1SceneColdMappedBu
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[3]!=0x6f || b->mpr[5]!=0x71 ||
     b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x4a) ||
-    !lus_eq(b,0x21e7,0x51) || !lus_eq(b,0x21e8,0x5e) ||
+    (glyph_return && (!lus_eq(b,0x21e7,0x51) || !lus_eq(b,0x21e8,0x5e))) ||
     !lus_eq(b,0x21eb,b->mpr[4]) || !lus_eq(b,0x21ec,0x70) ||
 
     !lus_eq(b,0x2001,0xa2) || !lus_eq(b,0x2002,0xda) ||
@@ -24,6 +24,8 @@ static inline bool theron_v1_startup_low_jp_tile_frame(TheronV1SceneColdMappedBu
  for(unsigned i=0;i<sizeof code;i++) if(!lus_eq(b,(uint16_t)(0xa47du+i),code[i])) return false;
  return true;
 }
+static inline bool theron_v1_startup_low_jp_tile_frame(TheronV1SceneColdMappedBus *b)
+{ return gr_low_jp_frame(b,true); }
 static inline bool theron_v1_startup_low_jp_tile_begin(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
 {

@@ -4,7 +4,7 @@
 
 /* The low-US glyph uses the same 24-byte transfer as the ground glyph,
  * with a different live caller stack. The transfer is clocked by the bridge. */
-static inline bool lus_copy_frame(TheronV1SceneColdMappedBus *b)
+static inline bool lus_copy_outer(TheronV1SceneColdMappedBus *b)
 {
  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
@@ -13,13 +13,16 @@ static inline bool lus_copy_frame(TheronV1SceneColdMappedBus *b)
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[3]!=0x6f || b->mpr[5]!=0x71 ||
     b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50) ||
-    !lus_eq(b,0x21e7,0x77) || !lus_eq(b,0x21e8,0x5e) ||
     !lus_eq(b,0x21eb,0x70) || !lus_eq(b,0x2001,0xb5) ||
     !lus_eq(b,0x2002,0xda) || !lus_eq(b,0x2003,0x63) ||
     !lus_eq(b,0x2004,0x5e)) return false;
  for(unsigned i=0;i<sizeof outer;i++) if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!lus_eq(b,(uint16_t)(0xa30au+i),code[i])) return false;
  return true;
+}
+static inline bool lus_copy_frame(TheronV1SceneColdMappedBus *b)
+{
+ return lus_copy_outer(b) && lus_eq(b,0x21e7,0x77) && lus_eq(b,0x21e8,0x5e);
 }
 static inline bool theron_v1_startup_low_us_copy_begin(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)

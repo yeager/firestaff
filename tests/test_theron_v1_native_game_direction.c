@@ -1967,6 +1967,23 @@ static void check(const char *path,const char *md5)
                                             }
                                         }
                                         assert(host.cpu.sp==0xdau);
+                                        if(source.jp) { host.cpu.x=0; ram[0xa3]|=1u; }
+                                        uint16_t endpoint=source.jp?0xa190u:0x44f7u;
+                                        for(unsigned k=0;host.cpu.pc!=endpoint;k++) {
+                                            assert(k<40);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"dispatch fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",
+                                                    source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==(source.jp?0xdau:0xd8u));
+                                        if(!source.jp) assert(ram[0x1d9]==0x55 && ram[0x1da]==0xa1);
+                                        assert(theron_v1_native_game_timed_step(&game,
+                                            THERON_CPU_CLOCK_HIGH,10000,&vector)==
+                                            THERON_NATIVE_GAME_TIMED_SCENE_CALL);
 
 
 
