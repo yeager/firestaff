@@ -1762,9 +1762,10 @@ natural floor-pickup route, French Resume or non-DOS editions.
 
 ## DM2 DOS antidote mouth action (2026-12-19)
 
-The DOS event-70 M11 path now accepts DB8 potion kind 4 from a living hero's
-hand, applies `SKW_2c1d_1bb5` poison-timer cure in source-slot order, consumes
-the potion and equips a newly allocated empty DB8 flask type `0x14`. Record
+The DOS event-70 M11 path now accepts cursor-held DB8 potion kind 4 for a living
+hero, applies `SKW_2c1d_1bb5` poison-timer cure in source-slot order, consumes
+the potion and returns a newly allocated empty DB8 flask type `0x14` to the
+cursor. The equipped hero hand slot is separate. Record
 pools, hero, timer queue, raw dungeon mirror and hand selection roll back on
 transaction failure. The original `sksave2.bak` contains kind-4 DB8 `0x2000`
 in a dead hero's inventory; tests move only that in-memory record to a living
@@ -1774,6 +1775,23 @@ the flask. A separate poisoned in-memory fixture starts with two timers worth
 poison 2 and the second source timer worth 2. An invalid kind-10 fixture
 checks unchanged hand, hero, records and timers. The original archive is not
 modified. Other potion kinds, save/reload and non-DOS routes remain open.
+
+## DM2 DOS cursor-owned potion event 70 (2026-12-19)
+
+`SKW_PLAYER_CONSUME_OBJECT` with the mouth event's slot `-1` takes the potion
+from `savegamewpc.w0` and returns the new empty flask through
+`SKW_TAKE_OBJECT`; it does not replace the selected hero's inventory hand.
+Firestaff's DOS potion transaction now uses its cursor-only setter and keeps
+`hero.item[hand]` and the inventory mirror unchanged. An independent M11 test
+removes original `sksave2.bak` DB8 `0x2000` from dead hero 1's slot 9 only in
+candidate memory, sets it as the candidate cursor object, and clicks the
+retail mouth hitbox. It checks kind-4 cure, cursor/snapshot flask type `0x14`,
+and the living hero's unchanged hand slot. All ten focused DOS potion CTests
+passed against local original media. This constructed handoff does not prove
+natural pickup, save/reload, or inventory-slot command consumption.
+The nine earlier potion fixtures now use the same cursor-only candidate owner
+and assert that the equipped hero slot is unchanged after consumption; where
+they already read the session snapshot, they also check its inventory mirror.
 
 ## DM2 DOS water potion mouth action (2026-12-19)
 

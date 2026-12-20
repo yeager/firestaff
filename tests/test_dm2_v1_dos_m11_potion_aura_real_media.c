@@ -48,7 +48,7 @@ int main(void)
     DM2_V1_Hero snapshot_hero;
     char save[1024];
     uint8_t cls2 = 0xffu, *record, *raw_record;
-    uint32_t flask;
+    uint32_t flask, equipped_before;
     int x, y, tick, started = 0, ok = 0, stage = 0;
 
     if (!archive || !*archive) return 77;
@@ -86,6 +86,7 @@ int main(void)
         record[3] = raw_record[3] = 0x18u;
     }
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     candidate->party.hero[0].ench_aura = 2;
     candidate->party.hero[0].ench_power = 0;
     for (int i = 1; i < DM2_MAX_HEROES; ++i)
@@ -93,8 +94,7 @@ int main(void)
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(profile) ||
         !dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
         !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
         !find_mouth(&owner, &x, &y)) goto done;
     tick = dm2_v1_runtime_get_tick_count();
@@ -102,6 +102,8 @@ int main(void)
     view.dm2State.level_loaded = 1;
     view.inventoryPanelActive = 1;
     stage = 3;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     if (M11_GameView_HandlePointerButton(&view, x, y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !(flask = dm2_v1_runtime_get_leader_hand_object()) ||
@@ -124,6 +126,8 @@ int main(void)
            sizeof(snapshot_hero));
     if (snapshot_hero.ench_aura != 2 || snapshot_hero.ench_power != 12)
         goto done;
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (started) M11_GameView_Shutdown(&view);

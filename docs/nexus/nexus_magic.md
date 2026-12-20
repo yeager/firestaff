@@ -246,9 +246,10 @@ lookup registers.
 
 The handler at 0x0602c5a4 obtains the selected champion's skill for the
 record's skill byte at +0x05. It compares that result with the selected
-power (one through six) plus the record's requirement at +0x04. If the
-difference exceeds one, the handler draws up to difference minus one
-random values. Each value's low seven bits must be at most the champion's
+power (one through six) plus the record's requirement at +0x04. When
+skill is below the requirement, the handler draws one random value per
+missing level, stopping at the first failure. Each value's low seven bits
+must be at most the champion's
 byte at +0x64 plus 15, capped at 115. A failed draw takes the cleanup
 path. A separate global gate and the effect handler follow this check.
 
@@ -261,4 +262,68 @@ champion aptitude of 57 and the random value 126. The threshold is 72,
 so the original rejects the cast. The `nexus_magic_skill_capture` test
 compares the captured registers and RAM with the helper and checks the
 threshold boundaries. It uses the same evidence environment as the
-record lookup test.
+record lookup test. The additional `skill-boundary` capture shows a
+failed roll when the requirement exceeds skill by exactly one. The
+instruction loop at 0x0602c6b8 establishes this boundary.
+
+The skill lookup called by the cast handler resolves to 0x06039f76.
+For unflagged spell skill indices, it combines the row's 16-bit practice
+value and signed 32-bit XP at +0x70 + index * 8. Subskills 4 through 19
+also include their parent entry before division by two. The result starts
+at level one and increases for each halving while XP is at least 500.
+The routine applies specific equipment bonuses and returns one when the
+global byte at 0x060800c1 is set.
+
+`nexus_v1_magic_skill_level_from_row` implements this lookup for the
+spell record's index. The `nexus_magic_skill_level_capture` test checks
+the recorded skill result against the captured champion row and checks
+all 25 record indices against the source-derived calculation. Only the
+first index has a matching runtime skill-result trace in this capture.
+
+`nexus_v1_magic_spell_prepare` combines record lookup, the row-derived
+skill check and the global gate in the order used by the cast handler.
+It publishes a record only when all checks pass. The caller supplies
+the global gate and RNG values and remains responsible for effects and
+cleanup. The private `skill-success` trace records skill level 3 for
+record 5, which reaches the effect-5 write. The
+`nexus_magic_prepare_capture` test covers this success and the captured
+failure, plus the missing-roll and blocked cases.
+
+## Retail effect 5 global value
+
+The class-3 effect-5 branch at 0x0602c8d8 reads a signed byte from the
+DM.BIN table at offset 0x36afc, indexed by power plus two. It adds that
+byte to the global 16-bit value at 0x060800a4. The helper
+`nexus_v1_magic_spell_effect5_add` calculates this write from the resolved
+record and the supplied retail data. Other effect state remains separate.
+
+The private `timer-effect` Ymir capture reaches record 5 after the skill
+check. With power one, the table value is 24 and the captured write at
+0x0602c8fe stores 24. The `nexus_magic_effect5_capture` test checks the
+registers, write and source file, along with the table's other power
+entries and 16-bit wraparound.
+
+## Retail target search
+
+The target search at 0x0602c4ca checks four-byte entries for a leading
+word of 10. When the global mode at 0x0607985c is set, it first scans
+512 entries at 0x060800f4 in ascending order. Otherwise, or when that
+scan finds nothing, it checks the champion entries at +0x114 and +0x110
+in that order. Global results use a negative index.
+
+`nexus_v1_magic_target_find` returns the selected index and offset.
+The private `target-selection` capture reaches record 21 and shows both
+local reads with no matching target. The `nexus_magic_target_capture`
+test verifies this case. A successful target and the global-mode path
+still need runtime captures.
+
+## Retail rejection feedback
+
+The handler at 0x0602c438 clears the four composer slots and cursor,
+then writes 120 at 0x06079af0. Its reason selects the word at
+0x06079af2. The skill failure writes 1 and the missing-target path writes
+2. The unknown-sequence path writes 0, as confirmed by the Ymir capture.
+
+`nexus_v1_magic_spell_reject` projects these writes. Sound and other
+callbacks remain separate. The private `rejection` captures and
+`nexus_magic_feedback_capture` verify all three rejection paths.

@@ -26739,7 +26739,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         rt->leader_hand_object == 0xffffu) return 0;
     item = (uint16_t)rt->leader_hand_object;
     if (dm2_v1_record_handle_pool((int16_t)item) != 8 ||
-        (uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
         !(record = dm2_v1_record_pool_address_mut(
               &rt->record_pools, (int16_t)item)) ||
         !(raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
@@ -26881,15 +26880,14 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         int32_t water = (int32_t)hero->water + 0x640;
         hero->water = (int16_t)(water < 0x800 ? water : 0x800);
     }
-    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+    if (dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0 ||
         !dm2_v1_record_pool_dealloc_record(&rt->record_pools, (int16_t)item))
         goto rollback;
     flask = (uint16_t)dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 8u);
     if (flask == 0xffffu ||
         !dm2_v1_record_pool_set_itemtype(&rt->record_pools, flask, 0x14u) ||
-        dm2_v1_runtime_set_leader_hand_object(flask) != 0) goto rollback;
+        dm2_runtime_set_cursor_hand_object(rt, flask) != 0) goto rollback;
     rt->session_snapshot.original_leader_hand_object = flask;
-    rt->champion_inventory_objects[hero_index][hand] = flask;
     rt->source_party.hero[hero_index].heroflag = (int16_t)(
         (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,

@@ -26,7 +26,7 @@ static int check_case(const char *archive, int kind, int power, int capped)
     const DM2_V1_AssetLoader *loader = NULL;
     uint8_t *record, *raw_record, cls2 = 0xffu;
     uint16_t word;
-    uint32_t flask;
+    uint32_t flask, equipped_before;
     int expected, ok = 0, stage = 0;
     char save[1024];
 
@@ -59,6 +59,7 @@ static int check_case(const char *archive, int kind, int power, int capped)
         record[3] = raw_record[3] = (uint8_t)(word >> 8);
     }
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     for (int i = 0; i < DM2_NUM_ABILITIES; ++i) {
         candidate->party.hero[0].ability[i][DM2_CUR] =
             (int8_t)(capped && i == ability_by_kind[kind] ? 219 : 100);
@@ -67,12 +68,13 @@ static int check_case(const char *archive, int kind, int power, int capped)
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
         !dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
         !dm2_v1_runtime_get_source_hero_state(0, &before) ||
         !dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &loader) || !pools) goto done;
     stage = 3;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     if (!dm2_v1_runtime_consume_potion_from_leader_hand() ||
         !dm2_v1_runtime_get_source_hero_state(0, &after)) goto done;
     expected = capped ? 220 : 100 + (kind == 1 ? power / 35 + 5 :
@@ -91,6 +93,7 @@ static int check_case(const char *archive, int kind, int power, int capped)
         flask == 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != flask ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] != equipped_before ||
         !dm2_v1_skproject_query_cls2_from_record(
             (uint16_t)flask, pools, &cls2, &cls2_receipt) ||
         cls2 != 0x14u) goto done;
@@ -104,6 +107,8 @@ static int check_case(const char *archive, int kind, int power, int capped)
         if (!pool_flask || !raw_flask || size < 4 ||
             memcmp(pool_flask, raw_flask, (size_t)size) != 0) goto done;
     }
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "FAIL: DOS kind%d power%d cap%d stage%d\n",

@@ -25,7 +25,7 @@ static int check_case(const char *archive, int mode)
     uint8_t *record, *raw_record, cls2 = 0xffu;
     uint8_t saved_record[16], saved_raw[16];
     DM2_V1_Hero snapshot_hero;
-    uint32_t flask;
+    uint32_t flask, equipped_before;
     int size, ok = 0, stage = 0, tick, timer_count_before = 0;
     char save[1024];
 
@@ -60,6 +60,7 @@ static int check_case(const char *archive, int mode)
         record[3] = raw_record[3] = 0x18u;
     }
     candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
     candidate->party.hero[0].ench_aura = mode == 1 || mode == 3 ? 1 : 2;
     candidate->party.hero[0].ench_power = mode == 2 ? 250 :
                                            mode == 1 ? 40 : 0;
@@ -68,8 +69,7 @@ static int check_case(const char *archive, int mode)
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
         !dm2_v1_runtime_activate_action_hand(0, 0) ||
-        dm2_v1_runtime_set_champion_inventory_object(0, 0, 0x2000u) != 0 ||
-        dm2_v1_runtime_set_leader_hand_object(0x2000u) != 0 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
         !dm2_v1_runtime_get_source_hero_state(0, &before) ||
         !dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &loader) || !pools) goto done;
@@ -81,6 +81,8 @@ static int check_case(const char *archive, int mode)
     if (!record || !raw_record) goto done;
     memcpy(saved_record, record, (size_t)size);
     memcpy(saved_raw, raw_record, (size_t)size);
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u) goto done;
     if (mode == 1) {
         memset(&timer, 0, sizeof(timer));
         timer.ticks_and_map = ((uint32_t)candidate->source_party_map << 24) |
@@ -130,6 +132,8 @@ static int check_case(const char *archive, int mode)
         }
         if (dm2_v1_runtime_get_enchant_timer(
                 (uint16_t)timer_count_before, &found)) goto done;
+        if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+            equipped_before) goto done;
         ok = 1;
         goto done;
     }
@@ -153,6 +157,7 @@ static int check_case(const char *archive, int mode)
     if (flask == 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != flask ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] != equipped_before ||
         !dm2_v1_skproject_query_cls2_from_record(
             (uint16_t)flask, pools, &cls2, &cls2_receipt) ||
         cls2 != 0x14u) goto done;
@@ -170,6 +175,8 @@ static int check_case(const char *archive, int mode)
         if (!pool_flask || !raw_flask ||
             memcmp(pool_flask, raw_flask, (size_t)size) != 0) goto done;
     }
+    if (dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+        equipped_before) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "FAIL: DOS kind6 aura mode=%d stage=%d\n",

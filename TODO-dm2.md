@@ -1532,7 +1532,7 @@ remains open.
 DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
 and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
-only in memory, transfer it from its dead owner to a living hand, consume it,
+only in memory, transfer it from its dead owner to a living cursor hand, consume it,
 and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
 tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
 A separate in-memory poisoned
@@ -1557,6 +1557,12 @@ power 12 through tick 143 and expires on tick 144, with type-0x48 dispatch.
 Equal-tick source-slot ordering, multiple overlapping timers, expiry through
 the M11 presentation loop, natural acquisition, save/reload, non-DOS routes
 and other item-use branches remain open.
+DOS event 70 consumes the cursor-held DB8 and returns the empty flask to that
+cursor without replacing the selected hero's equipped hand slot. A separate
+SKSAVE2 in-memory candidate and M11 retail mouth test exercises this ownership
+split. The other nine focused DOS potion fixtures now also put the original
+DB8 only in the candidate cursor and check the equipped slot remains unchanged.
+These constructed states do not prove natural acquisition.
 
 2026-12-04 FM Towns TEMP_PICST rectangle contract: added a separate
 `dm2_v1_boot_query_temp_picst_rect` path for SKProject's

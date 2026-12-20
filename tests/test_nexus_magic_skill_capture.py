@@ -46,14 +46,16 @@ def main():
              str(level), str(apt), bytes(rolls).hex()], text=True).strip()
     assert check(skill_value, aptitude, [random_value]) == "1 1"
     assert check(1, 57, []) == "0 0"
-    assert check(1, 57, [72]) == "2 1"
+    assert check(1, 57, [72]) == "0 1"
+    assert check(1, 57, [72, 72]) == "2 2"
     assert check(1, 57, [73]) == "1 1"
-    assert check(1, 57, [0x80 | 72]) == "2 1"
+    assert check(1, 57, [0x80 | 72, 0x80 | 72]) == "2 2"
     assert check(0, 57, [72]) == "0 1"
     assert check(0, 57, [72, 73]) == "1 2"
-    assert check(2, 57, []) == "2 0"
+    assert check(2, 57, []) == "0 0"
+    assert check(2, 57, [72]) == "2 1"
     assert check(3, 57, []) == "2 0"
-    assert check(1, 255, [115]) == "2 1"
+    assert check(1, 255, [115, 115]) == "2 2"
     assert check(1, 255, [116]) == "1 1"
     print("Retail skill failure and skill-check boundaries agree")
     return 0
