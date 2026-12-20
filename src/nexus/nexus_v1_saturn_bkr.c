@@ -51,6 +51,66 @@ static int load_grid_valid(const Nexus_V1_SaturnBkrLoadGrid *g)
         g->rows - 1U <= (224U - 14U - g->origin_y) / g->step_y;
 }
 
+static int load_cursor_valid(const Nexus_V1_SaturnBkrLoadCursor *c)
+{
+    return c && c->columns && c->rows &&
+        c->columns <= NEXUS_V1_SATURN_BKR_MAX_ENTRIES / c->rows &&
+        c->visible_columns && c->visible_columns <= c->columns &&
+        c->visible_rows && c->visible_rows <= c->rows &&
+        c->column < c->columns && c->row < c->rows &&
+        c->first_column <= c->columns - c->visible_columns &&
+        c->first_row <= c->rows - c->visible_rows;
+}
+
+int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadCursor *cursor)
+{
+    Nexus_V1_SaturnBkrLoadCursor c;
+    if (!control || size < 0x40U || !cursor) return 0;
+    c.column = read_be32(control); c.row = read_be32(control + 4U);
+    c.first_column = read_be32(control + 0x0cU); c.first_row = read_be32(control + 0x10U);
+    c.visible_columns = read_be32(control + 0x14U); c.visible_rows = read_be32(control + 0x18U);
+    c.columns = read_be32(control + 0x1cU); c.rows = read_be32(control + 0x20U);
+    c.flags = read_be32(control + 0x3cU);
+    if (!load_cursor_valid(&c)) return 0;
+    *cursor = c;
+    return 1;
+}
+
+int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
+    unsigned direction)
+{
+    Nexus_V1_SaturnBkrLoadCursor c;
+    if (!load_cursor_valid(cursor) || direction > NEXUS_BKR_CURSOR_LEFT) return 0;
+    c = *cursor;
+    switch (direction) {
+    case NEXUS_BKR_CURSOR_UP:
+        if (c.row) --c.row;
+        else if (c.flags & 4U) c.row = c.rows - 1U;
+        break;
+    case NEXUS_BKR_CURSOR_RIGHT:
+        if (c.column + 1U < c.columns) ++c.column;
+        else if (c.flags & 2U) c.column = 0;
+        break;
+    case NEXUS_BKR_CURSOR_DOWN:
+        if (c.row + 1U < c.rows) ++c.row;
+        else if (c.flags & 4U) c.row = 0;
+        break;
+    case NEXUS_BKR_CURSOR_LEFT:
+        if (c.column) --c.column;
+        else if (c.flags & 2U) c.column = c.columns - 1U;
+        break;
+    }
+    /* Retail adjusts each viewport origin by one step per input. */
+    if (c.row < c.first_row) --c.first_row;
+    if (c.first_row + c.visible_rows <= c.row) ++c.first_row;
+    if (c.column < c.first_column) --c.first_column;
+    if (c.first_column + c.visible_columns <= c.column) ++c.first_column;
+    if (!load_cursor_valid(&c)) return 0;
+    *cursor = c;
+    return 1;
+}
+
 int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
     Nexus_V1_SaturnBkrLoadGrid *grid)
 {

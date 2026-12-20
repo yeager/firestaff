@@ -35,6 +35,24 @@ typedef struct {
 int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
     Nexus_V1_SaturnBkrLoadGrid *grid);
 
+/* Logical fields used by the retail menu cursor handler. */
+typedef struct {
+    unsigned column, row, first_column, first_row;
+    unsigned visible_columns, visible_rows, columns, rows, flags;
+} Nexus_V1_SaturnBkrLoadCursor;
+
+enum {
+    NEXUS_BKR_CURSOR_UP = 0, NEXUS_BKR_CURSOR_RIGHT = 1,
+    NEXUS_BKR_CURSOR_DOWN = 2, NEXUS_BKR_CURSOR_LEFT = 3
+};
+
+int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadCursor *cursor);
+/* Apply one direction as in FUN_06032266, including wrapping and scrolling.
+ * Callback dispatch and global dirty flags remain caller-owned. */
+int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
+    unsigned direction);
+
 /* Compose all active cells in the control's row-major order. The caller
  * supplies the entries bound to those cells. Failure leaves NBG0 unchanged. */
 int nexus_v1_saturn_bkr_compose_load_grid_nbg0(

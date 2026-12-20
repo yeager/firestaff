@@ -247,6 +247,15 @@ grid and publishes the plane after every label succeeds. The caller must bind
 the active control and card order. Multi-card layout and live selection still
 need a paired retail capture.
 
+`nexus_v1_saturn_bkr_decode_load_cursor` also reads the logical dimensions,
+viewport origin and wrap flags. `nexus_v1_saturn_bkr_move_load_cursor` follows
+`FUN_06032266` for Up, Right, Down and Left, including the one-step viewport
+adjustments after a wrap. The caller handles input repetition, callbacks and
+global dirty flags. The captured one-card control remains selected through all
+four directions. Unit checks also exercise the decompiled wrap branches with
+logical cursor states. A multi-card retail trace is still required to verify
+the complete navigation and redraw sequence.
+
 Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
 compare the decoded one-card grid with the existing first-slot composition.
 The external `nexus_load_navigation_20261220` evidence includes replay logs,

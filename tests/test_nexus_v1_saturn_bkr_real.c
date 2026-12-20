@@ -390,6 +390,7 @@ static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
     size_t size = 0, offset;
     uint32_t pointer;
     Nexus_V1_SaturnBkrLoadGrid grid, invalid;
+    Nexus_V1_SaturnBkrLoadCursor cursor, before;
     int ok = 0;
     if (!path || !*path) return 1;
     if (!read_file(path, &ram, &size) || size != 0x100000U) goto done;
@@ -398,6 +399,25 @@ static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
         ((uint32_t)ram[0x79e56] << 8) | ram[0x79e57];
     if (pointer < 0x06000000U || pointer > 0x060fffd4U) goto done;
     offset = pointer - 0x06000000U;
+    if (!nexus_v1_saturn_bkr_decode_load_cursor(ram + offset, size - offset, &cursor) ||
+        cursor.columns != 1 || cursor.rows != 1 || cursor.flags != 5) goto done;
+    before = cursor;
+    for (unsigned direction = 0; direction < 4; ++direction)
+        if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, direction) ||
+            memcmp(&cursor, &before, sizeof(cursor))) goto done;
+    if (nexus_v1_saturn_bkr_move_load_cursor(&cursor, 4) ||
+        memcmp(&cursor, &before, sizeof(cursor))) goto done;
+    /* Exercise the decompiled wrap and viewport branches as logical state. */
+    cursor.columns = 3; cursor.rows = 4;
+    cursor.visible_columns = cursor.visible_rows = 2; cursor.flags |= 2;
+    if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_LEFT) ||
+        cursor.column != 2 || cursor.first_column != 1 ||
+        !nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_RIGHT) ||
+        cursor.column != 0 || cursor.first_column != 0 ||
+        !nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_UP) ||
+        cursor.row != 3 || cursor.first_row != 1 ||
+        !nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_DOWN) ||
+        cursor.row != 0 || cursor.first_row != 0) goto done;
     if (!nexus_v1_saturn_bkr_decode_load_grid(ram + offset, size - offset, &grid) ||
         grid.columns != 1 || grid.rows != 1 || grid.selected_index != 0 ||
         grid.origin_x != 26 || grid.origin_y != 56 ||
