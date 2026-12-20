@@ -1380,6 +1380,53 @@ int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context)
+{
+    uint8_t *staged;
+    Nexus_V1_TitleState0Event event;
+    static const Nexus_V1_TitleState0Event effects[] = {
+        {0x060289dcU, 0, 0, 0, 0}, {0x06027342U, 0, 0, 0, 0},
+        {0x060388ccU, 0, 0, 0, 0}, {0x06038794U, 0, 0, 0, 1},
+        {0x06038794U, 1, 0, 0, 1}, {0x06038794U, 2, 0, 0, 1},
+        {0x06038d60U, 1, 4, 0, 2}
+    };
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 5) { *processed = 0; return 1; }
+    if (ram[0x80af6] || ram[0x80af7]) { *processed = 1; return 1; }
+    if (!call) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    for (size_t i = 0; i < sizeof(effects) / sizeof(effects[0]); ++i) {
+        if (i == 2) {
+            initial_store_long(staged + 0x82d18, 6);
+            if (initial_long(staged + 0x4be24)) goto failed;
+            /* 06024226 schedules one pending item before the disabled
+             * sound service returns. */
+            initial_store_long(staged + 0x79810, 0);
+            initial_store_long(staged + 0x79814, 0);
+            initial_store_long(staged + 0x7983c, 1);
+        }
+        event = effects[i];
+        if (!call(context, &event, staged, ram_size)) goto failed;
+    }
+    /* The source tail call 06028692 records the new sound address. */
+    initial_store_long(staged + 0x798e0, 0x00a304a7U);
+    memcpy(ram, staged, ram_size);
+    free(staged);
+    *processed = 1;
+    return 1;
+failed:
+    free(staged);
+    return 0;
+}
+
 int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan)

@@ -4607,3 +4607,10 @@ The title compositor now uses the live NBG0 priority register, including
 priority zero during state 10. The captured frame test varies all eight
 priority values against a retail bitmap pixel and a sprite of priority three.
 The original frame still matches all 71,680 Ymir pixels.
+
+State 5 waits for the fade word to clear and stages the transition to state
+6. Its callback owns the sound initialization, display operations and fade
+in source order. The disabled sound-service profile is required for the
+queue scheduling step. The SH verifier checks the waiting and transition RAM
+effects with those external operations stubbed. M11 checks callback order
+and rollback.

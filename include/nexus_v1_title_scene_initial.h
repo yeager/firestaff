@@ -365,6 +365,13 @@ int nexus_v1_title_state3_sound(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed);
 
+/* State five waits for the fade to finish. The callback owns the sound
+ * initialization, display changes and fade operations on staged RAM.
+ * The queue reset requires the disabled sound-service profile. */
+int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed,
+    Nexus_V1_TitleState0ApplyCall call, void *context);
+
 /* State twelve advances the signed timer and handles the title confirmation
  * input. The probe result is the result of source call 0601EC24 when the
  * pending word is zero. Only event 06024B44 has a specified R4 argument.
