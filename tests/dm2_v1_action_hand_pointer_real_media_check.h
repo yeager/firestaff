@@ -13,7 +13,27 @@ typedef struct {
     int hero;
 } DM2_V1_ActionHandPointerCandidate;
 
-/* Exercise the same RAW4-expanded hand rectangles used by the active M11
+static int dm2_v1_test_hand_pointer_rect(
+    const DM2_V1_BootProfile *profile, int position, int hand,
+    DM2_V1_InterfaceRect *out_rect, uint16_t *out_rect_id)
+{
+    int amiga = profile && profile->platform == DM2_PLATFORM_AMIGA_EN;
+    uint16_t rect_id = (uint16_t)((amiga
+        ? (hand == 1 ? 0x46u : 0x4au)
+        : (hand == 1 ? 0x70u : 0x74u)) + (unsigned)position);
+    DM2_V1_BootExpandedRectReceipt expanded;
+    if (!profile || !out_rect || !out_rect_id || position < 0 ||
+        position > 3 || hand < 0 || hand > 1 ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, rect_id,
+            &expanded) || !expanded.valid || expanded.rect.w <= 0 ||
+        expanded.rect.h <= 0) return 0;
+    *out_rect_id = rect_id;
+    *out_rect = expanded.rect;
+    return !amiga || dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+        rect_id, expanded.rect.w, expanded.rect.h, out_rect);
+}
+
+/* Exercise the same edition-owned RAW4 hand rectangles used by the active M11
  * pointer path. Candidate actions and expected champions come from the live
  * original-media party; no test hero, item, or rectangle is synthesized. */
 /* The v4 source event table binds hand-rune quit and command slots 1..3 to
@@ -96,12 +116,10 @@ static int dm2_v1_test_action_hand_pointer_real_media(
         if (hero_index < 0) continue;
 
         for (int hand = 0; hand < 2; ++hand) {
-            const uint16_t rect_id = (uint16_t)(
-                (hand == 1 ? 0x70u : 0x74u) + (unsigned int)position);
-            DM2_V1_BootExpandedRectReceipt rect;
-            if (!dm2_v1_boot_query_expanded_rect_receipt(
-                    profile, rect_id, &rect) || !rect.valid ||
-                rect.rect.w <= 0 || rect.rect.h <= 0) {
+            uint16_t rect_id = 0u;
+            DM2_V1_InterfaceRect rect;
+            if (!dm2_v1_test_hand_pointer_rect(profile, position, hand,
+                    &rect, &rect_id)) {
                 fprintf(stderr,
                         "FAIL: %s authentic RAW4 action rectangle 0x%02x is unavailable\n",
                         platform_name, (unsigned int)rect_id);
@@ -137,12 +155,12 @@ static int dm2_v1_test_action_hand_pointer_real_media(
 
     for (int i = 0; i < candidate_count; ++i) {
         const DM2_V1_ActionHandPointerCandidate target = candidates[i];
-        DM2_V1_BootExpandedRectReceipt rect;
+        DM2_V1_InterfaceRect rect;
+        uint16_t rect_id = 0u;
         int baseline_found = 0;
         int click_result;
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, (uint16_t)((target.hand == 1 ? 0x70u : 0x74u) +
-                                    (unsigned int)target.position), &rect))
+        if (!dm2_v1_test_hand_pointer_rect(profile, target.position,
+                target.hand, &rect, &rect_id))
             return 0;
         for (int j = 0; j < candidate_count; ++j) {
             const DM2_V1_ActionHandPointerCandidate baseline = candidates[j];
@@ -164,16 +182,15 @@ static int dm2_v1_test_action_hand_pointer_real_media(
         }
 
         click_result = M11_GameView_HandlePointerButton(
-            view, rect.rect.x + rect.rect.w / 2,
-            rect.rect.y + rect.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            view, rect.x + rect.w / 2,
+            rect.y + rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (click_result != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_active_champion_index() != target.hero ||
             dm2_v1_runtime_get_active_hand() != target.hand) {
             fprintf(stderr,
                     "FAIL: %s click on RAW4 0x%02x did not select source champion %d hand %d (result=%d active=%d/%d)\n",
                     platform_name,
-                    (unsigned int)((target.hand == 1 ? 0x70u : 0x74u) +
-                                   (unsigned int)target.position),
+                    (unsigned int)rect_id,
                     target.hero, target.hand, click_result,
                     dm2_v1_runtime_get_active_champion_index(),
                     dm2_v1_runtime_get_active_hand());

@@ -2383,5 +2383,9 @@ uses the same placement for pointer admission. The Amiga map-24 original-media
 test preserves its pickup assertions, then clicks RAW4 `0x4b` (screen rect
 `277,106,21,21`) and verifies the sole hero becomes the active action hero.
 It also retains the original DB8 pickup and floor-chain postconditions.
-This verifies one Amiga hand zone and pose. Amiga CHARSHEET, potion mouth
-clicks, and other hand zones remain unverified.
+The Amiga title original-media test now resolves the edition-specific RAW4
+blit rectangles for every actionable hand in its source party, verifies
+both hands have candidates, and selects each through M11 after establishing
+an alternate live hand selection. Mac's separate RAW4 input zones retain
+their passing original-media regression. Amiga CHARSHEET and potion mouth
+clicks remain unverified.
