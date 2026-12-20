@@ -405,11 +405,15 @@ static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
     for (unsigned direction = 0; direction < 4; ++direction)
         if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, direction) ||
             memcmp(&cursor, &before, sizeof(cursor))) goto done;
+    if (!nexus_v1_saturn_bkr_load_grid_from_cursor(ram + offset, size - offset,
+            &cursor, &grid) || grid.selected_index != 0) goto done;
     if (nexus_v1_saturn_bkr_move_load_cursor(&cursor, 4) ||
         memcmp(&cursor, &before, sizeof(cursor))) goto done;
     /* Exercise the decompiled wrap and viewport branches as logical state. */
     cursor.columns = 3; cursor.rows = 4;
     cursor.visible_columns = cursor.visible_rows = 2; cursor.flags |= 2;
+    if (nexus_v1_saturn_bkr_load_grid_from_cursor(ram + offset, size - offset,
+            &cursor, &grid)) goto done;
     if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_LEFT) ||
         cursor.column != 2 || cursor.first_column != 1 ||
         !nexus_v1_saturn_bkr_move_load_cursor(&cursor, NEXUS_BKR_CURSOR_RIGHT) ||

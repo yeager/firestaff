@@ -256,6 +256,11 @@ four directions. Unit checks also exercise the decompiled wrap branches with
 logical cursor states. A multi-card retail trace is still required to verify
 the complete navigation and redraw sequence.
 
+`nexus_v1_saturn_bkr_load_grid_from_cursor` binds the moved cursor to the
+control's pixel geometry for composition. It checks the control dimensions
+and rejects a selection outside the current viewport. The caller supplies
+the corresponding visible cards in row-major order.
+
 Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
 compare the decoded one-card grid with the existing first-slot composition.
 The external `nexus_load_navigation_20261220` evidence includes replay logs,

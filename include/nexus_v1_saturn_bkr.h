@@ -52,6 +52,10 @@ int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
  * Callback dispatch and global dirty flags remain caller-owned. */
 int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
     unsigned direction);
+/* Bind a moved cursor to the control's pixel geometry. A cursor outside
+ * the current viewport is rejected until the viewport reaches it. */
+int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
+    const Nexus_V1_SaturnBkrLoadCursor *cursor, Nexus_V1_SaturnBkrLoadGrid *grid);
 
 /* Compose all active cells in the control's row-major order. The caller
  * supplies the entries bound to those cells. Failure leaves NBG0 unchanged. */

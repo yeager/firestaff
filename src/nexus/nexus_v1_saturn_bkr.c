@@ -111,27 +111,39 @@ int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
     return 1;
 }
 
-int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
-    Nexus_V1_SaturnBkrLoadGrid *grid)
+int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
+    const Nexus_V1_SaturnBkrLoadCursor *cursor, Nexus_V1_SaturnBkrLoadGrid *grid)
 {
     Nexus_V1_SaturnBkrLoadGrid g;
-    uint32_t col, row, first_col, first_row;
+    Nexus_V1_SaturnBkrLoadCursor source;
     int32_t x, y, sx, sy;
-    if (!control || size < 0x2cU || !grid) return 0;
-    col = read_be32(control); row = read_be32(control + 4U);
-    first_col = read_be32(control + 0x0cU); first_row = read_be32(control + 0x10U);
-    g.columns = read_be32(control + 0x14U); g.rows = read_be32(control + 0x18U);
+    if (!grid || !load_cursor_valid(cursor) ||
+        !nexus_v1_saturn_bkr_decode_load_cursor(control, size, &source) ||
+        cursor->columns != source.columns || cursor->rows != source.rows ||
+        cursor->visible_columns != source.visible_columns || cursor->visible_rows != source.visible_rows ||
+        cursor->flags != source.flags || cursor->column < cursor->first_column ||
+        cursor->row < cursor->first_row ||
+        cursor->column - cursor->first_column >= cursor->visible_columns ||
+        cursor->row - cursor->first_row >= cursor->visible_rows) return 0;
+    g.columns = cursor->visible_columns; g.rows = cursor->visible_rows;
     sx = read_be_s16(control + 0x24U); sy = read_be_s16(control + 0x26U);
     x = read_be_s16(control + 0x28U); y = read_be_s16(control + 0x2aU);
-    if (sx <= 0 || sy <= 0 || x < 0 || y < 0 || col < first_col || row < first_row ||
-        col - first_col >= g.columns || row - first_row >= g.rows ||
-        !g.rows || g.columns > NEXUS_V1_SATURN_BKR_MAX_ENTRIES / g.rows) return 0;
-    g.selected_index = (row - first_row) * g.columns + (col - first_col);
+    if (sx <= 0 || sy <= 0 || x < 0 || y < 0) return 0;
+    g.selected_index = (cursor->row - cursor->first_row) * g.columns +
+        (cursor->column - cursor->first_column);
     g.origin_x = (unsigned)x; g.origin_y = (unsigned)y;
     g.step_x = (unsigned)sx; g.step_y = (unsigned)sy;
     if (!load_grid_valid(&g)) return 0;
     *grid = g;
     return 1;
+}
+
+int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadGrid *grid)
+{
+    Nexus_V1_SaturnBkrLoadCursor cursor;
+    return nexus_v1_saturn_bkr_decode_load_cursor(control, size, &cursor) &&
+        nexus_v1_saturn_bkr_load_grid_from_cursor(control, size, &cursor, grid);
 }
 
 static int block_range_valid(uint32_t block, uint32_t block_count)
