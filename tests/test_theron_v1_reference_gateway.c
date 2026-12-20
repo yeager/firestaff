@@ -486,6 +486,114 @@ static bool run(const char *path,const char *md5,bool jp)
    r=theron_v1_startup_far_return_step(&far,0x6e,&mapped,bus.mpr,&io);
   CHECK(r==THERON_START_FRET_CALLER && mapped.core.pc==0xc479 &&
         mapped.core.sp==0xe6 && bus.mpr[6]==0x6e);
+  /* Positive attribute path, with an authentic source code window and
+   * controlled RAM descriptor. Exercise both coordinate helper branches. */
+  for(unsigned equal=0;equal<2;equal++) {
+   bus.mpr[6]=0x6f; bus.mpr[3]=0x74;
+   word(ram,0x1e0,0x457d);
+   ram[0x3a]=0x40; ram[0x3b]=0x20; ram[0x4e]=0x20; ram[0x45]=0x0c;
+   ram[0x3e]=equal?0x0c:0x0d;
+   ram[0x29]=2; ram[0xb8]=0;
+   cpu=(TheronV1ColdCpu){.pc=0xd0e2,.sp=0xdf};
+   cd[(0x53c7u&8191u)]^=1;
+   CHECK(!theron_v1_native_game_command_third_positive_step(&bus,&cpu,&cycles));
+   cd[(0x53c7u&8191u)]^=1;
+   for(unsigned i=0;cpu.pc!=0xcf8fu && i<100;i++) {
+    if(!theron_v1_native_game_command_third_positive_step(&bus,&cpu,&cycles)) {
+     fprintf(stderr,"positive failed pc=%04x sp=%02x p=%02x\n",cpu.pc,cpu.sp,cpu.p);
+     goto done;
+    }
+    CHECK(cycles);
+   }
+   CHECK(cpu.pc==0xcf8f && cpu.sp==0xdd && ram[0x1de]==0x07 &&
+         ram[0x1df]==0xd1 && ram[0xaf]==1);
+   CHECK(ram[0x8a]==3 && (!equal ? ram[0xad]==0x0c : bus.mpr[4]==0x73));
+   ram[0x1de]^=1;
+   CHECK(!theron_v1_native_game_command_second_step(&bus,&cpu,false,&cycles));
+   ram[0x1de]^=1;
+   CHECK(theron_v1_native_game_command_second_step(&bus,&cpu,false,&cycles) &&
+         cpu.pc==0x4540 && cpu.sp==0xdb);
+  }
+  /* The third command's $CF8F caller has a different saved return.
+   * Check both table branches with the original helper and trampoline. */
+  for(unsigned positive=0;positive<2;positive++) {
+   bus.mpr[6]=0x6f;
+   word(ram,0x1de,0xd107); word(ram,0x1e0,0x457d);
+   cd[7u*8192u+(0xd064u&8191u)]=positive?0x20:0x80;
+   cpu=(TheronV1ColdCpu){.pc=0xcf8f,.sp=0xdd,.x=0};
+   unsigned steps=0;
+   while(cpu.pc!=0xcfb1u && cpu.pc!=0xd108u && steps++<200u)
+    CHECK(theron_v1_native_game_command_second_step(&bus,&cpu,false,&cycles) && cycles);
+   CHECK(steps<200u && cpu.pc==(positive?0xcfb1u:0xd108u) &&
+         cpu.sp==(positive?0xdbu:0xdfu));
+   if(positive) {
+    CHECK(theron_v1_command_draw_step(&bus,&cpu,false,&cycles) && cpu.pc==0xcfb3u);
+    ram[0x1de]^=1;
+    CHECK(!theron_v1_command_draw_step(&bus,&cpu,false,&cycles));
+    ram[0x1de]^=1;
+   }
+  }
+  /* Source-qualified drawing instructions. External callees are independent
+   * owners, so these checks enter each continuation with its live frame. */
+  {
+   static const uint16_t pcs[]={0xd122,0xd12c,0xd133,0xd14b,0xd155};
+   static const uint16_t src[]={0x20b3,0x2036,0x20b3,0x20ba,0x20b1};
+   static const uint16_t dst[]={0x2036,0x20b1,0x2036,0x2045,0x20b3};
+   Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+   TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+   TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+   uint8_t control=0;
+   CHECK(vdc); theron_v1_vdc_device_init(vdc);
+   CHECK(theron_v1_vdc_display_frame_begin(&display,vdc));
+   CHECK(theron_v1_adpcm_schedule_init(&audio,44100));
+   CHECK(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+   CHECK(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+   for(unsigned k=0;k<5;k++) {
+    TheronV1NativeLoadedTia transfer={0};
+    cpu=(TheronV1ColdCpu){.pc=pcs[k],.sp=0xdf,.a=0x12,.x=0x34,.y=0x56,.p=0};
+    uint8_t lo,hi;
+    CHECK(theron_v1_scene_cold_bus_read(&bus,src[k],&lo) &&
+          theron_v1_scene_cold_bus_read(&bus,(uint16_t)(src[k]+1),&hi));
+    cd[7u*8192u+(0xd122u&8191u)]^=1;
+    CHECK(!theron_v1_native_game_command_third_draw_transfer(&transfer,&bus,&cpu,3));
+    cd[7u*8192u+(0xd122u&8191u)]^=1;
+    CHECK(theron_v1_native_game_command_third_draw_transfer(&transfer,&bus,&cpu,3));
+    TheronV1NativeTiaResult tr;
+    do { tr=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,20); }
+    while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+    uint8_t outlo,outhi;
+    CHECK(tr==THERON_NATIVE_TIA_DONE && cpu.pc==pcs[k]+7u && cpu.sp==0xdf &&
+          cpu.a==0x12 && cpu.x==0x34 && cpu.y==0x56 && cpu.p==0 &&
+          theron_v1_scene_cold_bus_read(&bus,dst[k],&outlo) &&
+          theron_v1_scene_cold_bus_read(&bus,(uint16_t)(dst[k]+1),&outhi) &&
+          outlo==lo && outhi==hi);
+   }
+   cpu=(TheronV1ColdCpu){.pc=0xd129,.sp=0xdf};
+   CHECK(theron_v1_native_game_command_third_draw_step(&bus,&cpu,&cycles) &&
+         cpu.pc==0x517e && cpu.sp==0xdd && ram[0x1de]==0x2b && ram[0x1df]==0xd1);
+   /* $D129 calls the same pointer reader with a distinct return frame.
+    * The empty sentinel returns directly, and ordinary cases call
+    * the authenticated tile builder with its own BSR frame. */
+   for(unsigned mode=0;mode<3;mode++) {
+    cpu=(TheronV1ColdCpu){.pc=0xd129,.sp=0xdf,.p=0};
+    ram[0x36]=mode<2?0xfe:0x12; ram[0x37]=mode==0?0xff:0x34;
+    CHECK(theron_v1_native_game_command_third_draw_step(&bus,&cpu,&cycles) &&
+          cpu.pc==0x517e && cpu.sp==0xdd && cycles==7);
+    ram[0x1de]^=1;
+    CHECK(!theron_v1_native_game_command_third_pointer_step(&bus,&cpu,&cycles));
+    ram[0x1de]^=1;
+    unsigned count=0;
+    while(cpu.pc>=0x517eu && cpu.pc<=0x5196u && count++<30u)
+     CHECK(theron_v1_native_game_command_third_pointer_step(&bus,&cpu,&cycles) && cycles);
+    CHECK(count<30u);
+    if(mode==0) CHECK(cpu.pc==0xd12c && cpu.sp==0xdf);
+    else CHECK(cpu.pc==0x5147 && cpu.sp==0xdb && ram[0x1dc]==0x8b && ram[0x1dd]==0x51);
+   }
+   cpu=(TheronV1ColdCpu){.pc=0xd176,.sp=0xdf};
+   CHECK(theron_v1_native_game_command_third_draw_step(&bus,&cpu,&cycles) &&
+         cpu.pc==0x5d64 && cpu.sp==0xdd && ram[0x1de]==0x78 && ram[0x1df]==0xd1);
+   free(vdc);
+  }
  }
  ok=true;
 done:

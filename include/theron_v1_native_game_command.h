@@ -64,4 +64,15 @@ bool theron_v1_native_game_command_third_step(TheronV1SceneColdMappedBus *,
 /* Third-command address mapper and empty-record continuation. */
 bool theron_v1_native_game_command_third_address_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool,unsigned *);
+/* US third-command positive attribute, coordinate and selector prefix. */
+bool theron_v1_native_game_command_third_positive_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+/* Separately clocked US third-command drawing transfers and caller. */
+bool theron_v1_native_game_command_third_draw_transfer(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_native_game_command_third_draw_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *);
+/* Selected US third-command pointer reader, retaining the $D12B frame. */
+bool theron_v1_native_game_command_third_pointer_step(
+ TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

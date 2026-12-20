@@ -2128,3 +2128,28 @@ The selected ground caller continues from $C822/$C830 through the local
 setup and self-modifying coordinate writes to $5E3A/$5E60. This call has
 a distinct stack frame. Original-media differential tests cover the
 caller through that handoff. Its wrapper and live gameplay remain open.
+
+## US third-command attribute and drawing path
+
+The US third command executes its positive attribute path, coordinate
+mapper and selector. The drawing path retains the third command's distinct
+stack frame and resumes its decrement and branch after the nested return.
+Timed transfers and external calls remain separately bounded. Controlled
+original-media tests compare the positive path against independently fetched
+instructions, including cycles, registers, mapped banks and memory.
+The strict replay still stops at the selected ground wrapper before live
+movement or game-driven save and reload.
+
+## Selected ground scan
+
+The second ground wrapper retains the two saved X bytes through its
+renderer, glyph loop and timed return. The continuation executes the
+regional $C8B7/$C8C5 scan to the branch target $C8F0/$C8FE or the
+$5B0D/$5B0F child call. JP uses RMB5 where US uses CLI and AND.
+Original-media tests compare both instruction streams, including flags,
+stack, memory and cycles, against an independent opcode oracle.
+
+The US third-command $D129 call now reaches its pointer reader and
+authenticated tile-builder handoff with the distinct $D12B return frame.
+The $D176 collision call remains a separately bounded path. These
+controlled checks do not establish live movement or a native save.

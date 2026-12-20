@@ -35,6 +35,18 @@ static inline bool cdw_word(TheronV1SceneColdMappedBus *b,uint16_t a,uint16_t w)
  return cdw_read(b,a,&lo) && cdw_read(b,(uint16_t)(a+1u),&hi) &&
      (uint16_t)(lo|((uint16_t)hi<<8))==w;
 }
+/* The second and third commands share $CF8F, but retain different
+ * source JSR frames beneath the inline gateway. */
+static inline bool cdw_command_frame(TheronV1SceneColdMappedBus *b,uint16_t address,bool jp)
+{
+ if(cdw_word(b,address,0xd0a9u)) return true;
+ if(jp || !cdw_word(b,address,0xd107u)) return false;
+ const uint8_t call[]={0x20,0x8f,0xcf};
+ uint8_t v;
+ for(unsigned i=0;i<sizeof call;i++)
+  if(!cdw_read(b,(uint16_t)(0xd105u+i),&v) || v!=call[i]) return false;
+ return true;
+}
 static inline bool cdw_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 {
  if(!cdw_write(b,(uint16_t)(0x2100u|c->sp),v)) return false;
@@ -71,7 +83,7 @@ static inline bool theron_v1_command_draw_step(TheronV1SceneColdMappedBus *b,
   for(unsigned i=0;i<sizeof code;i++)
    if(!cdw_read(b,(uint16_t)(face+i),&v) || v!=code[i]) return false;
   if(!cdw_word(b,0x21dcu,jp?0x4577u:0x457du) ||
-     !cdw_word(b,0x21deu,0xd0a9u)) return false;
+     !cdw_command_frame(b,0x21deu,jp)) return false;
   if(c.pc==0xd046u) {
    if(c.sp!=0xdbu || !cdw_push(b,&c,0xd0) || !cdw_push(b,&c,0x48)) return false;
    c.pc=face; n=7;
@@ -116,7 +128,7 @@ static inline bool theron_v1_command_draw_step(TheronV1SceneColdMappedBus *b,
   }
   if(hash!=(jp?UINT32_C(0x80e27b70):UINT32_C(0xd601232c)) ||
      !cdw_word(b,0x21dcu,jp?0x4577u:0x457du) ||
-     !cdw_word(b,0x21deu,0xd0a9u)) return false;
+     !cdw_command_frame(b,0x21deu,jp)) return false;
   if(c.pc==0xcfd6u || c.pc==0xcfd9u || c.pc==0xd03au ||
      c.pc==0xd03du || c.pc==0xd03fu || c.pc==0xd042u) {
    if(c.sp!=0xdbu) return false;
@@ -201,7 +213,7 @@ static inline bool theron_v1_command_draw_step(TheronV1SceneColdMappedBus *b,
   unsigned frame=off==1u || off==8u ? 2u : off>=2u && off<=7u ? 3u : 1u;
   if(!cdw_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+frame)),0xcfbdu) ||
      !cdw_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+frame+2u)),jp?0x4577u:0x457du) ||
-     !cdw_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+frame+4u)),0xd0a9u)) return false;
+     !cdw_command_frame(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+frame+4u)),jp)) return false;
   switch(off) {
   case 0: if(!cdw_push(b,&c,(uint8_t)(c.p|0x10u))) return false;
    ++c.pc; n=3; break;
@@ -228,7 +240,7 @@ static inline bool theron_v1_command_draw_step(TheronV1SceneColdMappedBus *b,
   }
  } else {
   if(c.sp!=0xdbu || !cdw_word(b,0x21dcu,jp?0x4577u:0x457du) ||
-     !cdw_word(b,0x21deu,0xd0a9u)) return false;
+     !cdw_command_frame(b,0x21deu,jp)) return false;
   switch(c.pc) {
   case 0xcfb1: if(!cdw_write(b,0x20b6,c.a)) return false; c.pc+=2; n=4; break;
   case 0xcfb3: v=c.x; c.p=(uint8_t)((c.p&~1u)|(v>=0x12u));
@@ -334,7 +346,7 @@ static inline bool theron_v1_command_draw_transfer(TheronV1NativeLoadedTia *t,
  uint8_t v;
  if(!t || t->active || !c || c->pc!=0xd049u || c->sp!=0xdbu ||
     (c->p&0x28u) || (ratio!=3u && ratio!=12u) || !cdw_source(b,jp) ||
-    !cdw_word(b,0x21dcu,jp?0x4577u:0x457du) || !cdw_word(b,0x21deu,0xd0a9u))
+    !cdw_word(b,0x21dcu,jp?0x4577u:0x457du) || !cdw_command_frame(b,0x21deu,jp))
   return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!cdw_read(b,(uint16_t)(0xd049u+i),&v) || v!=code[i]) return false;

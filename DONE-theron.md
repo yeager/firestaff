@@ -16051,3 +16051,14 @@ The selected ground caller executes its setup call, self-modifying
 coordinate writes and first wrapper JSR. Original JP/US differential tests
 compare registers, flags, cycles and memory through the $5E3A/$5E60
 handoff and reject damaged source or caller frames.
+
+The US third command executes the positive attribute, coordinate and selector
+paths. Its nested drawing return retains the distinct $D107 frame and resumes
+at $D108. Original-media tests compare the positive instructions against an
+independent opcode oracle across controlled branches.
+
+The second ground wrapper executes its timed glyph return and the
+$C8B7/$C8C5 scan to the next branch or child call. JP/US original-media
+tests compare the scan instructions against an independent opcode oracle.
+The US third-command $D129 pointer reader retains its $D12B frame and
+reaches the tile-builder handoff.

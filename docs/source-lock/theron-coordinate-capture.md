@@ -32,8 +32,8 @@ is inconclusive. The tests mutate copies of the authentic receipt in
 memory and do not modify the original.
 
 For one cold JP run with the private observer, five paired transfers
-included three changed destinations: (02,03) to (03,03), (03,03) to
-(02,03), and (06,00) to (05,00). The receipt SHA-256 was
+included three position changes. The transfers changed (02,03) to
+(03,03), (03,03) to (02,03), and (06,00) to (05,00). The receipt SHA-256 was
 8c052c84ec04272d84d568d3257c35ed20faa3637a8e1a3098dd352e52c92678.
 The raw receipt is not bundled. The observer does not establish a
 specific input-to-movement causal link, collision behavior, active map
