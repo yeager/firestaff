@@ -7,6 +7,7 @@
 #include "theron_v1_startup_real_slot.h"
 #include "theron_v1_startup_real_draw_suffix.h"
 #include "theron_v1_startup_nested_glyph.h"
+#include "theron_v1_startup_us_nested_address.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_startup_draw_ce24.h"
@@ -823,6 +824,8 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_nested_glyph_step(bus,cpu,cycles,jp,entry_sp);
     if(cpu->pc>=(jp?0xa13cu:0xa12au) && cpu->pc<=(jp?0xa142u:0xa130u))
         return gr_nested_glyph_tail_step(bus,cpu,cycles,jp,entry_sp);
+    if(!jp && cpu->pc>=0xa132u && cpu->pc<=0xa153u)
+        return gr_us_nested_glyph_address_step(bus,cpu,cycles,entry_sp);
     if((cpu->pc>=address && cpu->pc<(uint16_t)(address+(jp?104u:109u))) ||
        (cpu->pc>=helper && cpu->pc<helper+14u))
         return theron_v1_collision_glyph_address_step(bus,cpu,cycles,jp,glyph_sp);

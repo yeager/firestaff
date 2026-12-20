@@ -78445,6 +78445,14 @@ if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_nativ
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_us_nested_address tests/test_theron_v1_startup_us_nested_address.c)
+    target_link_libraries(test_theron_v1_startup_us_nested_address PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_us_nested_address COMMAND test_theron_v1_startup_us_nested_address)
+    set_tests_properties(theron_v1_startup_us_nested_address PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_startup_nested_glyph tests/test_theron_v1_startup_nested_glyph.c)
     target_link_libraries(test_theron_v1_startup_nested_glyph PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_startup_nested_glyph PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

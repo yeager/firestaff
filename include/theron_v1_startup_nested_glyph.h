@@ -36,7 +36,8 @@ static inline bool gr_nested_glyph_step(TheronV1SceneColdMappedBus *b,
   /* fall through */
  case 1:
   if(d==1u && !jp) goto decode;
-  if(!gr_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  if(!gr_push(b,&c,c.a)) return false;
+  ++c.pc; n=3; break;
  case 2: case 4: case 6: case 8: case 10: case 12:
   /* Decode only the instruction offsets shared by the two layouts. */
   goto decode;
@@ -54,11 +55,14 @@ decode:
   c.pc=!(c.p&2u)?(uint16_t)(base+(jp?15u:14u)):(uint16_t)(c.pc+2u);
   n=!(c.p&2u)?4u:2u;
  } else if(d==(jp?12u:11u)) {
-  if(!gr_jsr(b,&c,jp?0xa415u:0xa291u)) return false; n=7;
+  if(!gr_jsr(b,&c,jp?0xa415u:0xa291u)) return false;
+  n=7;
  } else if(d==(jp?15u:14u)) {
-  if(!gr_pop(b,&c,&c.a)) return false; gr_nz(&c,c.a); ++c.pc; n=4;
+  if(!gr_pop(b,&c,&c.a)) return false;
+  gr_nz(&c,c.a); ++c.pc; n=4;
  } else if(jp && d==16u) {
-  if(!gr_pop(b,&c,&c.x)) return false; gr_nz(&c,c.x); ++c.pc; n=4;
+  if(!gr_pop(b,&c,&c.x)) return false;
+  gr_nz(&c,c.x); ++c.pc; n=4;
  } else if(d==(jp?17u:15u)) {
   if(!theron_v1_scene_cold_bus_read(b,0x20a0u,&c.y)) return false;
   gr_nz(&c,c.y); c.pc+=2; n=4;

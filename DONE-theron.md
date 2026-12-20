@@ -16079,3 +16079,7 @@ including the bitmap transfer handoff. The extra glyph executes its
 regional register prefix, nested address calculation, far gateway and
 two-byte timed copy. Authenticated tests cover the distinct caller frames,
 and the bounded far target reaches its next regional call.
+
+The US nested glyph executes the address calculation at $A132 through
+the JSR to $44F7. Original-media opcode tests cover registers, flags,
+cycles and memory. The $44F7 callee and the JP $A144 path remain open.

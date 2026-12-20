@@ -2165,3 +2165,7 @@ builder with the $D12B return frame. The $D176 collision entry executes
 its inline helper and timed RAM TII through $D132. The collision body
 executes through $D198 and leaves the next called owner or return to its
 caller. Original-media tests cover the source and controlled branches.
+
+The US nested glyph executes the address calculation at $A132 through
+the JSR to $44F7. Original-media opcode tests cover registers, flags,
+cycles and memory. The $44F7 callee and the JP $A144 path remain open.
