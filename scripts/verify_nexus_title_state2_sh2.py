@@ -64,7 +64,17 @@ finish:
 """
     stubs = ""
     for _, ident in TARGETS:
-        stubs += f"stub_{ident}:\n    mov #{ident},r0\n    bra record\n    nop\n"
+        stubs += f"stub_{ident}:\n"
+        if ident == 6:
+            stubs += """    mov.l trace_base,r1
+    mov.l timer_addr,r2
+    mov.l @r2,r0
+    mov.l r0,@(4,r1)
+    mov.l counter_addr,r2
+    mov.l @r2,r0
+    mov.l r0,@(8,r1)
+"""
+        stubs += f"    mov #{ident},r0\n    bra record\n    nop\n"
     stubs += """record:
     mov.l trace_base,r1
     mov.l @r1,r2
@@ -165,6 +175,10 @@ def main():
                     word = (word + 1) & 0xffff
                     trace.append((6, word if word < 0x8000 else word - 0x10000, None))
                     put(0x82d2e, word, 2)
+                    # The sound call observes the subtracted timer and the
+                    # previous selection before the following stores.
+                    put(0xf0004, remaining & 0xffffffff)
+                    put(0xf0008, counter)
                     put(0x82d64, 10)
                     put(0x82d28, counter ^ mask)
         ptr = int.from_bytes(after[0xf0000:0xf0004], "big") - 0x06000000
