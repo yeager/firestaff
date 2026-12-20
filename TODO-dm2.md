@@ -345,8 +345,18 @@ which removes the cursor object only after successful placement
 the cursor and floor were unchanged. The Amiga RAW4 floor rectangles
 `0x2f8`-`0x2fb` do not intersect the viewport Rect 7 used by the PC/Mac
 placement helper. Bind placement to Amiga's frame-owned click/cell data and
-reconstruct the source `_32cb_03a6` hit decision before enabling it. An
-original-media map-24 pickup fixture measured these expanded Amiga rectangles
+reconstruct the source decision before enabling it. SPX v4
+`skuievnt.cpp:519-539` distinguishes an existing c_rwbb floor-zone hit from
+an empty-floor click. With an occupied hand, the zone path calls
+`_121e_03ae`; `skcore.cpp:3361-3550` checks opaque pixels of oriented
+DB5..DB10 records and may interact with a container. Ordinary empty-floor
+placement instead falls through to rectangles 760-763
+(`skuievnt.cpp:602-613`) and calls `CREATURE_121e_0222`, which moves the held
+record to the selected tile/cell and clears the hand
+(`skcrture.cpp:5633-5715`). Verify the Amiga rectangles' painted screen
+coordinates and preserve zone priority; an item-zone hit alone does not
+prove that the held item should be appended. An original-media map-24 pickup
+fixture measured these expanded Amiga rectangles
 in order: `(3,758,111,135)`, `(224,230,88,21)`, `(224,178,72,26)`, and
 `(3,759,111,114)`. None is a 320x200 viewport placement hitbox. The source
 `skuievnt.cpp:519-539,602-613` selects the rendered c_rwbb zone before
