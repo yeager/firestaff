@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_projection.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +73,27 @@ int main(int argc, char **argv)
     previous = projection;
     if (nexus_v1_title_initial_projection(dm,555144,0,&projection) ||
         memcmp(&previous,&projection,sizeof(projection))) return 8;
+    {
+        Nexus_V1_SceneProjectionAxes axes = {0}, saved_axes;
+        uint16_t x = (uint16_t)longword(ram + 0x970ec);
+        uint16_t y = (uint16_t)longword(ram + 0x970f0);
+        int32_t mode = (int32_t)longword(ram + 0x970e0);
+        if (mode < 2 || !nexus_v1_scene_projection_axes(dm, 555144, mode, x, y, NULL, &axes) ||
+            axes.dividend_x != x || axes.dividend_y != y ||
+            (uint32_t)axes.scale_x != longword(ram + 0x970f4) ||
+            (uint32_t)axes.scale_y != longword(ram + 0x970f8)) return 13;
+        saved_axes = axes;
+        if (!nexus_v1_scene_projection_axes(dm, 555144, 1, 0, y, &axes, &axes) ||
+            axes.dividend_x || axes.dividend_y != y || axes.scale_x != saved_axes.scale_x ||
+            axes.scale_y != saved_axes.scale_y) return 14;
+        saved_axes = axes;
+        if (nexus_v1_scene_projection_axes(dm, 555144, 2, 0, y, NULL, &axes) ||
+            memcmp(&axes, &saved_axes, sizeof(axes)) ||
+            nexus_v1_scene_projection_axes(dm, 555143, 2, x, y, NULL, &axes)) return 15;
+        /* Signed divisor boundary after the SHLL16 in 060873dc. */
+        if (!nexus_v1_scene_projection_axes(dm, 555144, 2, 0x8000, 0xffff, NULL, &axes) ||
+            axes.scale_x != 2000 || axes.scale_y != 65536000) return 16;
+    }
     saved = result;
     dm[0x87450] ^= 1;
     if (nexus_v1_title_scene_initial_constants(dm,555144,&result) ||

@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
-#include <limits.h>
 
 static uint16_t scene_word(const uint8_t *p)
 {

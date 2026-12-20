@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_projection.h"
 
 #include <limits.h>
 
@@ -43,7 +44,7 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
 {
     Nexus_V1_TitleInitialProjection p;
     uint16_t max_word;
-    int32_t numerator;
+    Nexus_V1_SceneProjectionAxes axes;
     if (!output || !root_word || !initial_dm_verified(dm, size)) return 0;
     /* 060116ba loads the signed depth limit, 060116bc the minimum.
      * 060896a0 divides the fixed numerator at 06089774 by each axis
@@ -51,10 +52,10 @@ int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
     max_word = (uint16_t)(((unsigned)dm[0x16e2] << 8) | dm[0x16e3]);
     p.depth_max = max_word <= INT16_MAX ? (int32_t)max_word : (int32_t)max_word - 65536;
     p.depth_min = initial_long(dm + 0x1768);
-    numerator = initial_long(dm + 0x79774);
-    p.dividend_x = p.dividend_y = root_word;
-    p.scale_x = p.scale_y = numerator / (int32_t)root_word;
-    p.mode = 2; /* MOV #2,R4 in the title caller's JSR delay slot. */
+    if (!nexus_v1_scene_projection_axes(dm, size, 2, root_word, root_word, NULL, &axes)) return 0;
+    p.dividend_x = axes.dividend_x; p.dividend_y = axes.dividend_y;
+    p.scale_x = axes.scale_x; p.scale_y = axes.scale_y;
+    p.mode = 2; /* The renderer context selects projection updates. */
     *output = p;
     return 1;
 }

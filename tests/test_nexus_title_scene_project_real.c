@@ -29,6 +29,7 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_projection.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_vdp1_ymir_stepper_internal.h"
@@ -2570,6 +2571,27 @@ int main(int argc, char **argv)
                                                                             "98e7ab5d34439e0a260f6e68cda8e3ae") ||
                                                                         !nexus_v1_gameplay_scene_state_decode(work_ram,
                                                                             (size_t)bytes, 1, &state)) return 193;
+                                                                    {
+                                                                        Nexus_V1_SceneProjectionAxes axes;
+                                                                        Nexus_V1_GameplayProjectionInitial initial;
+                                                                        int32_t mode = (int32_t)longword(work_ram + 0x970e0);
+                                                                        if (mode != 2 || !nexus_v1_scene_projection_axes(dm,
+                                                                                (size_t)dm_size, mode,
+                                                                                (uint16_t)state.dividend_x,
+                                                                                (uint16_t)state.dividend_y, NULL, &axes) ||
+                                                                            axes.scale_x != state.scale_x || axes.scale_y != state.scale_y ||
+                                                                            !nexus_v1_gameplay_projection_initial(dm, (size_t)dm_size,
+                                                                                mode, NULL, &initial) ||
+                                                                            initial.center_x != ((unsigned)work_ram[0x49af8] << 8 | work_ram[0x49af9]) ||
+                                                                            initial.center_y != ((unsigned)work_ram[0x49afa] << 8 | work_ram[0x49afb]) ||
+                                                                            initial.origin_x != ((unsigned)work_ram[0x49afc] << 8 | work_ram[0x49afd]) ||
+                                                                            initial.origin_y != ((unsigned)work_ram[0x49afe] << 8 | work_ram[0x49aff]) ||
+                                                                            initial.width != ((unsigned)work_ram[0x49b00] << 8 | work_ram[0x49b01]) ||
+                                                                            initial.height != ((unsigned)work_ram[0x49b02] << 8 | work_ram[0x49b03]) ||
+                                                                            initial.root != ((unsigned)work_ram[0x49b04] << 8 | work_ram[0x49b05]) ||
+                                                                            initial.axes.scale_x != state.scale_x || initial.axes.scale_y != state.scale_y)
+                                                                            return 290;
+                                                                    }
                                                                     {
                                                                         Nexus_V1_ScenePoolLayout layout, saved_layout;
                                                                         if (!nexus_v1_scene_pool_layout_from_work_ram(

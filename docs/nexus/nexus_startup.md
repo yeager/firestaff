@@ -3506,6 +3506,22 @@ The binding does not initialize the Saturn display state or texture bank.
 The caller must establish their ownership and refresh them when the scene
 changes. No automatic binding is currently installed at startup.
 
+`nexus_v1_scene_projection_axes` reproduces the projection setup at SH-2
+060896a0 for independent X and Y arguments. The routine stores the unsigned
+words as dividends and, when the signed mode at 060970e0 is at least two,
+divides the literal at 06089774 by each word after its signed 16-bit shift
+into the division register. Lower modes retain the previous scales. The native
+helper rejects zero divisors on the scale-writing path. The title initializer
+uses the helper, and the real-data gameplay test compares both scales with
+the captured globals at 060970f4 and 060970f8. The caller still owns the
+mode and axis arguments for a live startup.
+`nexus_v1_gameplay_projection_initial` also reproduces the gameplay setup at
+06025226 through 06025254. It reads the center and dimensions from the
+authenticated instructions and literals, derives the root from the width and
+initializes both projection axes. The retail scene regression compares every
+stored viewport word and both scales with the captured Work RAM. The caller
+still establishes the active mode and execution of this setup.
+
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the
 release and upload before publishing the new descriptors, VRAM and grid flags.
