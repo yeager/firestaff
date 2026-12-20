@@ -22,4 +22,20 @@ static inline bool theron_v1_startup_ground_frame(
             return false;
     return true;
 }
+
+/* Raw $DA7D and the enclosing selected JP bitmap's mapper frame. */
+static inline bool theron_v1_startup_low_jp_frame(
+    TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned depth)
+{
+ static const uint8_t expected[]={0x7d,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
+  0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ uint8_t v;
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[7]!=0 ||
+    !theron_v1_scene_cold_bus_read(b,0x4036,&v) || v!=0x4a) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(!theron_v1_scene_cold_bus_read(b,
+   (uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)),&v) || v!=expected[i]) return false;
+ return true;
+}
 #endif

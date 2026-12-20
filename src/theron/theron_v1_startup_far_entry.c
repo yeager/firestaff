@@ -1,4 +1,17 @@
+#include "theron_v1_startup_ground_frame.h"
+
+
 #include "theron_v1_startup_far_entry.h"
+static bool low_jp_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
+{
+ static const uint8_t expected[]={0x7d,0xda,0x77,0x45,0x5c,0xce,0x77,0x45,
+  0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ if(b->peek(b->context,0x4036)!=0x4a) return false;
+ for(unsigned i=0;i<sizeof expected;i++)
+  if(b->peek(b->context,(uint16_t)(0x2100u|(uint8_t)(sp+depth+i+1u)))!=expected[i]) return false;
+ return true;
+}
+
 #include "theron_v1_startup_object_frame.h"
 #include "theron_v1_startup_sprite_frame.h"
 #include "theron_v1_startup_reference_far_frame.h"
@@ -562,6 +575,10 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             /* The selected slot calls $5D97/$5D99 directly. */
             if (mpr[6]!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
                 !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,2u,s->jp))
+                return THERON_START_FAR_INVALID;
+        } else if (nested==4 && s->jp && c->core.sp==0xecu) {
+            /* The selected low bitmap calls $5D97 from $DA7B. */
+            if (mpr[6]!=0x6au || !low_jp_host_frame(b,c->core.sp,0u))
                 return THERON_START_FAR_INVALID;
         } else if (nested==4 && c->core.sp==0xe5u) {
             /* The ground bitmap's second band retains its own return

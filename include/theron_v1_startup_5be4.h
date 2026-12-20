@@ -7,6 +7,9 @@
  * explicit tail handoffs. */
 bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Validate the distinct pose-draw caller before routing the same lookup. */
+bool theron_v1_startup_5be4_pose_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp);
 /* Validate the selected-scene decode/project entry and its full caller chain. */
 bool theron_v1_startup_5be4_child_frame(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool jp);

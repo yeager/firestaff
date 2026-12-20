@@ -124,19 +124,43 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* The pose draw calls the same lookup with a different outer frame.
+ * Its inline trampoline and far gateway remain below the wrapper. */
+static bool pose_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
+{
+ uint16_t draw=jp?0xdbfa:0xdc0d, target=jp?0xd8ec:0xd8ff;
+ return eq(b,draw+33u,0x20) && eq(b,draw+34u,jp?0xe4:0xe6) &&
+  eq(b,draw+35u,0x5b) && sw(b,sp,d+1,draw+35u) &&
+  sw(b,sp,d+3,jp?0x4577:0x457d) && sw(b,sp,d+5,target+49u) &&
+  sw(b,sp,d+7,jp?0x4621:0x4627) && eq(b,st(sp,d+9),0x6e) &&
+  sw(b,sp,d+10,0xc2d9);
+}
+bool theron_v1_startup_5be4_pose_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+ if (!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+  b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || b->mpr[7]!=0) return false;
+ uint16_t base=jp?0x5bc6:0x5bc8;
+ unsigned off=(uint16_t)(c->pc-base);
+ if (off>0x3cu) return false;
+ if (off<30u)
+  return sw(b,c->sp,1,jp?0x5be6:0x5be8) && pose_frame(b,c->sp,2,jp);
+ return pose_frame(b,c->sp,0,jp);
+}
 bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
   b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
   b->mpr[7]!=0) return false;
+ bool pose=theron_v1_startup_5be4_pose_owns(b,cpu,jp);
  bool selected=b->mpr[6]==0x6a && b->mpr[3]>=0x68 && b->mpr[3]<=0x87;
  if(!selected && (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) return false;
- if(selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
+ if(!pose && selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
     cpu->pc<=(jp?0x5c6fu:0x5c71u))
   return selected_type_tail(b,cpu,cycles,jp);
  uint16_t base=jp?0x5bc6:0x5bc8,
-  callsite=selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+  callsite=pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  /* The selected wrapper jumps to the shared slot return, retaining
   * the scene's JSR frame. Do not admit the unrelated slot callers. */
  uint16_t tail=jp?0x5c70:0x5c72;
@@ -181,8 +205,9 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  uint8_t nested_sp=selected?0xee:0xe8, wrapper_sp=selected?0xf0:0xea;
  if(off<0x1eu) {
   /* $5BC6/$5BC8 is called by $5BE4/$5BE6. */
-  if(c.sp!=nested_sp || !sw(b,c.sp,1,jp?0x5be6:0x5be8) ||
-   !sw(b,c.sp,3,(uint16_t)(callsite+2u)) || !frame(b,c.sp,selected?4u:5u,jp)) return false;
+  if((!pose && c.sp!=nested_sp) || !sw(b,c.sp,1,jp?0x5be6:0x5be8) ||
+   !sw(b,c.sp,3,(uint16_t)(callsite+2u)) ||
+   (!pose && !frame(b,c.sp,selected?4u:5u,jp))) return false;
   switch(off) {
   case 0: case 6:
    if(!rd(b,off==0?0x2036:0x2037,&c.a)) return false;
@@ -205,8 +230,8 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   }
  } else {
   /* $5BE4 wrapper after its nested lookup has returned. */
-  if(c.sp!=wrapper_sp || !sw(b,c.sp,1,(uint16_t)(callsite+2u)) ||
-   !frame(b,c.sp,selected?2u:3u,jp)) return false;
+  if((!pose && c.sp!=wrapper_sp) || !sw(b,c.sp,1,(uint16_t)(callsite+2u)) ||
+   (!pose && !frame(b,c.sp,selected?2u:3u,jp))) return false;
   switch(off) {
   case 30: if(!call(b,&c,base)) return false; n=7; break;
   case 33: case 42: cmp(&c,off==33?0xff:0); c.pc+=2; n=2; break;
