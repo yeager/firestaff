@@ -1427,6 +1427,46 @@ failed:
     return 0;
 }
 
+int nexus_v1_title_state7_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed)
+{
+    uint8_t *staged, packet[8];
+    int ok = 0;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d18) != 7) { *processed = 0; return 1; }
+    if (ram[0x80af6] || ram[0x80af7]) { *processed = 1; return 1; }
+    if ((uint32_t)initial_long(ram + 0x4a5dc) != 0x06020c78U ||
+        memcmp(ram + 0x3f690, dm + 0x2f690, 0x22) ||
+        memcmp(ram + 0x2075c, dm + 0x1075c, 0x14) ||
+        memcmp(ram + 0x20c78, dm + 0x10c78, 0x24)) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    initial_store_long(staged + 0x6460c, 0);
+    initial_store_long(staged + 0x82d18, 0);
+    if (!nexus_v1_title_initial_sound_record(dm, dm_size, staged, ram_size, 1, 32, 39) ||
+        !nexus_v1_title_initial_sound_packet(dm, dm_size, staged, ram_size, 1,
+            packet, sizeof(packet))) goto done;
+    /* 0601FB3A copies the packet to the first free FFFF entry.
+     * A full queue requires the source error-reporting operation. */
+    for (size_t i = 0; i < 64; ++i) {
+        uint8_t *entry = staged + 0x792ec + i * 8;
+        if (entry[0] != 0xffU || entry[1] != 0xffU) continue;
+        memcpy(entry, packet, sizeof(packet));
+        memcpy(ram, staged, ram_size);
+        *processed = 1;
+        ok = 1;
+        break;
+    }
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan)

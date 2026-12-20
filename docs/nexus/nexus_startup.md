@@ -4614,3 +4614,9 @@ in source order. The disabled sound-service profile is required for the
 queue scheduling step. The SH verifier checks the waiting and transition RAM
 effects with those external operations stubbed. M11 checks callback order
 and rollback.
+
+State 7 waits for the fade to complete, then returns to state 0 and queues
+the retail sound packet for command 32, argument 39. The native path
+requires the original sound routines and an available packet slot.
+The SH comparison executes the original sound dispatch and queue copy,
+including the last free slot. A full queue is rejected atomically.

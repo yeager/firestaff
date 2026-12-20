@@ -372,6 +372,11 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *processed,
     Nexus_V1_TitleState0ApplyCall call, void *context);
 
+/* State seven returns to title initialization after the fade completes.
+ * The sound request is placed in the retail packet queue. */
+int nexus_v1_title_state7_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *processed);
+
 /* State twelve advances the signed timer and handles the title confirmation
  * input. The probe result is the result of source call 0601EC24 when the
  * pending word is zero. Only event 06024B44 has a specified R4 argument.

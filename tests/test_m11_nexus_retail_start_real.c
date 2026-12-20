@@ -226,6 +226,21 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                                     title->scene_binding->scene->work_ram_high[0x82d1b] == 6 &&
                                     title->scene_binding->scene->work_ram_high[0x7983f] == 1;
                             }
+                            if (good) {
+                                memset(config + 0x82d18, 0, 4); config[0x82d1b] = 7;
+                                memset(config + 0x80af6, 0, 2);
+                                for (size_t i = 0; i < 64; ++i) {
+                                    config[0x792ec + i * 8] = 0xff;
+                                    config[0x792ed + i * 8] = 0xff;
+                                }
+                                good = nexus_v1_title_session_update_from_work_ram(title,
+                                    config, 0x100000u, 1, &scene_state) &&
+                                    nexus_v1_title_session_step_frame_with_input(title,
+                                        &scene_state, 1, 0, 0, 0, 0, NULL, NULL, &frame_result) &&
+                                    title->scene_binding->scene->work_ram_high[0x82d1b] == 0 &&
+                                    title->scene_binding->scene->work_ram_high[0x792f0] == 32 &&
+                                    title->scene_binding->scene->work_ram_high[0x792f1] == 39;
+                            }
                         }
                     }
                     free(config);
