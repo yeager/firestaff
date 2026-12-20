@@ -1333,7 +1333,10 @@ int nexus_sound_decode_sal(Nexus_SoundEngine *eng) {
     nexus_sound_free_decoded(eng);
     if (!eng->sal_data || !eng->sal_tone_bank_directory_supported ||
         eng->sal_tone_entry_count <= 4 || eng->sal_tone_entry_count > 64 ||
-        eng->sal_tone_bank_offset < 0 || eng->sal_tone_bank_bytes <= 0) {
+        eng->sal_tone_bank_offset < 0 || eng->sal_tone_bank_bytes <= 0 ||
+        eng->sal_size < eng->sal_tone_bank_offset ||
+        eng->sal_tone_bank_bytes > eng->sal_size - eng->sal_tone_bank_offset ||
+        eng->sal_tone_entry_count * 2 > eng->sal_tone_bank_bytes) {
         return 0;
     }
 
@@ -1408,7 +1411,7 @@ int nexus_sound_decode_sal(Nexus_SoundEngine *eng) {
             const uint8_t *sample = eng->sal_data + eng->sal_tone_bank_offset +
                 layer_start + j * bytes_per_sample;
             samples[j] = bytes_per_sample == 1
-                ? (int16_t)((int8_t)sample[0] << 8)
+                ? (int16_t)((int8_t)sample[0] * 256)
                 : (int16_t)(((uint16_t)sample[0] << 8) | sample[1]);
         }
         eng->sal_decoded_samples[i] = samples;
