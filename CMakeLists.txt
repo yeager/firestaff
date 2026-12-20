@@ -46079,6 +46079,14 @@ add_executable(test_nexus_v1_dgn_material_raster
     set_tests_properties(csb_v1_atari_st_cursor PROPERTIES
         LABELS "tier2;csb;atari;unit;data_free")
 
+    add_executable(test_csb_v1_atari_st_cursor_real
+        tests/test_csb_v1_atari_st_cursor_real.c)
+    target_link_libraries(test_csb_v1_atari_st_cursor_real PRIVATE firestaff_m11)
+    add_test(NAME csb_v1_atari_st_cursor_real
+        COMMAND test_csb_v1_atari_st_cursor_real)
+    set_tests_properties(csb_v1_atari_st_cursor_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "tier2;csb;atari;real_data")
+
     add_executable(test_csb_v1_atari_hud_bar_graphs
         tests/test_csb_v1_atari_hud_bar_graphs.c
         src/csb/csb_v1_atari_hud_bar_graphs.c
