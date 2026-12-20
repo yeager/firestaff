@@ -389,7 +389,7 @@ static bool run(const char *path,const char *md5,bool jp)
      cpu.sp==0xe9 && ram[1]==(variant?0:0x46) &&
      ram[2]==(variant?0:0x4e) &&
      ram[3]==(variant?0x5a:0x4c) && ram[4]==0x4e);
-   if(variant) { ram[1]=0x54; ram[2]=0x4e; }
+   /* Continue with the restored zero pointer on the selected path. */
    steps=0; clocks=0;
    while(cpu.pc!=0x4628 && cpu.pc!=0x5983 && steps++<8) {
     C(theron_v1_startup_4e44_post_owns(&bus,&cpu));

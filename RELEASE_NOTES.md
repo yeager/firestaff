@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron descriptor and pose projection paths. Preserve
+  bridge diagnostics in replay receipts. Strict gameplay remains partial.
+
 - Correct native Theron shared-helper ownership and expose live pointer
   context in debug boundary output. Strict gameplay remains partial.
 

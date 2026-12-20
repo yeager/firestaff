@@ -1,5 +1,12 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend cold descriptors and pose projection
+
+Strict replay reaches JP $BA74 and US $BB42. Original-media tests cover
+the bounded descriptor paths and the timed pose projection. Debug
+receipts retain live pointer and owner context. Native movement remains
+unverified.
+
 ## 2026-12-20 — advance the strict cold helper handoffs
 
 The JP bitmap helper no longer claims the selected sprite helper's

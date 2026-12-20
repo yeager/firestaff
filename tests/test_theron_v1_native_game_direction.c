@@ -1507,10 +1507,26 @@ static void check(const char *path,const char *md5)
                             uint8_t lo=ram[0x1e2],hi=ram[0x1e3];
                             ram[0x1e2]=(uint8_t)(sub+21u); ram[0x1e3]=(uint8_t)((sub+21u)>>8);
                             project.pc=source.jp?0x5434:0x5436;
-                            unsigned n=0;
-                            assert(theron_v1_startup_5be4_pose_child_step(&host.bus,&project,&n,source.jp) && n==2);
-                            assert(theron_v1_startup_5be4_pose_child_step(&host.bus,&project,&n,source.jp) && n==2);
-                            assert(project.pc==(source.jp?0x5437:0x5439) && project.a==13);
+                            uint8_t mpr=host.bus.mpr[3];
+                            host.cpu=project;
+                            uint16_t end=source.jp?0x543a:0x543c;
+                            for (unsigned n=0;host.cpu.pc!=end;n++) {
+                                assert(n<12);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            assert(host.cpu.a==13 && host.cpu.sp==0xe1 && host.bus.mpr[3]==(uint8_t)(13u+ram[0]));
+                            for (unsigned n=0;host.cpu.pc!=(source.jp?0x5bdcu:0x5bdeu);n++) {
+                                assert(n<24);
+                                uint64_t start=line.master.elapsed_master;
+                                int z=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                assert((z==THERON_NATIVE_GAME_TIMED_STEP || z==THERON_NATIVE_GAME_TIMED_FRAME)
+                                    && line.master.elapsed_master>start);
+                            }
+                            assert(host.cpu.sp==0xe3);
+                            assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,mpr));
                             ram[0x1e2]=lo; ram[0x1e3]=hi; host.cpu=saved;
                         }
                         ram[0x1e2]^=1u;

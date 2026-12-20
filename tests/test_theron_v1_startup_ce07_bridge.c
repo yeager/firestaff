@@ -242,6 +242,26 @@ static void check_region(const char *path,const char *md5,bool jp)
                 while(host.cpu.pc!=0xba56 && count++<40u)
                     assert(theron_v1_startup_ba4a_step(&host.bus,&host.cpu,&cycles) && cycles);
                 assert(count<40 && host.cpu.sp==0xe7 && host.cpu.x==2 && host.cpu.y==0x14);
+                assert(theron_v1_startup_ba56_owns(&host.bus,&host.cpu));
+                ram[3]^=1;
+                assert(!theron_v1_startup_ba56_owns(&host.bus,&host.cpu));
+                ram[3]^=1;
+                count=0;
+                while(host.cpu.pc!=0xb8c3 && count++<40u)
+                    assert(theron_v1_startup_ba56_step(&host.bus,&host.cpu,&cycles) && cycles);
+                assert(count<40 && host.cpu.sp==0xe4 &&
+                    ram[0x1e5]==0x73 && ram[0x1e6]==0xba &&
+                    ram[0x1e7]==0x05 &&
+                    ram[0xb1]==0x02 && ram[0xaf]==0x14);
+                assert(theron_v1_startup_b8c3_rect_owns(&host.bus,&host.cpu));
+                ram[0x1e5]^=1;
+                assert(!theron_v1_startup_b8c3_rect_owns(&host.bus,&host.cpu));
+                ram[0x1e5]^=1;
+                count=0;
+                while(host.cpu.pc!=0xba74 && count++<40u)
+                    assert(theron_v1_startup_b8c3_rect_step(&host.bus,&host.cpu,&cycles) && cycles);
+                assert(count<40 && host.cpu.sp==0xe6);
+
             } else {
                 assert(host.cpu.pc==0x4e7e);
                 assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));

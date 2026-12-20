@@ -303,11 +303,26 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
  bool compare=off==11 || off==13 || off==22 || off==24 ||
   off==33 || off==35 || off==44 || off==46 || off==55 || off==57 ||
   off==66 || off==68;
- bool project=c->pc==(jp?0x5434:0x5436) ||
-  c->pc==(jp?0x5435:0x5437) || c->pc==(jp?0x5437:0x5439);
+ unsigned po=(uint16_t)(c->pc-(jp?0x5434u:0x5436u));
+ bool project=po==0 || po==1 || po==3 || po==6 || po==9 || po==11 ||
+  po==13 || po==14 || po==16 || po==17 || po==19 || po==20 || po==22 ||
+  po==24 || po==25 || po==27 || po==29 || po==31 || po==32 || po==34 ||
+  po==36 || po==38 || po==40 || po==42;
+ if(project && po>=6u && b->mpr[3]<0x68u) return false;
  bool decode=off==0 || off==3 || off==4 || off==6 || off==8 || off==10 || compare;
- if(!inleaf && !decode && !project) return false;
- uint8_t sp=(uint8_t)(c->sp+(inleaf?2u:0u));
+
+ unsigned mo=(uint16_t)(c->pc-(jp?0x44e7u:0x44edu));
+ bool inmap=mo==0 || mo==1 || mo==2 || mo==3 || mo==5 || mo==7 || mo==8 || mo==9;
+ if(!inleaf && !decode && !project && !inmap) return false;
+ unsigned depth=inmap?(mo==0 || mo==9?0u:mo==1 || mo==8?1u:2u):0u;
+ if(inmap && !sw(b,c->sp,depth+1u,(jp?0x5434u:0x5436u)+5u)) return false;
+ if(inmap) {
+  static const uint8_t bytes[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
+  for(unsigned i=0;i<sizeof bytes;i++)
+   if(!eq(b,(uint16_t)((jp?0x44e7u:0x44edu)+i),bytes[i])) return false;
+ }
+ if(inmap) project=true;
+ uint8_t sp=(uint8_t)(c->sp+(inleaf?2u:inmap?depth+2u:0u));
  uint16_t sub=jp?0x5bc6:0x5bc8, wrap=jp?0x5be4:0x5be6;
  if(inleaf && !sw(b,c->sp,1,dec+2u)) return false;
  uint16_t dest=project?(jp?0x5434:0x5436):dec;
@@ -331,6 +346,8 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
   eq(b,dec+55u,0xe0) && eq(b,dec+56u,8) && eq(b,dec+57u,0xd0) &&
   eq(b,dec+58u,7) && eq(b,dec+66u,0xa9) && eq(b,dec+67u,0xff) &&
   eq(b,dec+68u,0x60) &&
+  (!inmap || (eq(b,jp?0x44e7:0x44ed,0x08) &&
+    eq(b,jp?0x44ecu:0x44f2u,0x53) && eq(b,jp?0x44f0u:0x44f6u,0x60))) &&
   (!project || (eq(b,dest,0xaa) && eq(b,dest+1u,0xa9) && eq(b,dest+2u,13) &&
     eq(b,dest+3u,0x20) && eq(b,dest+4u,jp?0xe7:0xed) && eq(b,dest+5u,0x44)));
 }
@@ -343,10 +360,69 @@ bool theron_v1_startup_5be4_pose_child_step(TheronV1SceneColdMappedBus *b,
  unsigned n=0, off=(uint16_t)(c.pc-leaf);
  uint16_t project=jp?0x5434:0x5436;
  unsigned po=(uint16_t)(c.pc-project);
- if(po==0 || po==1) {
+ uint16_t mapper=jp?0x44e7:0x44ed;
+ unsigned mo=(uint16_t)(c.pc-mapper);
+ if(mo<=9u) {
+  uint8_t v,lo,hi;
+  switch(mo) {
+  case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
+  case 1: if(!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+  case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 3: {
+   if(!rd(b,0x2000,&v)) return false;
+   unsigned sum=c.a+v+(c.p&1u); uint8_t old=c.a; c.a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u));
+   nz(&c,c.a); c.pc+=2; n=4; break;
+  }
+  case 5: if(!theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) return false;
+   c.pc+=2; n=5; break;
+  case 7: if(!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+  case 8: if(!pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+  case 9: if(!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+  default: return false;
+  }
+ } else
+ if(po>=6u && po<=42u) {
+  uint8_t v,old; unsigned sum;
+  const uint8_t code[]={0xbd,jp?0xbc:0x13,0x7a,0x85,0x14,0x64,0x15,0x0a,
+   0x26,0x15,0x0a,0x26,0x15,0x18,0x65,0x14,0x85,0x14,0x62,0x65,0x15,
+   0x85,0x15,0xa9,jp?0x70:0xc7,0x18,0x65,0x14,0x85,0x14,0xa9,
+   jp?0x7b:0x7a,0x65,0x15,0x85,0x15,0x60};
+  for(unsigned i=0;i<sizeof code;i++) if(!eq(b,project+6u+i,code[i])) return false;
+  switch(po) {
+  case 6: if(!rd(b,(uint16_t)((jp?0x7abcu:0x7a13u)+c.x),&c.a)) return false;
+   nz(&c,c.a); c.pc+=3; n=5; break;
+  case 9: case 27: case 40: if(!wr(b,po==9?0x2014:0x2015,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 11: if(!wr(b,0x2015,0)) return false; c.pc+=2; n=4; break;
+  case 13: case 16:
+   old=c.a; c.a<<=1; c.p=(uint8_t)((c.p&~1u)|(old>>7)); nz(&c,c.a);
+   ++c.pc; n=2; break;
+  case 14: case 17:
+   if(!rd(b,0x2015,&v)) return false;
+   old=v; v=(uint8_t)((v<<1)|(c.p&1u));
+   if(!wr(b,0x2015,v)) return false;
+   c.p=(uint8_t)((c.p&~1u)|(old>>7)); nz(&c,v); c.pc+=2; n=6; break;
+  case 19: case 31: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+  case 20: case 25: case 32: case 38:
+   if(!rd(b,(po==20 || po==32)?0x2014:0x2015,&v)) return false;
+   old=c.a; sum=old+v+(c.p&1u); c.a=(uint8_t)sum;
+   c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u)); nz(&c,c.a); c.pc+=2; n=4; break;
+  case 22: case 34: if(!wr(b,0x2014,c.a)) return false; c.pc+=2; n=4; break;
+  case 24: c.a=0; ++c.pc; n=2; break;
+  case 29: case 36: c.a=po==29?(jp?0x70:0xc7):(jp?0x7b:0x7a);
+   nz(&c,c.a); c.pc+=2; n=2; break;
+  case 42: if(!ret(b,&c)) return false; n=7; break;
+  default: return false;
+  }
+ } else if(po==0 || po==1 || po==3) {
   if(po==0) { c.x=c.a; nz(&c,c.x); ++c.pc; }
-  else { c.a=13; nz(&c,c.a); c.pc+=2; }
-  n=2;
+  else if(po==1) { c.a=13; nz(&c,c.a); c.pc+=2; }
+  else { if(!call(b,&c,mapper)) return false; }
+  n=po==3?7:2;
  } else if(c.pc>=leaf && off<=6u) {
   switch(off) {
   case 0: if(!rd(b,0x2037,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
