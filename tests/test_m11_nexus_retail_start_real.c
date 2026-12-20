@@ -22,7 +22,7 @@ static int title_configuration_rejects_bad_maps(const Nexus_TitleScreen *title,
     Nexus_TitleScreen staged_title;
     Nexus_V1_TitleHostBinding host;
     Nexus_V1_TitleSceneMenuInput maps;
-    static uint8_t rgba[NEXUS_FB_W * NEXUS_FB_H * 4U];
+    static uint8_t rgba[NEXUS_FB_W * NEXUS_FB_H * 4U], expected[sizeof(rgba)];
     if (!title || !title->scene_binding || !title->scene_binding->menu) return 0;
     staged_title = *title;
     host = *title->scene_binding;
@@ -30,6 +30,16 @@ static int title_configuration_rejects_bad_maps(const Nexus_TitleScreen *title,
     if (!maps.source_nbg1_map || !maps.source_nbg2_map) return 0;
     host.menu = &maps;
     staged_title.scene_binding = &host;
+    if (!nexus_v1_title_host_render_configuration(&staged_title, state, expected, sizeof(expected))) return 0;
+    host = *title->scene_binding;
+    maps.source_nbg1_map = maps.source_nbg2_map = NULL;
+    maps.source_nbg1_map_size = maps.source_nbg2_map_size = 0;
+    host.menu = &maps;
+    if (!nexus_v1_title_host_render_configuration(&staged_title, state, rgba, sizeof(rgba)) ||
+        memcmp(rgba, expected, sizeof(rgba))) return 0;
+    host = *title->scene_binding;
+    maps = *host.menu;
+    host.menu = &maps;
     memset(rgba, 0x5a, sizeof(rgba));
     --maps.source_nbg1_map_size;
     if (nexus_v1_title_host_render_configuration(&staged_title, state, rgba, sizeof(rgba)) ||

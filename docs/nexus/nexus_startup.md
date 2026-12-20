@@ -4681,3 +4681,6 @@ checked for admission by the stack.
 Configuration rendering now receives the session's NBG1 and NBG2 name
 tables. It validates their sizes before rendering. M11 checks the configuration
 transition and rejects malformed map spans without publishing pixels.
+Callers without retained maps reconstruct the initial tables from the
+authenticated retail initialization. M11 compares that reconstruction with
+the retained session maps at the tested configuration boundary.

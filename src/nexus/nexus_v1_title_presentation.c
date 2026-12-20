@@ -134,8 +134,13 @@ int nexus_v1_title_present_configuration_rgba(const Nexus_TitleScreen *title,
     blank = calloc(1, sizeof(*blank));
     frame = malloc(sizeof(*frame));
     staged = malloc(bytes);
-    if (!memory || !blank || !frame || !staged ||
-        !nexus_v1_title_cg_upload(title_cg, title_cg_size, memory, 0x80000U) ||
+    if (!memory || !blank || !frame || !staged) goto done;
+    /* A caller without retained maps can reconstruct the retail initial
+     * tables. The session supplies its current maps when available. */
+    if ((!source_maps || !source_maps->source_nbg1_map || !source_maps->source_nbg2_map) &&
+        !nexus_v1_title_maps_initialize(dm, dm_size, scene->work_ram_high,
+            scene->work_ram_size, scene->work_ram_scene_verified, memory, 0x80000U)) goto done;
+    if (!nexus_v1_title_cg_upload(title_cg, title_cg_size, memory, 0x80000U) ||
         !nexus_v1_title_nbg0_build_palette(title->retail_menu_source_bytes,
             title->retail_menu_source_size, memory + 0x80000U, 0x1000U) ||
         !nexus_v1_title_build_back_table(dm, dm_size, memory, 0x80000U)) goto done;
