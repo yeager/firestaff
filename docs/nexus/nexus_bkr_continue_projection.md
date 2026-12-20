@@ -549,9 +549,15 @@ stores for all eight part-0 records. All bundles report zero dropped rows.
 These traces establish the direct stores. The indirect callback branches
 remain separate work.
 
+A fourth replay watched the 12-byte part-4 span at low WorkRAM
+`0x0025dbbc`. It recorded three four-byte CPU reads at frame 409.
+The low WorkRAM snapshot matches the saved span byte for byte. The trace
+does not identify a gameplay consumer for those words. `FUN_06021844`
+returns the span to `FUN_06020fee`, which retains its pointer.
+
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
-the trace bundles and CSV files. Verify it with the original two-champion
+the trace bundles, CSV files and low WorkRAM snapshot. Verify it with the original two-champion
 card using
 
 ```sh

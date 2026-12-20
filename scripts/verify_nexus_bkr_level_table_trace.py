@@ -69,6 +69,31 @@ def store_tuple(row):
     return tuple(int(row[key], 0) for key in ("address", "width", "value"))
 
 
+def verify_returned_span(section, part, directory):
+    bundle = dict(line.split("=", 1) for line in
+                  (directory / "sh2-memory-read-trace-bundle.txt").read_text().splitlines()
+                  if "=" in line)
+    require(bundle.get("format") == "ymir-sh2-memory-read-trace-bundle-v3" and
+            bundle.get("trace_file_complete") == "1" and bundle.get("bundle_complete") == "1" and
+            bundle.get("master_dropped") == "0" and bundle.get("slave_dropped") == "0",
+            "incomplete read trace")
+    with (directory / "sh2-memory-read-trace.csv").open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    require(len(rows) == int(bundle["trace_rows"]) == 3 and part[1] == 3,
+            "unexpected returned-span read count")
+    for i, row in enumerate(rows):
+        require(row["sh2"] == "master" and row["origin"] == "cpu" and
+                int(row["instruction_pc"], 0) == 0x00200166 and
+                int(row["address"], 0) == 0x0025dbbc + i * 4 and int(row["width"]) == 4,
+                "returned-span read differs")
+    wram = (directory / "wram-lo.bin").read_bytes()
+    require(len(wram) == 0x100000 and hashlib.sha256(wram).hexdigest() ==
+            "56025859f494a4dc68eb63a3815be2e0d923fc00da14247c86d7f0174ddde63d",
+            "unexpected low WorkRAM snapshot")
+    require(wram[0x5dbbc:0x5dbc8] == section[part[0]:part[0] + 12],
+            "returned-span bytes differ")
+
+
 def verify(card, root):
     level = word(card, 0x30)
     section = card[level:level + word(card, 0x32)]
@@ -129,7 +154,8 @@ def verify(card, root):
         low = (starts[start] >> 8) & 0x0f
         require(store_tuple(words[i]) == (start + 8, 4, 0x01000000 if state == 0x10 else 0) and
                 store_tuple(flags[i]) == (start + 2, 1, state | low), "level entry store differs")
-    print("PASS: initial scratch, retail pair, 46 entity states and 8 level entries match Ymir stores")
+    verify_returned_span(section, parts[4], root / "return")
+    print("PASS: level scratch, entity and entry stores and returned span match Ymir")
 
 
 def main():
