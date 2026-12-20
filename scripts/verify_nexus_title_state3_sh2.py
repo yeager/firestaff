@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Trace the retail title state-three transition with external calls stubbed."""
 import argparse
+import ctypes
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,6 +14,33 @@ TARGETS = ((0x060285dc, 1), (0x06022898, 2), (0x06023144, 3),
            (0x060387f4, 7), (0x06038b30, 8), (0x06038910, 9),
            (0x060380bc, 10), (0x06085e94, 11), (0x0602da98, 12),
            (0x06040796, 13), (0x060409ba, 0))
+
+
+class Event(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("call", "r4", "r5", "r6")]
+
+
+class Plan(ctypes.Structure):
+    _fields_ = [("events", Event * 13), ("count", ctypes.c_size_t),
+                ("processed", ctypes.c_int)]
+
+
+def build_native(work, compiler):
+    root = Path(__file__).resolve().parents[1]
+    (work / "native.c").write_text(
+        '#include "nexus_v1_title_scene_initial.h"\n'
+        '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
+        'uint8_t *r, size_t s, Nexus_V1_TitleState3Plan *p) { '
+        'return nexus_v1_title_state3_step(d,n,r,s,1,p); }\n')
+    subprocess.run([compiler, "-shared", "-fPIC", "-fvisibility=hidden",
+                    "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
+                    "native.c", str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
+                    "-o", "native.so"], cwd=work, check=True)
+    native = ctypes.CDLL(str(work / "native.so")).run
+    native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                       ctypes.c_size_t, ctypes.POINTER(Plan)]
+    native.restype = ctypes.c_int
+    return native
 
 
 def harness(mode):
@@ -111,7 +139,7 @@ def main():
     if digest(dm.read_bytes()) != DM_HASH:
         raise ValueError("Retail source identity differs")
     commands = [shutil.which(x) for x in
-                (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld")]
+                (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld", "cc")]
     if not all(commands):
         raise FileNotFoundError("QEMU and SH-4 binutils are required")
     commands = [str(Path(x).resolve()) for x in commands]
@@ -128,6 +156,12 @@ def main():
                            stderr=subprocess.DEVNULL)
             run = subprocess.run([commands[0], "./harness"], cwd=work,
                                  capture_output=True, check=True, timeout=15)
+            native = build_native(work, commands[3])
+            native_ram = ctypes.create_string_buffer(run.stdout[:0x100000], 0x100000)
+            dm_bytes = ctypes.create_string_buffer(dm.read_bytes())
+            plan = Plan()
+            if not native(dm_bytes, dm.stat().st_size, native_ram, 0x100000, ctypes.byref(plan)):
+                raise ValueError(f"Native state-three step rejected mode {mode}")
         if len(run.stdout) != 0x200000:
             raise ValueError("Expected before and after work RAM images")
         before, after = run.stdout[:0x100000], run.stdout[0x100000:]
@@ -136,6 +170,13 @@ def main():
             raise ValueError("Invalid trace")
         trace = [tuple(int.from_bytes(after[i+j:i+j+4], "big") for j in range(0,20,4))
                  for i in range(0xf0010, end, 20)]
+        native_expected = bytearray(before)
+        for offset in (0x82d18, 0x82d24):
+            native_expected[offset:offset+4] = after[offset:offset+4]
+        if native_ram.raw != native_expected or not plan.processed:
+            raise ValueError(f"Native state-three stores differ in mode {mode}")
+        if plan.count != (0 if mode == 4 else 13):
+            raise ValueError(f"Native state-three call count differs in mode {mode}")
         expected = bytearray(before)
         if mode == 4:
             if trace:
@@ -151,6 +192,21 @@ def main():
                 if trace[i*3][1:4] != (0x5449544c, words[0], 4) or \
                    trace[i*3+1][1:3] != tuple(words[1:]):
                     raise ValueError(f"Unexpected resource request {i}")
+                event = plan.events[i]
+                if (event.call, event.r4, event.r5, event.r6) != (0x5449544c, *words):
+                    raise ValueError(f"Native resource request differs at {i}")
+            for i, (address, ident) in enumerate(TARGETS[3:12], 3):
+                event = plan.events[i]
+                if event.call != address:
+                    raise ValueError(f"Native call differs at {i}")
+                for actual, expected_arg in zip((event.r4, event.r5, event.r6),
+                                                trace[i + 6][1:4]):
+                    # Only arguments specified by the source plan are meaningful.
+                    if actual and actual != expected_arg:
+                        raise ValueError(f"Native arguments differ at {i}")
+            last = plan.events[12]
+            if (last.call, last.r4, last.r5, last.r6) != (0x06038d60, 3, 4, 0):
+                raise ValueError("Native fade request differs")
             for index, args in ((9,(32,31)), (11,(0,)), (12,(1,)),
                                 (13,(0,65536,65536)), (14,(0,0,0)),
                                 (15,(1,0,0)), (16,(260,0)),
