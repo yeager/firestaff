@@ -40,6 +40,40 @@ static int32_t read_be_s16(const uint8_t *bytes)
     return (value & 0x8000U) != 0U ? (int32_t)value - 0x10000 : (int32_t)value;
 }
 
+static int load_grid_valid(const Nexus_V1_SaturnBkrLoadGrid *g)
+{
+    return g && g->columns && g->rows &&
+        g->columns <= NEXUS_V1_SATURN_BKR_MAX_ENTRIES / g->rows &&
+        g->selected_index < g->columns * g->rows &&
+        g->step_x == 108U && g->step_y == 14U &&
+        g->origin_x <= 320U - 108U && g->origin_y <= 224U - 14U &&
+        g->columns - 1U <= (320U - 108U - g->origin_x) / g->step_x &&
+        g->rows - 1U <= (224U - 14U - g->origin_y) / g->step_y;
+}
+
+int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadGrid *grid)
+{
+    Nexus_V1_SaturnBkrLoadGrid g;
+    uint32_t col, row, first_col, first_row;
+    int32_t x, y, sx, sy;
+    if (!control || size < 0x2cU || !grid) return 0;
+    col = read_be32(control); row = read_be32(control + 4U);
+    first_col = read_be32(control + 0x0cU); first_row = read_be32(control + 0x10U);
+    g.columns = read_be32(control + 0x14U); g.rows = read_be32(control + 0x18U);
+    sx = read_be_s16(control + 0x24U); sy = read_be_s16(control + 0x26U);
+    x = read_be_s16(control + 0x28U); y = read_be_s16(control + 0x2aU);
+    if (sx <= 0 || sy <= 0 || x < 0 || y < 0 || col < first_col || row < first_row ||
+        col - first_col >= g.columns || row - first_row >= g.rows ||
+        !g.rows || g.columns > NEXUS_V1_SATURN_BKR_MAX_ENTRIES / g.rows) return 0;
+    g.selected_index = (row - first_row) * g.columns + (col - first_col);
+    g.origin_x = (unsigned)x; g.origin_y = (unsigned)y;
+    g.step_x = (unsigned)sx; g.step_y = (unsigned)sy;
+    if (!load_grid_valid(&g)) return 0;
+    *grid = g;
+    return 1;
+}
+
 static int block_range_valid(uint32_t block, uint32_t block_count)
 {
     return block >= 2U && block < block_count;
@@ -365,6 +399,37 @@ int nexus_v1_saturn_bkr_load_nbg0_palette(
     words[0x83U] = read_be16(rhifix + 0x1140U + animation_index * 2U);
     memcpy(out, words, sizeof(words));
     return 1;
+}
+
+int nexus_v1_saturn_bkr_compose_load_grid_nbg0(
+    const Nexus_V1_SaturnBkrLoadGrid *grid, const Nexus_V1_SaturnBkrEntry *entries,
+    size_t entry_count, const uint8_t *menu, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size, uint8_t *nbg0, size_t nbg0_size)
+{
+    const size_t plane_size = 320U * 224U;
+    uint8_t *scratch;
+    int ok;
+    unsigned selected_x, selected_y;
+    if (!load_grid_valid(grid) || !entries || entry_count != grid->columns * grid->rows ||
+        !nbg0 || nbg0_size < plane_size) return 0;
+    scratch = calloc(plane_size, 1U);
+    if (!scratch) return 0;
+    ok = nexus_v1_bpk_load_panel_base(menu, menu_size, scratch, plane_size) &&
+        nexus_v1_saturn_bkr_render_load_heading_nbg0(rlowfix, rlowfix_size,
+                                                     scratch, plane_size);
+    for (size_t i = 0; ok && i < entry_count; ++i) {
+        unsigned x = grid->origin_x + (unsigned)(i % grid->columns) * grid->step_x;
+        unsigned y = grid->origin_y + (unsigned)(i / grid->columns) * grid->step_y;
+        ok = nexus_v1_saturn_bkr_render_slot_label_at_nbg0(&entries[i], x, y,
+                                                           rlowfix, rlowfix_size, scratch, plane_size);
+    }
+    selected_x = grid->origin_x + (grid->selected_index % grid->columns) * grid->step_x;
+    selected_y = grid->origin_y + (grid->selected_index / grid->columns) * grid->step_y;
+    if (ok) ok = nexus_v1_saturn_bkr_render_slot_border_at_nbg0(
+        selected_x, selected_y, 0x83U, scratch, plane_size);
+    if (ok) memcpy(nbg0, scratch, plane_size);
+    free(scratch);
+    return ok;
 }
 
 int nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(

@@ -380,6 +380,41 @@ done:
     return ok;
 }
 
+static int verify_load_grid(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
+    const uint8_t *reference)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM");
+    static uint8_t plane[320 * 224];
+    uint8_t *ram = NULL;
+    size_t size = 0, offset;
+    uint32_t pointer;
+    Nexus_V1_SaturnBkrLoadGrid grid, invalid;
+    int ok = 0;
+    if (!path || !*path) return 1;
+    if (!read_file(path, &ram, &size) || size != 0x100000U) goto done;
+    /* PTR_DAT_06032208 points to the active menu control. */
+    pointer = ((uint32_t)ram[0x79e54] << 24) | ((uint32_t)ram[0x79e55] << 16) |
+        ((uint32_t)ram[0x79e56] << 8) | ram[0x79e57];
+    if (pointer < 0x06000000U || pointer > 0x060fffd4U) goto done;
+    offset = pointer - 0x06000000U;
+    if (!nexus_v1_saturn_bkr_decode_load_grid(ram + offset, size - offset, &grid) ||
+        grid.columns != 1 || grid.rows != 1 || grid.selected_index != 0 ||
+        grid.origin_x != 26 || grid.origin_y != 56 ||
+        !nexus_v1_saturn_bkr_compose_load_grid_nbg0(&grid, entry, 1, menu, menu_size,
+            font, font_size, plane, sizeof(plane)) || memcmp(plane, reference, sizeof(plane))) goto done;
+    invalid = grid; invalid.selected_index = 1;
+    memset(plane, 0x7f, sizeof(plane));
+    if (nexus_v1_saturn_bkr_compose_load_grid_nbg0(&invalid, entry, 1, menu, menu_size,
+            font, font_size, plane, sizeof(plane))) goto done;
+    for (size_t i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7f) goto done;
+    if (nexus_v1_saturn_bkr_decode_load_grid(ram + offset, 0x2bU, &grid)) goto done;
+    ok = 1;
+done:
+    free(ram);
+    return ok;
+}
+
 static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_RLOWFIX_FILE");
@@ -455,6 +490,7 @@ static int verify_label_raster(const Nexus_V1_SaturnBkrEntry *entry)
                 if (!nexus_v1_saturn_bkr_compose_first_load_slot_nbg0(
                         entry, menu, menu_size, font, size,
                         plane, sizeof(plane))) ok = 0;
+            if (menu && !verify_load_grid(entry, menu, menu_size, font, size, plane)) ok = 0;
             }
             if (menu && !verify_load_palette(menu, menu_size, plane, sizeof(plane)))
                 ok = 0;

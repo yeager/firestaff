@@ -23,6 +23,25 @@ typedef struct {
     uint32_t allocated_block_count;
 } Nexus_V1_SaturnBkrEntry;
 
+/* Geometry decoded from the retail menu control record used by
+ * FUN_0603242c. Coordinates are NBG0 pixels. */
+typedef struct {
+    unsigned columns, rows, selected_index;
+    unsigned origin_x, origin_y, step_x, step_y;
+} Nexus_V1_SaturnBkrLoadGrid;
+
+/* Decode the active Load control's bus-order record. The caller establishes
+ * that this is the Load control for the current frame. */
+int nexus_v1_saturn_bkr_decode_load_grid(const uint8_t *control, size_t size,
+    Nexus_V1_SaturnBkrLoadGrid *grid);
+
+/* Compose all active cells in the control's row-major order. The caller
+ * supplies the entries bound to those cells. Failure leaves NBG0 unchanged. */
+int nexus_v1_saturn_bkr_compose_load_grid_nbg0(
+    const Nexus_V1_SaturnBkrLoadGrid *grid, const Nexus_V1_SaturnBkrEntry *entries,
+    size_t entry_count, const uint8_t *menu, size_t menu_size,
+    const uint8_t *rlowfix, size_t rlowfix_size, uint8_t *nbg0, size_t nbg0_size);
+
 typedef struct {
     int valid;
     uint32_t image_bytes;

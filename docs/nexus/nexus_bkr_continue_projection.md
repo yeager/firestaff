@@ -237,6 +237,21 @@ test compares translated glyphs with the traced first-slot raster and checks
 the outline and rejected coordinates. Other slot origins and selection
 ownership still require retail evidence.
 
+The active menu control pointer is stored at `0x06079e54`. In the paired
+Ymir Load replay it points to `0x0607a0d0`. The record has one column and
+one row, selection `(0,0)`, origin `(26,56)` and cell steps `(108,14)`.
+`nexus_v1_saturn_bkr_decode_load_grid` reads these fields in bus order.
+The grid compositor uses the coordinate calculation in `FUN_0603242c` to
+place each supplied label and the selected outline. It validates the complete
+grid and publishes the plane after every label succeeds. The caller must bind
+the active control and card order. Multi-card layout and live selection still
+need a paired retail capture.
+
+Set `FIRESTAFF_NEXUS_LOAD_CONTROL_WRAM` to the Ymir `wram-hi.bin` dump to
+compare the decoded one-card grid with the existing first-slot composition.
+The external `nexus_load_navigation_20261220` evidence includes replay logs,
+screenshots and the `right/profile/dumps/wram-hi.bin` capture.
+
 ## World context header projection
 
 Retail `FUN_0602eb4c` reads a descriptor at payload offset `0x50`.
