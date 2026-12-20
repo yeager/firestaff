@@ -286,9 +286,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         *gameplay_receipt = gameplay;
     } else {
         if (display.registers && display.registers_size >= 0x22U &&
-            display.registers[0x20] == 0 &&
-            (display.registers[0x21] == 2 || display.registers[0x21] == 3 ||
-             display.registers[0x21] == 7)) {
+            display.registers[0x20] == 0 && display.registers[0x21] <= 7 &&
+            display.registers[0x21] != 1) {
             if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display,
                     &result.composition)) return 0;
         } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display,

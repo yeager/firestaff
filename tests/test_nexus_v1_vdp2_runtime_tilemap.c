@@ -234,6 +234,23 @@ static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
             surface->words[y * NEXUS_FB_W + x] = (uint16_t)((fbs[p] << 8U) | fbs[p + 1U]);
         }
     input = (Nexus_V1_Vdp2SceneInput){surface, vram, cram, registers, 0x80000U, 0x1000U, 512U, 1};
+    {
+        uint8_t original_bgon = registers[0x21];
+        static const uint8_t masks[] = {0, 1, 2, 3, 4, 5, 6, 7};
+        for (size_t i = 0; i < sizeof(masks); ++i) {
+            unsigned mask = masks[i];
+            registers[0x21] = (uint8_t)mask;
+            stage = 10 + (int)i;
+            if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) ||
+                (!!a.nbg0_pixels != !!(mask & 1U)) ||
+                (!!a.nbg1_pixels != !!(mask & 2U)) ||
+                (!!a.nbg2_pixels != !!(mask & 4U))) {
+                registers[0x21] = original_bgon;
+                goto done;
+            }
+        }
+        registers[0x21] = original_bgon;
+    }
     registers[0xf9] = (uint8_t)(original & 0xf8U);
     stage = 1;
     if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || a.nbg0_pixels) goto done;

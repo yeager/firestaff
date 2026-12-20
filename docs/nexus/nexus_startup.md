@@ -4665,3 +4665,9 @@ selects the mode, PRINA supplies the upper priority bits, and BMPNA supplies
 the low bit. The bitmap decoder accepts all PRINA values. The frame-300
 probe checks equal output for priority pairs when BMPNA bit 5 is clear, and
 the frame-8037 test still matches all 71,680 reference pixels.
+
+Title composition also accepts normal-layer masks 0, 4, 5 and 6 through
+the priority stack. The frame-300 test checks each enabled layer against
+the authenticated capture, and M11 exercises the corresponding session
+dispatch. The stack accepts live priority registers for all eight masks.
+Other VDP2 modes remain subject to the existing profile checks.

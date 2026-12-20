@@ -527,6 +527,24 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                     goto done;
                 }
             }
+            /* Exercise the remaining normal-layer combinations with the
+             * authenticated title resources and the current menu state. */
+            memcpy(seed, ram, 0x100000u);
+            for (unsigned mask = 0; mask <= 7; ++mask) {
+                if (mask != 0 && mask != 4 && mask != 5 && mask != 6 && mask != 7) continue;
+                seed[0x95299] = (uint8_t)mask;
+                if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                    !nexus_v1_title_session_render_menu(title, menu, rgba,
+                        (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U)) {
+                    free(rgba);
+                    goto done;
+                }
+            }
+            seed[0x95299] = 2;
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu)) {
+                free(rgba);
+                goto done;
+            }
             free(rgba);
         }
     }
