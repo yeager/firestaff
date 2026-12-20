@@ -36,10 +36,13 @@ def main():
     def entry(index):
         pos = 0x70 + index * 8
         return be16(pos) + int.from_bytes(row[pos + 4:pos + 8], "big", signed=True)
+    def signed_long(value):
+        value &= 0xffffffff
+        return value if value < 0x80000000 else value - 0x100000000
     def expected(index):
-        xp = entry(index)
+        xp = signed_long(entry(index))
         if index >= 4:
-            total = xp + entry((index - 4) >> 2)
+            total = signed_long(xp + entry((index - 4) >> 2))
             xp = abs(total) // 2 * (-1 if total < 0 else 1)
         level = 1
         while xp >= 500:

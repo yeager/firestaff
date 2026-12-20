@@ -1,5 +1,4 @@
 #include "nexus_v1_magic_skill.h"
-#include <limits.h>
 #include <string.h>
 
 static unsigned skill_be16(const uint8_t *p)
@@ -7,17 +6,12 @@ static unsigned skill_be16(const uint8_t *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
-static int64_t skill_signed_be32(const uint8_t *p)
-{
-    uint32_t n = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-                 ((uint32_t)p[2] << 8) | p[3];
-    return n >= UINT32_C(0x80000000) ? (int64_t)n - INT64_C(0x100000000) : n;
-}
-
-static int64_t skill_entry(const uint8_t *row, unsigned index)
+static uint32_t skill_entry(const uint8_t *row, unsigned index)
 {
     const uint8_t *p = row + 0x70u + index * 8u;
-    return skill_signed_be32(p + 4) + skill_be16(p);
+    uint32_t xp = ((uint32_t)p[4] << 24) | ((uint32_t)p[5] << 16) |
+                  ((uint32_t)p[6] << 8) | p[7];
+    return xp + skill_be16(p);
 }
 
 int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
@@ -26,19 +20,20 @@ int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
     unsigned index, equipment, bonus = 0;
     int level = 1;
     int64_t xp;
+    uint32_t raw;
     if (!record || record->index >= 25 || record->header[0] != 0x80 ||
         !row || row_size < 0x116u || (index = record->header[5]) >= 20u)
         return -1;
     if (fixed_level) return 1;
     /* 06039f76 combines the subskill and its parent for indices 4..19.
      * The unflagged spell index includes both 16-bit practice and 32-bit XP. */
-    xp = skill_entry(row, index);
-    if (xp < INT_MIN || xp > INT_MAX) return -1;
+    raw = skill_entry(row, index);
     if (index >= 4u) {
-        int64_t sum = xp + skill_entry(row, (index - 4u) >> 2);
-        if (sum < INT_MIN || sum > INT_MAX) return -1;
-        xp = sum / 2;
+        raw += skill_entry(row, (index - 4u) >> 2);
     }
+    /* 06039f76 uses SH-2 long additions before signed division. */
+    xp = raw <= INT32_MAX ? (int64_t)raw : (int64_t)raw - INT64_C(0x100000000);
+    if (index >= 4u) xp /= 2;
     while (xp >= 500) {
         ++level;
         xp /= 2;

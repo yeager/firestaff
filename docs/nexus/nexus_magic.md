@@ -498,3 +498,11 @@ caller-owned. Unsupported transitions leave the supplied state unchanged.
 `nexus_magic_timer_transition_capture` checks the combined operation using
 the timer-effect and wizard level-up captures. These are separate retail
 runs. The helper is not yet connected to the desktop gameplay dispatcher.
+
+### Skill lookup integer arithmetic
+
+The SH-2 additions in `06039f76` wrap at 32 bits before the signed
+division used for subskills. The host lookup follows that order for both
+the selected skill and its parent. The existing retail capture tests
+cover ordinary values. An instrumented overflow capture is still needed
+to verify the boundary directly on Saturn.
