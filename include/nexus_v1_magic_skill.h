@@ -42,6 +42,12 @@ int nexus_v1_magic_priest_level_up(uint8_t *row, size_t row_size,
     const Nexus_V1_MagicAwardLevels *levels, uint32_t *random_state,
     uint32_t random_bias);
 
+/* The corresponding parent-3 wizard branch uses the same random state
+ * and notification contract. Invoke only after a parent-3 increase. */
+int nexus_v1_magic_wizard_level_up(uint8_t *row, size_t row_size,
+    const Nexus_V1_MagicAwardLevels *levels, uint32_t *random_state,
+    uint32_t random_bias);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,

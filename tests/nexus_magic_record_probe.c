@@ -29,7 +29,8 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
-    if (argc == 10 && strcmp(argv[3], "--priest-level") == 0) {
+    if (argc == 10 && (strcmp(argv[3], "--priest-level") == 0 ||
+                       strcmp(argv[3], "--wizard-level") == 0)) {
         uint8_t row[0x116];
         Nexus_V1_MagicAwardLevels levels;
         char *end;
@@ -52,11 +53,15 @@ int main(int argc, char **argv)
             return 14;
         }
         fclose(ram);
-        if (record.header[5] < 4 || (record.header[5] - 4u) / 4u != 2u ||
+        unsigned parent = strcmp(argv[3], "--priest-level") == 0 ? 2u : 3u;
+        if (record.header[5] < 4 || (record.header[5] - 4u) / 4u != parent ||
             !nexus_v1_magic_skill_award_levels(&record, row, sizeof(row),
-                (uint8_t)multiplier, (uint16_t)value, 0, &levels) ||
-            !nexus_v1_magic_priest_level_up(row, sizeof(row), &levels, &state, bias))
+                (uint8_t)multiplier, (uint16_t)value, 0, &levels))
             return 14;
+        int applied = parent == 2u ?
+            nexus_v1_magic_priest_level_up(row, sizeof(row), &levels, &state, bias) :
+            nexus_v1_magic_wizard_level_up(row, sizeof(row), &levels, &state, bias);
+        if (!applied) return 14;
         printf("%u ", state);
         for (size_t i = 0; i < sizeof(row); ++i) printf("%02x", row[i]);
         putchar('\n');
