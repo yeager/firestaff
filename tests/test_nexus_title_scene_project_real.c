@@ -4672,6 +4672,22 @@ int main(int argc, char **argv)
                                                                             &owned, &state, 0, actual, sizeof(actual)) ||
                                                                         memcmp(actual, expected, sizeof(actual))) return 254;
                                                                     previous = owned.owned_scene_session;
+                                                                    if (nexus_v1_title_session_install_start_from_source(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,
+                                                                            ram, 0x100000U, 1, 0x060ff201u, &generated,
+                                                                            parent, parent, &state, limits) ||
+                                                                        owned.owned_scene_session != previous ||
+                                                                        !nexus_v1_title_session_install_start_from_source(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,
+                                                                            ram, 0x100000U, 1, 0x060ff200u, &generated,
+                                                                            parent, parent, &state, limits) ||
+                                                                        !nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                        !nexus_v1_title_session_install_initial_from_source(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,
+                                                                            ram, 0x100000U, 1, &generated,
+                                                                            parent, parent, &state, limits)) return 260;
+                                                                    previous = owned.owned_scene_session;
                                                                 }
                                                                 dgn[0] ^= 1u;
                                                                 dm[0] ^= 1u;

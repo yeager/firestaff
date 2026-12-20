@@ -403,9 +403,10 @@ done:
     return ok;
 }
 
-int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
+static int title_session_install_initialized(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, const uint8_t *ram, size_t ram_size, int verified,
+    uint32_t position_address, int from_start,
     const Nexus_V1_TitleSceneHardware *hardware,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     const Nexus_V1_RetailTitleMenuState *state,
@@ -426,7 +427,10 @@ int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
     bound = *hardware;
-    {
+    if (from_start) {
+        ok = nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
+            entry_state, staged, ram_size, verified, position_address);
+    } else {
         uint32_t slot = ((uint32_t)staged[0x64568] << 24) |
             ((uint32_t)staged[0x64569] << 16) |
             ((uint32_t)staged[0x6456a] << 8) | staged[0x6456b];
@@ -448,6 +452,32 @@ int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
     nexus_v1_scene_texture_resources_destroy(textures);
     free(staged);
     return ok;
+}
+
+int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    return title_session_install_initialized(title, dgn, dgn_size, dm, dm_size,
+        entry_state, ram, ram_size, verified, 0, 0, hardware, camera_parent,
+        scene_parent, state, capacity);
+}
+
+int nexus_v1_title_session_install_start_from_source(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram, size_t ram_size, int verified,
+    uint32_t position_address, const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    return title_session_install_initialized(title, dgn, dgn_size, dm, dm_size,
+        entry_state, ram, ram_size, verified, position_address, 1, hardware,
+        camera_parent, scene_parent, state, capacity);
 }
 
 int nexus_v1_title_session_install_from_engine(Nexus_TitleScreen *title,
