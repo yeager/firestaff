@@ -2440,6 +2440,19 @@ Amiga New Game sessions for cells 1, 2 and 3, picks up the original potion,
 and verifies each M11 placement destination, orientation, cursor/snapshot and
 pool/raw record. Cell 2 also verifies a placement through the opaque source
 click zone of original DB9 map container `0x6405` (type 1). The source chest
-guard recognizes authentic DB9 `0x2402`; chest interaction remains open.
+guard recognizes authentic DB9 `0x2402`; interaction with that specific chest
+remains unverified.
 Mac and DOS floor pickup/placement regressions pass after the shared path
 change.
+
+## DM2 Amiga floor chest opening and withdrawal (2026-12-19)
+
+The original Amiga New Game DB9 chest `0x240e` on map 14 at `(6,13)` has an
+opaque source viewport target from party pose `(5,13,1)`. An empty-hand M11
+click at `(94,129)` opens its record bit 0 without taking the chest or moving
+its child list. A second rendered click takes the last child from that list
+into the cursor. The original-media test checks the raw dungeon chain, the
+cursor snapshot and pooled/raw chest agreement. Mac and DOS floor pickup
+tests, plus the Amiga floor-cell test, pass after the shared dispatch change.
+Held-item insertion, empty chests, click rejection rollback, other Amiga
+chests and save/reload behavior remain unverified.

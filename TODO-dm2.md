@@ -4990,3 +4990,7 @@ Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
 itself reads outside its declared eight-row table. Exact binary behavior for
 that undefined read and other Mac item/creature combinations remains open.
+
+DM2 Amiga floor chests: original-media opening and last-child withdrawal are
+verified for map-14 DB9 `0x240e`. Verify held-item insertion, full and empty
+chests, rejection rollback, other chest subtypes and save/reload behavior.

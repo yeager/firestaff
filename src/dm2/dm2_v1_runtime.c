@@ -28161,6 +28161,137 @@ int dm2_v1_runtime_floor_object_is_chest(uint16_t object)
     return dm2_runtime_hand_is_chest(&query, object);
 }
 
+int dm2_v1_runtime_click_floor_chest(int target_index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_ViewportClickTarget *target;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_SkprojectCutRecordReceipt cut;
+    uint8_t cls2, *pool_chest, *raw_chest;
+    uint16_t raw_head, original_head;
+    int16_t pool_head, tail, predecessor = DM2_V1_RECORD_HANDLE_END;
+    uint8_t *pool_tail = NULL, *raw_tail = NULL;
+    uint8_t *pool_predecessor = NULL, *raw_predecessor = NULL;
+    uint8_t chest_head_before[2], tail_link_before[2];
+    uint8_t predecessor_link_before[2];
+    int contains = 0, budget;
+
+    if (!rt->boot || rt->boot->platform != DM2_PLATFORM_AMIGA_EN ||
+        target_index < 0 ||
+        (target_index >= rt->source_click_target_count &&
+         !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
+           rt->source_floor_click_selection_valid))) return 0;
+    target = target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT
+        ? &rt->source_floor_click_selection
+        : &rt->source_click_targets[target_index];
+    if (target->target_kind != 1u || target->object_id == -1 ||
+        !dm2_v1_runtime_floor_object_is_chest(
+            (uint16_t)target->object_id)) return 0;
+    if (!rt->boot->source_game_load_session_ready ||
+        !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        rt->source_event_hero_index < 0 ||
+        rt->source_event_hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.hero[rt->source_event_hero_index].curHP <= 0 ||
+        (rt->leader_hand_object != 0u &&
+         rt->leader_hand_object != 0xffffu) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        target->map_x < 0 || target->map_y < 0 ||
+        rt->dungeon_level < 0 || rt->dungeon_level >= dungeon->level_count ||
+        target->map_x >= dungeon->level_widths[rt->dungeon_level] ||
+        target->map_y >= dungeon->level_heights[rt->dungeon_level] ||
+        !dm2_runtime_record_chain_mirrors_complete(
+            rt, dungeon, rt->dungeon_level, target->map_x, target->map_y,
+            target->object_id, &contains, NULL) || !contains ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)target->object_id, &rt->record_pools,
+            &cls2, &cls2_receipt)) return -1;
+    /* A c_rwbb item-pixel target already proves that this chest was drawn;
+     * the Amiga archive does not expose a standalone image entry at 0x48. */
+    pool_chest = dm2_v1_record_pool_address_mut(
+        &rt->record_pools, (int16_t)target->object_id);
+    raw_chest = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)target->object_id, NULL, NULL, NULL);
+    if (!pool_chest || !raw_chest ||
+        memcmp(pool_chest, raw_chest, 8u) != 0) return -1;
+    /* SPX v4 skcore.cpp:3414-3491 opens a closed DB9 chest on the first
+     * opaque empty-hand click. Container::IsOpened is byte 4 bit 0. */
+    if (!(pool_chest[4] & 1u)) {
+        pool_chest[4] |= 1u;
+        raw_chest[4] |= 1u;
+        goto accepted;
+    }
+    original_head = dm2_runtime_record_rd16(rt, pool_chest + 2);
+    if (original_head == (uint16_t)DM2_V1_RECORD_HANDLE_END)
+        goto accepted;
+    tail = (int16_t)original_head;
+    budget = 1;
+    for (int type = 0; type < DM2_V1_RECORD_POOL_COUNT; ++type)
+        budget += rt->record_pools.pools[type].record_count +
+                  rt->record_pools.pools[type].extension_count;
+    while (budget-- > 0) {
+        int16_t next;
+        const uint8_t *raw_record = dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)tail, NULL, NULL, NULL);
+        if (!raw_record ||
+            !dm2_v1_record_pool_next_link(&rt->record_pools, tail, &next) ||
+            dm2_v1_dungeon_read_record_u16(dungeon, raw_record) !=
+                (uint16_t)next) return -1;
+        if (next == DM2_V1_RECORD_HANDLE_END) break;
+        predecessor = tail;
+        tail = next;
+    }
+    if (budget < 0 ||
+        !(pool_tail = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, tail)) ||
+        !(raw_tail = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)tail, NULL, NULL, NULL))) return -1;
+    if (predecessor != DM2_V1_RECORD_HANDLE_END) {
+        pool_predecessor = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, predecessor);
+        raw_predecessor = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)predecessor, NULL, NULL, NULL);
+        if (!pool_predecessor || !raw_predecessor) return -1;
+        memcpy(predecessor_link_before, pool_predecessor, 2u);
+    }
+    memcpy(chest_head_before, pool_chest + 2, 2u);
+    memcpy(tail_link_before, pool_tail, 2u);
+    pool_head = raw_head = original_head;
+    memset(&cut, 0, sizeof(cut));
+    if (!dm2_v1_record_pool_cut_from_list(
+            &rt->record_pools, &pool_head, tail) ||
+        !dm2_v1_skproject_cut_record_from(
+            dungeon, (uint16_t)tail, &raw_head,
+            -1, -1, -1, &cut) || !cut.valid ||
+        (uint16_t)pool_head != raw_head ||
+        dm2_runtime_set_cursor_hand_object(rt, (uint16_t)tail) != 0) {
+        memcpy(pool_chest + 2, chest_head_before, 2u);
+        memcpy(raw_chest + 2, chest_head_before, 2u);
+        memcpy(pool_tail, tail_link_before, 2u);
+        memcpy(raw_tail, tail_link_before, 2u);
+        if (pool_predecessor) {
+            memcpy(pool_predecessor, predecessor_link_before, 2u);
+            memcpy(raw_predecessor, predecessor_link_before, 2u);
+        }
+        return -1;
+    }
+    dm2_runtime_record_wr16(rt, pool_chest + 2, pool_head);
+    dm2_runtime_record_wr16(rt, raw_chest + 2, raw_head);
+    dm2_runtime_record_wr16(rt, pool_tail, DM2_V1_RECORD_HANDLE_END);
+    rt->session_snapshot.original_leader_hand_object = (uint16_t)tail;
+accepted:
+    rt->source_click_target_count = 0u;
+    rt->source_floor_click_target_count = 0u;
+    rt->source_floor_click_selection_valid = 0;
+    memset(rt->source_click_item_pixels, 0,
+           sizeof(rt->source_click_item_pixels));
+    memset(rt->source_floor_click_pixels, 0,
+           sizeof(rt->source_floor_click_pixels));
+    return 1;
+}
+
 static int dm2_runtime_hand_is_map(void *context, uint16_t item_ref)
 {
     DM2_RuntimeHandActivationQuery *query = context;

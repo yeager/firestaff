@@ -64284,7 +64284,13 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
     if (receipt.target_kind == 1) {
+        int chest = dm2_v1_runtime_click_floor_chest(receipt.target_index);
         DM2_V1_RuntimeMacFloorPickupReceipt pickup;
+        if (chest > 0) {
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (chest < 0) return M11_GAME_INPUT_IGNORED;
         memset(&pickup, 0, sizeof(pickup));
         if (dm2_v1_runtime_pickup_floor_target(
                 receipt.target_index, &pickup) && pickup.accepted) {
