@@ -9,6 +9,21 @@
 static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t sp)
 {
+ /* Selected list calls have a saved Y and surface return below
+  * the glyph JSR, followed by the two saved mapper banks. */
+ if(sp==0xe9u) {
+  uint8_t m4,m5;
+  return sc_frame(b,jp) && sc_region(b,jp) && b->mpr[5]==0x71u &&
+   sc_word(b,0xedu,jp?0x5e1bu:0x5e55u) &&
+   dc_r(b,0x21efu,&m4) && m4==b->mpr[4] &&
+   dc_r(b,0x21f0u,&m5) && m5>=0x68u && m5<=0x87u &&
+   (jp ? sc_word(b,0xeau,0xa4b8u) && sc_code(b,0xa4b5u,
+      (const uint8_t[]){0x5a,0x20,0x15,0xa4},4) :
+     ((sc_word(b,0xeau,0xa32bu) && sc_code(b,0xa328u,
+       (const uint8_t[]){0x5a,0x20,0x91,0xa2},4)) ||
+      (sc_word(b,0xeau,0xa33fu) && sc_code(b,0xa33cu,
+       (const uint8_t[]){0x5a,0x20,0x91,0xa2},4))));
+ }
  uint8_t outer=(uint8_t)(sp+3u);
  if((outer!=0xdfu && outer!=0xddu) || !b || !b->bound ||
     !(outer==0xdfu?gr_outer(b,jp):gr_cont_outer(b,jp)) || b->mpr[5]!=0x71u)

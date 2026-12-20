@@ -1,5 +1,6 @@
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_selected_map.h"
+#include "theron_v1_startup_selected_glyph.h"
 #include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_startup_ddb3.h"
@@ -712,6 +713,80 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
      }
      assert(probe.pc==(j?0xa31bu:0x5e84u));
     }
+   }
+   {
+    TheronV1ColdCpu probe=dc;
+    Theron_V1_VdcDevice *list_vdc=calloc(1,sizeof *list_vdc); assert(list_vdc);
+    TheronV1HostLineClock list_line={0}; TheronV1HostAudioClockBridge list_clock={0};
+    TheronV1AdpcmSchedule list_audio={0}; TheronV1VdcDisplayClock list_display={0};
+    uint8_t list_control=0;
+    theron_v1_vdc_device_init(list_vdc);
+    assert(theron_v1_vdc_display_frame_begin(&list_display,list_vdc));
+    assert(theron_v1_adpcm_schedule_init(&list_audio,44100));
+    assert(theron_v1_host_line_clock_bind(&list_line,&list_display,&list_control,0,0,scan,NULL));
+    assert(theron_v1_host_audio_clock_bind(&list_clock,&list_line,&list_audio));
+    word(ram,0xec,1,jp?0x5e1b:0x5e55);
+    if(jp) {
+     probe.pc=0xa4b5; probe.sp=0xec;
+     assert(theron_v1_startup_selected_list_step(bus,&probe,true,&cycles));
+     assert(theron_v1_startup_selected_list_step(bus,&probe,true,&cycles));
+     assert(probe.pc==0xa415 && probe.sp==0xe9);
+     unsigned limit=0;
+     while(probe.pc!=0x45ddu) {
+      assert(++limit<500);
+      bool ok=probe.pc>=0x5de6u && probe.pc<=0x5de9u ?
+       theron_v1_collision_glyph_mapper_step(bus,&probe,&cycles,true,0xe9) :
+       theron_v1_collision_glyph_address_step(bus,&probe,&cycles,true,0xe9);
+      assert(ok && cycles);
+     }
+     probe.pc=0xa4a8; probe.sp=0xeb;
+     assert(theron_v1_startup_selected_list_step(bus,&probe,true,&cycles));
+     assert(probe.pc==0xa120 && probe.sp==0xe9);
+     ram[7]=0; ram[0x9f]=1;
+     unsigned ticks=0;
+     while(probe.pc!=0xa135u) {
+      assert(++ticks<20 && sc_glyph_wrapper(bus,&probe,true,&cycles) && cycles);
+     }
+     TheronV1NativeLoadedTia transfer_state={0};
+     assert(sc_glyph_wrapper_tii(&transfer_state,bus,&probe,true,3));
+     assert(transfer_state.len==2 && transfer_state.mode==3);
+     ram[0x93]=0x12; ram[0x94]=0x34;
+     finish_transfer(&transfer_state,bus,&probe,&list_clock,&list_audio);
+     assert(probe.pc==0xa13c && ram[0x95]==0x12 && ram[0x96]==0x34);
+     while(probe.pc!=0xa144u)
+      if(!sc_glyph_wrapper(bus,&probe,true,&cycles)) {
+       fprintf(stderr,"wrapper pc=%04x sp=%02x parent=%d raw=%d outer=%d\n",
+        probe.pc,probe.sp,sc_glyph_parent(bus,true),sc_word(bus,0xea,0xa4aa),
+        sc_word(bus,0xed,0x5e1b)); abort();
+      }
+    } else {
+     probe.pc=0xa31b; probe.sp=0xec;
+     ram[0x99]=0x80; ram[0x9a]=0x20; ram[0x80]=0x41;
+     unsigned ticks=0;
+     while(probe.pc!=0xa110u) {
+      assert(++ticks<20 && sc_glyph_us_list(bus,&probe,&cycles) && cycles);
+     }
+     ram[7]=0; ram[0x9f]=1;
+     while(probe.pc!=0xa123u) {
+      assert(++ticks<40 && sc_glyph_wrapper(bus,&probe,false,&cycles) && cycles);
+     }
+     TheronV1NativeLoadedTia transfer_state={0};
+     assert(sc_glyph_wrapper_tii(&transfer_state,bus,&probe,false,3));
+     finish_transfer(&transfer_state,bus,&probe,&list_clock,&list_audio);
+     while(probe.pc!=0xa132u)
+      assert(sc_glyph_wrapper(bus,&probe,false,&cycles) && cycles);
+     probe.pc=0x5e84; probe.sp=0xee;
+     transfer_state=(TheronV1NativeLoadedTia){0};
+     assert(sc_glyph_us_finish_tii(&transfer_state,bus,&probe,3));
+     assert(transfer_state.len==24 && transfer_state.src==0x2f09);
+     ram[0xf09]=0x5a;
+     finish_transfer(&transfer_state,bus,&probe,&list_clock,&list_audio);
+     assert(probe.pc==0x5e8b && ram[0x8e]==0x5a);
+     while(probe.pc!=0x59a5u)
+      assert(sc_glyph_us_finish(bus,&probe,&cycles) && cycles);
+     assert(probe.sp==0xf0 && bus->mpr[5]==old5);
+    }
+    free(list_vdc);
    }
    bus->mpr[5]=old5;
    free(vdc);

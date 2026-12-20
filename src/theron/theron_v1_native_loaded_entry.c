@@ -23991,7 +23991,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
         ((cpu->pc>=0x49bbu && cpu->pc<=0x49ceu) ||
          (cpu->pc>=0x49e1u && cpu->pc<=0x49e7u && dir_frame(b,cpu->sp,0,0x49bc))))
         return loaded_stage_stream_49bb(b,cpu,cycles);
-    if (b && b->mpr[2]==0x80 && theron_v1_native_stage_49d3_owns(cpu->pc) &&
+    if (b && (b->mpr[2]==0x80 || (cpu->pc>=0x33bfu && cpu->pc<=0x3402u)) &&
+        theron_v1_native_stage_49d3_owns(cpu->pc) &&
         (cpu->pc<0x4f31u || cpu->pc>=0x4f48u || dir_frame(b,cpu->sp,0,0x4f49) ||
          dir_frame(b,cpu->sp,0,0x4f0a) || dir_frame(b,cpu->sp,0,0x4304)))
         return theron_v1_native_stage_49d3_step(b,cpu,cycles) ?

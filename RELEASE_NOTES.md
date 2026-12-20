@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron dynamic-bank and selected glyph paths.
+
 - Extend the native Theron record mapper and selected surface list.
 
 - Extend the native Theron record loop after the pointer setter.

@@ -1,5 +1,6 @@
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_selected_map.h"
+#include "theron_v1_startup_selected_glyph.h"
 #include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_startup_ground_renderer.h"
@@ -1467,10 +1468,61 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                     goto invalid;
                 c=startup_cpu(cpu); break;
             }
-            if ((jp && (c.core.pc==0xa120u || c.core.pc==0xa415u ||
-                         c.core.pc==0x5e1cu)) ||
-                (!jp && (c.core.pc==0xa31bu || c.core.pc==0x5e84u)))
-                return boundary(b,0); /* next drawing callee or list exit */
+            if ((jp && c.core.pc==0x5e1cu) ||
+                (!jp && (c.core.pc==0x59a5u || c.core.pc==0x5e56u ||
+                         c.core.pc==0xa332u)))
+                return boundary(b,0); /* next enclosing caller */
+            if (!jp && c.core.pc==0x5e84u) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_us_finish_tii(&b->tia,&h->bus,&cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
+            if (!jp && c.core.pc>=0x5e8bu && c.core.pc<=0x5e92u) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_us_finish(&h->bus,&cpu,&cycles)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (!jp && c.core.pc>=0xa31bu && c.core.pc<=0xa340u) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_us_list(&h->bus,&cpu,&cycles)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if ((c.core.pc>=(jp?0xa120u:0xa110u) &&
+                 c.core.pc<=(jp?0xa134u:0xa122u)) ||
+                (c.core.pc>=(jp?0xa13cu:0xa12au) &&
+                 c.core.pc<=(jp?0xa142u:0xa131u))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_wrapper(&h->bus,&cpu,jp,&cycles)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.pc==(jp?0xa135u:0xa123u)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_wrapper_tii(&b->tia,&h->bus,&cpu,jp,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
+                *out=THERON_BOOT_BRIDGE_STEP; return true;
+            }
+            if (c.core.pc==(jp?0xa144u:0xa132u) ||
+                (c.core.pc==(jp?0xa415u:0xa291u) && c.core.sp!=0xe9u) ||
+                c.core.pc==(jp?0x45ddu:0x45e3u))
+                return boundary(b,0); /* nested glyph or far gateway */
+            if ((c.core.pc==(jp?0xa415u:0xa291u) ||
+                 (c.core.pc>=(jp?0xa415u:0xa291u) &&
+                  c.core.pc<=(jp?0xa47cu:0xa2fdu)) ||
+                 (c.core.pc>=(jp?0xa407u:0xa283u) &&
+                  c.core.pc<=(jp?0xa414u:0xa290u)))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_collision_glyph_address_step(
+                        &h->bus,&cpu,&cycles,jp,0xe9u)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.pc>=(jp?0x5de6u:0x5de8u) &&
+                c.core.pc<=(jp?0x5de9u:0x5debu)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_collision_glyph_mapper_step(
+                        &h->bus,&cpu,&cycles,jp,0xe9u)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
             if ((jp && (c.core.pc==0xa4a8u ||
                          (c.core.pc>=0xa4b1u && c.core.pc<=0xa4b6u))) ||
                 (!jp && c.core.pc>=0x5e1eu && c.core.pc<=0x5e5du)) {
@@ -1521,7 +1573,8 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 c=startup_cpu(cpu); break;
             }
             if ((c.core.pc>=start && c.core.pc<=start+11u) || c.core.pc==empty ||
-                c.core.pc==empty+5u || c.core.pc==(jp?0xd9fbu:0xda0eu) ||
+                c.core.pc==empty+2u || c.core.pc==empty+5u ||
+                c.core.pc==(jp?0xd9fbu:0xda0eu) ||
                 c.core.pc==(jp?0x5d9cu:0x5d9eu) ||
                 c.core.pc==(jp?0x5ba3u:0x5ba5u) ||
                 c.core.pc==(jp?0x5ba6u:0x5ba8u) ||

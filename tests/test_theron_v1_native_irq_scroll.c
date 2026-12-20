@@ -2374,6 +2374,11 @@ static void check_loop4c49(const char *path,bool jp)
         assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
         assert(fread(ram+0x13a1u+i,1,1,f)==1);
     }
+    for(unsigned i=0;i<69;i++) {
+        unsigned u=(jp?224u:225u)*2048u+0x1f1bbfu+i;
+        assert(!fseek(f,(long)(u/2048u)*2352+16+u%2048u,SEEK_SET));
+        assert(fread(ram+0x13bfu+i,1,1,f)==1);
+    }
     fclose(f);
     static const uint8_t frame[]={0x48,0x4c,0x11,0x4a,0xbc,0x42,
         0x9c,0x42,0x60,0x3e,0x1d,0x40};
@@ -2445,6 +2450,26 @@ static void check_loop4c49(const char *path,bool jp)
                 assert(theron_v1_native_stage_49d3_step(&bus,&entry,&cycles) && cycles);
             assert(n<30u && entry.pc==0x33bf && entry.sp==0xee && entry.y==y &&
                 bus.mpr[2]==expected_bank && ram[0x1ef]==0x80);
+            static const uint16_t limits[]={0xffff,0x0000,0x1234,0x5fff};
+            ram[0x12]=(uint8_t)limits[t]; ram[0x13]=(uint8_t)(limits[t]>>8);
+            uint16_t bound=(uint16_t)(0x6000u-
+                (((uint16_t)((ram[0x11]&31u)|0x40u)<<8)|ram[0x10]));
+            if (limits[t]<bound) bound=limits[t];
+            uint8_t rect[]={ram[0x0e],ram[0x0f],ram[0x10],
+                (uint8_t)((ram[0x11]&31u)|0x40u),(uint8_t)bound,(uint8_t)(bound>>8)};
+            for(unsigned j=0;j<69;j++) {
+                ram[0x13bfu+j]^=1; TheronV1ColdCpu copy=entry;
+                assert(!theron_v1_native_stage_49d3_step(&bus,&copy,&cycles));
+                ram[0x13bfu+j]^=1;
+            }
+            assert(theron_v1_native_loaded_entry_step(&bus,&entry,&cycles)==
+                THERON_LOADED_ENTRY_STEP && cycles==4 && entry.pc==0x33c1);
+            n=0;
+            while(entry.pc!=0x343f && n++<60u)
+                assert(theron_v1_native_stage_49d3_step(&bus,&entry,&cycles) && cycles);
+            assert(n<60u && entry.pc==0x343f && entry.sp==0xec &&
+                ram[0x1ed]==0x03 && ram[0x1ee]==0x34);
+            assert(!memcmp(ram+0x1440,rect,sizeof rect));
             assert(theron_v1_scene_cold_bus_set_mpr(&bus,2,0x80));
         }
         for(unsigned j=0;j<4;j++)

@@ -16436,3 +16436,8 @@ regional list and spacing prefixes through their next calls or returns.
 The $33A1 prefix now selects and maps the source bank through $33BF.
 Original JP/US tests exercise all four threshold paths and the saved
 mapper frame.
+
+The dynamic $33BF path now reaches the $343F transfer. The selected
+surface paths cover regional glyph setup and timed transfers. The
+strict replay's selected empty-slot dispatch and direct glyph helper
+now have source-qualified continuation tests.

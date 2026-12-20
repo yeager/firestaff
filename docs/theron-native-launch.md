@@ -2381,3 +2381,8 @@ through the regional next calls and returns in composed JP/US tests.
 The $33A1 prefix selects the source bank through $33BF. Original-media
 tests cover all four threshold branches and preserve the saved mapper
 frame. The selected list prefixes reach their regional next handoffs.
+
+The dynamic $33BF path reaches the $343F transfer with its source bank
+selected. The selected glyph setup covers the regional timed transfers
+and bank restoration. The selected empty-slot dispatch and direct
+glyph helper have source-qualified continuation tests.

@@ -4184,3 +4184,7 @@ persistent save and reload.
 Continue the direct startup after the pad read and the selected
 surface caller after $5E0F/$5E1B. Verify interactive dungeon movement
 and game-driven persistent save and reload from a cold launch.
+
+Continue the clocked $343F transfer and the selected nested glyph and
+far handoffs. Run strict movement replay and verify game-driven
+persistent save and reload from a cold launch.

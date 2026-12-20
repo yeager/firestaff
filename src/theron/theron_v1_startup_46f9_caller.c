@@ -265,6 +265,20 @@ static bool bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  if(theron_v1_selected_bitmap_glyph_frame(b,jp,&selected) && selected==0xe8u) {
   *anchor=selected; *raw=0xda3a; return true;
  }
+ /* The direct glyph's $5981 helper consumes the JSR return and
+  * reuses its two bytes for PHY/PHX. The saved MPR5 and all outer
+  * frames remain intact. Qualify the continuation with the saved
+  * pointer and the indirect jump destination. */
+ const uint8_t direct_tail[]={0x70,0x21,0x46,0x6a,0xed,0x5d,0x18,0xce,
+  0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ bool tail_ok=true;
+ for(unsigned i=0;i<sizeof direct_tail;i++)
+  if(!eq(b,(uint16_t)(0x21ebu+i),direct_tail[i])) tail_ok=false;
+ if(eq(b,0x4036,0x4a) && tail_ok &&
+    eq(b,0x2001,0x3a) && eq(b,0x2002,0xda) &&
+    eq(b,0x2003,0x2a) && eq(b,0x2004,0xb9)) {
+  *anchor=0xe8; *raw=0xda3a; return true;
+ }
  const uint8_t candidates[]={0xcf,0xd0,0xd2};
  for(unsigned i=0;i<sizeof candidates;i++) {
   uint8_t sp=candidates[i];

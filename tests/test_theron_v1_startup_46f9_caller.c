@@ -81,13 +81,20 @@ static void glyph_bitmap(TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *c
  assert(theron_v1_adpcm_schedule_init(&audio,44100));
  assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
  assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
- const uint8_t anchors[]={0xcf,0xd0,0xd2};
+ const uint8_t anchors[]={0xcf,0xd0,0xd2,0xe8};
  for(unsigned k=0;k<sizeof anchors;k++) {
   uint8_t sp=anchors[k]; bus->mpr[5]=0x70; bus->mpr[6]=0x6d;
-  word(ram,sp,1,0xda3a); ram[0x100u|(uint8_t)(sp+3u)]=0x71;
-  word(ram,sp,4,0x4621); ram[0x100u|(uint8_t)(sp+6u)]=0x6b;
-  word(ram,sp,7,0x5deb); word(ram,sp,9,0xa417);
-  word(ram,sp,11,0xa12e); word(ram,sp,14,0xa4aa);
+  word(ram,sp,1,0xda3a);
+  if(sp==0xe8) {
+   const uint8_t tail[]={0x70,0x21,0x46,0x6a,0xed,0x5d,0x18,0xce,
+    0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+   memcpy(ram+0x1eb,tail,sizeof tail);
+  } else {
+   ram[0x100u|(uint8_t)(sp+3u)]=0x71;
+   word(ram,sp,4,0x4621); ram[0x100u|(uint8_t)(sp+6u)]=0x6b;
+   word(ram,sp,7,0x5deb); word(ram,sp,9,0xa417);
+   word(ram,sp,11,0xa12e); word(ram,sp,14,0xa4aa);
+  }
   TheronV1ColdCpu cpu={0xb920,0x08,0x35,0x19,1,sp};
   TheronV1NativeLoadedTia tia={0}; unsigned cycles=0;
   assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,true));
@@ -112,6 +119,12 @@ static void glyph_bitmap(TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *c
   unsigned n=0;
   while(cpu.pc!=0xb92a && n++<40) {
    assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,true));
+   if(sp==0xe8 && cpu.pc==0x5996) {
+    assert(cpu.sp==0xe9 && ram[0x1eb]==0x70);
+    for(unsigned a=0x1eb;a<=0x1ff;a++) {
+     ram[a]^=1; assert(!theron_v1_startup_row_bitmap_owns(bus,&cpu,true)); ram[a]^=1;
+    }
+   }
    assert(theron_v1_startup_46f9_caller_step(bus,&cpu,&cycles,true) && cycles);
   }
   assert(n<40 && cpu.sp==sp && ram[1]==0x3a && ram[2]==0xda &&
