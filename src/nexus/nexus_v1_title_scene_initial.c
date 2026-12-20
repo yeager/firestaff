@@ -1389,7 +1389,7 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
     Nexus_V1_TitleState0Event event;
     static const Nexus_V1_TitleState0Event effects[] = {
         {0x060289dcU, 0, 0, 0, 0}, {0x06027342U, 0, 0, 0, 0},
-        {0x060388ccU, 0, 0, 0, 0}, {0x06038794U, 0, 0, 0, 1},
+        {0x06038794U, 0, 0, 0, 1},
         {0x06038794U, 1, 0, 0, 1}, {0x06038794U, 2, 0, 0, 1}
     };
     if (!verified || ram_size != 0x100000U ||
@@ -1412,6 +1412,10 @@ int nexus_v1_title_state5_step(const uint8_t *dm, size_t dm_size,
             initial_store_long(staged + 0x79810, 0);
             initial_store_long(staged + 0x79814, 0);
             initial_store_long(staged + 0x7983c, 1);
+            /* 060388CC restores the menu's sprite priorities. */
+            if (!nexus_v1_title_state2_sprite_priorities(dm, dm_size, staged,
+                    ram_size, 1, NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES))
+                goto failed;
         }
         event = effects[i];
         if (!call(context, &event, staged, ram_size)) goto failed;
