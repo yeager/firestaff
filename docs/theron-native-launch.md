@@ -2386,3 +2386,10 @@ The dynamic $33BF path reaches the $343F transfer with its source bank
 selected. The selected glyph setup covers the regional timed transfers
 and bank restoration. The selected empty-slot dispatch and direct
 glyph helper have source-qualified continuation tests.
+
+The selected nested glyph list reaches $45DD/$45E3 with its saved
+source frame intact. The far gateway remains a separate handoff.
+
+The JP glyph body now accepts the source-qualified post-helper frame
+after its temporary stack bytes are overwritten. Strict replay reaches
+JP $BA05 and US $5BA5. Movement remains unverified.

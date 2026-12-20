@@ -786,6 +786,29 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
       assert(sc_glyph_us_finish(bus,&probe,&cycles) && cycles);
      assert(probe.sp==0xf0 && bus->mpr[5]==old5);
     }
+    bus->mpr[5]=0x71;
+    /* The alternate list path calls the optional wrapper, which may
+     * make a second glyph call before its timed copy. */
+    word(ram,0xec,1,jp?0x5e1b:0x5e55);
+    probe=dc; probe.pc=jp?0xa4a8:0xa32f; probe.sp=0xeb;
+    assert(jp?theron_v1_startup_selected_list_step(bus,&probe,true,&cycles):
+              sc_glyph_us_list(bus,&probe,&cycles));
+    ram[7]=0x0b; ram[0x9f]=0;
+    unsigned nested_ticks=0;
+    while(probe.pc!=(jp?0xa415:0xa291)) {
+     assert(++nested_ticks<15 && sc_glyph_wrapper(bus,&probe,jp,&cycles) && cycles);
+    }
+    uint8_t nested_sp=jp?0xe5:0xe6;
+    assert(probe.sp==nested_sp && collision_glyph_address_frame(bus,jp,nested_sp));
+    unsigned saved=0x100u|(uint8_t)(nested_sp+1u); ram[saved]^=1;
+    assert(!collision_glyph_address_frame(bus,jp,nested_sp)); ram[saved]^=1;
+    while(probe.pc!=(jp?0x45dd:0x45e3)) {
+     assert(++nested_ticks<500);
+     bool ok=probe.pc>=(jp?0x5de6u:0x5de8u) && probe.pc<=(jp?0x5de9u:0x5debu) ?
+      theron_v1_collision_glyph_mapper_step(bus,&probe,&cycles,jp,nested_sp) :
+      theron_v1_collision_glyph_address_step(bus,&probe,&cycles,jp,nested_sp);
+     assert(ok && cycles);
+    }
     free(list_vdc);
    }
    bus->mpr[5]=old5;

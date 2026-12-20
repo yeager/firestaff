@@ -16441,3 +16441,11 @@ The dynamic $33BF path now reaches the $343F transfer. The selected
 surface paths cover regional glyph setup and timed transfers. The
 strict replay's selected empty-slot dispatch and direct glyph helper
 now have source-qualified continuation tests.
+
+The selected nested glyph list now reaches its regional $45DD/$45E3
+far gateway with the source frame preserved. Original JP/US composed
+tests cover the nested wrapper and list continuation.
+
+The JP strict replay now passes $B92A and reaches $BA05 after the
+glyph helper overwrites its temporary stack bytes. The US replay
+reaches $5BA5. Both remain bounded handoffs.

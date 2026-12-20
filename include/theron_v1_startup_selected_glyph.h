@@ -176,4 +176,26 @@ static inline bool sc_glyph_us_finish_tii(TheronV1NativeLoadedTia *t,
  for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
  return true;
 }
+/* The newline glyph returns with its saved Y still on the stack. */
+static inline bool sc_glyph_jp_list_resume(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ const uint8_t code[]={0x44,0x0e,0x7a,0xc8,0x80,0xe5};
+ const uint8_t branch[]={0x80,0xf2};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !sc_glyph_parent(b,true) ||
+    !sc_word(b,0xed,0x5e1bu) || !sc_code(b,0xa4ab,code,sizeof code) ||
+    !sc_code(b,0xa4b9,branch,sizeof branch)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.sp!=((c.pc==0xa4b9u || c.pc==0xa4adu)?0xebu:0xecu)) return false;
+ switch(c.pc) {
+ case 0xa4b9: c.pc=0xa4ad; n=4; break;
+ case 0xa4ad:
+  if(!dc_pop(b,&c,&c.y)) return false;
+  dc_nz(&c,c.y); ++c.pc; n=4; break;
+ case 0xa4ae: ++c.y; dc_nz(&c,c.y); ++c.pc; n=2; break;
+ case 0xa4af: c.pc=0xa496; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

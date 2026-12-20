@@ -1502,8 +1502,13 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                         b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) goto invalid;
                 *out=THERON_BOOT_BRIDGE_STEP; return true;
             }
+            if (jp && (c.core.pc==0xa4b9u ||
+                       (c.core.pc>=0xa4adu && c.core.pc<=0xa4afu))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!sc_glyph_jp_list_resume(&h->bus,&cpu,&cycles)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
             if (c.core.pc==(jp?0xa144u:0xa132u) ||
-                (c.core.pc==(jp?0xa415u:0xa291u) && c.core.sp!=0xe9u) ||
                 c.core.pc==(jp?0x45ddu:0x45e3u))
                 return boundary(b,0); /* nested glyph or far gateway */
             if ((c.core.pc==(jp?0xa415u:0xa291u) ||
@@ -1512,15 +1517,19 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                  (c.core.pc>=(jp?0xa407u:0xa283u) &&
                   c.core.pc<=(jp?0xa414u:0xa290u)))) {
                 TheronV1ColdCpu cpu=startup_cold(c);
+                uint8_t anchor=collision_glyph_address_frame(&h->bus,jp,0xe9u)?
+                    0xe9u:jp?0xe5u:0xe6u;
                 if (!theron_v1_collision_glyph_address_step(
-                        &h->bus,&cpu,&cycles,jp,0xe9u)) goto invalid;
+                        &h->bus,&cpu,&cycles,jp,anchor)) goto invalid;
                 c=startup_cpu(cpu); break;
             }
             if (c.core.pc>=(jp?0x5de6u:0x5de8u) &&
                 c.core.pc<=(jp?0x5de9u:0x5debu)) {
                 TheronV1ColdCpu cpu=startup_cold(c);
+                uint8_t anchor=collision_glyph_address_frame(&h->bus,jp,0xe9u)?
+                    0xe9u:jp?0xe5u:0xe6u;
                 if (!theron_v1_collision_glyph_mapper_step(
-                        &h->bus,&cpu,&cycles,jp,0xe9u)) goto invalid;
+                        &h->bus,&cpu,&cycles,jp,anchor)) goto invalid;
                 c=startup_cpu(cpu); break;
             }
             if ((jp && (c.core.pc==0xa4a8u ||

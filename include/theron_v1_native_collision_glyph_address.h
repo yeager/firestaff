@@ -9,6 +9,21 @@
 static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t sp)
 {
+ /* The optional glyph wrapper saves A and, in JP, X before
+  * calling the same address body. These bytes remain live until RTS. */
+ if((jp && sp==0xe5u) || (!jp && sp==0xe6u)) {
+  uint8_t m4,m5;
+  return sc_frame(b,jp) && sc_region(b,jp) && b->mpr[5]==0x71u &&
+   sc_word(b,(unsigned)sp+1u,jp?0xa12eu:0xa11du) &&
+   sc_word(b,0xeau,jp?0xa4aau:0xa331u) &&
+   sc_word(b,0xedu,jp?0x5e1bu:0x5e55u) &&
+   dc_r(b,0x21efu,&m4) && m4==b->mpr[4] &&
+   dc_r(b,0x21f0u,&m5) && m5>=0x68u && m5<=0x87u &&
+   sc_code(b,jp?0xa12cu:0xa11bu,
+    (const uint8_t[]){0x20,jp?0x15:0x91,jp?0xa4:0xa2},3) &&
+   sc_code(b,jp?0xa4a7u:0xa32eu,
+    (const uint8_t[]){0x5a,0x20,jp?0x20:0x10,0xa1},4);
+ }
  /* Selected list calls have a saved Y and surface return below
   * the glyph JSR, followed by the two saved mapper banks. */
  if(sp==0xe9u) {
@@ -213,7 +228,8 @@ static inline bool theron_v1_collision_glyph_address_step(
     if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
     uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
     if(raw!=(glyph_sp==0xecu?(jp?0x5e0eu:0x5e1au):
-             direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
+             ((jp && glyph_sp==0xe5u) || (!jp && glyph_sp==0xe6u))?
+               (jp?0xa12eu:0xa11du):direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
        !(!jp && direct && glyph_sp!=0xecu && (raw==0xa32bu || raw==0xa33fu))) return false;
     c.pc=(uint16_t)(raw+1u); n=7; break;
    default: return false;

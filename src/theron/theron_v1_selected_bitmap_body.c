@@ -51,6 +51,14 @@ bool theron_v1_selected_bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp
         selected_source_matches(b,0x21e9,direct,sizeof direct)) {
         *anchor=0xe8; return true;
     }
+    /* $5981 consumes the $B927 and $DA38 JSR frames, then
+     * PHY/PHX reuse $21E9/$21EA. The saved MPR5 and the complete
+     * outer frame survive at $21EB. The saved pointer identifies
+     * this continuation after those return bytes are overwritten. */
+    if (eq(b,0x4036,0x4a) &&
+        selected_source_matches(b,0x21eb,direct+2,sizeof direct-2u)) {
+        *anchor=0xe8; return true;
+    }
     const uint8_t candidates[]={0xcf,0xd0,0xd2};
     const uint8_t frame[]={0x71,0x21,0x46,0x6b,0xeb,0x5d,0x17,0xa4,
                            0x2e,0xa1};

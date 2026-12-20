@@ -79,6 +79,13 @@ int main(void)
     ram[a+j]^=1;
    }
   }
+  if(sp==0xe8) {
+   /* The inline helper consumed the return and reused its bytes for
+    * saved X/Y before jumping to $B92A. */
+   ram[a+1]=0; ram[a+2]=0;
+   word(ram,3,0xb92a);
+   assert(theron_v1_selected_bitmap_glyph_owns(&bus,&cpu,true));
+  }
   for(unsigned i=3;i<=15;i++) {
    if(i==13 && sp!=0xe8) continue;
    ram[a+i]^=1;

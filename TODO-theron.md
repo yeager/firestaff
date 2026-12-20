@@ -4188,3 +4188,11 @@ and game-driven persistent save and reload from a cold launch.
 Continue the clocked $343F transfer and the selected nested glyph and
 far handoffs. Run strict movement replay and verify game-driven
 persistent save and reload from a cold launch.
+
+Continue the selected $45DD/$45E3 nested far gateway and the strict
+replay's next JP and US boundaries. Verify native movement and persistent
+game-driven save and reload.
+
+Continue strict replay at JP $BA05 and US $5BA5. Verify the selected
+nested $45DD/$45E3 gateway, clocked $343F transfer, native movement
+and game-driven persistent save and reload.

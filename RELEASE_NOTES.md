@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the selected nested Theron glyph list.
+
 - Extend native Theron dynamic-bank and selected glyph paths.
 
 - Extend the native Theron record mapper and selected surface list.
