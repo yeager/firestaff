@@ -209,3 +209,18 @@ and configure the capture and HUD assets as described above.
 The empty HUD uses the captured page's blank tile as its background.
 An independent empty-party hardware capture is still needed to verify its
 appearance against the original.
+
+## Runtime camera input check
+
+With `--debug`, the native Nexus pose receipt reports the level, cell,
+cardinal direction, continuous heading, height, subcell offsets and most
+recent travel status. The compatibility game-action receipt can retain its
+original cardinal direction while the continuous camera turns.
+
+Run `tests/test_nexus_v1_runtime_camera_input.sh <firestaff> <writable-dir>`
+with `FIRESTAFF_NEXUS_CUE`, `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` and
+`FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` pointing to the verified retail
+fixtures. The CLI probe exercises the mouse movement pad, keyboard turn
+and forward movement at a 320 by 224 window size. It checks the native
+heading and subcell movement. The check uses the debug scene provider and
+does not establish automatic scene binding for ordinary launches.

@@ -3743,6 +3743,21 @@ static void m11_debug_dm1_world_state(const M11_GameViewState* state)
 static void m11_debug_native_game_state(const M11_GameViewState* state,
                                        int reportSummary) {
     if (!state || !state->debugMovementTraceEnabled || !state->active) return;
+    if (reportSummary && state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        state->nexusEngine && state->nexusEngine->game.saturn_live_pose_bound) {
+        const Nexus_V1_GameState *game = &state->nexusEngine->game;
+        const Nexus_MechanicsState *mechanics = state->nexusEngine->mechanics;
+        fprintf(stderr,
+                "firestaff: nexus-pose level=%d cell=%d,%d direction=%d "
+                "heading=%u height=%d offset=%02x%02x%02x%02x,%02x%02x%02x%02x travel=%d\n",
+                game->current_level, game->party_x, game->party_y, game->party_dir,
+                (unsigned)game->saturn_live_heading, (int)game->saturn_live_height,
+                game->saturn_live_placement[8], game->saturn_live_placement[9],
+                game->saturn_live_placement[10], game->saturn_live_placement[11],
+                game->saturn_live_placement[12], game->saturn_live_placement[13],
+                game->saturn_live_placement[14], game->saturn_live_placement[15],
+                mechanics ? (int)mechanics->saturn_travel_status : -1);
+    }
     m11_debug_dm1_world_state(state);
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile) {
