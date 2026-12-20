@@ -9,8 +9,7 @@ static inline bool gr_jp_tile_vdc_frame(TheronV1SceneColdMappedBus *b,
                                        const TheronV1ColdCpu *c,uint8_t entry_sp)
 {
  return c && !(c->p&0x28u) && c->sp==(uint8_t)(entry_sp-5u) &&
-  gr_nested_glyph_frame(b,true,entry_sp) &&
-  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-4u)),0xa2fdu);
+  gr_jp_tile_call_frame(b,entry_sp);
 }
 static inline bool gr_jp_tile_vdc_code(TheronV1SceneColdMappedBus *b)
 { return gr_glyph_hash(b,0xa37bu,0x80u,0xf3180b28u); }
@@ -60,8 +59,7 @@ static inline bool gr_jp_tile_vdc_step(TheronV1SceneColdMappedBus *b,
  case 0xa3e4: c.pc=(c.p&2u)?0xa3e6:0xa38e; n=(c.p&2u)?2:4; break;
  case 0xa3e6: c.p|=4u; ++c.pc; n=2; break;
  case 0xa3fa:
-  if(!gr_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),0xa2fdu) ||
-     !gr_pop(b,&c,&v) || !gr_pop(b,&c,&z)) return false;
+  if(!gr_pop(b,&c,&v) || !gr_pop(b,&c,&z)) return false;
   c.pc=(uint16_t)((v|((unsigned)z<<8))+1u); n=7; break;
  default: {
   unsigned off=(uint16_t)(c.pc-0xa397u), row=off/18u, d=off%18u;

@@ -16130,3 +16130,8 @@ VDC passes through the source RTS. The JP compact tile setup and VDC
 transfer path, and the US second tile frame, have original-media tests.
 The nested JP BIOS call reuses the authenticated font owner with its
 distinct mapper and stack frame.
+
+The JP BIOS glyph return now executes the source normalization through
+$A208. The compact tile caller and its second tile frame have original-media
+instruction, transfer and stack checks. Both startup stack depths use the
+same clocked transfer dispatch.

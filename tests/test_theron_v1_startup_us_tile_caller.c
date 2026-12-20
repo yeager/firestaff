@@ -1,4 +1,4 @@
-#include "theron_v1_startup_us_tile_caller.h"
+#include "theron_v1_startup_us_tile_adjust.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_vdc_device.h"
@@ -31,6 +31,23 @@ static unsigned oracle(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 {
  uint8_t op=fetch(b,c),z,v,lo,hi; unsigned sum,addr;
  switch(op) {
+ case 0x98: c->a=c->y;nz(c,c->a);return 2;
+ case 0xa8: c->y=c->a;nz(c,c->y);return 2;
+ case 0x38: c->p|=1u;return 2;
+ case 0x49: c->a^=fetch(b,c);nz(c,c->a);return 2;
+ case 0x82: c->x=0;return 2;
+ case 0x80: z=fetch(b,c);c->pc=(uint16_t)(c->pc+(int8_t)z);return 4;
+ case 0xe5: case 0xad: {
+  bool sub=op==0xe5;
+  if(sub) {z=fetch(b,c);v=rd(b,0x2000|z);}
+  else {lo=fetch(b,c);hi=fetch(b,c);c->a=rd(b,lo|((unsigned)hi<<8));nz(c,c->a);return 5;}
+  lo=c->a;sum=(unsigned)lo+(uint8_t)~v+(c->p&1u);c->a=sum;
+  c->p=(c->p&~0x41u)|(sum>255u?1u:0u)|(((lo^v)&(lo^c->a)&128)?64u:0u);
+  nz(c,c->a);return 4;
+ }
+ case 0xf0: z=fetch(b,c);
+  if(c->p&2u) {c->pc=(uint16_t)(c->pc+(int8_t)z);return 4;} return 2;
+ case 0x78: c->p|=4u;return 2;
  case 0xa5: z=fetch(b,c); c->a=rd(b,0x2000|z);nz(c,c->a);return 4;
  case 0xa6: z=fetch(b,c); c->x=rd(b,0x2000|z);nz(c,c->x);return 4;
  case 0xa9: c->a=fetch(b,c);nz(c,c->a);return 2;
@@ -83,6 +100,7 @@ int main(void)
  TheronV1SceneColdMappedBus x={0},y={0};
  C(theron_v1_scene_cold_bus_bind(&x,&as,mpr,false));
  C(theron_v1_scene_cold_bus_bind(&y,&bs,mpr,false));
+ unsigned adjusted=0,clamped=0,unclamped=0,enabled=0,disabled=0;
  for(unsigned mode=0;mode<2;mode++) for(unsigned sample=0;sample<64;sample++) {
   uint8_t sp=mode?0xdd:0xdf;
   for(unsigned i=0;i<8192;i++) ar[i]=(uint8_t)(i*13u+sample*71u);
@@ -113,7 +131,7 @@ int main(void)
   ar[0x100u|(uint8_t)(sp-2)]^=1;
   unsigned ix=9u*8192u+(0xa17au&8191u);cd[ix]^=1;
   C(!gr_us_tile_caller_step(&x,&a,&cycles,sp));cd[ix]^=1;
-  for(unsigned steps=0;a.pc!=0xa1d3 && a.pc!=0xa1ba && a.pc!=0xa332;steps++) {
+  for(unsigned steps=0;a.pc!=0xa1d3 && a.pc!=0xa1f7 && a.pc!=0xa332;steps++) {
    C(steps<100);unsigned expected=oracle(&y,&z);
    if(a.pc==0xa1b2) {
     C(!gr_us_tile_caller_step(&x,&a,&cycles,sp));
@@ -123,11 +141,25 @@ int main(void)
     while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
     C(r==THERON_NATIVE_TIA_DONE && line.master.elapsed_master-before==
        (uint64_t)expected*(mode?12u:3u));
+   } else if(a.pc>=0xa1bau && a.pc<=0xa1d1u) {
+    if(a.pc==0xa1bau) {
+     ++adjusted;
+     unsigned at=9u*8192u+(0xa1bau&8191u);cd[at]^=1;
+     C(!gr_us_tile_adjust_step(&x,&a,&cycles,sp));cd[at]^=1;
+     unsigned st=0x100u|(uint8_t)(a.sp+1u);ar[st]^=1;
+     C(!gr_us_tile_adjust_step(&x,&a,&cycles,sp));ar[st]^=1;
+    }
+    if(a.pc==0xa1ccu) {if(a.p&1u) ++clamped; else ++unclamped;}
+    C(gr_us_tile_adjust_step(&x,&a,&cycles,sp));C(cycles==expected);
+   } else if(a.pc>=0xa1e9u && a.pc<=0xa1f6u) {
+    if(a.pc==0xa1eeu) {if(a.p&2u) ++disabled; else ++enabled;}
+    C(gr_us_nested_tile_setup_step(&x,&a,&cycles,sp));C(cycles==expected);
    } else {C(gr_us_tile_caller_step(&x,&a,&cycles,sp));C(cycles==expected);}
    C(a.pc==z.pc && a.sp==z.sp && a.a==z.a && a.x==z.x && a.y==z.y && a.p==z.p);
    C(!memcmp(ar,br,sizeof ar));
   }
   free(vdc);
  }
+ C(adjusted && clamped && unclamped && (enabled || disabled));
  free(cd);return 0;
 }

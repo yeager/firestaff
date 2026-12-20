@@ -4121,3 +4121,7 @@ through the complete startup path.
 Continue the JP tile caller after $A3FA and the glyph normalization after
 $A19A. Continue the US caller at the $A1BA/$A332 handoffs. Verify both
 regions through live dungeon movement and game-driven save and reload.
+
+Continue the JP glyph copy/shift path at $A209 and the JP tile caller
+handoffs at $A33E/$A4AB. Continue the US caller at $A1BA. Verify the
+complete native startup and dungeon movement.

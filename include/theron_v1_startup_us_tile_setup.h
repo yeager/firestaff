@@ -11,7 +11,11 @@ static inline bool gr_us_tile_call_frame(TheronV1SceneColdMappedBus *b,uint8_t s
   ((gr_word(b,at,0xa179u) &&
     gr_code(b,0xa178u,(const uint8_t[]){0x44,0x59},2)) ||
    (gr_word(b,at,0xa18bu) &&
-    gr_code(b,0xa18au,(const uint8_t[]){0x44,0x47},2)));
+    gr_code(b,0xa18au,(const uint8_t[]){0x44,0x47},2)) ||
+   (gr_word(b,at,0xa19fu) &&
+    gr_code(b,0xa19eu,(const uint8_t[]){0x44,0x1a},2)) ||
+   (gr_word(b,at,0xa1b1u) &&
+    gr_code(b,0xa1b0u,(const uint8_t[]){0x44,0x08},2)));
 }
 
 /* First US tile call prepares the masks and row count. The VDC setup

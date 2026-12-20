@@ -78570,6 +78570,22 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_glyph_copy tests/test_theron_v1_startup_jp_glyph_copy.c)
+    target_link_libraries(test_theron_v1_startup_jp_glyph_copy PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_glyph_copy COMMAND test_theron_v1_startup_jp_glyph_copy)
+    set_tests_properties(theron_v1_startup_jp_glyph_copy PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_normalize tests/test_theron_v1_startup_jp_normalize.c)
+    target_link_libraries(test_theron_v1_startup_jp_normalize PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_normalize COMMAND test_theron_v1_startup_jp_normalize)
+    set_tests_properties(theron_v1_startup_jp_normalize PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_startup_jp_bios_frame tests/test_theron_v1_startup_jp_bios_frame.c)
     target_link_libraries(test_theron_v1_startup_jp_bios_frame PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_jp_bios_frame COMMAND test_theron_v1_startup_jp_bios_frame)
@@ -78653,5 +78669,21 @@ if(BUILD_TESTING AND THERON_SOURCES)
     target_link_libraries(test_theron_v1_startup_us_second_tile PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_us_second_tile COMMAND test_theron_v1_startup_us_second_tile)
     set_tests_properties(theron_v1_startup_us_second_tile PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_tile_caller tests/test_theron_v1_startup_jp_tile_caller.c)
+    target_link_libraries(test_theron_v1_startup_jp_tile_caller PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_tile_caller COMMAND test_theron_v1_startup_jp_tile_caller)
+    set_tests_properties(theron_v1_startup_jp_tile_caller PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_jp_second_tile tests/test_theron_v1_startup_jp_second_tile.c)
+    target_link_libraries(test_theron_v1_startup_jp_second_tile PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_startup_jp_second_tile COMMAND test_theron_v1_startup_jp_second_tile)
+    set_tests_properties(theron_v1_startup_jp_second_tile PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()

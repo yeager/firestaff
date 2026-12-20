@@ -2,6 +2,16 @@
 #define THERON_V1_STARTUP_JP_COMPACT_TILE_SETUP_H
 #include "theron_v1_startup_nested_glyph.h"
 
+/* $A236, $A2FC and $A30E call the same tile body with distinct returns. */
+static inline bool gr_jp_tile_call_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+ uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp-4u));
+ return gr_nested_glyph_frame(b,true,sp) &&
+  ((gr_word(b,at,0xa238u) && gr_code(b,0xa236u,(const uint8_t[]){0x20,0x57,0xa3},3)) ||
+   (gr_word(b,at,0xa2fdu) && gr_code(b,0xa2fcu,(const uint8_t[]){0x44,0x59},2)) ||
+   (gr_word(b,at,0xa30fu) && gr_code(b,0xa30eu,(const uint8_t[]){0x44,0x47},2)));
+}
+
 /* First JP tile call prepares the masks and row count. The VDC setup
  * begins at $A1F7 and remains a separate clocked handoff. */
 static inline bool gr_jp_compact_tile_setup_step(TheronV1SceneColdMappedBus *b,
@@ -13,8 +23,7 @@ static inline bool gr_jp_compact_tile_setup_step(TheronV1SceneColdMappedBus *b,
   0xad,0x75,0x28,0xf0,0x06,0xa9,0xff,0x85,0x90,0x85,0x91,0x78,0x03,0x01
  };
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-5u) ||
-    !gr_nested_glyph_frame(b,true,entry_sp) ||
-    !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-4u)),0xa2fdu) ||
+    !gr_jp_tile_call_frame(b,entry_sp) ||
     !gr_code(b,0xa357u,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {

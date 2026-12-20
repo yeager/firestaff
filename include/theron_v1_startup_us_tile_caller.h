@@ -57,8 +57,9 @@ static inline bool gr_us_tile_caller_step(TheronV1SceneColdMappedBus *b,
  case 0xa18a: case 0xa192: case 0xa19e: case 0xa1b0: {
   uint16_t raw=c.pc+1u;
   if(!gr_push(b,&c,(uint8_t)(raw>>8)) || !gr_push(b,&c,(uint8_t)raw)) return false;
+  n=c.pc==0xa1a6u?7u:8u;
   c.pc=c.pc==0xa18a?0xa1d3u:c.pc==0xa192?0xa1b2u:0xa1bau;
-  n=8; break;
+  break;
  }
  case 0xa18c: case 0xa1a0:
   R(c.pc==0xa18c?0x209eu:0x209du,c.a); gr_nz(&c,c.a); c.pc+=2; n=4; break;
