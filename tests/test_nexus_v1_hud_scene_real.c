@@ -30,6 +30,68 @@ static uint64_t fingerprint(const uint8_t *bytes, size_t size)
     return hash;
 }
 
+static int verify_partial_composition(const char *dir, const Nexus_V1_Vdp2SceneInput *base,
+    const Nexus_UI_Manager *ui, const Nexus_V1_HudLeaderMarker *marker,
+    const Nexus_PanelRect *bars, const Nexus_V1_ChampionPool *party)
+{
+    uint8_t *ram = malloc(0x100000), *vram = malloc(0x80000), cram[4096], regs[512];
+    Nexus_V1_Vdp2SceneFrame *reference = malloc(sizeof(*reference));
+    Nexus_V1_Vdp2SceneFrame *actual = malloc(sizeof(*actual));
+    Nexus_V1_Vdp2SceneInput scene = *base;
+    Nexus_V1_ChampionPool pool = *party;
+    Nexus_V1_HudSceneInput hud = {0};
+    Nexus_V1_HudSceneReceipt receipt;
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+    char path[4096];
+    int ok = 0;
+    const char *names[] = {"wram-hi.bin", "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+    uint8_t *buffers[] = {ram, vram, cram, regs};
+    const size_t sizes[] = {0x100000, 0x80000, sizeof(cram), sizeof(regs)};
+    const uint64_t hashes[] = {UINT64_C(0xe2bd61cccba26c1f), UINT64_C(0x9237287ea692614d),
+        UINT64_C(0x53eda4cea7f47d1d), UINT64_C(0x3d5c7a364f5378f9)};
+    if (!ram || !vram || !reference || !actual || pool.party_count != 4) goto done;
+    pool.leader_index = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        int n = snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
+        if (n < 0 || (size_t)n >= sizeof(path) || !read_file(path, buffers[i], sizes[i]) ||
+            fingerprint(buffers[i], sizes[i]) != hashes[i]) goto done;
+    }
+    for (unsigned slot = 0; slot < 4; ++slot) {
+        Nexus_V1_Champion *c = &pool.champions[pool.party[slot]];
+        int *fields[] = {&c->health, &c->max_health, &c->stamina,
+            &c->max_stamina, &c->mana, &c->max_mana};
+        for (unsigned field = 0; field < 6; ++field) {
+            size_t p = 0x7fba0U + slot * 0x13cU + field * 4U;
+            *fields[field] = (int)(((uint32_t)ram[p] << 24) | ((uint32_t)ram[p+1] << 16) |
+                ((uint32_t)ram[p+2] << 8) | ram[p+3]);
+        }
+    }
+    scene.vram = vram; scene.cram = cram; scene.registers = regs;
+    /* The original VDP1 surface is shared by the reference and the HUD pass. */
+    if (!nexus_v1_vdp2_scene_compose_gameplay(reference, &scene, &composition)) goto done;
+    for (unsigned slot = 0; slot < 4; ++slot)
+        for (unsigned y = 0; y < 24; ++y)
+            memset(vram + (18U+y)*512U + 17U + slot*64U, 0, 14);
+    hud.scene = &scene; hud.ui = ui; hud.marker = marker;
+    hud.character_base = 0x20000U; hud.name_page_base = 0x60000U;
+    hud.display_panels_present = 1; hud.party_count = 4; hud.leader_slot = pool.leader_index;
+    hud.marker_state.display_state_verified = 1;
+    hud.marker_state.sys_clip_h = 319; hud.marker_state.sys_clip_v = 223;
+    hud.marker_command_index = 80; hud.stat_rects = bars;
+    if (!nexus_v1_hud_scene_bind_party(&hud, &pool) ||
+        !nexus_v1_hud_scene_compose(actual, &hud, &receipt)) goto done;
+    for (unsigned slot = 0; slot < 4; ++slot)
+        for (unsigned y = 0; y < 24; ++y)
+            for (unsigned x = 0; x < 14; ++x) {
+                size_t p = (18U+y)*NEXUS_FB_W + 17U + slot*64U + x;
+                if (actual->rgba[p] != reference->rgba[p]) goto done;
+            }
+    ok = 1;
+done:
+    free(actual); free(reference); free(vram); free(ram);
+    return ok;
+}
+
 static int test_party_binding(void)
 {
     Nexus_V1_ChampionPool pool = {0};
@@ -133,6 +195,11 @@ int main(void)
         if (ok) ok = count == 4 && nexus_v1_hud_build_full_stat_indices(&ui, bars,
             &pool, &scene, indices, NEXUS_FB_W * NEXUS_FB_H) == 4 &&
             indices[18U * NEXUS_FB_W + 17U] == 0x13U;
+        {
+            const char *partial = getenv("FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR");
+            if (ok && partial && *partial)
+                ok = verify_partial_composition(partial, &scene, &ui, &marker, bars, &pool);
+        }
         /* The frame has two populated panels. Verify the common interior
          * and gaps; the top three rows differ from the full-bar capture. */
         if (ok) for (unsigned slot = 0; slot < 2; ++slot)

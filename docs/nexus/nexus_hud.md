@@ -469,3 +469,10 @@ portrait before writing any destination, so an invalid later slot leaves
 both memory views unchanged. The real-roster test checks selection and
 failure behavior. The caller supplies the source bytes and owns the timing
 and display references. This helper does not yet submit a visible HUD layer.
+
+The HUD scene regression also composes the pinned partial-health capture
+through the live party-stat overlay. It removes the original NBG0 bar pixels
+and compares the resulting framebuffer in all four bar groups with the
+original captured VRAM composition. Set `FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR`
+alongside the frame-300 scene test inputs to run this check. The comparison
+covers the bar rectangles, and retains the scene test's VDP1 surface.
