@@ -109,6 +109,12 @@ typedef struct {
     uint16_t y;
 } Nexus_V1_SaturnBkrLoaderTupleReceipt;
 
+/* A source-relative section in the retail save payload. Zero length denotes
+ * an absent section. Section contents remain owned by the caller. */
+typedef struct {
+    uint32_t offset, bytes;
+} Nexus_V1_SaturnBkrSection;
+
 /* Bounded receipt for a retail DMNEXUS__01 through DMNEXUS__04 payload. Champion records stay
  * opaque apart from fields supported by retail decompilation and authentic
  * payload/WorkRAM captures. */
@@ -138,6 +144,10 @@ typedef struct {
     uint32_t champion_record_stride;
     uint32_t champion_records_bytes;
     uint32_t declared_payload_span;
+    /* FUN_0602233a writes the world, a 12-byte global section and
+     * up to eight level sections into the payload directory. */
+    Nexus_V1_SaturnBkrSection world_section, global_section;
+    Nexus_V1_SaturnBkrSection level_sections[8];
     /* Retail Continue copies the two payload dwords at +0x10/+0x14 into an
      * eight-byte loader tuple. This receipt preserves those decoded halves;
      * it does not apply them to the Firestaff engine. */

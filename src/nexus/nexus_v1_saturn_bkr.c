@@ -901,46 +901,71 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
     uint32_t champion_count;
     int32_t party_leader_index;
-    uint32_t records_offset = 0x0CCU + 0x50U;
-    uint32_t records_stride = 0x0E0U;
-    uint32_t declared_span;
-    uint32_t records_bytes;
+    uint32_t records_offset, records_stride = 0x0e0U;
+    uint32_t declared_span, records_bytes, timeline_offset, world_bytes;
+    uint32_t cursor, relative, timeline_count;
+    unsigned section;
 
     memset(&receipt, 0, sizeof(receipt));
     if (out_receipt) *out_receipt = receipt;
     if (!entry || !payload || !out_receipt ||
         !nexus_slot_name(entry->name) ||
         entry->payload_bytes != 20480U || payload_size != entry->payload_bytes ||
-        read_be32(payload + 0x54U) != 0x10U ||
-        read_be32(payload + 0x58U) != 0xCCU) {
-        return 0;
-    }
+        read_be32(payload + 0x54U) != 0x10U) return 0;
 
     champion_count = payload[0x62U];
     party_leader_index = (int8_t)payload[0x61U];
-    declared_span = read_be16(payload + 0x0AU);
+    declared_span = read_be16(payload + 0x0aU);
     if (champion_count == 0U || champion_count > 4U ||
-        party_leader_index < 0 ||
-        (uint32_t)party_leader_index >= champion_count ||
-        declared_span != 0x274U + champion_count * records_stride) {
-        return 0;
-    }
-    /* Retail FUN_0602268a sums bytes from +4 through the declared span.
-     * FUN_06022668 compares the low word with the stored word at +2. */
+        party_leader_index < 0 || (uint32_t)party_leader_index >= champion_count ||
+        declared_span > payload_size || declared_span < 0x120U) return 0;
+    /* FUN_0602268a sums bytes from +4 through the declared span. */
     {
         uint32_t checksum = 0U;
-        uint32_t i;
-        if (declared_span > payload_size) return 0;
-        for (i = 4U; i < declared_span; ++i) checksum += payload[i];
+        for (uint32_t i = 4U; i < declared_span; ++i) checksum += payload[i];
         if ((uint16_t)checksum != read_be16(payload + 2U)) return 0;
     }
+    /* FUN_0602233a records the world at +0x50. FUN_0602e7b4
+     * stores record and timeline offsets relative to that base. */
+    if (read_be16(payload + 0x28U) != 0x50U) return 0;
+    world_bytes = read_be16(payload + 0x2aU);
+    if (world_bytes < 0xd0U || world_bytes > declared_span - 0x50U) return 0;
+    relative = read_be32(payload + 0x58U);
+    if (relative < 0xccU || relative > world_bytes) return 0;
+    records_offset = 0x50U + relative;
     records_bytes = champion_count * records_stride;
-    if (records_offset > payload_size ||
-        records_bytes > payload_size - records_offset ||
-        records_offset + records_bytes > declared_span ||
-        declared_span > payload_size) {
-        return 0;
+    if (records_bytes > 0x50U + world_bytes - records_offset) return 0;
+    relative = read_be32(payload + 0x5cU);
+    if (relative > world_bytes) return 0;
+    timeline_offset = 0x50U + relative;
+    if (timeline_offset != records_offset + records_bytes ||
+        timeline_offset > 0x50U + world_bytes ||
+        4U > 0x50U + world_bytes - timeline_offset) return 0;
+    timeline_count = read_be16(payload + timeline_offset);
+    if (timeline_count > 64U ||
+        timeline_count * 8U != 0x50U + world_bytes - timeline_offset - 4U) return 0;
+    receipt.world_section.offset = 0x50U;
+    receipt.world_section.bytes = world_bytes;
+    cursor = 0x50U + world_bytes;
+    /* The global section is followed by the eight level directory pairs.
+     * The retail writer appends each present section in directory order. */
+    for (section = 0U; section < 9U; ++section) {
+        size_t at = 0x2cU + section * 4U;
+        uint32_t offset = read_be16(payload + at);
+        uint32_t bytes = read_be16(payload + at + 2U);
+        Nexus_V1_SaturnBkrSection *out = section == 0U
+            ? &receipt.global_section : &receipt.level_sections[section - 1U];
+        if (!bytes) {
+            if (offset) return 0;
+            continue;
+        }
+        if (offset != cursor || bytes > declared_span - cursor ||
+            (section == 0U && bytes != 12U)) return 0;
+        out->offset = offset;
+        out->bytes = bytes;
+        cursor += bytes;
     }
+    if (!receipt.global_section.bytes || cursor != declared_span) return 0;
 
     receipt.valid = 1;
     receipt.payload_bytes = (uint32_t)payload_size;

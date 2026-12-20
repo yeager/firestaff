@@ -1215,6 +1215,29 @@ int main(void)
                 }
             }
 
+            /* The retail directory binds the world, global state and
+             * level blocks to disjoint source-relative spans. */
+            if (payload_receipt.world_section.offset != 0x50U ||
+                payload_receipt.global_section.bytes != 12U ||
+                payload_receipt.global_section.offset !=
+                    payload_receipt.world_section.offset + payload_receipt.world_section.bytes ||
+                payload_receipt.level_sections[0].offset !=
+                    payload_receipt.global_section.offset + 12U ||
+                payload_receipt.level_sections[0].bytes != 0x148U ||
+                payload_receipt.level_sections[0].offset + 0x148U !=
+                    payload_receipt.declared_payload_span) {
+                fprintf(stderr, "FAIL: retail level section directory\n");
+                failed = 1;
+            }
+            for (unsigned j = 1U; j < 8U; ++j)
+                if (payload_receipt.level_sections[j].offset ||
+                    payload_receipt.level_sections[j].bytes) failed = 1;
+            memcpy(changed_payload, authentic_payload, sizeof(changed_payload));
+            changed_payload[0x30] ^= 0x80U;
+            refresh_payload_checksum(changed_payload);
+            if (nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], changed_payload,
+                    sizeof(changed_payload), &rejected_receipt) || rejected_receipt.valid)
+                failed = 1;
             /* Derive negative cases from the real payload so the regression
              * tests rejection without adding a synthetic Nexus save fixture. */
             memcpy(changed_payload, authentic_payload, sizeof(changed_payload));

@@ -314,10 +314,27 @@ words. Call it separately from the direct context projection.
 All four authenticated saves have zero packed entries. The nonempty
 decode follows the decompiled reader and the inverse writer
 `FUN_06027af0`, but still needs a nonempty retail save and a paired WRAM
-capture. The current payload probe admits only the observed descriptor
-layout. Set `FIRESTAFF_NEXUS_DM_BIN` to the Japanese DM.BIN when running
+capture. The payload probe checks the descriptor and section bounds. Set `FIRESTAFF_NEXUS_DM_BIN` to the Japanese DM.BIN when running
 the real-data projection test to check the empty table and rejection
 paths.
+
+## Saved world and level directory
+
+The outer writer `FUN_0602233a` records the world section at header
+offset `0x28`, followed by the global section at `0x2c` and eight
+level section pairs beginning at `0x30`. Each pair contains a big-endian
+16-bit payload offset and length. The reader `FUN_0602250e` loads the
+global section through `FUN_060226f8` and copies the present level sections
+to separately allocated storage. The payload receipt exposes these spans
+without interpreting their contents.
+
+The probe checks the world descriptor, champion records, timeline size,
+contiguous section ordering and declared checksum span. The four authentic
+cards each contain one 12-byte global section and one 328-byte level section.
+Their remaining directory entries are empty. The writer supports multiple
+level sections, but an authentic save containing them is still needed for
+runtime verification. The section contents have yet to be applied to the
+native world.
 
 ## Timeline table projection
 
