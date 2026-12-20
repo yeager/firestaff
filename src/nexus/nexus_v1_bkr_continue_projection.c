@@ -162,6 +162,24 @@ int nexus_v1_bkr_continue_level_objects(const uint8_t *section, size_t size,
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_level_scratch(const uint8_t *record, size_t size,
+    size_t index, uint8_t *scratch, size_t scratch_size)
+{
+    uint8_t source[4];
+    if (!record || size < sizeof(source) || !scratch ||
+        scratch_size < NEXUS_V1_BKR_LEVEL_SCRATCH_BYTES) return 0;
+    memcpy(source, record, sizeof(source));
+    scratch[0] = 0x10U;
+    scratch[1] = source[1] & 7U;
+    scratch[6] = source[2];
+    scratch[7] = (uint8_t)((index & 15U) << 4);
+    scratch[8] = (source[1] & 8U) ? 1U : 0U;
+    memset(scratch + 9, 0, 5);
+    scratch[14] = 0;
+    scratch[15] = source[3];
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size)
 {
@@ -180,6 +198,33 @@ int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t re
         coordinate[0] = (source[3 + i] & 0x80U) ? 0xffU : 0U;
         coordinate[1] = source[3 + i];
     }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    uint8_t pairs[8];
+    if (!record || record_size < 0x28U || !row || row_size < 0x6cU) return 0;
+    memcpy(pairs, record + 8U, sizeof(pairs));
+    /* The four unrolled SH-2 branches at 313cc..314d0 test the first
+     * byte against 0xff and store each byte as an unsigned word. */
+    for (unsigned i = 0; i < 4U; ++i) {
+        if (pairs[i * 2U] == 0xffU) continue;
+        project_word(row + 0x5cU + i * 4U, pairs[i * 2U]);
+        project_word(row + 0x5eU + i * 4U, pairs[i * 2U + 1U]);
+    }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    if (!record || record_size < 0x28U || !row || row_size < 0x0eU) return -1;
+    if (!(record[0] & 0x80U)) return 0;
+    /* 060314d8..060314f8 also updates the pointed-to word and calls a
+     * handler. The caller owns those operations and the live pointer. */
+    project_word(row + 0x0cU, (uint16_t)(bkr_word(row + 0x0cU) | 0x0200U));
     return 1;
 }
 
@@ -213,6 +258,86 @@ int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_entity_pairs(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots, available = 0, index = 0;
+    if (!section || !table || count > size / 2U ||
+        table_size % NEXUS_V1_BKR_ENTITY_SLOT_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+    for (size_t i = 0; i < slots && available < count; ++i)
+        if (table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES] == 0x20U) ++available;
+    if (available < count) return 0;
+    if (!count) return 1;
+    source = malloc(count * 2U);
+    if (!source) return 0;
+    memcpy(source, section, count * 2U);
+    for (size_t i = 0; i < slots && index < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+        if (slot[0] != 0x20U) continue;
+        slot[4] = source[index * 2U];
+        slot[6] = 0;
+        slot[7] = source[index * 2U + 1U];
+        ++index;
+    }
+    free(source);
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_entity_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots, available = 0, index = 0;
+    if (!section || !table || count > size ||
+        table_size % NEXUS_V1_BKR_ENTITY_SLOT_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+    for (size_t i = 0; i < slots && available < count; ++i) {
+        uint8_t type = table[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+        if (type == 0x12U || type == 0x22U) ++available;
+    }
+    if (available < count) return 0;
+    if (!count) return 1;
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < slots && index < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES;
+        if (slot[0] == 0x12U) slot[9] = source[index++];
+        else if (slot[0] == 0x22U) slot[7] = source[index++];
+    }
+    free(source);
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    size_t slots;
+    if (!section || !table || count > size ||
+        table_size % NEXUS_V1_BKR_LEVEL_ENTRY_BYTES) return 0;
+    slots = table_size / NEXUS_V1_BKR_LEVEL_ENTRY_BYTES;
+    if (count >= slots || table[count * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES] != 0xffU) return 0;
+    for (size_t i = 0; i < count; ++i)
+        if (table[i * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES] == 0xffU ||
+            (section[i] & 0xf0U) == 0x60U) return 0;
+    if (!count) return 1;
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < count; ++i) {
+        uint8_t *slot = table + i * NEXUS_V1_BKR_LEVEL_ENTRY_BYTES;
+        uint8_t state = source[i] & 0xf0U;
+        slot[2] = state | (slot[2] & 0x0fU);
+        slot[8] = state == 0x10U ? 1U : 0U;
+        slot[9] = slot[10] = slot[11] = 0;
+    }
+    free(source);
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)
@@ -242,6 +367,28 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     memcpy(table, next, sizeof(next));
     *record_count = count;
     return 1;
+}
+
+int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
+    uint32_t object_flags)
+{
+    if (!table || table_size < NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES ||
+        !object_flags || (object_flags & 3U)) return -1;
+    /* FUN_060312cc calls FUN_0602d650 with (0x80, object+0x58, 0, 1).
+     * The caller resolves the source pointer and owns subsequent dispatch. */
+    for (size_t i = 0; i < NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES; i += 8U) {
+        uint8_t *slot = table + i;
+        if (slot[0]) continue;
+        slot[0] = 0x80U;
+        slot[1] = 0;
+        project_word(slot + 2, 1U);
+        slot[4] = (uint8_t)(object_flags >> 24);
+        slot[5] = (uint8_t)(object_flags >> 16);
+        slot[6] = (uint8_t)(object_flags >> 8);
+        slot[7] = (uint8_t)object_flags;
+        return 1;
+    }
+    return 0;
 }
 
 int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
@@ -380,5 +527,24 @@ int nexus_v1_bkr_continue_apply_vitals(
         champion->max_stamina = payload->champion_stamina_max[i];
     }
     pool->leader_index = (int)payload->party_leader_index;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
+    int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_ChampionPool next_pool;
+    Nexus_V1_BkrContinuePose next_pose;
+    if (!pool || !pose ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !nexus_v1_bkr_continue_resolve_pose(&receipt, loaded_level, loaded_level_index, &next_pose))
+        return 0;
+    next_pool = *pool;
+    if (!nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
+    *pool = next_pool;
+    *pose = next_pose;
     return 1;
 }

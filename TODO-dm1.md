@@ -3,21 +3,77 @@
 Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.
+The ReDMCSB [Bugs and Changes](http://dmweb.free.fr/Stuff/ReDMCSB/Documentation/BugsAndChanges.htm)
+portrait-over-ornament case explicitly concerns custom dungeons; the
+original DM walls lack the competing sensors in that example. It is a
+reference for sensor ordering, not a matching original-media pixel oracle.
+
+## Normal-resource PC34 continuation after prisoner release (2026-12-20)
+
+The focused original-media replay now passes the previous map 3 west-food
+checkpoint, the generated Door55 Worm's two native deaths, the original
+Door54 button and the original prisoner release with all three champions alive.
+Normal input changes formation through F0070 and pays for one antivenin
+and one Vi after the crush; the
+source-owned food drops and flask are preserved. The continuous normal run
+then reaches the resident Worm combat near map3 `(10,6)` but cannot yet
+complete it with finite food, stamina, and HP. A separate local trial brewed
+a paid Vi at `(3,3,E)` and reached tick31129 with IAIDO alive, but the
+resident groups still blocked the stair route. Find a surviving native route
+past this frontier before claiming the map 4 handoff. The local
+original-media profile reports fear resistance 10 for Magenta Worm;
+ReDMCSB MENU.C F0401:947-987 permits a War Cry to frighten it only when
+the real random draw reaches that resistance. At the observed Influence
+levels 2/3/3, War Cry has a range of only 5/6/6; Teowand's Calm reaches
+range 10, whose draw is still below 10. Neither can frighten this Worm
+at this point. No map 3 stair bypass has been verified. The assisted full
+ending remains separate evidence.
+
+A bounded native idle trial at `(11,1)` did not expose a path to the
+occupied stair approach over 128 ticks; the party later lost WUUF. Mirror
+lifecycle, asset census, and focused plate/door checks do not prove all
+rendered pixels or interactions.
+
+## Earlier normal-resource PC34 Creature Cavern diagnostics (2026-12-20)
+
+The earlier original-media replay with the normal-resource profile
+passes the live Copper Mummy, fountain and gate, the first map-2 descent,
+central chest, Matrix Gold and first exit lock. Its normal-resource controller
+omits five extra idle ticks after each Katana Slash in the Copper and northern
+Mummy encounters; the existing cooldown paths still consume native ticks.
+The assisted profile retains its former timing. That replay's next
+stop was Creature Cavern group 19 at tick 13157, map 2 `(17,24,E)`:
+WUUF drops from HP 8 to 0 during the attempted long shelter retreat. The
+replay does not prove a complete unassisted campaign. Find a surviving route
+using native movement, combat and healing before claiming later progression.
+At that pose the live group is adjacent at `(18,24)`. The controller's
+four-step native retreat finds no free move, so merely calling it before the
+shelter does not change the failure. Skipping shelter recovery at that pose
+also leaves the same death at tick 13157. A separate, reverted trial avoided
+under-skilled Fireball attempts for all creature types: it reached the
+central room at tick 14048, then a different live group killed WUUF during
+the attempted Time shelter route. These are controller diagnostics, not
+evidence of an engine combat defect or normal-resource completion.
+A narrower reverted trial avoided under-skilled casts only against group 19.
+It killed that original group by tick 13554, passed a real Time shelter and
+continued through the Gem corridor, but WUUF died at tick 19752 near
+`(19,14)` while group 50 still had two creatures. The next controller work
+is a surviving native route or recovery at that second live-group frontier;
+the trial is not a passing campaign result.
 
 ## Gold57 and subsequent campaign verification (2026-12-15)
 
-- The normal-resource Gold57 endpoint passes. Continue verifying the live
-  Mummy encounter and Copper/fountain route without resource assistance.
-  The normal replay currently loses a champion while healing under attack.
+- The normal-resource Gold57 endpoint passed. This older replay lost a
+  champion during the Copper route; the 2026-12-20 section above supersedes
+  that failure and records the later Creature Cavern stop.
 - The assisted first map 2 descent passes. Continue the assisted campaign
   through later maps and independently verify normal-resource progression.
 
 ## Normal-resource campaign continuation (2026-12-15)
 
 - The native PC34 Iron/Solid prefix passes at map 1 (9,3,W), tick 2372.
-- Continue through the live Mummy6 group blocking the Gold57 exit after
-  AND55. The attempted normal-resource route loses a champion in combat.
-  Verify a surviving route and continue toward the remaining dungeon.
+- The earlier live Mummy6 attempt after AND55 lost a champion. The
+  2026-12-20 normal-resource continuation above now survives that group.
 
 ## Native projectile integration and current campaign gates (2026-12-14)
 
@@ -7166,10 +7222,15 @@ That does not establish exact rendered pixels for all 24 PC34 mirrors,
 host-window scaling, every graphic asset in context, or all door and plate
 interactions. Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
-instead of in the party inventory. It left inventory during the first refill
-idle tick at 1657, while all three heroes remained present. This fails
-before plate activation, so the plate actuator is not implicated by this
-test. The fixture now recovers that chest through ordinary floor input and
+instead of in the party inventory. A focused original-media tick trace shows
+hero 0 has the chest before idle tick 1656->1657, then reaches zero HP while
+the chest moves to floor `(19,3)` during that tick. The test-only refill runs
+after the death and cannot undo the drop. ReDMCSB `CHAMPION.C:1530-1550`
+`F0318_CHAMPION_DropAllObjects` and `:1560-1608`
+`F0319_CHAMPION_Kill` specify this transfer; retained party membership does
+not mean the hero survived. This fails before plate activation, so the plate
+actuator is not implicated by this test. The fixture now recovers that chest
+through ordinary floor input and
 restores the earlier plate weight displaced during pickup; both focused
 level-10 continuations pass. The unmodified resource route and complete
 campaign remain open. The separate

@@ -649,6 +649,8 @@ static void check_amiga_scroll_panel(void)
     check(frame[115*320+161] == 0 && frame[115*320+162] == 15 &&
           frame[122*320+161] == 0 && frame[122*320+162] == 15,
           "C560 centered A/B glyphs use black on white, seven-pixel leading");
+    check(frame[115*320+166] == 0xee && frame[122*320+166] == 0xee,
+          "Amiga scroll preserves the sixth panel column");
     /* F0168 G0255 entry 9 emits 0x7f. F0340 subtracts 96, yielding
      * native font glyph 31. The byte is not a terminator. */
     write_u16(raw + 40, (30u << 10) | (9u << 5) | 28u);
@@ -1538,8 +1540,56 @@ static void check_csb_message_cell_stride(void)
           "CSB C015 paints at six-pixel intervals");
 }
 
+/* Synthetic DMCSB1 item 562, with one visible arrow pixel. This exercises
+ * the public pointer and cursor presenters without shipping original media. */
+static void check_csb_atari_cursor_move(void)
+{
+    enum { COUNT = 563, TABLE = 2 + COUNT * 4, ITEM = 1826 };
+    unsigned char graphics[TABLE + ITEM] = {0};
+    unsigned char frame[320 * 200];
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    unsigned char *arrow = graphics + TABLE + 608;
+    check(view && profile, "allocate CSB cursor fixture");
+    if (!view || !profile) { free(view); free(profile); return; }
+    graphics[0] = COUNT >> 8; graphics[1] = COUNT & 255;
+    graphics[2 + 562 * 2] = ITEM >> 8;
+    graphics[3 + 562 * 2] = ITEM & 255;
+    graphics[2 + COUNT * 2 + 562 * 2] = ITEM >> 8;
+    graphics[3 + COUNT * 2 + 562 * 2] = ITEM & 255;
+    for (int y = 0; y < 16; ++y)
+        memset(arrow + y * 8 + 4, 255, 4); /* color 12 is transparent */
+    arrow[0] = 128; arrow[4] &= 127; arrow[6] &= 127;
+    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile->graphics_verified = 1;
+    strcpy(profile->graphics_md5, "ebf6a57af3f27782e358c0490bfd2f2e");
+    strcpy(profile->graphics_path, "synthetic-csb-cursor-fixture");
+    profile->media_graphics_bytes = graphics;
+    profile->media_graphics_size = sizeof(graphics);
+    profile->runtime.leader_index = -1;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    check(M11_GameView_HandlePointerMove(view, 280, 175) == M11_GAME_INPUT_REDRAW,
+          "first Atari pointer position requests redraw");
+    memset(frame, 7, sizeof(frame));
+    M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+    check(frame[175 * 320 + 280] == 1 && frame[175 * 320 + 281] == 7,
+          "native arrow pixel and transparency");
+    check(M11_GameView_HandlePointerMove(view, 290, 175) == M11_GAME_INPUT_REDRAW,
+          "moving Atari pointer requests redraw");
+    memset(frame, 7, sizeof(frame)); /* next complete frame restores background */
+    M11_GameView_DrawLeaderHandCursor(view, frame, 320, 200);
+    check(frame[175 * 320 + 280] == 7 && frame[175 * 320 + 290] == 1,
+          "native arrow moves to new position");
+    check(M11_GameView_HandlePointerMove(view, 290, 175) == M11_GAME_INPUT_IGNORED,
+          "stationary pointer needs no redraw");
+    free(profile); free(view);
+}
+
 int main(void)
 {
+    check_csb_atari_cursor_move();
     check_atari_message_wrap();
     check_atari_message_area();
     check_amiga_message_area();

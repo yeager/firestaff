@@ -51,6 +51,15 @@ pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
 an out-of-bounds coordinate and a blocked cell. The full Continue transition
 and other saved world fields remain unbound.
 
+`nexus_v1_bkr_continue_apply_party_pose` validates the card payload,
+resolves the saved position against the caller's authenticated level and
+applies portraits, vitals and leader selection to the bound party. It
+commits both destinations only after every check succeeds. The caller
+must establish the roster's retail record order. This helper leaves the
+remaining world state and the live Continue transition to the caller.
+The real-card test exercises successful projection and unchanged outputs
+for a mismatched level, damaged checksum and duplicate party binding.
+
 ## Runtime record projection
 
 `nexus_v1_bkr_continue_project_row` applies the documented retail record
@@ -483,6 +492,11 @@ exercises menu presentation, navigation, rejected load and return to title.
 
 ### Saved level objects
 
+`nexus_v1_bkr_continue_project_level_scratch` applies the direct
+stores of `FUN_06021926` for one four-byte part-0 record. The caller
+supplies the record ordinal. The helper preserves bytes +2 through +5,
+which the retail routine obtains through indirect callbacks.
+
 `nexus_v1_bkr_continue_level_objects` bounds the ninth level part as read by
 `FUN_060312cc`. It follows the byte-sized auxiliary offset, handles the
 five- and six-byte auxiliary records, and aligns the following object stream
@@ -503,6 +517,117 @@ WorkRAM capture verifies the values at 0x06049b48 and 0x06082cfc.
 part 7 to offset 2 of 16-byte slots as in `FUN_06021c72`.
 The paired WorkRAM verifies all 20 observed slot values at 0x060747a8.
 
+`nexus_v1_bkr_continue_project_entity_pairs` follows `FUN_060219e6`
+for level part 1. It scans 20-byte slots for the space marker and writes
+the first source byte at +4 and the second as an unsigned word at +6.
+The helper checks capacity before writing. The optional WorkRAM test
+uses the captured 512-slot table and a retail source pair. The capture
+is from later gameplay, so this test checks the projection on real data
+and does not establish a same-frame load-time slot assignment.
+
+`nexus_v1_bkr_continue_project_entity_states` follows `FUN_06021a22`
+for level part 2. It writes one saved byte to +9 of each type-0x12 slot
+or +7 of each type-0x22 slot. The type-0x12 callback remains unbound.
+All 46 saved bytes match the corresponding fields in the paired gameplay
+WorkRAM. The test verifies the full table remains identical after projection.
+
+`nexus_v1_bkr_continue_project_level_states` follows the part-3 stores
+in `FUN_06021ac4`. It updates the high nibble at +2 and the four bytes at +8
+in each 16-byte entry, preserving the low nibble. The 0xff terminator
+must follow the supplied entries. The 0x60 branch is rejected pending
+its indirect callback binding. All eight observed entries agree with
+the captured WorkRAM table at 0x060d1b44.
+
+### Frame-409 loader writes
+
+Three bounded Ymir `--debug` replays record the actual Continue writes.
+The first records the part-1 pair and all 46 part-2 bytes at the
+instructions in `FUN_060219e6` and `FUN_06021a22`. The second records
+all eight part-3 writes from `FUN_06021ac4`, including their preserved
+low nibbles and four-byte values. The third records the direct scratch
+stores for all eight part-0 records. All bundles report zero dropped rows.
+These traces establish the direct stores. The indirect callback branches
+remain separate work.
+
+A fourth replay watched the 12-byte part-4 span at low WorkRAM
+`0x0025dbbc`. It recorded three four-byte CPU reads at frame 409.
+The low WorkRAM snapshot matches the saved span byte for byte. The trace
+does not identify a gameplay consumer for those words. `FUN_06021844`
+returns the span to `FUN_06020fee`, which retains its pointer.
+
+A fifth replay watched the object pool at `0x06080c00..0x06081000`.
+It recorded five direct stores for each of the four saved objects in
+`FUN_060312cc`. The verifier compares their addresses, widths and values
+against the part-8 records, including signed coordinate extension. The
+trace establishes these direct stores in the watched range. Allocation,
+pointer-mediated writes and matrix initialization still require live runtime
+state and are outside the header projection.
+
+`nexus_v1_bkr_continue_project_object_pairs` follows the four unrolled
+SH-2 pair branches at `0x060313cc..0x060314d0`. Each source pair at
+`+8, +10, +12, +14` writes two unsigned words at the corresponding
+runtime offsets starting at `+0x5c`. A first byte of `0xff` skips the pair.
+All four original objects take the skip path, as confirmed by the trace.
+An isolated diagnostic replay changed the first pair to a pair already present
+in the source record. Ymir recorded the two word stores at `0x060313f0` and
+`0x06031400`. The other pairs remained skipped. The remaining source bytes
+are outside these branches.
+
+`scripts/make_nexus_bkr_object_pair_probe.py` creates the diagnostic card
+from the pinned two-champion original. Its output is intended solely for
+capturing the retail branch and must remain outside Git. The evidence is in
+`nexus_bkr_object_pair_probe_20261220` on the external evidence disk.
+Run the same slot-3 replay and frame 405–414 object-pool trace described
+below, with the diagnostic card installed as internal backup RAM. Verify
+the retained capture with
+
+```sh
+python3 scripts/verify_nexus_bkr_object_pair_probe.py /path/to/original.bkr /path/to/evidence
+```
+
+Set `FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE` to the diagnostic card to exercise
+the corresponding C projection. The original-card tests remain separate.
+
+The same probe tool accepts `--mode flag` to set the first object's high
+flag for a separate diagnostic capture. The retained evidence is in
+`nexus_bkr_object_flag_probe_20261220`. The pool trace records the direct
+word at object +0x0c changing from 0x0003 to 0x0203. The paired pointer
+trace records the pointed-to long changing from 0x21 to 0x221 at
+`0x060314f2`. Later callbacks also write that location.
+
+A third replay captures `FUN_0602d650` appending the eight-byte event
+`80 00 00 01 06 07 a5 84` to the first free timeline slot. The pointer
+is specific to this allocation. `nexus_v1_bkr_continue_append_object_event`
+models this callback's event insertion and leaves subsequent dispatch to the
+caller. The flag verifier checks the pool, pointer and timeline traces.
+
+`nexus_v1_bkr_continue_project_object_flag` applies the direct word and
+returns whether the caller must perform the pointer update and dispatch.
+It leaves those operations to the owner of the live allocation. Verify the
+capture with `verify_nexus_bkr_object_pair_probe.py --mode flag`, supplying
+the original card and flag evidence directory. Set
+`FIRESTAFF_NEXUS_BKR_OBJECT_FLAG_PROBE` to its diagnostic card for the C test.
+
+The private evidence is retained on the external evidence disk in
+`nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
+the trace bundles, CSV files and low WorkRAM snapshot. Verify it with the original two-champion
+card using
+
+```sh
+python3 scripts/verify_nexus_bkr_level_table_trace.py \
+  /path/to/nexus-two-champion-retail-written-20260926.bkr \
+  /path/to/nexus_bkr_level_tables_trace_20261220
+```
+
+The replays used the Japanese retail disc, IPL and an isolated profile
+with the prepared title state in slot 3. The state file SHA-256 was
+`5305322a5a329926ad310627c5e98caef77dd177569478486575c1b2dbbdf1cf`.
+The pad schedule was `0:down:5 30:a:5 250:left:5 300:a:5 400:a:5`,
+passed as separate `--capture-pad-input` arguments. The trace ranges
+were `0x06064dd4..0x060675d4`, `0x060d1b44..0x060d1bd4`,
+`0x060675d4..0x06067654` and `0x06080c00..0x06081000`.
+Use the paired profile and state to reproduce the addresses.
+
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
 The image was produced by changing the party leader and saving through the
@@ -513,3 +638,8 @@ retain the original level and two champions.
 `FIRESTAFF_NEXUS_RELOADED_BKR` selects the subsequent retail save after
 loading the moved card in Ymir. Its tuple retains x=21 without additional
 movement. The three private images are kept outside the repository.
+
+The projection test also imports these cards through the atomic party and
+pose helper when their paths are supplied. It checks the changed leader,
+the moved and reloaded positions, and the shared saved-level fingerprint.
+The saved-level fingerprint differs from the earlier corpus after gameplay.

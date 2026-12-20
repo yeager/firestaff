@@ -22523,10 +22523,10 @@ static void test_f31j_message_expiry_tick(void)
     p.paused = 0;
     CHECK(csb_v1_runtime_tick_v1(&p) && p.game_time == 80 &&
               !p.csb_f31j_message_area.expiry_valid[1] &&
-              p.csb_f31j_message_area.screen[17 * 224] == 0,
+              p.csb_f31j_message_area.screen[28 * 224] == 0,
           "F31J F0044 clears expired source rows without a host draw");
     p.game_time = 10;
-    CHECK(p.csb_f31j_message_area.screen[17 * 224] == 0,
+    CHECK(p.csb_f31j_message_area.screen[28 * 224] == 0,
           "F31J cleared rows cannot reappear after a clock rewind");
     csb_v1_runtime_cleanup(&p);
 }

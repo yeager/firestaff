@@ -308,7 +308,9 @@ static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned cha
   dm1topaz_word(gr)==THING_ENDOFLIST&&dm1topaz_word(gr+2)==THING_ENDOFLIST&&gr[4]==7&&gr[5]==0xff&&dm1topaz_word(gr+6)==132&&dm1cavern_owners(s,0x101d)==1,
   "actual original single Rockpile29 begins at its raw/typed source location and HP132 before any new map3 input");
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
-  M3_REQUIRE(dm1cavern_feed(s,fb),"ordinary food restores actual nutrition before the next long corridor");
+  int positiveFood=1;
+  for(int h=0;h<3;h++)positiveFood&=s->world.party.champions[h].food>0;
+  M3_REQUIRE(positiveFood,"finite original food sustains the first map3 supply approach");
   int ready=0;
   for(int tick=0;tick<1024&&!ready;tick++) {
    ready=1;

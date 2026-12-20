@@ -73,10 +73,14 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
  int directDoorTest=locate_group(s,gi,&groupX,&groupY,&groupCells)==3&&groupX==5&&groupY==24;
  if(directDoorTest&&getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
     !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-door55-crush"))return 0;
- /* Use the already source-verified guard formation: keep the stronger
-  * Katana fighter at the front and put the low-health caster behind. The
-  * previous ad hoc drag left IAIDO exposed while the Worms kept advancing. */
- if(!dm1wt_front_formation(s,fb))return 0;
+ /* Use native F0070 formation input. The injured normal-resource IAIDO
+  * moves behind the other door guards; the assisted path keeps its prior
+  * fighter formation. ReDMCSB CHAMPION.C F0286:212-226 selects front cells
+  * for incoming attacks. */
+ if(!(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&directDoorTest&&
+      s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum/2
+      ?dm1wt_formation_with_protected_fighter(s,fb,1)
+      :dm1wt_front_formation(s,fb)))return 0;
  /* Brewing advances native AI. Create genuine distance before spending its
   * cooldown near the live Worm, then return through ordinary movement. */
  if(!directDoorTest&&s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4) {
@@ -183,6 +187,26 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
   if(dm1topaz_word(s->world.things->rawThingData[0]+55*4+2)!=0x0063||!dm1wt_poison(s))return 0;
  }
  if(!dm1wt_dead(s,gi))return 0;
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+  int nearest=dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY);
+  fprintf(stderr,"PRISONER normal post-crush T%u nearest%d potionType%u HP%u/%u/%u C75%u/%u/%u mana%u/%u\n",
+   s->world.gameTick,nearest,s->world.things->potions[21].type,
+   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+   s->world.party.champions[2].hp.current,
+   s->world.lifecycle.champions[0].poisonEventCount,
+   s->world.lifecycle.champions[1].poisonEventCount,
+   s->world.lifecycle.champions[2].poisonEventCount,
+   s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current);
+  if(s->world.lifecycle.champions[2].poisonEventCount&&s->world.things->potions[21].type==10&&
+     !dm1prisoner_drink_antivenin(s,fb,2))return 0;
+  if(s->world.lifecycle.champions[0].poisonEventCount&&s->world.things->potions[21].type==20&&
+     nearest>=3&&s->world.party.champions[2].mana.current>=11&&
+     (!dm1prisoner_prepare_antivenin(s,fb)||!dm1prisoner_drink_antivenin(s,fb,0)))return 0;
+  if(s->world.party.champions[2].hp.current<s->world.party.champions[2].hp.maximum/2&&
+     s->world.things->potions[21].type==20&&nearest>=3&&
+     s->world.party.champions[2].mana.current>=4&&
+     (!dm1prisoner_prepare_potion(s,fb,1)||!dm1cavern_drink_ready_vi(s,fb,2)))return 0;
+ }
  /* Each native death retains its own source round/drop receipt. Optional
   * drop count and cell follow this game's live RNG and physical collision. */
  if(deaths!=2||roundCount<2||roundCount>6)return 0;
@@ -236,6 +260,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  dm1p_frontier(s,2,17,0);
  fprintf(stderr,"PRISONER actual Door54 approach reached; no prisoner completion claim\n");
  if(!dm1wt_button(s,fb,54,2,17)||!dm1p_chain(s,2,17,54))return 0;
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_DOOR54_ONLY"))
+  return pose(s,3,2,18,0)&&dm1wt_poison(s);
  static const int north[][3]={{2,16,1},{4,16,0},{4,12,3},{0,12,0},{0,10,1},{1,10,0},{1,9,1},{5,9,2},{5,10,1},{8,10,0},{8,8,1},{9,8,0},{9,6,1},{10,6,0},{10,4,1},{11,4,0},{11,1,3},{9,1,2},{9,2,3},{8,2,2},{8,3,3},{7,3,2}};
  for(unsigned k=0;k<sizeof(north)/sizeof(north[0]);k++) {
   for(int n=0;n<128&&!pose(s,3,north[k][0],north[k][1],north[k][2]);n++) {
@@ -335,6 +361,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   fprintf(stderr,"PRISONER actual resident transport C04%d final%d,%d active%d HP%u/%u physicalOwner1 AIowner1 sourceSlot%d preservedHistory C37due%u\n",gi,x,y,s->world.things->groups[gi].count+1,s->world.things->groups[gi].health[0],s->world.things->groups[gi].health[1],oldSlot[k],deathT+2);
  }
  dm1p_frontier(s,6,8,2);fprintf(stderr,"PRISONER actual deathT%u seven departure effects and four resident releases; map4 not yet claimed\n",deathT);
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY"))
+  return pose(s,3,7,3,2)&&dm1wt_poison(s);
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
  for(int rest=0;rest<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4;rest++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
  if(!s->resting||s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4||M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting)return 0;

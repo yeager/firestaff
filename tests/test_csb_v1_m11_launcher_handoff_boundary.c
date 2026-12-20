@@ -11605,6 +11605,78 @@ static void test_csb_amiga_title_keyboard_without_media(void)
     free(view);
 }
 
+/* COMMAND.C G0458/C140: Atari Ctrl-S opens F0433 only with a party
+ * and no candidate. Exercise the public SDL SAVE_GAME command. */
+static void test_csb_atari_ctrl_s_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari Ctrl-S fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        profile->runtime.party_state_valid = 1;
+        profile->runtime.party_state.ChampionCount = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects an empty party");
+        profile->runtime.party_state.ChampionCount = 1;
+        profile->runtime.candidate_champion_ordinal = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects a candidate");
+        profile->runtime.candidate_champion_ordinal = 0;
+        view->resting = 1;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(!view->csbDiskMenuActive, "Atari C140 rejects resting input");
+        view->resting = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_SAVE_GAME);
+        expect_true(view->csbDiskMenuActive, "Atari C140 opens the existing disk dialog");
+        (void)M11_GameView_DismissDialogOverlay(view);
+        view->csbDiskMenuActive = 0;
+    }
+    free(profile); free(view);
+}
+
+/* COMMAND.C G0447 right status boxes precede G0448 C083 and
+ * G0449 C011. Exercise the public pointer path for both ST editions. */
+static void test_csb_atari_right_inventory_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari right inventory fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 2;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[1].CurrentHealth = 100;
+    profile->runtime.leader_index = 0;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->inventoryPanelActive = 0;
+        view->dm1InventoryChampionOrdinal = 0;
+        (void)M11_GameView_HandlePointerButton(view, 100, 100, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                    "Atari C083 opens the leader inventory");
+        (void)M11_GameView_HandlePointerButton(view, 70, 5, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 2,
+                    "Atari right status C008 switches inventory");
+        (void)M11_GameView_HandlePointerButton(view, 100, 100, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        expect_true(!view->inventoryPanelActive, "Atari C011 closes inventory");
+    }
+    free(profile); free(view);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -12017,11 +12089,75 @@ done:
     free(view);
 }
 
+/* ENTRANCE.C F0438 ends at C432's last composite. Its F0710 call
+ * is guarded by MEDIA493, which excludes Amiga. Keep the final sound
+ * playing while ownership passes to the dungeon, including on A35. */
+static void test_csb_amiga_entrance_handoff_without_sound_wait(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_StartupRuntimeAssetSession_PC34 *session = calloc(1, sizeof(*session));
+    /* Synthetic GRAPHICS.DAT table: C673 has a 2-byte header and
+     * 2269 PCM bytes. This makes the former A35 wait reachable. */
+    const size_t graphics_size = 300000u;
+    uint8_t *graphics = calloc(graphics_size, 1u);
+    if (!view || !profile || !session || !graphics) {
+        expect_true(0, "allocate synthetic Amiga entrance handoff");
+        free(graphics);
+        free(session);
+        free(profile);
+        free(view);
+        return;
+    }
+    graphics[0] = 0x80u;
+    graphics[1] = 0x01u;
+    graphics[2] = 700u >> 8;
+    graphics[3] = 700u & 255u;
+    graphics[4u + 2u * 673u] = 2271u >> 8;
+    graphics[5u + 2u * 673u] = 2271u & 255u;
+    graphics[4u + 2u * 700u + 2u * 673u] = 2271u >> 8;
+    graphics[5u + 2u * 700u + 2u * 673u] = 2271u & 255u;
+    profile->media_graphics_bytes = graphics;
+    profile->media_graphics_size = graphics_size;
+    strcpy(profile->graphics_path, "synthetic");
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbStartupRuntimeAssetSession = session;
+    view->csbStartupExpectedPackageIdentity = 1u;
+    session->csbStartupPackageIdentity = 1u;
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->csbState.startup_entrance_active = 1;
+        view->csbState.startup_entrance_opening_active = 1;
+        view->csbState.startup_entrance_dismissed = 0;
+        view->csbState.startup_entrance_opening_step = 63;
+        view->csbState.startup_entrance_opening_delay_ticks = 20;
+        expect_true(M11_GameView_AdvanceIdleTick(view) == M11_GAME_INPUT_REDRAW &&
+                    view->csbState.startup_entrance_opening_step == 64 &&
+                    !view->csbState.startup_entrance_opening_active &&
+                    !view->csbState.startup_entrance_active &&
+                    view->csbState.startup_entrance_dismissed,
+                    "Amiga F0438 hands off immediately after its final composite");
+    }
+    free(graphics);
+    free(session);
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    test_csb_amiga_entrance_handoff_without_sound_wait();
     check_csb_atari_drop_source_tick();
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
+    test_csb_atari_right_inventory_without_media();
+    test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
     test_fmtowns_native_acting_owner_without_media();
     run_real_fmtowns_dead_status_if_available();

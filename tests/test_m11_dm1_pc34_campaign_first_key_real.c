@@ -5301,6 +5301,14 @@ int main(void)
     REQUIRE(dm1_pc34_map2_matrix_gold_route_real(&state, frame),
             "natural Matrix door, both original C001 sensors, genuine Gold and first exit lock passage");
     puts("PASS natural PC34 campaign through original Matrix Gold and first exit lock");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MATRIX_GOLD_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 2, 22, 30, 1);
+        puts(verified ? "PASS normal-resource PC34 Matrix Gold endpoint" :
+                        "FAIL normal-resource PC34 Matrix Gold endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     /* Actual F0070 input protects whichever caster is genuinely more hurt. */
     dm1cavern_tactical_formation = dm1gem_formation;
     dm1cavern_reserve_small_mummy_spells = 0;
@@ -5343,6 +5351,15 @@ int main(void)
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
     dm1cavern_automatic_shelter_enabled = 1;
     puts("PASS natural PC34 campaign through fourth Gold exit and actual map3 arrival");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_ARRIVAL_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 30, 31, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 map3 arrival endpoint" :
+                        "FAIL normal-resource PC34 map3 arrival endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");
     puts("PASS natural PC34 campaign through original map3 first supply floor");
@@ -5355,8 +5372,35 @@ int main(void)
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 6, 18, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 map3 west-food endpoint" :
+                        "FAIL normal-resource PC34 map3 west-food endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 7, 3, 2) &&
+            dm1wt_dead(&state, 38) && dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 prisoner release and four resident transports" :
+                        "FAIL normal-resource PC34 prisoner release and four resident transports");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_DOOR54_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 2, 18, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 Door55 Worm and Door54 endpoint" :
+                        "FAIL normal-resource PC34 Door55 Worm and Door54 endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     REQUIRE(dm1_pc34_map5_riddle_room_route_real(&state, frame), "natural Riddle Room alcoves and native countdown latch");

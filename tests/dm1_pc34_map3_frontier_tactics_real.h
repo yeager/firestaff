@@ -3,7 +3,7 @@
  * Include after the Teowand poison/death/retreat helpers. */
 #ifndef DM1_PC34_MAP3_FRONTIER_TACTICS_REAL_H
 #define DM1_PC34_MAP3_FRONTIER_TACTICS_REAL_H
-static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
+static int dm1wt_formation_with_protected_fighter(M11_GameViewState *s,unsigned char *fb,int protectFighter)
 {
  /* Put the champion with the greatest current-health fraction in the
   * front cell. Keep IAIDO as the attacker only when she is not the least
@@ -21,7 +21,7 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
  /* The map3 Rockpile receipt is deliberately a real Katana action by IAIDO.
   * Keep its owner in a source-valid front cell even when another champion
   * has a healthier HP fraction; otherwise the menu exposes no melee contact. */
- if(s->world.party.mapIndex==3&&s->world.party.champions[1].hp.current&&
+ if(!protectFighter&&s->world.party.mapIndex==3&&s->world.party.champions[1].hp.current&&
     (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x1406u)
   front=1;
  int back=(front+1)%3;if(back==1&&front!=2)back=2;
@@ -34,6 +34,11 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
    "normal formation requires the actual three living recruited champions");
   back=0;
   front=s->world.party.champions[1].hp.current>=s->world.party.champions[2].hp.current?1:2;
+ }
+ if(protectFighter) {
+  WT_REQUIRE(s->world.party.mapIndex==3&&s->world.party.champions[1].hp.current,
+   "a living map3 fighter may move behind the two surviving door guards");
+  front=0;back=1;
  }
  int middle=3-front-back;
  static const int heroes[3]={0,1,2};
@@ -87,6 +92,10 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
   memcpy(dm1gem_unused_payload[i],raw+2,2);
  }
  return 1;
+}
+static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
+{
+ return dm1wt_formation_with_protected_fighter(s,fb,0);
 }
 static int dm1wt_hp_ready(const M11_GameViewState *s){for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum)return 0;return 1;}
 /* A living bypass keeps both original Worm lifetimes intact. These are

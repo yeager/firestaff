@@ -4094,10 +4094,50 @@ static void check_csb_f0337_hand_order(void)
     free(view); free(dungeon); free(profile);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
-    /* COMMAND.C G2195 has no F31 entrance keyboard commands.
-     * F0442 credits instead samples any key. Exercise M11 dispatch before
+    /* F7034 centers in logical coordinates before the 2x presentation.
+     * A synthetic ANK device makes the pixel phase test independent of ROMs. */
+    {
+        CSB_V1_FmtownsUtilityHandoffReceipt handoff = {0};
+        CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt dialog = {0};
+        uint8_t *rom = calloc(8192u, 32u);
+        uint8_t *pixels = malloc(CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+        const fmtowns_bios_host_t *previous = fmtowns_bios_host_current_pc34();
+        CHECK(rom && pixels, "F31J button raster fixture allocation");
+        if (rom && pixels) {
+            for (int ch = 'A'; ch <= 'C'; ++ch)
+                for (int row = 0; row < 16; ++row)
+                    rom[0x3d800u + (unsigned)ch * 16u + (unsigned)row] = 0x80;
+            CHECK(fmtowns_tbios_shim_load_rom_pc34(rom, 8192u * 32u),
+                  "F31J synthetic ANK device");
+            fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
+            handoff.valid = handoff.static_art_verified = 1;
+            handoff.language = CSB_FMTOWNS_SWITCH_JAPANESE;
+            dialog.valid = 1;
+            memcpy(dialog.choices, "A\nB\nC", 6);
+            int drawn = csb_v1_fmtowns_utility_render_japanese_file_dialog(
+                &handoff, &dialog, 0, pixels,
+                CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            CHECK(drawn, "F31J synthetic file dialog renders");
+            if (drawn) {
+                static const int x[] = {220, 394, 310};
+                static const int y[] = {204, 204, 254};
+                for (int i = 0; i < 3; ++i)
+                    CHECK(pixels[y[i] * 640 + x[i] - 1] == 0 &&
+                          pixels[y[i] * 640 + x[i]] == 15 &&
+                          pixels[y[i] * 640 + x[i] + 1] == 15 &&
+                          pixels[y[i] * 640 + x[i] + 2] == 0,
+                          "F31J buttons retain the logical pixel phase");
+            }
+            fmtowns_bios_host_bind_pc34(previous);
+            fmtowns_tbios_shim_load_rom_pc34(NULL, 0);
+        }
+        free(pixels);
+        free(rom);
+    }
+    /* COMMAND.C:573-576 G2195 maps Return to C200 and Ctrl+Q to
+     * C216. F0442 credits samples any key. Exercise M11 dispatch before
      * the media gate so this also runs in data-free CI. */
     {
         M11_GameViewState *v = calloc(1, sizeof(*v));
@@ -4113,13 +4153,23 @@ int main(void)
                 p->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA :
                                            CSB_V1_VARIANT_FMTOWNS_EN;
                 v->csbState.startup_entrance_active = 1;
-                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
-                          M11_GAME_INPUT_IGNORED &&
-                          !v->csbState.startup_entrance_opening_active,
-                      "F31 Return does not enter the dungeon");
+                /* Match the live F31 C004 handoff. The generic entrance
+                 * dispatcher rejects commands before the wait stage. */
+                v->csbState.startup_entrance_source_step =
+                    csb_v1_startup_entrance_wait_stage_pc34();
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) ==
+                          M11_GAME_INPUT_RETURN_TO_MENU,
+                      "F31 Ctrl+Q exits a direct launch");
+                v->csbState.startup_entrance_opening_active = 1;
                 CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) ==
                           M11_GAME_INPUT_IGNORED,
-                      "F31 has no entrance quit keyboard binding");
+                      "F31 opening owns input until the transition completes");
+                v->csbState.startup_entrance_opening_active = 0;
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
+                          M11_GAME_INPUT_REDRAW &&
+                          v->csbState.startup_entrance_opening_active,
+                      "F31 Return opens the entrance");
+                v->csbState.startup_entrance_opening_active = 0;
                 v->csbState.startup_entrance_credits_active = 1;
                 v->csbFmtownsCreditsInputPending = 0;
                 CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
@@ -4131,6 +4181,11 @@ int main(void)
         }
         free(p);
         free(v);
+    }
+    if (argc > 1 && strcmp(argv[1], "--entrance-keyboard-only") == 0) {
+        if (failures) return 1;
+        puts("CSB F31 entrance keyboard dispatch passed");
+        return 0;
     }
     check_csb_f0337_hand_order();
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
@@ -5741,6 +5796,36 @@ int main(void)
               pixels[296u * 640u + 200u] == 15u &&
               pixels[102u * 640u + 130u] == 12u,
               "F31J original portrait picker renders through the native font host");
+        if (pixels && first.valid && fmtowns_tbios_shim_has_rom_pc34()) {
+            /* F7034 centers G7066 at logical x=202. F7342 measures
+             * three 16px pairs and five 8px ANK characters. */
+            static const uint8_t label[] = {
+                0x90,0x56,0x82,0xb5,0x82,0xa2,0xc3,0xde,0xa8,0xbd,0xb8
+            };
+            int x = 316, bad = 0;
+            for (size_t at = 0; at < sizeof(label); ) {
+                uint8_t glyph[32] = {0}, gw = 0, gh = 0;
+                size_t count = 0;
+                int lead = label[at++];
+                int pair = (lead >= 0x81 && lead <= 0x9f) ||
+                           (lead >= 0xe0 && lead <= 0xfc);
+                int ok = pair ? fmtowns_bios_host_fetch_sjis_glyph_pc34(
+                    (uint8_t)lead, label[at++], glyph, sizeof(glyph),
+                    &count, &gw, &gh) == FMTOWNS_BIOS_HOST_OK &&
+                    count == 32 && gw == 16 && gh == 16 :
+                    fmtowns_tbios_shim_fetch_ank_glyph_pc34((uint8_t)lead, glyph);
+                if (!ok) ++bad;
+                for (int row = 0; row < 32; ++row)
+                    for (int col = 0; col < (pair ? 32 : 16); ++col) {
+                        int bit = glyph[(row / 2) * 2 + col / 16] &
+                                  (0x80u >> ((col / 2) & 7));
+                        if (pixels[(204 + row) * 640 + x + col] != (bit ? 15 : 0))
+                            ++bad;
+                    }
+                x += pair ? 32 : 16;
+            }
+            CHECK(!bad && x == 492, "F31J NEW DISK uses the source-centered raster");
+        }
         CHECK(pixels && first.valid && csb_v1_fmtowns_utility_file_picker_input(
                   &picker, 140, 120, &command, &index) &&
               command == CSB_V1_FMTOWNS_FILE_PICKER_DOWN &&

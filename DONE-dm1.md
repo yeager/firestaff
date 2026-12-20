@@ -9357,3 +9357,81 @@ displaces the earlier weight on plate `(20,3)`, the fixture retrieves and
 replaces the original item through ordinary inventory and floor input. It
 checks unique ownership at both steps. Both focused tests pass. This does
 not establish an unassisted full campaign or all plate interactions.
+
+## Normal-resource PC34 Copper and first map-2 descent, 2026-12-20
+
+The original-media replay using `dm1_pc34_normal_resources_probe.json`
+passes from Gold57 through the live three-creature Copper Mummy, original
+Copper/fountain gate, first map-2 descent, central chest, Matrix Gold and
+first exit lock. The normal-resource controller omits an extra five-tick idle
+after each Katana Slash in the Copper and northern Mummy fights; source
+cooldowns, movement, damage, ownership and raw/typed death checks remain live.
+The assisted ending profile retains its original waits.
+The previous first failures at ticks 4758 and 7299 move to Creature Cavern
+group 19 at tick 13157. The authenticated PC34 archive hash was unchanged
+before and after the replay. This is a verified normal-resource prefix, not
+an ending or full campaign result.
+The focused `m11_dm1_pc34_normal_matrix_gold_real` CTest registers this
+unassisted endpoint at map 2 `(22,30,E)` and passed against the original
+archive. Its runner checks that the archive and executable remain unchanged.
+The assisted full-ending profile was rerun with the original five-tick waits;
+its fixed-binary run passed authenticated END at tick 66804 in 302.66 seconds.
+The runner confirmed unchanged executable, profile and original archive.
+
+## Normal-resource PC34 map 3 arrival, 2026-12-20
+
+The registered `m11_dm1_pc34_normal_map3_arrival_real` test passed against the
+original DOS 3.4 archive without skips. The normal-resource controller uses
+native inputs and preserves live HP, mana, movement, combat, food, object
+ownership, and source timers. It avoids under-skilled Fireball attempts for
+the observed Creature Cavern groups 19 and 22; ReDMCSB `MENU.C F0412:1833-1843`
+allows these casts to fail after consuming a combat input. On the finite-food
+return from map 1, the controller eats authentic carried rations until each
+champion's food is positive, while the assisted rest route retains its
+existing 512 target; ReDMCSB `CHAMPION.C F0331:2254+` applies later nutrition
+effects through native ticks. The replay passes Creature Cavern, Room Of The
+Gem, the Ra alcove, Time Is Of The Essence, fourth Gold, and the actual map 3
+stair handoff at `(30,31,N)`, tick 25906, with HP `52/75/40` and the unique
+original Ra owner. The runner reports child exit 0 and unchanged executable,
+profile, and archive hashes. This proves that prefix, not a complete
+normal-resource campaign or full presentation parity.
+
+## Normal-resource PC34 map 3 west food, 2026-12-20
+
+The registered `m11_dm1_pc34_normal_map3_west_food_real` original-media test
+passed without skips. At map 3 arrival, the normal-resource controller checks
+positive food and uses ordinary REST to recover HP and stamina before native
+Rockpile combat; it no longer requires a finite ration that is first reached
+at the original supply pile. The replay then recovers the real Axe, waterskin
+and Cheese, passes the first Gold gate, reaches Teowand with the observed
+living Worm owners and Ghost death, and eats the original west-food ration.
+It ends at `(6,18,N)`, tick 28449, with HP `66/30/40`. The archived game media
+and runner inputs remain unchanged. This is a bounded normal-resource prefix;
+the later prisoner route and full ending are still open without assistance.
+The assisted full-ending profile was rerun on the same final candidate binary:
+authenticated END phase 4 passed at tick 66804. The runner recorded exit 0,
+reaped its child, and confirmed unchanged binary, profile and archive hashes.
+
+## Normal-resource PC34 Door55 and Door54 checkpoint (2026-12-20)
+
+`m11_dm1_pc34_normal_door54_real` passed on the local original DOS 3.4
+archive. Native F0070 formation moves IAIDO behind the two door guards,
+and the real Door55 button kills both generated Worms at tick28889. The
+original flask cures WUUF's C75 event, then a paid Lo Vi Bro cures CHANI;
+a paid Vi heals WUUF. The party clicks Door54 from map3 `(2,18,N)` and
+remains alive. The runner reaped its child and checked unchanged archive,
+binary, and profile hashes. This proves a bounded normal-resource prefix,
+not the prisoner release or full campaign.
+
+## Normal-resource PC34 prisoner release (2026-12-20)
+
+`m11_dm1_pc34_normal_prisoner_release_real` passed on the local original
+DOS 3.4 archive without resource assistance. The continuous controller
+kills the HP1 prisoner with an actual Throwing Star, checks its native C14
+retirement and seven scheduled departure effects, then observes the real
+door, text and sensor aftermath. At tick29049 all four resident Worm groups
+are transported to their source destinations with their HP, possessions,
+AI owner, source slot and history preserved. The party is alive at map3
+`(7,3,S)`. The runner reaped its child and checked unchanged archive,
+binary and profile hashes. Resident combat and the map4 stair handoff
+remain open under normal resources.

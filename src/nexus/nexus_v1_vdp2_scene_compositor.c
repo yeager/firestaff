@@ -42,6 +42,65 @@ int nexus_v1_vdp2_scene_registers_match_shadow(const uint8_t *ram, size_t ram_si
                expected, sizeof(expected)) && !memcmp(expected, registers, sizeof(expected));
 }
 
+int nexus_v1_vdp2_scene_project_normal_display(
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    int enabled, uint8_t *registers, size_t registers_size)
+{
+    uint32_t priority;
+    uint16_t bgon;
+    unsigned offset;
+    const uint8_t *p;
+    if (!ram || ram_size != 0x100000U || !verified || layer >= 4U ||
+        (enabled != 0 && enabled != 1) || !registers || registers_size < 0x120U)
+        return 0;
+    /* 06038794 reads the configured priority at 0604b94c + 4*layer.
+     * 060387f4 supplies zero to 06085b04 instead. */
+    p = ram + 0x4b94cU + layer * 4U;
+    priority = ((uint32_t)p[0] << 24U) | ((uint32_t)p[1] << 16U) |
+               ((uint32_t)p[2] << 8U) | p[3];
+    if (priority > 7U) return 0;
+    if (!enabled) priority = 0;
+    bgon = bus_word(registers + 0x20U);
+    if (enabled) bgon |= (uint16_t)(1U << layer);
+    else bgon &= (uint16_t)~(1U << layer);
+    registers[0x20] = (uint8_t)(bgon >> 8U);
+    registers[0x21] = (uint8_t)bgon;
+    /* 06085b04 replaces the selected priority nibble. */
+    offset = 0xf8U + (layer ^ 1U);
+    registers[offset] = (uint8_t)((registers[offset] & 0xf0U) |
+                                  (priority & 0x0fU));
+    return 1;
+}
+
+static void store_bus_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8U);
+    p[1] = (uint8_t)value;
+}
+
+int nexus_v1_vdp2_scene_project_nbg0_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    const uint8_t *config;
+    uint16_t character, pattern, plane;
+    if (!ram || ram_size != 0x100000U || !verified ||
+        !registers || registers_size < 0x120U) return 0;
+    /* 06038794 selects the NBG0 configuration at 06080AF8.
+     * 060846F2, selector 4, writes CHCTLA, PNCN0 and PLSZ. */
+    config = ram + 0x80af8U;
+    character = (uint16_t)((bus_word(registers + 0x28U) & 0xff80U) |
+        (config[1] & 1U) | ((config[6] & 1U) << 1U) |
+        ((config[4] & 3U) << 2U) | ((config[5] & 7U) << 4U));
+    pattern = (uint16_t)((bus_word(config + 10U) & 0x3fffU) |
+        ((config[2] & 1U) << 15U) | ((config[8] & 1U) << 14U));
+    plane = (uint16_t)((bus_word(registers + 0x3aU) & 0xfffcU) | (config[3] & 3U));
+    store_bus_word(registers + 0x28U, character);
+    store_bus_word(registers + 0x30U, pattern);
+    store_bus_word(registers + 0x3aU, plane);
+    return 1;
+}
+
 static uint32_t rgb555(uint16_t word)
 {
     return UINT32_C(0xff000000) | ((uint32_t)(word & 31U) << 19U) |
@@ -221,7 +280,7 @@ int nexus_v1_vdp2_scene_compose_title(
     const uint8_t *r;
     size_t x, y;
     uint32_t back;
-    unsigned ratio;
+    unsigned ratio, increment_x, increment_y, scroll_x, scroll_y;
     if (!receipt) return 0;
     *receipt = result;
     if (!output || !input || !input->display || !input->display_state_verified ||
@@ -237,9 +296,16 @@ int nexus_v1_vdp2_scene_compose_title(
         REG(0xf0) != 0x0102U || REG(0xf2) != 0x0300U ||
         REG(0xf4) != 0x0504U || REG(0xf6) != 0x0706U ||
         (REG(0xf8) & 7U) != 4U || REG(0x100) != 0x1000U ||
-        REG(0x70) || REG(0x72) || REG(0x74) || REG(0x76) ||
-        REG(0x78) != 1U || REG(0x7a) || REG(0x7c) != 1U || REG(0x7e) ||
+        (REG(0x70) & ~0x07ffU) || (REG(0x74) & ~0x07ffU) ||
+        (REG(0x78) & ~7U) || (REG(0x7c) & ~7U) ||
         REG(0xac) != 0x8003U || REG(0xae) != 0xf800U) return 0;
+    /* VDP2 uses the integer three bits and the upper eight fractional
+     * bits of each zoom register, as in the Ymir NBG0 row decoder. */
+    increment_x = ((REG(0x78) & 7U) << 8U) | (REG(0x7a) >> 8U);
+    increment_y = ((REG(0x7c) & 7U) << 8U) | (REG(0x7e) >> 8U);
+    if (!increment_x || !increment_y) return 0;
+    scroll_x = (REG(0x70) << 8U) | (REG(0x72) >> 8U);
+    scroll_y = (REG(0x74) << 8U) | (REG(0x76) >> 8U);
     /* Preflight the back screen so a rejected state leaves output intact. */
     for (y = 0; y < NEXUS_FB_H; ++y) {
         if (bus_word(input->vram + 0x7f000U + y * 2U) != 0U) return 0;
@@ -249,7 +315,9 @@ int nexus_v1_vdp2_scene_compose_title(
         for (x = 0; x < NEXUS_FB_W; ++x) {
             size_t p = y * NEXUS_FB_W + x;
             uint16_t sprite = input->display->words[p];
-            uint8_t nbg = input->vram[y * 512U + x];
+            size_t source_x = ((scroll_x + x * increment_x) >> 8U) & 511U;
+            size_t source_y = ((scroll_y + y * increment_y) >> 8U) & 255U;
+            uint8_t nbg = input->vram[source_y * 512U + source_x];
             unsigned layer_bit = 5U, shadow_priority = 0U;
             int shadow = 0;
             uint32_t composed;

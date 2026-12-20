@@ -17,3 +17,11 @@ fixed-point sampling and the entrance handoff. Intermediate zoom and
 fade frames have no matched capture in this comparison. The initial
 palette and CPU-dependent bitmap preparation time remain unverified.
 The separate FTL boot logo is outside this comparison.
+
+The production helper matched 64,000/64,000 indices for both PRESENTS
+(grab0008, frame 15) and the completed STRIKES composite (grab0010,
+frame 59). Firestaff expands its RGB6 palette to RGB8, producing component
+values 0, 36, 73, 109, 146, 182, 219, 255. Hatari uses steps of 34
+ending at 238. The maximum difference is 17 per channel. This is a
+presentation convention, and physical ST output was not measured. The
+source sequence spans 69 VBlanks including the entrance blank fade.

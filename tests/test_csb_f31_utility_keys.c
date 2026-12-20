@@ -1,5 +1,7 @@
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
+#include <SDL3/SDL.h>
+#include "../src/engine/m11_csb_fmtowns_utility_keys.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +12,20 @@ int main(void)
     CSB_V1_BootProfile *profile = calloc(1u, sizeof(*profile));
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
     unsigned failures = 0u;
+    if (m11_csb_fmtowns_utility_function_number(SDLK_F1, 0) != 1 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F4, 0) != 4 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F4, M11_CSB_UTILITY_MOD_CTRL) != 6 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F10, M11_CSB_UTILITY_MOD_OTHER) != 0 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F4, M11_CSB_UTILITY_MOD_CTRL | M11_CSB_UTILITY_MOD_OTHER) != 0 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F10, 0) != 5 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F5, 0) != 0 ||
+        m11_csb_fmtowns_utility_function_number(SDLK_F6, 0) != 0 ||
+        !m11_csb_fmtowns_utility_reserved_host_key(SDLK_F5, 0) ||
+        !m11_csb_fmtowns_utility_reserved_host_key(SDLK_F6, 0) ||
+        !m11_csb_fmtowns_utility_reserved_host_key(SDLK_F9, 0) ||
+        !m11_csb_fmtowns_utility_reserved_host_key(SDLK_F10, M11_CSB_UTILITY_MOD_OTHER) ||
+        m11_csb_fmtowns_utility_reserved_host_key(SDLK_F4, M11_CSB_UTILITY_MOD_CTRL) ||
+        m11_csb_fmtowns_utility_reserved_host_key(SDLK_F10, 0)) ++failures;
     if (!view || !profile) { free(view); free(profile); return 2; }
     view->active = 1;
     view->csbBootProfile = profile;

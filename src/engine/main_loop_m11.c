@@ -136,6 +136,7 @@
 #endif
 
 #include <SDL3/SDL.h>
+#include "m11_csb_fmtowns_utility_keys.h"
 
 #include "m11_dm1_raw_keyboard_sdl.h"
 
@@ -2006,7 +2007,8 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
             gameView->csbState.startup_entrance_credits_active,
             gameView->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE);
 
-    shouldHide = csbAtariEntrancePointerHidden ||
+    shouldHide = M11_GameView_CsbAtariCursorReady(gameView) ||
+        csbAtariEntrancePointerHidden ||
         m11_csb_amiga_entrance_pointer_hidden(gameView) ||
         M11_GameView_Dm1SourcePointerHidden(gameView) ||
         M11_GameView_HasFormationCursor(gameView) || nexusOverlayReady ||
@@ -4938,17 +4940,12 @@ static M12_MenuInput m11_map_script_token(const char* token, size_t len);
 static int m11_push_script_event_token(const char* token, size_t len);
 static int m11_script_event_token_is_valid(const char* token, size_t len);
 static int m11_game_view_is_dm1(const M11_GameViewState* gameView);
-static int m11_csb_fmtowns_utility_function_number(int key)
+/* F31 CEDT006.C G2305 reserves Ctrl+F4 for Undo and F10 for Quit.
+ * Host shortcuts must not run while the utility owns the keyboard. */
+static int m11_csb_fmtowns_utility_owns_host_key(const M11_GameViewState *view, int key, int modifiers)
 {
-    switch (key) {
-        case SDLK_F1: return 1;
-        case SDLK_F2: return 2;
-        case SDLK_F3: return 3;
-        case SDLK_F4: return 4;
-        case SDLK_F5: return 5;
-        case SDLK_F6: return 6;
-        default: return 0;
-    }
+    return view && view->active && view->csbFmtownsUtilityBound &&
+        m11_csb_fmtowns_utility_reserved_host_key(key, modifiers);
 }
 
 static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
@@ -13203,7 +13200,11 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
         int keycode = m11_script_keycode_from_name(buffer + 4);
         M12_MenuInput input = m11_boot_probe_key_input(gameView, keycode);
         M11_GameInputResult utilityResult;
-        int functionNumber = m11_csb_fmtowns_utility_function_number(keycode);
+        int functionNumber = m11_csb_fmtowns_utility_function_number(keycode, 0);
+        if (m11_csb_fmtowns_utility_owns_host_key(gameView, keycode, 0)) {
+            if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+            return 1;
+        }
         if (functionNumber && M11_GameView_CsbFmtownsUtilityFunctionKey(
                 gameView, functionNumber, &utilityResult)) {
             if (outResult) *outResult = utilityResult;
@@ -14481,11 +14482,15 @@ static int m11_csb_fmtowns_utility_consume_text_input(
 }
 
 static int m11_csb_fmtowns_utility_handle_keydown(
-    M11_GameViewState *gameView, int key, M11_GameInputResult *outResult)
+    M11_GameViewState *gameView, int key, int modifiers, M11_GameInputResult *outResult)
 {
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
-    int functionNumber = m11_csb_fmtowns_utility_function_number(key);
+    int functionNumber = m11_csb_fmtowns_utility_function_number(key, modifiers);
+    if (m11_csb_fmtowns_utility_owns_host_key(gameView, key, modifiers)) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
     if (functionNumber &&
         M11_GameView_CsbFmtownsUtilityFunctionKey(gameView, functionNumber, &result)) {
         if (outResult) *outResult = result;
@@ -15222,6 +15227,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
                 return M12_MENU_INPUT_NONE;
+            if (m11_csb_fmtowns_entrance_unbound_return(gameView,
+                    ev.key.key == SDLK_RETURN, ev.key.key == SDLK_KP_ENTER,
+                    (ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT |
+                                   SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0))
+                return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_qualified_return_ignored(gameView,
                     ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_CTRL) != 0))
                 return M12_MENU_INPUT_NONE;
@@ -15322,6 +15332,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_csb_fmtowns_utility_handle_keydown(gameView,
                                                        (int)ev.key.key,
+                                                       ((ev.key.mod & SDL_KMOD_CTRL) ? M11_CSB_UTILITY_MOD_CTRL : 0) |
+                                                       ((ev.key.mod & (SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI)) ? M11_CSB_UTILITY_MOD_OTHER : 0),
                                                        gameViewResult)) {
                 return M12_MENU_INPUT_NONE;
             }
@@ -16063,6 +16075,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
             if (M11_GameView_CsbFmtownsAnimationKeydown(gameView))
                 return M12_MENU_INPUT_NONE;
+            if (m11_csb_fmtowns_entrance_unbound_return(gameView,
+                    ev.key.keysym.sym == SDLK_RETURN, ev.key.keysym.sym == SDLK_KP_ENTER,
+                    (ev.key.keysym.mod & (KMOD_CTRL | KMOD_SHIFT |
+                                          KMOD_ALT | KMOD_GUI)) != 0))
+                return M12_MENU_INPUT_NONE;
             if (m11_csb_amiga_entrance_qualified_return_ignored(gameView,
                     ev.key.keysym.sym == SDLK_RETURN && (ev.key.keysym.mod & KMOD_CTRL) != 0))
                 return M12_MENU_INPUT_NONE;
@@ -16165,6 +16182,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_csb_fmtowns_utility_handle_keydown(gameView,
                                                        (int)ev.key.keysym.sym,
+                                                       ((ev.key.keysym.mod & KMOD_CTRL) ? M11_CSB_UTILITY_MOD_CTRL : 0) |
+                                                       ((ev.key.keysym.mod & (KMOD_SHIFT | KMOD_ALT | KMOD_GUI)) ? M11_CSB_UTILITY_MOD_OTHER : 0),
                                                        gameViewResult)) {
                 return M12_MENU_INPUT_NONE;
             }

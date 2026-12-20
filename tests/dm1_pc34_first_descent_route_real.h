@@ -172,7 +172,8 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         int afterCount=g->health[0]?g->count+1:0;
         STAIR_REQUIRE(afterCount==beforeCount||afterCount==beforeCount-1,"one real Katana action kills at most one original Mummy");
         deaths+=beforeCount-afterCount;
-        idle(s,5);
+        /* The normal route waits for source cooldown above, without padding. */
+        if(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))idle(s,5);
     }
     int deathProof=deaths==count&&!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|index))==0&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16)==THING_NONE&&dm1iron_party_alive(s);

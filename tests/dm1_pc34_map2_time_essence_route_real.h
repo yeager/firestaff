@@ -219,8 +219,18 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
    "actual floor pickup and ordinary inventory storage transfer only the exact original Apple with preserved native payload and unique ownership");
   extraApple=1;fprintf(stderr,"actual Time extra Apple28ea pickup GT%u type%d raw%04x owners%d food%d/%d/%d before%d/%d/%d\n",s->world.gameTick,s->world.things->junks[234].type,dm1topaz_word(appleRaw+2),dm1cavern_owners(s,0x28ea),s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,beforeFood[0],beforeFood[1],beforeFood[2]);
  }
- TIME_REQUIRE((dm1time_screamer153_rations_recovered||recoveredFood>0)&&dm1cavern_feed(s,fb)&&dm1time_map1_frontier_walk(s,fb,6,27,0)&&dm1time_stair_step(s,6,26,2)&&
-  dm1cavern_walk(s,fb,14,17,0),"real recovered food and actual stairs return the fed living party to the original central room");
+ TIME_REQUIRE(dm1time_screamer153_rations_recovered||recoveredFood>0,
+  "actual Screamer food remains available for the return route");
+ /* ReDMCSB CHAMPION.C F0331:2254+ applies food effects on native ticks.
+  * This return walk requires positive food, while the assisted rest route
+  * retains the existing controller target of 512. */
+ TIME_REQUIRE(dm1cavern_feed(s,fb),
+  "genuine carried food feeds the living party before return");
+ TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,6,27,0),
+  "real map1 movement reaches the return stair without crossing a living blocker");
+ TIME_REQUIRE(dm1time_stair_step(s,6,26,2),"actual stair descends from the finite-ration map");
+ TIME_REQUIRE(dm1cavern_walk(s,fb,14,17,0),
+  "ordinary movement reaches the original map2 central room after the stair");
  if(extraApple) {
   const unsigned char *appleRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+234*4;
   int carried=0;for(int hero=0;hero<s->world.party.championCount;hero++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)

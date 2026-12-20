@@ -1,3 +1,20 @@
+## CSB Amiga movement right-click (2026-12-20)
+
+COMMAND.C G0447/G0448/G0449 separates status boxes from movement and inventory secondary input. Movement-mode right-clicks outside the status boxes no longer reach the PC34 shortcut. The focused Amiga inventory test passes for A31/A35 English and multilingual variants on trv2. Original interactive input remains unverified.
+
+## CSB FM Towns input ordering and Amiga entrance handoff (2026-12-20)
+
+F31E/J champion icon presses, releases and modal commands now share the
+source queue. COMMAND.C F0357/F0360/F0380 govern retained releases, pending
+clicks and dispatch across disk, rest and freeze boundaries. Frozen and
+resting input can be serviced without advancing the world clock. Focused
+public M11 tests cover both language variants and blocked movement.
+
+Amiga F0438 does not call F0710 under MEDIA493. The final entrance
+composite now hands off immediately while the already-started PCM continues.
+The focused M11 test covers A31/A35 with a synthetic sound record. Interactive
+original-hardware timing and complete input parity remain unverified.
+
 ## CSB native HUD origin and Atari credits input (2026-12-20)
 
 F31J C696 places C007 at (0,31), while F31E uses (0,33). The normal
@@ -5846,3 +5863,44 @@ back-face sensors on ST20/ST21 while preserving F31 behavior. Tests cover
 all directions, atlas clipping and transparency. The ST21 original contains
 the expected C026 atlas and C127 sensors. Matched in-game pixels remain
 unverified.
+
+## CSB Amiga scroll spacing and Atari pointer (2026-12-20)
+
+The Amiga scroll uses the five-column source glyph blit and preserves the
+sixth column of the panel. Atari ST20/ST21 arrow and hand pixels are decoded
+from the verified original GRAPHICS.DAT item 562, with F0073 pointer zones.
+Pointer movement requests a redraw while the source clock waits for input.
+Synthetic planar and public pointer-render tests pass. Held champion cursors
+retain the host fallback pending a source-backed implementation. Matched
+interactive cursor timing remains unverified.
+
+## CSB F31J direct message baselines (2026-12-20)
+
+ReDMCSB TEXT.C F0046 calls F0053 with the Japanese baseline for both
+fonts. TEXT2.C F0644 places the six-row ASCII font four pixels above it
+and the sixteen-row Japanese font fifteen pixels above it. The direct
+ASCII path now uses that eleven-pixel offset, including before a scroll.
+Focused C015 tests cover direct, mixed, scrolled and expired rows.
+An original font-ROM capture remains necessary for glyph pixel parity.
+
+## CSB Amiga dialog version spacing (2026-12-20)
+
+DIALOG.C F0427 and TEXT2.C F0644 draw five pixels and advance six on Amiga. The version label now preserves the spacing column. A focused synthetic pixel test covers the four supported Amiga variants. Original-frame comparison remains open.
+
+## CSB native dialog text and F31J picker alignment (2026-12-20)
+
+Amiga F0427 uses the C469/C471 centered text zone and F0644 five-pixel glyphs with a six-pixel advance. The live dialog now uses this path for bounded single-line ASCII messages. Longer and non-ASCII messages retain the existing renderer. Synthetic raster checks cover both zone heights.
+
+F31J F7034 measures G7066 as 88 logical pixels, placing NEW DISK at x=158 before doubling. The picker now uses that origin. The original-media test checks the label against the bound font ROM when available. Full dialog and original-frame parity remain open.
+
+## CSB native dialog choices and Atari save shortcut (2026-12-20)
+
+Amiga dialog choices now use the five-pixel F0649 glyph path within the source choice zones. The existing keyboard focus color remains a host affordance. F31J button centers are rounded in logical coordinates before doubling, preserving the native pixel phase. A synthetic ANK device tests the public file-dialog raster.
+
+Atari Ctrl+S now reaches the existing disk menu only when COMMAND.C C140 admits a party without a candidate. Focused public input tests cover ST20/ST21 and rejected states. The disk menu remains host-rendered and full save-game parity remains open.
+
+## CSB Atari inventory input and F31 utility keys (2026-12-20)
+
+Atari COMMAND.C G0447/G0448/G0449 route right-clicks to the status inventory or leader inventory according to the active panel. Public pointer tests cover opening, switching and closing on ST20/ST21.
+
+F31 CEDT006.C G2305 binds F10 to Quit and Ctrl+F4 to Undo. The SDL route now preserves modifiers and keeps host quicksave, speed and quickload shortcuts from firing while the utility owns input. Focused mapping tests cover modified and unmodified keys. Interactive keyboard timing remains unverified.

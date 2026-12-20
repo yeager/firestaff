@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Firestaff VERSION 3.0.500 LANGUAGES C)
+project(Firestaff VERSION 3.0.600 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
@@ -14268,6 +14268,96 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 600
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;campaign;keys;skip-safe")
+    set(dm1_pc34_normal_matrix_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_matrix_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_matrix_gold_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_matrix_gold.json"
+            --archive "${dm1_pc34_normal_matrix_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-matrix-gold"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_matrix_gold_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;matrix;gold;skip-safe")
+    unset(dm1_pc34_normal_matrix_archive)
+    set(dm1_pc34_normal_map3_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_map3_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_map3_arrival_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_map3_arrival.json"
+            --archive "${dm1_pc34_normal_map3_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-map3-arrival"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_map3_arrival_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;skip-safe")
+    unset(dm1_pc34_normal_map3_archive)
+    set(dm1_pc34_normal_west_food_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_west_food_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_map3_west_food_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_map3_west_food.json"
+            --archive "${dm1_pc34_normal_west_food_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-map3-west-food"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_map3_west_food_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;food;skip-safe")
+    unset(dm1_pc34_normal_west_food_archive)
+    set(dm1_pc34_normal_door54_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_door54_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_door54_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_door54.json"
+            --archive "${dm1_pc34_normal_door54_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-door54"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_door54_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;door;skip-safe")
+    unset(dm1_pc34_normal_door54_archive)
+    set(dm1_pc34_normal_release_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_release_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_prisoner_release_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_prisoner_release.json"
+            --archive "${dm1_pc34_normal_release_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-prisoner-release"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_prisoner_release_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;prisoner;skip-safe")
+    unset(dm1_pc34_normal_release_archive)
     add_test(NAME m11_dm1_pc34_level9_d_chamber_route_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     # Exercise the original Ruster, spinner, button doors and D-wall route
@@ -46052,6 +46142,23 @@ add_executable(test_nexus_v1_dgn_material_raster
     set_tests_properties(csb_v1_atari_message_area PROPERTIES
         LABELS "tier2;csb;atari;data_free")
 
+    add_executable(test_csb_v1_atari_st_cursor
+        tests/test_csb_v1_atari_st_cursor.c)
+    target_include_directories(test_csb_v1_atari_st_cursor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME csb_v1_atari_st_cursor
+        COMMAND test_csb_v1_atari_st_cursor)
+    set_tests_properties(csb_v1_atari_st_cursor PROPERTIES
+        LABELS "tier2;csb;atari;unit;data_free")
+
+    add_executable(test_csb_v1_atari_st_cursor_real
+        tests/test_csb_v1_atari_st_cursor_real.c)
+    target_link_libraries(test_csb_v1_atari_st_cursor_real PRIVATE firestaff_m11)
+    add_test(NAME csb_v1_atari_st_cursor_real
+        COMMAND test_csb_v1_atari_st_cursor_real)
+    set_tests_properties(csb_v1_atari_st_cursor_real PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "tier2;csb;atari;real_data")
+
     add_executable(test_csb_v1_atari_hud_bar_graphs
         tests/test_csb_v1_atari_hud_bar_graphs.c
         src/csb/csb_v1_atari_hud_bar_graphs.c
@@ -62703,6 +62810,19 @@ endif()
     add_test(NAME csb_v2_hud_overlay_pc34
              COMMAND test_csb_v2_hud_overlay_pc34)
 
+    add_executable(test_csb_v1_f31_input_owner
+        tests/test_csb_v1_f31_input_owner.c)
+    target_include_directories(test_csb_v1_f31_input_owner PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_f31_input_owner PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_f31_input_owner COMMAND test_csb_v1_f31_input_owner)
+    add_executable(test_csb_v1_m11_f31_input_owner
+        tests/test_csb_v1_m11_f31_input_owner.c)
+    target_include_directories(test_csb_v1_m11_f31_input_owner PRIVATE include)
+    target_link_libraries(test_csb_v1_m11_f31_input_owner PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_v1_m11_f31_input_owner COMMAND test_csb_v1_m11_f31_input_owner)
+
     add_executable(test_csb_v1_f0070_champion_formation_pc34_compat
         tests/test_csb_v1_f0070_champion_formation_pc34_compat.c
     )
@@ -63507,6 +63627,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
     endif()
     add_test(NAME csb_v1_fmtowns_m11_game_handoff
              COMMAND test_csb_v1_fmtowns_m11_game_handoff)
+    add_test(NAME csb_v1_fmtowns_entrance_keyboard_dispatch
+             COMMAND test_csb_v1_fmtowns_m11_game_handoff --entrance-keyboard-only)
+    set_tests_properties(csb_v1_fmtowns_entrance_keyboard_dispatch PROPERTIES
+        LABELS "csb;fmtowns;input;data_free")
     set_tests_properties(csb_v1_fmtowns_m11_game_handoff PROPERTIES
         LABELS "csb;fmtowns;real_data;m11"
         SKIP_RETURN_CODE 77)

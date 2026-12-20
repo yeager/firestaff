@@ -286,7 +286,7 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
     c06_japanese_source_box(box, 2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     /* F7034 prints at bottom-2. F7339 places Japanese glyphs
      * 14 logical pixels above that baseline. */
-    return c06_japanese_text((box.left + box.right + 1 - width) / 2 - 2,
+    return c06_japanese_text(((box.left / 2 + box.right / 2) / 2) * 2 - width / 2,
                              box.bottom - 33, C15_WHITE, C00_BLACK,
                              sjis, byte_count, pixels);
 }
@@ -1311,12 +1311,13 @@ int csb_v1_fmtowns_utility_render_japanese_file_picker(
             }
         }
     }
-    /* F7034 centers the text using F7342's measured width. */
+    /* F7034 centers using F7342's width. G7066 is 88 logical pixels
+     * in F31J (three 16px pairs and five 8px ANK characters). */
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,101,118}),
                             2, C02_LIGHT_GRAY, C00_BLACK, pixels);
     c06_japanese_source_box(c06_japanese_scaled_box((C06_Box){157,247,126,143}),
                             2, C02_LIGHT_GRAY, C00_BLACK, pixels);
-    if (!c06_japanese_text(404 - 160 / 2, 204, C15_WHITE, C00_BLACK,
+    if (!c06_japanese_text(404 - 176 / 2, 204, C15_WHITE, C00_BLACK,
                            new_disk, sizeof(new_disk), pixels) ||
         !c06_japanese_text(404 - 80 / 2, 254, C15_WHITE, C00_BLACK,
                            cancel, sizeof(cancel), pixels)) return 0;

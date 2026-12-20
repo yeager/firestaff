@@ -352,6 +352,17 @@ on original DB9 map container `0x6405` (type 1), after the non-chest zone
 declines the held item. A separate original DB9 chest `0x2402` validates the
 chest guard, but chest interaction, other occupied object classes, other map
 poses and item classes remain unverified.
+An exploratory redraw after placing the new empty flask in map 24 `(3,1)`
+found its DB8 `0x201e` in the source material delivery plans and item draw
+trace, but a full 224x136 viewport click scan found no target for that handle.
+Nearby opaque hits selected original `0x603e`, `0x603f`, `0x6405` and
+`0x540a`. A diagnostic pose at `(2,1)` facing east also found no flask
+target. SPX v4 `skguidrw.cpp:4745-4800` admits ordinary item zones in party
+cell 0 and front cell 3 for relative directions 2/3, so direction alone does
+not explain the missing repick. Determine whether source opaque-pixel
+precedence intentionally hides the flask in these crowded poses or whether
+Firestaff drops its click mask; then verify a visible original-media
+placement and pickup round trip.
 The authentic Amiga New Game dungeon has DB9 chest `0x2402` on map 7 at
 `(14,11)`, but a private source-frame probe found no rendered c_rwbb target
 from four adjacent and four same-tile poses. A broader bounded scan found a

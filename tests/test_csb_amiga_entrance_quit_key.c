@@ -74,13 +74,6 @@ int main(void) {
         }
         CHECK(cues == 4 && step == 64);
     }
-    /* A35 F0710 waits for the last C03 sample. A31 compiles F0710
-     * empty and does not use this wait. The original C673 has 2269 PCM
-     * bytes, source period 112, and a PAL audio clock of 3546895 Hz. */
-    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(2269u, 112u, 3546895u) == 15);
-    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(130u, 112u, 3546895u) == 0);
-    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(0u, 112u, 3546895u) == 0);
-    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(2269u, 0u, 3546895u) == 0);
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;
@@ -144,7 +137,20 @@ int main(void) {
     CHECK(!m11_csb_amiga_startup_ignores_middle(&view));
     CHECK(!m11_csb_amiga_startup_ignores_middle(NULL));
     view.csbState.startup_entrance_active = 1;
+    for (int language = 0; language < 2; ++language) {
+        profile.variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                        CSB_V1_VARIANT_FMTOWNS_EN;
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,0));
+        CHECK(m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
+        CHECK(m11_csb_fmtowns_entrance_unbound_return(&view,0,1,0));
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,0,0,1));
+        view.csbState.startup_entrance_credits_active = 1;
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
+        CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,0,1,0));
+        view.csbState.startup_entrance_credits_active = 0;
+    }
     profile.variant_id = CSB_V1_VARIANT_AMIGA35_MULTI;
+    CHECK(!m11_csb_fmtowns_entrance_unbound_return(&view,1,0,1));
     CHECK(m11_csb_entrance_quit_keydown(&view,1,1,0,&input));
     CHECK(input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT);
     CHECK(m11_csb_entrance_quit_keydown(&view,1,1,1,&input) && input == M12_MENU_INPUT_NONE);
