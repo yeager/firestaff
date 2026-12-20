@@ -1491,6 +1491,23 @@ static void check_region(const char *path,const char *md5,bool jp)
                                 for(unsigned j=0;j<3;j++)
                                     assert(theron_v1_startup_da99_step(&host.bus,&host.cpu,&cycles));
                                 assert(host.cpu.pc==0xdaa0);
+                                /* Consume the JP inline descriptor on the
+                                 * actual helper stack, then enter its body. */
+                                TheronV1ColdCpu glyph_cpu=host.cpu;
+                                uint8_t glyph_ram[8192];
+                                memcpy(glyph_ram,ram,sizeof glyph_ram);
+                                for(unsigned n=0;host.cpu.pc!=0x5e3d && n<40;n++)
+                                    assert(theron_v1_startup_low_jp_glyph_step(
+                                        &host.bus,&host.cpu,&cycles) && cycles);
+                                assert(host.cpu.pc==0x5e3d && host.cpu.sp==0xec &&
+                                    host.cpu.x==3 && host.cpu.y==4 &&
+                                    ram[1]==0xa2 && ram[2]==0xda &&
+                                    ram[3]==0x3d && ram[4]==0x5e);
+                                ram[4]^=1; host.cpu.pc=0x59a0; host.cpu.sp=0xec;
+                                assert(!theron_v1_startup_low_jp_glyph_step(
+                                    &host.bus,&host.cpu,&cycles));
+                                memcpy(ram,glyph_ram,sizeof glyph_ram);
+                                host.cpu=glyph_cpu;
                                 free(dv);
                                 for(unsigned j=0;j<2;j++) {
                                     assert(theron_v1_scene_cold_bus_write(&host.bus,

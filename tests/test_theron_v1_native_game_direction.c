@@ -89,6 +89,13 @@ static void check(const char *path,const char *md5)
         assert(off+2048u<=(size_t)len);
         memcpy(product_bank+sector*2048u,track+off,2048u);
     }
+    uint8_t glyph_bank[8192];
+    for(unsigned sector=0;sector<4;sector++) {
+        size_t user=0x23800u+sector*2048u;
+        size_t off=raw?((source.jp?224u:225u)+user/2048u)*2352u+16u:user;
+        assert(off+2048u<=(size_t)len);
+        memcpy(glyph_bank+sector*2048u,track+off,2048u);
+    }
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -96,6 +103,7 @@ static void check(const char *path,const char *md5)
     memcpy(cd,banks->bytes,sizeof banks->bytes); free(banks);
     memcpy(cd+4u*8192u,more->bytes,sizeof more->bytes); free(more);
     memcpy(cd+8u*8192u,pose_bank,sizeof pose_bank);
+    memcpy(cd+9u*8192u,glyph_bank,sizeof glyph_bank);
     memcpy(cd+12u*8192u,product_bank,sizeof product_bank);
     TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x6b,0};
@@ -1847,6 +1855,37 @@ static void check(const char *path,const char *md5)
                                                 line.master.elapsed_master>before);
                                         }
                                         assert(host.cpu.sp==0xdd && host.bus.mpr[5]==(uint8_t)(ram[0]+9u));
+                                        uint8_t glyph_bytes[24];
+                                        memcpy(glyph_bytes,ram+0x8e,24);
+                                        unsigned corrupt=9u*8192u+(glyph&8191u);
+                                        cd[corrupt]^=1u;
+                                        TheronV1NativeLoadedTia probe={0};
+                                        assert(!theron_v1_native_pose_draw_tii_begin(&probe,
+                                            &host.bus,&host.cpu,source.jp,&game.pose_far,3));
+                                        cd[corrupt]^=1u;
+                                        uint64_t glyph_ticks=line.master.elapsed_master;
+                                        for(unsigned k=0;host.cpu.pc!=glyph+7u;k++) {
+                                            assert(k<1000);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"tii fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(line.master.elapsed_master==glyph_ticks+(17u+6u*24u)*3u);
+                                        assert(!memcmp(ram+(source.jp?0xf2c:0xf09),glyph_bytes,24));
+                                        for(unsigned k=0;host.cpu.pc!=render+24u;k++) {
+                                            assert(k<500);
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"glyph fail jp=%d k=%u pc=%04x sp=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,z);
+                                            assert(z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME);
+                                        }
+                                        assert(host.cpu.sp==0xdf);
+
 
 
 

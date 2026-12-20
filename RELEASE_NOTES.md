@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP glyph wrapping and timed pose glyph returns. Strict gameplay remains partial.
+
 - Extend native Theron regional glyph setup and timed pose rendering. Strict gameplay remains partial.
 
 - Extend native Theron US glyph entry and timed pose rendering. Strict gameplay remains partial.

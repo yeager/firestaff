@@ -64,6 +64,7 @@
 #include "theron_v1_startup_cde0.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_low_us_renderer.h"
+#include "theron_v1_startup_low_jp_glyph.h"
 #include "theron_v1_startup_slot.h"
 #include "theron_v1_startup_46f9.h"
 #include "theron_v1_startup_46f9_caller.h"
@@ -3252,7 +3253,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
-            if (!(((h->cpu.pc==0xda85u || h->cpu.pc==0xda87u || h->cpu.pc==0xda89u)?
+            if (!(((h->cpu.pc==0xdaa0u || h->cpu.pc==0x5e3au ||
+                (h->cpu.pc>=0x5981u && h->cpu.pc<=0x59a0u))?
+                theron_v1_startup_low_jp_glyph_step(&h->bus,&h->cpu,&cycles):
+                (h->cpu.pc==0xda85u || h->cpu.pc==0xda87u || h->cpu.pc==0xda89u)?
                 theron_v1_startup_da85_step(&h->bus,&h->cpu,&cycles):
                 (h->cpu.pc==0xda99u || h->cpu.pc==0xda9bu || h->cpu.pc==0xda9du)?
                 theron_v1_startup_da99_step(&h->bus,&h->cpu,&cycles):
@@ -3270,7 +3274,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0x5d97u) {
                 b->startup_low_jp_deep=true; b->startup_phase=START_FAR;
             }
-            if (h->cpu.pc==0xdaa0u || h->cpu.pc==0xdab0u ||
+            if (h->cpu.pc==0x5e3du || h->cpu.pc==0xdab0u ||
                 h->cpu.pc==0xda2fu || h->cpu.pc==0x5d97u || h->cpu.pc==0xd961u ||
                 h->cpu.pc==0x4578u || h->cpu.pc==0xdb31u) b->startup_low_jp_resume=false;
             b->previous=prior;
