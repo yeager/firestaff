@@ -70,8 +70,7 @@ static inline bool gr_jp_post_glyph_step(TheronV1SceneColdMappedBus *b,
  } else if(c.pc==0xa4a8u || c.pc==0xa4abu || c.pc==0xa4adu || c.pc==0xa4b6u || c.pc==0xa4b9u) {
   depth=1;
   if(c.pc==0xa4abu && !gr_nested_glyph_frame(b,true,sp)) return false;
-  if(c.pc==0xa4adu && !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-2u)),0xa4acu))
-   return false;
+  /* The returned JSR bytes are dead and may have been overwritten by IRQ. */
  } else depth=0;
  if(c.sp!=(uint8_t)(sp-depth)) return false;
 #define R(a,v) do {if(!theron_v1_scene_cold_bus_read(b,(a),&(v))) return false;}while(0)

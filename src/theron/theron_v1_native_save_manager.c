@@ -59,7 +59,7 @@ static uint8_t operation(uint16_t pc)
         return 0x69u;
     case 0xdf04:
         return 0x62u;
-    case 0xde35: case 0xde3c: case 0xdf0b:
+    case 0xde35: case 0xde3c: case 0xdf0b: case 0xdf2a:
         return 0x4cu;
     case 0xdf10:
         return 0x64u;
@@ -141,7 +141,7 @@ bool theron_v1_native_save_manager_owns(TheronV1SceneColdMappedBus *b,uint16_t p
     if (!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
         b->mpr[2]<0x68 || b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
         return false;
-    bool jp=pc>=0xdc6fu && pc<=0xdd77u;
+    bool jp=pc>=0xdc6fu && pc<=0xdd78u;
     unsigned delta=jp ? 0x1b2u : 0u;
     if (!operation((uint16_t)(pc+delta))) return false;
     return fingerprint(b,(uint16_t)(0xde21u-delta),0xdau,jp ? 0xfee3c918u : 0xda9bdf29u) &&
@@ -200,7 +200,7 @@ TheronV1SaveManagerResult theron_v1_native_save_manager_step(
         !theron_v1_native_save_manager_owns(b,cpu->pc)) return THERON_SAVE_MANAGER_INVALID;
     /* The JP and US resident programs share control flow. Their code and
      * scratch addresses differ, so qualify each original image separately. */
-    bool jp=cpu->pc>=0xdc6fu && cpu->pc<=0xdd77u;
+    bool jp=cpu->pc>=0xdc6fu && cpu->pc<=0xdd78u;
     unsigned delta=jp ? 0x1b2u : 0u;
     uint16_t source_pc=(uint16_t)(cpu->pc+delta);
     TheronV1ColdCpu c=*cpu;

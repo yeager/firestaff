@@ -193,31 +193,25 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
     assert(theron_v1_scene_cold_bus_write(b,jp ? 0x2dfc : 0x2dfd,1));
     unsigned delta=jp ? 0x1b2u : 0u;
     h->cpu=(TheronV1ColdCpu){.pc=(uint16_t)(0xde21u-delta),.sp=0xff,.p=4};
+    TheronV1NativeGameTimed game;
+    assert(theron_v1_native_game_timed_bind(&game,t,sample_irq,b,h->cpu.p));
     bool called=false;
     for (unsigned i=0;i<100 && !called;i++) {
-        unsigned cycles=0;
-        TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(b,&h->cpu,&cycles);
-        if (!cycles) fprintf(stderr,"save step %u pc=%04x p=%02x sp=%02x r=%d\n",i,h->cpu.pc,h->cpu.p,h->cpu.sp,r);
-        assert(cycles && (r==THERON_SAVE_MANAGER_STEP || r==THERON_SAVE_MANAGER_CALL));
-        uint64_t remaining=(uint64_t)cycles*3u;
-        while (remaining) {
-            uint64_t used=0;
-            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(t->audio,remaining,8,&used);
-            assert(used<=remaining); remaining-=used;
-            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) assert(theron_v1_cold_stage2_timed_next_frame(t));
-            else assert(z==THERON_V1_CLOCK_BRIDGE_ADVANCED);
-        }
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(t));
+        else if (r==THERON_NATIVE_GAME_TIMED_SERVICE) {
+            assert(h->cpu.pc==0xe009 && h->cpu.sp==0xfc && t->service_wait);
+            assert(theron_v1_native_save_manager_cd_request(b,h->cpu.sp));
+            called=true;
+        } else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
         int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
         while (t->audio->audio->pending)
             assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
-        if (r==THERON_SAVE_MANAGER_CALL) {
-            assert(h->cpu.pc==0xe009 && h->cpu.sp==0xfc);
-            assert(theron_v1_native_save_manager_cd_request(b,h->cpu.sp));
-            called=true;
-        }
     }
     assert(called);
-    t->service_wait=true;
     TheronV1NativeCdCoordinator owner={0};
     assert(theron_v1_native_cd_begin(&owner,t));
     uint8_t previous=h->cpu.p;
@@ -246,9 +240,19 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
                     assert(actual==sector[j]);
                 }
             }
-            unsigned cycles=0;
-            assert(theron_v1_native_save_manager_step(b,&h->cpu,&cycles)==THERON_SAVE_MANAGER_STEP);
-            assert(cycles==4 && h->cpu.pc==(uint16_t)(0xdf2au-delta) && h->cpu.sp==0xff);
+            assert(theron_v1_native_game_timed_service_resume(&game,h->cpu.p));
+            for (unsigned k=0;k<8 && h->cpu.pc!=0x4000;k++) {
+                uint16_t vector=0;
+                TheronV1NativeGameTimedResult z=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if (z==THERON_NATIVE_GAME_TIMED_FRAME)
+                    assert(theron_v1_cold_stage2_timed_next_frame(t));
+                else assert(z==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (t->audio->audio->pending)
+                    assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(h->cpu.pc==0x4000 && h->cpu.sp==0xff);
             fprintf(stderr,"save CD read returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
             return;
         } else {

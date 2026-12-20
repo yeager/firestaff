@@ -144,7 +144,7 @@ static inline bool gr_cont_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp)
  const uint8_t code[]={0x73,0x8e,0x20,jp?0x2c:0x09,0x2f,0x18,0x00,
                        0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,jp?0x95:0x8b};
  return gr_cont_outer(b,jp) && b->mpr[5]==0x71u &&
-  gr_word(b,0x21de,(uint16_t)(w+23u)) && gr_eq(b,0x21e2,b->mpr[4]) && gr_eq(b,0x21e3,0x70u) &&
+  gr_word(b,0x21de,(uint16_t)(w+23u)) && gr_eq(b,0x21e3,0x70u) &&
   gr_word(b,0x2001,raw) &&
   gr_word(b,0x2003,(uint16_t)(w+3u)) && gr_code(b,(uint16_t)(w+21u),call,sizeof call) &&
   gr_code(b,jp?0xa47d:0xa30a,code,sizeof code);
@@ -292,7 +292,7 @@ static inline bool gr_cont_return_begin(TheronV1SceneColdMappedBus *b,
  uint16_t w=jp?0x5e3a:0x5e60;
  return c && !(c->p&0x28u) && c->pc==w+24u && c->sp==0xdfu &&
   gr_cont_outer(b,jp) && b->mpr[5]==0x71u &&
-  gr_word(b,0x21de,w+23u) && gr_eq(b,0x21e2,b->mpr[4]) &&
+  gr_word(b,0x21de,w+23u) &&
   gr_eq(b,0x21e3,0x70u) && gr_word(b,0x2001,jp?0xc847:0xc855) &&
   gr_word(b,0x2003,w+3u) &&
   gr_return_code(b,jp) &&
@@ -339,7 +339,9 @@ static inline bool gr_cont_return_step(TheronV1SceneColdMappedBus *b,
    c.pc+=3; n=5; break;
   case 34: c.x=5; gr_nz(&c,c.x); c.pc+=2; n=2; break;
   case 44: case 47:
-   if(c.a!=(d==44?b->mpr[4]:0x70u) ||
+   /* PLA supplies the saved MPR4. An IRQ may reuse its stack
+    * slot before TAM, so only the separately fixed MPR5 is checked. */
+   if((d==47 && c.a!=0x70u) ||
       !theron_v1_scene_cold_bus_set_mpr(b,d==44?4u:5u,c.a)) return false;
    c.pc+=2; n=5; break;
   case 49: c.a=c.x; gr_nz(&c,c.a); ++c.pc; n=2; break;

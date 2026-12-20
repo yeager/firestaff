@@ -102,7 +102,7 @@ bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *p,
 }
 bool theron_v1_scene_physical_pad_mouse_key_make(TheronV1ScenePhysicalPad *p,uint8_t bit)
 {
-    if (!p || !p->mouse_clock || (bit!=1u && bit!=2u)) return false;
+    if (!p || !p->mouse_clock || (bit!=1u && bit!=2u && bit!=4u && bit!=8u)) return false;
     p->mouse_key_pending|=bit;
     return true;
 }
@@ -121,7 +121,7 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
             uint8_t buttons=p->mouse.buttons;
             if (!p->mouse.sel) {
                 uint8_t keys=p->sample_held ?
-                    (uint8_t)(p->sample_held(p->sample_context,0)&3u) : 0;
+                    (uint8_t)(p->sample_held(p->sample_context,0)&15u) : 0;
                 p->mouse.buttons|=(uint8_t)(p->mouse_pending|p->mouse_key_pending|keys);
             }
             uint8_t nibble=theron_v1_pce_mouse_port_read(&p->mouse,

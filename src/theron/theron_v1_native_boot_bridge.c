@@ -174,7 +174,7 @@ struct TheronV1NativeBootBridge {
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
     unsigned phase,irq_return_phase,pause_phase;
-    bool ram_graphics,ram_done,bm_loaded,bm_game,irq2_active,irq2_nested,irq1_over_irq2;
+    bool ram_graphics,ram_done,bm_loaded,bm_game,cd_save_game,irq2_active,irq2_nested,irq1_over_irq2;
     bool borrowed_game_irq;
     bool startup_scene_active,startup_scene_irq;
     uint8_t startup_scene_sp;
@@ -345,6 +345,17 @@ static bool resume_game(TheronV1NativeBootBridge *b)
     if (!theron_v1_native_game_timed_service_resume(&b->game,b->previous)) return false;
     b->phase=BOOT_GAME;
     return true;
+}
+/* The save CD service returns to the executor that issued it. */
+static TheronV1BootBridgeResult finish_save_cd(TheronV1NativeBootBridge *b)
+{
+    if (b->cd_save_game) {
+        b->cd_save_game=false;
+        return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+    }
+    b->previous=b->stage.runtime.host.cpu.p;
+    b->phase=BOOT_LOADED;
+    return THERON_BOOT_BRIDGE_STEP;
 }
 /* Borrow the interrupted live CPU until the game RAM IRQ returns. */
 static bool begin_ram_irq(TheronV1NativeBootBridge *b,unsigned return_phase)
@@ -871,6 +882,8 @@ static bool ground_nested_glyph_step(TheronV1SceneColdMappedBus *bus,
         return gr_jp_bios_call_step(bus,cpu,cycles,entry_sp);
     if(jp && cpu->pc>=0xa144u && cpu->pc<0xa190u)
         return gr_jp_nested_dispatch_step(bus,cpu,cycles,entry_sp);
+    if(!jp && (cpu->pc==0xa32cu || cpu->pc==0xa340u))
+        return gr_us_direct_glyph_return_step(bus,cpu,cycles,entry_sp);
     if(!jp && ((cpu->pc>=0xa332u && cpu->pc<=0xa336u) ||
                (cpu->pc>=0xa342u && cpu->pc<=0xa361u) ||
                (cpu->pc>=0xa277u && cpu->pc<=0xa282u)) &&
@@ -1879,6 +1892,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->previous=b->game.previous_p; b->phase=BOOT_BM;
             } else if (pc==0xe009 || pc==0xe00f || pc==0xec05 || pc==0xf104) {
                 if (!theron_v1_native_cd_begin(&b->cd,t)) return fail(b);
+                b->cd_save_game=pc==0xe009u &&
+                    theron_v1_native_save_manager_cd_request(&h->bus,h->cpu.sp);
                 b->previous=b->game.previous_p; b->phase=BOOT_CD;
             } else return boundary(b,0);
             return THERON_BOOT_BRIDGE_STEP;
@@ -1959,9 +1974,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (r==THERON_NATIVE_CD_STEP) return THERON_BOOT_BRIDGE_STEP;
         if (r==THERON_NATIVE_CD_READY) {
             /* The RAM helper resumes in its own timed source owner. */
-            if (((h->cpu.pc==0xdf29u || h->cpu.pc==0xdd77u) &&
-                 theron_v1_native_save_manager_owns(&h->bus,h->cpu.pc)) ||
-                h->cpu.pc==0x3843u ||
+            if ((h->cpu.pc==0xdf29u || h->cpu.pc==0xdd77u) &&
+                theron_v1_native_save_manager_owns(&h->bus,h->cpu.pc))
+                return finish_save_cd(b);
+            if (h->cpu.pc==0x3843u ||
                 (h->cpu.pc==0x3a07u && theron_v1_syscard_cd_inline_source(&h->bus)) ||
                 (h->cpu.pc==0x4093u && theron_v1_syscard_cd_reset_call(&h->bus))) {
                 b->phase=BOOT_LOADED; b->previous=h->cpu.p;

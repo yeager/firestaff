@@ -13,7 +13,7 @@ static inline bool gr_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp)
  const uint8_t code[]={0x73,0x8e,0x20,jp?0x2c:0x09,0x2f,0x18,0x00,
                        0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,jp?0x95:0x8b};
  return gr_outer(b,jp) && b->mpr[5]==0x71u &&
-  gr_word(b,0x21e0,(uint16_t)(w+23u)) && gr_eq(b,0x21e4,b->mpr[4]) && gr_eq(b,0x21e5,0x70u) &&
+  gr_word(b,0x21e0,(uint16_t)(w+23u)) && gr_eq(b,0x21e5,0x70u) &&
   gr_word(b,0x2001,raw) &&
   gr_word(b,0x2003,(uint16_t)(w+3u)) && gr_code(b,(uint16_t)(w+21u),call,sizeof call) &&
   gr_code(b,jp?0xa47d:0xa30a,code,sizeof code);

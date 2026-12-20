@@ -641,9 +641,9 @@ static bool run(const char *path,const char *md5,bool jp)
  TheronV1ColdCpu glyph_cpu=h->cpu;
  for(unsigned i=0;i<24;i++) { ram[0x8e + i]=(uint8_t)(i^0x5a); ram[(jp?0xf2cu:0xf09u)+i]=0; }
  C(b.startup_ground_glyph_active);
- ram[0x1e4]^=1u;
+ ram[0x1e5]^=1u;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
- ram[0x1e4]^=1u; b.boundary=false; b.remaining=0;
+ ram[0x1e5]^=1u; b.boundary=false; b.remaining=0;
  cd[9u*8192u+((jp?0xa47du:0xa30au)&8191u)]^=1u;
  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
  cd[9u*8192u+((jp?0xa47du:0xa30au)&8191u)]^=1u; b.boundary=false; b.remaining=0;
@@ -678,9 +678,9 @@ static bool run(const char *path,const char *md5,bool jp)
   cd[9u*8192u+((h->cpu.pc)&8191u)]^=1;
   C(!theron_v1_startup_ground_glyph_loop_begin(&h->bus,&h->cpu,jp));
   cd[9u*8192u+((h->cpu.pc)&8191u)]^=1;
-  ram[0x1e4]^=1;
+  ram[0x1e5]^=1;
   C(!theron_v1_startup_ground_glyph_loop_begin(&h->bus,&h->cpu,jp));
-  ram[0x1e4]^=1;
+  ram[0x1e5]^=1;
   uint8_t l,hv,delta;
   C(theron_v1_scene_cold_bus_read(&h->bus,(jp?0x4844:0x484a)+8,&l));
   C(theron_v1_scene_cold_bus_read(&h->bus,(jp?0x4845:0x484b)+8,&hv));
@@ -700,9 +700,20 @@ static bool run(const char *path,const char *md5,bool jp)
   /* The inline offset lands on RTS. The next source instruction calls
    * the separate glyph helper before the reverse transfer. */
   C(gr_return_begin(&h->bus,&h->cpu,jp));
-  ram[0x1e4]^=1u;
+  ram[0x1e5]^=1u;
   C(!gr_return_begin(&h->bus,&h->cpu,jp));
-  ram[0x1e4]^=1u;
+  ram[0x1e5]^=1u;
+  /* The saved MPR4 and current mapping can differ after the glyph. */
+  {
+   TheronV1SceneColdMappedBus view=h->bus;
+   TheronV1ColdCpu probe=h->cpu;
+   uint8_t saved=ram[0x1e4];
+   probe.pc=jp?0x5e66u:0x5e8cu; probe.sp=0xe4u; probe.a=saved;
+   view.mpr[4]=(uint8_t)(saved^1u);
+   unsigned ticks=0;
+   C(gr_return_step(&view,&probe,&ticks,jp) && ticks==5u &&
+     view.mpr[4]==saved && probe.pc==(jp?0x5e68u:0x5e8eu));
+  }
   cd[(jp?0x5e52u:0x5e78u)-0x4000u]^=1u;
   C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
   C(h->cpu.pc==(jp?0xa48cu:0xa319u) && h->cpu.sp==0xdfu);

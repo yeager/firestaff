@@ -441,10 +441,12 @@ static void m11_theron_native_debug_stop(const TheronV1NativeFrontend *session)
     for (size_t i=0;i<count;i++) {
         const TheronV1NativeTraceEntry *e=&history[i];
         fprintf(stderr,"firestaff: theron-native-trace %zu PC=%04x SP=%02x P=%02x "
-            "A=%02x X=%02x Y=%02x MPR3=%02x MPR6=%02x IRQ=%u\n",
+            "A=%02x X=%02x Y=%02x MPR2=%02x MPR3=%02x MPR4=%02x "
+            "MPR5=%02x MPR6=%02x IRQ=%u\n",
             i,(unsigned)e->cpu.pc,(unsigned)e->cpu.sp,(unsigned)e->cpu.p,
             (unsigned)e->cpu.a,(unsigned)e->cpu.x,(unsigned)e->cpu.y,
-            (unsigned)e->mpr[3],(unsigned)e->mpr[6],(unsigned)e->irq);
+            (unsigned)e->mpr[2],(unsigned)e->mpr[3],(unsigned)e->mpr[4],
+            (unsigned)e->mpr[5],(unsigned)e->mpr[6],(unsigned)e->irq);
     }
 }
 

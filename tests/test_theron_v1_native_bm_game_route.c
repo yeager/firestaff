@@ -39,6 +39,20 @@ static void run(bool game)
     assert(b.phase==(game ? BOOT_GAME : BOOT_LOADED));
     assert(b.game.service_pending==!game);
 }
+static void save_cd_return(bool game)
+{
+    TheronV1NativeBootBridge b={0};
+    TheronV1ColdStage2Timed *t=&b.stage.stage2;
+    TheronV1HostLineClock line={0};
+    TheronV1HostAudioClockBridge audio={.line=&line};
+    t->audio=&audio; t->bound=true; t->host=&b.stage.runtime.host;
+    b.game.bound=true; b.game.timed=t; b.game.service_pending=game;
+    b.cd_save_game=game; b.phase=BOOT_CD;
+    b.stage.runtime.host.cpu.p=4;
+    assert(finish_save_cd(&b)==THERON_BOOT_BRIDGE_STEP);
+    assert(!b.cd_save_game && !b.game.service_pending);
+    assert(b.phase==(game ? BOOT_GAME : BOOT_LOADED));
+}
 static void route(bool write,const char *page,const char *save,bool corrupt)
 {
     FILE *f=fopen(page,"rb"); assert(f && fread(cd+5u*8192u,1,8192,f)==8192);
@@ -73,7 +87,7 @@ static void route(bool write,const char *page,const char *save,bool corrupt)
 }
 int main(void)
 {
-    run(false); run(true);
+    run(false); run(true); save_cd_return(false); save_cd_return(true);
     const char *page=getenv("FIRESTAFF_THERON_SAVE_MANAGER_PAGE");
     const char *save=getenv("FIRESTAFF_THERON_BRAM_US");
     if (page && save) for (unsigned w=0;w<2;w++) {

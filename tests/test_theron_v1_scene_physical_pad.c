@@ -153,15 +153,18 @@ int main(void)
      * the button nibble, independently of physical mouse makes. */
     assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,1));
     assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,2));
-    assert(!theron_v1_scene_physical_pad_mouse_key_make(&mouse,4));
+    assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,4));
+    assert(theron_v1_scene_physical_pad_mouse_key_make(&mouse,8));
+    assert(!theron_v1_scene_physical_pad_mouse_key_make(&mouse,3));
+    assert(!theron_v1_scene_physical_pad_mouse_key_make(&mouse,16));
     assert(theron_v1_scene_physical_pad_mouse_button(&mouse,1,false,false));
-    assert(mouse.mouse_key_pending==3 && !mouse.mouse_pending);
+    assert(mouse.mouse_key_pending==15 && !mouse.mouse_pending);
     assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,3));
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v));
-    assert(mouse.mouse_key_pending==3);
+    assert(mouse.mouse_key_pending==15);
     assert(theron_v1_scene_physical_pad_write(&mouse,0x1ff000u,0));
     mouse.read_index=0;
-    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x30);
     assert(theron_v1_scene_physical_pad_read(&mouse,0x1ff000u,&v) && v==0x3f);
 
     /* Held buttons remain asserted after the pending make is consumed. */

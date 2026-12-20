@@ -124,6 +124,10 @@ static void run(const char *page,const char *memory,unsigned ordinal,unsigned sl
                 return_call(&cpu,(uint16_t)(0xdf28u-delta),0);
                 assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_STEP);
                 assert(n==4 && cpu.pc+delta==0xdf2a && cpu.sp==0xff && cpu.a==ordinal);
+                /* The real continuation jumps to the freshly loaded
+                 * sector at $4000, retaining the caller's stack. */
+                assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_STEP);
+                assert(n==4 && cpu.pc==0x4000 && cpu.sp==0xff);
                 assert(theron_v1_native_save_manager_step(&bus,&cpu,&n)==THERON_SAVE_MANAGER_INVALID && !n);
                 assert(total>1000); return;
             }

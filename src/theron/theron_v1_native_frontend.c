@@ -269,7 +269,7 @@ static uint8_t sample_mouse_keys(void *context,uint8_t held)
     TheronV1NativeFrontend *s=context;
     if (!s) return held;
     for (unsigned i=0;i<32;i++) held|=s->key_controls[i].bits;
-    return held & (THERON_PAD_I|THERON_PAD_II);
+    return held & 15u;
 }
 
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)
@@ -277,7 +277,8 @@ bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,u
     TheronV1ScenePhysicalPad *p=s && s->mouse ? pad(s) : NULL;
     bool mouse=p && p->mouse_clock;
     if (mouse) {
-        if (s->failed || (bits!=THERON_PAD_I && bits!=THERON_PAD_II)) return false;
+        if (s->failed || (bits!=THERON_PAD_I && bits!=THERON_PAD_II &&
+            bits!=THERON_PAD_RUN && bits!=THERON_PAD_SELECT)) return false;
     } else if (!theron_v1_native_frontend_key_press(s,bits)) return false;
     unsigned free_slot=32;
     uint8_t held=0;

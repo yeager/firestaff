@@ -1,12 +1,51 @@
 #ifndef THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #define THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #include "theron_v1_startup_ground_glyph_loop.h"
+#include "theron_v1_startup_ground_cont_renderer.h"
+
+/* The newline branch calls $A415 directly from $A4B6, with a saved Y
+ * above the enclosing wrapper return. It has no $A120 save frame. */
+static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
+ bool jp,uint8_t sp)
+{
+ uint8_t outer=(uint8_t)(sp+3u);
+ if((outer!=0xdfu && outer!=0xddu) || !b || !b->bound ||
+    !(outer==0xdfu?gr_outer(b,jp):gr_cont_outer(b,jp)) || b->mpr[5]!=0x71u)
+  return false;
+ if(jp) return gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0xa4b8u) &&
+  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+4u)),0x5e54u) &&
+  gr_code(b,0xa4b5u,(const uint8_t[]){0x5a,0x20,0x15,0xa4,0x80,0xf2},6) &&
+  gr_return_code(b,true);
+ uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp+1u));
+ return gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+4u)),0x5e7au) &&
+  gr_word(b,0x2001u,0xc77bu) && gr_word(b,0x2003u,0x5e63u) &&
+  gr_return_code(b,false) && gr_glyph_hash(b,0xa319u,39u,0xb896d208u) &&
+  gr_code(b,0xa340u,(const uint8_t[]){0x80,0xf2},2) &&
+  ((gr_word(b,at,0xa32bu) &&
+    gr_code(b,0xa328u,(const uint8_t[]){0x5a,0x20,0x91,0xa2,0x80,0x06},6)) ||
+   (gr_word(b,at,0xa33fu) &&
+    gr_code(b,0xa33cu,(const uint8_t[]){0x5a,0x20,0x91,0xa2,0x80,0xf2},6)));
+}
+
+/* Direct US glyph calls resume at a BRA after the callee returns. */
+static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t entry_sp)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-1u) ||
+    !b || !b->bound || b->mpr[5]!=0x71u ||
+    !(entry_sp==0xdfu?gr_outer(b,false):entry_sp==0xddu && gr_cont_outer(b,false)) ||
+    !gr_return_code(b,false) || !gr_glyph_hash(b,0xa319u,39u,0xb896d208u) ||
+    !gr_code(b,0xa340u,(const uint8_t[]){0x80,0xf2},2) ||
+    (cpu->pc!=0xa32cu && cpu->pc!=0xa340u)) return false;
+ cpu->pc=0xa334u; *cycles=4; return true;
+}
 
 /* The enclosing owner must validate the live glyph caller frame. glyph_sp
  * is the SP on entry to $A110/$A120, before its PHA and nested JSR. */
 static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t glyph_sp)
 {
+ if(collision_glyph_direct_frame(b,jp,glyph_sp)) return true;
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6b ||
     b->mpr[7]!=0 || (glyph_sp!=0xdcu && glyph_sp!=0xdfu && glyph_sp!=0xddu))
@@ -33,7 +72,8 @@ static inline bool theron_v1_collision_glyph_address_step(
                    jp?0xf9f8a5a9u:0xa3867e41u) ||
     !gr_glyph_hash(b,jp?0xa407:0xa283,14,0x5adb6e1au)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
- uint8_t sp=(uint8_t)(glyph_sp-3u);
+ bool direct=collision_glyph_direct_frame(b,jp,glyph_sp);
+ uint8_t sp=direct?glyph_sp:(uint8_t)(glyph_sp-3u);
  uint16_t helper=jp?0xa407:0xa283;
  if(c.pc>=helper && c.pc<helper+14u) {
   unsigned d=c.pc-helper;
@@ -143,9 +183,11 @@ static inline bool theron_v1_collision_glyph_address_step(
     /* US RTS; the JP variant has LDY #3 before its RTS. */
     /* fall through */
    case 0xa2ff:
-    if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
-       (uint16_t)(lo|((unsigned)hi<<8))!=(jp?0xa12eu:0xa11du)) return false;
-    c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+    if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+    uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
+    if(raw!=(direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
+       !(!jp && direct && (raw==0xa32bu || raw==0xa33fu))) return false;
+    c.pc=(uint16_t)(raw+1u); n=7; break;
    default: return false;
    }
   }
@@ -160,7 +202,8 @@ static inline bool collision_glyph_mapper_frame(
  TheronV1SceneColdMappedBus *b,bool jp,uint8_t glyph_sp)
 {
  return collision_glyph_address_frame(b,jp,glyph_sp) &&
-  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp-4u)),jp?0xa417u:0xa293u) &&
+  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp-
+   (collision_glyph_direct_frame(b,jp,glyph_sp)?1u:4u))),jp?0xa417u:0xa293u) &&
   gr_code(b,jp?0x5de6u:0x5de8u,
     (const uint8_t[]){0x9c,0x73,0x28,0x20,jp?0xdd:0xe3,0x45,
                       jp?0x2c:0x67,0xba},8) &&
@@ -172,7 +215,8 @@ static inline bool theron_v1_collision_glyph_mapper_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,
  bool jp,uint8_t glyph_sp)
 {
- if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(glyph_sp-5u) ||
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    cpu->sp!=(uint8_t)(glyph_sp-(collision_glyph_direct_frame(b,jp,glyph_sp)?2u:5u)) ||
     !collision_glyph_mapper_frame(b,jp,glyph_sp)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
  uint16_t base=jp?0x5de6u:0x5de8u;

@@ -21726,8 +21726,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (b && b->bound && cpu && b->mpr[6]==0x6du &&
-        ((cpu->pc>=0xde21u && cpu->pc<=0xdf29u) ||
-         (cpu->pc>=0xdc6fu && cpu->pc<=0xdd77u)) &&
+        ((cpu->pc>=0xde21u && cpu->pc<=0xdf2au) ||
+         (cpu->pc>=0xdc6fu && cpu->pc<=0xdd78u)) &&
         theron_v1_native_save_manager_owns(b,cpu->pc)) {
         TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(b,cpu,cycles);
         return r==THERON_SAVE_MANAGER_STEP ? THERON_LOADED_ENTRY_STEP :

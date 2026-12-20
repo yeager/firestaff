@@ -1,3 +1,4 @@
+#include "theron_v1_native_save_manager.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_game_timed.h"
 #include <string.h>
@@ -1184,6 +1185,40 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             sample,&g->irq,budget)) goto fault;
         return t->audio->line->between_frames ? THERON_NATIVE_GAME_TIMED_FRAME :
             THERON_NATIVE_GAME_TIMED_STEP;
+    }
+    /* A game-origin save uses the same resident program as the loaded
+     * owner. Execute it on the live bus, retaining the game executor across
+     * its BIOS calls. The normal pending-master drain handles frame splits. */
+    if (theron_v1_native_save_manager_owns(&t->host->bus,cpu->pc)) {
+        uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,8u*ratio,budget))
+            goto fault;
+        TheronV1AdpcmSchedule probe=*t->audio->audio;
+        if (theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+            goto fault;
+        uint8_t previous=cpu->p;
+        unsigned cycles=0;
+        TheronV1SaveManagerResult r=theron_v1_native_save_manager_step(
+            &t->host->bus,cpu,&cycles);
+        if ((r!=THERON_SAVE_MANAGER_STEP && r!=THERON_SAVE_MANAGER_CALL) ||
+            !cycles || cycles>8u) goto fault;
+        if (r==THERON_SAVE_MANAGER_CALL) {
+            if (cpu->pc==0xe009u) {
+                if (!theron_v1_native_save_manager_cd_request(&t->host->bus,cpu->sp))
+                    goto fault;
+            } else if (cpu->pc!=0xe04eu && cpu->pc!=0xe051u) goto fault;
+            t->service_wait=true;
+        }
+        g->previous_p=previous;
+        t->pending_master=cycles*ratio;
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (d!=THERON_STAGE2_TIMED_READY) goto fault;
+        if (t->service_wait) {
+            g->service_pending=true;
+            return THERON_NATIVE_GAME_TIMED_SERVICE;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->scene_main_waiting) return THERON_NATIVE_GAME_TIMED_MAIN_CALL;
     if (g->scene_main_enabled && !g->scene_main_active && cpu->pc==0x4050u &&

@@ -147,8 +147,16 @@ static bool run(const char *path,const char *md5,bool jp)
    while(tr==THERON_NATIVE_TIA_STEP);
    CHECK(tr==THERON_NATIVE_TIA_DONE);
    count=0;
-   while(a.pc!=(jp?0xc84cu:0xc85au) && count++<100u)
+   while(a.pc!=(jp?0xc84cu:0xc85au) && count++<100u) {
+    if(a.pc==(jp?0x5e66u:0x5e8cu)) {
+     TheronV1SceneColdMappedBus view=x;
+     TheronV1ColdCpu probe=a;
+     view.mpr[4]^=1u;
+     CHECK(gr_cont_return_step(&view,&probe,&cycles,jp) &&
+           view.mpr[4]==a.a && probe.pc==a.pc+2u);
+    }
     CHECK(gr_cont_return_step(&x,&a,&cycles,jp));
+   }
    CHECK(a.pc==(jp?0xc84cu:0xc85au) && a.sp==0xe5u && x.mpr[5]==0x70u);
    /* Last slot returns through the second inline gateway, then calls
     * the next regional ground owner. */

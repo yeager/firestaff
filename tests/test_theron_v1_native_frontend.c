@@ -1885,9 +1885,10 @@ int main(int argc,char **argv)
                         for (size_t i=0;i<n;i++) {
                             const TheronV1NativeTraceEntry *e=&history[i];
                             fprintf(stderr,"WORLD loaded trace %zu pc=%04x sp=%02x p=%02x "
-                                "a=%02x x=%02x y=%02x mpr3=%02x mpr6=%02x irq=%u\n",
+                                "a=%02x x=%02x y=%02x mpr2=%02x mpr3=%02x "
+                                "mpr4=%02x mpr5=%02x mpr6=%02x irq=%u\n",
                                 i,e->cpu.pc,e->cpu.sp,e->cpu.p,e->cpu.a,e->cpu.x,e->cpu.y,
-                                e->mpr[3],e->mpr[6],e->irq);
+                                e->mpr[2],e->mpr[3],e->mpr[4],e->mpr[5],e->mpr[6],e->irq);
                         }
                         if (n) {
                             TheronV1NativeTraceEntry last;
@@ -3714,6 +3715,15 @@ panel_continue:
                     theron_v1_native_frontend_key_release(s,12);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3d);
                     theron_v1_native_frontend_key_release(s,13);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    /* Run and Select are also present in the low nibble
+                     * forwarded by the host while held. Preserve short
+                     * keyboard taps in mouse mode until a guest read. */
+                    assert(theron_v1_native_frontend_key_make(s,14,THERON_PAD_RUN));
+                    theron_v1_native_frontend_key_release(s,14);
+                    assert(theron_v1_native_frontend_key_make(s,15,THERON_PAD_SELECT));
+                    theron_v1_native_frontend_key_release(s,15);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x33);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
                     assert(!theron_v1_native_frontend_key_make(s,3,THERON_PAD_UP));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);

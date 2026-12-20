@@ -1,4 +1,5 @@
 #include "theron_v1_startup_extra_glyph.h"
+#include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_startup_us_extra_tail.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -62,6 +63,7 @@ static unsigned oracle(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
      (op==0x10 && !(c->p&0x80))) {c->pc=(uint16_t)(c->pc+(int8_t)v); return 4;}
   return 2;
  case 0x5a: wr(b,0x2100u|c->sp--,c->y); return 3;
+ case 0x9c: lo=fetch(b,c); hi=fetch(b,c); wr(b,lo|((unsigned)hi<<8),0); return 5;
  case 0x8c: lo=fetch(b,c); hi=fetch(b,c); wr(b,lo|((unsigned)hi<<8),c->y); return 5;
  case 0x20: lo=fetch(b,c); hi=fetch(b,c); p=c->pc-1;
   wr(b,0x2100u|c->sp--,p>>8); wr(b,0x2100u|c->sp--,p);
@@ -105,6 +107,51 @@ static bool run(const char *path,const char *md5,bool jp)
   CHECK(theron_v1_scene_cold_bus_bind(&x,&as,mpr,false));
   CHECK(theron_v1_scene_cold_bus_bind(&y,&bs,mpr,false));
   for(unsigned mode=0;mode<2;mode++) {
+   if(!jp) {
+    for(unsigned call=0;call<2;call++) {
+     memset(ar,0,8192); memcpy(bc,ac,262144);
+     uint8_t sp=mode?0xdd:0xdf;
+     const uint8_t frame[]={0x7d,0x45,0x1e,0xc8,0x7d,0x45,0x27,0x46,0x6a,0x1e,0xce,
+      0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,7,0x42,0x3f,0x40};
+     memcpy(ar+0x1e8,frame,sizeof frame); ar[0x36]=0x50;
+     if(mode) {ar[0x1e6]=6; ar[0x1ea]=0x27;}
+     word(ar,0x100u|(uint8_t)(sp+1u),0x5e7a);
+     ar[0x100u|sp]=0x53; word(ar,1,0xc77b); word(ar,3,0x5e63);
+     memcpy(br,ar,8192);
+     a=(TheronV1ColdCpu){.pc=call?0xa33c:0xa328,.sp=sp,.a=0x31,.x=0x42,.y=0x53,.p=0x03}; z=a;
+     unsigned cycles=0;
+     for(unsigned k=0;k<2;k++) {
+      CHECK(gr_extra_glyph_step(&x,&a,&cycles,false,sp));
+      unsigned expected=oracle(&y,&z);
+      CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p &&
+        a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,8192));
+     }
+     CHECK(a.pc==0xa291 && collision_glyph_address_frame(&x,false,(uint8_t)(sp-3u)));
+     unsigned at=0x100u|(uint8_t)(sp-2u);
+     ar[at]^=1; CHECK(!theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,(uint8_t)(sp-3u))); ar[at]^=1;
+     unsigned ix=9u*8192u+((call?0xa33cu:0xa328u)&8191u);
+     ac[ix]^=1; CHECK(!theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,(uint8_t)(sp-3u))); ac[ix]^=1;
+     CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,(uint8_t)(sp-3u)));
+     unsigned expected=oracle(&y,&z);
+     CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p && !memcmp(ar,br,8192));
+     CHECK(collision_glyph_mapper_frame(&x,false,(uint8_t)(sp-3u)));
+     CHECK(theron_v1_collision_glyph_mapper_step(&x,&a,&cycles,false,(uint8_t)(sp-3u)));
+     expected=oracle(&y,&z);
+     CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p &&
+       a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,8192));
+     /* Model only the architectural return from the mapper, then compare
+      * actual glyph RTS and direct caller BRA against original instructions. */
+     a.pc=z.pc=0xa2fd; a.sp=z.sp=(uint8_t)(sp-3u);
+     CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,(uint8_t)(sp-3u)));
+     expected=oracle(&y,&z);
+     CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p);
+     CHECK(gr_us_direct_glyph_return_step(&x,&a,&cycles,sp));
+     expected=oracle(&y,&z);
+     CHECK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p &&
+       a.a==z.a && a.x==z.x && a.y==z.y && a.pc==0xa334 &&
+       !memcmp(ar,br,8192) && !memcmp(ac,bc,262144));
+    }
+   }
    if(!jp) {
     /* Real $A332 BSR after the first glyph returns. The saved Y is
      * live above its return. Exercise both wrapper frames and carries. */

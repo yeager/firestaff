@@ -1,3 +1,12 @@
+## 2026-12-20 — restore game-owned CD returns
+
+The timed game owner can execute the resident save manager and resume
+after its CD read. Original JP and US media verify the serializer and
+the return to $4000 under controlled entry. Direct glyph callers and
+wrapper restoration are covered by original-byte tests. Physical mouse
+mode also retains short Run and Select keyboard taps. Full menu-driven
+save and reload and dungeon movement remain unverified.
+
 ## 2026-12-20 — extend regional tile returns and keyboard holds
 
 The native JP path covers the third tile caller and post-glyph return.
