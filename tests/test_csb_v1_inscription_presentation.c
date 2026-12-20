@@ -1328,6 +1328,40 @@ int main(void)
               "F0168 terminates the native glyph sequence");
     }
     {
+        static const CSB_V1_VariantId variants[] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        for (size_t i = 0u; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+            uint8_t glyphs[32];
+            size_t size = 0u;
+            CSB_V1_VisibleInscriptionReceipt front;
+            CSB_V1_WallAspectInscriptionReceipt face;
+            make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+            runtime.variant_id = variants[i];
+            runtime.party_x = 0;
+            runtime.party_y = 2;
+            put16(raw + 66, (unsigned short)((2u << 14) | (2u << 10)));
+            /* F0168 G0257 escape 30/2 expands THE + space.
+             * Escape 30/0 selects native glyph 28, then a line break and A. */
+            put16(raw + 96, (unsigned short)((30u << 10) | (2u << 5) | 30u));
+            put16(raw + 98, (unsigned short)((0u << 10) | (28u << 5) | 0u));
+            put16(raw + 100, (unsigned short)(31u << 10));
+            dungeon.text_word_count = 3;
+            check(csb_v1_m648_decode_glyphs(&runtime, (2u << 10), glyphs,
+                      sizeof(glyphs), &size) && size == 8u &&
+                  glyphs[0] == 19u && glyphs[1] == 7u && glyphs[2] == 4u &&
+                  glyphs[3] == 26u && glyphs[4] == 28u &&
+                  glyphs[5] == 0x80u && glyphs[6] == 0u && glyphs[7] == 0x81u,
+                  "Amiga F0168 retains escaped words and native glyphs");
+            check(csb_v1_visible_front_inscription_receipt(&runtime, &front) &&
+                  strcmp(front.source_text, "THE ?\nA") == 0 &&
+                  csb_v1_wall_aspect_inscription_receipt(&runtime, 0, 1, 14, &face) &&
+                  face.line_count == 2,
+                  "Amiga escaped glyphs retain front and wall selection");
+        }
+    }
+    {
         const uint8_t ascii[] = {'L','E','A','D',0,0x82};
         const uint8_t sjis[] = {0x82,0xa0,0};
         const uint8_t mixed[] = {'A',0x82,0xa0,0};

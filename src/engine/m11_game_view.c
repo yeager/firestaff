@@ -1914,7 +1914,11 @@ static int m11_draw_csb_front_inscription_at(
     else if (!m11_csb_media720_inscription_lines(state, line_x, line_y)) return 0;
     presented = receipt.source_text[0]
         ? fs_po_gettext_in_domain("csb", receipt.source_text) : NULL;
-    if (boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+    if ((boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         boot->runtime.variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
         (!presented || !presented[0] || !strcmp(presented, receipt.source_text))) {
         uint8_t glyphs[256];
         size_t size = 0u;

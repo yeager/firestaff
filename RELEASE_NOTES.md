@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve native escaped glyphs in CSB Amiga wall inscriptions.
+
 - Draw CSB FM Towns alcove contents in the native wall pass.
 
 - Correct CSB Amiga inscription layering and Atari animated-door mask ordering.

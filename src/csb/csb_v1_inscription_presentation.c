@@ -54,9 +54,14 @@ int csb_v1_m648_decode_glyphs(const CSB_V1_RuntimeProfile *runtime,
             uint8_t symbol[2];
             if (escape == 29) { symbol[0] = symbols[code]; symbol[1] = 0; replacement = symbol; }
             else if (code < 10u) replacement = words[code];
-            if (replacement) while (*replacement) {
-                if (used >= capacity - 1u) return 0;
-                out[used++] = *replacement++;
+            /* G0257 words 2 and 3 occupy all four bytes and have no
+             * zero terminator. Other entries contain one glyph. */
+            if (replacement) {
+                size_t length = escape == 30 && (code == 2u || code == 3u) ? 4u : 1u;
+                while (length--) {
+                    if (used >= capacity - 1u) return 0;
+                    out[used++] = *replacement++;
+                }
             }
             escape = 0;
         } else if (code == 31u) {
@@ -86,6 +91,28 @@ static int csb_v1_inscription_decode_selected(
         if (!csb_v1_runtime_decode_visible_inscription_text_pc34(runtime, thing, text, 256))
             text[0] = 0;
         return size > 1u;
+    }
+    if (runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        uint8_t glyphs[256];
+        size_t size, used = 0u;
+        if (!csb_v1_m648_decode_glyphs(runtime, thing, glyphs, sizeof(glyphs), &size))
+            return 0;
+        /* DUNGEON.C F0168/G0257 and DUNVIEW.C F0107 (MEDIA720):
+         * escaped symbols are native M648 indices. Keep a host key for
+         * optional translation while retaining the separate glyph stream. */
+        for (size_t i = 0u; i + 1u < size; ++i) {
+            unsigned glyph = glyphs[i];
+            if (used >= 255u) return 0;
+            text[used++] = glyph < 26u ? (char)('A' + glyph) :
+                glyph == 26u ? ' ' : glyph == 27u ? '.' :
+                glyph == 0x80u ? '\n' :
+                glyph >= 32u && glyph < 127u ? (char)glyph : '?';
+        }
+        text[used] = '\0';
+        return used > 0u;
     }
     return csb_v1_runtime_decode_visible_inscription_text_pc34(runtime, thing, text, 256);
 }
