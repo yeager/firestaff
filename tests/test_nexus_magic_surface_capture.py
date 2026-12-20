@@ -74,6 +74,26 @@ def main():
             actual = struct.unpack_from(">H", cram, 2 * index)[0]
             if value != (expected if index in used else 0) or (index in used and value != actual):
                 raise SystemExit(f"Palette join mismatch: {name}, index {index}")
+        def hit(x, y):
+            return subprocess.check_output(
+                [sys.argv[1], "--hit", str(x), str(y)], text=True).split()
+
+        # The selected 24x24 sprite and the two control sprites establish
+        # the same centers as the unselected 16x14 ring sprites.
+        if hit(x + 12, y + 12) != ["1", str(selection)]:
+            raise SystemExit(f"Selected sprite center did not hit: {name}")
+        for slot in (6, 7):
+            control = next(r for r in trace if r["frame"] == command["frame"]
+                           and r["index"] == str(78 + slot))
+            cx = int(control["word6"], 0) + 8
+            cy = int(control["word7"], 0) + 8
+            if hit(cx, cy) != ["1", str(slot)]:
+                raise SystemExit(f"Control sprite center did not hit: {name}")
+        for px, py in ((-1, 0), (320, 224), (285, 97), (291, 82)):
+            if hit(px, py) != ["0", "99"]:
+                raise SystemExit("Outside or ambiguous pointer should be rejected")
+        if hit(285, 71) != ["1", "0"]:
+            raise SystemExit("Pointer radius boundary should be accepted")
         # Command 88 is a scaled sprite with zoom point 5. The word
         # framebuffer is 512 pixels wide even in the 320-pixel display mode.
         command = struct.pack(">16H", *(word(i) for i in range(16))).hex()

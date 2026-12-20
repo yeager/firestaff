@@ -8,6 +8,12 @@ int main(int argc, char **argv)
     uint8_t menu[89060], pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], before[sizeof(pixels)];
     FILE *f;
     unsigned selection;
+    if (argc == 4 && strcmp(argv[1], "--hit") == 0) {
+        unsigned hit = 99;
+        int result = nexus_v1_magic_ring_hit(atoi(argv[2]), atoi(argv[3]), &hit);
+        printf("%d %u\n", result, hit);
+        return 0;
+    }
     int raster = argc == 5 && strcmp(argv[1], "--raster") == 0;
     int palette_mode = argc == 4 && strcmp(argv[1], "--palette") == 0;
     if ((!raster && !palette_mode && argc != 3) ||

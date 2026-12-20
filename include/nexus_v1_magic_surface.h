@@ -16,6 +16,12 @@
 int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
     unsigned selection, uint8_t *pixels, size_t capacity);
 
+/* Resolve a host pointer in 320x224 Saturn display coordinates. Centers
+ * follow the eight observed ring sprites. A point within eight pixels of a
+ * unique nearest center selects its direction. Ties and outside points leave
+ * selection unchanged. This is the host hit policy for the observed layout. */
+int nexus_v1_magic_ring_hit(int x, int y, unsigned *selection);
+
 /* Join the used nonzero indices of one decoded surface to MENU.BPK PALT
  * and the same-state VDP2 CRAM. Only the observed type-6, zero-offset
  * profile is supported. Unused entries and transparent index zero are

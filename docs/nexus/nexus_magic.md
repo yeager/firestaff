@@ -127,3 +127,8 @@ selected surface with the source PALT words and same-state VDP2 CRAM. It
 requires the captured type-6, zero-offset register profile. Unused entries
 remain zero. The six-capture test checks the joined words and rejects a
 modified CRAM entry. VDP2 priority and color calculation remain separate.
+
+The host pointer helper `nexus_v1_magic_ring_hit` uses the eight observed
+sprite centers in 320×224 display coordinates. It chooses the unique nearest
+center within eight pixels and rejects ties. The radius is a host input policy.
+The helper does not open the window or dispatch a selection.

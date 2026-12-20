@@ -4,6 +4,33 @@
 
 #include <string.h>
 
+int nexus_v1_magic_ring_hit(int x, int y, unsigned *selection)
+{
+    /* Centers of the 16x14 ring sprites in the paired Ymir command traces.
+     * The eight-pixel radius and rejection of ties are host input policy. */
+    static const int centers[8][2] = {
+        {285, 79}, {297, 85}, {303, 97}, {297, 109},
+        {285, 115}, {273, 109}, {267, 97}, {273, 85}
+    };
+    unsigned best = 65U, index = 0, i;
+    int tied = 0;
+    if (!selection || x < 0 || x >= 320 || y < 0 || y >= 224) return 0;
+    for (i = 0; i < 8U; ++i) {
+        int dx = x - centers[i][0], dy = y - centers[i][1];
+        unsigned distance = (unsigned)(dx * dx + dy * dy);
+        if (distance < best) {
+            best = distance;
+            index = i;
+            tied = 0;
+        } else if (distance == best) {
+            tied = 1;
+        }
+    }
+    if (best > 64U || tied) return 0;
+    *selection = index;
+    return 1;
+}
+
 int nexus_v1_magic_surface_decode(const uint8_t *menu, size_t menu_size,
     unsigned selection, uint8_t *pixels, size_t capacity)
 {
