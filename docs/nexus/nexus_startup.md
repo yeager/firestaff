@@ -3844,6 +3844,11 @@ established scene resources and previous camera translation. The
 zero-mode path is checked before any writes are published.
 The established title-session path still uses its existing source state
 until the startup owner can supply those inputs.
+`nexus_v1_title_session_install_start_from_source` exposes the new
+zero-mode path to a session owner. The real-data integration test checks
+that it renders visible output and preserves the previous session on an
+invalid stack address. The initial image has no independently captured
+pixel reference yet.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
