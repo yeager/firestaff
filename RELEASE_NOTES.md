@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
+
 - Restore CSB Amiga center-view door-panel composition.
 
 - Restore the CSB Amiga native door-button layer.

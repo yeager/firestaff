@@ -370,7 +370,7 @@ typedef struct CSB_V1_FmtownsUtilityMenuReceipt {
 /* F7243's file-not-found retry dialog for the CSB source. */
 typedef struct {
     int valid;
-    uint8_t message[41];
+    uint8_t message[48];
     uint8_t choices[13];
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityMissingCsbReceipt;
@@ -393,7 +393,7 @@ typedef struct {
 typedef struct {
     int valid;
     uint8_t loading[44];
-    uint8_t damaged[25];
+    uint8_t damaged[40];
     uint8_t ok[5];
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityLoadStatusReceipt;
