@@ -48,6 +48,34 @@ Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
     return active ? NEXUS_V1_MAGIC_DISPATCH_EXIT : NEXUS_V1_MAGIC_DISPATCH_ENTER;
 }
 
+int nexus_v1_saturn_magic_window_apply(
+    Nexus_V1_MagicWindowState *state, const Nexus_V1_SaturnEvent *event,
+    uint16_t enable_word, uint32_t entry_object, uint32_t exit_auxiliary) {
+    Nexus_V1_MagicWindowState next;
+    Nexus_V1_MagicDispatch action;
+    if (!state || !event) return -1;
+    action = nexus_v1_saturn_magic_dispatch(event, enable_word, state->active);
+    if (action == NEXUS_V1_MAGIC_DISPATCH_IGNORE) return 0;
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER && !entry_object) return -1;
+    next = *state;
+    next.saved_mode = state->mode;
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER) {
+        next.mode = 2;
+        next.flags |= 0xc0U;
+        next.object_address = entry_object;
+        next.active = 1;
+    } else {
+        next.mode = state->saved_mode;
+        next.flags &= ~UINT32_C(0x80);
+        if (exit_auxiliary) next.flags |= 0xa6U;
+        next.flags |= 0x40U;
+        next.active = 0;
+        next.object_address = 0;
+    }
+    *state = next;
+    return 1;
+}
+
 static uint16_t read_be16(const uint8_t *data) {
     return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
 }

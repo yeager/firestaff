@@ -191,3 +191,9 @@ requested action. The handlers and context flag updates remain separate.
 A second capture presses Y twice. Writes to 0x06079ae8 originate in
 0x0602a106 and 0x0602a1cc, changing the active value to 1 and then 0.
 The test checks both handler writes and their frame numbers.
+
+The window-state helper projects the five observed global fields for
+mode, flags, saved mode, object address and active state. A wider Ymir
+write trace checks the final value of each field for entry and exit.
+The caller supplies the entry object and auxiliary exit flag. Other
+handler calls, object mutations and context flag updates remain separate.

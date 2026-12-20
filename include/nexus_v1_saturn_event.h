@@ -47,6 +47,23 @@ typedef enum {
 Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
     const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active);
 
+/* Projection of the five observed window globals. Addresses are Saturn
+ * addresses. The caller supplies the object returned by the entry routine
+ * and the exit auxiliary flag. Other handler calls and writes are separate. */
+typedef struct {
+    uint32_t mode;
+    uint32_t flags;
+    uint32_t saved_mode;
+    uint32_t object_address;
+    uint32_t active;
+} Nexus_V1_MagicWindowState;
+
+/* Apply the observed global writes for EV_GO_SPELL. Return 1 when applied,
+ * 0 for an ignored event, and -1 for invalid arguments. */
+int nexus_v1_saturn_magic_window_apply(
+    Nexus_V1_MagicWindowState *state, const Nexus_V1_SaturnEvent *event,
+    uint16_t enable_word, uint32_t entry_object, uint32_t exit_auxiliary);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

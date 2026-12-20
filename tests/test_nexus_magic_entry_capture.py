@@ -9,6 +9,7 @@ import sys
 
 DM_SHA = "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"
 FILES = {
+    "handler-writes/dumps/sh2-memory-write-trace.csv": "a0105d667524162f38e6be4fecf94d4f1c5d4fbbf379c0fa33b7debbb82fd42a",
     "toggle/dumps/sh2-memory-write-trace.csv": "3fdc6cb8579c706b1d6d173d13fb7656f261640716c822153652db60b0aab600",
     "toggle/dumps/smpc-input-trace.csv": "7a73353ded73ea7d1246f301cf92bfeade64733e62e1ce03669c56e1149d89fc",
     "fast-control/dumps/sh2-memory-write-trace.csv": "a5dee5f06f69926e7d13209cea60fbc1ae2bdaab92d64bb7e6dc31ba319c2f34",
@@ -72,10 +73,27 @@ def main():
     active = struct.unpack_from(">I", after, 0x79ae8)[0]
     assert active
     assert struct.unpack_from(">II", image, 0x908) == (0x602a1cc, 0x602a106)
+    writes = rows("handler-writes/dumps/sh2-memory-write-trace.csv")
+    addresses = (0x798dc, 0x798e0, 0x79b18, 0x79afc, 0x79ae8)
+    initial = [struct.unpack_from(">I", before, address)[0] for address in addresses]
+    entry = [r for r in writes if int(r["caller_target"], 0) == 0x602a106]
+    exit_ = [r for r in writes if int(r["caller_target"], 0) == 0x602a1cc]
+    assert len(entry) == 5 and len(exit_) == 6
+    entry_object = next(int(r["value"], 0) for r in entry
+                        if int(r["address"], 0) == 0x6079afc)
+    auxiliary = struct.unpack_from(">I", before, 0x7985c)[0]
     result = subprocess.check_output(
-        [sys.argv[1], dm, str(previous), str(current), str(enable), str(active)],
-        text=True).strip()
-    assert result == "21 0 0 1886", result
+        [sys.argv[1], dm, str(previous), str(current), str(enable), str(active),
+         *map(str, initial), str(entry_object), str(auxiliary)], text=True).splitlines()
+    assert result[2] == "21 0 0 1886", result
+    for line, label, trace in ((result[0], "enter", entry), (result[1], "exit", exit_)):
+        words = line.split()
+        assert words[0] == label
+        actual = list(map(int, words[1:]))
+        expected = {}
+        for row in trace:
+            expected[int(row["address"], 0)] = int(row["value"], 0)
+        assert actual == [expected[0x6000000 + address] for address in addresses], (actual, expected)
     print("Y press, queue record and retail dispatch target agree")
     return 0
 
