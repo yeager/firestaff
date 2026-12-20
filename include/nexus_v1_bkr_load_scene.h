@@ -107,6 +107,11 @@ int nexus_v1_bkr_device_presenter_init(Nexus_V1_BkrDevicePresenter *presenter,
     unsigned device, unsigned cartridge_row, const Nexus_V1_LoadPaletteClock *palette,
     const Nexus_V1_LoadControlPalettePulse *control_pulse);
 int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, int input);
+/* Host pointer coordinates use the 320x224 display. Hover selects a visible
+ * control and activate requests the same action as Accept. Pointer events do
+ * not advance the palette clocks. Outside clicks leave the state unchanged. */
+int nexus_v1_bkr_device_presenter_pointer(Nexus_V1_BkrDevicePresenter *presenter,
+    int x, int y, int activate);
 int nexus_v1_bkr_device_presenter_render(const Nexus_V1_BkrDevicePresenter *presenter,
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
     const Nexus_V1_SaturnBkrEntry *const cartridge[4],

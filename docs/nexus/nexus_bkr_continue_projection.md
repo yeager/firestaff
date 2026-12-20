@@ -407,3 +407,11 @@ A step advances both clocks and returns the navigation result. The caller
 owns input repeat and load-request handling. Real-data tests compare all
 supported presenter layouts against paired Ymir frames. Live title dispatch
 and complete saved-world restoration remain separate integration work.
+
+The presenter also accepts host pointer coordinates in the 320x224 display.
+Device hits use the visible VDP1 control centers, with nearest-center
+selection where enlarged controls overlap. Slot hits use the observed
+panel rectangles. Clicking a slot on the other panel switches to that
+device and requests a load only if the slot is occupied. These are host
+mouse bindings to the verified pad actions. Pointer events leave the
+palette clocks unchanged.

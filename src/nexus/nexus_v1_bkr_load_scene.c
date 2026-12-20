@@ -595,6 +595,64 @@ int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, i
     return result;
 }
 
+int nexus_v1_bkr_device_presenter_pointer(Nexus_V1_BkrDevicePresenter *presenter,
+    int x, int y, int activate)
+{
+    Nexus_V1_BkrLoadNavigation n;
+    int changed = 0, result;
+    if (!device_presenter_valid(presenter) || (activate != 0 && activate != 1))
+        return NEXUS_BKR_LOAD_INVALID;
+    n = presenter->navigation;
+    if (n.phase == NEXUS_BKR_LOAD_EXIT || x < 0 || x >= 320 || y < 0 || y >= 224)
+        return NEXUS_BKR_LOAD_UNCHANGED;
+    if (n.phase == NEXUS_BKR_LOAD_DEVICE) {
+        /* Centers of the three source-owned VDP1 controls. The enlarged
+         * selection can overlap a neighbour, so choose the nearest center. */
+        static const int centers[3][2] = {{268,184},{300,184},{284,200}};
+        int best = -1, distance = 0;
+        for (int i = 0; i < 3; ++i) {
+            int dx = x - centers[i][0], dy = y - centers[i][1];
+            int radius = n.device == (unsigned)i ? 13 : 8;
+            int d = dx * dx + dy * dy;
+            if (dx >= -radius && dx < radius && dy >= -radius && dy < radius &&
+                (best < 0 || d < distance)) {
+                best = i; distance = d;
+            }
+        }
+        if (best < 0) return NEXUS_BKR_LOAD_UNCHANGED;
+        changed = n.device != (unsigned)best;
+        n.device = (unsigned)best;
+        if (activate) {
+            result = nexus_v1_bkr_load_navigation_step(&n, NEXUS_BKR_LOAD_ACCEPT);
+            if (result != NEXUS_BKR_LOAD_UNCHANGED) {
+                presenter->navigation = n;
+                return result;
+            }
+        }
+    } else {
+        unsigned device, row;
+        if (x >= 26 && x < 134 && y >= 56 && y < 70) {
+            device = NEXUS_BKR_DEVICE_INTERNAL; row = 0;
+        } else if (x >= 186 && x < 294 && y >= 47 && y < 99) {
+            device = NEXUS_BKR_DEVICE_CARTRIDGE; row = (unsigned)(y - 47) / 13U;
+        } else return NEXUS_BKR_LOAD_UNCHANGED;
+        if (device != n.device && !activate) return NEXUS_BKR_LOAD_UNCHANGED;
+        changed = device != n.device ||
+            (device == NEXUS_BKR_DEVICE_CARTRIDGE && row != n.cartridge_row);
+        n.device = device;
+        if (device == NEXUS_BKR_DEVICE_CARTRIDGE) n.cartridge_row = row;
+        if (activate) {
+            result = nexus_v1_bkr_load_navigation_step(&n, NEXUS_BKR_LOAD_ACCEPT);
+            if (result != NEXUS_BKR_LOAD_UNCHANGED) {
+                presenter->navigation = n;
+                return result;
+            }
+        }
+    }
+    presenter->navigation = n;
+    return changed ? NEXUS_BKR_LOAD_REDRAW : NEXUS_BKR_LOAD_UNCHANGED;
+}
+
 int nexus_v1_bkr_device_presenter_render(const Nexus_V1_BkrDevicePresenter *p,
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
     const Nexus_V1_SaturnBkrEntry *const cartridge[4],

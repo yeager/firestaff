@@ -755,6 +755,18 @@ static int verify_cartridge_scene_at(const char *root, unsigned selected,
             nexus_v1_bkr_device_presenter_step(&stepped, -1) != NEXUS_BKR_LOAD_UNCHANGED ||
             stepped.control_pulse.color == before.control_pulse.color ||
             stepped.navigation.device != before.navigation.device) goto done;
+        if (nexus_v1_bkr_device_presenter_pointer(&stepped, 300, 184, 1) != NEXUS_BKR_LOAD_REDRAW ||
+            stepped.navigation.phase != NEXUS_BKR_LOAD_SLOT ||
+            stepped.navigation.device != NEXUS_BKR_DEVICE_CARTRIDGE ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 200, 80, 1) != NEXUS_BKR_LOAD_REQUEST ||
+            stepped.navigation.cartridge_row != 2U ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 200, 48, 1) != NEXUS_BKR_LOAD_REDRAW ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 200, 48, 1) != NEXUS_BKR_LOAD_UNCHANGED ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 20, 20, 1) != NEXUS_BKR_LOAD_UNCHANGED ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 80, 60, 1) != NEXUS_BKR_LOAD_REQUEST ||
+            stepped.navigation.device != NEXUS_BKR_DEVICE_INTERNAL ||
+            nexus_v1_bkr_device_presenter_pointer(&stepped, 80, 60, 2) != NEXUS_BKR_LOAD_INVALID)
+            goto done;
     }
     if (selected < 5U) presenter.navigation.phase = NEXUS_BKR_LOAD_SLOT;
     {
