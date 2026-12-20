@@ -16,6 +16,20 @@ stop is Creature Cavern group 19 at tick 13157, map 2 `(17,24,E)`:
 WUUF drops from HP 8 to 0 during the attempted long shelter retreat. The
 replay does not prove a complete unassisted campaign. Find a surviving route
 using native movement, combat and healing before claiming later progression.
+At that pose the live group is adjacent at `(18,24)`. The controller's
+four-step native retreat finds no free move, so merely calling it before the
+shelter does not change the failure. Skipping shelter recovery at that pose
+also leaves the same death at tick 13157. A separate, reverted trial avoided
+under-skilled Fireball attempts for all creature types: it reached the
+central room at tick 14048, then a different live group killed WUUF during
+the attempted Time shelter route. These are controller diagnostics, not
+evidence of an engine combat defect or normal-resource completion.
+A narrower reverted trial avoided under-skilled casts only against group 19.
+It killed that original group by tick 13554, passed a real Time shelter and
+continued through the Gem corridor, but WUUF died at tick 19752 near
+`(19,14)` while group 50 still had two creatures. The next controller work
+is a surviving native route or recovery at that second live-group frontier;
+the trial is not a passing campaign result.
 
 ## Gold57 and subsequent campaign verification (2026-12-15)
 
