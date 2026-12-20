@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron startup through regional glyph transfers and compact addressing. Full dungeon play remains unverified.
+
 - Add an optional physical PCE mouse for native Theron sessions with `--theron-native-mouse`. The standard pointer remains the default.
 
 - Preserve verified archive receipts when canonical DM2 members are missing or mismatched.
