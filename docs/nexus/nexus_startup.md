@@ -3561,6 +3561,12 @@ with zero drops. Its SHA-256 is
 `89a3d461bfe5c1c2b5352fc0bf9ebc491f7689c33c3c7402b82c38a833f52e55`.
 Set `FIRESTAFF_NEXUS_GAMEPLAY_VIEWPORT_TRACE` to the trace CSV and run
 `ctest -R nexus_gameplay_viewport_trace` to check the writer and values.
+The same boot's final Work RAM has SHA-256
+`4142765782b892dec258901be95a7648bf9bc76ffff753421ee15a2c93812f9c`.
+It contains mode two, both dividends at 256 and both scales at -256000.
+Set `FIRESTAFF_NEXUS_GAMEPLAY_COLD_PROJECTION_RAM` to this RAM capture
+and run `ctest -R nexus_gameplay_projection_cold_sh2` for the independent
+bounded SH-2 comparison against the cold-boot state.
 
 The scene texture resource owner can copy an initialized VDP1 allocator state,
 load a verified DGN bank and replace it on a level transition. It stages the

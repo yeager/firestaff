@@ -9,6 +9,7 @@ import sys
 from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, MASK, Machine, signed
 
 RAM_HASH = "06fac81b301048a6ff958a983c463eca2222791870861653b538542ec9a0ea11"
+COLD_RAM_HASH = "4142765782b892dec258901be95a7648bf9bc76ffff753421ee15a2c93812f9c"
 RETURN = 0x060ff100
 
 
@@ -62,14 +63,20 @@ class ProjectionMachine(Machine):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cold", action="store_true", help="use the cold-boot viewport capture")
     parser.add_argument("dm", type=Path, nargs="?", default=os.environ.get("FIRESTAFF_NEXUS_JAPANESE_DM_BIN"))
-    parser.add_argument("ram", type=Path, nargs="?", default=os.environ.get("FIRESTAFF_NEXUS_GAMEPLAY_PROJECTION_RAM"))
+    parser.add_argument("ram", type=Path, nargs="?")
     args = parser.parse_args()
+    if not args.ram:
+        path = os.environ.get("FIRESTAFF_NEXUS_GAMEPLAY_COLD_PROJECTION_RAM" if args.cold
+                              else "FIRESTAFF_NEXUS_GAMEPLAY_PROJECTION_RAM")
+        args.ram = Path(path) if path else None
     if not args.dm or not args.ram:
         print("SKIP: authenticated gameplay projection inputs unavailable")
         return 77
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
-    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
+    if (hashlib.sha256(dm).hexdigest() != DM_HASH or
+            hashlib.sha256(ram).hexdigest() != (COLD_RAM_HASH if args.cold else RAM_HASH)):
         raise ValueError("Input identity mismatch")
     for start, end in ((0x060116ba, 0x060116ce), (0x06025224, 0x06025256),
                        (0x06089644, 0x0608969e), (0x060896a0, 0x060896e6),
