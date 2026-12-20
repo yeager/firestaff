@@ -761,6 +761,15 @@ set_tests_properties(nexus_v1_hud_marker_words_real PROPERTIES
     LABELS "nexus;saturn;ymir;vdp1;real-data;skip-safe"
     SKIP_RETURN_CODE 77)
 add_executable(test_nexus_v1_hud_scene_real tests/test_nexus_v1_hud_scene_real.c)
+add_executable(test_nexus_v1_saturn_stats tests/test_nexus_v1_saturn_stats.c)
+target_link_libraries(test_nexus_v1_saturn_stats PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_saturn_stats COMMAND test_nexus_v1_saturn_stats)
+set_tests_properties(nexus_v1_saturn_stats PROPERTIES LABELS "nexus;saturn;stats")
+add_executable(test_nexus_v1_hud_stat_bars_real tests/test_nexus_v1_hud_stat_bars_real.c)
+target_link_libraries(test_nexus_v1_hud_stat_bars_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_hud_stat_bars_real COMMAND test_nexus_v1_hud_stat_bars_real)
+set_tests_properties(nexus_v1_hud_stat_bars_real PROPERTIES
+    LABELS "nexus;saturn;hud;real-data;skip-safe" SKIP_RETURN_CODE 77)
 target_link_libraries(test_nexus_v1_hud_scene_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_hud_scene_real COMMAND test_nexus_v1_hud_scene_real)
 set_tests_properties(nexus_v1_hud_scene_real PROPERTIES
@@ -1504,6 +1513,12 @@ add_test(NAME nexus_v1_dungeon_start_provenance
          COMMAND test_nexus_v1_dungeon_start_provenance)
 set_tests_properties(nexus_v1_dungeon_start_provenance PROPERTIES
     LABELS "nexus;startup;provenance;tier4")
+add_test(NAME nexus_v1_dungeon_start_real_data
+         COMMAND test_nexus_v1_dungeon_start_provenance --real-data)
+set_tests_properties(nexus_v1_dungeon_start_real_data PROPERTIES
+    ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus"
+    SKIP_RETURN_CODE 77
+    LABELS "nexus;startup;provenance;real-media;skip-safe;tier4")
 
 add_executable(test_nexus_v1_leader_switch
     tests/test_nexus_v1_leader_switch.c)
@@ -44666,6 +44681,32 @@ add_executable(test_nexus_v1_dgn_material_raster
         LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77
     )
+    add_executable(test_nexus_v1_cold_game_display
+        tests/test_nexus_v1_cold_game_display.c)
+    target_include_directories(test_nexus_v1_cold_game_display PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_nexus_v1_cold_game_display PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_cold_game_display
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_cold_game_display.py
+            $<TARGET_FILE:test_nexus_v1_cold_game_display>)
+    set_tests_properties(nexus_v1_cold_game_display PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_v1_cold_game_replayed_display
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_cold_game_display.py
+            $<TARGET_FILE:test_nexus_v1_cold_game_display>
+            $<TARGET_FILE:test_nexus_v1_cold_game_vdp1_replay>)
+    set_tests_properties(nexus_v1_cold_game_replayed_display PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp1;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_vdp1_sources
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_vdp1_sources.py)
+    set_tests_properties(nexus_cold_game_vdp1_sources PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp1;real-data;source-lock;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_v1_vdp2_scene_frame1605_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_scene_frame1605_real.py
@@ -48365,6 +48406,23 @@ add_test(NAME nexus_v1_vdp1_frame1605_dgn_stepper_real
 set_tests_properties(nexus_v1_vdp1_frame1605_dgn_stepper_real PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "nexus;saturn;vdp1;ymir;frame1605;dgn;real-data;capture-only;skip-safe")
+
+add_executable(test_nexus_v1_cold_game_vdp1_replay
+    tests/test_nexus_v1_vdp1_frame1605_dgn_stepper_real.c
+    src/nexus/nexus_v1_vdp1_ymir_stepper_capture.c
+    src/shared/firestaff_x68k_media_classify.c
+    src/shared/firestaff_x68k_media_receipt.c)
+target_compile_definitions(test_nexus_v1_cold_game_vdp1_replay PRIVATE NEXUS_COLD_GAME_PROFILE)
+target_include_directories(test_nexus_v1_cold_game_vdp1_replay PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_cold_game_vdp1_replay PRIVATE firestaff_nexus)
+if(NOT MSVC)
+    target_compile_options(test_nexus_v1_cold_game_vdp1_replay PRIVATE
+        -std=c99 -Wall -Wextra -pedantic -O2)
+endif()
+add_test(NAME nexus_v1_cold_game_vdp1_replay COMMAND test_nexus_v1_cold_game_vdp1_replay)
+set_tests_properties(nexus_v1_cold_game_vdp1_replay PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;saturn;vdp1;ymir;real-data;capture-only;skip-safe")
 
 add_executable(test_nexus_v1_title_mapd_tibg_admission
     tests/test_nexus_v1_title_mapd_tibg_admission.c)
@@ -77191,6 +77249,14 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)
+    add_test(NAME nexus_cold_game_scene_queue
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_scene_queue.py
+            $<TARGET_FILE:test_nexus_title_scene_project_real>
+            $<TARGET_FILE:test_nexus_scene_texture_bank_real>)
+    set_tests_properties(nexus_cold_game_scene_queue PROPERTIES
+        LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_test(NAME nexus_title_scene_project_real
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_scene_project_real.py
@@ -77272,6 +77338,165 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_scene_vram_init_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_cold_game_grid_projection
+        tests/test_nexus_cold_game_grid_projection.c)
+    target_link_libraries(test_nexus_cold_game_grid_projection PRIVATE firestaff_nexus)
+    add_test(NAME nexus_cold_game_grid_projection
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_grid_projection.py
+            $<TARGET_FILE:test_nexus_cold_game_grid_projection>)
+    set_tests_properties(nexus_cold_game_grid_projection PROPERTIES
+        LABELS "nexus;scene;projection;vdp1;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_cold_game_launcher
+        tests/test_nexus_cold_game_launcher.c
+        src/engine/m11_game_input_mapping.c src/engine/input_remap_m11.c)
+    target_link_libraries(test_nexus_cold_game_launcher PRIVATE firestaff_nexus SDL3::SDL3)
+    add_test(NAME nexus_cold_game_launcher COMMAND test_nexus_cold_game_launcher)
+    set_tests_properties(nexus_cold_game_launcher PROPERTIES
+        LABELS "nexus;startup;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_movement
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_movement PROPERTIES
+        LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_view
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_view.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_view PROPERTIES
+        LABELS "nexus;camera;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_pitch_release
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_pitch_release.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_pitch_release PROPERTIES
+        LABELS "nexus;camera;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_raster_order
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_raster_order.py)
+    set_tests_properties(nexus_cold_raster_order PROPERTIES
+        LABELS "nexus;camera;raster;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_ymir_depth_shift
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_ymir_depth_shift.py)
+    set_tests_properties(nexus_ymir_depth_shift PROPERTIES
+        LABELS "nexus;camera;raster;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(nexus_magic_composer_probe tests/nexus_magic_composer_probe.c)
+    target_link_libraries(nexus_magic_composer_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_composer_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_composer_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_composer_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_undo_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_undo_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_undo_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_direction_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_direction_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_direction_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_clear_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_clear_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_clear_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_restore_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_restore_capture.py
+            $<TARGET_FILE:nexus_magic_composer_probe>)
+    set_tests_properties(nexus_magic_restore_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_dash
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_dash.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_dash PROPERTIES
+        LABELS "nexus;movement;hud;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_fast_turn
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_fast_turn.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_fast_turn PROPERTIES
+        LABELS "nexus;movement;camera;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    foreach(direction left right backward strafe-left strafe-right)
+        if(direction MATCHES "^strafe-")
+            string(REPLACE "-" "_" input_test "nexus_cold_game_${direction}")
+        elseif(direction STREQUAL "backward")
+            set(input_test nexus_cold_game_backward)
+        else()
+            set(input_test nexus_cold_game_turn_${direction})
+        endif()
+        foreach(duration short long)
+            if(duration STREQUAL "long")
+                set(mode "--${direction}-long")
+            else()
+                set(mode "--${direction}")
+            endif()
+            add_test(NAME ${input_test}_${duration}
+                COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
+                    $<TARGET_FILE:test_nexus_cold_game_launcher> ${mode})
+            set_tests_properties(${input_test}_${duration} PROPERTIES
+                LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+        endforeach()
+        add_test(NAME ${input_test}_pixels
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
+                $<TARGET_FILE:test_nexus_cold_game_launcher> --${direction})
+        set_tests_properties(${input_test}_pixels PROPERTIES
+            LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    endforeach()
+    add_executable(test_nexus_v1_viewport_depth_step
+        tests/test_nexus_v1_viewport_depth_step.c)
+    target_link_libraries(test_nexus_v1_viewport_depth_step PRIVATE firestaff_nexus)
+    add_test(NAME nexus_v1_viewport_depth_step COMMAND test_nexus_v1_viewport_depth_step)
+    set_tests_properties(nexus_v1_viewport_depth_step PROPERTIES LABELS "nexus;viewport")
+    add_test(NAME nexus_cold_game_movement_long
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher> --long)
+    set_tests_properties(nexus_cold_game_movement_long PROPERTIES
+        LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_movement_pixels
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher> --moved)
+    set_tests_properties(nexus_cold_game_movement_pixels PROPERTIES
+        LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_launcher_pixels
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_launcher_pixels.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher>)
+    set_tests_properties(nexus_cold_game_launcher_pixels PROPERTIES
+        LABELS "nexus;startup;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_cold_game_capture_source
+        tests/test_nexus_cold_game_capture_source.c)
+    target_link_libraries(test_nexus_cold_game_capture_source PRIVATE firestaff_nexus)
+    add_test(NAME nexus_cold_game_capture_source COMMAND test_nexus_cold_game_capture_source)
+    set_tests_properties(nexus_cold_game_capture_source PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_clock
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_clock.py)
+    set_tests_properties(nexus_cold_game_clock PROPERTIES
+        LABELS "nexus;saturn;clock;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_cold_game_grid_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_grid_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_cold_game_grid_real PROPERTIES
+        LABELS "nexus;scene;terrain;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_test(NAME nexus_flat_grid_geometry_real
         COMMAND ${Python3_EXECUTABLE}

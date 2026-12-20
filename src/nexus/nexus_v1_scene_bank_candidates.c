@@ -49,8 +49,8 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
         if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
             !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control)) return 0;
         /* The clipper replaces wholly offscreen faces with four identical
-         * sentinel corners. Such ground faces have zero raster area. */
-        if (ground && result.texture.corners[0] == UINT32_C(0xffffff80) &&
+         * sentinel corners. They have zero raster area for meshes and ground. */
+        if (result.texture.corners[0] == UINT32_C(0xffffff80) &&
             result.texture.corners[1] == UINT32_C(0xffffff80) &&
             result.texture.corners[2] == UINT32_C(0xffffff80) &&
             result.texture.corners[3] == UINT32_C(0xffffff80)) {

@@ -60,6 +60,11 @@ uint64_t nexus_v1_world_hash(Nexus_V1_World *world) {
             h = fnv64(h, UINT64_C(0x5455524e53504545));
             h = fnv64(h, (uint32_t)world->saturn_turn_speed);
         }
+        if (world->saturn_dash || world->saturn_quarter_remaining) {
+            h = fnv64(h, UINT64_C(0x444153485455524e));
+            h = fnv64(h, (uint32_t)world->saturn_dash);
+            h = fnv64(h, (uint16_t)world->saturn_quarter_remaining);
+        }
     }
 
     h = fnv64(h, NEXUS_HASH_SEED_OBJECT);
@@ -153,6 +158,8 @@ void nexus_v1_world_reset(Nexus_V1_World *world) {
     world->transition_pending = 0;
     world->saturn_pose_bound = 0;
     world->saturn_turn_speed = 0;
+    world->saturn_dash = 0;
+    world->saturn_quarter_remaining = 0;
     world->state_hash = FNV64_OFFSET;
 }
 
@@ -167,6 +174,8 @@ void nexus_v1_party_place(Nexus_V1_World *world,
         (dir >= 0 && dir != world->party_dir)) {
         world->saturn_pose_bound = 0;
         world->saturn_turn_speed = 0;
+        world->saturn_dash = 0;
+        world->saturn_quarter_remaining = 0;
     }
     world->party_level = level;
     world->party_x     = x;
@@ -201,6 +210,8 @@ int nexus_v1_world_bind_saturn_pose(Nexus_V1_World *world,
     world->saturn_heading = heading;
     world->saturn_pose_bound = 1;
     world->saturn_turn_speed = 0;
+    world->saturn_dash = 0;
+    world->saturn_quarter_remaining = 0;
     return 1;
 }
 
@@ -592,7 +603,11 @@ size_t nexus_v1_world_serialize_size(const Nexus_V1_World *world) {
         world->object_count > NEXUS_MAX_OBJECTS || world->event_count < 0 ||
         world->event_count > NEXUS_MAX_EVENTS ||
         !world_saturn_turn_speed_valid(world->saturn_turn_speed) ||
-        (world->saturn_turn_speed && !world->saturn_pose_bound) ||
+        (world->saturn_dash != 0 && world->saturn_dash != 1) ||
+        world->saturn_quarter_remaining < -0x4000 ||
+        world->saturn_quarter_remaining > 0x4000 ||
+        ((world->saturn_turn_speed || world->saturn_dash ||
+          world->saturn_quarter_remaining) && !world->saturn_pose_bound) ||
         (world->saturn_pose_bound &&
          (!world_saturn_pose_normalize(world, world->saturn_placement, 16,
               world->saturn_heading, normalized) ||
@@ -615,7 +630,7 @@ size_t nexus_v1_world_serialize_size(const Nexus_V1_World *world) {
         n += 4 + tc * (4+4+4+4+4+4);
     }
     /* world_tick + transition + hash */
-    n += 8 + 4 + 4 + 4 + 4 + 8 + 28 + 4;
+    n += 8 + 4 + 4 + 4 + 4 + 8 + 28 + 4 + 4;
     return n;
 }
 
@@ -700,6 +715,8 @@ size_t nexus_v1_world_serialize(const Nexus_V1_World *world,
         p += 24;
     }
     p = wr32(p, (uint32_t)world->saturn_turn_speed);
+    p = wr16(p, (uint16_t)world->saturn_dash);
+    p = wr16(p, (uint16_t)world->saturn_quarter_remaining);
     return (size_t)(p - (uint8_t *)buf);
 }
 
@@ -719,7 +736,7 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
     p = rd16(p, &version);
     /* Version 1 omitted object IDs. Linked objects cannot be restored safely
      * from that representation. Empty version 1 worlds remain readable. */
-    if (version != 1 && version != 2 && version != 3 && version != NEXUS_WORLD_SAVE_VERSION)
+    if (version != 1 && version != 2 && version != 3 && version != 4 && version != NEXUS_WORLD_SAVE_VERSION)
         return NEXUS_SAVE_ERR_VERSION;
     p = rd16(p, &pad16);
 
@@ -810,6 +827,8 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
     p = rd64(p, &world->state_hash);
     world->saturn_pose_bound = 0;
     world->saturn_turn_speed = 0;
+    world->saturn_dash = 0;
+    world->saturn_quarter_remaining = 0;
     if (version >= 3) {
         uint32_t bound, height;
         uint16_t heading, reserved;
@@ -835,6 +854,18 @@ int nexus_v1_world_deserialize(Nexus_V1_World *world,
         if (v32 > INT32_MAX || !world_saturn_turn_speed_valid((int32_t)v32) ||
             (v32 && !world->saturn_pose_bound)) return NEXUS_SAVE_ERR_SIZE;
         world->saturn_turn_speed = (int32_t)v32;
+    }
+    if (version >= 5) {
+        uint16_t dash, remaining;
+        int32_t signed_remaining;
+        REQUIRE_WORLD_BYTES(4);
+        p = rd16(p, &dash);
+        p = rd16(p, &remaining);
+        signed_remaining = remaining < 0x8000U ? (int32_t)remaining : (int32_t)remaining - 0x10000;
+        if (dash > 1 || signed_remaining < -0x4000 || signed_remaining > 0x4000 ||
+            ((dash || signed_remaining) && !world->saturn_pose_bound)) return NEXUS_SAVE_ERR_SIZE;
+        world->saturn_dash = dash;
+        world->saturn_quarter_remaining = (int16_t)signed_remaining;
     }
     {
         int i;

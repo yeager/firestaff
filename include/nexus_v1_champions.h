@@ -122,6 +122,9 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
                                          const uint8_t *source,
                                          size_t source_size);
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index);
+/* Initialize the host liveness projection for selected retail New Game rows.
+ * Returns zero without changes if the party or its source rows are invalid. */
+int nexus_v1_champion_activate_new_game_party(Nexus_V1_ChampionPool *pool);
 int nexus_v1_champion_unrecruit_last(Nexus_V1_ChampionPool *pool);
 int nexus_v1_champion_resurrect(Nexus_V1_ChampionPool *pool, int party_slot);
 /* Presentation needs valid party records, including members whose runtime

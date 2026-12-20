@@ -744,3 +744,46 @@ node's transform. The all-level test checks the generated face indices,
 texture selectors and flags against the retail cell data. Exact frame
 parity is established for the LEV01 New Game capture only. Other levels and
 camera positions still require independent capture comparisons.
+
+## Cold-boot terrain window
+
+The cold-boot WRAM contains the generated 11 by 11 ground window at
+(24,42). The native terrain generator matches all 484 vertices, 121 face
+indices and normals. Material flags and selectors also match all 121 rows
+using the captured texture state. The test verifies the WRAM and LEV01 hashes
+before comparison. It does not establish which generated faces produced
+individual VDP1 commands. Run `ctest -R nexus_cold_game_grid_real` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` and `FIRESTAFF_NEXUS_DATA_DIR` set.
+
+The native camera and ground projection also produce 24 quads matching the
+cold-boot VDP1 command corners up to cyclic rotation or reversed winding.
+Each match has the same texture address, dimensions, encoding and, for
+indexed textures, palette address. This is a geometry and descriptor
+comparison. It does not establish the command's execution order or unique
+ownership when another source face has identical geometry. Run
+`ctest -R nexus_cold_game_grid_projection` with the same evidence variables.
+
+## Cold-boot scene queue
+
+The native scene renderer generates 138 textured packets for the cold-boot
+New Game view. All 138 match the Ymir packets in order, including texture,
+corners, shading and packet fields. The rendered VDP1 viewport and composed
+RGB frame also match the captured display. The test binds captured texture,
+lighting and display state and does not establish a live producer for them.
+
+Run `ctest -R nexus_cold_game_scene_queue` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR`,
+`FIRESTAFF_NEXUS_DATA_DIR` and
+`FIRESTAFF_NEXUS_COLD_GAME_REFERENCE_DIR` set. The reference directory
+contains the retained `title-hud-evidence`, `title-texture-evidence`,
+`japanese-retail` and `frame300-scene` fixtures used by the shared scene
+regression. All inputs are hash checked.
+
+The cold-boot queue test also verifies the loaded LEV01 texture bank against
+all 122 retail images and 119 palettes. The verifier accepts `--cold-boot`
+to select the pinned cold-boot hashes.
+
+The same test runs the native texture loader after resetting its pool from
+the captured layout. It checks all 122 descriptors and 119 palettes and
+repeats the release/reload cycle. The reserved VRAM and pool layout still
+come from the capture.

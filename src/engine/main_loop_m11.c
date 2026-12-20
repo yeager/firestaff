@@ -18,6 +18,8 @@
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_mechanics.h"
+#include "nexus_v1_movement.h"
 #include "nexus_v1_frame_clock.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_hud_scene.h"
@@ -1976,12 +1978,12 @@ static void m11_composite_nexus_pause(const M11_GameViewState *view,
             &view->nexusEngine->item_ibs_bank, rgba, capacity);
 }
 
-static void m11_composite_nexus_full_stat_bars(const M11_GameViewState *view,
+static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
                                                 uint8_t *rgba, size_t capacity)
 {
     const Nexus_V1_Engine *engine = view ? view->nexusEngine : NULL;
     if (engine && nexus_v1_champion_panel_geometry_ready(engine))
-        (void)nexus_v1_hud_composite_full_stat_bars(&engine->ui,
+        (void)nexus_v1_hud_composite_stat_bars(&engine->ui,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
@@ -2085,7 +2087,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     nexus_v1_engine_hud_leader_marker(gameView->nexusEngine),
                     pool->leader_index, native_rgba, sizeof(native_rgba),
                     NEXUS_FB_W, NEXUS_FB_H);
-                m11_composite_nexus_full_stat_bars(gameView, native_rgba, sizeof(native_rgba));
+                m11_composite_nexus_stat_bars(gameView, native_rgba, sizeof(native_rgba));
                 m11_composite_nexus_pause(gameView, native_rgba, sizeof(native_rgba));
                 M11_GameView_DrawNexusPointerOverlay(gameView, native_rgba,
                     NEXUS_FB_W, NEXUS_FB_H);
@@ -13716,6 +13718,59 @@ static M11_GameInputResult m11_held_nexus_mouse_motion(M11_GameViewState *view)
     return m11_current_mouse_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
 }
 
+static int m11_nexus_view_enabled(const M11_GameViewState *view)
+{
+    return view && view->active && view->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
+        !M11_GameView_IsPaused(view) && view->nexusEngine && view->nexusEngine->viewport &&
+        view->nexusEngine->viewport->source_scene && view->nexusState.level_loaded &&
+        !view->nexusState.title_active && !view->nexusState.startup_save_select_active &&
+        !view->nexusState.champion_select_active && !view->nexusState.hand_pointer_active;
+}
+
+static int m11_nexus_shift_down(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    return (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+#else
+    return (SDL_GetModState() & KMOD_SHIFT) != 0;
+#endif
+}
+
+static void m11_nexus_record_direction_press(M11_GameViewState *view, int scancode)
+{
+    M12_MenuInput input;
+    int command;
+    if (!m11_nexus_view_enabled(view) || m11_nexus_shift_down() ||
+        !view->nexusEngine->mechanics) return;
+    input = M11_NexusMovementInputFromScancode(scancode);
+    if (input == M12_MENU_INPUT_NONE)
+        input = m11_motion_input_from_scancode((SDL_Scancode)scancode);
+    command = M11_NexusMovementCommandFromInput(input);
+    if (command != NEXUS_CMD_NONE)
+        nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
+            (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
+}
+
+/* Only physical button-down events participate in double taps. The held
+ * mouse route repeats movement without manufacturing new presses. */
+static void m11_nexus_record_pointer_press(M11_GameViewState *view, int x, int y)
+{
+    const Nexus_HitRect *pad;
+    M12_MenuInput input;
+    int command;
+    if (!view || view->sourceKind != M11_GAME_SOURCE_NEXUS_DGN ||
+        !view->nexusEngine || !view->nexusEngine->mechanics ||
+        !view->nexusState.level_loaded || view->nexusState.title_active ||
+        view->nexusState.startup_save_select_active || view->nexusState.champion_select_active ||
+        view->nexusEngine->hud_hit_rect_count != NEXUS_HIT_RECT_COUNT) return;
+    pad = &view->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
+    input = M11_NexusMovementPadInputAt(x, y, pad->x1, pad->y1, pad->x2, pad->y2);
+    command = M11_NexusMovementCommandFromInput(input);
+    if (command != NEXUS_CMD_NONE)
+        nexus_mechanics_saturn_press(view->nexusEngine->mechanics, command,
+            (uint32_t)((uint64_t)SDL_GetTicks() * 60u / 1000u));
+}
+
 static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
     int count = 0;
     int i;
@@ -13724,6 +13779,14 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
 #else
     const Uint8* keys = SDL_GetKeyboardState(&count);
 #endif
+    if (m11_nexus_view_enabled(gameView) && m11_nexus_shift_down() && keys &&
+        ((count > SDL_SCANCODE_UP && keys[SDL_SCANCODE_UP]) ||
+         (count > SDL_SCANCODE_DOWN && keys[SDL_SCANCODE_DOWN]) ||
+         (count > SDL_SCANCODE_W && keys[SDL_SCANCODE_W]) ||
+         (count > SDL_SCANCODE_S && keys[SDL_SCANCODE_S]) ||
+         (count > SDL_SCANCODE_KP_8 && keys[SDL_SCANCODE_KP_8]) ||
+         (count > SDL_SCANCODE_KP_2 && keys[SDL_SCANCODE_KP_2])))
+        return M12_MENU_INPUT_NONE;
     static const SDL_Scancode preferred[] = {
         SDL_SCANCODE_UP,
         SDL_SCANCODE_W,
@@ -14768,6 +14831,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, (int)ev.button.x, (int)ev.button.y,
                         &mappedX, &mappedY)) {
+                    m11_nexus_record_pointer_press(gameView, mappedX, mappedY);
                     *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     if (*gameViewResult != M11_GAME_INPUT_IGNORED)
@@ -15137,6 +15201,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (!ev.key.repeat)
+                        m11_nexus_record_direction_press(gameView, (int)ev.key.scancode);
+                    if (m11_nexus_view_enabled(gameView) &&
+                        M11_NexusViewSelectorFromScancode((int)ev.key.scancode,
+                            (ev.key.mod & SDL_KMOD_SHIFT) != 0))
+                        return M12_MENU_INPUT_NONE;
                     mappedInput = M11_NexusLeaderInputFromScancode(
                         (int)ev.key.scancode,
                         (ev.key.mod & SDL_KMOD_SHIFT) != 0);
@@ -15598,6 +15668,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, (int)ev.button.x, (int)ev.button.y,
                         &mappedX, &mappedY)) {
+                    m11_nexus_record_pointer_press(gameView, mappedX, mappedY);
                     *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     if (*gameViewResult != M11_GAME_INPUT_IGNORED)
@@ -15952,6 +16023,12 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (!ev.key.repeat)
+                        m11_nexus_record_direction_press(gameView, (int)ev.key.keysym.scancode);
+                    if (m11_nexus_view_enabled(gameView) &&
+                        M11_NexusViewSelectorFromScancode((int)ev.key.keysym.scancode,
+                            (ev.key.keysym.mod & KMOD_SHIFT) != 0))
+                        return M12_MENU_INPUT_NONE;
                     mappedInput = M11_NexusLeaderInputFromScancode(
                         (int)ev.key.keysym.scancode,
                         (ev.key.keysym.mod & KMOD_SHIFT) != 0);
@@ -17361,6 +17438,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         m11_present_launcher(launcherFramebuffer, modernRgba, useModern);
     }
     int gameFrameNeedsPresent = 0;
+    uint32_t nexusViewClock = 0;
     uint32_t foodClockLastMs = (uint32_t)SDL_GetTicks();
     unsigned int observedLaunchSerial = 0;
     M11_CsbFmtownsGameClock csbFmtownsGameClock = {0u, 0u};
@@ -17503,6 +17581,47 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int timerPauseBefore = gameView.sessionTimerForcedPauseDialogActive;
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
+            if (m11_nexus_view_enabled(&gameView)) {
+                Nexus_Viewport *viewport = gameView.nexusEngine->viewport;
+                int count = 0, up = 0, down = 0, selector, changed = 0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+                const bool *keys = SDL_GetKeyboardState(&count);
+#else
+                const Uint8 *keys = SDL_GetKeyboardState(&count);
+#endif
+                if (keys && m11_nexus_shift_down()) {
+                    int codes[] = {SDL_SCANCODE_UP, SDL_SCANCODE_W, SDL_SCANCODE_KP_8,
+                                   SDL_SCANCODE_DOWN, SDL_SCANCODE_S, SDL_SCANCODE_KP_2};
+                    for (int i = 0; i < 6; ++i) {
+                        if (codes[i] < count && keys[codes[i]]) {
+                            int direction = M11_NexusViewSelectorFromScancode(codes[i], 1);
+                            up |= direction < 0;
+                            down |= direction > 0;
+                        }
+                    }
+                }
+                selector = up == down ? 0 : up ? -1 : 1;
+                if (selector || viewport->source_scene->tilt[0] ||
+                    (viewport->depth_history.valid &&
+                     (viewport->depth_history.current != viewport->depth_history.next ||
+                      viewport->depth_history.current_shift != viewport->depth_history.next_shift))) {
+                    /* Accumulate 60 Hz video frames independently of the
+                     * slower dungeon tick. Bound catch-up after a stall. */
+                    nexusViewClock += (loopDeltaMs > 100u ? 100u : loopDeltaMs) * 60u;
+                    while (nexusViewClock >= 1000u) {
+                        int step = nexus_viewport_step_gameplay_view(viewport, selector);
+                        changed |= step > 0;
+                        if (step > 0 && nexusViewClock >= 2000u)
+                            nexus_viewport_render(viewport, gameView.nexusEngine);
+                        nexusViewClock -= 1000u;
+                    }
+                } else nexusViewClock = 0;
+                if (changed) {
+                    m11_draw_game_frame_for_loop(&gameView, o->debug,
+                        &perfLoopDrawMs, &perfLoopDrawCount);
+                    gameFrameNeedsPresent = 1;
+                }
+            } else nexusViewClock = 0;
             /* Native video edges continue while F0352 waits. */
             const int csbEyeWaitBeforeVblank =
                 gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&

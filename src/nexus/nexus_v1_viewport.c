@@ -1,11 +1,49 @@
 
 #include "nexus_v1_viewport.h"
+#include "nexus_v1_mechanics.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_saturn_position.h"
 #include <stdlib.h>
 #include <limits.h>
 #include <string.h>
 #include <stdio.h>
+
+int nexus_viewport_advance_scene_depth(Nexus_Viewport *vp)
+{
+    if (!vp || !vp->depth_history.valid ||
+        (vp->depth_history.current == vp->depth_history.next &&
+         vp->depth_history.current_shift == vp->depth_history.next_shift)) return 0;
+    vp->depth_history.current = vp->depth_history.next;
+    vp->depth_history.current_shift = vp->depth_history.next_shift;
+    return 1;
+}
+
+int nexus_viewport_step_gameplay_view(Nexus_Viewport *vp, int selector)
+{
+    Nexus_V1_ViewportSceneBinding *binding;
+    uint16_t pitch;
+    int32_t before, after, step;
+    int result;
+    if (!vp || !(binding = vp->source_scene)) return -1;
+    /* A video edge advances the bucket origin even when the camera stops.
+     * Rendering the same edge again must retain the origin already selected. */
+    pitch = binding->tilt[0];
+    before = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+    result = nexus_v1_saturn_view_step(&pitch, selector);
+    if (result < 0) return result;
+    if (result == 0) {
+        return nexus_viewport_advance_scene_depth(vp);
+    }
+    after = pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+    /* The retail camera adds the signed pitch word times eight to Y.
+     * The binding already owns the initial vertical step. */
+    step = (int32_t)binding->vertical_step + after - before;
+    if (step < INT16_MIN || step > INT16_MAX) return -1;
+    nexus_viewport_advance_scene_depth(vp);
+    binding->tilt[0] = pitch;
+    binding->vertical_step = (int16_t)step;
+    return 1;
+}
 
 const char *nexus_viewport_gameplay_scene_status_name(Nexus_V1_ViewportSceneStatus status)
 {
@@ -55,6 +93,7 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
         !binding->transforms || !binding->transform_capacity || !binding->frame ||
         !binding->hud || !binding->workspace->queue)) return 0;
     vp->source_scene = binding;
+    memset(&vp->depth_history, 0, sizeof(vp->depth_history));
     vp->source_scene_frame_valid = 0;
     vp->source_scene_status = binding ? NEXUS_VIEWPORT_SCENE_WAITING : NEXUS_VIEWPORT_SCENE_UNBOUND;
     /* A receipt from the previous route cannot describe the new binding. */
@@ -145,6 +184,8 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         scene.direction = direction;
     }
     hud = *b->hud;
+    hud.dash_icon = engine->mechanics && engine->mechanics->saturn_dash &&
+        engine->hud_dash_icon_bound ? engine->hud_dash_icon : NULL;
     if (b->workspace->hud_workspace) hud.workspace = b->workspace->hud_workspace;
     if (!nexus_v1_hud_scene_bind_party(&hud, &engine->champions)) {
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_PARTY_INVALID);
@@ -158,11 +199,12 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_QUEUE_INVALID);
         return;
     }
-    if (nexus_v1_game_scene_render_hud(b->frame, &scene, b->workspace, &engine->game,
+    if (nexus_v1_game_scene_render_hud_depth(b->frame, &scene, b->workspace, &engine->game,
             engine->game.current_level, b->radius, b->vertical_offset, b->tilt,
             &b->camera, b->height_offset, b->vertical_step, dm, dm_size,
             b->camera_parent, b->scene_parent, b->transforms, b->transform_capacity,
-            &b->camera, &b->window, &hud, &b->scene_receipt, &b->hud_receipt))
+            &b->camera, &b->window, &hud, &b->scene_receipt, &b->hud_receipt,
+            &vp->depth_history))
     {
         vp->source_scene_frame_valid = 1;
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_READY);

@@ -11,30 +11,63 @@ static int64_t signed_word(uint32_t x)
 {
     return (x & UINT32_C(0x80000000)) ? (int64_t)x - INT64_C(0x100000000) : x;
 }
+int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
+    int32_t base, int32_t *shift)
+{
+    uint32_t span;
+    int32_t count = 0, value;
+    if (!shift || minimum > maximum || base < 0 || base > 31) return 0;
+    /* SH-2 060899c6..060899f0 shifts the wrapped difference until
+     * its sign bit is set, then clamps the resulting shift at zero. */
+    span = ((uint32_t)maximum - (uint32_t)minimum) << 1;
+    while (!(span & UINT32_C(0x80000000)) && count < 32) {
+        span <<= 1;
+        ++count;
+    }
+    value = base + 17 - count;
+    *shift = value < 0 ? 0 : value;
+    return 1;
+}
+int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
+    uint32_t mode, int32_t *output)
+{
+    int32_t lo, hi;
+    uint32_t sum = 0, selected, choice;
+    unsigned i;
+    if (!depths || !output) return 0;
+    lo = hi = depths[0];
+    for (i = 0; i < 4; ++i) {
+        if (depths[i] < lo) lo = depths[i];
+        if (depths[i] > hi) hi = depths[i];
+        sum += (uint32_t)depths[i];
+    }
+    if (mode) choice = mode == 1 ? 1 : mode == 0x1001u ? 2 : 3;
+    else if ((face_flags & 0x3000u) == 0) choice = 1;
+    else if ((face_flags & 0x3000u) == 0x1000u) choice = 2;
+    else choice = 3;
+    selected = choice == 1 ? (uint32_t)lo : choice == 2 ? (uint32_t)hi : shar(sum, 2);
+    *output = (int32_t)signed_word(selected);
+    return 1;
+}
 int nexus_v1_scene_depth_bucket(const int32_t depths[4], uint32_t visibility,
     int backfaces_enabled, uint16_t face_flags, uint32_t mode,
     int32_t near_depth, int32_t shift, uint32_t count, uint32_t *bucket)
 {
-    int32_t lo, hi;
-    uint32_t sum=0, selected, delta, result, choice;
+    int32_t hi, selected_depth;
+    uint32_t selected, delta, result;
     unsigned i;
     if (!depths || !bucket || !count || count > 32768u) return 0;
     if ((visibility & UINT32_C(0x80000000)) && !backfaces_enabled) return 0;
-    lo=hi=depths[0];
+    hi=depths[0];
     for (i=0;i<4;++i) {
-        if (depths[i]<lo) lo=depths[i];
         if (depths[i]>hi) hi=depths[i];
-        sum+=(uint32_t)depths[i];
     }
     /* 0608f1d2 branches to the visible path only for negative max Z. */
     if (hi>=0) return 0;
     /* 0608f29c: batch modes 1/0x1001 override the face's 0x3000 bits.
      * With no override, 0 selects min, 0x1000 max, others mean. */
-    if (mode) choice=mode==1 ? 1 : mode==0x1001u ? 2 : 3;
-    else if ((face_flags & 0x3000u)==0) choice=1;
-    else if ((face_flags & 0x3000u)==0x1000u) choice=2;
-    else choice=3;
-    selected=choice==1 ? (uint32_t)lo : choice==2 ? (uint32_t)hi : shar(sum,2);
+    if (!nexus_v1_scene_depth_select(depths, face_flags, mode, &selected_depth)) return 0;
+    selected=(uint32_t)selected_depth;
     /* 0608f304..322 uses signed comparison and wrapping subtraction.
      * 06041e64 is an arithmetic shift dispatch, not integer division. */
     delta=signed_word(selected)>near_depth ? selected-(uint32_t)near_depth : 0;

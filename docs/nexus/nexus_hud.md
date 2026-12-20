@@ -243,12 +243,11 @@ The frame-300 regression compares removal of a captured second panel against
 a separately cleared reference. The gameplay regression identifies four
 captured panels with leader slot 2 and renders the native party in their place.
 Rebuilt panels use source artwork.
-The native presentation now draws the verified full three-bar group for a
-party slot when all three host values equal their positive maxima. The
-rectangles come from the authenticated DM.BIN action-0x2d table, and the
-colours come from the authenticated STABG palette. Partial groups remain
-unchanged. The retail fill calculation and mapping of individual bars to
-live values still need a controlled trace.
+The native presentation draws three bars per party slot from the live
+values. The rectangles come from the authenticated DM.BIN action-0x2d
+table and the colours from the authenticated STABG palette. The
+decompiled fill calculation and a controlled Ymir capture establish
+the dynamic raster described below.
 
 The Japanese Ymir stat-bars capture binds the 14x24 group at
 `(17 + 64 * slot, 18)` to NBG0 bitmap bytes and CRAM. Each group has
@@ -288,19 +287,18 @@ zero metadata to the explicit API to select a verified static frame instead.
 The real-data scene test checks static equivalence, snapshot ownership,
 invalid-line rejection and the transition back to static composition.
 
-### Full stat bars in the gameplay priority stack
+### Stat bars in the gameplay priority stack
 
-The source-bound gameplay HUD inserts the verified full-bar indices into NBG0
+The source-bound gameplay HUD inserts the verified stat indices into NBG0
 before VDP1/VDP2 priority, color calculation and color offsets. It checks the
 active NBG0 profile and compares the used palette entries with the live CRAM
 snapshot. A mismatched palette leaves the captured layer unchanged. The
-indexed host fallback still uses the RGBA full-bar overlay.
+native RGBA presentation uses the same fill calculation and STABG palette.
 
 The real-data regression compares the bar interiors and gaps with the
 two-panel frame-300 capture. Its top rows differ from the separately verified
-full-bar capture, so the complete raster remains tied to that full-bar
-profile. A priority-stack regression checks that winning VDP1 pixels survive
-an NBG0 change. Partial stat groups remain unverified.
+capture because the stat ratios can differ. A priority-stack regression
+checks that winning VDP1 pixels survive an NBG0 change.
 
 The stat indices describe bitmap coordinates at VRAM zero in the retail
 512x256 NBG0 profile. Composition samples them through the same scroll and
@@ -328,3 +326,116 @@ The capture is retained on TRV2 in
 Run the verifier with `--profile slot5` and that directory. The profile
 establishes full bars only. Its complete write trace does not establish a
 controlled decrease in any stat.
+
+### Diagnostic stat probes
+
+`scripts/make_nexus_bkr_stat_probe.py` creates a separate diagnostic
+backup image from the pinned four-champion retail save. It changes only one
+current stat in one selected slot and refuses to overwrite an existing
+output. For example
+
+```sh
+python3 scripts/make_nexus_bkr_stat_probe.py \
+  nexus-four-champion-retail-written-20260926.bkr health-probe.bkr \
+  --slot 0 --stat health --value 20
+```
+
+Install the copy as `state/bup-int.bin` in an isolated Ymir profile and
+cold boot the retail disc with `--debug`. Loading an emulator state can
+restore its own backup RAM, so it cannot establish that the modified
+backup was consumed. Compare the resulting WRAM, VRAM and screenshot
+against an otherwise identical retail-save control. The modified image is
+diagnostic input and does not establish a retail-authored save or a
+verified partial-bar raster.
+
+### Diagnostic health decrease in Ymir
+
+A checksummed diagnostic copy of the four-champion retail BKR changed
+slot 0's current health from 47 to 20. A cold boot in an isolated Ymir
+`--debug` profile loaded the copy through the retail Continue menu.
+The captured runtime values were health 21/47, stamina 65/67 and mana 19/20
+for slot 0. The other slots retained health 47/47, stamina 66/67 and mana
+19/20. The first slot's left column contains 14 rows of index `0x11` and
+10 rows of `0x13`. The two adjacent columns and the other slots retain
+the near-full edge pattern.
+
+The diagnostic capture is retained on TRV2 at
+`/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-health-probe-20261219/dumps`.
+The VRAM SHA-256 is
+`4c687a6b5e7ef61151ccccfcc5375a920279442c41915f3f7702e6899a3d052b`.
+Run `python3 scripts/verify_nexus_hud_partial_health_capture.py <STABG.BIN> <capture-directory>`
+to check the pinned RAM, VRAM, CRAM, register identities and all four
+groups. The runtime renderer now uses the live health, stamina and mana
+values. DM.BIN `FUN_060294e2` reads the three current/maximum pairs
+at offsets 0/4, 8/12 and 16/20 of the selected champion record.
+`FUN_060236ba` scales each value by the rectangle extent, divides by
+the maximum and clamps to the extent. The verified vertical rectangle
+is 24 pixels tall and fills from the bottom. Its empty and filled
+palette indices are the slot base plus 1 and 3 respectively.
+
+The captured 21/47, 65/67 and 19/20 values produce 10, 23 and 22 filled
+rows. The real-data C test can compare the generated indices against
+every pixel in the capture by setting
+`FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR` to the dump directory.
+Pass `--dm <DM.BIN>` to the Python verifier to check the pinned SH-2
+instruction sequences and color table as well. The older full-profile
+helper remains available for capture compatibility.
+
+### Observed party-stat updates
+
+A 3,000-frame Ymir `--debug` capture loaded the control save state and
+recorded all SH-2 writes in `0x0607fba0..0x0607ff6c`. The complete trace
+contains 18,066 writes with no dropped rows. Each of the four champion
+records has a stride of `0x13c`. For slot 0, stamina changed from 65 to
+66 at capture frame 939, then to 63 and 65 at frame 1963, and to 66 at
+frame 2987. Mana changed from 19 to 20 at frame 1963. The other slots
+show the same sequence starting at stamina 66.
+
+The stamina writes come from `FUN_060360fc` at `0x06036158`, called by
+`FUN_060361a8`. The mana write at `0x06036272` follows a clamp to the
+maximum. The caller at `0x06036964` is within `FUN_060366b8`.
+The 1,024-frame spacing belongs to this captured state. Establishing
+the general timing and cost inputs requires further traces before
+enabling a native stat tick.
+
+The trace, receipt and before/after Work RAM dumps are retained on TRV2
+under `/home/trv2/.codex-scratch/nexus-24h-20261216/ymir-stat-party-complete-20261219/dumps`.
+The before dump is from the control capture used to save slot 6. Copy
+`wram-hi.bin` from that control capture as `before-wram-hi.bin` alongside
+the three trace files. Run
+`python3 scripts/verify_nexus_saturn_stat_tick_trace.py <DM.BIN> <capture-directory>`
+to verify the source bytes, receipt and replay of all four stat records.
+
+Separate read-register captures at `0x0603614e` and `0x0603625c`
+record the inputs to the stamina and mana writes. The observed stamina
+costs are -1, 11, -2 and -1 in order. The positive cost is scaled to
+3 by `FUN_060360fc`. At frame 1963 the mana recovery amount is 1.
+The source arithmetic is available in `nexus_v1_saturn_stamina_step`.
+It leaves damage dispatch and subsequent flag updates to the caller.
+The normal-mode clock in `nexus_v1_saturn_stat_clock_step` models the
+accumulator at `0x06080994`, countdown at `0x0604b8f0`, and phase at
+`0x0604b8ec`. In the control capture, the caller supplies delta 1 on each
+of 3,000 frames. The accumulator wraps at 128 and the countdown expires
+after eight wraps. The resulting events at frames 939, 1963 and 2987
+match the stat writes. The phase argument follows the bit permutation in
+`06036936..0603694a`. The special mode at context offset `+0x31` remains
+outside this helper. Gameplay still needs a source-owned initial clock,
+elapsed-time input and per-champion cost inputs before it can use the clock.
+
+The initializer at `06035166` writes zero to the accumulator, countdown and
+phase cells. The bounded clock accepts that state. Its first wrap expires the
+zero countdown and reloads it to seven for a delta of one. The initializer's
+use on the New Game route and any later writes still require a paired trace.
+
+Run the clock verifier with `--timers <directory> --accum <directory>` to
+check the two additional complete write traces. They are retained on TRV2
+under `ymir-stat-clock-timers-20261219/dumps` and
+`ymir-stat-clock-accum-20261219/dumps` in the same scratch directory.
+The primary capture is `ymir-stat-clock-20261219/dumps`.
+
+The register CSVs are named `cost-registers.csv` and
+`mana-registers.csv` in the copied evidence directory. They come from
+`ymir-stat-regs-full-603614e-20261219` and
+`ymir-stat-regs-full-603625c-20261219` on TRV2 respectively.
+Pass `--cost-registers <file> --mana-registers <file>` to the verifier
+to check the pinned snapshots.

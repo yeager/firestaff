@@ -1,0 +1,81 @@
+#ifndef NEXUS_V1_MAGIC_COMPOSER_H
+#define NEXUS_V1_MAGIC_COMPOSER_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* Retail champion-row bytes +0x3d through +0x41. */
+typedef struct {
+    uint8_t cursor;
+    uint8_t actions[4];
+} Nexus_V1_MagicComposer;
+
+/* Logical direction edges for the retail Magic ring. */
+enum {
+    NEXUS_MAGIC_DIRECTION_UP = 1u,
+    NEXUS_MAGIC_DIRECTION_RIGHT = 2u,
+    NEXUS_MAGIC_DIRECTION_DOWN = 4u,
+    NEXUS_MAGIC_DIRECTION_LEFT = 8u
+};
+
+/* Resolve one observed direction or adjacent diagonal. Neutral, opposing
+ * directions and unknown bits leave the selection unchanged. */
+int nexus_v1_magic_direction_selection(unsigned directions, unsigned *selection);
+
+typedef enum {
+    NEXUS_MAGIC_COMPOSER_INVALID = -1,
+    NEXUS_MAGIC_COMPOSER_REJECTED = 0,
+    NEXUS_MAGIC_COMPOSER_APPENDED = 1,
+    NEXUS_MAGIC_COMPOSER_FULL = 2,
+    NEXUS_MAGIC_COMPOSER_UNDONE = 3,
+    NEXUS_MAGIC_COMPOSER_CLEARED = 4,
+    NEXUS_MAGIC_COMPOSER_RESTORED = 5,
+    NEXUS_MAGIC_COMPOSER_EMPTY = 7
+} Nexus_V1_MagicComposerResult;
+
+/* Apply the slot writes of SH-2 0602a2a8..0602a2c6 after the caller
+ * has successfully applied the retail mana update. A full buffer does
+ * not imply a cast. Other composer commands remain caller-owned. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_append(
+    Nexus_V1_MagicComposer *composer, unsigned action, int mana_applied);
+
+/* SH-2 0602d144 and 0602d1ec. The caller supplies verified DM.BIN,
+ * the row's +0x114 halfword, the mode word at 060800f2, and the
+ * resource bypass at 0604be1c. Mana and attributes are row +0x10
+ * and +0x54. A rejected update leaves all outputs unchanged. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_apply(
+    Nexus_V1_MagicComposer *composer, unsigned action,
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
+
+/* Command 7 in 0602a234 refunds the last entry. The UI position update
+ * remains owned by the caller. An empty composer is unchanged. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_undo(
+    Nexus_V1_MagicComposer *composer, const uint8_t *dm, size_t dm_size,
+    uint16_t mode_flags, uint16_t row_condition, int resource_bypass,
+    int32_t *mana, uint32_t *attributes, int32_t *cost);
+
+/* Save and clear the occupied composer via the observed left selection.
+ * This does not refund mana. The empty-state selection restores saved. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_clear(
+    Nexus_V1_MagicComposer *composer, uint8_t saved[5]);
+
+/* Restore the saved sequence at row +0x12c into an empty composer.
+ * The five-byte source ends with 0x80. Mana is charged once for the
+ * complete sequence. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_restore(
+    Nexus_V1_MagicComposer *composer, const uint8_t saved[5],
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
+
+/* Dispatch an observed ring selection. Supply the saved sequence for
+ * empty-state Left, or NULL if that source is unavailable. */
+Nexus_V1_MagicComposerResult nexus_v1_magic_composer_select(
+    Nexus_V1_MagicComposer *composer, unsigned selection, uint8_t saved[5],
+    const uint8_t *dm, size_t dm_size, uint16_t mode_flags,
+    uint16_t row_condition, int resource_bypass, int32_t *mana,
+    uint32_t *attributes, int32_t *cost);
+
+#endif

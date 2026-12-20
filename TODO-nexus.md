@@ -1152,3 +1152,11 @@ outside the requested frame range. The trace SHA-256 is
 `ecab3d26b9145d142073699d6035535fcfe23869e78192a7bb1c7a374f5f3615`.
 This input did not establish partial-fill raster behavior. Capture a verified
 stat change and its corresponding VRAM writes before enabling partial bars.
+
+## 2026-12-19 — Camera release raster edge
+
+The paired pitch-release regression matches all six camera states and four
+screenshots exactly. The native renderer now carries the preceding grid
+depth into the next frame's bucket calculation. The selected scene face
+bounds also determine the next shift. The capture
+and regression are described in `docs/nexus/nexus_input.md`.

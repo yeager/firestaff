@@ -76,8 +76,8 @@ static int mechanics_action_owner_available(const Nexus_V1_Engine *engine)
 #define WATER_DRAIN_TICKS  60
 #define NEXUS_MAX_LEVEL    (NEXUS_MAX_LEVELS - 1)
 
-/* The captured clear movement path advances by 0x400 and uses a 0x9000
- * collision probe scale. The host command supplies one input tick. */
+/* A host command supplies one input tick. Retail dash doubles the travel
+ * scale while retaining the collision probe scale. */
 static int mechanics_saturn_travel(Nexus_MechanicsState *st,
                                     Nexus_V1_Engine *engine, int command)
 {
@@ -121,7 +121,8 @@ static int mechanics_saturn_travel(Nexus_MechanicsState *st,
     status = nexus_v1_game_advance_saturn_pose(&next, &engine->current_level,
             engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
             engine->saturn_motion_dm, (size_t)engine->saturn_motion_dm_size,
-            angle, 0x400, 0x400, 1, 0x9000, offset, retained, 0xffffU, &response);
+            angle, st->saturn_dash ? 0x800 : 0x400, st->saturn_dash ? 0x800 : 0x400,
+            1, 0x9000, offset, retained, 0xffffU, &response);
     if (status != 1) {
         if (status == 0) st->saturn_travel_status = NEXUS_SATURN_TRAVEL_COLLISION;
         return 0;
@@ -182,6 +183,25 @@ void nexus_mechanics_init(Nexus_MechanicsState *st,
     st->spell_element = -1;
     st->spell_form = -1;
     st->spell_align = -1;
+}
+
+int nexus_mechanics_saturn_press(Nexus_MechanicsState *st, int command, uint32_t frame)
+{
+    int repeated;
+    if (!st || (command != NEXUS_CMD_FORWARD && command != NEXUS_CMD_BACKWARD &&
+        command != NEXUS_CMD_TURN_LEFT && command != NEXUS_CMD_TURN_RIGHT &&
+        command != NEXUS_CMD_STRAFE_LEFT && command != NEXUS_CMD_STRAFE_RIGHT)) return -1;
+    repeated = st->saturn_has_press && st->saturn_last_press_command == command &&
+               (uint32_t)(frame - st->saturn_last_press_frame) <= 14u;
+    st->saturn_has_press = 1;
+    st->saturn_last_press_command = command;
+    st->saturn_last_press_frame = frame;
+    st->saturn_quarter_request = 0;
+    if (repeated && command == NEXUS_CMD_FORWARD) st->saturn_dash = 1;
+    if (repeated && command == NEXUS_CMD_BACKWARD) st->saturn_dash = 0;
+    if (repeated && (command == NEXUS_CMD_TURN_LEFT || command == NEXUS_CMD_TURN_RIGHT))
+        st->saturn_quarter_request = command;
+    return repeated;
 }
 
 int nexus_mechanics_push_command(Nexus_MechanicsState *st, int command) {
@@ -761,10 +781,41 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
          cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT))
         cmd = NEXUS_CMD_NONE;
 
+    /* A retail double-tap completes the quadrant even after key release.
+     * Start only when the matching command reaches the input dispatcher. */
+    if (engine->game.saturn_live_pose_bound && st->saturn_quarter_request == cmd && cmd) {
+        Nexus_V1_SaturnTurnState turn;
+        if (nexus_v1_saturn_quarter_turn(&turn, engine->game.saturn_live_heading,
+                cmd == NEXUS_CMD_TURN_RIGHT, &st->saturn_quarter_rate)) {
+            st->saturn_quarter_remaining = turn.remaining;
+            st->saturn_quarter_active = 1;
+        }
+        st->saturn_quarter_request = 0;
+    }
+    if (st->saturn_quarter_active && engine->game.saturn_live_pose_bound) {
+        Nexus_V1_SaturnTurnState turn = {
+            engine->game.saturn_live_heading, st->saturn_quarter_remaining
+        };
+        Nexus_V1_GameState next = engine->game;
+        int direction;
+        if (!nexus_v1_saturn_turn_step(&turn, st->saturn_quarter_rate, 1)) return 0;
+        direction = ((uint16_t)(0x8000U - turn.angle + 0x2000U)) >> 14;
+        nexus_v1_game_sync_pose(&next, st->map_index, st->party_x, st->party_y, direction);
+        if (!nexus_v1_game_bind_saturn_pose(&next, engine->game.saturn_live_placement,
+                16, engine->game.saturn_live_height, turn.angle)) return 0;
+        engine->game = next;
+        st->party_dir = direction;
+        st->saturn_quarter_remaining = turn.remaining;
+        st->saturn_quarter_active = turn.remaining != 0;
+        if (cmd == NEXUS_CMD_TURN_LEFT || cmd == NEXUS_CMD_TURN_RIGHT)
+            cmd = NEXUS_CMD_NONE;
+        needs_redraw = 1;
+    }
+
     if (cmd != NEXUS_CMD_TURN_LEFT && cmd != NEXUS_CMD_TURN_RIGHT)
         st->saturn_turn_speed = 0x0a0000;
 
-    if (!saturn_actions && cmd == NEXUS_CMD_NONE) return 0;
+    if (!saturn_actions && cmd == NEXUS_CMD_NONE) return needs_redraw;
     st->total_ticks++;
 
     /* Dispatch command */

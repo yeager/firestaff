@@ -497,6 +497,15 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
         declared_span != 0x274U + champion_count * records_stride) {
         return 0;
     }
+    /* Retail FUN_0602268a sums bytes from +4 through the declared span.
+     * FUN_06022668 compares the low word with the stored word at +2. */
+    {
+        uint32_t checksum = 0U;
+        uint32_t i;
+        if (declared_span > payload_size) return 0;
+        for (i = 4U; i < declared_span; ++i) checksum += payload[i];
+        if ((uint16_t)checksum != read_be16(payload + 2U)) return 0;
+    }
     records_bytes = champion_count * records_stride;
     if (records_offset > payload_size ||
         records_bytes > payload_size - records_offset ||

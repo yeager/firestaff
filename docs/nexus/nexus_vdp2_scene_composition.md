@@ -207,3 +207,44 @@ The caller must bind snapshots to the same frame and display memory. The retail
 scene regression compares composition with independent HUD composition using
 changed scroll snapshots and checks rejection of conflicting inputs. It does
 not establish live scanline timing.
+
+## Cold-boot New Game display comparison
+
+The cold-boot New Game replay in `nexus_startup.md` supplies a same-pass
+VDP1 framebuffer and VDP2 VRAM, CRAM and registers. With these inputs the
+native gameplay compositor reproduces all 286,720 pixels of the rendered
+Ymir screenshot exactly, including the empty-party view. The test verifies
+file hashes before composition. It uses the captured VDP1 framebuffer and
+therefore does not establish native VDP1 command generation or live display
+state ownership.
+
+Set `FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` to a directory containing
+`vdp1-fbs.bin`, `vdp2-vram.bin`, `vdp2-cram.bin`, `vdp2-registers.bin` and
+`screenshot.png`, then run `ctest -R nexus_v1_cold_game_display`.
+The original dump and screenshot are retained in the TRV2 profile described
+in `nexus_startup.md`. The screenshot is from the 60-frame rendered replay
+of slot 7.
+
+The same replay's VDP1 command chain has 151 records and 138 textured
+draws. The retail DGN join matches all 138 image sources, with 131 palette
+matches and seven direct-color matches. Structure3 face ownership matches
+115 draws. Transform, culling and live command generation remain unverified.
+Run `ctest -R nexus_cold_game_vdp1_sources` with
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` pointing to the replay's `dumps` directory
+and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic extracted corpus.
+
+The cold-boot replay also reconstructs the VDP1 framebuffer using the
+captured command chain and retail image/palette bytes. All 71,680 RGB555
+pixels and opacity bits match the captured framebuffer. The source-bound
+primitive adapter additionally matches 108 eligible face draws. The replay
+uses captured command geometry and does not establish native command
+generation or complete source ownership. Run
+`ctest -R nexus_v1_cold_game_vdp1_replay` with
+`FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR` pointing to the replay's dump
+directory and `FIRESTAFF_NEXUS_DATA_DIR` pointing to the authentic corpus.
+
+The replay can feed its reconstructed VDP1 pixels into the native VDP2
+compositor. `nexus_v1_cold_game_replayed_display` compares the resulting
+image with the pinned Ymir screenshot. All 286,720 displayed pixels match.
+The command chain, register snapshots and VDP2 memory still come from Ymir.
+Use the same display directory and retail data environment variables.

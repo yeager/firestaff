@@ -13,6 +13,12 @@ static int expect(int condition, const char* message) {
 
 int main(void) {
     M11_Input_SetDefaults();
+    if (!expect(M11_NexusViewSelectorFromScancode(SDL_SCANCODE_W, 1) == -1 &&
+                M11_NexusViewSelectorFromScancode(SDL_SCANCODE_DOWN, 1) == 1 &&
+                M11_NexusViewSelectorFromScancode(SDL_SCANCODE_KP_8, 1) == -1 &&
+                M11_NexusViewSelectorFromScancode(SDL_SCANCODE_W, 0) == 0 &&
+                M11_NexusViewSelectorFromScancode(SDL_SCANCODE_A, 1) == 0,
+                "shifted vertical keys select Nexus camera pitch")) return 1;
 
     /* Nexus uses its captured D-pad turn mapping for A/D and keeps the shared
      * DM1 bindings for the remaining movement keys. */

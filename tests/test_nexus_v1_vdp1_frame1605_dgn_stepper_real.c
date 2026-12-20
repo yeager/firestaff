@@ -2,6 +2,9 @@
 #include "nexus_v1_vdp1_dgn_material_resolver.h"
 #include "nexus_v1_vdp1_ymir_stepper_capture.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#ifdef NEXUS_COLD_GAME_PROFILE
+#include "nexus_v1_vdp2_scene_compositor.h"
+#endif
 
 #include <ctype.h>
 #include <limits.h>
@@ -9,7 +12,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef NEXUS_COLD_GAME_PROFILE
+#define FRAME_INDEX 59UL
+#define CAPTURE_FBS_SHA "d2805b04ea94ecbdccc834f749994b50beb4642455af8791e66aafd88e8a3dd6"
+#define CAPTURE_VRAM_SHA "24d3a7c6a21e51646eb9bff023f658562f2ecffcbe66c1793c6a3520956e3611"
+#define CAPTURE_TRACE_SHA "5256b07e3f0410d5fcfffd96f9f857decfd99a10c9544e56ee73cf1c65321ce0"
+#define CAPTURE_BUNDLE_SHA "be39eed901a2a97d953fc5e76b615632a5b7739a63a940938f4c76218c22f4cc"
+#else
 #define FRAME_INDEX 1605UL
+#define CAPTURE_FBS_SHA "d38b9b7128ef22e78346696f83fd1a7ae4c92ecfcba73aed95786d5125af9e90"
+#define CAPTURE_VRAM_SHA "331a6675207f86de643ea3b7a1a8c82fed0937647734182775b33c44d93f90e7"
+#define CAPTURE_TRACE_SHA "6108792b8ab554a6e1e0ee6a62ccfbc665e917be22c68cb4c1f5b4b0263b99e9"
+#define CAPTURE_BUNDLE_SHA "95c7f2a81aa7602a5e59b291b501a9b137cb697133a94f7c0da401125e947fa8"
+#endif
 #define EXPECTED_ROWS 151UL
 #define EXPECTED_TEXTURE_DRAWS 138U
 #define EXPECTED_MODE1_DRAWS 131U
@@ -177,15 +192,27 @@ static int bundle_is_complete(const Blob *bundle)
 {
     static const char *const required[] = {
         "format=ymir-vdp1-capture-bundle-v1",
+#ifdef NEXUS_COLD_GAME_PROFILE
+        "capture_frame_index=59",
+#else
         "capture_frame_index=1605",
+#endif
         "capture_next_command_index=151",
         "trace_enabled=1",
         "trace_file_complete=1",
+#ifdef NEXUS_COLD_GAME_PROFILE
+        "trace_rows=9060",
+#else
         "trace_rows=228449",
+#endif
         "trace_rows_for_capture_frame=151",
         "trace_dropped_total=0",
         "trace_first_frame=0",
+#ifdef NEXUS_COLD_GAME_PROFILE
+        "trace_last_frame=59"
+#else
         "trace_last_frame=1605"
+#endif
     };
     size_t i;
     for (i = 0U; i < sizeof(required) / sizeof(required[0]); ++i)
@@ -209,17 +236,62 @@ static int load_required_file(const char *root, const char *name,
     return 1;
 }
 
-int main(void)
+#ifdef NEXUS_COLD_GAME_PROFILE
+/* The command chain and VDP2 state remain supplied by the same Ymir frame. */
+static int compose_replayed_frame(const char *root, const Blob *registers,
+                                  const Nexus_V1_Vdp1YmirCaptureSurface *replay)
 {
+    Blob vram = {NULL, 0U}, cram = {NULL, 0U};
+    Nexus_V1_SceneVdp1WordSurface *words = calloc(1U, sizeof(*words));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    int ok = 0;
+    if (!words || !frame ||
+        load_required_file(root, "vdp2-vram.bin",
+            "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            0x80000U, &vram) != 1 ||
+        load_required_file(root, "vdp2-cram.bin",
+            "d3640f2ad55c9d1e871270ab277e57dbfecdbeb2b182a97a9b1986fcab44dd1b",
+            4096U, &cram) != 1) goto done;
+    for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t rgba = replay->rgba[i];
+        words->words[i] = rgba_to_555(rgba);
+        if (rgba >> 24U) words->words[i] |= 0x8000U;
+    }
+    input.display = words;
+    input.vram = vram.bytes; input.vram_size = vram.size;
+    input.cram = cram.bytes; input.cram_size = cram.size;
+    input.registers = registers->bytes; input.registers_size = registers->size;
+    input.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt)) goto done;
+    for (size_t i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint32_t color = frame->rgba[i];
+        uint8_t rgb[3] = {(uint8_t)(color >> 16U), (uint8_t)(color >> 8U), (uint8_t)color};
+        if (fwrite(rgb, 1U, sizeof(rgb), stdout) != sizeof(rgb)) goto done;
+    }
+    ok = 1;
+done:
+    free(frame); free(words); free_blob(&cram); free_blob(&vram);
+    return ok;
+}
+#endif
+
+int main(int argc, char **argv)
+{
+#ifdef NEXUS_COLD_GAME_PROFILE
+    const char *capture_env = getenv("FIRESTAFF_NEXUS_COLD_GAME_DISPLAY_DIR");
+#else
     const char *capture_env = getenv("FIRESTAFF_NEXUS_YMIR_FRAME1605_CAPTURE_DIR");
+#endif
     const char *data_env = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     static const struct { const char *name, *sha; size_t size; } files[] = {
-        {"vdp1-fbs.bin", "d38b9b7128ef22e78346696f83fd1a7ae4c92ecfcba73aed95786d5125af9e90", VDP1_BUFFER_SIZE},
-        {"vdp1-vram.bin", "331a6675207f86de643ea3b7a1a8c82fed0937647734182775b33c44d93f90e7", VDP1_BUFFER_SIZE},
+        {"vdp1-fbs.bin", CAPTURE_FBS_SHA, VDP1_BUFFER_SIZE},
+        {"vdp1-vram.bin", CAPTURE_VRAM_SHA, VDP1_BUFFER_SIZE},
         {"vdp1-registers.bin", "408b16eaa494d3e282368aa85caacf6c81cf53930043945a272816676f4e3642", 32U},
         {"vdp2-registers.bin", "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd", 512U},
-        {"vdp1-command-trace.csv", "6108792b8ab554a6e1e0ee6a62ccfbc665e917be22c68cb4c1f5b4b0263b99e9", 0U},
-        {"vdp1-capture-bundle.txt", "95c7f2a81aa7602a5e59b291b501a9b137cb697133a94f7c0da401125e947fa8", 0U}
+        {"vdp1-command-trace.csv", CAPTURE_TRACE_SHA, 0U},
+        {"vdp1-capture-bundle.txt", CAPTURE_BUNDLE_SHA, 0U}
     };
     Blob blobs[sizeof(files) / sizeof(files[0])] = {{0}};
     Blob dgn = {NULL, 0U};
@@ -251,20 +323,20 @@ int main(void)
         return 77;
     }
     if (!read_capture_root(capture_env, dump_root, sizeof(dump_root))) {
-        fprintf(stderr, "SKIP: authentic frame-1605 Ymir dump directory is unavailable\n");
+        fprintf(stderr, "SKIP: authentic Ymir dump directory is unavailable\n");
         return 77;
     }
     for (i = 0U; i < file_count; ++i) {
         int loaded = load_required_file(dump_root, files[i].name, files[i].sha,
                                        files[i].size, &blobs[i]);
         if (loaded == 0) {
-            fprintf(stderr, "SKIP: missing authentic frame-1605 file %s\n", files[i].name);
+            fprintf(stderr, "SKIP: missing authentic capture file %s\n", files[i].name);
             result = 77; goto done;
         }
         if (loaded < 0) goto done;
     }
     if (!bundle_is_complete(&blobs[5])) {
-        fprintf(stderr, "Ymir receipt does not attest a complete, zero-drop frame-1605 trace\n");
+        fprintf(stderr, "Ymir receipt does not attest a complete, zero-drop trace\n");
         goto done;
     }
     {
@@ -333,7 +405,7 @@ int main(void)
             !parse_ulong(fields[2], &address) || (address & 31UL) != 0UL ||
             address > blobs[1].size - NEXUS_V1_VDP1_COMMAND_BYTES ||
             !parse_long(fields[20], &local_x) || !parse_long(fields[21], &local_y)) {
-            fprintf(stderr, "invalid or duplicate frame-1605 command row\n"); goto done;
+            fprintf(stderr, "invalid or duplicate command row\n"); goto done;
         }
         for (i = 0U; i < 16U; ++i) {
             if (!parse_ulong(fields[i + 3U], &words[i]) || words[i] > 0xffffUL) {
@@ -591,7 +663,7 @@ int main(void)
         goto done;
     }
     for (i = 0U; i < EXPECTED_ROWS; ++i)
-        if (!seen[i]) { fprintf(stderr, "missing frame-1605 command index %lu\n", (unsigned long)i); goto done; }
+        if (!seen[i]) { fprintf(stderr, "missing command index %lu\n", (unsigned long)i); goto done; }
 
     for (int y = 0; y < NEXUS_FB_H; ++y) {
         for (int x = 0; x < NEXUS_FB_W; ++x) {
@@ -605,15 +677,24 @@ int main(void)
     }
     if (opaque != UINT64_C(71680) || rgb_exact != UINT64_C(71680) ||
         alpha_exact != UINT64_C(71680)) {
-        fprintf(stderr, "frame-1605 VDP1 mismatch opaque=%llu rgb=%llu alpha=%llu expected=71680\n",
+        fprintf(stderr, "VDP1 mismatch opaque=%llu rgb=%llu alpha=%llu expected=71680\n",
             (unsigned long long)opaque, (unsigned long long)rgb_exact,
             (unsigned long long)alpha_exact);
         goto done;
     }
     if (native_matches != 108U) { fprintf(stderr, "expected 108 source-bound raster matches, got %u\n", native_matches); goto done; }
     if (word_matches != native_matches) goto done;
+#ifdef NEXUS_COLD_GAME_PROFILE
+    if (argc == 2 && strcmp(argv[1], "--compose") == 0) {
+        if (!compose_replayed_frame(dump_root, &blobs[3], surface)) goto done;
+        result = 0;
+        goto done;
+    }
+#else
+    (void)argc; (void)argv;
+#endif
     printf("Source-bound VDP1 primitive matches=%u word_draws=%u\n", native_matches, word_matches);
-    printf("Ymir VDP1 frame-1605 capture replay: rows=%lu retail_image_joins=%u indexed=%u retail_palette_joins=%u direct_rgb=%u flat_polygons=%u opaque=%llu rgb_exact=%llu alpha_exact=%llu renderer_permitted=false\n",
+    printf("Ymir VDP1 capture replay: rows=%lu retail_image_joins=%u indexed=%u retail_palette_joins=%u direct_rgb=%u flat_polygons=%u opaque=%llu rgb_exact=%llu alpha_exact=%llu renderer_permitted=false\n",
         frame_rows, dgn_image_joins, mode1_draws, dgn_palette_joins,
         mode5_draws, polygon_draws, (unsigned long long)opaque,
         (unsigned long long)rgb_exact, (unsigned long long)alpha_exact);

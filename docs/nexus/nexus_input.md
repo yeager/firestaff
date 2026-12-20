@@ -631,3 +631,117 @@ events remain unimplemented for the retail movement owner.
 The retail LEV01 regression compares all four movement commands at a fractional
 heading. It also checks the event guard using authenticated collision geometry
 with a test-only projected square type.
+## Gameplay camera pitch
+
+In a source-bound Nexus dungeon, hold Shift with W, S, Up, Down, or keypad
+8 and 2 to look up or down. Releasing the keys returns the camera to its
+resting angle. Pointer mode retains its directional controls.
+
+The desktop camera advances on a 60 Hz video clock. The retail Saturn
+controls use Z with up or down. The pitch changes by `0x80` per frame and
+stops at `-0x1000` or `0x1000`. The camera origin's vertical adjustment is
+eight times the signed pitch change.
+
+`nexus_cold_game_view` compares camera state and displayed pixels against
+retail Ymir captures. Set `FIRESTAFF_NEXUS_COLD_GAME_VIEW_CAPTURE_ROOT` to
+the directory containing the four `ymir-cold-pitch-*-20261219` profiles,
+alongside the cold-game dump and retail directory variables. The test skips
+when its capture inputs are unavailable.
+
+## Gameplay dash
+
+Double-press forward within 14 video frames to enable dash. Double-press
+backward within the same interval to disable it. Keyboard repeats do not
+count as presses. The retail movement scale doubles from `0x400` to
+`0x800`. The HUD icon is decoded from authenticated MENU.BPK entry 68
+and uploaded to the NBG0 bitmap at the observed Saturn location.
+
+The `nexus_cold_game_dash` test compares native poses and displayed pixels
+with pinned Ymir captures at 30 and 60 frames. It uses the same capture
+root as `nexus_cold_game_view` and skips when the evidence is absent.
+
+## Double-tap turns and movement saves
+
+Double-press the same turn direction within 14 video frames to finish
+turning to the next quadrant. The turn continues after release. The
+`nexus_cold_game_fast_turn` test checks the intermediate pose, displayed
+pixels and released endpoint against pinned Ymir captures.
+
+Native movement saves at world format version 5 preserve dash and the
+remaining quarter-turn angle. Versions 1 through 4 remain readable with
+dash and the quarter-turn inactive. Pending input is discarded on resume,
+and saves with a queued quarter-turn request are rejected.
+
+## Runtime event dispatch evidence
+
+The event dispatcher verifier accepts an optional `--runtime-wram` high WRAM dump and `--expected-events` sequence. A December 19 retail capture matched the dispatch table and eight-byte prefixes for all 59 targets. Its three observed table reads correspond to events 29, 12 and 13. The dump reflects memory at capture end and does not establish execution or gameplay semantics for all targets.
+
+Run `python3 scripts/verify_nexus_saturn_event_dispatch.py DM.BIN TRACE_DIRECTORY --runtime-wram TRACE_DIRECTORY/wram-hi.bin --expected-events 29,12,13` with the matching Ymir capture. The evidence is stored separately from the source tree.
+
+## Camera release
+
+A paired Ymir capture held Z and Up or Down for 20 frames and then released
+both buttons. The camera was one 0x80 step from neutral at capture frame 40
+and neutral by frame 50. The `nexus_cold_game_pitch_release` regression
+compares camera angles and origin against six hash-pinned high-WRAM snapshots.
+
+Set `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the external capture
+directory and provide the usual cold-game dump and retail directory variables.
+The test also compares four displayed frames pixel for pixel. Up and Down
+at frames 40 and 50 match exactly. The renderer retains the previous grid
+projection's minimum camera depth as the next frame's bucket origin.
+Repeated renders of the same video edge retain the selected origin.
+
+The cold-game launcher test can export a VDP1 scanline for diagnosis. Set
+`FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW` to the row and
+`FIRESTAFF_NEXUS_COLD_LAUNCH_RASTER_ROW_OUT` to an output CSV path.
+The accompanying `.commands` file records ordered native face corners for
+the empty-party cold scene. Use
+`scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv --frame N --x X`
+to find ordered corner matches in a captured Ymir frame.
+
+For the former Up frame-40 discrepancy, native owners 36 and 38 match the
+ordered corners of Ymir frame-38 commands 40 and 44 respectively. Using
+the preceding grid depth resolves the ordering difference.
+
+The scanline export also records bucket, submission pass, camera depths and
+the native camera matrix. The following diagnostic compares the face order
+with a Ymir command trace and evaluates the bucket calculation using a
+captured near depth.
+
+```sh
+python3 scripts/analyze_nexus_cold_raster_row.py ROW.csv Ymir-trace.csv \
+  --frame 38 --compare-order --ymir-wram WRAM-hi.bin
+```
+
+In the archived Up capture, 143 native faces match unique ordered Ymir
+corners. The native order has 18 inversions. Using the matching Ymir near
+depth of -453259 removes all 18 in the diagnostic. The runtime derives
+subsequent origins and shifts from the selected depths of submitted scene
+faces, using the same face flags as the bucket calculation. SH-2
+`060899c6..060899f0` derives the shift from the preceding bounds and the
+captured base value at `0x060970d8`. The initial state comes from the
+installed scene. Movement regressions compare the current shift, origin and
+next bounds against Ymir.
+
+The fast-right capture reaches shift 11. Keeping the initial shift of 10
+changes 327 native pixels in its displayed frame. The adaptive shift matches
+the captured frame. Video edges advance depth state even when movement is
+blocked and the camera remains stationary.
+
+The SH-2 write trace can be checked independently with
+`python3 scripts/verify_nexus_ymir_depth_shift.py CAPTURE_DIRECTORY`.
+The pinned capture contains the complete bounded write trace, its bundle
+receipt and the high-WRAM snapshot. Five frames verify the shift calculation.
+
+The six movement screenshot regressions also match all 286,720 displayed
+pixels each for forward, backward, both turns and both strafes. The viewport
+depth step leaves its state unchanged when a selector or vertical step is
+invalid, as checked by `nexus_v1_viewport_depth_step`.
+
+The archived inputs are checked by `nexus_cold_raster_order`. Set
+`FIRESTAFF_NEXUS_RASTER_ORDER_EVIDENCE` to the raster-order evidence
+directory and `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the
+pitch-release evidence directory. The command trace and WRAM come from
+separate captures of the same input sequence. Their matching frame geometry
+and depth are checked by the diagnostic.

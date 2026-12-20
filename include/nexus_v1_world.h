@@ -216,6 +216,8 @@ typedef struct Nexus_V1_World {
     uint16_t saturn_heading;
     /* Native movement quicksave turn accumulator. Zero means absent. */
     int32_t saturn_turn_speed;
+    int saturn_dash;
+    int16_t saturn_quarter_remaining;
 } Nexus_V1_World;
 
 /* Bind a normalized source pose matching the world's current party. */
@@ -375,7 +377,7 @@ void     nexus_v1_world_hash_inject(Nexus_V1_World *world, uint64_t seed);
 
 /* Magic: 'FNXW' = 'F' + ('N'<<8) + ('X'<<16) + ('W'<<24) = 0x57584E46 */
 #define NEXUS_WORLD_SAVE_MAGIC   0x57584E46U
-#define NEXUS_WORLD_SAVE_VERSION 4
+#define NEXUS_WORLD_SAVE_VERSION 5
 
 /* Returns the number of bytes required for a serialized world.
  * Returns 0 if world is NULL. */

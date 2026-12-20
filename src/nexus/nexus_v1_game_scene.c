@@ -1,6 +1,7 @@
 #include "nexus_v1_game_scene.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_scene_depth_bucket.h"
 
 int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
     int dgn_level, const uint8_t *dgn, size_t size, uint32_t radius,
@@ -96,7 +97,23 @@ int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     return 1;
 }
 
-int nexus_v1_game_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
+static int same_depth_pose(const Nexus_V1_SceneDepthHistory *history,
+    const Nexus_V1_SceneCamera *camera, const Nexus_V1_SceneWindow *window,
+    const Nexus_V1_Level *level)
+{
+    size_t i;
+    if (!history->valid || history->level != level || history->camera.order != camera->order ||
+        history->window.x != window->x || history->window.z != window->z ||
+        history->window.width != window->width || history->window.height != window->height)
+        return 0;
+    for (i = 0; i < 3; ++i)
+        if (history->camera.first_translation[i] != camera->first_translation[i] ||
+            history->camera.origin_translation[i] != camera->origin_translation[i] ||
+            history->camera.angles[i] != camera->angles[i]) return 0;
+    return 1;
+}
+
+int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *scene_template,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     const Nexus_V1_GameState *game, int dgn_level, uint32_t radius,
@@ -108,7 +125,7 @@ int nexus_v1_game_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
     const Nexus_V1_HudSceneInput *hud,
     Nexus_V1_GameplaySceneRenderReceipt *receipt,
-    Nexus_V1_HudSceneReceipt *hud_receipt)
+    Nexus_V1_HudSceneReceipt *hud_receipt, Nexus_V1_SceneDepthHistory *history)
 {
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
@@ -127,10 +144,48 @@ int nexus_v1_game_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (history && history->valid && history->level == scene.level) {
+        int same = same_depth_pose(history, &next_camera, &next_window, scene.level);
+        scene.near_depth = same ? history->current : history->next;
+        scene.depth_shift = same ? history->current_shift : history->next_shift;
+    }
     if (!nexus_v1_gameplay_scene_render_hud(frame, &scene, workspace, hud, receipt, hud_receipt)) return 0;
+    if (history) {
+        history->camera = next_camera;
+        history->window = next_window;
+        history->level = scene.level;
+        history->current = scene.near_depth;
+        history->next = receipt->grid_near_depth;
+        history->current_shift = scene.depth_shift;
+        history->next_shift = scene.depth_shift;
+        history->valid = receipt->grid_near_valid;
+        if (history->valid && !nexus_v1_scene_depth_shift(receipt->grid_near_depth,
+                receipt->grid_far_depth, scene.depth_shift_base, &history->next_shift))
+            history->valid = 0;
+    }
     *camera = next_camera;
     *window = next_window;
     return 1;
+}
+
+int nexus_v1_game_scene_render_hud(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace,
+    const Nexus_V1_GameState *game, int dgn_level, uint32_t radius,
+    int32_t vertical_offset, const uint16_t tilt[3],
+    const Nexus_V1_SceneCamera *previous, int32_t height_offset,
+    int16_t vertical_step, const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    const Nexus_V1_HudSceneInput *hud,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt,
+    Nexus_V1_HudSceneReceipt *hud_receipt)
+{
+    return nexus_v1_game_scene_render_hud_depth(frame, scene_template, workspace,
+        game, dgn_level, radius, vertical_offset, tilt, previous, height_offset,
+        vertical_step, dm, dm_size, camera_parent, scene_parent, transforms, capacity,
+        camera, window, hud, receipt, hud_receipt, NULL);
 }
 
 int nexus_v1_game_scene_render_pose(Nexus_V1_Vdp2SceneFrame *frame,

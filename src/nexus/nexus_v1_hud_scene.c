@@ -36,9 +36,23 @@ static int validate_stat_bars(const Nexus_UI_Manager *ui,
     return 1;
 }
 
-int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+static int stat_empty_rows(int current, int maximum)
+{
+    int filled = current <= 0 ? 0 : current >= maximum ? 24 :
+        (int)((int64_t)current * 24 / maximum);
+    return 24 - filled;
+}
+
+static int stat_values_valid(const Nexus_V1_Champion *c)
+{
+    return (c->health <= 0 || c->max_health > 0) &&
+        (c->stamina <= 0 || c->max_stamina > 0) &&
+        (c->mana <= 0 || c->max_mana > 0);
+}
+
+static int composite_stat_bars(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
-    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity, int full_profile)
 {
     const Nexus_UI_Surface *surface;
     int slot, bar, x, y, drawn = 0;
@@ -48,13 +62,16 @@ int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
     for (slot = 0; slot < pool->party_count; ++slot) {
         const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
         const Nexus_PanelRect *r = &rects[slot * 3 + 2];
-        if (c->max_health <= 0 || c->health != c->max_health ||
+        const int current[3] = {c->health, c->stamina, c->mana};
+        const int maximum[3] = {c->max_health, c->max_stamina, c->max_mana};
+        if (!stat_values_valid(c) || (full_profile && (c->max_health <= 0 || c->health != c->max_health ||
             c->max_stamina <= 0 || c->stamina != c->max_stamina ||
-            c->max_mana <= 0 || c->mana != c->max_mana) continue;
+            c->max_mana <= 0 || c->mana != c->max_mana))) continue;
         for (bar = 0; bar < 3; ++bar) {
+            int empty = full_profile ? bar : stat_empty_rows(current[bar], maximum[bar]);
             for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x) {
                 unsigned palette_index = (unsigned)((slot + 1) * 16 +
-                    (y < bar ? 1 : 3));
+                    (y < empty ? 1 : 3));
                 uint16_t color = surface->source_palette_bgr555[palette_index];
                 size_t dst = ((size_t)(r->y1 + y) * 320U +
                     (size_t)(r->x1 + bar * 5 + x)) * 4U;
@@ -69,10 +86,24 @@ int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
     return drawn;
 }
 
-int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+int nexus_v1_hud_composite_full_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+{
+    return composite_stat_bars(ui, rects, pool, rgba, capacity, 1);
+}
+
+int nexus_v1_hud_composite_stat_bars(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, uint8_t *rgba, size_t capacity)
+{
+    return composite_stat_bars(ui, rects, pool, rgba, capacity, 0);
+}
+
+static int build_stat_indices(const Nexus_UI_Manager *ui,
     const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
     const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
-    uint8_t *indices, size_t capacity)
+    uint8_t *indices, size_t capacity, int full_profile)
 {
     const Nexus_UI_Surface *surface;
     int slot, bar, x, y, drawn = 0;
@@ -97,16 +128,39 @@ int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
     for (slot = 0; slot < pool->party_count; ++slot) {
         const Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
         const Nexus_PanelRect *r = &rects[slot * 3 + 2];
-        if (c->max_health <= 0 || c->health != c->max_health ||
-            c->max_stamina <= 0 || c->stamina != c->max_stamina ||
-            c->max_mana <= 0 || c->mana != c->max_mana) continue;
-        for (bar = 0; bar < 3; ++bar)
+        const int current[3] = {c->health, c->stamina, c->mana};
+        const int maximum[3] = {c->max_health, c->max_stamina, c->max_mana};
+        if (!stat_values_valid(c) || (full_profile &&
+            (maximum[0] <= 0 || maximum[1] <= 0 || maximum[2] <= 0 ||
+             current[0] != maximum[0] || current[1] != maximum[1] ||
+             current[2] != maximum[2]))) continue;
+        for (bar = 0; bar < 3; ++bar) {
+            /* DM.BIN FUN_060236ba divides the scaled value and clamps it
+             * to the extent. The vertical profile fills from the bottom. */
+            int empty = full_profile ? bar : stat_empty_rows(current[bar], maximum[bar]);
             for (y = 0; y < 24; ++y) for (x = 0; x < 4; ++x)
                 indices[(size_t)(r->y1 + y) * 320U + (size_t)(r->x1 + bar * 5 + x)] =
-                    (uint8_t)((slot + 1) * 16 + (y < bar ? 1 : 3));
+                    (uint8_t)((slot + 1) * 16 + (y < empty ? 1 : 3));
+        }
         ++drawn;
     }
     return drawn;
+}
+
+int nexus_v1_hud_build_full_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity)
+{
+    return build_stat_indices(ui, rects, pool, display, indices, capacity, 1);
+}
+
+int nexus_v1_hud_build_stat_indices(const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect rects[NEXUS_STAT_BAR_RECT_COUNT],
+    const Nexus_V1_ChampionPool *pool, const Nexus_V1_Vdp2SceneInput *display,
+    uint8_t *indices, size_t capacity)
+{
+    return build_stat_indices(ui, rects, pool, display, indices, capacity, 0);
 }
 
 typedef struct {
@@ -253,24 +307,26 @@ static int clear_captured_stat_slots(const Nexus_V1_HudSceneInput *input,
         surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
     for (slot = input->party_count; slot < input->replaced_panel_count; ++slot) {
         unsigned base = (unsigned)(slot + 1U) * 16U;
-        int full = 1, alternate = 1, empty = 1;
+        int valid = 1, empty = 1;
         for (unsigned j = 1; j <= 3; j += 2)
             if ((((unsigned)cram[(base + j) * 2U] << 8U) |
                  cram[(base + j) * 2U + 1U]) !=
                 surface->source_palette_bgr555[base + j]) return 0;
-        for (unsigned y = 0; y < 24; ++y) for (unsigned x = 0; x < 14; ++x) {
-            unsigned column = x / 5U, inside = x % 5U;
-            uint8_t expected = inside < 4U ? (uint8_t)(base + (y < column ? 1U : 3U)) : 0U;
-            uint8_t other = expected;
-            uint8_t actual = vram[(18U + y) * 512U + 17U + slot * 64U + x];
-            if (inside < 4U && y == 0U && column == 1U) other = (uint8_t)(base + 3U);
-            if (inside < 4U && y == 2U && column == 2U) other = (uint8_t)(base + 1U);
-            if (actual != expected) full = 0;
-            if (actual != other) alternate = 0;
-            if (actual) empty = 0;
+        for (unsigned column = 0; column < 3U; ++column) {
+            int filled = 0;
+            for (unsigned y = 0; y < 24U; ++y) {
+                size_t pos = (18U + y) * 512U + 17U + slot * 64U + column * 5U;
+                uint8_t value = vram[pos];
+                for (unsigned x = 0; x < 4U; ++x) {
+                    if (vram[pos + x]) empty = 0;
+                    if (vram[pos + x] != value) valid = 0;
+                }
+                if (column < 2U && vram[pos + 4U]) { valid = 0; empty = 0; }
+                if (value == base + 3U) filled = 1;
+                else if (value != base + 1U || filled) valid = 0;
+            }
         }
-        /* The alternate edge was observed in the two-panel capture. */
-        if (!full && !(slot < 2U && alternate) && !empty) return 0;
+        if (!valid && !empty) return 0;
     }
     for (slot = input->party_count; slot < input->replaced_panel_count; ++slot)
         for (unsigned y = 0; y < 24; ++y)
@@ -363,11 +419,20 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
         if (drawn_marker) result.marker = *drawn_marker;
         else if (!draw_marker(&ws->display, input, ws->cram, &result.marker)) goto done;
     }
+    /* SH-2 uploads nontransparent dash pixels to the NBG0 bitmap. */
+    if (input->dash_icon) {
+        for (size_t y = 0; y < 14U; ++y) {
+            for (size_t x = 0; x < 16U; ++x) {
+                uint8_t pixel = input->dash_icon[y * 16U + x];
+                if (pixel) ws->vram[(50U + y) * 512U + 271U + x] = pixel;
+            }
+        }
+    }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
     memset(ws->stat_indices, 0, sizeof(ws->stat_indices));
     ws->stat_indices_valid = input->stat_pool && input->stat_rects &&
-        nexus_v1_hud_build_full_stat_indices(input->ui, input->stat_rects,
+        nexus_v1_hud_build_stat_indices(input->ui, input->stat_rects,
             input->stat_pool, &scene, ws->stat_indices, sizeof(ws->stat_indices)) > 0;
     if (input->line_registers || input->line_register_stride ||
         input->line_register_count || input->line_registers_verified) {

@@ -154,6 +154,12 @@ exposes these fields as `champion_health_current` and `champion_max_health`.
 Every present champion in all four authentic saves has `47/47`; the
 leader-index-3 Ymir trace captures those values loading at frame 12931 but has
 no later writes to the pair. Health updates after Continue remain untraced.
+
+At the host New Game handoff, selected PLRD rows receive a liveness projection
+from their initialized current health. The retail leader selector skips records
+whose first longword is zero. The host validates the complete selection before
+updating its `alive` field and leaves unselected rows unchanged. This field is
+not read from PLRD and is not used to infer missing save state.
 A second pair at source `+0x40/+0x42` projects to runtime `+0x10/+0x14`.
 `FUN_0603b014` initializes these cells from the PLRD mana value at `+0x0a`,
 identifying the pair as current and maximum mana. `FUN_060361a8` increments
@@ -212,3 +218,22 @@ turn them into visible text. A save with a different roster member and a
 trace of the runtime string consumer are still needed before mapping the
 bytes to `name_ascii` or `name_jp`. No Japanese game data was added to the
 repository.
+
+## Retail payload checksum
+
+The Nexus payload probe now applies the retail checksum gate.
+`FUN_06022668` compares the low word returned by `FUN_0602268a` with
+the word at payload offset `+2`. The latter reads the big-endian length
+at `+0x0a`, sums unsigned bytes from offset 4 up to that length, and
+returns the sum. The SH-2 code is at `DM.BIN` offset `0x12668`
+with load base `0x06010000`.
+
+All four pinned retail images pass. Their length and checksum pairs are
+1076/`b54a`, 1300/`d164`, 1524/`ee7e` and 1524/`ec73` for the
+two-, three-, four- and leader-3 four-champion saves respectively.
+The real-data regression rejects an altered stat without a matching
+checksum and accepts the corrected diagnostic payload. Structural
+rejection cases refresh the checksum before testing the other guards.
+
+Run `python3 scripts/verify_nexus_bkr_checksum_sh2.py <DM.BIN> <BKR-directory>`
+to verify the instruction bytes and all four retail images independently.

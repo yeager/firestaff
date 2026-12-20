@@ -15,6 +15,69 @@ static int read_asset(const char *dir, const char *name, uint8_t *data, size_t s
     return ok;
 }
 
+static int read_capture(const char *dir, const char *name, uint8_t *data,
+    size_t size, uint64_t expected)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    if (!read_asset(dir, name, data, size)) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= data[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash == expected;
+}
+
+static int verify_partial_capture(const char *dir, const Nexus_UI_Manager *ui,
+    const Nexus_PanelRect *bars, Nexus_V1_ChampionPool *pool)
+{
+    uint8_t *ram = malloc(0x100000), *vram = malloc(0x80000);
+    uint8_t cram[4096], regs[512], *indices = calloc(320U * 224U, 1);
+    uint8_t *rgba = calloc(320U * 224U, 4);
+    Nexus_V1_Vdp2SceneInput display = {0};
+    Nexus_V1_ChampionPool captured = *pool;
+    int ok = 0;
+    if (!ram || !vram || !indices || !rgba ||
+        !read_capture(dir, "wram-hi.bin", ram, 0x100000, UINT64_C(0xe2bd61cccba26c1f)) ||
+        !read_capture(dir, "vdp2-vram.bin", vram, 0x80000, UINT64_C(0x9237287ea692614d)) ||
+        !read_capture(dir, "vdp2-cram.bin", cram, sizeof(cram), UINT64_C(0x53eda4cea7f47d1d)) ||
+        !read_capture(dir, "vdp2-registers.bin", regs, sizeof(regs), UINT64_C(0x3d5c7a364f5378f9)))
+        goto done;
+    display.registers = regs; display.registers_size = sizeof(regs);
+    display.cram = cram; display.cram_size = sizeof(cram);
+    display.display_state_verified = 1;
+    for (int slot = 0; slot < 4; ++slot) {
+        Nexus_V1_Champion *c = &captured.champions[captured.party[slot]];
+        int *values[] = {&c->health, &c->max_health, &c->stamina,
+                         &c->max_stamina, &c->mana, &c->max_mana};
+        for (int field = 0; field < 6; ++field) {
+            size_t p = 0x7fba0U + (size_t)slot * 0x13cU + (size_t)field * 4U;
+            *values[field] = (int)(((uint32_t)ram[p] << 24) |
+                ((uint32_t)ram[p + 1] << 16) | ((uint32_t)ram[p + 2] << 8) | ram[p + 3]);
+        }
+    }
+    if (nexus_v1_hud_build_stat_indices(ui, bars, &captured, &display, indices, 320U * 224U) != 4)
+        goto done;
+    if (nexus_v1_hud_composite_stat_bars(ui, bars, &captured, rgba, 320U * 224U * 4U) != 4)
+        goto done;
+    for (unsigned slot = 0; slot < 4; ++slot)
+        for (unsigned y = 0; y < 24; ++y) for (unsigned x = 0; x < 14; ++x) {
+            size_t screen = (18U + y) * 320U + 17U + slot * 64U + x;
+            size_t capture = (18U + y) * 512U + 17U + slot * 64U + x;
+            if (indices[screen] != vram[capture]) goto done;
+            if (indices[screen]) {
+                uint16_t color = ui->surfaces[NEXUS_SURFACE_STABG].source_palette_bgr555[indices[screen]];
+                if (rgba[screen * 4] != ((color & 31U) << 3U) ||
+                    rgba[screen * 4 + 1] != (((color >> 5U) & 31U) << 3U) ||
+                    rgba[screen * 4 + 2] != (((color >> 10U) & 31U) << 3U) ||
+                    rgba[screen * 4 + 3] != 255U) goto done;
+            } else if (rgba[screen * 4 + 3]) goto done;
+        }
+    ok = 1;
+done:
+    free(rgba); free(indices); free(vram); free(ram);
+    return ok;
+}
+
 int main(void)
 {
     const char *dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
@@ -100,6 +163,11 @@ int main(void)
         if (nexus_v1_hud_build_full_stat_indices(&ui, bars, &pool, &display,
                 indices, 320U * 224U) || indices[0] != 0x55 ||
             indices[18U * 320U + 17U] != 0x55) goto done;
+    }
+    {
+        const char *capture = getenv("FIRESTAFF_NEXUS_HUD_PARTIAL_CAPTURE_DIR");
+        if (capture && *capture && !verify_partial_capture(capture, &ui, bars, &pool))
+            goto done;
     }
     memset(rgba, 0, 320U * 224U * 4U);
     pool.champions[pool.party[1]].health = 0;

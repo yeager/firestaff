@@ -51912,34 +51912,11 @@ static int m11_nexus_pointer_frame_height(const M11_GameViewState *state)
 static M11_GameInputResult m11_nexus_apply_movement_input(
     M11_GameViewState *state, M12_MenuInput input)
 {
-    int cmd = NEXUS_CMD_NONE;
+    int cmd;
     if (!state || M11_GameView_IsPaused(state) || !state->nexusEngine ||
         !state->nexusEngine->mechanics)
         return M11_GAME_INPUT_IGNORED;
-    switch (input) {
-        case M12_MENU_INPUT_UP:
-            cmd = NEXUS_CMD_FORWARD;
-            break;
-        case M12_MENU_INPUT_DOWN:
-            cmd = NEXUS_CMD_BACKWARD;
-            break;
-        case M12_MENU_INPUT_TURN_LEFT:
-            cmd = NEXUS_CMD_TURN_LEFT;
-            break;
-        case M12_MENU_INPUT_TURN_RIGHT:
-            cmd = NEXUS_CMD_TURN_RIGHT;
-            break;
-        case M12_MENU_INPUT_LEFT:
-        case M12_MENU_INPUT_STRAFE_LEFT:
-            cmd = NEXUS_CMD_STRAFE_LEFT;
-            break;
-        case M12_MENU_INPUT_RIGHT:
-        case M12_MENU_INPUT_STRAFE_RIGHT:
-            cmd = NEXUS_CMD_STRAFE_RIGHT;
-            break;
-        default:
-            break;
-    }
+    cmd = M11_NexusMovementCommandFromInput(input);
     if (cmd == NEXUS_CMD_NONE || !state->nexusEngine->mechanics) {
         return M11_GAME_INPUT_IGNORED;
     }

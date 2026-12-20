@@ -1,6 +1,6 @@
 # Nexus magic evidence and implementation status
 
-**Updated:** 2026-10-29
+**Updated:** 2026-12-20
 
 This is a short entry point to the current Nexus magic evidence. Older text
 that described a DM1 rune grid, spell list, cost formula, flask recipes,
@@ -28,7 +28,8 @@ Firestaff UI declarations and diagnostic C code do not prove retail semantics.
   composer stores its cursor at champion row `+0x3d` and its four action slots
   at `+0x3e..+0x41`, using `0xDA + 6*cursor + action`. All six cursor-0
   numeric choices and costs (1–6 mana) have been captured; their rune names
-  and the Nexus menu's coordinate-to-index table are not yet identified. A
+  and the Nexus menu's underlying coordinate-to-index table remain unidentified.
+  Paired input captures establish the observed direction-to-index mapping. A
   four-action sequence fills the composer buffer, but any final validator and cast path remain
   unverified.
 
@@ -39,9 +40,57 @@ and the bounded interpretation.
 
 Firestaff production links `nexus_v1_magic_runtime_noop.c`. Spell lookup,
 mana-cost, cast, and damage APIs fail closed. The desktop route does not yet
-open or render the retail Magic window. The confirmed retail composer behavior
-is not yet implemented in Firestaff; final sequence validation, target
-selection, effect dispatch, and save changes also remain unverified.
+open or render the retail Magic window. The source-bound
+`nexus_v1_magic_composer_append` helper implements the confirmed slot writes
+after a successful mana update. It retains cursor 3 after the fourth entry.
+The companion `nexus_v1_magic_composer_apply` implements the cost and resource
+updates from SH-2 functions 0602d144 and 0602d1ec using the supplied retail
+DM.BIN. It reads the signed cost and mode-dependent weight tables, applies the
+row-condition adjustment, and updates mana and the resource flags when the
+bypass is clear. The caller supplies the relevant row and global state.
+The source-derived `nexus_v1_magic_composer_undo` models command 7, including
+the fourth-slot cursor convention, refund, and row flags. Its UI position
+update remains caller-owned. Paired Ymir captures confirm the single-entry, two-entry and
+full-buffer undo results and the refund writes. The helpers have no production
+UI route or cast dispatch. Final sequence validation, target selection,
+effect dispatch, and save-file changes remain unverified.
+
+Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_EVIDENCE` to the directory containing the
+hash-pinned Ymir action archives. Set `FIRESTAFF_NEXUS_MAGIC_COMPOSER_DM` to
+the hash-verified Japanese retail DM.BIN and run
+`nexus_magic_composer_capture` with CTest. The test compares all six first
+actions, mana deductions, and the four-entry buffer against Ymir. The captured
+frame-end resource flags have already been cleared, so the flag update is
+checked against the retail instruction literal. The test also checks that
+source-derived undo reverses the captured full sequence.
+Set `FIRESTAFF_NEXUS_MAGIC_UNDO_EVIDENCE` to the undo capture directory
+and run `nexus_magic_undo_capture` to compare the three observed refunds
+and slot clears against Ymir.
+
+The logical direction helper maps the eight observed directions to menu
+indices 0 through 7. A 64-run Ymir matrix checks each ordered pair of
+directions. The helper does not implement repeat timing or mouse hit testing.
+Set `FIRESTAFF_NEXUS_MAGIC_DIRECTION_EVIDENCE` to the direction capture
+directory and run `nexus_magic_direction_capture`.
+
+Left clears an occupied composer without refunding mana. The separate
+`nexus_v1_magic_composer_clear` helper covers that observed case. The
+empty-composer route restores the supplied saved sequence and charges the
+aggregate cost. Set
+`FIRESTAFF_NEXUS_MAGIC_CLEAR_EVIDENCE` to the clear capture directory and
+run `nexus_magic_clear_capture` with the retail DM.BIN variable above.
+
+The source-bound `nexus_v1_magic_composer_select` dispatches the six
+entries, occupied-buffer clear and undo from the observed ring indices.
+Empty-buffer Left restores the supplied sequence. The clear operation
+preserves the prior entries at row +0x12c for that route. The helper does not publish the menu or dispatch a spell.
+
+Set `FIRESTAFF_NEXUS_MAGIC_RESTORE_EVIDENCE` to the restore capture
+directory and run `nexus_magic_restore_capture`. Seven Ymir runs confirm
+the saved bytes and aggregate debit. The resource flag uses the 16-bit
+literal at 0602d304, and the callback adds its separate 0x00400000 flag.
+The insufficient-mana boundary is source-derived and remains without a
+confirmed Ymir execution of that branch.
 
 Keep the diagnostic source-study file out of gameplay. Do not substitute DM1
 tables or synthetic item/spell data for missing retail joins.

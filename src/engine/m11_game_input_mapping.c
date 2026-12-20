@@ -1,4 +1,5 @@
 #include "main_loop_m11.h"
+#include "nexus_v1_movement.h"
 #include "theron_v1_host_pad_adapter.h"
 
 #include <string.h>
@@ -285,6 +286,35 @@ M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode)
 {
     return (SDL_Scancode)scancode == SDL_SCANCODE_Z
         ? M12_MENU_INPUT_NEXUS_POINTER_TOGGLE : M12_MENU_INPUT_NONE;
+}
+
+int M11_NexusViewSelectorFromScancode(int scancode, int shift_down)
+{
+    if (!shift_down) return 0;
+    switch ((SDL_Scancode)scancode) {
+    case SDL_SCANCODE_UP:
+    case SDL_SCANCODE_W:
+    case SDL_SCANCODE_KP_8: return -1;
+    case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_S:
+    case SDL_SCANCODE_KP_2: return 1;
+    default: return 0;
+    }
+}
+
+int M11_NexusMovementCommandFromInput(M12_MenuInput input)
+{
+    switch (input) {
+    case M12_MENU_INPUT_UP: return NEXUS_CMD_FORWARD;
+    case M12_MENU_INPUT_DOWN: return NEXUS_CMD_BACKWARD;
+    case M12_MENU_INPUT_TURN_LEFT: return NEXUS_CMD_TURN_LEFT;
+    case M12_MENU_INPUT_TURN_RIGHT: return NEXUS_CMD_TURN_RIGHT;
+    case M12_MENU_INPUT_LEFT:
+    case M12_MENU_INPUT_STRAFE_LEFT: return NEXUS_CMD_STRAFE_LEFT;
+    case M12_MENU_INPUT_RIGHT:
+    case M12_MENU_INPUT_STRAFE_RIGHT: return NEXUS_CMD_STRAFE_RIGHT;
+    default: return NEXUS_CMD_NONE;
+    }
 }
 
 M12_MenuInput M11_NexusMovementPadInputAt(

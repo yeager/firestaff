@@ -326,6 +326,32 @@ int nexus_v1_champion_party_renderable(const Nexus_V1_ChampionPool *pool) {
     return 1;
 }
 
+int nexus_v1_champion_activate_new_game_party(Nexus_V1_ChampionPool *pool) {
+    int slot, previous;
+    if (!pool || pool->compatibility_fixture || pool->party_count <= 0 ||
+        pool->party_count > NEXUS_MAX_PARTY || pool->champion_count <= 0 ||
+        pool->champion_count > NEXUS_MAX_CHAMPIONS || pool->leader_index < 0 ||
+        pool->leader_index >= pool->party_count) return 0;
+    /* Validate the whole selection before changing any host state. The
+     * retail initializer copies PLRD health into runtime current/max health.
+     * The leader selector tests runtime current health for zero. */
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        int index = pool->party[slot];
+        const Nexus_V1_Champion *c;
+        if (index < 0 || index >= pool->champion_count) return 0;
+        c = &pool->champions[index];
+        if (!c->roster_row_available || c->health < 0 ||
+            c->health != c->max_health) return 0;
+        for (previous = 0; previous < slot; ++previous)
+            if (pool->party[previous] == index) return 0;
+    }
+    for (slot = 0; slot < pool->party_count; ++slot) {
+        Nexus_V1_Champion *c = &pool->champions[pool->party[slot]];
+        c->alive = c->health != 0;
+    }
+    return 1;
+}
+
 int nexus_v1_champion_in_party(const Nexus_V1_ChampionPool *pool,
                                int champion_index) {
     int i;

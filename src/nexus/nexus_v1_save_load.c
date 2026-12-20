@@ -817,7 +817,8 @@ Nexus_SaveResult nexus_v1_save_movement_session_to_path(const char *path,
     if (engine->source == NEXUS_SRC_NONE || !engine->level_loaded ||
         !engine->game.saturn_live_pose_bound || engine->game.saturn_events.count ||
         nexus_v1_action_semantics_proven() || !engine->mechanics ||
-        engine->mechanics->input_count || engine->mechanics->pending_teleport ||
+        engine->mechanics->input_count || engine->mechanics->saturn_quarter_request ||
+        engine->mechanics->pending_teleport ||
         engine->mechanics->pending_level_change >= 0 ||
         engine->mechanics->map_index != engine->game.current_level ||
         engine->mechanics->party_x != engine->game.party_x ||
@@ -834,6 +835,9 @@ Nexus_SaveResult nexus_v1_save_movement_session_to_path(const char *path,
         return NEXUS_SAVE_ERR_WRITE;
     }
     snapshot->saturn_turn_speed = engine->mechanics->saturn_turn_speed;
+    snapshot->saturn_dash = engine->mechanics->saturn_dash;
+    snapshot->saturn_quarter_remaining = engine->mechanics->saturn_quarter_active
+        ? engine->mechanics->saturn_quarter_remaining : 0;
     result = nexus_v1_save_full_to_path(path, engine->game.current_level,
         engine->game.party_x, engine->game.party_y, engine->game.party_dir,
         (uint32_t)engine->game.tick_count, nexus_v1_world_hash(snapshot),

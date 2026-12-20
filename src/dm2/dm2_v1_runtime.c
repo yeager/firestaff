@@ -28011,9 +28011,20 @@ static int dm2_runtime_collect_hand_actions(
         action_count, &receipt) && receipt.valid && receipt.result;
 }
 
+static int dm2_runtime_read_chest(uint16_t object_id,
+                                  uint16_t *out_object_id,
+                                  uint16_t out_items[8]);
+
 int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_Hero *hero;
+    DM2_V1_RecordPoolSet chest_before;
+    uint16_t old_chest_object, old_chest_slots[8], target_chest, target_slots[8];
+    int old_chest_valid, dos_chest_transition;
+    int16_t old_curacthero, old_curactmode, old_selected_action,
+        old_selected_2, old_spell_flag, old_redraw, old_panel_state,
+        old_party_hero, old_party_mode;
+    int old_map_valid;
 
     if (hero_index < 0 || hero_index >= DM2_MAX_HEROES ||
         hand < 0 || hand > 1 || !rt->source_party_valid ||
@@ -28028,6 +28039,39 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
      * every authenticated platform input route observes the same gate. */
     if (hero->curHP == 0 || hero->handcooldown[hand] != 0) return 0;
     if (!dm2_runtime_item_hand_activable(rt, hero_index, hand)) return 0;
+    dos_chest_transition = rt->boot &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR) &&
+        (rt->open_chest_valid || dm2_runtime_read_chest(
+            (uint16_t)hero->item[hand], &target_chest, target_slots));
+    old_chest_valid = rt->open_chest_valid;
+    old_chest_object = rt->open_chest_object;
+    memcpy(old_chest_slots, rt->open_chest_slots, sizeof(old_chest_slots));
+    old_curacthero = rt->source_curacthero;
+    old_curactmode = rt->source_curactmode;
+    old_party_hero = rt->source_party.curacthero;
+    old_party_mode = rt->source_party.curactmode;
+    old_selected_action = rt->source_selected_hand_action;
+    old_selected_2 = rt->source_selected_hand_2;
+    old_spell_flag = rt->source_spell_panel_flag;
+    old_redraw = rt->source_v1e0b6c;
+    old_panel_state = rt->source_v1e0b62;
+    old_map_valid = rt->magic_map_view_valid;
+    memset(&chest_before, 0, sizeof(chest_before));
+    if (dos_chest_transition &&
+        !dm2_v1_record_pool_set_clone(&chest_before, &rt->record_pools))
+        return 0;
+    /* DOS ACTIVATE_ACTION_HAND calls UPDATE_RIGHT_PANEL synchronously. Close
+     * the previous chest before publishing a different action hand, so a
+     * failed record-chain append leaves the selected hand unchanged. */
+    if (dos_chest_transition &&
+        rt->open_chest_valid &&
+        (rt->source_party.curacthero != hero_index + 1 ||
+         rt->source_party.curactmode != hand) &&
+        !dm2_v1_runtime_close_open_chest()) {
+        dm2_v1_record_pool_set_free(&chest_before);
+        return 0;
+    }
     rt->source_curacthero = (int16_t)(hero_index + 1);
     rt->source_curactmode = (int16_t)hand;
     rt->source_selected_hand_action = (int16_t)hand;
@@ -28038,6 +28082,27 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     rt->magic_map_view_valid = 0;
     rt->source_party.curacthero = rt->source_curacthero;
     rt->source_party.curactmode = rt->source_curactmode;
+    if (dos_chest_transition &&
+        dm2_v1_runtime_get_active_hand_chest(&target_chest, target_slots) &&
+        !dm2_v1_runtime_open_active_hand_chest()) {
+        dm2_v1_record_pool_set_free(&rt->record_pools);
+        rt->record_pools = chest_before;
+        rt->open_chest_valid = (uint8_t)old_chest_valid;
+        rt->open_chest_object = old_chest_object;
+        memcpy(rt->open_chest_slots, old_chest_slots, sizeof(old_chest_slots));
+        rt->source_curacthero = old_curacthero;
+        rt->source_curactmode = old_curactmode;
+        rt->source_selected_hand_action = old_selected_action;
+        rt->source_selected_hand_2 = old_selected_2;
+        rt->source_spell_panel_flag = old_spell_flag;
+        rt->source_v1e0b6c = old_redraw;
+        rt->source_v1e0b62 = old_panel_state;
+        rt->magic_map_view_valid = old_map_valid;
+        rt->source_party.curacthero = old_party_hero;
+        rt->source_party.curactmode = old_party_mode;
+        return 0;
+    }
+    if (dos_chest_transition) dm2_v1_record_pool_set_free(&chest_before);
     if (dm2_runtime_active_magic_map(rt, NULL)) {
         /* UPDATE_RIGHT_PANEL charges one mana on first opening the map. */
         rt->source_v1e0b62 = (int16_t)0x8000;
@@ -30286,6 +30351,7 @@ int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
                                          uint16_t out_items[8])
 {
     const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint16_t owner;
     int hero, hand;
     if (out_object_id) *out_object_id = 0xffffu;
     if (out_items)
@@ -30296,9 +30362,13 @@ int dm2_v1_runtime_get_active_hand_chest(uint16_t *out_object_id,
         !dm2_v1_runtime_active_hand_panel_visible() ||
         hero < 0 || hero >= rt->source_party.heros_in_party ||
         hand < 0 || hand > 1 || !out_items) return 0;
-    return dm2_runtime_read_chest(
-        (uint16_t)rt->source_party.hero[hero].item[hand],
-        out_object_id, out_items);
+    if (!dm2_runtime_read_chest(
+            (uint16_t)rt->source_party.hero[hero].item[hand],
+            &owner, out_items)) return 0;
+    if (out_object_id) *out_object_id = owner;
+    if (rt->open_chest_valid && owner == rt->open_chest_object)
+        memcpy(out_items, rt->open_chest_slots, sizeof(rt->open_chest_slots));
+    return 1;
 }
 
 int dm2_v1_runtime_get_open_chest(uint16_t *out_object_id,
