@@ -100,6 +100,11 @@ typedef struct {
 int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     Nexus_V1_BkrGlobalState *state);
 
+/* FUN_06021c72 copies one byte to offset 2 of each 16-byte slot.
+ * Other slot bytes are preserved. Failure leaves the table unchanged. */
+int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

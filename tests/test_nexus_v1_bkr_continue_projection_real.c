@@ -93,6 +93,36 @@ static int check_global_section(const uint8_t *section, size_t size, int compare
     return 1;
 }
 
+static int check_slot_bytes(const uint8_t *section, size_t size, size_t count, int compare_capture)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_WRAM");
+    static uint8_t wram[0x100000];
+    uint8_t table[20U * 16U], before[sizeof(table)];
+    char digest[65];
+    if (count != 20U || size != count) return 0;
+    memset(table, 0x5a, sizeof(table));
+    memcpy(before, table, sizeof(table));
+    if (nexus_v1_bkr_continue_project_slot_bytes(section, size - 1U, count, table, sizeof(table)) ||
+        nexus_v1_bkr_continue_project_slot_bytes(section, size, count, table, sizeof(table) - 1U) ||
+        memcmp(table, before, sizeof(table)) ||
+        !nexus_v1_bkr_continue_project_slot_bytes(section, size, count, table, sizeof(table))) return 0;
+    for (size_t i = 0; i < sizeof(table); ++i)
+        if (table[i] != (i % 16U == 2U ? section[i / 16U] : before[i])) return 0;
+    if (compare_capture && path && *path) {
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        size_t n = fread(wram, 1, sizeof(wram), f);
+        int extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(wram) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(wram, sizeof(wram), digest, sizeof(digest)) ||
+            strcmp(digest, "89ce9442beda56324e70c380902c737f0b7f9447ec4ab03dda6663cfb19ab25a")) return 0;
+        for (size_t i = 0; i < count; ++i)
+            if (table[i * 16U + 2U] != wram[0x747a8U + i * 16U + 2U]) return 0;
+    }
+    return 1;
+}
+
 static int check_packed_context(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload)
 {
@@ -182,6 +212,8 @@ static int check_card(const char *root, const Corpus *c)
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
+        if (!check_slot_bytes(bytes + level->offset + layout.parts[7].offset,
+                layout.parts[7].span, layout.parts[7].count, c == &corpus[0])) return 0;
         {
             const uint8_t *part = bytes + level->offset + layout.parts[8].offset;
             size_t span = layout.parts[8].span;

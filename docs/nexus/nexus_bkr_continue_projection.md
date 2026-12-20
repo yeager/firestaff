@@ -499,6 +499,9 @@ objects.
 `nexus_v1_bkr_continue_project_global` reads the two signed words and six
 bytes consumed by `FUN_060226f8` from the 12-byte global section. The same
 WorkRAM capture verifies the values at 0x06049b48 and 0x06082cfc.
+`nexus_v1_bkr_continue_project_slot_bytes` copies the byte values from
+part 7 to offset 2 of 16-byte slots as in `FUN_06021c72`.
+The paired WorkRAM verifies all 20 observed slot values at 0x060747a8.
 
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.

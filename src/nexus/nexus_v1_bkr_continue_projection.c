@@ -5,6 +5,7 @@
 #include "nexus_v1_world.h"
 
 #include "nexus_v1_saturn_leader.h"
+#include <stdlib.h>
 #include <string.h>
 
 static void project_word(uint8_t *out, uint16_t value)
@@ -194,6 +195,21 @@ int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     }
     memcpy(result.bytes, section + 4, sizeof(result.bytes));
     *state = result;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_slot_bytes(const uint8_t *section, size_t size,
+    size_t count, uint8_t *table, size_t table_size)
+{
+    uint8_t *source;
+    if (!section || !table || count > size || count > table_size / 16U) return 0;
+    if (!count) return 1;
+    /* Copy first so overlapping source and destination remain safe. */
+    source = malloc(count);
+    if (!source) return 0;
+    memcpy(source, section, count);
+    for (size_t i = 0; i < count; ++i) table[i * 16U + 2U] = source[i];
+    free(source);
     return 1;
 }
 
