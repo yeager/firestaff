@@ -5213,3 +5213,11 @@ decoded raster and command sequence without storing game data in Git.
 The host uses the existing PAL 50 Hz timing policy. US TOS can run the same
 disk at 60 Hz. Physical audio, display cadence and complete interactive
 startup parity remain unverified.
+
+## CSB Atari entrance pointer visibility (2026-12-20)
+
+ReDMCSB ENTRANCE.C F0441 waits 20 VBlanks before hiding the mouse pointer
+and starting F0438. The host now hides the pointer during the moving-door
+steps and restores it on handoff, return to the launcher or shutdown.
+The focused test covers the delay, animation and handoff decisions. Physical
+SDL cursor behavior remains to be checked on an interactive display.
