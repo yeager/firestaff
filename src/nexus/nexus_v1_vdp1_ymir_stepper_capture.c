@@ -920,10 +920,10 @@ int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
 /* Ymir VDP1Cmd_DrawScaledSprite, zoom point 5. Its B coordinates
  * are signed extents measured from A in both axes. Preserve the command's
  * texture and draw state while passing the resulting quad to the stepper. */
-int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(
+static int rasterize_source_mode4_scaled(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *in,
-    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+    Nexus_V1_Vdp1YmirCaptureReceipt *out, int inplace)
 {
     Nexus_V1_Vdp1TextureCommand parsed;
     Nexus_V1_Vdp1YmirCaptureInput adapted;
@@ -956,7 +956,23 @@ int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(
     write_le16(command + 26U, (uint16_t)y1);
     adapted = *in;
     adapted.command = command;
-    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface, 0);
+    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface, inplace);
+}
+
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    return rasterize_source_mode4_scaled(surface, in, out, 0);
+}
+
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_scratch(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    return rasterize_source_mode4_scaled(surface, in, out, 1);
 }
 
 /* The caller binds the 8-bit image to its authenticated retail source.

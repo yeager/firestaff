@@ -46,6 +46,7 @@ def main():
                 return capture.extractfile(matches[0]).read()
 
             vram = read_dump("vdp1-vram.bin")
+            vdp2_vram = read_dump("vdp2-vram.bin")
             ram = read_dump("wram-hi.bin")
             framebuffer = read_dump("vdp1-fbs.bin")
             cram = read_dump("vdp2-cram.bin")
@@ -149,6 +150,9 @@ def main():
         if mismatches:
             raise SystemExit(f"Ring VDP1 word mismatch: {name}: "
                              f"{len(mismatches)} pixels, first {mismatches[:4]}")
+        subprocess.run([sys.argv[1], "--scene", menu, str(selection)],
+                       input=vdp2_vram + cram + registers[:0x120] + framebuffer,
+                       stdout=subprocess.PIPE, check=True)
     rejected = subprocess.run([sys.argv[1], menu, "6"], check=False)
     if rejected.returncode != 1:
         raise SystemExit("Invalid selection was not rejected cleanly")

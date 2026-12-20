@@ -153,3 +153,10 @@ It preserves the caller's existing VDP1 words outside the ring. Output and
 scratch must be distinct. The test compares the result with replay of the
 actual captured commands. The caller still owns the active page, ordering
 relative to other draws, VDP2 composition and presentation.
+
+The capture test also composites the source ring over the captured VDP1
+framebuffer and compares the resulting VDP2 scene with the captured
+framebuffer's composition. This checks integration with the existing VDP2
+compositor for the six captured states. Other scene pixels still come from
+the capture. The ring path uses caller-owned scratch for its intermediate
+draws.

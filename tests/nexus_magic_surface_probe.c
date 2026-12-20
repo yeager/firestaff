@@ -1,4 +1,5 @@
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,14 +19,15 @@ int main(int argc, char **argv)
     int palette_mode = argc == 4 && strcmp(argv[1], "--palette") == 0;
     int ring = argc == 4 && strcmp(argv[1], "--ring") == 0;
     int compose = argc == 4 && strcmp(argv[1], "--compose") == 0;
-    if ((!raster && !palette_mode && !ring && !compose && argc != 3) ||
-        !(f = fopen(argv[raster || palette_mode || ring || compose ? 2 : 1], "rb"))) return 2;
+    int scene = argc == 4 && strcmp(argv[1], "--scene") == 0;
+    if ((!raster && !palette_mode && !ring && !compose && !scene && argc != 3) ||
+        !(f = fopen(argv[raster || palette_mode || ring || compose || scene ? 2 : 1], "rb"))) return 2;
     if (fread(menu, 1, sizeof(menu), f) != sizeof(menu) || fgetc(f) != EOF) {
         fclose(f);
         return 2;
     }
     fclose(f);
-    selection = (unsigned)strtoul(argv[raster || palette_mode || ring || compose ? 3 : 2], NULL, 10);
+    selection = (unsigned)strtoul(argv[raster || palette_mode || ring || compose || scene ? 3 : 2], NULL, 10);
     memset(pixels, 0x5a, sizeof(pixels));
     memcpy(before, pixels, sizeof(pixels));
     /* Invalid inputs and altered retail data must leave the output intact. */
@@ -39,6 +41,48 @@ int main(int argc, char **argv)
         memcmp(before, pixels, sizeof(pixels))) return 3;
     menu[0] ^= 1U;
     if (nexus_v1_magic_surface_decode(menu, sizeof(menu), selection, pixels, sizeof(pixels))) {
+        if (scene) {
+            Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
+            Nexus_V1_SceneVdp1WordSurface *scratch = malloc(sizeof(*scratch));
+            Nexus_V1_SceneVdp1WordSurface *reference = calloc(1, sizeof(*reference));
+            Nexus_V1_Vdp2SceneFrame *actual = malloc(sizeof(*actual));
+            Nexus_V1_Vdp2SceneFrame *expected = malloc(sizeof(*expected));
+            Nexus_V1_Vdp2SceneInput input = {0};
+            Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+            uint8_t *vram = malloc(0x80000U), *cram = malloc(0x1000U);
+            uint8_t registers[0x120], *fb = malloc(0x80000U);
+            size_t i;
+            int ok = 0;
+            if (!surface || !scratch || !reference || !actual || !expected ||
+                !vram || !cram || !fb || fread(vram, 1, 0x80000U, stdin) != 0x80000U ||
+                fread(cram, 1, 0x1000U, stdin) != 0x1000U ||
+                fread(registers, 1, sizeof(registers), stdin) != sizeof(registers) ||
+                fread(fb, 1, 0x80000U, stdin) != 0x80000U) goto scene_done;
+            for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+                size_t offset = ((i / NEXUS_FB_W) * 512U + i % NEXUS_FB_W) * 2U;
+                surface->words[i] = reference->words[i] =
+                    (uint16_t)(((uint16_t)fb[offset] << 8U) | fb[offset + 1U]);
+                surface->command_owner[i] = UINT16_MAX;
+            }
+            if (!nexus_v1_magic_ring_compose(surface, scratch, menu, sizeof(menu), selection))
+                goto scene_done;
+            input.vram = vram; input.vram_size = 0x80000U;
+            input.cram = cram; input.cram_size = 0x1000U;
+            input.registers = registers; input.registers_size = sizeof(registers);
+            input.display_state_verified = 1;
+            input.display = reference;
+            if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &input, &receipt)) goto scene_done;
+            input.display = surface;
+            if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &input, &receipt) ||
+                memcmp(actual, expected, sizeof(*actual))) goto scene_done;
+            ok = 1;
+scene_done:
+            free(surface); free(scratch); free(reference); free(actual); free(expected);
+            free(vram); free(cram); free(fb);
+            if (!ok) return 3;
+            puts("scene matches");
+            return 0;
+        }
         if (compose) {
             Nexus_V1_SceneVdp1WordSurface *surface = calloc(1, sizeof(*surface));
             Nexus_V1_SceneVdp1WordSurface *scratch = malloc(sizeof(*scratch));

@@ -38,6 +38,11 @@ int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+/* Only for an unpublished scratch surface. Failure may modify it. */
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_scratch(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 /* Source-bound normal 8bpp banked sprite and flat polyline. */
 int nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
     Nexus_V1_SceneVdp1WordSurface *surface,

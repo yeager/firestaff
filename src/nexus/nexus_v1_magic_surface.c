@@ -257,7 +257,7 @@ int nexus_v1_magic_ring_compose(
         input.sys_clip_h = 319;
         input.sys_clip_v = 223;
         input.single_density_verified = 1;
-        if (!nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_words(scratch, &input, &receipt))
+        if (!nexus_v1_vdp1_ymir_rasterize_source_mode4_scaled_scratch(scratch, &input, &receipt))
             return 0;
         ++slot;
     }
