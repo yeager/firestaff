@@ -4008,6 +4008,14 @@ words. The integration test compares the geometry with the recorded title
 profile and renders with it. User clipping and command ordering remain
 separately supplied. Other viewport and display modes are rejected.
 
+`nexus_v1_title_vdp1_registers_initialize` reproduces the initial VDP1
+register stores at 0608D3A6–0608D3D6 and the TVMR shadow update at
+0608D41C–0608D42C from authenticated Japanese DM.BIN. It writes the two
+shadows in owned high RAM and emits bus-order register bytes. The initial
+PTMR value is 2. This models the state after the setup call returns with the
+FBCR shadow unchanged. Later framebuffer-control writes still need their own
+source-backed transitions before this state can represent a live frame.
+
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It
 installs the same owned session from the verified hardware and RAM inputs.

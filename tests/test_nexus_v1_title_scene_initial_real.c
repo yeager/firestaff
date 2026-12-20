@@ -58,6 +58,33 @@ int main(int argc, char **argv)
         pointers.height != longword(ram + 0x64564)) return 12;
     saved_pointers = pointers;
     {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        uint8_t registers[32], saved[32];
+        static const uint8_t words[12] = {0,0, 0,0, 0,2, 0x80,0, 0,0, 0xff,0xff};
+        if (!staged || !expected || literal(dm,0x7d3b8) != 0x25d00004 ||
+            literal(dm,0x7d3be) != 0x25d00002 ||
+            literal(dm,0x7d420) != 0x25d00000) return 40;
+        memcpy(staged, ram, 0x100000);
+        memcpy(expected, ram, 0x100000);
+        memset(registers, 0x5a, sizeof(registers));
+        memcpy(saved, registers, sizeof(saved));
+        if (nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,0,0,
+                registers,sizeof(registers)) ||
+            nexus_v1_title_vdp1_registers_initialize(dm,555143,staged,0x100000,1,0,
+                registers,sizeof(registers)) ||
+            nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,1,0,
+                registers,11) || memcmp(staged,expected,0x100000) ||
+            memcmp(registers,saved,sizeof(saved))) return 41;
+        expected[0x972bc] = 0; expected[0x972bd] = 5;
+        expected[0x972be] = expected[0x972bf] = 0;
+        saved[0] = 0; saved[1] = 5;
+        memcpy(saved + 2, words + 2, 10);
+        if (!nexus_v1_title_vdp1_registers_initialize(dm,555144,staged,0x100000,1,0x105,
+                registers,sizeof(registers)) || memcmp(staged,expected,0x100000) ||
+            memcmp(registers,saved,sizeof(saved))) return 42;
+        free(expected); free(staged);
+    }
+    {
         uint8_t *staged = malloc(0x100000), *before = malloc(0x100000);
         size_t pose_offset = pointers.pose - 0x06000000u;
         if (!staged || !before) return 36;

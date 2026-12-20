@@ -205,3 +205,32 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     *output = raster;
     return 1;
 }
+
+static void initial_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
+    uint8_t *registers, size_t registers_size)
+{
+    uintptr_t r = (uintptr_t)registers, h = (uintptr_t)ram, d = (uintptr_t)dm;
+    if (!verified || ram_size != 0x100000u || !registers || registers_size < 12 ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        (r <= h && h - r < 12) || (h < r && r - h < ram_size) ||
+        (r <= d && d - r < 12) || (d < r && r - d < dm_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0608D3AC clears FBCR's shadow. 0608D3C2..D3D6
+     * writes FBCR, PTMR, EWDR, EWLR and EWRR. The later
+     * 0608D426 stores R4 & 7 in the TVMR shadow. */
+    initial_store_word(ram + 0x972be, 0);
+    initial_store_word(ram + 0x972bc, (uint16_t)(mode & 7u));
+    initial_store_word(registers + 0, (uint16_t)(mode & 7u));
+    initial_store_word(registers + 2, 0);
+    initial_store_word(registers + 4, 2);
+    initial_store_word(registers + 6, 0x8000);
+    initial_store_word(registers + 8, 0);
+    initial_store_word(registers + 10, 0xffff);
+    return 1;
+}

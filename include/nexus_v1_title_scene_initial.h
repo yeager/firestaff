@@ -67,6 +67,14 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
     uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output);
 
+/* Execute the VDP1 register setup stores at 0608D3A6..0608D3D6 and
+ * 0608D41C..0608D42C. mode is the caller's R4. Registers are bus-order
+ * bytes and the two mode shadows are written to owned high RAM.
+ * Subsequent frame-buffer control writes remain the caller's responsibility. */
+int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
+    uint8_t *registers, size_t registers_size);
+
 /* Read the initial clip and light-vector data and the shading literal from
  * authenticated Japanese DM.BIN. These are source initial values. Callers must
  * establish that they remain active before using them for a live scene.
