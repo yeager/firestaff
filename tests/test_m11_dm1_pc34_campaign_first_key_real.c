@@ -5383,6 +5383,15 @@ int main(void)
     }
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_DOOR54_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 2, 18, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 Door55 Worm and Door54 endpoint" :
+                        "FAIL normal-resource PC34 Door55 Worm and Door54 endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     REQUIRE(dm1_pc34_map5_riddle_room_route_real(&state, frame), "natural Riddle Room alcoves and native countdown latch");

@@ -9411,3 +9411,14 @@ the later prisoner route and full ending are still open without assistance.
 The assisted full-ending profile was rerun on the same final candidate binary:
 authenticated END phase 4 passed at tick 66804. The runner recorded exit 0,
 reaped its child, and confirmed unchanged binary, profile and archive hashes.
+
+## Normal-resource PC34 Door55 and Door54 checkpoint (2026-12-20)
+
+`m11_dm1_pc34_normal_door54_real` passed on the local original DOS 3.4
+archive. Native F0070 formation moves IAIDO behind the two door guards,
+and the real Door55 button kills both generated Worms at tick28889. The
+original flask cures WUUF's C75 event, then a paid Lo Vi Bro cures CHANI;
+a paid Vi heals WUUF. The party clicks Door54 from map3 `(2,18,N)` and
+remains alive. The runner reaped its child and checked unchanged archive,
+binary, and profile hashes. This proves a bounded normal-resource prefix,
+not the prisoner release or full campaign.

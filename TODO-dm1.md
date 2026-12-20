@@ -3,21 +3,35 @@
 Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.
+The ReDMCSB [Bugs and Changes](http://dmweb.free.fr/Stuff/ReDMCSB/Documentation/BugsAndChanges.htm)
+portrait-over-ornament case explicitly concerns custom dungeons; the
+original DM walls lack the competing sensors in that example. It is a
+reference for sensor ordering, not a matching original-media pixel oracle.
 
 ## Normal-resource PC34 continuation after map 3 west food (2026-12-20)
 
-The focused original-media replay now passes Creature Cavern, the Gem room,
-the Ra alcove, Time Is Of The Essence, fourth Gold, map 3 first supply and
-Gold, Teowand, and west food at `(6,18,N)`, tick 28449. It uses no HP/mana
-resource assistance. The continuous normal-resource run then stops during
-the Door55 prisoner approach: a generated Worm blocks the door, and IAIDO
-dies during the long crush at tick 28815. A reverted formation trial moved
-IAIDO behind the other champions through real F0070 input; the Worm then
-died at tick 28889, but the route stopped farther north at tick 28973.
-Find a surviving native route past that live frontier before claiming the
-prisoner release or map 4 handoff. The assisted full ending remains separate
-evidence. Mirror lifecycle, asset census, and focused plate/door checks do
-not prove all rendered pixels or interactions.
+The focused original-media replay now passes the previous map 3 west-food
+checkpoint, the generated Door55 Worm's two native deaths, and the original
+Door54 button with all three champions alive. Normal input changes formation
+through F0070 and pays for one antivenin and one Vi after the crush; the
+source-owned food drops and flask are preserved. The continuous normal run
+then reaches the resident Worm combat near map3 `(10,6)` but cannot yet
+complete it with finite food, stamina, and HP. A separate local trial brewed
+a paid Vi at `(3,3,E)` and reached tick31129 with IAIDO alive, but the
+resident groups still blocked the stair route. Find a surviving native route
+past this frontier before claiming prisoner release or map 4 handoff. The
+local original-media profile reports fear resistance 10 for Magenta Worm;
+ReDMCSB MENU.C F0401:947-987 permits a War Cry to frighten it only when
+the real random draw reaches that resistance. At the observed Influence
+levels 2/3/3, War Cry has a range of only 5/6/6; Teowand's Calm reaches
+range 10, whose draw is still below 10. Neither can frighten this Worm
+at this point. No map 3 stair bypass has been verified. The assisted full
+ending remains separate evidence.
+
+A bounded native idle trial at `(11,1)` did not expose a path to the
+occupied stair approach over 128 ticks; the party later lost WUUF. Mirror
+lifecycle, asset census, and focused plate/door checks do not prove all
+rendered pixels or interactions.
 
 ## Earlier normal-resource PC34 Creature Cavern diagnostics (2026-12-20)
 
