@@ -4250,6 +4250,10 @@ fields and map registers from `06080bdc`. Its SH-2 verifier covers 444
 cases with independent source bits, mixed values and mode flags. The CTest
 is named `nexus_vdp2_nbg3_format_sh2`. These format projections still require
 the live display state and source-owned VRAM for composition.
+The title normal-display handler shares the format projection code for
+NBG0, NBG1 and NBG2 and publishes the resulting fields to its owned shadow.
+The retail title-display verifier compares the complete work-RAM result for
+both enable states and three register seeds per layer.
 
 The initial mode-zero title call at 06040150 supplies the scale at 06040384
 to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from

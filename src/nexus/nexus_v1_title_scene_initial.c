@@ -3,6 +3,7 @@
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_vdp2_normal_maps.h"
+#include "nexus_v1_vdp2_normal_format.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1339,7 +1340,15 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
     if (memcmp(config + 1, configs[layer] + 1, 31) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
-    memcpy(map_registers + 0x3c, ram + 0x952b4, 2);
+    memcpy(map_registers + 0x28, ram + 0x952a0, 0x28);
+    if (layer == 0U) {
+        if (!nexus_v1_vdp2_normal_format_0(ram, ram_size, verified,
+                map_registers, sizeof(map_registers))) return 0;
+    } else if (layer == 1U) {
+        if (!nexus_v1_vdp2_normal_format_1(ram, ram_size, verified,
+                map_registers, sizeof(map_registers))) return 0;
+    } else if (!nexus_v1_vdp2_normal_format_2(ram, ram_size, verified,
+                   map_registers, sizeof(map_registers))) return 0;
     if (layer < 2U) {
         if (!nexus_v1_vdp2_normal_maps(ram, ram_size, verified,
                 layer, map_registers, sizeof(map_registers))) return 0;
@@ -1351,19 +1360,8 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     config[0] = (uint8_t)enabled;
     if (enabled) ram[0x95299] |= (uint8_t)(1U << layer);
     else ram[0x95299] &= (uint8_t)~(1U << layer);
-    /* Character format, pattern name, plane size and map selection. */
-    if (!layer) ram[0x952a1] = (uint8_t)((ram[0x952a1] & 0x80U) | 0x13U);
-    else if (layer == 1U) ram[0x952a0] &= 0xc0U;
-    else ram[0x952a3] = (uint8_t)((ram[0x952a3] & 0xfcU) | 2U);
-    initial_store_word(ram + 0x952a8 + layer * 2, 0);
-    ram[0x952b3] &= (uint8_t)(layer == 2U ? 0xcfU : layer ? 0xf3U : 0xfcU);
-    if (layer < 2U) {
-        memcpy(ram + 0x952b4, map_registers + 0x3c, 2);
-        memcpy(ram + 0x952b8 + layer * 4, map_registers + 0x40 + layer * 4, 4);
-    } else {
-        ram[0x952b4] &= 0xf0U;
-        memset(ram + 0x952c0, 0x18, 4);
-    }
+    /* Publish the selected format and map fields to the register shadow. */
+    memcpy(ram + 0x952a0, map_registers + 0x28, 0x28);
     /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
     ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
         (uint8_t)(enabled ? priority : 0);
