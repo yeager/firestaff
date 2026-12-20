@@ -409,6 +409,11 @@ bool theron_v1_cd_drive_write(void *ctx,uint32_t addr,uint8_t v)
         if (!d->ack) d->ack_pending=false;
         return settle(d);
     case 0x1ff804u:
+        /* PCE Fast PCECD_Drive_Run calls VirtualReset on the rising
+         * reset edge. In addition to cancelling the data phase, this
+         * stops CDDA immediately and clears its active transport. */
+        if ((v&2u) && !(d->port4&2u) && d->cdda &&
+            !theron_v1_native_cdda_stop(d->cdda,d->now)) return false;
         d->port4=v;
         if (v&2u) {
             d->phase=THERON_CD_BUS_FREE; d->req=false; d->ack=false;

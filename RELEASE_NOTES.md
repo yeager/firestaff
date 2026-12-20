@@ -1,5 +1,15 @@
 # Unreleased development notes
 
+- Stop native Theron CDDA playback when the drive is reset.
+
+- Route native Theron loaded CD controller selection to its source-owned handler.
+
+- Extend the native Theron second bitmap rectangle and verify the loaded CD_GET_DIR handoff.
+
+- Preserve native Theron CDDA position across SAPEP pause, resume and seamless loop transitions.
+
+- Verify the first native Theron CD_EXEC payload through its nested startup call.
+
 - Extend native Theron bitmap and post-save CD_EXEC handoffs. Preserve CDDA position on in-play SAPEP commands. Dungeon play remains unverified.
 
 - Extend the native Theron ground mapper and preserve CDDA playback on repeated SAPSP commands.

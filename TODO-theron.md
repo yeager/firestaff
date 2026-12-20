@@ -1,11 +1,11 @@
 ## 2026-12-20 — finish CDDA endpoint cases
 
 Verify SAPEP while paused and when the requested endpoint has already
-passed. Continue native loaded startup and interactive dungeon verification.
+passed. Continue loaded startup after $804B and verify interactive dungeon play.
 
 ## 2026-12-20 — continue the second ground helper
 
-Continue the mirrored bitmap rectangle return and regional caller. Continue the post-save descriptor
+Continue the mirrored regional caller after $C877/$C885. Continue the $E900 CD_GET_DIR controller handshake after $E933. Continue the post-save descriptor
 loop after its verified return.
 Verify native dungeon movement and interactive save and reload using
 original media.

@@ -67,10 +67,12 @@ uint16_t theron_v1_selected_bitmap_ground_return(TheronV1SceneColdMappedBus *b,b
 }
 unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *b,bool jp)
 {
+    if (theron_v1_selected_bitmap_second_frame(b,jp)) return 6u;
     return theron_v1_selected_bitmap_ground_return(b,jp)?4u:0u;
 }
 uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *b,bool jp)
 {
+    if (theron_v1_selected_bitmap_second_frame(b,jp)) return jp?0xc871u:0xc87fu;
     return theron_v1_selected_bitmap_stack_offset(b,jp) ?
         (jp?0x4997u:0x499du) : (jp?0xc800u:0xc80eu);
 }

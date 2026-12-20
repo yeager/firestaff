@@ -80,6 +80,22 @@ int main(void)
         int16_t el=(int16_t)((uint16_t)sector[0]|((uint16_t)sector[1]<<8));
         int16_t er=(int16_t)((uint16_t)sector[2]|((uint16_t)sector[3]<<8));
         assert((el || er) && l==el && r==er);
+        /* An actual US PCM track must resume at the same sample rather
+         * than seeking back to its beginning after PAUSE/SAPEP. */
+        TheronV1NativeCdda uninterrupted=cd;
+        int16_t expected_l,expected_r;
+        theron_v1_native_cdda_sample(&uninterrupted,tick+1234u,&expected_l,&expected_r);
+        uint8_t pause[10]={0xda};
+        command(&d,pause);
+        assert(cd.live.mode==THERON_CDDA_PAUSED);
+        uint64_t resumed=tick+123456u;
+        assert(theron_v1_cd_drive_advance(&d,resumed-d.now));
+        command(&d,end);
+        assert(cd.live.mode==THERON_CDDA_PLAYING);
+        assert(theron_v1_cd_drive_advance(&d,1234u));
+        theron_v1_native_cdda_sample(&cd,resumed+1234u,&l,&r);
+        assert(l==expected_l && r==expected_r);
+
     }
     theron_v1_native_cdda_close(&cd); fclose(f);
     theron_v1_cd_media_close(media);

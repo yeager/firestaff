@@ -102,9 +102,30 @@ int main(int argc,char **argv)
     once[1]=1; command(&d,once,0);
     first=sector_tick(cd.live.sector);
     assert(theron_v1_cd_drive_advance(&d,first-d.now));
-    last=sector_tick(cd.live.sector+cd.live.end-cd.live.start-1u);
+    uint64_t origin=cd.live.sector;
+    last=sector_tick(origin+cd.live.end-cd.live.start-1u);
     assert(theron_v1_cd_drive_advance(&d,last-d.now));
-    assert(cd.live.mode==THERON_CDDA_SEEK_PLAY); /* Loop seeks again. */
+    assert(cd.live.mode==THERON_CDDA_PLAYING && cd.live.sector==origin);
+    /* The last sector is audible before the loop boundary. */
+    int16_t final_l,final_r;
+    theron_v1_native_cdda_sample(&cd,last+1234u,&final_l,&final_r);
+    uint64_t final_index=(last+1234u)*16093u/(UINT64_C(37500)*209u)-origin*588u;
+    assert(final_index*4u+4u<=cd.bytes[1]);
+    assert(final_l==pcm(cd.audio[1]+final_index*4u) &&
+        final_r==pcm(cd.audio[1]+final_index*4u+2u));
+    uint64_t loop_at=sector_tick(origin+cd.live.end-cd.live.start);
+    assert(theron_v1_cd_drive_advance(&d,loop_at-d.now));
+    assert(cd.live.mode==THERON_CDDA_PLAYING && cd.live.sector>origin &&
+        cd.live.tick==loop_at);
+    /* Compare the first samples after the restart with original track 17. */
+    uint64_t ordinary_sample_tick=loop_at+1234u;
+    assert(theron_v1_cd_drive_advance(&d,ordinary_sample_tick-d.now));
+    int16_t ordinary_l,ordinary_r;
+    theron_v1_native_cdda_sample(&cd,ordinary_sample_tick,&ordinary_l,&ordinary_r);
+    uint64_t index=ordinary_sample_tick*16093u/(UINT64_C(37500)*209u)-cd.live.sector*588u;
+    assert(index*4u+4u<=cd.bytes[1]);
+    assert(ordinary_l==pcm(cd.audio[1]+index*4u) &&
+        ordinary_r==pcm(cd.audio[1]+index*4u+2u));
     /* Full-byte mode selection follows PCE Fast SAPSP/SAPEP.
      * A nonzero SAPSP byte starts playing; unknown SAPEP modes play normally. */
     pause_start[1]=0x80;
@@ -171,6 +192,100 @@ int main(int argc,char **argv)
     assert(theron_v1_native_cdda_command(&end_change,&toc,playing+1001,
         sapsp,&status,&done));
     assert(end_change.live.mode==THERON_CDDA_SEEK_PLAY && end_change.play_mode==3u);
+    /* Pause/resume retains the original PCM sample clock, including
+     * sub-sector position. The reference copy plays uninterrupted. */
+    TheronV1NativeCdda resume={0};
+    resume.bound=true; resume.start[0]=toc.tracks[12].start_lba;
+    resume.end[0]=toc.tracks[13].start_lba; resume.audio[0]=cd.audio[0];
+    resume.bytes[0]=cd.bytes[0]; resume.head_lba=resume.start[0];
+    /* The next audio track is only used to validate the extended range. */
+    resume.extra[13]=cd.audio[0];
+    assert(theron_v1_native_cdda_command(&resume,&toc,100,sapsp,&status,&done));
+    end_cmd[2]=0x15;
+    assert(theron_v1_native_cdda_command(&resume,&toc,101,end_cmd,&status,&done));
+    uint64_t resume_first=sector_tick(resume.live.sector);
+    assert(theron_v1_native_cdda_advance(&resume,resume_first,&done));
+    uint64_t pause_at=resume_first+UINT64_C(236250000)/11u;
+    assert(theron_v1_native_cdda_advance(&resume,pause_at,&done));
+    TheronV1NativeCdda uninterrupted=resume;
+    int16_t expected_l,expected_r,actual_l,actual_r;
+    theron_v1_native_cdda_sample(&uninterrupted,pause_at+1234,&expected_l,&expected_r);
+    assert(expected_l || expected_r);
+    uint8_t pause_cmd[10]={0xda};
+    assert(theron_v1_native_cdda_command(&resume,&toc,pause_at,pause_cmd,&status,&done));
+    assert(theron_v1_native_cdda_command(&resume,&toc,pause_at+100,pause_cmd,&status,&done));
+    uint64_t resumed=pause_at+123456;
+    theron_v1_native_cdda_sample(&resume,pause_at+1000,&actual_l,&actual_r);
+    assert(!actual_l && !actual_r);
+    assert(theron_v1_native_cdda_command(&resume,&toc,resumed,end_cmd,&status,&done));
+    assert(resume.live.mode==THERON_CDDA_PLAYING && resume.live.paused_ticks==123456);
+    theron_v1_native_cdda_sample(&resume,resumed+1234,&actual_l,&actual_r);
+    assert(actual_l==expected_l && actual_r==expected_r);
+    /* Change the endpoint to a sector already passed. The current sector
+     * finishes before STOP/interrupt, with no seek or immediate IRQ. */
+    uint64_t beyond=sector_tick(resume.live.sector+
+        toc.tracks[13].start_lba-resume.start[0]+2u)+resume.live.paused_ticks+123u;
+    assert(theron_v1_native_cdda_advance(&resume,beyond,&done));
+    end_cmd[2]=0x14;
+    assert(theron_v1_native_cdda_command(&resume,&toc,beyond,end_cmd,&status,&done));
+    uint64_t finish=resume.live.finish_tick;
+    assert(finish>beyond && !done && resume.live.mode==THERON_CDDA_PLAYING);
+    /* The same past-end request in loop mode reloads the start sector
+     * directly at the boundary, with no intervening seek or IRQ. */
+    TheronV1NativeCdda loop=resume;
+    end_cmd[1]=1;
+    assert(theron_v1_native_cdda_command(&loop,&toc,beyond,end_cmd,&status,&done));
+    assert(loop.live.finish_tick==finish && loop.play_mode==1u);
+    assert(theron_v1_native_cdda_advance(&loop,finish-1,&done) && !done);
+    assert(theron_v1_native_cdda_advance(&loop,finish,&done) && !done);
+    assert(loop.live.mode==THERON_CDDA_PLAYING && loop.live.tick==finish &&
+        loop.live.sector>resume.live.sector && loop.live.finish_tick>finish);
+    uint64_t sample_tick=finish+1234u;
+    uint64_t sample_index=(sample_tick-loop.live.paused_ticks)*16093u/
+        (UINT64_C(37500)*209u)-loop.live.sector*588u;
+    assert(sample_index*4u+4u<=cd.bytes[0]);
+    int16_t loop_l,loop_r;
+    theron_v1_native_cdda_sample(&loop,sample_tick,&loop_l,&loop_r);
+    assert(loop_l==pcm(cd.audio[0]+sample_index*4u) &&
+        loop_r==pcm(cd.audio[0]+sample_index*4u+2u));
+    uint64_t next_finish=loop.live.finish_tick;
+    assert(theron_v1_native_cdda_advance(&loop,next_finish,&done) && !done);
+    assert(loop.live.mode==THERON_CDDA_PLAYING && loop.live.tick==next_finish &&
+        loop.live.finish_tick>next_finish);
+    assert(theron_v1_native_cdda_advance(&resume,finish-1,&done) && !done);
+    assert(theron_v1_native_cdda_advance(&resume,finish,&done) && done &&
+        resume.live.mode==THERON_CDDA_STOPPED);
+    /* $1804 reset stops the actual CDDA transport and cancels pending
+     * data reads. Holding reset high must not enqueue repeated stops. */
+    pause_start[1]=1;
+    command(&d,pause_start,0);
+    uint64_t reset_first=sector_tick(cd.live.sector);
+    assert(theron_v1_cd_drive_advance(&d,reset_first-d.now));
+    assert(cd.live.mode==THERON_CDDA_PLAYING && cd.cd_active);
+    wr(&d,4,2);
+    assert(cd.live.mode==THERON_CDDA_STOPPED && !cd.cd_active &&
+        d.phase==THERON_CD_BUS_FREE && !(d.irq_flags&0x70u));
+    unsigned event_count=cd.count;
+    wr(&d,4,2);
+    assert(cd.count==event_count);
+    int16_t reset_l,reset_r;
+    theron_v1_native_cdda_sample(&cd,d.now,&reset_l,&reset_r);
+    assert(!reset_l && !reset_r);
+    wr(&d,4,0);
+    uint8_t read_cmd[6]={8,0,0,0,1,0};
+    uint32_t data_lba=toc.tracks[1].start_lba;
+    read_cmd[1]=(uint8_t)(data_lba>>16);
+    read_cmd[2]=(uint8_t)(data_lba>>8); read_cmd[3]=(uint8_t)data_lba;
+    wr(&d,0,0);
+    for (unsigned i=0;i<6;i++) {
+        assert(rd(&d,0)==0xd0); wr(&d,1,read_cmd[i]); ack(&d);
+    }
+    assert(d.sector_pending);
+    uint64_t due=d.sector_due;
+    wr(&d,4,2);
+    assert(!d.sector_pending && d.phase==THERON_CD_BUS_FREE);
+    assert(theron_v1_cd_drive_advance(&d,due-d.now+1u));
+    assert(!(d.irq_flags&0x70u) && d.phase==THERON_CD_BUS_FREE);
     theron_v1_native_cdda_close(&cd);
     assert(!d.cdda && !dma.cdda);
     theron_v1_cd_media_close(media);

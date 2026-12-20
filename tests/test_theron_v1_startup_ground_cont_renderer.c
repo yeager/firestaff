@@ -1,4 +1,8 @@
 #include "theron_v1_selected_bitmap_prefix.h"
+#include "theron_v1_selected_rect_address.h"
+#include "theron_v1_selected_bitmap_tail.h"
+#include "theron_v1_selected_pixel.h"
+#include "theron_v1_selected_bitmap_mask.h"
 #include "theron_v1_startup_46f9_caller.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_real_slot.h"
@@ -52,6 +56,18 @@ static void word(uint8_t *ram,unsigned a,unsigned v)
 { ram[a&8191]=v; ram[(a+1)&8191]=v>>8; }
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool vdc_read(void *ctx,uint32_t physical,uint8_t *value)
+{
+ if ((physical>>13)!=0xffu || (physical&0x1ffcu)!=0) return false;
+ return theron_v1_vdc_device_read_vrr(ctx,(uint8_t)(physical&3u),value);
+}
+static bool vdc_write(void *ctx,uint32_t physical,uint8_t value)
+{
+ uint16_t address=0;
+ if ((physical>>13)!=0xffu || (physical&0x1ffcu)!=0) return false;
+ (void)theron_v1_vdc_device_write(ctx,(uint8_t)(physical&3u),value,&address);
+ return true;
+}
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; TheronV1ColdCpu a={0},z={0}; FILE *f=fopen(path,"rb");
@@ -224,6 +240,65 @@ static bool run(const char *path,const char *md5,bool jp)
    while(a.pc!=(jp?0xb8c3u:0xb946u) && count++<30u)
     CHECK(theron_v1_selected_bitmap_body_step(&bitmap,&x,&a,&cycles) && cycles);
    CHECK(count<30u && a.sp==0xe3u);
+   /* The second ground bitmap shares the rectangle code, but its
+    * return frame is six bytes deeper than the scene-main caller. */
+   CHECK(theron_v1_selected_bitmap_stack_offset(&x,jp)==6u);
+   CHECK(theron_v1_selected_bitmap_caller(&x,jp)==(jp?0xc871u:0xc87fu));
+   TheronV1SelectedRectAddressSource rect;
+   CHECK(theron_v1_selected_rect_address_read(raw,n,md5,&rect));
+   count=0;
+   while(a.pc!=(jp?0xb946u:0xb9c9u) && count++<40u)
+    CHECK(theron_v1_selected_bitmap_body_step(&bitmap,&x,&a,&cycles) && cycles);
+   CHECK(count<40u && a.sp==0xe5u);
+   TheronV1SelectedPixelSource pixel;
+   CHECK(theron_v1_selected_pixel_read(raw,n,md5,&pixel));
+   x.storage.write_other=vdc_write; x.storage.read_other=vdc_read; x.storage.other_context=vdc;
+   ar[0x1ea]^=1u;
+   CHECK(!theron_v1_selected_rect_address_step(&rect,&x,&a,&cycles));
+   ar[0x1ea]^=1u;
+   CHECK(theron_v1_selected_rect_address_step(&rect,&x,&a,&cycles) && cycles==8u);
+   /* Continue through the shared rectangle, arithmetic and inline return.
+    * The second caller resumes after the inline data without an RTS there. */
+   count=0;
+   while(a.pc!=(jp?0xc877u:0xc885u) && count++<100000u) {
+    unsigned q=(unsigned)(uint16_t)(a.pc-(jp?0u:0x83u));
+    if(a.pc==(jp?0xb985u:0xba08u)) {
+     TheronV1NativeLoadedTia transfer={0};
+     CHECK(theron_v1_selected_bitmap_zero_begin(&bitmap,&transfer,&x,&a,3));
+     TheronV1NativeTiaResult tr;
+     do { tr=theron_v1_native_loaded_tia_step(&transfer,&x,&a,&clock,100000u); }
+     while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+     CHECK(tr==THERON_NATIVE_TIA_DONE);
+    } else if(a.pc==(jp?0xb9bcu:0xba3fu) || a.pc==(jp?0xb9c5u:0xba48u)) {
+     TheronV1NativeLoadedTia transfer={0};
+     CHECK(theron_v1_selected_pixel_transfer_begin(&transfer,&pixel,&x,&a,3));
+     TheronV1NativeTiaResult tr;
+     do { tr=theron_v1_native_loaded_tia_step(&transfer,&x,&a,&clock,100000u); }
+     while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+     CHECK(tr==THERON_NATIVE_TIA_DONE);
+    } else if((a.pc>=(jp?0xb9a1u:0xba24u) && a.pc<=(jp?0xb9ccu:0xba4fu)) ||
+              (a.pc>=(jp?0xba05u:0xba88u) && a.pc<=(jp?0xba49u:0xbaccu))) {
+     CHECK(theron_v1_selected_pixel_step(&pixel,&x,&a,&cycles) && cycles);
+    } else if(a.pc>=(jp?0xb9cdu:0xba50u) && a.pc<=(jp?0xba04u:0xba87u)) {
+     unsigned base=jp?0xb9cdu:0xba50u;
+     if(a.pc==base+38u || a.pc==base+47u) {
+      TheronV1NativeLoadedTia transfer={0};
+      CHECK(theron_v1_selected_bitmap_transfer_begin(&bitmap,&transfer,&x,&a,3));
+      TheronV1NativeTiaResult tr;
+      do { tr=theron_v1_native_loaded_tia_step(&transfer,&x,&a,&clock,100000u); }
+      while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+      CHECK(tr==THERON_NATIVE_TIA_DONE);
+     } else CHECK(theron_v1_selected_bitmap_mask_step(&bitmap,&x,&a,&cycles) && cycles);
+    } else if((q>=0xb8a9u && q<=0xb91fu) || (q>=0xb946u && q<=0xb959u)) {
+     CHECK(theron_v1_selected_rect_address_step(&rect,&x,&a,&cycles) && cycles);
+    } else {
+     CHECK(theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&x,&a,&cycles) && cycles);
+    }
+   }
+   CHECK(count<100000u && a.sp==0xe7u);
+   CHECK(!theron_v1_selected_bitmap_tail_owns(&bitmap,&x,&a));
+
+
 
    free(vdc);
   }

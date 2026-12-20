@@ -13,6 +13,9 @@ typedef struct {
     uint64_t tick, sector;
     uint32_t start,end;
     TheronV1CddaMode mode;
+    /* Master-clock time spent paused, and optional next-sector completion
+     * for a SAPEP endpoint already behind the current read position. */
+    uint64_t paused_ticks,finish_tick;
 } TheronV1CddaEvent;
 /* The owner and its immutable audio buffers must outlive the drive and mixer.
  * Only explicitly pinned regional PCM tracks are admitted. */

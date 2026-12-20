@@ -25111,15 +25111,16 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (cpu->pc==0xe900u || cpu->pc==0xe903u || cpu->pc==0xe905u ||
         cpu->pc==0xe908u || cpu->pc==0xe90au || cpu->pc==0xe90du ||
         cpu->pc==0xe911u || cpu->pc==0xe944u || cpu->pc==0xe947u ||
-        cpu->pc==0xe948u || cpu->pc==0xe94bu || cpu->pc==0xe94du ||
-        cpu->pc==0xe913u || cpu->pc==0xe94fu) {
+        cpu->pc==0xe948u || cpu->pc==0xe94bu || cpu->pc==0xe94du) {
         TheronV1CdHwPrefixResult r=theron_v1_syscard_cd_hw_prefix_step(b,cpu,cycles);
-        if (r==THERON_CD_HW_PREFIX_INVALID) return THERON_LOADED_ENTRY_INVALID;
+        if (r!=THERON_CD_HW_PREFIX_STEP) return THERON_LOADED_ENTRY_INVALID;
         return THERON_LOADED_ENTRY_STEP;
     }
-    if ((cpu->pc>=0xe95au && cpu->pc<0xe985u) || cpu->pc==0xe908u) {
+    if ((cpu->pc>=0xe913u && cpu->pc<=0xe931u) ||
+        (cpu->pc>=0xe936u && cpu->pc<=0xe942u) ||
+        (cpu->pc>=0xe94fu && cpu->pc<0xe985u)) {
         TheronV1CdSelectResult r=theron_v1_syscard_cd_select_step(b,cpu,cycles);
-        if (r==THERON_CD_SELECT_INVALID) return THERON_LOADED_ENTRY_INVALID;
+        if (r!=THERON_CD_SELECT_STEP) return THERON_LOADED_ENTRY_INVALID;
         return THERON_LOADED_ENTRY_STEP;
     }
     if (cpu->pc>=0xea2fu && cpu->pc<=0xea3au &&
@@ -25233,7 +25234,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     case 0x4001: c.x=0xff; nz(&c,c.x); c.pc=0x4003; n=2; break;
     case 0x4003: c.sp=c.x; ++c.pc; n=2; break;
     case 0x4004:
-        /* System Card 3 $FFF5, also used by the earlier bank setup. */
+        /* The loaded CD_EXEC entry uses the same System Card $FFF5
+         * constant as the initial game entry. Verify a supplied BIOS.
+         * Without a BIOS the authenticated System Card 3 byte is $80. */
+        if (b->storage.system_rom &&
+            (!theron_v1_scene_cold_bus_read(b,0xfff5,&v) || v!=0x80u))
+            return THERON_LOADED_ENTRY_INVALID;
         c.a=0x80; nz(&c,c.a); c.pc=0x4007; n=5; break;
     case 0x4007: case 0x400a: case 0x400b: case 0x400c:
         ++c.a; nz(&c,c.a); ++c.pc; n=2; break;

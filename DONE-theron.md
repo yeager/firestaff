@@ -1,3 +1,40 @@
+## 2026-12-20 — stop CDDA on drive reset
+
+The native CD drive now stops audio on the rising reset edge, matching
+PCE Fast. An original JP fixture covers the stopped PCM, pending read
+cancellation and repeated reset level.
+
+## 2026-12-20 — route the loaded CD controller selector
+
+The loaded $E913/$E94F/$E95A handoffs now reach the existing selector
+and handshake owners. A composed original JP/US test reaches $E933
+with the live stack and rejects a corrupted frame. The subsequent
+controller handshake remains under verification.
+
+## 2026-12-20 — extend the second bitmap rectangle
+
+The second ground bitmap frame now reaches the first rectangle routine
+with its own stack offset and return address. Original JP and US tests
+cover frame corruption and execute the rectangle, pixel transfers, mask
+writer and inline return to $C877/$C885. A composed 17-sector startup test also reaches
+the CD_GET_DIR controller path at $E900.
+
+## 2026-12-20 — preserve CDDA pause position
+
+SAPEP now preserves the sample clock across pause and resume, including
+a pending seek. Past-end normal and interrupt modes stop at the next
+sector boundary. Past-end looping now restarts at the next sector load
+without a seek. Original JP and US tests cover pause and stop. Original JP PCM tests cover
+repeated looping and the final sector of ordinary loops.
+
+## 2026-12-20 — verify the first loaded entry
+
+The first CD_EXEC payload reaches the existing loaded-entry owner.
+Original 17-sector JP and US payloads cover the nested $8000 call
+through $804B, with and without a System Card ROM. A composed original-payload test also covers the zero-page clear, video initialization and VBlank wait. The optional ROM
+check now verifies the $FFF5 bank value. The next service and full
+dungeon play remain unverified.
+
 ## 2026-12-20 — extend bitmap and CD_EXEC handoffs
 
 The mirrored ground caller now enters the bitmap body through its

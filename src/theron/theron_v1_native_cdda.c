@@ -27,6 +27,13 @@ static bool sector_tick(uint64_t sector,uint64_t *tick)
     if (b>UINT64_MAX-a) return false;
     *tick=a+b; return true;
 }
+static bool playback_sector_tick(TheronV1CddaEvent e,uint64_t sector,uint64_t *tick)
+{
+    uint64_t base;
+    if (!sector_tick(sector,&base) || e.paused_ticks>UINT64_MAX-base) return false;
+    *tick=base+e.paused_ticks;
+    return true;
+}
 static bool event(TheronV1NativeCdda *c,TheronV1CddaEvent e)
 {
     if (e.mode!=THERON_CDDA_PLAYING) c->subcode_active=false;
@@ -49,7 +56,8 @@ static bool seek(TheronV1NativeCdda *c,uint64_t tick,uint32_t start,uint32_t end
     uint64_t latency=(uint64_t)(17.0+pow(sqrt((double)distance),0.99)*0.3);
     uint64_t sector=units_at(tick,SECTOR_DEN);
     if (latency>UINT64_MAX-sector) return false;
-    TheronV1CddaEvent e={tick,sector+latency,start,end,mode};
+    TheronV1CddaEvent e={.tick=tick,.sector=sector+latency,
+        .start=start,.end=end,.mode=mode};
     return event(c,e);
 }
 static char *copy_path(const char *path)
@@ -467,6 +475,10 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
     TheronV1CddaEvent e=c->live;
     if (cmd[0]==0xdau) {
         if (!c->cd_active) return true;
+        /* Repeated PAUSE must not move the start of the paused interval. */
+        if (e.mode==THERON_CDDA_PAUSED || e.mode==THERON_CDDA_SEEK_PAUSE) {
+            *status=0u; return true;
+        }
         e.tick=tick; e.mode=THERON_CDDA_PAUSED;
         if (!event(c,e)) return false;
     } else {
@@ -514,8 +526,31 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 if (!event(c,e)) return false;
             } else {
                 if (!bound_audio_range(c,toc,e.start,lba)) return false;
-                c->play_mode=mode;
-                if (e.mode==THERON_CDDA_PLAYING || e.mode==THERON_CDDA_SEEK_PLAY) {
+                if (e.mode==THERON_CDDA_PAUSED || e.mode==THERON_CDDA_SEEK_PAUSE) {
+                    /* SAPEP resumes the current sector and sample position.
+                     * Shift its clock by the time paused. A still-pending
+                     * physical seek retains its original completion time. */
+                    uint64_t origin;
+                    if (!playback_sector_tick(e,e.sector,&origin)) return false;
+                    if (tick<origin) {
+                        e.mode=THERON_CDDA_SEEK_PLAY;
+                    } else {
+                        uint64_t paused_from=e.tick>origin ? e.tick : origin;
+                        if (tick<paused_from || tick-paused_from>UINT64_MAX-e.paused_ticks)
+                            return false;
+                        e.paused_ticks+=tick-paused_from;
+                        e.mode=THERON_CDDA_PLAYING;
+                    }
+                    e.tick=tick; e.end=lba; e.finish_tick=0;
+                    if (!event(c,e)) return false;
+                    if (e.mode==THERON_CDDA_PLAYING && e.paused_ticks) {
+                        uint64_t sample=units_at(tick-e.paused_ticks,SAMPLE_DEN);
+                        if (sample>UINT64_MAX-6u) return false;
+                        c->subcode_next_sample=(sample/6u+1u)*6u;
+                        c->subcode_active=true;
+                    }
+                    c->play_mode=mode;
+                } else if (e.mode==THERON_CDDA_PLAYING || e.mode==THERON_CDDA_SEEK_PLAY) {
                     /* PCE Fast SAPEP changes the end and play mode in place.
                      * It leaves read_sec and CDDAReadPos untouched. Preserve
                      * the existing seek/sample clock rather than rewinding.
@@ -523,11 +558,36 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                     uint64_t end_tick;
                     uint64_t delta=(uint64_t)lba-e.start-1u;
                     if (delta>UINT64_MAX-e.sector ||
-                        !sector_tick(e.sector+delta,&end_tick) || end_tick<=tick)
-                        return false;
+                        !playback_sector_tick(e,e.sector+delta,&end_tick)) return false;
+                    e.finish_tick=0;
+                    if (end_tick<=tick) {
+                        /* The drive checks the end on the next sector load,
+                         * including in loop mode. */
+                        if (tick<e.paused_ticks) return false;
+                        uint64_t current=units_at(tick-e.paused_ticks,SECTOR_DEN);
+                        if (current==UINT64_MAX ||
+                            !playback_sector_tick(e,current+1u,&e.finish_tick)) return false;
+                    }
                     e.tick=tick; e.end=lba;
                     if (!event(c,e)) return false;
-                } else if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
+                    c->play_mode=mode;
+                } else {
+                    if (!seek(c,tick,e.start,lba,THERON_CDDA_SEEK_PLAY)) return false;
+                    c->play_mode=mode;
+                }
+                if (mode==1u) {
+                    /* PCE Fast tests read_sec_end only after the entire
+                     * current sector has played. Schedule the boundary
+                     * after the last requested sector for seamless loops. */
+                    e=c->live;
+                    if (!e.finish_tick) {
+                        uint64_t length=(uint64_t)e.end-e.start;
+                        if (!length || length>UINT64_MAX-e.sector ||
+                            !playback_sector_tick(e,e.sector+length,&e.finish_tick))
+                            return false;
+                        if (!event(c,e)) return false;
+                    }
+                }
             }
         } else return false;
         /* SAPSP raises transfer-done immediately. SAPEP only raises it
@@ -546,7 +606,8 @@ static bool advance_subcode(TheronV1NativeCdda *c,TheronV1CddaEvent e,uint64_t t
         c->subcode_active=false; return true;
     }
     if (e.sector>UINT64_MAX/588u) return false;
-    uint64_t first=e.sector*588u, last=units_at(tick,SAMPLE_DEN);
+    if (tick<e.paused_ticks) return false;
+    uint64_t first=e.sector*588u, last=units_at(tick-e.paused_ticks,SAMPLE_DEN);
     if (!c->subcode_active) {
         c->subcode_next_sample=first; c->subcode_active=true;
     }
@@ -589,11 +650,13 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
             if ((uint64_t)(e.end-e.start-1u)>UINT64_MAX-target) return false;
             target+=e.end-e.start-1u;
         }
-        if (!sector_tick(target,&at)) return false;
+        if (e.mode==THERON_CDDA_PLAYING && e.finish_tick) at=e.finish_tick;
+        else if (!playback_sector_tick(e,target,&at)) return false;
         if (at>tick) {
             if (e.mode==THERON_CDDA_PLAYING && !advance_subcode(c,e,tick)) return false;
             if (e.mode==THERON_CDDA_PLAYING) {
-                uint64_t n=units_at(tick,SECTOR_DEN);
+                if (tick<e.paused_ticks) return false;
+                uint64_t n=units_at(tick-e.paused_ticks,SECTOR_DEN);
                 if (n>=e.sector && n-e.sector<e.end-e.start)
                 {
                     c->head_lba=e.start+(uint32_t)(n-e.sector)+1u;
@@ -605,10 +668,27 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
         if (e.mode==THERON_CDDA_PLAYING) {
             if (at && !advance_subcode(c,e,at-1u)) return false;
             c->subcode_active=false;
-            theron_v1_cd_subchannel_observe(c->drive ? c->drive->subchannel : NULL,e.start,e.end-1u);
-            c->head_lba=e.end;
+            uint32_t last=e.end-1u;
+            if (e.finish_tick) {
+                uint64_t n=units_at(at-e.paused_ticks-1u,SECTOR_DEN);
+                if (n<e.sector || n-e.sector>UINT32_MAX-e.start) return false;
+                last=e.start+(uint32_t)(n-e.sector);
+            }
+            theron_v1_cd_subchannel_observe(c->drive ? c->drive->subchannel : NULL,e.start,last);
+            c->head_lba=last+1u;
             if (c->play_mode==1u) {
-                if (!seek(c,at,e.start,e.end,THERON_CDDA_SEEK_PLAY)) return false;
+                if (e.finish_tick) {
+                    /* PCE Fast loops by assigning read_sec_start to read_sec
+                     * at the next sector load. No physical seek is issued.
+                     * Keep the full final sector, then repeat at the same
+                     * sector clock boundary. */
+                    uint64_t origin=units_at(at-e.paused_ticks,SECTOR_DEN);
+                    uint64_t length=(uint64_t)e.end-e.start;
+                    if (!length || length>UINT64_MAX-origin) return false;
+                    e.tick=at; e.sector=origin;
+                    if (!playback_sector_tick(e,origin+length,&e.finish_tick) ||
+                        !event(c,e)) return false;
+                } else if (!seek(c,at,e.start,e.end,THERON_CDDA_SEEK_PLAY)) return false;
             } else {
                 e.tick=at; e.mode=THERON_CDDA_STOPPED;
                 if (!event(c,e)) return false;
@@ -646,11 +726,12 @@ void theron_v1_native_cdda_sample(TheronV1NativeCdda *c,uint64_t tick,
     }
     TheronV1CddaEvent e=c->mix;
     if (e.mode!=THERON_CDDA_PLAYING) return;
-    uint64_t sample=units_at(tick,SAMPLE_DEN);
+    if (tick<e.paused_ticks || (e.finish_tick && tick>=e.finish_tick)) return;
+    uint64_t sample=units_at(tick-e.paused_ticks,SAMPLE_DEN);
     if (e.sector>UINT64_MAX/588u || sample<e.sector*588u) return;
     uint64_t offset=sample-e.sector*588u;
     uint64_t lba=(uint64_t)e.start+offset/588u;
-    if (lba>=e.end-1u) return;
+    if (!e.finish_tick && lba>=e.end-1u) return;
     for (unsigned i=0;i<2;i++) if (lba>=c->start[i] && lba<c->end[i]) {
         uint64_t pos=(lba-c->start[i])*2352u+(offset%588u)*4u;
         if (pos+4u>c->bytes[i]) return;

@@ -1,4 +1,5 @@
 #include "theron_v1_native_save_boot.h"
+#include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_init.h"
 #include "theron_v1_syscard_cd_exec.h"
@@ -290,6 +291,174 @@ static void run(const char *path,unsigned slot,bool jp)
     c=(TheronV1ColdCpu){.pc=0x4000,.sp=0xff};
     assert(theron_v1_native_save_boot_step(&bus,&c,&n)==THERON_SAVE_BOOT_INVALID);
 }
+/* The mapped $8000 startup calls write hardware registers. Record these
+ * writes without advancing device time in this instruction-owner test. */
+static TheronV1ColdCpu *directory_cpu;
+static bool entry_io_read(void *ctx,uint32_t physical,uint8_t *value)
+{
+    (void)ctx;
+    if ((physical>>13)!=0xffu) return false;
+    switch (physical&8191u) {
+    case 0x1800:
+        /* Two successive controller observations: command phase, then
+         * request for the command byte. These are bus inputs, not CPU state. */
+        *value=directory_cpu && directory_cpu->pc==0xe90du ? 0x80u : 0x40u;
+        return true;
+    case 0x1802: *value=0x6fu; return true;
+    default: return false;
+    }
+}
+
+static bool entry_io_write(void *ctx,uint32_t physical,uint8_t value)
+{
+    unsigned *count=ctx;
+    (void)value;
+    if((physical>>13)!=0xffu) return false;
+    ++*count;
+    return true;
+}
+
+/* Read the actual first CD_EXEC payload. The 17 sectors fill banks
+ * $80..$84, so the $8000 call comes from the same authentic transfer. */
+static void first_exec_entry(const char *path,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    for(unsigned i=0;i<0x11u;i++) {
+        assert(!fseek(f,(long)((jp?224u:225u)+0x3e7u+i)*2352L+16L,SEEK_SET));
+        assert(fread(cd+24u*8192u+i*2048u,1,2048,f)==2048);
+    }
+    fclose(f);
+    memset(ram,0,sizeof ram);
+    unsigned io_writes=0;
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
+        .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=backup,.backup_size=sizeof backup,
+        .system_rom=have_rom ? rom : NULL,.rom_size=have_rom ? sizeof rom : 0,
+        .read_other=entry_io_read,.write_other=entry_io_write,.other_context=&io_writes};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu c={.pc=0x4000,.sp=0xff,.a=0,.x=0xff,.y=0x45,.p=3};
+    /* Every byte of the entry signature must be authentic. */
+    for(unsigned i=0;i<19u;i++) {
+        uint8_t *v=cd+24u*8192u+i,old=*v; *v^=1u;
+        TheronV1ColdCpu before=c; unsigned n=123;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_INVALID) fprintf(stderr,"mutate i=%u r=%d pc=%04x n=%u\n",i,r,c.pc,n);
+        assert(r==THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&c,&before,sizeof c) && n==123); *v=old;
+    }
+    static const unsigned clocks[]={2,2,2,5,2,5,2,2,2,5,3,2,7,7};
+    for(unsigned i=0;i<sizeof clocks/sizeof clocks[0];i++) {
+        unsigned n=0;
+        if(i==3u && have_rom) {
+            uint8_t old=rom[0x1ff5]; rom[0x1ff5]^=1u;
+            TheronV1ColdCpu before=c; n=123;
+            assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+            assert(!memcmp(&c,&before,sizeof c) && n==123); rom[0x1ff5]=old;
+        }
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=(i==12u ? THERON_LOADED_ENTRY_CALL : THERON_LOADED_ENTRY_STEP))
+            fprintf(stderr,"first step %u pc=%04x r=%d n=%u\n",i,c.pc,r,n);
+        assert(r==(i==12u ? THERON_LOADED_ENTRY_CALL : THERON_LOADED_ENTRY_STEP));
+        assert(n==clocks[i]);
+    }
+    assert(c.pc==0x804b && c.sp==0xfa && bus.mpr[3]==0x81 &&
+        bus.mpr[4]==0x84 && ram[0x1fb]==2 && ram[0x1fc]==0x80 &&
+        ram[0x1fd]==0x13 && ram[0x1fe]==0x40 && ram[0x1ff]==0x84);
+    /* Execute the real zero-page clear loop and the geometry/video calls
+     * from the same loaded image. Stop at the first VBlank service. */
+    unsigned steps=0;
+    bool saw_clear=false,saw_geometry=false,saw_video=false;
+    while(c.pc!=0xe07bu && steps++<10000u) {
+        saw_clear|=c.pc==0x8211u;
+        saw_geometry|=c.pc==0xe06fu;
+        saw_video|=c.pc==0xe078u;
+        unsigned n=0; uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r==THERON_LOADED_ENTRY_INVALID)
+            fprintf(stderr,"first loaded service pc=%04x sp=%02x step=%u\n",pc,c.sp,steps);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+    }
+    assert(c.pc==0xe07b && steps<10000u && saw_clear && saw_geometry && saw_video);
+    assert(io_writes>0 && c.sp==0xf8 && ram[0x1f9]==0x49 &&
+        ram[0x1fa]==0x80 && ram[0x1fb]==0x0b && ram[0x1fc]==0x80);
+    /* Enter the real VBlank wait, including its nested IRQ-enable helper.
+     * The test supplies the VBlank counter change normally made by IRQ1. */
+    for(unsigned i=0;i<30u && c.pc!=0xe3c4u;i++) {
+        unsigned n=0;
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
+    }
+    assert(c.pc==0xe3c4u);
+    ++ram[0x241];
+    unsigned n=0;
+    for(unsigned i=0;i<8u && c.pc!=0x804au;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
+    assert(c.pc==0x804au);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && c.pc==0x800cu);
+    /* The next calls copy the actual resident table, then enter
+     * CD_GET_DIR with the three real JSR frames still on the stack. */
+    bool copied=false;
+    for(unsigned i=0;i<100000u && c.pc!=0xe006u;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"after VBlank pc=%04x sp=%02x step=%u result=%d\n",pc,c.sp,i,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+        if(pc==0x824fu) {
+            assert(n==17u+6u*32u);
+            for(unsigned j=0;j<32u;j++) {
+                uint8_t src,dst;
+                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x8257u+j),&src));
+                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x2780u+j),&dst));
+                assert(src==dst);
+            }
+            copied=true;
+        }
+    }
+    assert(c.pc==0xe006u && copied);
+    static const uint8_t frames[]={0xe2,0x81,0x11,0x80,0x13,0x40};
+    for(unsigned i=0;i<sizeof frames;i++)
+        assert(ram[0x100u|(uint8_t)(c.sp+1u+i)]==frames[i]);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP &&
+        c.pc==0xeb8fu && n==4u);
+    for(unsigned i=0;i<20u && c.pc!=0xeff1u;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
+    assert(c.pc==0xeff1u);
+    /* The directory helper calls the shared System Card scratch save
+     * and command-clear routines before entering the live CD controller. */
+    for(unsigned i=0;i<100u && c.pc!=0xe900u;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"directory service pc=%04x sp=%02x step=%u result=%d\n",pc,c.sp,i,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+    }
+    assert(c.pc==0xe900u);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
+    assert(c.pc==0xe903u);
+    directory_cpu=&c;
+    for(unsigned i=0;i<200u && c.pc!=0xe913u;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
+    assert(c.pc==0xe913u);
+    /* The directory stack must remain owned across the controller handoff. */
+    uint8_t *stack_byte=&ram[0x100u|(uint8_t)(c.sp+1u)], old=*stack_byte;
+    *stack_byte^=1u;
+    TheronV1ColdCpu before=c;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); *stack_byte=old;
+    for(unsigned i=0;i<100000u && c.pc!=0xe933u;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP || !n)
+            fprintf(stderr,"directory select pc=%04x sp=%02x step=%u result=%d cycles=%u\n",pc,c.sp,i,r,n);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+    }
+    assert(c.pc==0xe933u);
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
+    directory_cpu=NULL;
+
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=3) return 77;
@@ -302,6 +471,7 @@ int main(int argc,char **argv)
         fclose(f); have_rom=true;
     }
     for(unsigned slot=0;slot<=6;slot++) run(argv[1],slot,strcmp(argv[2],"jp")==0);
+    first_exec_entry(argv[1],strcmp(argv[2],"jp")==0);
     puts("original save boot prefixes: PASS");
     return 0;
 }

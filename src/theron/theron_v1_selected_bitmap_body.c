@@ -34,7 +34,6 @@ bool theron_v1_selected_bitmap_second_frame(TheronV1SceneColdMappedBus *b,bool j
     uint16_t caller=jp?0xc871:0xc87f;
     const uint8_t call[]={0x20,jp?0x20:0xa3,0xb9};
     return eq(b,0x4036,jp?0x4a:0x50) &&
-        eq(b,0x2001,(uint8_t)caller) && eq(b,0x2002,(uint8_t)(caller>>8)) &&
         selected_source_matches(b,0x21e8,frame,sizeof frame) &&
         selected_source_matches(b,(uint16_t)(caller-2u),call,sizeof call);
 }

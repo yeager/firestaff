@@ -58,6 +58,8 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     if (glyph && c->pc==(uint16_t)0xda40u) return false;
     if (glyph && q>=0xb946u && q<=0xb959u) return c->sp==glyph_sp;
+    if (theron_v1_selected_bitmap_second_frame(b,s->jp) &&
+        c->pc==(uint16_t)((s->jp?0xc871u:0xc87fu)+6u)) return false;
     if (c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
         return c->sp==0xe1u+shift && raw(b,c->sp,shift?
             theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u));
