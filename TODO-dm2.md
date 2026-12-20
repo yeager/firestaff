@@ -1261,10 +1261,17 @@ activation, level-up RNG, or UI postconditions. Keep full combat XP parity open.
 slots found no active, damageable CAII owner immediately after resume; SKSAVE1
 has 205 DB4 materials with no active slot, and SKSAVE3 has two active
 high-defense records. Scheduling a think timer alone does not allocate CAII.
+The authentic SKSAVE0 push/pull body at map 11 `(7,10)` is not an activation
+witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
+after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
 The positive-hit fixture explicitly invokes the source moverec activation on
-the authentic map-25 DB4 record in the retained in-memory candidate, and
-strengthens only hero 3 before commit. Find an unmodified campaign route to
-the same activation and compare its RNG, level-up and UI postconditions.
+the authentic map-25 DB4 record in the retained in-memory candidate. Separate
+tests use strengthened and unchanged saved hero stats. The timer-driven
+production `MOVE_RECORD_TO` path already invokes the CAII activation helper
+after relocation (`dm2_v1_runtime.c:10710-10734`); find an authentic moving
+DB4 with AI flags bit 0 clear and no initial slot, then verify allocation,
+timer and RNG postconditions through that path. Natural campaign activation,
+level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
@@ -1380,6 +1387,15 @@ the canonical retail ZIP is not staged, and no original DOS/Mac screenshot was
 available for visual comparison. Keep the reported PC viewport/HUD and full
 intro-palette symptoms open until a same-state original capture and the reported
 MacBook Pro M5 display are checked; these tests do not prove pixel parity.
+
+2026-12-20 DOS intro follow-up: The reported moving-film palette corruption
+was reproduced at ten seconds on the local `--game dm2` path. The indexed MVE
+page was retained between source presentations while M11 reset the DAC to the
+SKULL interface palette on each host draw. The held-page path now reapplies
+the MVE palette, with an original-media redraw regression. The first captured
+frame had passed its RGB digest before this fix, so that gate did not cover
+held frames. Dungeon artwork artifacts reported on the same DOS path remain
+open pending a same-pose screenshot and source comparison.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
@@ -4233,7 +4249,7 @@ summary (including the class-1 raw-bit-0x08 `v1e03d4` route), highlight/minion f
 GDAT chip composition, and M11 panel binding remain absent. Do not treat its
 receipt as a drawn map; callback-only probes are not production coverage.
 
-2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. A separate original-media DOS SKSAVE1 in-memory candidate now proves potion runes YA–YA–BRO (`0x00667000`) reach live failure class `0x30` without a flask, retain the rune tail and DB8 pool, and resolve the exact GDAT image/RAW4 rect as a no-draw receipt. M11 does not yet render that image/status; its source panel lifetime, cast-chance/RNG, other spell execution and edition/platform caller ownership remain open.
+2026-11-02 SKProject `DM2_TRY_CAST_SPELL` failure-state correction: DOS, SPX v4 and SPX v5 clear the live hero rune tail for failed casts except class `0x30`, which keeps the runes while requesting an empty flask. Firestaff's live M11 caster now applies that source-owned rune mutation to `c_hero` and synchronizes the save/load snapshot when the cast receipt requests clearing. The live route now also applies `PROCEED_SPELL_FAILURE` status/global/window state and resolves the exact class-0x30 GDAT image into a no-draw receipt. A separate original-media DOS SKSAVE1 in-memory candidate now proves potion runes YA–YA–BRO (`0x00667000`) reach live failure class `0x30` without a flask, retain the rune tail and DB8 pool, and resolve the exact GDAT image/RAW4 rect as a no-draw receipt. M11 now renders the image with its GDAT palette at the source RAW4 placement while the source-computed panel window is active, then removes it at runtime-tick expiry. An authentic SKSAVE1 M11 fixture verifies live frame pixels and expiry, not the exact original right-panel refresh cadence. Cast-chance/RNG, other spell execution and edition/platform caller ownership remain open.
 
 2026-11-02 SKProject `SKW_CALC_PLAYER_WALK_DELAY` runtime variant: the movement owner now selects DOS's fixed `8*2 > 5*max_load` normal-load test for PC English, PC French, and JewelCase profiles. FM Towns, Macintosh, and Amiga retain the SPX shared helper pending native caller evidence. The full movement transaction, delayed-pose rules, and platform route coverage remain partial.
 

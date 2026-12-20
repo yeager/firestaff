@@ -2289,6 +2289,17 @@ receipt. The ordinary SKSAVE1 spell test remains unchanged. This establishes
 the bounded failure transaction; M11 pixel presentation and source panel
 lifetime remain open.
 
+## DM2 DOS no-flask spell image in M11 (2026-12-20)
+
+The M11 caster now consumes the runtime's class-0x30 failure image and
+source-computed panel window. Its accepted DM2 frame draws the original
+INTERFACE_GENERAL/5 field `0x0b` with the GDAT palette at RAW4 rect `0x5c`,
+without a synthetic failure status string. A new authentic SKSAVE1 fixture
+casts YA–YA–BRO through M11, matches every visible image pixel to the local
+original media, and confirms the image disappears at window expiry. The
+existing runtime no-flask test and DOS M11 spell/new-game tests pass. Exact
+source right-panel refresh cadence and other platforms remain unverified.
+
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
 Viewport floor pickup now places the detached object in the cursor for all
@@ -2548,3 +2559,17 @@ injury after one draw; seed 227 retains it after nine draws and ends at
 limit: an extra first draw would clear that injury. The existing M11
 original-media test separately proves the full-HP mouth click. A naturally
 injured M11 route and other Amiga potion powers remain open.
+
+## DOS intro held-frame palette, 2026-12-20
+
+The local `--game dm2` ten-second capture reproduced a bright yellow/blue
+palette on the moving INTRO film. A direct decoder capture of the same original
+MVE stream retained its dark source colors. M11 reset the indexed palette to
+SKULL's interface table at the start of every draw, then skipped the movie
+palette setter when the MVE presentation index had not advanced. The held-page
+path now restores the MVE DAC palette without recopying its pixels. The
+authentic DOS M12-to-M11 regression verifies that a second draw at the same
+source presentation index preserves both the indexed page and all 256 RGB6
+palette entries. A local ten-second `--game dm2` capture after the fix shows
+the expected dark film colors. This verifies the held-frame palette bug, not
+pixel parity for every film frame or the separate dungeon artwork report.

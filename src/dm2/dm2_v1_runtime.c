@@ -16233,6 +16233,12 @@ int dm2_v1_runtime_last_spell_failure_class(void)
     return g_dm2_runtime.last_spell_failure_class;
 }
 
+int dm2_v1_runtime_spell_failure_panel_window(void)
+{
+    return g_dm2_runtime.last_spell_failure_class == 0x30
+        ? g_dm2_runtime.source_v1e0b6c : 0;
+}
+
 /* Build one c_weather.cpp DistantEnvironment ten-byte register image from the
  * source frame receipt and the already-verified GDAT command receipt.  Cloud
  * and rain keep the GDAT FW key; bolts keep the c_weather.cpp RANDDIR byte.
