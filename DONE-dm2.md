@@ -2164,8 +2164,11 @@ unverified.
 DOS alcove and keyhole item transfers likewise change only the cursor. The
 original-media wall test places and retrieves an alcove item through M11 and
 checks a distinct occupied action-hand slot in the runtime and snapshot after
-each click. Keyhole transfer ownership and failed wall-transaction rollback
-remain unverified by this assertion.
+each click. The same test seeds an original key into the cursor in memory,
+then places and retrieves it through its matching keyhole, checking the same
+occupied-slot invariant after both clicks. Natural key acquisition is not
+proved.
+Failed wall-transaction rollback remains unverified by this assertion.
 
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks

@@ -39,7 +39,8 @@ static int verify_wall_control(M11_GameViewState *view,
                 if (data > 8u || dm2_v1_dungeon_get_square_type(
                         dungeon, map, x + dx[dir], y + dy[dir]) != 1) continue;
                 if (++attempts > 32) return 0;
-    dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
+                    dm2_v1_runtime_set_position(
+                        map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
                 dm2_v1_runtime_tick();
                 M11_GameView_Draw(view, frame, 320, 200);
                 for (int sy = 0; sy < 200; ++sy) {
@@ -118,7 +119,14 @@ static int verify_key_hole(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                         }
                     }
                 if (key == 0xffffu) continue;
-                if (dm2_v1_runtime_set_leader_hand_object(key) != 0) return 0;
+                {
+                    uint32_t equipped_before =
+                        dm2_v1_runtime_get_champion_inventory_object(0, 0);
+                    DM2_V1_SessionState snapshot;
+                    if (equipped_before == 0xffffu ||
+                        equipped_before == (key & 0x3fffu) ||
+                        dm2_v1_runtime_set_cursor_hand_object(key) != 0)
+                        return 0;
     dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
                 for (int pass = 0; pass < 2; ++pass) {
                     int hit_x = -1, hit_y = -1;
@@ -138,8 +146,14 @@ static int verify_key_hole(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                         !!(dm2_v1_dungeon_read_record_u16(dungeon, record + 4) & 4u) != !pass ||
                         (pass == 0 ? dm2_v1_runtime_get_leader_hand_object() != 0xffffu :
-                         dm2_v1_runtime_get_leader_hand_object() != (key & 0x3fffu)))
+                         dm2_v1_runtime_get_leader_hand_object() != (key & 0x3fffu)) ||
+                        dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                            equipped_before ||
+                        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+                            equipped_before)
                         return 0;
+                }
                 }
                 return 1;
             }
