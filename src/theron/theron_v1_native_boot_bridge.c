@@ -3092,6 +3092,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            theron_v1_selected_bitmap_glyph_owns(&h->bus,&h->cpu,true)) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (!theron_v1_selected_bitmap_body_step(&b->startup_bitmap_source,
+                    &h->bus,&h->cpu,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* A selected JP glyph still owns the enclosing ground frame.
          * Dispatch its bitmap callee before that enclosing frame resumes. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&

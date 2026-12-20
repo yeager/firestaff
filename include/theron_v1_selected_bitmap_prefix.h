@@ -23,6 +23,9 @@ unsigned theron_v1_selected_bitmap_stack_offset(TheronV1SceneColdMappedBus *,boo
 uint16_t theron_v1_selected_bitmap_caller(TheronV1SceneColdMappedBus *,bool jp);
 /* Internal shared guard for the selected nested far frame. */
 bool theron_v1_selected_bitmap_frame(TheronV1SceneColdMappedBus *,bool jp);
+/* The glyph far target shares the bitmap body with a different outer frame. */
+bool theron_v1_selected_bitmap_glyph_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp);
 /* Execute the inline rectangle setup and its $B8C3/$B946 surface
  * helper one instruction at a time. Stops at $B946/$B9C9 (BSR)
  * or the zero-dimension exit. Caller owns clocks and IRQ arbitration. */

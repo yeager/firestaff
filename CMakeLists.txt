@@ -78489,3 +78489,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_startup_nested_glyph PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_selected_bitmap_glyph tests/test_theron_v1_selected_bitmap_glyph.c)
+    target_link_libraries(test_theron_v1_selected_bitmap_glyph PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_selected_bitmap_glyph PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_selected_bitmap_glyph COMMAND test_theron_v1_selected_bitmap_glyph)
+    set_tests_properties(theron_v1_selected_bitmap_glyph PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

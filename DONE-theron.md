@@ -16096,3 +16096,7 @@ handoff. Original-media tests check the instruction results and timing.
 
 The US glyph row loop executes $A156 through $A171 and reaches $A172.
 Original-media tests compare instruction state, memory and timing.
+
+The JP glyph bitmap caller executes the rectangle body through $B946
+or its $B985 empty exit. The original selected bitmap body uses the
+distinct glyph stack frame. Original-media tests cover both exits.
