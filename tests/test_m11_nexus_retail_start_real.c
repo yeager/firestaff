@@ -51,6 +51,10 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             scene_state.menu_active = 0;
             scene_state.configuration_active = 0;
             memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 1;
+            memset(seed + 0x80af0, 0, 8);
+            memset(seed + 0x80c6c, 0, 4);
+            memset(seed + 0x80c5c, 0, 4);
+            memset(seed + 0x82694, 0, 48);
             memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 1;
             seed[0x82d38] = 0; seed[0x82d39] = 1;
             seed[0x82d3a] = 0x82; seed[0x82d3b] = 0;
@@ -87,13 +91,23 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             processed = -1;
             if (ram[0x82d0f] != 1 || ram[0x82d3a] != 0x81 || ram[0x82d3b] != 0xd0 ||
                 nexus_v1_title_session_step_zoom(title, &scene_state, UINT32_MAX, 32, &processed) ||
-                processed != -1 || title->scene_binding->scene->work_ram_high != ram ||
-                !nexus_v1_title_session_step_zoom(title, &scene_state, 1, 32, &processed) || !processed) {
+                processed != -1 || title->scene_binding->scene->work_ram_high != ram) {
                 free(saved);
                 goto done;
             }
+            {
+                Nexus_V1_TitleFrameResult frame_result;
+                if (!nexus_v1_title_session_step_zoom_frame(title, &scene_state, 1, 0, 32,
+                        &frame_result) || !frame_result.zoom_processed ||
+                    !frame_result.state2.processed || frame_result.source_state != 1) {
+                    fprintf(stderr, "Nexus zoom-frame dispatch failed\n");
+                    free(saved);
+                    goto done;
+                }
+            }
             ram = title->scene_binding->scene->work_ram_high;
-            if (ram[0x82d0f] != 2 || ram[0x82d2e] != 0xff || ram[0x82d2f] != 0xff) {
+            if (ram[0x82d0f] != 2 || ram[0x82d2e] || ram[0x82d2f] ||
+                ram[0x80af7] != 3) {
                 free(saved);
                 goto done;
             }

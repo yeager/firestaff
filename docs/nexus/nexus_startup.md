@@ -4492,3 +4492,10 @@ state on the next frame. It returns pending sound and external effects to
 the caller. The M11 retail test exercises the dispatch for each supported
 state, including a fade wait. Zoom, other states and delivery of external
 effects still require scheduling by the caller.
+
+`nexus_v1_title_session_step_zoom_frame` combines the admitted zoom branch
+and the immediately following state-two check in one staged update. The
+state-two check also runs when the input gate skips zoom. The M11 test
+checks a transition that executes the first state-two display effects in
+the same frame. The caller must establish the active branch and deliver the
+returned sound command.

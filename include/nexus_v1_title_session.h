@@ -160,11 +160,19 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 
 typedef struct {
     uint32_t source_state;
-    int processed;
+    int processed, zoom_processed;
     Nexus_V1_TitleState2Result state2;
     Nexus_V1_TitleState3Plan state3;
     Nexus_V1_TitleState12Plan state12;
 } Nexus_V1_TitleFrameResult;
+
+/* Execute the admitted zoom branch and the following state-two check in one
+ * frame. The caller establishes the source branch and supplies its processed
+ * input and mask. A transition to state two can run its handler immediately.
+ * Sound delivery remains with the caller. Failure publishes no changes. */
+int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t input_sample, Nexus_V1_TitleFrameResult *result);
 
 /* Dispatch one frame of the admitted source states 2, 3, 4 and 12.
  * Effects in the result must be delivered before the next frame. The source
