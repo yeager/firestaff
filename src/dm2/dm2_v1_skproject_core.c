@@ -15249,12 +15249,14 @@ int dm2_v1_skproject_query_48ae_011a(
     }
     if (!ec) {
         receipt.frame_class = 3;
+        receipt.valid = 1;
         if (out_frame_class) *out_frame_class = 3;
         if (out_receipt) *out_receipt = receipt;
         return 1;
     }
     if (ea) {
         receipt.frame_class = 1;
+        receipt.valid = 1;
         if (out_frame_class) *out_frame_class = 1;
         if (out_receipt) *out_receipt = receipt;
         return 1;
