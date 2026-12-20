@@ -38,6 +38,13 @@ def main():
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     cases = [bytes(12), bytes([1] * 12), bytes([255] * 12),
              bytes((0, 1, 0, 3, 3, 7, 1, 0, 1, 0, 0x2a, 0xfe))]
+    # Exercise each source bit independently, including bits the retail
+    # formatter discards. Uniform inputs alone can hide overlapping fields.
+    for index in range(12):
+        for bit in range(8):
+            config = bytearray(12)
+            config[index] = 1 << bit
+            cases.append(bytes(config))
     for seed in (0, 90, 255):
         for config in cases:
             with tempfile.TemporaryDirectory(prefix="nexus-nbg1-", dir=args.scratch) as tmp:

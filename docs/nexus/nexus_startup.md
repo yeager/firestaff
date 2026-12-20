@@ -4225,7 +4225,8 @@ high byte of CHCTLA, PNCN1 and the NBG1 plane-size bits from the live
 configuration at `06080b44`. It preserves the other register fields.
 `scripts/verify_nexus_vdp2_nbg1_format_sh2.py` compares the native projection
 with the retail formatter executed under QEMU for three register seeds and
-four configuration inputs. The CTest `nexus_vdp2_nbg1_format_sh2` accepts
+100 configuration inputs, including each source bit in isolation. The CTest
+`nexus_vdp2_nbg1_format_sh2` accepts
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
 The projection does not initialize the map addresses or display timing.
 
