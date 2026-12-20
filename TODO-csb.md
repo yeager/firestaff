@@ -1,3 +1,7 @@
+## CSB F31J held-bones raster verification
+
+Compare the F0034 held champion name against a matching F31J original capture with the Japanese font ROM. The data-free name-selection test passes, and the original-media handoff test checks the name receipt when media is available. Full raster parity remains unverified.
+
 ## CSB native startup and resume verification
 
 Verify the Amiga ENDA-to-APPB host restart with matching original media

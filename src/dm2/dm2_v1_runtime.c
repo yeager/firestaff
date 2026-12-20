@@ -4463,11 +4463,12 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         if (raw < 0) continue;
         type = raw & DM2_SQUARE_TYPE_MASK;
         if (dd->square_bytes == 1) {
-            /* G1's tileTypeIndex values are not the renderer enum.  Convert
-             * only the three source-defined classes; every other byte class
-             * remains unavailable instead of becoming a fallback surface. */
+            /* DM2_SUMMARIZE_STONE_ROOM case 5 draws a teleporter only when
+             * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
+                square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
         }
         {

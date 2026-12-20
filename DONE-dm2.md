@@ -11,6 +11,14 @@ queries in each edition resolved with source crop (0,0) and the expected
 width and height. This is resource and geometry evidence. Original
 framebuffer pixel parity and interactive teleporter visibility remain unverified.
 
+The live G1 tile bridge now respects both visibility and active bits. The
+packed source blitter applies to unmasked view cells independently of the
+party's map and pose. A local retail DOS native-render probe produced a
+consumed teleporter receipt from map 26 `(2,4,N)` and no receipt for the
+invisible tile at map 41 `(6,23,N)`. The M11 original-media regression covers
+both poses. Masked cells retain their previous rendering path, and complete
+original-frame pixel parity remains open.
+
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
 The empty-hand eye view draws source GDAT labels, class names, levels and
@@ -2654,6 +2662,19 @@ DOS M11 new-game test pass locally. This establishes that this missile's selecte
 pixels reach the screen; it does not establish exact pixel parity with an
 original executable capture or coverage for other source cells.
 
+## DOS non-center live Fireball pixels, 2026-12-20
+
+SKProject `DM2_DRAW_STATIC_OBJECT` (`SKWINSPX/src/v5/skguivwp.cpp:4365-4418`)
+draws the current DB14 missile at its source 5x5 slot. Firestaff now merges
+authenticated current-slot live missile draws with indoor item and creature
+events by source pass and display index, before that pass's teleporter field.
+The original DOS SKSAVE1 in-memory Fireball fixture shifts the party one tile
+after the cast: the same live DB14 resolves to source cell 3, pass 17, slot 7.
+It verifies an accepted frame, one source GDAT blit and every opaque pixel
+in the selected PICST destination after presentation. The original center
+pose, DOS new game and indoor order tests also pass locally. Creature-triggered
+seven-slot replays and original-executable pixel parity remain open.
+
 ## DOS visible teleporter D1C effect, 2026-12-20
 
 SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824-967`)
@@ -2663,11 +2684,37 @@ blitter. Firestaff now follows that path for the one visible source-cell-3
 field, with the original field material and local palette. The blitter's odd
 source pixel offset also follows `SKULLWIN/c_gfx_blit.cpp`.
 
-The original DOS map-3 pose `(7,7,north)` viewing `(7,6)` exercises an
-isolated tile-class-5 teleporter. Its fixture verifies the source table row,
+The original DOS map-26 pose `(2,4,north)` viewing `(2,3)` exercises an
+active, visible tile-class-5 teleporter. Its fixture verifies the source table row,
 RAW4 rectangle `0x2c1`, field material identity, a 32x32 indexed source image,
 an accepted frame, one reported source-material effect blit and the exact
 two-draw source RNG postcondition. Unit checks
 cover the source table, tile-class mapping and odd source pixel offset. This
 does not establish pixel parity with an original executable capture, palette
 transform parity, painter order, or support for other source cells and masks.
+
+## DOS maskless teleporter cells, 2026-12-20
+
+The packed source effect now handles maskless cells 0, 3, 6 and 11 in the
+original 224x136 backbuffer. The authentic DOS RAW4/GDAT profile resolves all
+four plans with the same field-20 material. The active map-26 `(2,4,north)`
+fixture renders cell 3, verifies an accepted frame with one source effect
+receipt, and checks two shared source RNG draws. Cells 0, 6 and 11 have plan
+evidence but no original-media frame assertion. At map 2 `(2,7,south)`, the
+class-5 records are inactive and the fixture verifies zero effect draws and
+no source RNG consumption. Masked-cell work is summarized below; the source
+palette transform and original-executable pixel parity remain open.
+
+## DOS packed teleporter masks, 2026-12-20
+
+The source special-effects blitter now accepts packed PICST masks at its
+`MK_EVEN(width+1)` row pitch, including `BLITMODE1` horizontal mirrors and
+the source's one-column crop for odd mirrored widths. The original DOS GDAT
+profile verifies all twelve mask fields have the destination dimensions,
+zero crop offsets and 4-bit pixels. The active map-26 poses `(1,4,north)`,
+`(3,4,north)` and `(1,3,north)` verify cells 5, 4 and 2, respectively: each
+frame has one source effect draw, two shared RNG draws and no blocked
+material. Cell 2 exercises the odd-width mirrored crop. Map-2 class-5 poses
+are inactive and produce zero effects. A focused blitter test covers
+padded even and odd mask rows. Original executable pixel parity, the source
+light palette transform and other editions remain unverified.

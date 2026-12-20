@@ -5168,11 +5168,12 @@ static void dm2_v1_render_source_teleporter_square(
         dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
         return;
     }
-    if (s->dungeon_level == 3 && s->party_x == 7 && s->party_y == 7 &&
-        s->party_dir == 0 &&
-        dm2_v1_viewport_skproject_cell_for_square(square) == 3) {
+    /* Native PICST masks use the source row pitch and BLITMODE1 mirror. */
+    if (s->source_rand24 && s->source_randbit &&
+        s->render_dungeon_backbuffer_only) {
         DM2_V1_ViewportTeleporterTilePlan plan;
-        if (dm2_v1_viewport_plan_teleporter_tile(s, 3,
+        int source_cell = dm2_v1_viewport_skproject_cell_for_square(square);
+        if (dm2_v1_viewport_plan_teleporter_tile(s, source_cell,
                 DM2_GDAT_CATEGORY_TELEPORTERS, 0u, &plan) &&
             dm2_v1_draw_source_teleporter_effect(s, &plan)) {
             s->last_source_teleporter_tile_plan = plan;
@@ -5328,16 +5329,19 @@ static int dm2_v1_draw_source_teleporter_effect(
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     uint8_t palette[16];
     uint8_t *image = NULL, *packed = NULL;
+    uint8_t *mask_image = NULL, *mask_packed = NULL;
+    DM2_V1_GdatGfxRawMaterialReceipt mask_material;
     uint32_t palette_hash = 0u;
-    int width = 0, height = 0, drawn = 0;
+    int width = 0, height = 0, mask_width = 0, mask_height = 0, drawn = 0;
+    int mask_pitch = 0;
     int sequence_length, random_offset;
     size_t pixel_count;
 
     if (!s || !plan || !plan->valid || !s->framebuffer ||
         !s->source_rand24 || !s->source_randbit ||
-        plan->source_cell != 3u || plan->category !=
-            DM2_GDAT_CATEGORY_TELEPORTERS || plan->index != 0u ||
-        plan->mask_present || plan->source_x != 0 || plan->source_y != 0 ||
+        plan->category != DM2_GDAT_CATEGORY_TELEPORTERS ||
+        plan->index != 0u ||
+        plan->source_x != 0 || plan->source_y != 0 ||
         s->fb_stride != DM2_GFX_BACKBUFFER_W ||
         !s->render_dungeon_backbuffer_only ||
         !dm2_v1_gdat_image_raw_material_receipt(
@@ -5361,6 +5365,42 @@ static int dm2_v1_draw_source_teleporter_effect(
         if (image[i] > 15u || image[i + 1u] > 15u) goto done;
         packed[i / 2u] = (uint8_t)((image[i] << 4) | image[i + 1u]);
     }
+    if (plan->mask_present) {
+        if (!dm2_v1_gdat_image_raw_material_receipt(
+                s->asset_loader, plan->category, plan->index,
+                plan->mask_field, &mask_material) ||
+            mask_material.receipt_hash != plan->mask_material_hash)
+            goto done;
+        mask_image = dm2_v1_asset_load_image_field(s->asset_loader,
+            plan->category, plan->index, plan->mask_field,
+            &mask_width, &mask_height, &format);
+        if (!mask_image || mask_width != plan->destination.w ||
+            mask_height != plan->destination.h)
+            goto done;
+        /* DM2_sub_blit_specialeffects rounds width+1 to an even pixel
+         * pitch, retaining the padded nibble or byte at each row end. */
+        mask_pitch = (mask_width + 2) & ~1;
+        mask_packed = calloc((size_t)mask_pitch * (size_t)mask_height / 2u, 1u);
+        if (!mask_packed) goto done;
+        for (int y = 0; y < mask_height; ++y) {
+            for (int x = 0; x < mask_width; x += 2) {
+                /* SKULLWIN/c_gfx_blit.cpp:167 BLITMODE1 copies w-1
+                 * pixels for odd mirrored source rows, leaving the final
+                 * destination nibble clear. */
+                int visible_width = plan->mask_mirror && (mask_width & 1)
+                    ? mask_width - 1 : mask_width;
+                int left = plan->mask_mirror ? visible_width - 1 - x : x;
+                int right = plan->mask_mirror ? visible_width - 2 - x : x + 1;
+                uint8_t a = x < visible_width
+                    ? mask_image[(size_t)y * mask_width + left] : 0u;
+                uint8_t b = x + 1 < visible_width
+                    ? mask_image[(size_t)y * mask_width + right] : 0u;
+                if (a > 15u || b > 15u) goto done;
+                mask_packed[((size_t)y * mask_pitch + x) / 2u] =
+                    (uint8_t)((a << 4) | b);
+            }
+        }
+    }
     callbacks.ctx = palette;
     callbacks.update_blit_palette = dm2_v1_source_teleporter_palette_update;
     callbacks.get_pal16to256 = dm2_v1_source_teleporter_palette_get;
@@ -5373,12 +5413,14 @@ static int dm2_v1_draw_source_teleporter_effect(
         (s->source_randbit(s->source_rand_user) ? 1 : 0));
     if (sequence_length <= random_offset ||
         sequence_length > (int)pixel_count) goto done;
-    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, mask_packed,
         &rect, (int16_t)sequence_length, (int16_t)random_offset,
         (int16_t)s->fb_stride, 0, palette);
     drawn = 1;
 done:
     free(packed);
+    free(mask_packed);
+    dm2_v1_asset_free_pixels(mask_image);
     dm2_v1_asset_free_pixels(image);
     return drawn;
 }
@@ -9762,6 +9804,43 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+static void dm2_v1_render_current_missiles_through(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_IndoorLiveMissilePlan *missiles,
+    const DM2_V1_IndoorLiveMissileDrawPlan *draws,
+    int *cursor, int pass, int slot,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    int *partial)
+{
+    if (!s || !missiles || !draws || !cursor || !partial) return;
+    while (*cursor < draws->event_count) {
+        const DM2_V1_IndoorLiveMissileDrawEvent *draw =
+            &draws->events[*cursor];
+        DM2_V1_IndoorLiveMissilePicstPlan picst;
+        const DM2_V1_IndoorLiveMissileEvent *missile;
+        if (draw->source_pass > pass ||
+            (draw->source_pass == pass && draw->display_index > slot))
+            break;
+        ++*cursor;
+        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT ||
+            draw->missile_event_index >= missiles->event_count) {
+            *partial = 1;
+            continue;
+        }
+        missile = &missiles->events[draw->missile_event_index];
+        if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
+                                                              &picst) ||
+            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
+            *partial = 1;
+            continue;
+        }
+        s->last_indoor_live_missile_picst_plan = picst;
+        ++s->asset_indoor_live_missile_picst_drawn_count;
+        dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                   draw->source_pass, 0);
+    }
+}
+
 static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
     const uint8_t *pre_objects)
@@ -9770,12 +9849,16 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     DM2_V1_CreatureRenderPlan creature_plan;
     DM2_V1_IndoorDrawOrderReceipt receipt;
     DM2_V1_IndoorLiveMissilePlan live_missile_plan;
+    DM2_V1_IndoorLiveMissileDrawPlan current_missile_draws;
+    int current_missile_cursor = 0;
+    int current_missile_partial = 0;
     uint8_t creature_draw_success[
         DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
         [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT];
 
     if (!s) return;
     memset(&live_missile_plan, 0, sizeof(live_missile_plan));
+    memset(&current_missile_draws, 0, sizeof(current_missile_draws));
     memset(creature_draw_success, 0, sizeof(creature_draw_success));
     memset(&s->last_indoor_live_missile_draw_plan, 0,
            sizeof(s->last_indoor_live_missile_draw_plan));
@@ -9809,6 +9892,16 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     s->last_frame_composition.indoor_draw_order_fallback_creature_count =
         receipt.fallback_creature_count;
 
+    /* With no creature successes yet, the source scheduler yields the
+     * current 5x5 missile slots. Creature-triggered lookback is rebuilt
+     * after the creature walk and remains a separate partial path. */
+    if (!dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+            &live_missile_plan, creature_draw_success,
+            &current_missile_draws)) {
+        memset(&current_missile_draws, 0, sizeof(current_missile_draws));
+        current_missile_partial = 1;
+    }
+
     int next_teleporter_pass = 0;
     for (int i = 0; i < receipt.event_count; ++i) {
         const DM2_V1_IndoorDrawOrderEvent *event = &receipt.events[i];
@@ -9817,6 +9910,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         while (next_teleporter_pass < 21 &&
                (!event->source_key_proven ||
                 next_teleporter_pass < event->source_pass)) {
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                next_teleporter_pass,
+                DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+                replay, pre_objects, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -9839,6 +9937,15 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                                      [event->display_index] = 1u;
             }
         }
+        if (event->source_key_proven &&
+            (i + 1 == receipt.event_count ||
+             !receipt.events[i + 1].source_key_proven ||
+             receipt.events[i + 1].source_pass != event->source_pass ||
+             receipt.events[i + 1].display_index != event->display_index))
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                event->source_pass, event->display_index,
+                replay, pre_objects, &current_missile_partial);
         if (replay && event->source_key_proven &&
             (i + 1 == receipt.event_count ||
              receipt.events[i + 1].source_pass != event->source_pass))
@@ -9848,6 +9955,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             (i + 1 == receipt.event_count ||
              !receipt.events[i + 1].source_key_proven ||
              receipt.events[i + 1].source_pass != event->source_pass)) {
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                next_teleporter_pass,
+                DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+                replay, pre_objects, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -9855,6 +9967,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         }
     }
     while (next_teleporter_pass < 21) {
+        dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+            &current_missile_draws, &current_missile_cursor,
+            next_teleporter_pass,
+            DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+            replay, pre_objects, &current_missile_partial);
         if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
             dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                        next_teleporter_pass, 0);
@@ -9865,31 +9982,17 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             &live_missile_plan, creature_draw_success,
             &s->last_indoor_live_missile_draw_plan);
     s->last_frame_composition.indoor_live_missile_draw_plan_partial =
-        s->last_indoor_live_missile_draw_plan.partial;
+        s->last_indoor_live_missile_draw_plan.partial ||
+        current_missile_partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
     for (int i = 0; i < s->last_indoor_live_missile_draw_plan.event_count;
          ++i) {
         const DM2_V1_IndoorLiveMissileDrawEvent *draw =
             &s->last_indoor_live_missile_draw_plan.events[i];
-        DM2_V1_IndoorLiveMissilePicstPlan picst;
-        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT ||
-            draw->source_pass != 20 ||
-            draw->missile_event_index >= live_missile_plan.event_count) {
+        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT) {
             s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-            continue;
         }
-        const DM2_V1_IndoorLiveMissileEvent *missile =
-            &live_missile_plan.events[draw->missile_event_index];
-        if (missile->source_cell != 0 ||
-            !dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
-                                                             &picst) ||
-            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
-            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-            continue;
-        }
-        s->last_indoor_live_missile_picst_plan = picst;
-        ++s->asset_indoor_live_missile_picst_drawn_count;
     }
 }
 

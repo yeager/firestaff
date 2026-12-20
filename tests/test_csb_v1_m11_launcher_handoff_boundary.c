@@ -12410,7 +12410,55 @@ static void test_csb_amiga_entrance_handoff_without_sound_wait(void)
     free(view);
 }
 
+/* OBJECT.C F0034:255-259 selects ESC + champion name for F31J
+ * champion bones. Exercise the live M11 accessor without original media. */
+static void test_csb_f31j_held_bones_name_without_media(void)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
+    uint8_t record[4] = {0, 0, 5, 0x40};
+    char name[32] = {0};
+    expect_true(view && profile && dungeon, "CSB F31J held-bones fixture allocation");
+    if (!view || !profile || !dungeon) goto done;
+    dungeon->raw_data = record;
+    dungeon->raw_size = sizeof(record);
+    dungeon->thing_type_counts[THING_TYPE_JUNK] = 1;
+    profile->runtime.dungeon_handle = dungeon;
+    profile->runtime.party_state_valid = 1;
+    strcpy(profile->runtime.party_state.Champions[1].Name, "ALPHA");
+    profile->variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->leaderHandObjectPresent = 1;
+    view->leaderHandThing = (uint16_t)(THING_TYPE_JUNK << 10);
+    strcpy(view->leaderHandObjectName, "BONES");
+    expect_true(csb_v1_runtime_object_icon_index(&profile->runtime,
+                    view->leaderHandThing) == 147 &&
+                DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                    view, name, sizeof(name)) &&
+                (unsigned char)name[0] == 0x1b && strcmp(name + 1, "ALPHA") == 0,
+                "CSB F31J F0034 selects ESC and the bones' champion name");
+    expect_true(!DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                    view, name, 2), "CSB F31J held name rejects a truncated glyph sequence");
+    profile->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    expect_true(DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                    view, name, sizeof(name)) && strcmp(name, "BONES") == 0,
+                "CSB F31E held-name route is unchanged by the F31J override");
+    profile->variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+    record[2] = 0; /* Compass rather than bones. */
+    strcpy(view->leaderHandObjectName, "COMPASS");
+    expect_true(DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                    view, name, sizeof(name)) && strcmp(name, "COMPASS") == 0,
+                "CSB F31J ordinary held names retain their catalog route");
+done:
+    free(dungeon);
+    free(profile);
+    free(view);
+}
+
 int main(void) {
+    test_csb_f31j_held_bones_name_without_media();
     test_csb_amiga_entrance_handoff_without_sound_wait();
     check_csb_atari_drop_source_tick();
     check_atari_presented_page_during_input_wait();

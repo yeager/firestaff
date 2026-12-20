@@ -39,11 +39,19 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Show the source champion name for held CSB F31J bones, using the Japanese text mode.
+
 - Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
 
 - Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
 
-- Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.
+- Restore DM2 source-owned teleporter haze and per-cell placement, honoring active and visible tile flags. Retail DOS render checks cover visible and invisible tiles. Full original-frame parity remains unverified.
+
+- Use SKProject's packed special-effects blitter and shared RNG for maskless DM2 DOS teleporter fields. Original-frame pixel parity remains unverified.
+
+- Extend the packed DM2 teleporter effect to original PICST masks and mirrors, including odd-width mask crops.
+
+- Draw authenticated live DM2 Fireball pixels at their indoor source slot beyond the player tile.
 
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
