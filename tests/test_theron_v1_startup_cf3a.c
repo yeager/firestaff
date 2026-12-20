@@ -411,6 +411,19 @@ static bool run(const char *path,const char *md5,bool jp)
    C(steps<8 && clocks==(variant?20u:19u) &&
      cpu.pc==(variant?0x5983:0x4628) && cpu.sp==(variant?0xe5:0xeb));
    if(variant) C(ram[0x1e6]==0xd8 && ram[0x1e7]==0xba && ram[0xb7]==2);
+   if(variant) {
+    steps=0; clocks=0;
+    while(cpu.pc!=0xbad9 && steps++<30) {
+     unsigned at=cpu.pc&8191u;
+     cd[at]^=1; C(!theron_v1_startup_4e44_inline_step(&bus,&cpu,&n)); cd[at]^=1;
+     ram[0x1ea]^=1; C(!theron_v1_startup_4e44_inline_step(&bus,&cpu,&n)); ram[0x1ea]^=1;
+     C(theron_v1_startup_4e44_inline_step(&bus,&cpu,&n) && n>0); clocks+=n;
+    }
+    C(steps<30 && cpu.pc==0xbad9 && cpu.sp==0xe7 &&
+      ram[1]==0x5e && ram[2]==0x4e && ram[3]==0xd9 && ram[4]==0xba &&
+      cpu.x==2 && cpu.y==0x14 && cpu.a==0x14);
+   }
+
 
 
   }

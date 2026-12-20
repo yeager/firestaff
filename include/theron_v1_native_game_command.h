@@ -94,6 +94,8 @@ typedef struct {
 /* Clock one selected $6A:$D8EC/$D8FF instruction while the pose far
  * invocation is active. The draw JSR is executed and leaves a separate
  * callee boundary. Resume at the target's RTS after the real draw return. */
+bool theron_v1_native_pose_draw_step(TheronV1SceneColdMappedBus *bus,
+    TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles);
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,const TheronV1NativePoseFar *,unsigned *);
 /* Begin after the caller's JSR has pushed its return. The target is a

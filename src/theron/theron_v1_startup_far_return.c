@@ -51,7 +51,8 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     /* The low-bank JP bitmap returns to the direct $DA22 far call.
      * Its saved $6A precedes the complete selected outer frame. */
     bool low_direct=s->jp && saved==0x6au &&
-        pair(b,c->core.sp,off<=2?2u:1u,0xda26u);
+        (pair(b,c->core.sp,off<=2?2u:1u,0xda26u) ||
+         pair(b,c->core.sp,off<=2?2u:1u,0xda33u));
     bool glyph_direct=saved==0x6au &&
         pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
     bool command_draw=saved==0x6fu &&
@@ -111,7 +112,11 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         for(unsigned i=0;i<sizeof outer;i++)
             if(b->peek(b->context,(uint16_t)(0x21efu+i))!=outer[i])
                 return THERON_START_FRET_INVALID;
-        if(off>=5 && (b->peek(b->context,0xda22)!=0x20 ||
+        if(off>=5 && pair(b,c->core.sp,off<=2?2u:1u,0xda33u) &&
+           (b->peek(b->context,0xda2f)!=0x20 || b->peek(b->context,0xda30)!=0xdd ||
+            b->peek(b->context,0xda31)!=0x45 || b->peek(b->context,0xda32)!=0x2c ||
+            b->peek(b->context,0xda33)!=0x0e)) return THERON_START_FRET_INVALID;
+        if(off>=5 && !pair(b,c->core.sp,off<=2?2u:1u,0xda33u) && (b->peek(b->context,0xda22)!=0x20 ||
             b->peek(b->context,0xda23)!=0xdd || b->peek(b->context,0xda24)!=0x45 ||
             b->peek(b->context,0xda25)!=0x2c || b->peek(b->context,0xda26)!=0x0e))
             return THERON_START_FRET_INVALID;

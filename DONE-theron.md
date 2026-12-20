@@ -1,5 +1,13 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend bounded pose and regional startup paths
+
+The timed pose draw classifier and its short transfer execute against
+original JP and US media. The JP bitmap continuation and US inline
+prefix have source-qualified tests. The JP motion receipt also verifies
+recorded host and pad reads. Strict cold replay remains partial and has
+zero native position changes.
+
 ## 2026-12-20 — extend JP bitmap returns and motion evidence
 
 The JP bitmap returns through the qualified $4621 far frame and reaches

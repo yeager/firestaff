@@ -262,6 +262,68 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(count<20 && host.cpu.pc==0xda27 && host.cpu.sp==0xee &&
                     host.bus.mpr[6]==0x6a && !b.startup_low_jp_restore);
+                /* Both outcomes use the restored $6A source and outer frame. */
+                TheronV1ColdCpu resumed=host.cpu;
+                for(unsigned zero=0;zero<2;zero++) {
+                    host.cpu=resumed; b.phase=BOOT_LOADED; b.startup_low_jp_resume=true;
+                    ram[0xba]=zero?0:1; ram[0xb9]=0x10; ram[0xbb]=3;
+                    unsigned steps=0;
+                    while(b.startup_low_jp_resume && steps++<20) {
+                        b.remaining=0;
+                        assert(theron_v1_startup_da27_step(&host.bus,&host.cpu,&cycles) && cycles);
+                        if(host.cpu.pc==0xda2f || host.cpu.pc==0xda5b) b.startup_low_jp_resume=false;
+                    }
+                    assert(steps<20 && host.cpu.sp==0xee);
+                    assert(host.cpu.pc==(zero?0xda5b:0xda2f));
+                    if(zero) assert(ram[0xb9]==0xb3);
+                    else assert(host.cpu.a==2 && host.cpu.x==3);
+                }
+                host.cpu=resumed;
+                /* The nonzero path calls the same low bitmap from $DA2F. */
+                host.cpu=resumed;
+                host.cpu.pc=0xda2f; host.cpu.a=2; host.cpu.x=3;
+                memset(&b.startup_far,0,sizeof b.startup_far);
+                b.startup_low_jp_resume=false; b.startup_phase=START_FAR;
+                count=0;
+                while(b.startup_phase==START_FAR && count++<100u) {
+                    b.remaining=0;
+                    assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(count<100 && host.cpu.pc==0x4e2c && host.cpu.sp==0xe9);
+                assert(ram[0x1ed]==0x33 && ram[0x1ee]==0xda);
+                assert(theron_v1_startup_4e2c_step(&host.bus,&host.cpu,&cycles));
+                host.bus.mpr[6]=0x69; host.cpu.pc=0x4f0e;
+                assert(theron_v1_startup_4f0e_step(&host.bus,&host.cpu,&cycles));
+                assert(theron_v1_startup_4f0e_step(&host.bus,&host.cpu,&cycles));
+                assert(host.cpu.pc==0x4622 && host.cpu.sp==0xeb);
+                b.startup_low_jp_restore=true; b.startup_phase=START_RESTORE;
+                count=0;
+                while(b.startup_phase==START_RESTORE && count++<20u) {
+                    b.remaining=0;
+                    assert(step_startup_scene(&b,&result) && result==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(count<20 && host.cpu.pc==0xda34 && host.cpu.sp==0xee &&
+                    host.bus.mpr[6]==0x6a && b.startup_low_jp_resume);
+                ram[0xb9]=0x10;
+                count=0;
+                while(host.cpu.pc!=0xda5b && count++<10u)
+                    assert(theron_v1_startup_da34_step(&host.bus,&host.cpu,&cycles));
+                assert(count<10 && ram[0xb9]==0x12);
+                for(unsigned branch=0;branch<4;branch++) {
+                    host.cpu.pc=0xda5b; host.cpu.x=0; ram[0x977]=branch?1:0;
+                    ram[0x97b]=0; ram[0xb9]=branch==1?0:1; ram[0xbb]=3;
+                    ram[0xdf3]=branch==3?4:3;
+                    count=0;
+                    while(host.cpu.pc!=0xdbcf && host.cpu.pc!=0xdade &&
+                          host.cpu.pc!=0xda7b && count++<20u)
+                        assert(theron_v1_startup_da5b_step(&host.bus,&host.cpu,&cycles));
+                    assert(count<20 && host.cpu.pc==
+                        (branch==0?0xdbcf:branch==1?0xdade:0xda7b));
+                    if(branch>=2) assert(ram[9]==(branch==2?0xb0:0x40));
+                }
+                b.startup_low_jp_resume=false;
+                host.cpu=resumed;
+
             }
             /* Replay the nonempty row's actual pixel call and clipping return. */
             host.bus.mpr[6]=0x69; host.cpu=row_end; memcpy(ram,row_ram,8192);

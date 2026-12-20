@@ -19,6 +19,13 @@ An isolated Mednafen 1.32.1 capture reached a visible dungeon in both regions.
 Keyboard input changed the JP dungeon position. Complete native movement and
 game-driven stage save and reload remain unverified.
 
+The selected pose draw path executes the source-qualified classifier and
+its register restore through the timed native adapter. The JP low-bank
+bitmap continuation and US inline prefix have bounded source owners.
+The strict cold replay still stops at JP $59A0 and US $59A5. These
+additional paths have original-media tests and have yet to be reached
+by the strict cold replay.
+
 ## Stage dispatch and current play status
 
 The native stage dispatcher executes the original $4D3F object flag path

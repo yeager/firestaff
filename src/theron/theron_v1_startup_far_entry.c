@@ -260,7 +260,7 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 }
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
-    if (pc==(jp?0xda22u:0xda35u) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
+    if (pc==(jp?0xda22u:0xda35u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
@@ -301,7 +301,8 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t clear_caller=s->jp?0x41deu:0x41e1u, base=s->jp?0x45ddu:0x45e3u;
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
-    bool selected_direct=caller==(s->jp?0xda22u:0xda35u);
+    bool selected_direct=caller==(s->jp?0xda22u:0xda35u) ||
+        (s->jp && caller==0xda2fu);
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);

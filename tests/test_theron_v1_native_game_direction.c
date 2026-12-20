@@ -1247,7 +1247,10 @@ static void check(const char *path,const char *md5)
         assert(host.cpu.sp==0xee && host.cpu.a==3 && host.cpu.x==7 && host.cpu.y==9);
         assert(ram[0xd4]==0x8a && ram[0xd5]==0xcd && ram[0xd6]==10);
         assert(ram[0x309]==9);
-        for (unsigned j=0;j<9;j++) assert(ram[0x308-j]==(uint8_t)(0x40u+j));
+        for (unsigned j=0;j<9;j++) {
+            assert(ram[0x308-j]==(uint8_t)(0x40u+j));
+            assert(ram[0xbb-j]==(uint8_t)(0x40u+j));
+        }
         assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
         assert(host.cpu.pc==0xcd8d);
         assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&n));
@@ -1420,7 +1423,14 @@ static void check(const char *path,const char *md5)
 
     /* Public timed routing keeps wrapper ownership across the banked
      * target handoff. The target RTS is controlled. */
-    for (unsigned status=0;status<2;status++) {
+    for (unsigned status=0;status<7;status++) {
+        display=(TheronV1VdcDisplayClock){0};
+        line=(TheronV1HostLineClock){0}; bridge=(TheronV1HostAudioClockBridge){0};
+        audio=(TheronV1AdpcmSchedule){0};
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&bridge,&line,&audio));
         TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
         TheronV1NativeGameTimed game={.timed=&timed,.bound=true,.sample=command_sample,
             .direction_source=source,.direction_enabled=true};
@@ -1428,9 +1438,9 @@ static void check(const char *path,const char *md5)
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
         memset(ram,0,8192); ram[0]=0x68;
         if (status) { ram[0x1f1]=0x14; ram[0x1f2]=0xc7; }
-        uint16_t caller=status?(source.jp?0x5d62u:0x5d64u):0xc2d5u;
+        uint16_t caller=status==1?(source.jp?0x5d62u:0x5d64u):0xc2d5u;
         uint16_t base=source.jp?0x45ddu:0x45e3u;
-        uint16_t target=status?(source.jp?0xd121u:0xd12fu):
+        uint16_t target=status==1?(source.jp?0xd121u:0xd12fu):
                                (source.jp?0xd8ecu:0xd8ffu);
         host.cpu=(TheronV1ColdCpu){caller,0x53,0x21,0x76,0x04,0xf0};
         uint16_t vector=0;
@@ -1445,22 +1455,61 @@ static void check(const char *path,const char *md5)
                 &vector)==THERON_NATIVE_GAME_TIMED_STEP);
         }
         assert(game.pose_far.phase==2 && host.cpu.sp==0xeb &&
-            host.bus.mpr[6]==(status?0x6b:0x6a));
-        if (!status) {
+            host.bus.mpr[6]==(status==1?0x6b:0x6a));
+        if (status!=1) {
             uint16_t draw=source.jp?0xdbfau:0xdc0du;
             for (unsigned i=0;host.cpu.pc!=draw;i++) {
                 assert(i<100);
                 assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
                     &vector)==THERON_NATIVE_GAME_TIMED_STEP);
             }
-            before=line.master.elapsed_master;
-            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
-                &vector)==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
-            assert(line.master.elapsed_master==before && host.cpu.pc==draw);
-            /* The draw callee returns to the target's RTS. */
-            host.cpu.sp+=2; host.cpu.pc=target+0x32u; host.cpu.a=0x9a;
-            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
-                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            /* Exercise the cache-hit return, including the actual inline
+             * trampoline and its register restore. */
+            memset(ram+0x2ff,1,0x100);
+            ram[source.jp?0xdb:0xf7]=status>=2?1:0;
+            ram[source.jp?0xdf9:0xdfa]=1;
+            ram[source.jp?0xdf6:0xdf7]=status==3?2:status==4?0x20:status==5?0x45:status==6?0x60:0x58;
+            for (unsigned i=0;host.cpu.pc!=(source.jp?0x4578u:0x457eu);i++) {
+                assert(i<80);
+                if (status>=2 && host.cpu.pc==(uint16_t)(draw+24u)) {
+                    assert(host.cpu.a==((status==4 || status==6)?0:1));
+                    before=line.master.elapsed_master;
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                        &vector)==THERON_NATIVE_GAME_TIMED_SCENE_CALL);
+                    assert(line.master.elapsed_master==before);
+                    host.cpu.sp+=2; host.cpu.pc=source.jp?0x4578u:0x457eu; continue;
+                }
+                before=line.master.elapsed_master;
+                int r=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP && line.master.elapsed_master>before);
+            }
+            for (unsigned i=0;i<40 && host.cpu.pc!=(uint16_t)(target+0x32u);i++) {
+                uint16_t second=source.jp?0x4578u:0x457eu;
+                bool transfer=host.cpu.pc==second+27u;
+                uint8_t expected[32],count=0,lo=0;
+                if (transfer) {
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,second+28u,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,second+32u,&count));
+                    assert(count && count<=32u);
+                    for (unsigned j=0;j<count;j++)
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(0x2300u+lo-j),&expected[j]));
+                }
+                int rr=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                if (transfer) for (unsigned j=0;j<count;j++) {
+                    uint8_t v;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(0x20bbu-j),&v));
+                    assert(v==expected[j]);
+                }
+                assert(rr==THERON_NATIVE_GAME_TIMED_STEP || rr==THERON_NATIVE_GAME_TIMED_FRAME);
+            }
+            assert(host.cpu.pc==target+0x32u);
+            host.cpu.a=0x9a;
+            for (unsigned i=0;host.cpu.pc==target+0x32u;i++) {
+                assert(i<10);
+                int ret=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector);
+                assert(ret==THERON_NATIVE_GAME_TIMED_STEP || ret==THERON_NATIVE_GAME_TIMED_FRAME);
+            }
             assert(host.cpu.pc==(source.jp?0x4622u:0x4628u));
         } else {
             before=line.master.elapsed_master;
