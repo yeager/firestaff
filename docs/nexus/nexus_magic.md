@@ -506,3 +506,7 @@ division used for subskills. The host lookup follows that order for both
 the selected skill and its parent. The existing retail capture tests
 cover ordinary values. An instrumented overflow capture is still needed
 to verify the boundary directly on Saturn.
+
+The 25 retail spell headers reference only priest and wizard parent skills.
+The real-data skill lookup test checks this set. Fighter and ninja level-up
+handlers remain relevant to non-spell skill awards.

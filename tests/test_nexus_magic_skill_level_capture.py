@@ -55,8 +55,12 @@ def main():
                  (index == 14 and equipment == 0xa4) or
                  (index == 15 and equipment == 0xa3))
         return level + int(bonus)
+    parents = set()
     for index in range(25):
         header = rhifix[0xe7c + index * 28:0xe88 + index * 28]
+        skill = header[5]
+        assert skill < 20
+        parents.add(skill if skill < 4 else (skill - 4) >> 2)
         actions = (bytes([0xda]) + header[1:4]).hex()
         result = subprocess.check_output(
             [sys.argv[1], str(paths[0]), actions, "--skill-row", str(paths[1]),
@@ -64,6 +68,9 @@ def main():
         assert int(result) == expected(header[5]), index
         if index == 0:
             assert header[5] == 15 and int(result) == int(trace["r0"], 0)
+    # Every retail spell uses the priest or wizard parent. Other skill
+    # level-up handlers remain necessary for non-spell gameplay.
+    assert parents == {2, 3}
     print("Retail skill lookup agrees with the captured result and all spell rows")
     return 0
 
