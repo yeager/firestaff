@@ -64,20 +64,20 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         }
         {
             Nexus_V1_TitleSoundTransfer transfer;
-            const uint8_t *ram = title->scene_binding->scene->work_ram_high;
-            uint32_t table = ((uint32_t)ram[0x82d08] << 24) |
-                ((uint32_t)ram[0x82d09] << 16) | ((uint32_t)ram[0x82d0a] << 8) | ram[0x82d0b];
-            uint32_t source;
-            /* Verify the source command independently of the NBG1 rendering
-             * transition, which still needs its display profile connected. */
+            const uint8_t *ram;
+            uint32_t table, source;
+            /* The initial VDP2 map permits the first NBG1 transition. */
             memcpy(seed, saved, 0x100000u);
             memset(seed + 0x82d28, 0, 8);
-            if (!nexus_v1_title_state2_apply(title->scene_binding->dm,
-                    title->scene_binding->dm_size, seed, 0x100000u, 1, 1, 1, &result) ||
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                !nexus_v1_title_session_step_state2(title, menu, 1, 1, &result) ||
                 !result.processed || !result.sound_pending || result.sound_command != 1) {
                 free(saved);
                 goto done;
             }
+            ram = title->scene_binding->scene->work_ram_high;
+            table = ((uint32_t)ram[0x82d08] << 24) | ((uint32_t)ram[0x82d09] << 16) |
+                    ((uint32_t)ram[0x82d0a] << 8) | ram[0x82d0b];
             if (table < 0x06000000u || table > 0x060ffff8u) {
                 free(saved);
                 goto done;

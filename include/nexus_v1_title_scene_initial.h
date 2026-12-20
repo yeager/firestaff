@@ -138,6 +138,9 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
 #define NEXUS_V1_TITLE_NBG1_MAP_BYTES 0x4000u
+/* The VDP2 initializer and state three both call 060380BC with layer one. */
+int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size);
 
 /* Project 060380BC(1, 0, 0). The caller also clears 64 bytes at
  * VDP2 VRAM 0x20000 when applying the resulting map at 0x5C000. */

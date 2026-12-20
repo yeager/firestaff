@@ -4434,10 +4434,14 @@ VDP2 priority, color calculation and offset implementation with the
 source-owned tile map and character bytes. The session rejects an enabled
 NBG1 layer when its map has not been supplied.
 
-M11 checks the state-two switch after state three publishes the map and
-verifies the resulting back-screen color. The frame-8037 real-data test
+M11 checks the state-two switch using the initial map and after state three
+publishes it again, and verifies the resulting back-screen color. The frame-8037 real-data test
 projects the title registers over captured VRAM and checks visible
 characters against the independent NBG1 decoder. It also checks rejection
 of unsupported sprite priorities. This projection is a diagnostic test.
-The initial NBG1 VRAM contents before the first state-three initialization
-still need source verification for the cold-start route.
+The retail VDP2 initializer at 06037BD8 calls 060380BC for layer one before
+the title state machine. The owned session now initializes the NBG1 map at
+installation. The SH verifier `verify_nexus_title_initial_nbg1_sh2.py`
+seeds dirty VRAM and checks the original routine's 4096 pattern names and
+64-byte character clear. Full cold-start scheduling and audio delivery
+remain integration work.

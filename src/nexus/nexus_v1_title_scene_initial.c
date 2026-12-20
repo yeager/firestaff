@@ -527,7 +527,7 @@ int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
-int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
+int nexus_v1_title_nbg1_map_initialize(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size)
 {
     if (!verified || ram_size != 0x100000U || !map ||
@@ -543,6 +543,13 @@ int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
     for (size_t i = 0; i < map_size; i += 4)
         initial_store_long(map + i, 0x1000U);
     return 1;
+}
+
+int nexus_v1_title_state3_nbg1_map(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *map, size_t map_size)
+{
+    return nexus_v1_title_nbg1_map_initialize(dm, dm_size, ram, ram_size,
+        verified, map, map_size);
 }
 
 int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,

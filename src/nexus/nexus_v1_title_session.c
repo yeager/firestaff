@@ -235,7 +235,16 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
         if (menu->source_nbg1_map_size != sizeof(session->title_nbg1_map)) goto done;
         memcpy(session->title_nbg1_map, menu->source_nbg1_map, sizeof(session->title_nbg1_map));
         session->menu.source_nbg1_map = session->title_nbg1_map;
-    } else if (menu->source_nbg1_map_size) goto done;
+    } else {
+        if (menu->source_nbg1_map_size ||
+            !nexus_v1_title_nbg1_map_initialize(dm, dm_size, ram, ram_size,
+                verified, session->title_nbg1_map, sizeof(session->title_nbg1_map)))
+            goto done;
+        /* 06037BD8 initializes layer one before the title state machine.
+         * State three later repeats the same source transfer. */
+        session->menu.source_nbg1_map = session->title_nbg1_map;
+        session->menu.source_nbg1_map_size = sizeof(session->title_nbg1_map);
+    }
     if (menu->raster) {
         session->menu_raster = *menu->raster;
         /* The menu's source sprites do not read Gouraud tables. */
