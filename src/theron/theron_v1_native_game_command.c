@@ -136,7 +136,9 @@ bool theron_v1_native_game_command_owns(const TheronV1SceneColdMappedBus *b,uint
         pc==0xcaffu || pc==0xcb01u || pc==0xcb02u || pc==0xcb04u ||
         pc==0xcb06u || pc==0xcb08u || pc==0xcb0au || pc==0xcb0du ||
         pc==0xcb0fu || (pc>=0xcb11u && pc<0xcb46u) ||
-        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (b->mpr[2]==0x68u && pc==0xc2afu) || (pc>=0xc203u && pc<=0xc23fu) ||
+        (pc>=0xcbaau && pc<0xcbdfu) || (pc>=0xcbe1u && pc<0xcbebu) || pc==0xc1fcu || (b->mpr[2]==0x68u &&
+        (pc==0xc2afu || (pc>=0xc2b6u && pc<=0xc2c4u) ||
+         (pc>=0x44e7u && pc<=0x44f6u))) || (pc>=0xc203u && pc<=0xc23fu) ||
         (pc>=0xc242u && pc<=0xc258u) ||
         (b->mpr[2]==0x68u && (pc==0x5332u || pc==0x5337u))));
 }
@@ -1661,9 +1663,81 @@ static bool command_post_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
     *cycles=n; return true;
 }
 
+/* $C2AF's pose copy continues through the live bank mapper. The mapper
+ * is shared, so its saved JSR word identifies this caller. */
+static bool pose_postcopy_mapper_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+    uint16_t base=jp?0x44e7u:0x44edu;
+    unsigned off=(uint16_t)(c->pc-base);
+    unsigned depth;
+    switch (off) {
+    case 0: case 9: depth=1; break;
+    case 1: case 8: depth=2; break;
+    case 2: case 3: case 5: case 7: depth=3; break;
+    default: return false;
+    }
+    return word(b,(uint16_t)(0x2100u|(uint8_t)(c->sp+depth)),0xc2bau);
+}
+
+static bool pose_postcopy_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
+{
+    uint16_t mapper=jp?0x44e7u:0x44edu;
+    const uint8_t code[]={0xa5,0xae,0x20,jp?0xe7:0xed,0x44,0xa5,0xa5,
+        0xf0,0x05,0xa9,0x11,0x20,0x0c,0xc7,0x64,0xa9};
+    const uint8_t map[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
+    if (!b || !b->bound || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[6]!=0x6eu || !cpu || !cycles || (cpu->p&0x28u) ||
+        !bytes(b,0xc2b6u,code,sizeof code) || !bytes(b,mapper,map,sizeof map))
+        return false;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n=0; uint8_t lo,hi,v;
+    if (pose_postcopy_mapper_frame(b,&c,jp)) {
+        switch (c.pc-mapper) {
+        case 0: if (!push(b,&c,(uint8_t)(c.p|0x10u))) return false;
+            ++c.pc; n=3; break;
+        case 1: if (!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+        case 2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 3: if (!rd(b,0x2000,&v)) return false; adc(&c,v); c.pc+=2; n=4; break;
+        case 5: if (!theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) return false;
+            c.pc+=2; n=5; break;
+        case 7: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+        case 8: if (!pop(b,&c,&c.p)) return false; c.p&=(uint8_t)~0x10u;
+            ++c.pc; n=4; break;
+        case 9: if (!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+                (uint16_t)(lo|((unsigned)hi<<8))!=0xc2bau) return false;
+            c.pc=0xc2bbu; n=7; break;
+        default: return false;
+        }
+    } else {
+        switch (c.pc) {
+        case 0xc2b6: if (!rd(b,0x20ae,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc2b8: if (!push(b,&c,0xc2) || !push(b,&c,0xba)) return false;
+            c.pc=mapper; n=7; break;
+        case 0xc2bb: if (!rd(b,0x20a5,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc2bd: if (c.p&2u) {c.pc=0xc2c4; n=4;}
+            else {c.pc+=2; n=2;} break;
+        case 0xc2bf: c.a=0x11; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc2c1: if (!push(b,&c,0xc2) || !push(b,&c,0xc3)) return false;
+            c.pc=0xc70c; n=7; break;
+        case 0xc2c4: if (!wr(b,0x20a9,0)) return false; c.pc+=2; n=4; break;
+        default: return false;
+        }
+    }
+    *cpu=c; *cycles=n; return true;
+}
+
 bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
+    if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[6]==0x6eu && cpu &&
+        ((cpu->pc>=0xc2b6u && cpu->pc<=0xc2c4u) ||
+         pose_postcopy_mapper_frame(b,cpu,jp)))
+        return pose_postcopy_step(b,cpu,jp,cycles);
     bool wrapper=b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[6]==0x6eu && cpu &&
         (cpu->pc==(jp?0x502fu:0x5034u) || cpu->pc==(jp?0x5031u:0x5036u));

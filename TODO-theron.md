@@ -1,5 +1,7 @@
 # Theron current priorities
 
+- Continue the timed pose path after $C2C4 and verify native movement and game-driven save and reload.
+
 - Continue the direct startup from the JP $4E3B and US $B9DC strict replay boundaries.
 - Continue the selected nested glyph gateway and the strict JP and US replay paths.
 - Verify native dungeon movement with keyboard and mouse using original media.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron timed pose mapping and status dispatch.
+
 - Extend native Theron regional startup and the timed teleporter pose copy.
 
 - Verify native Theron inventory pointer mapping through the SDL renderer.

@@ -133,7 +133,7 @@ static void check(const char *path,const char *md5)
             host.cpu.a==0x51 && host.cpu.x==0x22 && host.cpu.y==0x35 &&
             host.cpu.p==0x04 && ram[0x40]==2 && ram[0x41]==3 &&
             line.master.elapsed_master==before+87u);
-        assert(!theron_v1_native_game_command_owns(&host.bus,0xc2b6));
+        assert(theron_v1_native_game_command_owns(&host.bus,0xc2b6));
         /* Reject a changed instruction before writing the pose. */
         game.faulted=false;
         host.cpu=(TheronV1ColdCpu){0xc2af,0x51,0x22,0x35,0x04,0xeb};
@@ -147,6 +147,55 @@ static void check(const char *path,const char *md5)
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x69));
         assert(!theron_v1_native_game_command_owns(&host.bus,0xc2af));
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,2,0x68));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
+    }
+    /* Compose the original $C2AF copy with its mapper and both status
+     * branches. The trace supplies the copied $02/$03; other state is
+     * controlled to exercise both paths without claiming live reachability. */
+    for (unsigned status=0;status<2;status++) {
+        TheronV1ColdStage2Timed timed={.host=&host,.audio=&bridge,.bound=true};
+        TheronV1NativeGameTimed game={
+            .timed=&timed,.bound=true,.sample=command_sample,
+            .direction_source=source,.direction_enabled=true
+        };
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6e));
+        memset(ram,0,8192);
+        ram[0]=0x68; ram[0xae]=0x0c; ram[0xa5]=(uint8_t)status;
+        ram[0xb4]=2; ram[0xb5]=3;
+        host.cpu=(TheronV1ColdCpu){0xc2af,0x51,0x22,0x35,0x04,0xeb};
+        uint16_t mapper=source.jp?0x44e7u:0x44edu,vector=0;
+        const uint16_t pcs[]={0xc2af,0xc2b6,0xc2b8,mapper,
+            (uint16_t)(mapper+1u),(uint16_t)(mapper+2u),(uint16_t)(mapper+3u),
+            (uint16_t)(mapper+5u),(uint16_t)(mapper+7u),(uint16_t)(mapper+8u),
+            (uint16_t)(mapper+9u),0xc2bb,0xc2bd};
+        const unsigned clocks[]={29,4,7,3,3,2,4,5,4,4,7,4,status?2u:4u};
+        for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
+            assert(host.cpu.pc==pcs[i]);
+            uint64_t before=line.master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(!vector && line.master.elapsed_master==before+3u*clocks[i]);
+            if (i==2) {
+                assert(host.cpu.sp==0xe9 && ram[0x1ea]==0xba && ram[0x1eb]==0xc2);
+            }
+        }
+        assert(host.bus.mpr[3]==0x74 && host.cpu.sp==0xeb &&
+            ram[0x40]==2 && ram[0x41]==3);
+        if (status) {
+            assert(host.cpu.pc==0xc2bf);
+            for (unsigned i=0;i<2;i++)
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                    &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(host.cpu.pc==0xc70c && host.cpu.sp==0xe9 &&
+                ram[0x1ea]==0xc3 && ram[0x1eb]==0xc2);
+        } else {
+            assert(host.cpu.pc==0xc2c4);
+            ram[0xa9]=0xff;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(host.cpu.pc==0xc2c6 && ram[0xa9]==0);
+        }
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x81));
         assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6b));
     }
     unsigned delta=source.jp?0u:14u, shadow=source.jp?0u:1u;

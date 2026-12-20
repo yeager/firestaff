@@ -1,3 +1,7 @@
+## 2026-12-20 — extend timed pose mapping
+
+The native pose copy now executes its bank mapper and status branch. Original-media tests cover both regional paths and reject damaged source or caller state. Strict replay remains partial at JP $4E3B and US $B9DC.
+
 ## 2026-12-20 — extend the second ground wrapper
 
 The regional wrapper now executes its inline helper and mapper through

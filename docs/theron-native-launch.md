@@ -2,6 +2,8 @@
 
 ## Current verification status
 
+The timed $C2AF pose copy now continues through its original bank mapper and status branch. Paired regional tests cover the mapper return and both status paths.
+
 The latest completed strict replay reached JP $4E3B and US $B9DC with zero position changes. Bounded original-media tests cover regional startup, selected bitmap frames, composed BRAM save and reload, and framebuffer inventory pointer coordinates through the SDL mapping adapter. The SDL test exercises a letterboxed window and native pad reads with a controlled source cursor. Interactive dungeon movement and the complete game-driven save and reload path remain unverified.
 
 
