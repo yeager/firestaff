@@ -1030,47 +1030,50 @@ static bool startup_jp_stack_word(TheronV1SceneColdMappedBus *bus,uint16_t addr,
 
 static bool startup_ba_vertical_owns(TheronV1SceneColdMappedBus *bus,const TheronV1ColdCpu *c)
 {
-    if (!c || !theron_v1_startup_4e2c_pixel_frame(bus)) return false;
-    bool outer=startup_jp_stack_word(bus,0x21e5,0xbaa1) ||
-               startup_jp_stack_word(bus,0x21e5,0xbab0);
-    if (c->sp==0xe6 && c->pc>=0xba86 && c->pc<=0xbab2) return true;
-    if (c->sp==0xe7 && c->pc==0xbab2) return true;
-    if (c->sp==0xe4) {
+    bool next=theron_v1_startup_4e2c_next_pixel_frame(bus);
+    if (!c || (!theron_v1_startup_4e2c_pixel_frame(bus) && !next)) return false;
+    /* The second outline retains the same caller stack four bytes lower. */
+    unsigned shift=next?4u:0u;
+    bool outer=startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xbaa1) ||
+               startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xbab0);
+    if (c->sp==(uint8_t)(0xe6u-shift) && c->pc>=0xba86 && c->pc<=0xbab2) return true;
+    if (c->sp==(uint8_t)(0xe7u-shift) && c->pc==0xbab2) return true;
+    if (c->sp==(uint8_t)(0xe4u-shift)) {
         if ((c->pc>=0xbabf && c->pc<=0xbae4) ||
             (c->pc>=0xb8b7 && c->pc<=0xb8c2))
-            return startup_jp_stack_word(bus,0x21e5,0xba93);
+            return startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93);
         if (c->pc>=0xbb5d && c->pc<=0xbb7d) return outer;
     }
-    if (c->sp==0xe2) {
+    if (c->sp==(uint8_t)(0xe2u-shift)) {
         if (c->pc>=0xb8df && c->pc<=0xb91f)
-            return (startup_jp_stack_word(bus,0x21e3,0xbac7) &&
-                    startup_jp_stack_word(bus,0x21e5,0xba93)) ||
-                   (startup_jp_stack_word(bus,0x21e3,0xbb65) && outer);
+            return (startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbac7) &&
+                    startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93)) ||
+                   (startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbb65) && outer);
         if (c->pc>=0xbae5 && c->pc<0xbb5d)
-            return startup_jp_stack_word(bus,0x21e3,0xbace) &&
-                   startup_jp_stack_word(bus,0x21e5,0xba93);
+            return startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbace) &&
+                   startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93);
         if (c->pc>=0xbb86 && c->pc<0xbb86+55u)
-            return startup_jp_stack_word(bus,0x21e3,0xbb67) && outer;
+            return startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbb67) && outer;
         if (c->pc>=0xb8a9 && c->pc<=0xb8c2) {
-            bool sub=startup_jp_stack_word(bus,0x21e3,0xb8f4) ||
-                     startup_jp_stack_word(bus,0x21e3,0xb908);
-            return (startup_jp_stack_word(bus,0x21e3,0xbae1) &&
-                    startup_jp_stack_word(bus,0x21e5,0xba93)) ||
-                (sub && (startup_jp_stack_word(bus,0x21e5,0xba93) ||
-                            startup_jp_stack_word(bus,0x21e5,0xbac7))) ||
-                (startup_jp_stack_word(bus,0x21e3,0xbb7a) && outer);
+            bool sub=startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xb8f4) ||
+                     startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xb908);
+            return (startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbae1) &&
+                    startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93)) ||
+                (sub && (startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93) ||
+                            startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xbac7))) ||
+                (startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbb7a) && outer);
         }
     }
-    if (c->sp==0xe0) {
+    if (c->sp==(uint8_t)(0xe0u-shift)) {
         if (c->pc>=0xba05 && c->pc<=0xba49)
-            return startup_jp_stack_word(bus,0x21e1,0xbba7) &&
-                startup_jp_stack_word(bus,0x21e3,0xbb67) && outer;
+            return startup_jp_stack_word(bus,(uint16_t)(0x21e1u-shift),0xbba7) &&
+                startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbb67) && outer;
         if (c->pc>=0xb8a9 && c->pc<=0xb8c2)
-            return (startup_jp_stack_word(bus,0x21e1,0xb8f4) ||
-                    startup_jp_stack_word(bus,0x21e1,0xb908)) &&
-                ((startup_jp_stack_word(bus,0x21e3,0xbac7) &&
-                  startup_jp_stack_word(bus,0x21e5,0xba93)) ||
-                 (startup_jp_stack_word(bus,0x21e3,0xbb65) && outer));
+            return (startup_jp_stack_word(bus,(uint16_t)(0x21e1u-shift),0xb8f4) ||
+                    startup_jp_stack_word(bus,(uint16_t)(0x21e1u-shift),0xb908)) &&
+                ((startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbac7) &&
+                  startup_jp_stack_word(bus,(uint16_t)(0x21e5u-shift),0xba93)) ||
+                 (startup_jp_stack_word(bus,(uint16_t)(0x21e3u-shift),0xbb65) && outer));
     }
     return false;
 }
