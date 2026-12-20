@@ -35,7 +35,9 @@ struct Nexus_V1_TitleSession {
     int32_t camera_parent[12], scene_parent[12];
     int menu_frame_valid, cached_region;
     Nexus_V1_RetailTitleMenuState cached_menu;
-    Nexus_V1_SceneCamera cached_camera;
+    Nexus_V1_SceneCamera cached_camera, cached_next_camera;
+    Nexus_V1_SceneWindow cached_window;
+    Nexus_V1_TitleMenuPublication cached_publication;
     int32_t cached_position[3], cached_height;
     uint16_t cached_angles[3];
     int16_t cached_step;
@@ -71,6 +73,7 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
 {
     struct Nexus_V1_TitleSession *s = title ? title->owned_scene_session : NULL;
     size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U;
+    Nexus_V1_SceneCamera input_camera;
     int ok;
     if (!title || !state || !rgba || capacity < bytes) return 0;
     if (!s || title->scene_binding != &s->host || !s->host.native_menu) {
@@ -90,16 +93,26 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
         title->retail_title_cg_size == s->cached_cg_size &&
         title->retail_menu_nbg0_bitmap == s->cached_bitmap) {
         memcpy(rgba, s->menu_frame, bytes);
+        /* A cached frame has the same output state as a successful render. */
+        s->host.camera = s->cached_next_camera;
+        s->host.window = s->cached_window;
+        s->host.native_publication = s->cached_publication;
         return 1;
     }
     s->menu_frame_valid = 0;
+    input_camera = s->host.camera;
     ok = state->configuration_active
         ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
         : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
     if (!ok) return 0;
     memcpy(s->menu_frame, rgba, bytes);
     s->cached_menu = *state;
-    s->cached_camera = s->host.camera;
+    /* Rendering consumes the previous camera and publishes the next one.
+     * Key the frame by its input, and retain the output for cache hits. */
+    s->cached_camera = input_camera;
+    s->cached_next_camera = s->host.camera;
+    s->cached_window = s->host.window;
+    s->cached_publication = s->host.native_publication;
     memcpy(s->cached_position, s->host.position, sizeof(s->cached_position));
     memcpy(s->cached_angles, s->host.angles, sizeof(s->cached_angles));
     s->cached_height = s->host.height_offset;

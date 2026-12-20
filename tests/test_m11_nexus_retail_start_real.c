@@ -869,6 +869,40 @@ int main(void)
                 M11_GameView_Shutdown(&view);
                 return 21;
             }
+            {
+                Nexus_V1_TitleHostBinding *host = title->scene_binding;
+                Nexus_V1_SceneCamera input_camera, output_camera;
+                Nexus_V1_SceneWindow output_window;
+                Nexus_V1_TitleMenuPublication output_publication;
+                if (!nexus_v1_title_session_update_from_work_ram(title,
+                        host->scene->work_ram_high, host->scene->work_ram_size, 1, &same_frame)) {
+                    M11_GameView_Shutdown(&view);
+                    return 24;
+                }
+                input_camera = host->camera;
+                if (!nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
+                        0, pixels, sizeof(pixels))) {
+                    M11_GameView_Shutdown(&view);
+                    return 24;
+                }
+                memcpy(previous, pixels, sizeof(previous));
+                output_camera = host->camera;
+                output_window = host->window;
+                output_publication = host->native_publication;
+                host->camera = input_camera;
+                memset(&host->window, 0, sizeof(host->window));
+                memset(&host->native_publication, 0, sizeof(host->native_publication));
+                if (!nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,
+                        0, pixels, sizeof(pixels)) ||
+                    memcmp(previous, pixels, sizeof(pixels)) ||
+                    memcmp(&output_camera, &host->camera, sizeof(output_camera)) ||
+                    memcmp(&output_window, &host->window, sizeof(output_window)) ||
+                    memcmp(&output_publication, &host->native_publication, sizeof(output_publication))) {
+                    fprintf(stderr, "Nexus cached title output state differs\n");
+                    M11_GameView_Shutdown(&view);
+                    return 24;
+                }
+            }
             same_frame.menu_active = 0;
             memcpy(previous, pixels, sizeof(previous));
             if (nexus_v1_retail_title_menu_render_native_rgba(title, &same_frame,

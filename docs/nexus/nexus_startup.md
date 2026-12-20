@@ -4132,8 +4132,9 @@ camera is held at the captured pose. Automatic camera animation and native
 loader timing remain unimplemented.
 
 The owned session caches the last native menu or configuration frame while
-the camera, visible settings and marker frame remain unchanged. A successful
-work RAM update invalidates the cache. Borrowed source assets must remain
+the input camera, visible settings and marker frame remain unchanged. Cache
+hits restore the resulting camera, window and menu publication alongside the
+pixels. A successful work RAM update invalidates the cache. Borrowed source assets must remain
 immutable for the session's lifetime. The retail M11 integration test compares
 cached output with direct source rendering before and after a RAM update and
 checks that an inactive menu cannot reuse a cached frame.
