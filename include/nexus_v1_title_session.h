@@ -111,7 +111,7 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
 
 /* Render the source scene without menu sprites. Successful rendering advances
  * the owned camera and window. Failure leaves them and RGBA unchanged. */
-int nexus_v1_title_session_render_scene(Nexus_TitleScreen *title,
+int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity);
 
 /* Advance the source state-two path in the owned session. The caller supplies

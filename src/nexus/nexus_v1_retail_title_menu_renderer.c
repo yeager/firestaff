@@ -638,6 +638,16 @@ int nexus_v1_title_render_boot_rgba(const Nexus_TitleScreen *title,
         plan.boot_phase != NEXUS_V1_BOOT_PHASE_TITLE) return 0;
     if (nexus_title_full_boot_start_ready(boot_frame) && title_prompt_source_valid(title)) {
         size_t pixel;
+        if (title->owned_scene_session) {
+            uint8_t *staged = malloc(count * 4U);
+            int ok;
+            if (!staged) return 0;
+            ok = nexus_v1_title_session_render_scene(title, staged, count * 4U) &&
+                nexus_v1_retail_title_prompt_sprite_overlay_rgba(title, staged, count * 4U);
+            if (ok) memcpy(rgba, staged, count * 4U);
+            free(staged);
+            return ok;
+        }
         if (title->scene_binding)
             return nexus_v1_title_host_render(title, NEXUS_V1_TITLE_PRESENTATION_PROMPT,
                 rgba, capacity);

@@ -199,7 +199,7 @@ static int title_session_validate(const Nexus_TitleScreen *title,
     return nexus_v1_title_host_render_menu(title, state, rgba, capacity);
 }
 
-int nexus_v1_title_session_render_scene(Nexus_TitleScreen *title,
+int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity)
 {
     struct Nexus_V1_TitleSession *session;
