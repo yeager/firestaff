@@ -5336,3 +5336,19 @@ for five VBlanks before continuing. English missing, loading and damaged
 status now follow the same native save validation path as Japanese.
 The trv2 M11 build and synthetic live-dispatch timing test pass.
 The original-media handoff test requires a local matching run.
+
+## CSB Amiga D2L doors and message wrapping (2026-12-20)
+
+The D2L front-door transaction now uses the native top frame and the
+left-clipped C134 panel position. The focused renderer test covers closed,
+vertical and horizontal opening. Amiga message wrapping preserves the
+pending direct-output VBlank on non-bottom rows, as in TEXT.C F0045/F0046.
+The focused message test reproduces the missing wait before the correction.
+Other lateral door views and matched original captures remain open.
+
+## CSB F31J side inscriptions (2026-12-20)
+
+DUNVIEW.C F0107 does not apply the F31E unreadable-text height clip to
+F31J side plaques. The CSB callback now preserves the full side plaque
+while retaining front-text dispatch. Focused tests cover direct and
+sensor-selected inscriptions.

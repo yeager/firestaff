@@ -9296,3 +9296,4 @@ does not switch to a neighboring copy.
 - CSB: use the FM Towns Japanese glyph for F31J inscriptions and names.
 - CSB: route the FM Towns Entrance Resume button to the native save loader.
 - CSB: stream selected FM Towns CDDA tracks from deflated ZIPs without allocating the full disc image.
+- Correct CSB Amiga D2L door placement and message-wrap timing, and preserve the full F31J side inscription plaque.

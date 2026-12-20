@@ -24,7 +24,8 @@ int csb_amiga_message_new_row(CSB_AmigaMessageArea *a)
     if (!a) return 0;
     if (a->row < CSB_AMIGA_MESSAGE_ROWS - 1) {
         ++a->row;
-        a->scroll_pending = 0;
+        /* Amiga F0045 leaves G0355 set here. F0046 waits for
+         * the pending direct-output VBlank before printing again. */
         return 1;
     }
     if (a->scrolling_lines >= 0 || a->scroll_pending) return 0;

@@ -2322,6 +2322,8 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
                 /* F0107 clips by the decoded text whenever the final local
                  * index is the inscription slot, including a C03 override. */
                 if (out_inscription_line_count &&
+                    (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+                     view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) &&
                     csb_v1_wall_aspect_inscription_receipt(
                         runtime, map_x, map_y, view_wall_index, &receipt))
                     *out_inscription_line_count = receipt.line_count;
@@ -2337,7 +2339,12 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
 
     if (csb_v1_wall_aspect_inscription_receipt(
             runtime, map_x, map_y, view_wall_index, &receipt)) {
-        if (out_inscription_line_count)
+        /* F31J F0107 draws text only on the front face and does not
+         * shorten the unreadable side plaque. The G0204 clipping block
+         * is compiled for F31E, not F31J (DUNVIEW.C MEDIA061/MEDIA563). */
+        if (out_inscription_line_count &&
+            (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+             view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34))
             *out_inscription_line_count = receipt.line_count;
         /* F0172 applies visible text before sensors. No matching sensor
          * remains at this point, so the text owns the wall ordinal. D1C

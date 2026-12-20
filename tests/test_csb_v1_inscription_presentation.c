@@ -1244,6 +1244,37 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0172 leaves an unrelated wall face empty without legacy fallback");
+    /* F31J has no G0204 side-plaque clipping in DUNVIEW.C MEDIA061.
+     * The front still needs a line count to dispatch its text raster. */
+    {
+        int lines = -1;
+        make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        put16(raw + 96, (unsigned short)((29u << 10) | 28u));
+        put16(raw + 98, (unsigned short)((29u << 10) | (1u << 5) | 31u));
+        check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+                  &lines) == 1 && lines == 0,
+              "F31J side plaque retains full native height");
+        put16(raw + 68, (unsigned short)((1u << 14) | (3u << 10)));
+        dungeon.thing_data_bases[3] = 72;
+        dungeon.thing_type_counts[3] = 1;
+        dungeon.map_wall_ornament_count[0] = 1;
+        put16(raw + 72, 0xfffeu);
+        put16(raw + 76, 0x2000u);
+        check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+                  &lines) == 1 && lines == 0,
+              "F31J sensor-selected side plaque retains full native height");
+        make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        put16(raw + 96, (unsigned short)((29u << 10) | 28u));
+        put16(raw + 98, (unsigned short)((29u << 10) | (1u << 5) | 31u));
+        check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34,
+                  &lines) == -1 && lines > 0,
+              "F31J front inscription still dispatches text");
+    }
     /* F31J F0107 decodes C02 as a scroll before F0168's second pass.
      * Escape 29 emits lowercase a/b, and code 28 separates the lines. */
     {

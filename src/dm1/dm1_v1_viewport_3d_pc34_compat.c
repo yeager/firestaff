@@ -2476,9 +2476,17 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
              * source pixels through the G0173 D2L top zone.  Do not revive
              * the legacy atlas in a source-verified CSB session if M660 is
              * absent.  ReDMCSB DUNVIEW.C:604,6991-6998; STARTUP2.C:646-648. */
+            /* MEDIA720 C729 places the native M660 bitmap at (6,22).
+             * Amiga's bitmap is 70x3; the PC G0173 strip is 60x3. */
+            static const int amiga_frame[8] = {6, 75, 22, 24, 35, 3, 0, 0};
+            const int *frame = state->native_floor_ceiling_parity
+                ? amiga_frame : dm1_v1_g0173_table_pc34();
             if (dm1_viewport_3d_draw_source_door_frame(
-                    state, 92, dm1_v1_g0173_table_pc34(), 0)) {
-                /* Exact source frame was drawn. */
+                    state, 92, frame, 0)) {
+                /* F0119:6991-6998 draws the top frame before F0111.
+                 * The left view has no F0110 button. */
+                dm1_viewport_3d_notify_door_front_transaction(
+                    state, d2l_x, d2l_y, DM1_VIEW_DOOR_TRANSACTION_D2L);
             } else if (!state->source_graphics_required && fr && bm_base) {
                 dm1_viewport_3d_draw_wall(state, bm_base + 18 * BMP_STRIDE, fr);
             }
