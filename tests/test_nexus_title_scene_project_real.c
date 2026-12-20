@@ -2842,6 +2842,38 @@ int main(int argc, char **argv)
                                                                                 installed->scene->gameplay_line_registers) return 283;
                                                                         }
                                                                         {
+                                                                            const char *path = getenv("FIRESTAFF_NEXUS_SCENE_PITCH_WORK_RAM");
+                                                                            if (path && *path) {
+                                                                                Nexus_V1_GameplaySceneState pitched;
+                                                                                int size = 0;
+                                                                                uint8_t *ram = load(path, &size);
+                                                                                int16_t original_step = installed->vertical_step;
+                                                                                int32_t original_y = installed->camera.origin_translation[1];
+                                                                                int32_t old_pitch = state.camera.angles[0] < 0x8000u
+                                                                                    ? state.camera.angles[0] : (int32_t)state.camera.angles[0] - 0x10000;
+                                                                                int32_t new_pitch, step;
+                                                                                if (!ram || size != 0x100000 ||
+                                                                                    !nexus_v1_gameplay_scene_state_decode(ram, (size_t)size, 1, &pitched)) return 287;
+                                                                                new_pitch = pitched.camera.angles[0] < 0x8000u
+                                                                                    ? pitched.camera.angles[0] : (int32_t)pitched.camera.angles[0] - 0x10000;
+                                                                                step = (int32_t)original_step + new_pitch - old_pitch;
+                                                                                if (new_pitch == old_pitch ||
+                                                                                    (int64_t)pitched.camera.origin_translation[1] - state.camera.origin_translation[1] !=
+                                                                                        (int64_t)(new_pitch - old_pitch) * 8 ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, ram, (size_t)size, 1) ||
+                                                                                    installed->vertical_step != step) return 288;
+                                                                                nexus_viewport_render(&viewport, engine);
+                                                                                if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                    (int64_t)installed->camera.origin_translation[1] - original_y !=
+                                                                                        (int64_t)(new_pitch - old_pitch) * 8 ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, ram, (size_t)size, 1) ||
+                                                                                    installed->vertical_step != step ||
+                                                                                    !nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1) ||
+                                                                                    installed->vertical_step != original_step) return 288;
+                                                                                free(ram);
+                                                                            }
+                                                                        }
+                                                                        {
                                                                             size_t descriptor = 0x4be44u + (size_t)state.material_base * 10u;
                                                                             size_t descriptor_bytes = (size_t)state.descriptor_count * 10u;
                                                                             if (!memcmp(installed->scene->bank->descriptors,

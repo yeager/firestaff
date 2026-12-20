@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <limits.h>
 
 static uint16_t scene_word(const uint8_t *p)
 {
@@ -284,6 +285,11 @@ static int gameplay_projection_matches(const Nexus_V1_GameplaySession *s,
         bounds->top == state->bounds.top && bounds->bottom == state->bounds.bottom;
 }
 
+static int32_t gameplay_signed_pitch(uint16_t pitch)
+{
+    return pitch < 0x8000u ? (int32_t)pitch : (int32_t)pitch - 0x10000;
+}
+
 static int gameplay_session_update(Nexus_V1_Engine *engine,
     const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
     int replace_lines, const uint8_t *lines, size_t stride, size_t count, int lines_verified)
@@ -298,6 +304,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     uint8_t *owned_lines = NULL;
     const uint8_t *dm;
     size_t dm_size, offset, bytes;
+    int32_t vertical_step;
     int gameplay_light = 1;
     if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
         engine->viewport->source_scene != &s->binding ||
@@ -319,6 +326,11 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
         state.bucket_count != s->binding.workspace->queue->bucket_count ||
         !s->bank.descriptors) return 0;
+    /* Preserve the source pitch contribution to the live camera's Y position.
+     * The viewport's video-step path adds the signed pitch delta in the same way. */
+    vertical_step = (int32_t)s->binding.vertical_step +
+        gameplay_signed_pitch(state.camera.angles[0]) - gameplay_signed_pitch(s->binding.tilt[0]);
+    if (vertical_step < INT16_MIN || vertical_step > INT16_MAX) return 0;
     if (!replace_lines && (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
         s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
         s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
@@ -426,6 +438,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     s->light = state.light;
     s->binding.tilt[0] = state.camera.angles[0];
     s->binding.tilt[2] = state.camera.angles[2];
+    s->binding.vertical_step = (int16_t)vertical_step;
     s->binding.light = gameplay_light ? NULL : &s->light;
     return 1;
 }

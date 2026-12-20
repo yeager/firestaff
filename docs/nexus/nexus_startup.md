@@ -3662,6 +3662,11 @@ the source projection parameters are unchanged. A change to the source depth,
 projection scales or clipping bounds invalidates that history and the next
 render starts from the supplied source state. The owned viewport regression
 exercises a repeated refresh and an independently captured movement state.
+Refreshing the camera pitch also adjusts the live vertical step by the signed
+pitch difference. The source camera Y translation changes by eight times that
+difference. The pitched-capture regression checks the translation, repeated
+refresh and restoration of the original step. An out-of-range step rejects
+the refresh before changing the session.
 
 With `native_menu` enabled, the host binding stages the reducer's selection
 and marker using the authenticated layout and verified descriptor table.
