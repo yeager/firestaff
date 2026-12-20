@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Correct CSB Amiga formation icon click bounds for the verified graphics layouts.
+
+- Use the PAL Paula clock for the CSB Amiga Swoosh prelude.
+
+- Route the CSB FM Towns Swoosh through SFX volume and preserve its source timing when muted.
+
 - Hide the host pointer during the CSB Atari entrance-door animation and restore it at handoff.
 
 - Restore the authenticated CSB Atari ST 2.1 FTL logo and palette sequence before the native startup animation.

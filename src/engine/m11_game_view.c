@@ -22773,39 +22773,30 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
         int event;
         /* Probe ticks run without wall time. Advance the original PCM
          * duration on the same VBlank clock instead of waiting for SDL. */
+        /* F0710 waits for the source duration even when SFX is muted.
+         * The SFX queue can additionally be behind the source clock. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
-            (state->bootProbeFastForward
-                ? state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
-                    (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
-                     CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
-                    CSB_FMTOWNS_SWOOSH_PCM_RATE
-                : M11_Audio_Dm2MacMovieDrained(&state->audioState));
+            state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
+                (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
+                 CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
+                CSB_FMTOWNS_SWOOSH_PCM_RATE &&
+            (state->bootProbeFastForward ||
+             M11_Audio_SfxDrained(&state->audioState));
         accumulator -= 16667u;
         event = csb_v1_fmtowns_swoosh_vbl(&state->csbFmtownsSwoosh, drained);
         if ((event & CSB_FMTOWNS_SWOOSH_START_AUDIO) &&
             !state->bootProbeFastForward) {
-            int8_t signed_pcm[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
-            int16_t pcm16[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
-            size_t i;
-            /* Reuse the host's independently drainable movie stream. No
-             * movie can coexist with the selected CSB startup. F0710 waits
-             * for this stream to drain rather than guessing a duration. */
-            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
-            if (csb_v1_fmtowns_swoosh_signed_pcm(state->csbFmtownsSwooshPcm,
-                    CSB_FMTOWNS_SWOOSH_PCM_BYTES, signed_pcm, sizeof(signed_pcm))) {
-                for (i = 0; i < CSB_FMTOWNS_SWOOSH_PCM_BYTES; ++i)
-                    pcm16[i] = (int16_t)((int)signed_pcm[i] * 256);
-                if (!M11_Audio_PlayDm2MacMoviePcm(&state->audioState, pcm16,
-                        CSB_FMTOWNS_SWOOSH_PCM_BYTES, CSB_FMTOWNS_SWOOSH_PCM_RATE)) {
-                    /* A failed host audio device must not leave a partially
-                     * queued stream blocking F0710 indefinitely. */
-                    (void)M11_Audio_StopDm2MacMovie(&state->audioState);
-                    fprintf(stderr, "firestaff: CSB F31 swoosh audio unavailable\n");
-                }
+            const uint8_t *pcm = state->csbFmtownsSwooshPcm;
+            /* SWSH.C F0060 passes volume 64. Use the same SFX transport
+             * and sign-magnitude decoder as the Towns ANM sound path. */
+            if (!M11_Audio_PlayCsbFmtownsAnmPcm(&state->audioState,
+                    (const int8_t *)pcm, CSB_FMTOWNS_SWOOSH_PCM_BYTES,
+                    CSB_FMTOWNS_SWOOSH_PCM_RATE, 64,
+                    m11_audio_source_fnv1a(pcm, CSB_FMTOWNS_SWOOSH_PCM_BYTES))) {
+                fprintf(stderr, "firestaff: CSB F31 swoosh audio unavailable\n");
             }
         }
         if (event & CSB_FMTOWNS_SWOOSH_START_TITLE) {
-            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
             state->csbFmtownsSwooshActive = 0;
             state->csbFmtownsSwooshPcm = NULL;
             if (!m11_csb_bind_fmtowns_title(state, "TITLE.ANM", 0))
@@ -55597,12 +55588,16 @@ static int m11_csb_amiga_top_row_pointer(
 
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
         int icon_index = -1;
-        /* The native A31/A35 icon grid is 26/19 pixels wide rather than
-         * I34E's 19-pixel grid. Its one-pixel row/column gaps are inert. */
-        if (x >= 274 && x <= 299 && y <= 13) icon_index = 0;
+        const int left_icon_x = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN
+            ? 274 : 281;
+        /* MEDIA720 C696 C110..C116 in original A31M/A33M/A35E/A35M
+         * resolve to 19x14 cells at x=281/301, with inert seams.
+         * COMMAND.C G0447 binds these zones to C125..C128. The separate
+         * A31E layout retains its existing bound pending media verification. */
+        if (x >= left_icon_x && x <= 299 && y <= 13) icon_index = 0;
         else if (x >= 301 && x <= 319 && y <= 13) icon_index = 1;
         else if (x >= 301 && x <= 319 && y >= 15) icon_index = 2;
-        else if (x >= 274 && x <= 299 && y >= 15) icon_index = 3;
+        else if (x >= left_icon_x && x <= 299 && y >= 15) icon_index = 3;
         if (icon_index >= 0) {
             return m11_csb_native_champion_icon_pointer(
                 state, icon_index, &state->csbAmigaHeldChampionIconOrdinal,
