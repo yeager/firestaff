@@ -56,6 +56,24 @@ int nexus_v1_bkr_continue_project_packed_context(
     size_t payload_size, const uint8_t *dm_bin, size_t dm_size,
     uint8_t *context, size_t context_size);
 
+/* FUN_06021844 consumes nine offset/count pairs in a saved level
+ * section. Offsets and spans are relative to the start of that section.
+ * Some consumers use different record widths. The fifth pair supplies a
+ * returned pointer and the ninth has a separate consumer. */
+#define NEXUS_V1_BKR_LEVEL_PARTS 9U
+typedef struct {
+    uint16_t offset, count, span;
+} Nexus_V1_BkrLevelPart;
+typedef struct {
+    uint16_t section_bytes, header_word;
+    Nexus_V1_BkrLevelPart parts[NEXUS_V1_BKR_LEVEL_PARTS];
+} Nexus_V1_BkrLevelLayout;
+
+/* Validate a single level section from a probed payload. Failure leaves
+ * layout unchanged. The caller owns the source bytes and their lifetime. */
+int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelLayout *layout);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

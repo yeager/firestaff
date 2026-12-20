@@ -99,6 +99,27 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    {
+        const Nexus_V1_SaturnBkrSection *level = &payload.level_sections[0];
+        static const uint16_t offsets[9] = {0x28,0x48,0x4c,0x7c,0x84,0x90,0x90,0x90,0xa4};
+        static const uint16_t counts[9] = {8,1,46,8,3,0,0,20,164};
+        Nexus_V1_BkrLevelLayout layout, before;
+        uint8_t damaged[0x148];
+        if (level->bytes != sizeof(damaged) ||
+            level->offset > payload.declared_payload_span ||
+            level->bytes > payload.declared_payload_span - level->offset ||
+            !nexus_v1_bkr_continue_level_layout(bytes + level->offset, level->bytes, &layout) ||
+            layout.header_word != 8U) return 0;
+        for (unsigned j = 0; j < 9U; ++j)
+            if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
+                return 0;
+        memcpy(damaged, bytes + level->offset, sizeof(damaged));
+        before = layout;
+        damaged[6] = 0xffU;
+        damaged[7] = 0xffU;
+        if (nexus_v1_bkr_continue_level_layout(damaged, sizeof(damaged), &layout) ||
+            memcmp(&layout, &before, sizeof(layout))) return 0;
+    }
     if (!check_packed_context(&entries[0], bytes)) return 0;
     {
         static uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];

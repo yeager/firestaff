@@ -336,6 +336,22 @@ level sections, but an authentic save containing them is still needed for
 runtime verification. The section contents have yet to be applied to the
 native world.
 
+## Saved level section layout
+
+`FUN_06021844` reads nine offset/count pairs from a saved level
+section. `nexus_v1_bkr_continue_level_layout` bounds those pairs against
+the section's length and checks the record widths used by the traced
+consumers. The first four widths are 4, 2, 1 and 1 bytes. The sixth,
+seventh and eighth are 8, 44 and 1 bytes. The fifth supplies the function's
+returned pointer and the ninth has a separate consumer. Their count
+units remain unbound. The layout retains each span including alignment
+padding.
+
+The four authentic cards contain the same 328-byte level section.
+The real-data projection test checks all nine offsets and counts and
+rejects an oversized count. The individual records are not yet applied
+to the native world.
+
 ## Timeline table projection
 
 The descriptor's end offset at payload `+0x5c` points to the input of

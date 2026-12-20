@@ -95,6 +95,41 @@ int nexus_v1_bkr_continue_project_packed_context(
     return 1;
 }
 
+static uint16_t bkr_word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
+    Nexus_V1_BkrLevelLayout *layout)
+{
+    /* Record widths used by the respective FUN_06021844 consumers.
+     * Zero marks the two parts whose units are not yet established. */
+    static const unsigned widths[NEXUS_V1_BKR_LEVEL_PARTS] =
+        {4U, 2U, 1U, 1U, 0U, 8U, 0x2cU, 1U, 0U};
+    Nexus_V1_BkrLevelLayout result;
+    unsigned i;
+    if (!section || !layout || size < 0x28U || size > UINT16_MAX ||
+        bkr_word(section) != size) return 0;
+    memset(&result, 0, sizeof(result));
+    result.section_bytes = (uint16_t)size;
+    result.header_word = bkr_word(section + 2U);
+    for (i = 0; i < NEXUS_V1_BKR_LEVEL_PARTS; ++i) {
+        const uint8_t *pair = section + 4U + i * 4U;
+        Nexus_V1_BkrLevelPart *part = &result.parts[i];
+        unsigned end = i + 1U < NEXUS_V1_BKR_LEVEL_PARTS
+            ? bkr_word(pair + 4U) : (unsigned)size;
+        part->offset = bkr_word(pair);
+        part->count = bkr_word(pair + 2U);
+        if (part->offset < 0x28U || part->offset > end || end > size ||
+            (widths[i] && part->count > (end - part->offset) / widths[i]))
+            return 0;
+        part->span = (uint16_t)(end - part->offset);
+    }
+    *layout = result;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)
