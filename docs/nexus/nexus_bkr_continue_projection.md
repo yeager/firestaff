@@ -398,3 +398,12 @@ Accept on an occupied slot returns a load request for the caller to validate
 and apply. Back on an active device or Accept on Cancel requests exit.
 The caller supplies slot availability and retains the cartridge row when
 returning to the device selector. The reducer does not restore world state.
+
+The Nexus_V1_BkrDevicePresenter binds the navigation reducer, independent
+palette clocks and source-owned scene renderers. Initialization derives
+occupancy from directory entries and checks their slot names. Rendering
+rejects changed occupancy until the caller reinitializes the presenter.
+A step advances both clocks and returns the navigation result. The caller
+owns input repeat and load-request handling. Real-data tests compare all
+supported presenter layouts against paired Ymir frames. Live title dispatch
+and complete saved-world restoration remain separate integration work.
