@@ -3657,6 +3657,12 @@ publication, and keeps borrowed scene resources and work RAM alive. A changed
 scene requires a new preparation. The decoder does not establish that an
 arbitrary RAM image is the active title scene.
 
+Gameplay session refresh retains the viewport's preceding grid depth when
+the source projection parameters are unchanged. A change to the source depth,
+projection scales or clipping bounds invalidates that history and the next
+render starts from the supplied source state. The owned viewport regression
+exercises a repeated refresh and an independently captured movement state.
+
 With `native_menu` enabled, the host binding stages the reducer's selection
 and marker using the authenticated layout and verified descriptor table.
 It advances the retained publication and camera after a successful render.

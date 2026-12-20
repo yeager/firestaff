@@ -269,6 +269,21 @@ void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
     session_destroy(session);
 }
 
+static int gameplay_projection_matches(const Nexus_V1_GameplaySession *s,
+    const Nexus_V1_GameplaySceneState *state)
+{
+    const Nexus_V1_TitleSceneRenderInput *scene = &s->scene;
+    const Nexus_V1_SceneClipBounds *bounds = &s->candidates.bounds;
+    return scene->near_depth == state->near_depth &&
+        scene->depth_shift == state->depth_shift &&
+        scene->depth_shift_base == state->depth_shift_base &&
+        scene->depth_min == state->depth_min && scene->depth_max == state->depth_max &&
+        scene->scale_x == state->scale_x && scene->scale_y == state->scale_y &&
+        scene->dividend_x == state->dividend_x && scene->dividend_y == state->dividend_y &&
+        bounds->left == state->bounds.left && bounds->right == state->bounds.right &&
+        bounds->top == state->bounds.top && bounds->bottom == state->bounds.bottom;
+}
+
 static int gameplay_session_update(Nexus_V1_Engine *engine,
     const uint8_t *ram, size_t size, int verified, const Nexus_V1_Vdp2SceneInput *display,
     int replace_lines, const uint8_t *lines, size_t stride, size_t count, int lines_verified)
@@ -276,6 +291,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     Nexus_V1_GameplaySession *s;
     Nexus_V1_GameplaySceneState state;
     Nexus_V1_SceneLight default_light;
+    Nexus_V1_SceneDepthHistory depth_history;
     Nexus_V1_HudSceneInput captured_hud;
     uint8_t shadow_registers[0x120];
     uint8_t *remap;
@@ -358,13 +374,17 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     for (size_t i = 0; i < 3; ++i)
         if (state.light.angles[i] != default_light.angles[i] ||
             state.light.vector[i] != default_light.vector[i]) gameplay_light = 0;
-    /* Rebind before publishing so an invalid binding cannot partially update
-     * the session. Rendering will publish the next frame from the new state. */
+    /* A refresh of the same projection must retain the preceding grid depth.
+     * A changed source projection starts from its supplied depth state. */
+    depth_history = engine->viewport->depth_history;
+    if (!gameplay_projection_matches(s, &state)) depth_history.valid = 0;
+    /* Rebind to invalidate the frame before publishing the refreshed state. */
     if (!nexus_viewport_bind_gameplay_scene(engine->viewport, &s->binding)) {
         free(remap);
         free(owned_lines);
         return 0;
     }
+    engine->viewport->depth_history = depth_history;
     if (display) {
         memmove(s->display_vram, display->vram, sizeof(s->display_vram));
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));

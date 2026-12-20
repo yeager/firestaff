@@ -2786,6 +2786,23 @@ int main(int argc, char **argv)
                                                                             return 269;
                                                                         installed = viewport.source_scene;
                                                                         {
+                                                                            Nexus_V1_SceneDepthHistory history;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            history = viewport.depth_history;
+                                                                            if (!history.valid || !nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                    engine, work_ram, (size_t)bytes, 1) ||
+                                                                                nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                viewport.depth_history.valid != history.valid ||
+                                                                                viewport.depth_history.level != history.level ||
+                                                                                viewport.depth_history.current != history.current ||
+                                                                                viewport.depth_history.next != history.next ||
+                                                                                viewport.depth_history.current_shift != history.current_shift ||
+                                                                                viewport.depth_history.next_shift != history.next_shift)
+                                                                                return 285;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport)) return 286;
+                                                                        }
+                                                                        {
                                                                             static uint8_t lines[NEXUS_FB_H][0x120];
                                                                             static Nexus_V1_Vdp2SceneFrame baseline;
                                                                             Nexus_V1_Vdp2SceneInput display = *installed->scene->display;
@@ -2844,11 +2861,17 @@ int main(int argc, char **argv)
                                                                                 if (path && *path) {
                                                                                     int size = 0;
                                                                                     uint8_t *next = load(path, &size);
+                                                                                    Nexus_V1_GameplaySceneState next_state;
                                                                                     if (!next || size != 0x100000 ||
-                                                                                        !nexus_v1_gameplay_session_update_from_work_ram(
-                                                                                            engine, next, (size_t)size, 1) ||
-                                                                                        memcmp(installed->scene->candidates->remap,
-                                                                                            next + 0x747a8u, 0x8000u)) return 277;
+                                                                                        !nexus_v1_gameplay_scene_state_decode(next, (size_t)size, 1, &next_state)) return 277;
+                                                                                    {
+                                                                                        int changed_depth = installed->scene->near_depth != next_state.near_depth;
+                                                                                        if (!nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                                engine, next, (size_t)size, 1) ||
+                                                                                            (changed_depth && viewport.depth_history.valid) ||
+                                                                                            memcmp(installed->scene->candidates->remap,
+                                                                                                next + 0x747a8u, 0x8000u)) return 277;
+                                                                                    }
                                                                                     free(next);
                                                                                     nexus_viewport_render(&viewport, engine);
                                                                                     if (!nexus_viewport_source_scene_ready(&viewport)) return 278;
