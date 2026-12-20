@@ -3242,7 +3242,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool us_adjust=h->cpu.pc>=0xa1bau && h->cpu.pc<=0xa1d1u;
             bool us_caller=h->cpu.pc==0xa1b9u ||
                            (h->cpu.pc>=0xa17au && h->cpu.pc<=0xa1b1u) ||
-                           (h->cpu.pc>=0xa277u && h->cpu.pc<=0xa290u);
+                           (h->cpu.pc>=0xa277u && h->cpu.pc<=0xa290u && h->cpu.sp!=0xe0u);
             bool us_vdc=h->cpu.pc>=0xa1f7u && h->cpu.pc<=0xa276u;
             bool us_setup=h->cpu.pc>=0xa1d3u && h->cpu.pc<0xa1f7u;
             bool us_address=h->cpu.pc>=0xa132u && h->cpu.pc<=0xa153u;
@@ -3303,8 +3303,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->startup_low_us_resume=false; b->startup_low_jp_deep=true;
                 b->startup_phase=START_FAR;
             } else if (h->cpu.pc==0xa291u ||
-                       h->cpu.pc==0xa1a0u ||
-                       (h->cpu.pc==0xa1b9u && h->cpu.sp==0xe3u) ||
+                       (extra_tail && h->cpu.pc==0xa31cu) ||
                        h->cpu.pc==0x5e7bu || h->cpu.pc==0xdac9u ||
                        h->cpu.pc==0xdbe2u || h->cpu.pc==0xdaf1u)
                 b->startup_low_us_resume=false;
@@ -3337,14 +3336,27 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            if ((h->cpu.pc>=0xa28au && h->cpu.pc<=0xa29au) ||
+                (h->cpu.pc>=0xa33eu && h->cpu.pc<=0xa356u)) {
+                bool ok=h->cpu.pc>=0xa33eu ?
+                    gr_jp_third_tile_step(&h->bus,&h->cpu,&cycles,0xe6u):
+                    gr_jp_pose_rest_step(&h->bus,&h->cpu,&cycles,0xe6u);
+                if (!ok || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (h->cpu.pc==0xa2aeu) {
-                if (!gr_jp_pose_tail_transfer(&b->tia,&h->bus,&h->cpu,0xe6u,
-                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+                if (!gr_jp_pose_address_transfer(&b->tia,&h->bus,&h->cpu,0xe6u,ratio) &&
+                    !gr_jp_pose_tail_transfer(&b->tia,&h->bus,&h->cpu,0xe6u,ratio))
+                    return boundary(b,0);
                 return step_loaded_tia(b,budget);
             }
             if ((h->cpu.pc>=0xa27cu && h->cpu.pc<=0xa284u) ||
-                h->cpu.pc==0xa2b5u) {
-                if (!gr_jp_pose_tail_step(&h->bus,&h->cpu,&cycles,0xe6u) || !cycles)
+                h->cpu.pc==0xa287u || h->cpu.pc==0xa2b5u) {
+                if ((!gr_jp_pose_address_step(&h->bus,&h->cpu,&cycles,0xe6u) &&
+                     !gr_jp_pose_tail_step(&h->bus,&h->cpu,&cycles,0xe6u)) || !cycles)
                     return boundary(b,0);
                 if (h->cpu.pc==0xa4abu) b->startup_low_jp_resume=false;
                 b->previous=prior;
@@ -3354,7 +3366,6 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc>=0xa26bu && h->cpu.pc<=0xa279u) {
                 if (!gr_jp_pose_fourth_step(&h->bus,&h->cpu,&cycles,0xe6u) || !cycles)
                     return boundary(b,0);
-                if (h->cpu.pc==0xa287u) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
@@ -3372,7 +3383,6 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc>=0xa407u && h->cpu.pc<=0xa414u) {
                 if (!gr_jp_tile_caller_step(&h->bus,&h->cpu,&cycles,0xe6u) || !cycles)
                     return boundary(b,0);
-                if (h->cpu.pc==0xa27cu) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
@@ -3418,6 +3428,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     !gr_jp_tile_vdc_step(&h->bus,&h->cpu,&cycles,0xe6u))
                     return boundary(b,0);
                 if (!cycles) return boundary(b,0);
+                if (h->cpu.pc==0xa29du) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*ratio;
                 return THERON_BOOT_BRIDGE_STEP;
