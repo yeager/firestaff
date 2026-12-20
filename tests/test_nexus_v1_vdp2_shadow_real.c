@@ -16,6 +16,7 @@ static int read_exact(const char *path, uint8_t *out, size_t size)
 int main(int argc, char **argv)
 {
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
+    uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
     if (argc != 3 || !read_exact(argv[1], ram, sizeof(ram)) ||
         !read_exact(argv[2], expected, sizeof(expected))) return 1;
@@ -42,7 +43,36 @@ int main(int argc, char **argv)
                 memcmp(actual, saved, sizeof(actual))) return 5;
         }
     }
+    /* The original 06038848 restores these words after the SH harness
+     * seeds each with 5AA5. The captured NBG0 configuration is active. */
+    memcpy(actual, expected, sizeof(actual));
+    memcpy(saved, expected, sizeof(saved));
+    actual[0x28] = actual[0x30] = actual[0x3a] = 0x5a;
+    actual[0x29] = actual[0x31] = actual[0x3b] = 0xa5;
+    saved[0x28] = 0x5a; saved[0x29] = 0x93;
+    saved[0x30] = 0; saved[0x31] = 0;
+    saved[0x3a] = 0x5a; saved[0x3b] = 0xa4;
+    if (!nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 1,
+            actual, sizeof(actual)) || memcmp(actual, saved, sizeof(actual))) return 7;
+    /* Repeat the original SH diagnostic's deliberately varied input. */
+    memcpy(config, ram + 0x80af8, sizeof(config));
+    ram[0x80af9] = 0; ram[0x80afa] = 1; ram[0x80afb] = 3;
+    ram[0x80afc] = 3; ram[0x80afd] = 7; ram[0x80afe] = 0;
+    ram[0x80b00] = 1; ram[0x80b02] = 0x2a; ram[0x80b03] = 0xfe;
+    actual[0x28] = actual[0x30] = actual[0x3a] = 0x5a;
+    actual[0x29] = actual[0x31] = actual[0x3b] = 0xa5;
     memcpy(saved, actual, sizeof(saved));
+    saved[0x28] = 0x5a; saved[0x29] = 0xfc;
+    saved[0x30] = 0xea; saved[0x31] = 0xfe;
+    saved[0x3a] = 0x5a; saved[0x3b] = 0xa7;
+    if (!nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 1,
+            actual, sizeof(actual)) || memcmp(actual, saved, sizeof(actual))) return 9;
+    memcpy(ram + 0x80af8, config, sizeof(config));
+    memcpy(saved, actual, sizeof(saved));
+    if (nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 0,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg0_format(ram, sizeof(ram), 1,
+            actual, 0x11f) || memcmp(actual, saved, sizeof(actual))) return 8;
     if (nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 0,
             0, 1, actual, sizeof(actual)) ||
         nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 1,

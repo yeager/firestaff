@@ -51,6 +51,13 @@ int nexus_v1_vdp2_scene_project_normal_display(
     const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
     unsigned layer, int enabled, uint8_t *registers, size_t registers_size);
 
+/* Project the NBG0 character format, pattern-name control and plane size
+ * fields from the active game configuration (060846f2, selector 4).
+ * Remaining registers and fields are preserved. Failure is atomic. */
+int nexus_v1_vdp2_scene_project_nbg0_format(
+    const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    uint8_t *registers, size_t registers_size);
+
 /* Compose the bounded 320x224 title profile with NBG0 bitmap and type-6
  * sprites. Sprite priority comes from the priority registers. Priority 5
  * uses the selected color calculation ratio. Normal shadows respect SDCTL

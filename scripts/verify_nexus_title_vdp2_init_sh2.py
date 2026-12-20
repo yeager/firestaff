@@ -105,6 +105,13 @@ ram_base: .long 0x06000000
 ram_size: .long 0x00100000
 normal_enable: .long 0x06038848
 normal_disable: .long 0x060388a0
+format_character: .long 0x060952a0
+format_pattern: .long 0x060952a8
+format_plane: .long 0x060952b2
+format_config: .long 0x06080af8
+format_seed: .word 0x5aa5
+pattern_seed: .word 0x2afe
+    .align 2
 .section .ram,"awx"
 .space 0x10000
 .incbin "dm.bin"
@@ -154,13 +161,27 @@ def display_control_harness():
         for layer in range(4):
             calls += f"    mov.l {operation},r1\n    mov #{layer},r4\n    jsr @r1\n    nop\n"
             calls += write
+    # Force the three target words away from their initialized values so
+    # the original formatter's writes can be observed independently.
+    for field in ("format_character", "format_pattern", "format_plane"):
+        calls += f"    mov.l {field},r1\n    mov.w format_seed,r0\n    mov.w r0,@r1\n"
+    calls += "    mov.l normal_enable,r1\n    mov #0,r4\n    jsr @r1\n    nop\n" + write
+    # Exercise nonzero format fields in the original routine. These inputs
+    # are diagnostic mutations of the real initialized configuration.
+    calls += "    mov.l format_config,r1\n"
+    for offset, value in ((1, 0), (2, 1), (3, 3), (4, 3), (5, 7), (6, 0), (8, 1)):
+        calls += f"    mov #{value},r0\n    mov.b r0,@({offset},r1)\n"
+    calls += "    mov.w pattern_seed,r0\n    mov.w r0,@(10,r1)\n"
+    for field in ("format_character", "format_pattern", "format_plane"):
+        calls += f"    mov.l {field},r1\n    mov.w format_seed,r0\n    mov.w r0,@r1\n"
+    calls += "    mov.l normal_enable,r1\n    mov #0,r4\n    jsr @r1\n    nop\n" + write
     return ASSEMBLY.replace(write, write + calls, 1)
 
 
 def verify_display_controls(output):
     """Check BGON and priority effects against executed retail instructions."""
     size = 0x100000
-    if len(output) != size * 9:
+    if len(output) != size * 11:
         raise ValueError("Unexpected SH execution output size")
     previous = profile(output[:size])
     if digest(previous) != PROFILE_HASH:
@@ -184,7 +205,24 @@ def verify_display_controls(output):
         if current != expected:
             raise ValueError(f"Original display-control projection differs at step {step}")
         previous = current
+    for index in (9, 10):
+        verify_nbg0_format(output[index * size:(index + 1) * size])
     return profile(output[:size])
+
+
+def verify_nbg0_format(ram):
+    """Compare the original formatter with its projected fields."""
+    current = profile(ram)
+    config = ram[0x80af8:0x80b04]
+    character = ((0x5aa5 & 0xff80) | (config[1] & 1) |
+                 ((config[6] & 1) << 1) | ((config[4] & 3) << 2) |
+                 ((config[5] & 7) << 4))
+    pattern = ((int.from_bytes(config[10:12], "big") & 0x3fff) |
+               ((config[2] & 1) << 15) | ((config[8] & 1) << 14))
+    plane = (0x5aa5 & 0xfffc) | (config[3] & 3)
+    for offset, expected in ((0x28, character), (0x30, pattern), (0x3a, plane)):
+        if int.from_bytes(current[offset:offset + 2], "big") != expected:
+            raise ValueError(f"Original NBG0 format differs at {offset:02x}")
 
 
 def main():
@@ -225,6 +263,7 @@ def main():
     actual = verify_display_controls(run.stdout)
     print("PASS: original VDP2 initialization profile", digest(actual))
     print("PASS: eight original normal-background display-control transitions")
+    print("PASS: original NBG0 format restores CHCTLA, PNCN0 and PLSZ fields")
     if comparison is not None:
         differences = [(offset, actual[offset:offset + 2], comparison[offset:offset + 2])
                        for register, _, size in BANKS

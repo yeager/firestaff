@@ -4212,3 +4212,10 @@ a register image. It leaves other screen configuration and work-RAM
 bookkeeping to the caller. It is not yet a complete title initialization
 path. The paired real-data shadow test checks the native projection on four
 authenticated captures.
+
+The same harness executes the NBG0 format setup with both the initialized
+configuration and deliberately varied diagnostic inputs. The native
+`nexus_v1_vdp2_scene_project_nbg0_format` projects CHCTLA, PNCN0 and the
+NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
+other fields. This projection covers the format fields only, and still
+requires the remaining map, scroll, cycle and display state.
