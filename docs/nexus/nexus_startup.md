@@ -3801,6 +3801,11 @@ and writes the result at slot +56. Other live grid flags may differ from
 the disk image. The initial title session applies this operation to its
 staged RAM before initializing the camera. The real-data test checks the
 captured flat title grid, changed unrelated flags and rejected height changes.
+`nexus_v1_title_slot_finish_zero` reproduces the stores after the height
+call returns. The SH-2 verifier checks this branch on both title captures.
+`nexus_v1_title_slot_initialize_zero` stages allocation, position copying,
+height resolution and the final stores as one operation. It requires the
+live position source and level, and leaves pose-pointer publication separate.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

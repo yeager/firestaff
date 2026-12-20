@@ -58,6 +58,18 @@ int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
     int verified, uint32_t slot);
 
+/* Finish the zero-index slot after the terrain-height call returns.
+ * The caller owns the slot and establishes the completed call boundary. */
+int nexus_v1_title_slot_finish_zero(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot);
+
+/* Execute the supported zero-index slot initialization as one transaction.
+ * The caller supplies the live position source and active level. This does
+ * not publish the later pose pointers. */
+int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t source, uint32_t angle, uint32_t *slot);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */

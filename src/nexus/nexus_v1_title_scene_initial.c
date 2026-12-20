@@ -3,6 +3,7 @@
 #include "nexus_v1_flat_grid_geometry.h"
 
 #include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int32_t initial_long(const uint8_t *p)
@@ -35,6 +36,11 @@ static void initial_store_long(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
     p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+static void initial_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
@@ -141,6 +147,31 @@ int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_slot_finish_zero(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t slot)
+{
+    uint8_t *p;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffbc) ||
+        (slot & 3u) || memcmp(ram + 0x18982, dm + 0x8982, 0x4a) ||
+        memcmp(ram + 0x18a44, dm + 0x8a44, 4)) return 0;
+    /* 06018982..060189CA clears the temporary position fields and
+     * selects the index-zero state after the terrain-height call. */
+    p = ram + (slot - UINT32_C(0x06000000));
+    p[44] = 0;
+    initial_store_long(p + 0x18, 0);
+    initial_store_long(p + 0x1c, 0);
+    initial_store_long(p + 0x14, 0);
+    initial_store_word(p + 0x2e, 0xffff);
+    initial_store_word(p + 0x0e, 0x24);
+    p[2] = 0;
+    initial_store_long(p + 0x20, (uint32_t)initial_long(dm + 0x8a44));
+    p[0] = 2;
+    return 1;
+}
+
 static int initial_title_level_verified(const uint8_t *dgn, size_t size)
 {
     uint64_t hash = UINT64_C(1469598103934665603);
@@ -166,7 +197,11 @@ int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size) ||
         !initial_title_level_verified(dgn, dgn_size) ||
         slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffc4) ||
-        (slot & 3u) || (uint32_t)initial_long(ram + 0x64568) != slot ||
+        (slot & 3u) ||
+        memcmp(ram + 0x18890, dm + 0x8890, 0x20) ||
+        memcmp(ram + 0x18918, dm + 0x8918, 0x0c) ||
+        (uint32_t)((uint32_t)initial_long(dm + 0x8920) +
+            (((unsigned)dm[0x8918] << 8) | dm[0x8919])) != slot ||
         memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
         memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
     /* 0601ABA2 follows the current level pointer and its relocated grid.
@@ -208,6 +243,34 @@ int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
     if (!nexus_v1_grid_placement_height(dgn, dgn_size, placement, 16, &height)) return 0;
     initial_store_long(ram + (slot - UINT32_C(0x06000000)) + 56, (uint32_t)height);
     return 1;
+}
+
+int nexus_v1_title_slot_initialize_zero(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t source, uint32_t angle, uint32_t *slot)
+{
+    uint8_t *staged;
+    uint32_t address;
+    int ok;
+    if (!verified || !slot || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(dgn, dgn_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot))) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_zero_slot_prepare(dm, dm_size, staged, ram_size, verified, angle, &address) &&
+        nexus_v1_title_slot_copy_position(dm, dm_size, staged, ram_size, verified, address, source) &&
+        nexus_v1_title_slot_resolve_height(dm, dm_size, dgn, dgn_size, staged, ram_size, verified, address) &&
+        nexus_v1_title_slot_finish_zero(dm, dm_size, staged, ram_size, verified, address);
+    if (ok) {
+        memcpy(ram, staged, ram_size);
+        *slot = address;
+    }
+    free(staged);
+    return ok;
 }
 
 int nexus_v1_title_initial_projection(const uint8_t *dm, size_t size,
@@ -325,11 +388,6 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     raster.command_index = command_index;
     *output = raster;
     return 1;
-}
-
-static void initial_store_word(uint8_t *p, uint16_t value)
-{
-    p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
 int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,

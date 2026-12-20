@@ -321,8 +321,50 @@ int main(int argc, char **argv)
             memcpy(expected, staged, 0x100000);
             if (nexus_v1_title_slot_resolve_height(dm,555144,level,147456,staged,0x100000,1,slot) ||
                 memcmp(staged,expected,0x100000)) return 61;
+            {
+                uint32_t prepared = 0, combined = 0;
+                const uint32_t source = UINT32_C(0x060ff200);
+                memcpy(staged, ram, 0x100000);
+                /* Relocate the authentic position as an explicit caller input. */
+                memcpy(staged + 0xff200, ram + (slot - 0x06000000u) + 40, 20);
+                memcpy(expected, staged, 0x100000);
+                if (nexus_v1_title_slot_initialize_zero(dm,555144,level,147456,staged,0x100000,
+                        1,source+1,0x2000,&combined) || combined ||
+                    memcmp(staged,expected,0x100000)) return 65;
+                if (!nexus_v1_title_zero_slot_prepare(dm,555144,expected,0x100000,1,0x2000,&prepared) ||
+                    !nexus_v1_title_slot_copy_position(dm,555144,expected,0x100000,1,prepared,source) ||
+                    !nexus_v1_title_slot_resolve_height(dm,555144,level,147456,expected,0x100000,1,prepared) ||
+                    !nexus_v1_title_slot_finish_zero(dm,555144,expected,0x100000,1,prepared) ||
+                    !nexus_v1_title_slot_initialize_zero(dm,555144,level,147456,staged,0x100000,
+                        1,source,0x2000,&combined) || combined != prepared ||
+                    memcmp(staged,expected,0x100000)) return 66;
+            }
             free(expected); free(staged); free(level);
         }
+    }
+    {
+        uint8_t *staged = malloc(0x100000), *expected = malloc(0x100000);
+        uint32_t slot = longword(ram + 0x64568);
+        size_t offset = slot - 0x06000000u;
+        if (!staged || !expected || offset > 0xfffc0u) return 62;
+        memcpy(staged, ram, 0x100000);
+        memset(staged + offset, 0x5a, 40);
+        staged[offset + 44] = 0x5a;
+        staged[offset + 46] = staged[offset + 47] = 0x5a;
+        memcpy(expected, staged, 0x100000);
+        if (nexus_v1_title_slot_finish_zero(dm,555144,staged,0x100000,0,slot) ||
+            nexus_v1_title_slot_finish_zero(dm,555143,staged,0x100000,1,slot) ||
+            nexus_v1_title_slot_finish_zero(dm,555144,staged,0x100000,1,slot+1) ||
+            memcmp(staged,expected,0x100000)) return 63;
+        expected[offset] = 2; expected[offset + 2] = 0;
+        expected[offset + 14] = 0; expected[offset + 15] = 0x24;
+        memset(expected + offset + 0x14, 0, 12);
+        store_longword(expected + offset + 0x20, longword(dm + 0x8a44));
+        expected[offset + 44] = 0;
+        expected[offset + 46] = expected[offset + 47] = 0xff;
+        if (!nexus_v1_title_slot_finish_zero(dm,555144,staged,0x100000,1,slot) ||
+            memcmp(staged,expected,0x100000)) return 64;
+        free(expected); free(staged);
     }
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||
