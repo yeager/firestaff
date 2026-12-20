@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari far-pit graphics and omit invisible pits at D3.
+
 - Present CSB Atari ST titles with the source VBlank palette fades and 18 zoom steps.
 
 - Let an occupied DM2 Amiga floor click fall through to its decoded cell

@@ -5807,3 +5807,10 @@ ST20/ST21 now use the TITLE.C fade and zoom sequence, including the
 BLTSHRNK.C fixed-point sampling rules. The focused M11 test checks
 source boundaries and the entrance handoff on trv2. Native intermediate
 frames and physical presentation timing still require matched captures.
+
+## CSB Atari far-pit visibility (2026-12-20)
+
+DUNVIEW.C F0116–F0118 omits the far-pit bitmap when M554 is set.
+The Atari map now uses M754/M755 for the visible D3 views and skips
+the invisible ones. A focused regression failed before and passed after
+the correction on trv2. Matched original pixels remain unverified.

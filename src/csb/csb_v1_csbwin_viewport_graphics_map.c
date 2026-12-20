@@ -4,11 +4,13 @@ int csb_v1_csbwin_atari_floor_pit_material(
     CSB_V1_CSBWinViewportWall wall, int pit_invisible,
     uint16_t *out_graphic, int *out_mirrored, uint8_t *out_rect)
 {
+    /* ReDMCSB DUNVIEW.C F0116–F0124: M554 suppresses far
+     * pits; only the nearer views select an invisible-pit bitmap. */
     static const struct {
         uint8_t rect, normal_graphic, invisible_graphic, mirrored;
     } source[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
-        { UINT8_MAX, 0, 0, 0 }, { 11, 49, 49, 0 }, { 10, 0, 50, 0 },
-        { 9, 49, 49, 1 }, { UINT8_MAX, 0, 0, 0 }, { 8, 51, 57, 0 },
+        { UINT8_MAX, 0, 0, 0 }, { 11, 49, 0, 0 }, { 10, 50, 0, 0 },
+        { 9, 49, 0, 1 }, { UINT8_MAX, 0, 0, 0 }, { 8, 51, 57, 0 },
         { 7, 52, 58, 0 }, { 6, 51, 57, 1 }, { 5, 53, 59, 0 },
         { 4, 54, 60, 0 }, { 3, 53, 59, 1 }, { 2, 55, 61, 0 },
         { 1, 56, 62, 0 }, { 0, 55, 61, 1 }
