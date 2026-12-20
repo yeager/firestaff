@@ -2152,6 +2152,18 @@ at RAW4 0x219 with original GDAT. This proves that icon's rendered pixels in
 one DOS fixture; full panel equivalence, chest click transfers, record-chain
 persistence and other editions remain unverified.
 
+## DM2 DOS no-flask spell failure (2026-12-19)
+
+A separate original-media SKSAVE1 test strengthens only a private in-memory
+candidate's hero-0 mana and skill, clears both equipped hands and the cursor,
+then casts source-table potion runes YA–YA–BRO (`0x00667000`, class 1). The
+live runtime returns valid failure class `0x30`, retains all three runes,
+leaves the DB8 pool and hands unchanged, and resolves the authentic
+INTERFACE_GENERAL/5 image field `0x0b` at RAW4 rect `0x5c` into a no-draw
+receipt. The ordinary SKSAVE1 spell test remains unchanged. This establishes
+the bounded failure transaction; M11 pixel presentation and source panel
+lifetime remain open.
+
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
 Viewport floor pickup now places the detached object in the cursor for all
