@@ -1,5 +1,13 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — extend JP bitmap returns and motion evidence
+
+The JP bitmap returns through the qualified $4621 far frame and reaches
+$59A0 in strict replay. The offline snapshot verifier accepts the original
+JP and US dungeon captures and checks the paired JP movement receipt.
+Original-media tests pass. Native position changes and game-driven
+stage save and reload remain unverified.
+
 Added an offline verifier for the authentic US Mednafen dungeon snapshot and physical BRAM. Optional private-input tests passed on trv2. The verifier checks provenance and does not restore a native machine.
 
 ## 2026-12-20 — extend pose and bitmap handoffs

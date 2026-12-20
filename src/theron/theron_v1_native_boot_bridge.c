@@ -140,6 +140,7 @@ struct TheronV1NativeBootBridge {
     TheronV1GlyphTargetSource startup_glyph_target_source;
     bool startup_ground_glyph_target_active, startup_ground_glyph_post_active, startup_ground_glyph_vdc_active;
     bool startup_ground_glyph_far, startup_ground_selected_glyph_far;
+    bool startup_low_jp_restore;
     bool startup_ground_glyph_active, startup_ground_glyph_loop, startup_ground_return;
     unsigned startup_ground_cont_phase;
     bool startup_ground_caller_active;
@@ -1693,7 +1694,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         }
         cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
-            &b->startup_far_source,b->startup_ground_outer_restore || b->startup_ground_selected_glyph_far?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
+            &b->startup_far_source,b->startup_low_jp_restore || b->startup_ground_outer_restore || b->startup_ground_selected_glyph_far?0x6au:b->startup_ground_glyph_far?0x6bu:b->startup_command_draw_far?0x6fu:b->startup_command_far?0x6eu:(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
             b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
@@ -1710,6 +1711,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 /* Execute the mapper's RTS before releasing the selected
                  * caller frame on the next instruction boundary. */
                 b->startup_phase=START_RESTORE;
+            } else if (b->startup_low_jp_restore && c.core.pc==0xda27u &&
+                h->bus.mpr[6]==0x6au) {
+                b->startup_low_jp_restore=false; b->startup_phase=START_IDLE;
             } else if (b->startup_ground_glyph_far &&
                 c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
                 b->startup_ground_glyph_far=false;
@@ -2946,6 +2950,31 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_4e44_inline_step(&h->bus,&h->cpu,&cycles))
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The low-bank JP bitmap returns through the enclosing far
+         * gateway, or enters a second bitmap through $BA4A. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (theron_v1_startup_4f0e_owns(&h->bus,&h->cpu) ||
+             theron_v1_startup_ba4a_owns(&h->bus,&h->cpu))) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xba4au) {
+                if (!theron_v1_startup_ba4a_tii(&b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (h->cpu.pc==0x4f0eu || h->cpu.pc==0x4f10u) {
+                if (!theron_v1_startup_4f0e_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+                if (h->cpu.pc==0x4622u) {
+                    b->startup_low_jp_restore=true; b->startup_phase=START_RESTORE;
+                }
+            } else if (!theron_v1_startup_ba4a_step(&h->bus,&h->cpu,&cycles))
                 return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);

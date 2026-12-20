@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the native Theron JP bitmap return and verify private JP/US dungeon
+  snapshots and the paired JP motion receipt. Native gameplay remains partial.
+
 - Add private Theron Mednafen snapshot and BRAM provenance verification.
 
 - Extend native Theron pose far-call ownership and regional bitmap handoffs.

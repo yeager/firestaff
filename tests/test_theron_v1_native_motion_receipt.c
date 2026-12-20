@@ -25,7 +25,8 @@ int main(int argc,char **argv)
     TheronV1ColdCpu cpu={0}, before;
     unsigned cycles=0;
     /* code, MPRs, SP, old X/Y, staged X/Y, observed new X/Y */
-    if (argc!=12 || strlen(argv[1])!=14 || strlen(argv[2])!=16 ||
+    if ((argc!=12 && argc!=10) || (argc==10 && strcmp(argv[9],"--tii-only")) ||
+        strlen(argv[1])!=14 || strlen(argv[2])!=16 ||
         strlen(argv[4])!=4 || strlen(argv[5])!=4 || strlen(argv[6])!=4) return 2;
     /* argv[7] is the observed direction; argv[8] selects the region. */
     (void)hex(argv[7],255);
@@ -40,12 +41,15 @@ int main(int argc,char **argv)
     if (mpr[1]!=0xf8 || mpr[6]!=0x6e) return 2;
     /* Compare the captured physical port reads with the native input adapter.
      * PCE selection 1 supplies directions, selection 0 supplies buttons. */
-    unsigned host=hex(argv[9],255), buttons=hex(argv[10],15), dirs=hex(argv[11],15);
-    TheronV1PadReads reads=theron_v1_host_pad_reads((uint8_t)host);
-    TheronV1SceneJoypadIrq pad={0};
-    if (reads.first!=dirs || reads.second!=buttons ||
-        theron_v1_host_pad_latch(&pad,(uint8_t)host)==THERON_PAD_INVALID ||
-        pad.input_28b8!=host) return 1;
+    if (argc==12) {
+        unsigned host=hex(argv[9],255), buttons=hex(argv[10],15), dirs=hex(argv[11],15);
+        TheronV1PadReads reads=theron_v1_host_pad_reads((uint8_t)host);
+        TheronV1SceneJoypadIrq pad={0};
+        if (reads.first!=dirs || reads.second!=buttons ||
+            theron_v1_host_pad_latch(&pad,(uint8_t)host)==THERON_PAD_INVALID ||
+            pad.input_28b8!=host) return 1;
+    }
+    /* The --tii-only receipt lacks pad reads and makes no input causality claim. */
     memcpy(cd_ram+(0x6e - 0x68)*8192+0x1fc,code,sizeof code);
     for (unsigned i=0;i<2;i++) {
         char a[3]={argv[4][2*i],argv[4][2*i+1],0};

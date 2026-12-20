@@ -1,6 +1,6 @@
 # Theron current priorities
 
-- Continue JP $BA4A and US $59A5 and implement the selected pose draw callee.
+- Continue JP $59A0 and US $59A5 through the selected pose draw callee.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

@@ -2,18 +2,22 @@
 
 ## Current verification status
 
-Private Mednafen US gameplay snapshots and physical BRAM can be checked with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The original [manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
+Private Mednafen JP and US gameplay snapshots and physical BRAM can be checked
+with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md). The
+[JP motion receipt](THERON_JP_MOTION_TRACE.md) checks an observed position
+change against the original transfer source. The original
+[manual](https://mocagh.org/ftl/theronsquest-manual.pdf) describes stage-completion saves.
 
-The JP bitmap path reaches $BA4A and the US path reaches $59A5 in strict
-replay. Both remain partial with zero position changes. The selected pose far
-trampoline and target execute through the draw handoff with source-qualified
-stack and clock ownership. Original-media tests cover the regional paths,
-composed BRAM roundtrips and SDL inventory pointer mapping.
+Strict replay reaches JP $59A0 at frame 3377 and US $59A5 at frame 3140.
+Both remain partial with zero native position changes. The JP low-bank bitmap
+returns through its source-qualified far frame. Address ownership checks
+reject unrelated executions of the same CPU address. Original-media tests
+cover the regional paths, composed BRAM roundtrips and SDL inventory pointer
+mapping.
 
-An isolated Mednafen 1.32.1 US capture reached a visible dungeon. Keyboard
-input changed the dungeon view. The original manual describes automatic
-saves on stage completion and no mid-stage game saves. The complete native
-movement and game-driven stage save and reload remain unverified.
+An isolated Mednafen 1.32.1 capture reached a visible dungeon in both regions.
+Keyboard input changed the JP dungeon position. Complete native movement and
+game-driven stage save and reload remain unverified.
 
 ## Stage dispatch and current play status
 

@@ -229,13 +229,42 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));
                 assert(host.cpu.pc==0xba4a && host.cpu.sp==0xe7 &&
                     ram[0x1e8]==0x59 && ram[0x1e9]==0x4e);
+                assert(theron_v1_startup_ba4a_tii(&tia,&host.bus,&host.cpu,3));
+                do { tr=theron_v1_native_loaded_tia_step(&tia,&host.bus,&host.cpu,&clock,1000); }
+                while(tr==THERON_NATIVE_TIA_STEP);
+                assert(tr==THERON_NATIVE_TIA_DONE && host.cpu.pc==0xba51);
+                count=0;
+                while(host.cpu.pc!=0xba56 && count++<40u)
+                    assert(theron_v1_startup_ba4a_step(&host.bus,&host.cpu,&cycles) && cycles);
+                assert(count<40 && host.cpu.sp==0xe7 && host.cpu.x==2 && host.cpu.y==0x14);
             } else {
                 assert(host.cpu.pc==0x4e7e);
                 assert(theron_v1_startup_4e3b_step(&host.bus,&host.cpu,&cycles));
                 assert(host.cpu.pc==0x4f0e && host.cpu.sp==0xe9);
+                assert(theron_v1_startup_4f0e_owns(&host.bus,&host.cpu));
+                host.cpu.sp=0xf1;
+                assert(!theron_v1_startup_4f0e_owns(&host.bus,&host.cpu));
+                host.cpu.sp=0xe9;
+                uint8_t saved_mpr6=host.bus.mpr[6];
+                host.bus.mpr[6]=0x6b;
+                assert(!theron_v1_startup_4f0e_owns(&host.bus,&host.cpu));
+                host.bus.mpr[6]=saved_mpr6;
+                assert(theron_v1_startup_4f0e_step(&host.bus,&host.cpu,&cycles) &&
+                    cycles==4 && host.cpu.pc==0x4f10);
+                assert(theron_v1_startup_4f0e_step(&host.bus,&host.cpu,&cycles) && cycles==7 &&
+                    host.cpu.pc==0x4622 && host.cpu.sp==0xeb);
+                b.startup_low_jp_restore=true; b.startup_phase=START_RESTORE;
+                count=0;
+                while(b.startup_phase==START_RESTORE && count++<20u) {
+                    b.remaining=0;
+                    bool ok=step_startup_scene(&b,&result);
+                    assert(ok && result==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(count<20 && host.cpu.pc==0xda27 && host.cpu.sp==0xee &&
+                    host.bus.mpr[6]==0x6a && !b.startup_low_jp_restore);
             }
             /* Replay the nonempty row's actual pixel call and clipping return. */
-            host.cpu=row_end; memcpy(ram,row_ram,8192);
+            host.bus.mpr[6]=0x69; host.cpu=row_end; memcpy(ram,row_ram,8192);
             assert(theron_v1_startup_b959_call(&host.bus,&host.cpu,&cycles) &&
                 cycles==8 && host.cpu.pc==0xb9a1 && host.cpu.sp==0xe5);
             TheronV1SelectedPixelSource pixel;
