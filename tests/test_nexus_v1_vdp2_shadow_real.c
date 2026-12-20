@@ -18,6 +18,13 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 3 && !strcmp(argv[1], "--nbg01-maps-probe")) {
+        unsigned layer = !strcmp(argv[2], "0") ? 0U : !strcmp(argv[2], "1") ? 1U : 2U;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(actual, 1, 0x120, stdin) != 0x120 || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_project_nbg01_maps(ram, sizeof(ram), 1, layer, actual, 0x120)) return 1;
+        return fwrite(actual, 1, 0x120, stdout) == 0x120 ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--nbg3-format-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
             fread(actual, 1, 0x120, stdin) != 0x120 || fgetc(stdin) != EOF ||
@@ -80,6 +87,14 @@ int main(int argc, char **argv)
     actual[0x28] = actual[0x30] = actual[0x3a] = 0x5a;
     actual[0x29] = actual[0x31] = actual[0x3b] = 0xa5;
     memcpy(saved, actual, sizeof(saved));
+    if (nexus_v1_vdp2_scene_project_nbg01_maps(ram, sizeof(ram), 0, 0,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg01_maps(ram, sizeof(ram), 1, 2,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg01_maps(ram, sizeof(ram) - 1, 1, 0,
+            actual, sizeof(actual)) ||
+        nexus_v1_vdp2_scene_project_nbg01_maps(ram, sizeof(ram), 1, 1,
+            actual, 0x11f) || memcmp(actual, saved, sizeof(actual))) return 12;
     if (nexus_v1_vdp2_scene_project_nbg3_format(ram, sizeof(ram), 0,
             actual, sizeof(actual)) ||
         nexus_v1_vdp2_scene_project_nbg3_format(ram, sizeof(ram) - 1, 1,

@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_vdp2_normal_maps.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -181,6 +182,14 @@ int nexus_v1_vdp2_scene_project_nbg3_format(
     store_bus_word(registers + 0x3cU, bank);
     memset(registers + 0x4cU, map, 4U);
     return 1;
+}
+
+int nexus_v1_vdp2_scene_project_nbg01_maps(
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *registers, size_t registers_size)
+{
+    return nexus_v1_vdp2_normal_maps(ram, ram_size, verified, layer,
+                                     registers, registers_size);
 }
 
 static uint32_t rgb555(uint16_t word)

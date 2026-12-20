@@ -2,6 +2,7 @@
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_vdp2_normal_maps.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1326,6 +1327,7 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
          [20]=0x25,[21]=0xe6,[24]=0x25,[25]=0xe6}
     };
     uint8_t *config;
+    uint8_t map_registers[0x120] = {0};
     uint32_t priority;
     int enabled;
     if (!verified || ram_size != 0x100000U || layer > 2U ||
@@ -1337,6 +1339,11 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
     if (memcmp(config + 1, configs[layer] + 1, 31) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
+    memcpy(map_registers + 0x3c, ram + 0x952b4, 2);
+    if (layer < 2U) {
+        if (!nexus_v1_vdp2_normal_maps(ram, ram_size, verified,
+                layer, map_registers, sizeof(map_registers))) return 0;
+    }
     enabled = call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL;
     /* 06084E16 divides by the selected VRAM bank. Bank zero records
      * the retail arithmetic diagnostic in 06082EA8. */
@@ -1350,9 +1357,13 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     else ram[0x952a3] = (uint8_t)((ram[0x952a3] & 0xfcU) | 2U);
     initial_store_word(ram + 0x952a8 + layer * 2, 0);
     ram[0x952b3] &= (uint8_t)(layer == 2U ? 0xcfU : layer ? 0xf3U : 0xfcU);
-    if (layer == 2U) ram[0x952b4] &= 0xf0U;
-    else ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
-    memset(ram + 0x952b8 + layer * 4, layer == 2U ? 0x18 : layer ? 0x17 : 0, 4);
+    if (layer < 2U) {
+        memcpy(ram + 0x952b4, map_registers + 0x3c, 2);
+        memcpy(ram + 0x952b8 + layer * 4, map_registers + 0x40 + layer * 4, 4);
+    } else {
+        ram[0x952b4] &= 0xf0U;
+        memset(ram + 0x952c0, 0x18, 4);
+    }
     /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
     ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
         (uint8_t)(enabled ? priority : 0);

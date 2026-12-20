@@ -4230,6 +4230,13 @@ with the retail formatter executed under QEMU for three register seeds and
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
 The projection does not initialize the map addresses or display timing.
 
+`nexus_v1_vdp2_scene_project_nbg01_maps` supplies the NBG0 and NBG1
+map bank and plane addresses. The title normal-display handler uses the same
+projection when updating its owned register shadow. The SH-2 verifier
+`scripts/verify_nexus_vdp2_nbg01_maps_sh2.py` checks 480 combinations of
+configuration fields and register seeds. Its CTest is named
+`nexus_vdp2_nbg01_maps_sh2`.
+
 `nexus_v1_vdp2_scene_project_nbg2_format` projects CHCTLB, PNCN2,
 the NBG2 plane size and map bank fields, and the four map registers from
 the live configuration at `06080b90`. The map selection follows the retail
