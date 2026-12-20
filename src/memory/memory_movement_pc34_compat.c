@@ -799,11 +799,12 @@ int F0705_MOVEMENT_ResolveStairsTransition_Compat(
     return 1;
 }
 
-int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+int F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
     const struct PartyState_Compat* party,
     uint32_t gameTick,
+    F0704_PitHopEffect_Compat pitEffect, void* pitContext,
     struct PostMoveResolution_Compat* outResolution)
 {
     struct PartyState_Compat cursor;
@@ -854,7 +855,11 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
                 break;
             }
             cursor.mapIndex = targetLevel;
-            for (i = 0; i < party->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+            if (pitEffect) {
+                if (!pitEffect(pitContext, party, cursor.mapIndex,
+                        cursor.mapX, cursor.mapY,
+                        outResolution->pitCount, outResolution)) return 0;
+            } else for (i = 0; i < party->championCount && i < CHAMPION_MAX_PARTY; ++i) {
                 if (party->champions[i].present && party->champions[i].hp.current > 0) {
                     outResolution->championFallDamage[i] += 20;
                     if (outResolution->championFallDamage[i] >= party->champions[i].hp.current) {
@@ -940,6 +945,16 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
     outResolution->finalDirection = cursor.direction;
     outResolution->finalMapIndex = cursor.mapIndex;
     return 1;
+}
+
+int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    const struct PartyState_Compat* party, uint32_t gameTick,
+    struct PostMoveResolution_Compat* outResolution)
+{
+    return F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
+        dungeon, things, party, gameTick, NULL, NULL, outResolution);
 }
 
 int F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat(

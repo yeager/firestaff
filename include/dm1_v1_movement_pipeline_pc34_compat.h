@@ -52,6 +52,9 @@ struct Dm1V1MovementPipelinePc34Compat {
     int lastProjectileDisabledMovementDirection;
     unsigned long lastPartyMovementTime;
     unsigned long gameTick;
+    /* Transient F0267 per-hop source effect; never serialized. */
+    F0704_PitHopEffect_Compat pitEffect;
+    void* pitEffectContext;
 };
 
 /*

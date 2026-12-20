@@ -5020,6 +5020,47 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    if (getenv("FIRESTAFF_TEST_DM1_NATIVE_PIT_INJURY_ONLY")) {
+        /* Genuine I34E C040 and Level 8 A plate/pit. The approach pose is
+         * test-only; the plate trigger and fall use normal public input. */
+        unsigned char *pit = &state.world.dungeon->tiles[7].squareData[
+            13 * state.world.dungeon->maps[7].height + 20];
+        unsigned short hpBefore;
+        unsigned short woundsBefore;
+        int fall;
+        REQUIRE(F0729_TIMELINE_IsNativePC34_Compat(&state.world.timeline),
+            "native PC34 pit injury requires authenticated source timeline");
+        REQUIRE(((*pit >> 5) & 7) == DUNGEON_ELEMENT_PIT &&
+            ((*pit & 0x08) == 0) &&
+            state.world.things->sensors[231].sensorType == 3 &&
+            state.world.things->sensors[231].effect == 2,
+            "original Level 8 A plate owns a closed pit at 13,20");
+        state.world.party.mapIndex = state.world.partyMapIndex = 7;
+        state.world.party.mapX = 15;
+        state.world.party.mapY = 20;
+        state.world.party.direction = 3;
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+            M11_GAME_INPUT_IGNORED, "original A plate accepts public movement");
+        idle(&state, 4);
+        REQUIRE(state.world.party.mapX == 14 && state.world.party.mapY == 20 &&
+            (*pit & 0x08), "original A plate opens the pit");
+        hpBefore = state.world.party.champions[0].hp.current;
+        woundsBefore = state.world.party.champions[0].wounds;
+        fall = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        REQUIRE(fall != M11_GAME_INPUT_IGNORED &&
+            state.world.party.mapIndex == 8 && state.world.party.mapX == 21 &&
+            state.world.party.mapY == 26,
+            "public movement falls through the original A pit to Level 9");
+        REQUIRE(state.world.pendingChampionCombat[0].damageApplied > 0 ||
+            state.world.party.champions[0].hp.current < hpBefore,
+            "original champion receives native pending pit injury");
+        REQUIRE(((state.world.pendingChampionCombat[0].woundMaskAdded |
+            (state.world.party.champions[0].wounds ^ woundsBefore)) & ~0x0030) == 0,
+            "pit injury can wound only legs and feet");
+        puts("PASS original PC34 C040 falls through A pit with native injury");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NATIVE_FIRST_MAP_ONLY")) {
         static const M12_MenuInput firstStair[] = {
             M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP

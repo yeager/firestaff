@@ -48227,6 +48227,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     if (m11_native_input_blocked(state)) return 0;
     struct PartyState_Compat beforeParty;
     struct Dm1V1MovementPipelinePc34Compat beforePipeline;
+    DM1PitHopSourceContext_Compat pitContext;
+    DM1RuntimeContext_Compat pitRuntime;
     int pipelineProcessed;
     int phaseEnded;
     if (!state || !state->active) {
@@ -48242,11 +48244,20 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_dm1_refresh_carried_loads(state);
     beforeParty = state->world.party;
     beforePipeline = state->dm1V1MovementPipeline;
+    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
+        return 0;
+    memset(&pitContext, 0, sizeof(pitContext));
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        m11_source_runtime_context(state, &pitRuntime);
+        pitContext.world = &state->world;
+        pitContext.result = &state->lastTickResult;
+        pitContext.runtimeContext = &pitRuntime;
+        state->dm1V1MovementPipeline.pitEffect = F0899_ORCH_ApplySourcePitHop_Compat;
+        state->dm1V1MovementPipeline.pitEffectContext = &pitContext;
+    }
     memset(&state->lastDm1V1MovementPipelineResult, 0,
            sizeof(state->lastDm1V1MovementPipelineResult));
 
-    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
-        return 0;
     int footwearIcons[CHAMPION_MAX_PARTY];
     for (int c = 0; c < CHAMPION_MAX_PARTY; ++c) {
         int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
@@ -48268,6 +48279,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             m11_dm1_english_input_identity(state) && state->dm1RawKeyboard.discard
                 ? m11_raw_keyboard_discard_sink : NULL, state,
             &state->lastDm1V1MovementPipelineResult);
+    state->dm1V1MovementPipeline.pitEffect = NULL;
+    state->dm1V1MovementPipeline.pitEffectContext = NULL;
     if (!pipelineProcessed) {
         m11_set_status(state, actionLabel, "PIPELINE REJECTED");
         m11_publish_dm1_v1_movement_outcome(state);
@@ -84110,6 +84123,9 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
     struct MovementResult_Compat move;
     struct PartyState_Compat movedParty;
     struct PostMoveResolution_Compat postMove;
+    DM1PitHopSourceContext_Compat pitContext;
+    DM1RuntimeContext_Compat pitRuntime;
+    int nativePit;
     unsigned char frontSquare;
     int dx;
     int dy;
@@ -84168,9 +84184,19 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
     movedParty.direction = move.newDirection;
     movedParty.mapIndex = move.newMapIndex;
     memset(&postMove, 0, sizeof(postMove));
-    (void)F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+    nativePit = F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
+    memset(&pitContext, 0, sizeof(pitContext));
+    if (nativePit) {
+        m11_source_runtime_context(state, &pitRuntime);
+        pitContext.world = &state->world;
+        pitContext.result = &state->lastTickResult;
+        pitContext.runtimeContext = &pitRuntime;
+        pitContext.ropePending = 1;
+    }
+    if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
         state->world.dungeon, state->world.things, &movedParty,
-        state->world.gameTick, &postMove);
+        state->world.gameTick, nativePit ? F0899_ORCH_ApplySourcePitHop_Compat : NULL,
+        &pitContext, &postMove)) return 0;
 
     state->world.party.mapX = postMove.finalMapX;
     state->world.party.mapY = postMove.finalMapY;
@@ -84183,12 +84209,9 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
         movedParty.mapIndex != postMove.finalMapIndex)
         m11_dm1_wire_current_map_alcove_list(state,
                                              postMove.finalMapIndex);
-    /* MOVESENS.C F0267:579-606 keeps G0402 active across the pit transfer.
-     * Its rope branch does not apply the generic 20-point fall damage; every
-     * living champion instead pays ((Load * 25) / F0309(MaxLoad)) + 1
-     * stamina. F0704 still owns the authentic destination/chain traversal,
-     * but its generic damage receipt must not leak into this action route. */
-    for (i = 0; i < state->world.party.championCount &&
+    /* Legacy worlds keep the prior stamina handling. Native F0267 applies
+     * rope cost on the first pit hop inside F0899. */
+    for (i = 0; !nativePit && i < state->world.party.championCount &&
                 i < CHAMPION_MAX_PARTY; ++i) {
         struct ChampionState_Compat* champion =
             &state->world.party.champions[i];
