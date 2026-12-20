@@ -5436,3 +5436,8 @@ The original Amiga C696 test now includes the partially visible edge pixels
 from F0635. Its floor, footprint and object counts match both supplied media
 layouts. The full in-memory ZIP/ADF test passes locally with the original;
 missing media now reports a skip on the build host.
+
+The media-free FM Towns picker test also exercises the live M11 pointer
+boundary and focus-pause cancellation. The picker, Amiga/Atari message and
+dummy-audio tests passed on trv2. The picker and message tests also passed
+focused AddressSanitizer and UndefinedBehaviorSanitizer builds.
