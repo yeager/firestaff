@@ -1,3 +1,16 @@
+## DM2 native teleporter field presentation (2026-12-20)
+
+The source-owned viewport now resolves the SKProject per-cell RAW4 rectangle,
+loads TELEPORTERS/0/0x14 haze and the optional native mask, and composites the
+wrapping texture with the source mask flip after that cell's static objects.
+Missing source material still fails closed. A focused synthetic regression
+covers geometry, mask flipping, texture wrapping and the missing-profile gate
+on trv2. Local DOS and FM Towns graphics probes decoded the haze at 32×32
+and all six mask images at their expected source dimensions. All 16 RAW4
+queries in each edition resolved with source crop (0,0) and the expected
+width and height. This is resource and geometry evidence. Original
+framebuffer pixel parity and interactive teleporter visibility remain unverified.
+
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
 The empty-hand eye view draws source GDAT labels, class names, levels and

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
+
+- Restore DM2 source-owned teleporter haze, native masks and per-cell placement. Full original-frame parity remains unverified.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.

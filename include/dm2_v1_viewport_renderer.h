@@ -2870,6 +2870,18 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s);
 /* ── Per-pass render functions ────────────────────────────────── */
 void dm2_v1_render_background(DM2_V1_ViewportState *s);
 void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s);
+typedef struct {
+    uint16_t rect_id;
+    int16_t mask_field;
+    uint8_t haze_offset, flip_mask, width, height;
+} DM2_V1_TeleporterSource;
+int dm2_v1_viewport_teleporter_source_for_square(
+    int square, DM2_V1_TeleporterSource *out);
+int dm2_v1_viewport_blit_teleporter_haze(
+    DM2_V1_ViewportState *s, const DM2_V1_InterfaceRect *rect,
+    const uint8_t *haze, int haze_width, int haze_height,
+    const uint8_t *mask, int mask_width, int mask_height,
+    int flip_mask, uint32_t offset);
 void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s);
 void dm2_v1_render_walls(DM2_V1_ViewportState *s);
 void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s);
