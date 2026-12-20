@@ -1092,10 +1092,43 @@ static void check_region(const char *path,const char *md5,bool jp)
              * the indirect jump back into the second outline. */
             n=0;
             while(ph->cpu.pc!=0x4f38u && n++<200000u) {
+                if(ph->cpu.pc==0xba08u) {
+                    /* The live strict trace reaches the zero-size exit with
+                     * the second-outline frame, not the older $4E46 caller. */
+                    TheronV1ColdCpu live=ph->cpu;
+                    live.sp=0xe1; live.p=0x13; live.a=0; live.x=1; live.y=5;
+                    TheronV1NativeLoadedTia transfer={0};
+                    assert(ram[0x1e4]==0xc7 && ram[0x1e5]==0x4e);
+                    ram[0x1e4]^=1;
+                    assert(!theron_v1_selected_bitmap_zero_begin(
+                        &probe->startup_bitmap_source,&transfer,&ph->bus,&live,3));
+                    ram[0x1e4]^=1;
+                    assert(theron_v1_selected_bitmap_zero_begin(
+                        &probe->startup_bitmap_source,&transfer,&ph->bus,&live,3));
+                    assert(transfer.active && transfer.len==21);
+                }
                 probe->remaining=0;
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(n<200000u && ph->cpu.sp==0xe3u && !probe->tia.active);
+            /* The second outline calls the same mapper with a distinct
+             * inline return address. */
+            assert(theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+            n=0;
+            while(ph->cpu.pc!=0xb9a3u && n++<20u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                if(n==1u) {
+                    assert(ph->cpu.pc==0x48aeu && ph->cpu.sp==0xe1u &&
+                        ram[0x1e2]==0x3a && ram[0x1e3]==0x4f);
+                    ram[0x1e2]^=1;
+                    assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+                    ram[0x1e2]^=1;
+                }
+            }
+            assert(n<20u && ph->cpu.sp==0xe1u &&
+                ph->bus.mpr[5]==0x70 && ram[0x1e2]==0x3a && ram[0x1e3]==0x4f);
+
             for(unsigned k=0;k<14;k++)
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,(uint16_t)(0x4f33+k),old_desc[k]));
             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f3b,prior_4f3b));
@@ -2592,6 +2625,22 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(n<4000000u && bitmaps==7 && second_calls==3 && jumps==7 &&
                     ph->cpu.sp==0xe5);
                 assert(ph->cpu.x==3 && ph->cpu.sp==0xe5);
+                /* The final outline invokes $4EFA once by BSR and
+                 * falls through it once before returning to the gateway. */
+                unsigned final_bsr=0,final_fall=0;
+                n=0;
+                while(!(ph->cpu.pc==0x4efau && ph->cpu.sp==0xe5u) && n++<4000000u) {
+                    if(ph->cpu.pc==0x4ee7u) ++final_bsr;
+                    if(ph->cpu.pc==0x4ee9u) ++final_fall;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "final outline stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<4000000u && final_bsr==1 && final_fall==1 &&
+                    ph->cpu.sp==0xe5u && ph->bus.mpr[6]==0x69u);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));

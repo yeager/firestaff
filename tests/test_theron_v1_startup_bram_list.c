@@ -174,7 +174,68 @@ static void region(const char *track,bool jp)
         read_at(&h.bus,0x474b)==read_at(&h.bus,0x4749) &&
         read_at(&h.bus,0x20f8)==(jp ? high : low));
  if(jp) assert(read_at(&h.bus,0x20f9)==low && h.cpu.y==(uint8_t)(y+1u));
- assert(!theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
+ assert(theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
+ /* The character check returns carry to the source caller, which checks
+  * the terminator before handing off to the next renderer service. */
+ n=0;
+ uint16_t render=jp ? 0x495d : 0x4935;
+ while(h.cpu.pc!=0x47dc && h.cpu.pc!=0x4673 && h.cpu.pc!=render && n++<100)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47dc || h.cpu.pc==0x4673 || h.cpu.pc==render);
+ if(h.cpu.pc==0x47dc) {
+  n=0;
+  while(h.cpu.pc!=0x47e1 && h.cpu.pc!=0x47cf &&
+        h.cpu.pc!=(jp ? 0x48b3 : 0x488f) && n++<50)
+   assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+  assert(h.cpu.pc==0x47e1 || h.cpu.pc==0x47cf ||
+         h.cpu.pc==(jp ? 0x48b3 : 0x488f));
+ }
+ /* A mismatch returns carry set without advancing the pointer.
+  * A match clears the state byte, advances the pointer and loops. */
+ h.cpu=(TheronV1ColdCpu){.pc=0x47e1,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
+ write_at(&h.bus,0x20f8,0);write_at(&h.bus,0x20f9,0);
+ write_at(&h.bus,0x2000,0xff);write_at(&h.bus,0x2001,0x12);
+ n=0;
+ while(h.cpu.pc!=0x47e4 && n++<30)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47e4 && (h.cpu.p&1u) &&
+        read_at(&h.bus,0x2000)==0xff && read_at(&h.bus,0x2001)==0x12);
+ assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+        h.cpu.pc==0x47e6);
+ h.cpu=(TheronV1ColdCpu){.pc=0x47e1,.sp=0xd1,.p=1};
+ write_at(&h.bus,0x20f8,jp ? 0x4e : 0x02);
+ write_at(&h.bus,0x20f9,0x81);
+ n=0;
+ while(h.cpu.pc!=0x47e4 && n++<60)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47e4 && h.cpu.sp==0xd1 && !(h.cpu.p&1u) &&
+        read_at(&h.bus,0x2000)==(jp ? 1 : 0) &&
+        read_at(&h.bus,0x2001)==0x13 &&
+        read_at(&h.bus,jp ? 0x4896 : 0x4872)==0);
+ assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+        h.cpu.pc==0x47cf);
+ /* The second character check takes its distinct regional render call. */
+ h.cpu=(TheronV1ColdCpu){.pc=0x47dc,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
+ write_at(&h.bus,0x20f8,jp ? 0x8f : 0x01);
+ write_at(&h.bus,0x20f9,0x81);
+ n=0;
+ while(h.cpu.pc!=(jp ? 0x48b3 : 0x488f) && n++<50)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==(jp ? 0x48b3 : 0x488f) && h.cpu.sp==0xcd &&
+        read_at(&h.bus,0x21ce)==(uint8_t)((jp ? 0x4850 : 0x483e)+2u));
+ /* Source-defined exceptional character enters the nested render call
+  * with the check and draw frames still on the stack. */
+ h.cpu=(TheronV1ColdCpu){.pc=0x47d1,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
+ write_at(&h.bus,0x20f8,jp ? 0x4f : 0x04);
+ write_at(&h.bus,0x20f9,0x81);
+ n=0;
+ while(h.cpu.pc!=render && n++<50)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==render && h.cpu.sp==0xcd &&
+        read_at(&h.bus,0x21ce)==(uint8_t)((jp ? 0x4865 : 0x484d)+2u));
  h.cpu=(TheronV1ColdCpu){.pc=draw,.sp=0xd1};
  stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
  op=read_at(&h.bus,draw);

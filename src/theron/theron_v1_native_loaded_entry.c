@@ -22307,6 +22307,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     }
     if (cpu && ((cpu->pc>=0x45ddu && cpu->pc<=0x4673u) ||
                 (cpu->pc>=0x4792u && cpu->pc<=0x47cfu) ||
+                (cpu->pc>=0x47dcu && cpu->pc<=0x47e4u) ||
+                (cpu->pc>=0x482eu && cpu->pc<=0x4880u) ||
                 (cpu->pc>=0x4abcu && cpu->pc<=0x4ad1u) ||
                 (cpu->pc>=0x4b21u && cpu->pc<=0x4b36u)) &&
         theron_v1_startup_bram_message_owns(b,cpu))

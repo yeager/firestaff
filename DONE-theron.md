@@ -16785,3 +16785,10 @@ $BA08 with zero position changes.
 
 Original-media tests cover the BRAM draw prefix and regional bitmap returns.
 Strict replay reached JP $4EDD and US $4F38 with zero position changes.
+
+## 2026-12-21 — second outline row
+
+Original-media tests cover the second outline descriptor and return in the
+controlled regional fixture. Strict replay reached JP $4EFA and US $B9A3
+with zero position changes. Subsequent audits identified regional address
+and JP draw-prefix register corrections for the next verification.

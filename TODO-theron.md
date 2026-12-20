@@ -4226,3 +4226,7 @@ movement and game-driven persistent save and reload.
 
 Continue strict replay at JP $4EDD and US $4F38. Verify interactive native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $4EFA and US $B9A3 boundaries. Reverify the corrected JP
+BRAM draw prefix before publication. Verify native movement and persistent
+game-driven save and reload from a cold launch.

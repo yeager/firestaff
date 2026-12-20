@@ -4434,7 +4434,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                h->cpu.pc==0x4eccu || h->cpu.pc==0x4ecfu ||
                h->cpu.pc==0x4ed1u || h->cpu.pc==0x4ed4u ||
                h->cpu.pc==0x4ed7u || h->cpu.pc==0x4ed9u ||
-               h->cpu.pc==0x4edbu || h->cpu.pc==0x4efau ||
+               h->cpu.pc==0x4edbu || h->cpu.pc==0x4eddu ||
+               h->cpu.pc==0x4ee0u || h->cpu.pc==0x4ee3u ||
+               h->cpu.pc==0x4ee5u || h->cpu.pc==0x4ee7u ||
+               h->cpu.pc==0x4ee9u || h->cpu.pc==0x4eecu ||
+               h->cpu.pc==0x4eefu || h->cpu.pc==0x4ef1u ||
+               h->cpu.pc==0x4ef3u || h->cpu.pc==0x4ef6u ||
+               h->cpu.pc==0x4ef8u || h->cpu.pc==0x4efau ||
                h->cpu.pc==0x4efcu || h->cpu.pc==0x4efeu ||
                h->cpu.pc==0x4f00u || h->cpu.pc==0x4f03u ||
                h->cpu.pc==0x4f06u || h->cpu.pc==0x4f0eu ||
