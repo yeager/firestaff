@@ -253,9 +253,38 @@ static bool sprite_row_map(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  * The inline helper consumes that return as its saved $01/$02. */
 /* Two genuine callers share the bank-$70 bitmap initializer. The row
  * caller saves X; the selected C7 caller has the complete reverse frame. */
+/* The glyph far target calls $B920 with its saved MPR5 byte below
+ * the JSR return. The helper later consumes that JSR return, so retain
+ * the deeper frame as the identity of this caller throughout the helper. */
+static bool bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
+    uint8_t *anchor,uint16_t *raw)
+{
+ if(!jp || b->mpr[6]!=0x6d || b->mpr[5]!=0x70) return false;
+ const uint8_t candidates[]={0xcf,0xd0,0xd2};
+ for(unsigned i=0;i<sizeof candidates;i++) {
+  uint8_t sp=candidates[i];
+  uint8_t lo,hi;
+  if(!eq(b,st(sp,3),0x71) || !sw(b,sp,4,0x4621) ||
+     !eq(b,st(sp,6),0x6b) || !sw(b,sp,7,0x5deb) ||
+     !sw(b,sp,9,0xa417) || !sw(b,sp,11,0xa12e) ||
+     !rd(b,st(sp,14),&lo) || !rd(b,st(sp,15),&hi) ||
+     lo!=0xaa || hi!=0xa4) continue;
+  *anchor=sp; *raw=0xda3a; return true;
+ }
+ return false;
+}
+static bool bitmap_row_mapping(TheronV1SceneColdMappedBus *b,bool jp)
+{
+ uint8_t anchor; uint16_t raw;
+ return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+  b->mpr[2]==0x68 && b->mpr[7]==0 &&
+  ((b->mpr[3]==0x6b && b->mpr[5]==0x70 && b->mpr[6]==0x6b) ||
+   bitmap_glyph_frame(b,jp,&anchor,&raw));
+}
 static bool bitmap_row_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t *anchor,uint16_t *raw)
 {
+ if(bitmap_glyph_frame(b,jp,anchor,raw)) return true;
  if(real_bitmap_frame(b,jp,anchor,raw)) return true;
  if(sw(b,0xea,4,jp?0xcd0au:0xcd18u) && outer(b,0xef,jp)) {
   *anchor=0xea; *raw=jp?0x4c50u:0x4c56u; return true;
@@ -286,9 +315,7 @@ bool theron_v1_startup_row_bitmap_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu,bool jp)
 {
  uint8_t anchor; uint16_t raw;
- if(!b || !b->bound || !cpu || (cpu->p&0x28u) || b->mpr[0]!=0xff ||
-    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[3]!=0x6b ||
-    b->mpr[5]!=0x70 || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+ if(!cpu || (cpu->p&0x28u) || !bitmap_row_mapping(b,jp) ||
     !bitmap_row_frame(b,jp,&anchor,&raw)) return false;
  uint16_t pc=cpu->pc, target=jp?0xb920u:0xb9a3u, helper=jp?0x5981u:0x5983u;
  if(pc==target || pc==target+7u)
@@ -302,8 +329,7 @@ bool theron_v1_startup_row_bitmap_begin(TheronV1NativeLoadedTia *t,
  uint8_t anchor; uint16_t raw;
  if(!t || t->active || !b || !b->bound || !cpu || (ratio!=3 && ratio!=12) ||
     (cpu->p&0x28u) || cpu->pc!=(jp?0xb920u:0xb9a3u) ||
-    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
-    b->mpr[3]!=0x6b || b->mpr[5]!=0x70 || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+    !bitmap_row_mapping(b,jp) ||
     !bitmap_row_frame(b,jp,&anchor,&raw) || cpu->sp!=anchor ||
     !sw(b,anchor,1,raw) || !bitmap_row_code(b,jp)) return false;
  *t=(TheronV1NativeLoadedTia){.src=0x20a7u,.dst=jp?0x2f2cu:0x2f09u,
@@ -377,9 +403,7 @@ static bool bitmap_row_inline(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_46f9_caller_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
- if(b && b->bound && cpu && cycles && !(cpu->p&0x28u) &&
-  b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
-  b->mpr[3]==0x6b && b->mpr[5]==0x70 && b->mpr[6]==0x6b && b->mpr[7]==0 &&
+ if(bitmap_row_mapping(b,jp) && cpu && cycles && !(cpu->p&0x28u) &&
   (cpu->pc==(jp?0xb927u:0xb9aau) ||
    (cpu->pc>=(jp?0x5981u:0x5983u) && cpu->pc<=(jp?0x59a1u:0x59a3u))))
   return bitmap_row_inline(b,cpu,cycles,jp);

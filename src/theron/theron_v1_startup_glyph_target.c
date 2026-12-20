@@ -157,3 +157,27 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
  return (s->jp?c.pc==0xb920u:c.pc==0xda89u) ?
         THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
 }
+
+bool theron_v1_startup_glyph_tia_begin(TheronV1NativeLoadedTia *t,
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,unsigned ratio)
+{
+ static const uint8_t code[]={0xf3,0x1d,0x41,0xa2,0x25,0x28,0x00,0xaa};
+ if(!t || t->active || !s || s->tag!=TAG || s->jp || !b || !b->bound || !c ||
+    (ratio!=3u && ratio!=12u) || c->pc!=0xda89u || (c->p&0x28u) ||
+    c->a!=0 || c->x!=6 || b->mpr[5]!=0x71u ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6d || b->mpr[7]!=0) return false;
+ uint8_t anchor=(uint8_t)(c->sp+4u);
+ if(!frame(b,false,anchor) || !word(b,c->sp,1,0xda6du) ||
+    !eq(b,stack(c->sp,3),0) || !eq(b,stack(c->sp,4),6) ||
+    !bytes(b,0xda89u,code,sizeof code)) return false;
+ for(unsigned i=0;i<0x28u;i++) {
+  uint8_t v;
+  if(!rd(b,(uint16_t)(0x411du+i),&v)) return false;
+ }
+ *t=(TheronV1NativeLoadedTia){.src=0x411d,.dst=0x25a2,.mode=4,.len=0x28,
+                              .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ memcpy(t->mpr,b->mpr,sizeof t->mpr);
+ return true;
+}

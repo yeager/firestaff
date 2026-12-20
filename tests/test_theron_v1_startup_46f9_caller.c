@@ -70,6 +70,56 @@ static void bitmap(TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd,bool
  assert(ram[0x100u|((sp+2u)&255u)]==0x34 && ram[0x100u|((sp+1u)&255u)]==0x12);
  free(vdc);
 }
+/* Selected glyph far caller shares the $B920 initializer. */
+static void glyph_bitmap(TheronV1SceneColdMappedBus *bus,uint8_t *ram,uint8_t *cd)
+{
+ Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+ TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0}; uint8_t control=0;
+ theron_v1_vdc_device_init(vdc);
+ assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+ assert(theron_v1_adpcm_schedule_init(&audio,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+ const uint8_t anchors[]={0xcf,0xd0,0xd2};
+ for(unsigned k=0;k<sizeof anchors;k++) {
+  uint8_t sp=anchors[k]; bus->mpr[5]=0x70; bus->mpr[6]=0x6d;
+  word(ram,sp,1,0xda3a); ram[0x100u|(uint8_t)(sp+3u)]=0x71;
+  word(ram,sp,4,0x4621); ram[0x100u|(uint8_t)(sp+6u)]=0x6b;
+  word(ram,sp,7,0x5deb); word(ram,sp,9,0xa417);
+  word(ram,sp,11,0xa12e); word(ram,sp,14,0xa4aa);
+  TheronV1ColdCpu cpu={0xb920,0x08,0x35,0x19,1,sp};
+  TheronV1NativeLoadedTia tia={0}; unsigned cycles=0;
+  assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,true));
+  for(unsigned i=1;i<=15;i++) {
+   if(i==13) continue; /* saved register */
+   unsigned a=0x100u|(uint8_t)(sp+i); ram[a]^=1;
+   assert(!theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,true,3)); ram[a]^=1;
+  }
+  for(unsigned i=0;i<9;i++) {
+   unsigned a=8u*8192u+0x1920u+i; cd[a]^=1;
+   assert(!theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,true,3)); cd[a]^=1;
+  }
+  uint8_t expected[21]; memcpy(expected,ram+0xa7,21);
+  uint64_t before=line.master.elapsed_master;
+  assert(theron_v1_startup_row_bitmap_begin(&tia,bus,&cpu,true,3));
+  TheronV1NativeTiaResult r;
+  do { r=theron_v1_native_loaded_tia_step(&tia,bus,&cpu,&clock,1000); }
+  while(r==THERON_NATIVE_TIA_STEP);
+  assert(r==THERON_NATIVE_TIA_DONE && cpu.pc==0xb927 && cpu.sp==sp);
+  assert(line.master.elapsed_master-before==(17u+6u*21u)*3u);
+  assert(!memcmp(expected,ram+0xf2c,21));
+  unsigned n=0;
+  while(cpu.pc!=0xb92a && n++<40) {
+   assert(theron_v1_startup_row_bitmap_owns(bus,&cpu,true));
+   assert(theron_v1_startup_46f9_caller_step(bus,&cpu,&cycles,true) && cycles);
+  }
+  assert(n<40 && cpu.sp==sp && ram[1]==0x3a && ram[2]==0xda &&
+         ram[3]==0x2a && ram[4]==0xb9);
+ }
+ bus->mpr[6]=0x6b;
+ free(vdc);
+}
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
@@ -194,6 +244,7 @@ static bool run(const char *path,const char *md5,bool jp)
  /* Both actual caller shapes share the bank-$70 TII/inline helper. */
  bitmap(&bus,ram,cd,jp,false);
  bitmap(&bus,ram,cd,jp,true);
+ if(jp) glyph_bitmap(&bus,ram,cd);
  ok=true;
 done:
  if(f) fclose(f); free(raw); free(ram); free(cd); return ok;

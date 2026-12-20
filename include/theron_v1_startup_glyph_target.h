@@ -12,4 +12,9 @@ bool theron_v1_startup_glyph_target_read(const uint8_t *,size_t,const char *,
  * The caller owns device clocks and IRQ sampling between instructions. */
 TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* Begin the US target's $DA89 TIA after its real BSR. The next
+ * instruction is the $DA90 TAX handoff. */
+bool theron_v1_startup_glyph_tia_begin(TheronV1NativeLoadedTia *,
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,
+ const TheronV1ColdCpu *,unsigned master_per_cycle);
 #endif

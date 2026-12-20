@@ -4107,8 +4107,8 @@ Continue the source-owned ground wrapper and its subsequent callers. The US
 third-command positive path and nested drawing return are bounded and
 differentially tested. Strict replay still has no native position changes.
 
-Continue the nested glyph after JP $A144 and the US $44F7 call. Continue
-the regional far targets after $B920/$DA89. The selected-slot bitmap also needs its distinct
+Continue the nested glyph after JP $A144 and US $A156. Continue the
+regional far targets after JP $B92A and US $DA90. The selected-slot bitmap also needs its distinct
 post-transfer caller. Continue the US collision body after its bounded
 $D132..$D198 instructions. Verify native movement and game-driven save and
 reload after reaching the live dungeon.

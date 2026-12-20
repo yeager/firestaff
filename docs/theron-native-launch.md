@@ -2169,3 +2169,9 @@ caller. Original-media tests cover the source and controlled branches.
 The US nested glyph executes the address calculation at $A132 through
 the JSR to $44F7. Original-media opcode tests cover registers, flags,
 cycles and memory. The $44F7 callee and the JP $A144 path remain open.
+
+The US $44F7 mapper now restores its caller and resumes at $A156.
+The US $DA89 memory TIA executes on the shared device clock through
+$DA90. The JP glyph caller uses its own qualified $B920 bitmap frame
+and reaches $B92A. Original-media tests cover the distinct frames and
+clocked transfers. Live movement remains unverified.

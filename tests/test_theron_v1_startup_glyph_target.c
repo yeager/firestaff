@@ -1,5 +1,6 @@
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_vdc_device.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +9,49 @@ static void word(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 {
  ram[0x100u|(uint8_t)(sp+off)]=(uint8_t)v;
  ram[0x100u|(uint8_t)(sp+off+1u)]=(uint8_t)(v>>8);
+}
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static void transfer(const TheronV1GlyphTargetSource *source,
+                     TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,
+                     uint8_t *ram,uint8_t *cd)
+{
+ Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+ TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+ TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+ uint8_t control=0;
+ theron_v1_vdc_device_init(vdc);
+ assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+ assert(theron_v1_adpcm_schedule_init(&audio,44100));
+ assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+ assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+ TheronV1NativeLoadedTia tia={0};
+ unsigned code=5u*8192u+(0xda89u&8191u);
+ cd[code]^=1;
+ assert(!theron_v1_startup_glyph_tia_begin(&tia,source,bus,cpu,3));
+ cd[code]^=1;
+ unsigned saved=0x100u|(uint8_t)(cpu->sp+3u);
+ ram[saved]^=1;
+ assert(!theron_v1_startup_glyph_tia_begin(&tia,source,bus,cpu,3));
+ ram[saved]^=1;
+ assert(!theron_v1_startup_glyph_tia_begin(&tia,source,bus,cpu,4));
+ assert(theron_v1_startup_glyph_tia_begin(&tia,source,bus,cpu,3));
+ TheronV1ColdCpu before=*cpu;
+ cd[code]^=1;
+ assert(theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10)==THERON_NATIVE_TIA_ERROR);
+ assert(line.master.elapsed_master==0); cd[code]^=1;
+ TheronV1NativeTiaResult r; unsigned steps=0;
+ do {
+  r=theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10);
+  assert(r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME && ++steps<100);
+ } while(r==THERON_NATIVE_TIA_STEP);
+ assert(r==THERON_NATIVE_TIA_DONE && !tia.active && cpu->pc==0xda90);
+ assert(cpu->sp==before.sp && cpu->a==before.a && cpu->x==before.x &&
+        cpu->y==before.y && cpu->p==before.p);
+ assert(line.master.elapsed_master==(17u+6u*40u)*3u);
+ assert(ram[0x5a2]==cd[0x11d+38] && ram[0x5a3]==cd[0x11d+39]);
+ assert(cd[5u*8192u+(0xda90u&8191u)]==0xaa); /* TAX remains unexecuted. */
+ free(vdc);
 }
 static void run(const char *path,const char *md5,bool jp)
 {
@@ -63,6 +107,7 @@ static void run(const char *path,const char *md5,bool jp)
    assert(cpu.pc==0xda89 && cpu.sp==(uint8_t)(sp-4u) && total==18);
    assert(cpu.a==0 && cpu.x==6 && cpu.y==0x19 && bus.mpr[5]==0x71);
    assert(ram[0x100u|(uint8_t)(sp-3u)]==0x6d && ram[0x100u|(uint8_t)(sp-2u)]==0xda);
+   transfer(&source,&bus,&cpu,ram,cd);
   }
   assert(bus.mpr[6]==0x6d);
  }

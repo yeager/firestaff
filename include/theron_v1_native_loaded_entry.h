@@ -5,7 +5,8 @@
 
 /* Resumable block transfer. Modes 0 and 1 alternate VDC destination and
  * source respectively. Modes 2 and 3 increment both addresses, with mode 3
- * restricted to main RAM. Zero-initialize before first use. A FRAME does
+ * restricted to main RAM. Mode 4 is the source-qualified $DA89 memory TIA
+ * with alternating main-RAM destination. Zero-initialize before first use. A FRAME does
  * not complete the instruction or permit IRQ sampling. */
 typedef struct {
     uint16_t src, dst;
