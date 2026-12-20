@@ -1,0 +1,112 @@
+#include "m11_game_view.h"
+#include "dm2_v1_boot.h"
+#include "dm2_v1_dungeon_input_owner.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_runtime.h"
+#include "dm2_v1_skproject_core.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int find_mouth(const DM2_V1_DungeonInputOwner *owner, int *out_x,
+                      int *out_y)
+{
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            if (dm2_v1_dungeon_input_owner_route_pc_view(
+                    owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 70u) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    return 0;
+}
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    static M11_GameViewState view;
+    M11_GameLaunchSpec spec = {0};
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero, before;
+    DM2_V1_SessionState snapshot;
+    uint32_t equipped_before;
+    char save[1024];
+    uint8_t cls2 = 0xffu;
+    uint32_t flask;
+    int x, y, started = 0, ok = 0, stage = 0;
+
+    if (!archive || !*archive) return 77;
+    { FILE *file = fopen(archive, "rb"); if (!file) return 77; fclose(file); }
+    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
+        (int)sizeof(save)) return 1;
+    spec.gameId = "dm2"; spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II"; spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = 320; spec.presentationHeight = 200;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec) || !view.dm2BootProfile) goto done;
+    started = 1;
+    profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    launch.profile = profile;
+    stage = 1;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.hero[1].item[9] != 0x2000 ||
+        candidate->party.hero[0].curHP <= 0) goto done;
+    candidate->party.hero[1].item[9] = -1;
+    candidate->leader_hand_record = 0x2000;
+    stage = 2;
+    if (!dm2_v1_boot_commit_sksave_resume_session(profile) ||
+        !dm2_v1_runtime_activate_action_hand(0, 0) ||
+        !dm2_v1_runtime_get_source_hero_state(0, &before) ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) ||
+        !find_mouth(&owner, &x, &y)) goto done;
+    equipped_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+    if (equipped_before == 0x2000u ||
+        (uint16_t)before.first_item == 0x2000u) goto done;
+    view.dm2State.startup_menu_active = 0;
+    view.dm2State.level_loaded = 1;
+    view.inventoryPanelActive = 1;
+    stage = 3;
+    if (M11_GameView_HandlePointerButton(&view, x, y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !(flask = dm2_v1_runtime_get_leader_hand_object()) ||
+        flask == 0xffffu ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !pools ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)flask, pools, &cls2, &cls2_receipt) ||
+        cls2 != 0x14u ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+        hero.poison != 0 || hero.poisoned != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 0) != equipped_before ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+        snapshot.original_leader_hand_object != flask ||
+        ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+            (equipped_before == 0xffffu ? 0u : equipped_before) ||
+        hero.first_item != before.first_item) goto done;
+    ok = 1;
+done:
+    if (started) M11_GameView_Shutdown(&view);
+    if (!ok) {
+        fprintf(stderr, "FAIL: DOS M11 cursor-only kind4 mouth pointer stage=%d\n", stage);
+        return 1;
+    }
+    puts("PASS: authentic DOS kind4 potion consumed from cursor through M11 event 70 pointer");
+    return 0;
+}
