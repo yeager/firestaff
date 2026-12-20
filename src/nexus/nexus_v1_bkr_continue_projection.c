@@ -52,6 +52,49 @@ int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_packed_context(
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload,
+    size_t payload_size, const uint8_t *dm_bin, size_t dm_size,
+    uint8_t *context, size_t context_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t pairs[0x800];
+    uint64_t fingerprint = UINT64_C(1469598103934665603);
+    size_t cursor = 0x11aU, end, i;
+    unsigned count;
+    if (!context || context_size < NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES ||
+        !dm_bin || dm_size != 555144U ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt))
+        return 0;
+    /* The table at 0x0604aad3 belongs to this authenticated DM.BIN.
+     * Each packed index is a byte, so all 256 flag positions must fit. */
+    for (i = 0; i < dm_size; ++i) {
+        fingerprint ^= dm_bin[i];
+        fingerprint *= UINT64_C(1099511628211);
+    }
+    if (fingerprint != UINT64_C(0x8d82bb551f4c5b67)) return 0;
+    end = receipt.champion_records_offset;
+    if (end < cursor || end > receipt.declared_payload_span) return 0;
+    count = ((unsigned)payload[0x118] << 8) | payload[0x119];
+    if (count > sizeof(pairs) / 4U ||
+        count > (NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES - 0x64U) / 4U)
+        return 0;
+    for (i = 0; i < count; ++i) {
+        unsigned index, value = 0;
+        if (cursor >= end) return 0;
+        index = payload[cursor++];
+        if (!(dm_bin[0x3aad3U + index] & 0x40U)) {
+            if (cursor >= end) return 0;
+            value = payload[cursor++];
+        }
+        pairs[i * 4U] = pairs[i * 4U + 2U] = 0U;
+        pairs[i * 4U + 1U] = (uint8_t)index;
+        pairs[i * 4U + 3U] = (uint8_t)value;
+    }
+    memcpy(context + 0x64U, pairs, (size_t)count * 4U);
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

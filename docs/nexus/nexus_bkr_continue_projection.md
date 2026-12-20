@@ -290,8 +290,8 @@ at `0x11c`. Its direct stores target the world context at `0x06080090`.
 `nexus_v1_bkr_continue_project_context` applies those stores to an existing
 Saturn-order context, including signed byte and word widening and the
 96-byte table at context offset `0x866`. Unwritten bytes remain unchanged.
-The indirect call at context offset `0x100`, subsequent initialization,
-and the rest of the world restoration remain caller-owned.
+The packed-table call and subsequent initialization remain separate from
+the direct stores. Full world restoration remains unresolved.
 
 The four retail cards exercise the projection and rejection of short output
 buffers. Set `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` to the authenticated
@@ -301,6 +301,23 @@ stable spans against the two-champion Continue run. The test verifies its
 SHA-256 first. Other context fields can change during gameplay, so the final
 dump is not used as a full initialization snapshot. This projection does not
 yet apply the context to the native game.
+
+The packed table begins at payload offset `0x118`. Retail
+`FUN_06027b80` reads a big-endian count and writes pairs of words at
+context offset `0x64` (the caller passes decimal 100 before decoding).
+An index byte is followed by a value byte when bit 6 of the corresponding
+DM.BIN flag at address `0x0604aad3` is clear. Otherwise the value is zero.
+`nexus_v1_bkr_continue_project_packed_context` checks the Japanese DM.BIN
+fingerprint, bounds the input and destination, and preserves unwritten
+words. Call it separately from the direct context projection.
+
+All four authenticated saves have zero packed entries. The nonempty
+decode follows the decompiled reader and the inverse writer
+`FUN_06027af0`, but still needs a nonempty retail save and a paired WRAM
+capture. The current payload probe admits only the observed descriptor
+layout. Set `FIRESTAFF_NEXUS_DM_BIN` to the Japanese DM.BIN when running
+the real-data projection test to check the empty table and rejection
+paths.
 
 ## Timeline table projection
 

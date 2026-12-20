@@ -46,6 +46,16 @@ int nexus_v1_bkr_continue_apply_portraits(
 int nexus_v1_bkr_continue_project_context(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *context, size_t context_size);
 
+/* Decode the packed context pairs using the authenticated Japanese DM.BIN
+ * flag table. FUN_06027b80 writes consecutive big-endian word pairs at
+ * context +0x64. Unwritten bytes remain unchanged. The current payload
+ * probe admits the observed descriptor layout only. Failure leaves the
+ * context unchanged. */
+int nexus_v1_bkr_continue_project_packed_context(
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload,
+    size_t payload_size, const uint8_t *dm_bin, size_t dm_size,
+    uint8_t *context, size_t context_size);
+
 /* Project the retail timeline's eight-byte records into its 512-byte
  * Saturn-order table. The retail loader clears unused entries. The caller
  * owns the count and interprets the records. Failure leaves both unchanged. */

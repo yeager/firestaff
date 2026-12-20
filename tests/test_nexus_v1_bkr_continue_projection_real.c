@@ -28,6 +28,47 @@ static unsigned be16(const unsigned char *p)
     return ((unsigned)p[0] << 8) | p[1];
 }
 
+static int check_packed_context(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_DM_BIN");
+    static uint8_t dm[555144], changed[20480];
+    uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
+    uint8_t before[sizeof(context)];
+    FILE *f;
+    if (!path || !*path) return 1;
+    if (!(f = fopen(path, "rb"))) return 0;
+    size_t n = fread(dm, 1, sizeof(dm), f);
+    int extra = fgetc(f);
+    fclose(f);
+    if (n != sizeof(dm) || extra != EOF) return 0;
+    memset(context, 0x5a, sizeof(context));
+    memcpy(before, context, sizeof(context));
+    /* All authenticated cards have an empty packed table. */
+    if (be16(payload + 0x118) != 0 ||
+        !nexus_v1_bkr_continue_project_packed_context(entry, payload,
+            entry->payload_bytes, dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    dm[0] ^= 1U;
+    if (nexus_v1_bkr_continue_project_packed_context(entry, payload,
+            entry->payload_bytes, dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    dm[0] ^= 1U;
+    /* Damage the authentic stream and repair its checksum to exercise
+     * truncation rejection after the retail checksum gate. */
+    memcpy(changed, payload, sizeof(changed));
+    changed[0x118] = 0xffU;
+    changed[0x119] = 0xffU;
+    uint32_t sum = 0;
+    for (unsigned i = 4; i < be16(changed + 0x0a); ++i) sum += changed[i];
+    changed[2] = (uint8_t)(sum >> 8);
+    changed[3] = (uint8_t)sum;
+    if (nexus_v1_bkr_continue_project_packed_context(entry, changed,
+            sizeof(changed), dm, sizeof(dm), context, sizeof(context)) ||
+        memcmp(context, before, sizeof(context))) return 0;
+    return 1;
+}
+
 static int check_card(const char *root, const Corpus *c)
 {
     static unsigned char image[32768], storage[32768];
@@ -58,6 +99,7 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    if (!check_packed_context(&entries[0], bytes)) return 0;
     {
         static uint8_t context[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
         static uint8_t expected[NEXUS_V1_BKR_CONTINUE_CONTEXT_BYTES];
