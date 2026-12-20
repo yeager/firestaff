@@ -533,6 +533,35 @@ must follow the supplied entries. The 0x60 branch is rejected pending
 its indirect callback binding. All eight observed entries agree with
 the captured WorkRAM table at 0x060d1b44.
 
+### Frame-409 loader writes
+
+Two bounded Ymir `--debug` replays record the actual Continue writes.
+The first records the part-1 pair and all 46 part-2 bytes at the
+instructions in `FUN_060219e6` and `FUN_06021a22`. The second records
+all eight part-3 writes from `FUN_06021ac4`, including their preserved
+low nibbles and four-byte values. Both bundles report zero dropped rows.
+These traces establish the direct stores. The indirect callback branches
+remain separate work.
+
+The private evidence is retained on the external evidence disk in
+`nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
+both trace bundles and CSV files. Verify it with the original two-champion
+card using
+
+```sh
+python3 scripts/verify_nexus_bkr_level_table_trace.py \
+  /path/to/nexus-two-champion-retail-written-20260926.bkr \
+  /path/to/nexus_bkr_level_tables_trace_20261220
+```
+
+The replays used the Japanese retail disc, IPL and an isolated profile
+with the prepared title state in slot 3. The state file SHA-256 was
+`5305322a5a329926ad310627c5e98caef77dd177569478486575c1b2dbbdf1cf`.
+The pad schedule was `0:down:5 30:a:5 250:left:5 300:a:5 400:a:5`,
+passed as separate `--capture-pad-input` arguments. The trace ranges
+were `0x06064dd4..0x060675d4` and `0x060d1b44..0x060d1bd4`.
+Use the paired profile and state to reproduce the addresses.
+
 Set `FIRESTAFF_NEXUS_EXTRA_BKR` to the private Ymir-written leader-1 internal
 backup image to verify its card and payload hashes, roster and loader tuple.
 The image was produced by changing the party leader and saving through the

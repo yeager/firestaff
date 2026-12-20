@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Verify the bounded Ymir Continue trace against an original retail BKR."""
+
+import argparse
+import csv
+import hashlib
+from pathlib import Path
+
+CARD_SHA = "3d60856119df55ffa4937d13b5dc7487157c7c6b131a999a2e61683316679634"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def word(data, offset):
+    return int.from_bytes(data[offset:offset + 2], "big")
+
+
+def retail_payload(path):
+    card = path.read_bytes()
+    require(len(card) == 32768 and hashlib.sha256(card).hexdigest() == CARD_SHA,
+            "unexpected retail card")
+    first = card.index(b"DMNEXUS__01") - 4
+    size = int.from_bytes(card[first + 30:first + 34], "big")
+    block, cursor, visited, references = first // 64, first + 34, 1, []
+    while True:
+        if cursor + 2 > (block + 1) * 64:
+            block = references[visited - 1]
+            visited += 1
+            cursor = block * 64 + 4
+            continue
+        value = word(card, cursor)
+        cursor += 2
+        if not value:
+            break
+        references.append(value)
+    payload = bytearray(card[cursor:(block + 1) * 64])
+    index = visited - 1
+    while len(payload) < size:
+        block = references[index]
+        index += 1
+        payload.extend(card[block * 64 + 4:(block + 1) * 64])
+    require(size == 20480, "unexpected payload size")
+    return payload[:size]
+
+
+def trace(directory):
+    bundle = dict(line.split("=", 1) for line in
+                  (directory / "sh2-memory-write-trace-bundle.txt").read_text().splitlines()
+                  if "=" in line)
+    require(bundle.get("format") == "ymir-sh2-memory-write-trace-bundle-v2" and
+            bundle.get("trace_file_complete") == "1" and bundle.get("bundle_complete") == "1" and
+            bundle.get("master_dropped") == "0" and bundle.get("slave_dropped") == "0",
+            "incomplete trace bundle")
+    with (directory / "sh2-memory-write-trace.csv").open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    require(len(rows) == int(bundle["trace_rows"]), "trace row count mismatch")
+    return rows
+
+
+def stores(rows, target, pc):
+    return [r for r in rows if r["sh2"] == "master" and r["origin"] == "cpu" and
+            int(r["caller_target"], 0) == target and int(r["instruction_pc"], 0) == pc]
+
+
+def store_tuple(row):
+    return tuple(int(row[key], 0) for key in ("address", "width", "value"))
+
+
+def verify(card, root):
+    level = word(card, 0x30)
+    section = card[level:level + word(card, 0x32)]
+    require(len(section) == 0x148, "unexpected level section")
+    parts = [(word(section, 4 + i * 4), word(section, 6 + i * 4)) for i in range(9)]
+    entity = trace(root / "entity")
+    pairs = section[parts[1][0]:parts[1][0] + parts[1][1] * 2]
+    first = stores(entity, 0x060219e6, 0x06021a00)
+    second = stores(entity, 0x060219e6, 0x06021a08)
+    require(len(pairs) == 2 and len(first) == len(second) == 1, "unexpected pair count")
+    require(store_tuple(first[0]) == (0x06065058, 1, pairs[0]) and
+            store_tuple(second[0]) == (0x0606505a, 2, pairs[1]), "pair stores differ")
+    states = section[parts[2][0]:parts[2][0] + parts[2][1]]
+    writes = [r for r in entity if r["sh2"] == "master" and r["origin"] == "cpu" and
+              int(r["caller_target"], 0) == 0x06021a22 and
+              int(r["instruction_pc"], 0) in (0x06021a60, 0x06021a8a)]
+    require(len(writes) == len(states) == 46, "unexpected entity state count")
+    previous = -1
+    for value, row in zip(states, writes):
+        address, width, actual = store_tuple(row)
+        pc = int(row["instruction_pc"], 0)
+        field = 7 if pc == 0x06021a60 else 9
+        offset = address - 0x06064dd4 - field
+        require(offset >= 0 and offset % 20 == 0 and offset // 20 > previous and
+                width == 1 and actual == value, "entity state store differs")
+        previous = offset // 20
+    entries = trace(root / "entries")
+    states = section[parts[3][0]:parts[3][0] + parts[3][1]]
+    initial = stores(entries, 0x06090ce2, 0x06090d00)
+    words = stores(entries, 0x06021ac4, 0x06021b4e)
+    flags = stores(entries, 0x06021ac4, 0x06021b58)
+    require(len(states) == len(words) == len(flags) == 8 and len(initial) == 36,
+            "unexpected level entry count")
+    base = 0x060d1b44
+    starts = {store_tuple(r)[0]: store_tuple(r)[2] for r in initial if store_tuple(r)[1] == 4}
+    require(starts.get(base + 8 * 16, 0) >> 24 == 0xff, "missing entry terminator")
+    for i, value in enumerate(states):
+        start = base + i * 16
+        state = value & 0xf0
+        require(state != 0x60 and start in starts, "unsupported entry state")
+        low = (starts[start] >> 8) & 0x0f
+        require(store_tuple(words[i]) == (start + 8, 4, 0x01000000 if state == 0x10 else 0) and
+                store_tuple(flags[i]) == (start + 2, 1, state | low), "level entry store differs")
+    print("PASS: retail pair, 46 entity states and 8 level entry states match Ymir stores")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("card", type=Path)
+    parser.add_argument("evidence", type=Path)
+    args = parser.parse_args()
+    try:
+        verify(retail_payload(args.card), args.evidence)
+    except (OSError, ValueError, KeyError, IndexError) as error:
+        parser.exit(1, f"FAIL: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
