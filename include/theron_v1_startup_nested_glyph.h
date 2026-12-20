@@ -33,7 +33,10 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  uint16_t w=jp?0x5e3au:0x5e60u;
  return gr_nested_glyph_outer(b,jp,entry_sp) &&
   b->mpr[5]==0x71u &&
-  gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),raw) &&
+  (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),raw) ||
+   (jp && entry_sp==0xe6u &&
+    gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),0xa4b8u) &&
+    gr_code(b,0xa4b6u,(const uint8_t[]){0x20,0x15,0xa4},3))) &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp+1u)),w+26u) &&
   gr_word(b,0x2001u,gr_nested_glyph_raw(b,jp,entry_sp)) && gr_word(b,0x2003u,w+3u) &&
   gr_return_code(b,jp);

@@ -7,7 +7,8 @@ static inline bool gr_jp_tile_call_frame(TheronV1SceneColdMappedBus *b,uint8_t s
 {
  uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp-4u));
  return gr_nested_glyph_frame(b,true,sp) &&
-  ((gr_word(b,at,0xa29cu) && gr_code(b,0xa29au,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+  ((gr_word(b,at,0xa2adu) && gr_code(b,0xa2abu,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+   (gr_word(b,at,0xa29cu) && gr_code(b,0xa29au,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
    (gr_word(b,at,0xa293u) && gr_code(b,0xa291u,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
    (gr_word(b,at,0xa29cu) && gr_code(b,0xa29au,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
    (gr_word(b,at,0xa27bu) && gr_code(b,0xa279u,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||

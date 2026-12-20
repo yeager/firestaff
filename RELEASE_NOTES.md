@@ -1,5 +1,7 @@
 # Firestaff v3.0.600
 
+- Extend native Theron pose and glyph returns. Strict gameplay remains partial.
+
 - Correct native Theron JP bridge dispatch. Strict replay remains partial.
 
 - Extend native Theron regional pose paths and correct shared transfer routing. Strict gameplay remains partial.
