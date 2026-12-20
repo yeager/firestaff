@@ -16386,3 +16386,8 @@ through its comparison and return to the idle scanner.
 The selected glyph returns through the regional source frame. US executes
 the timed TII and STZ before RTS. Composed startup tests reach the $6138
 stream handler and return to the idle scanner in both regions.
+
+The selected slot path now executes both regional call branches through
+their next bounded handoffs. The main-loop save prologue transfers to
+the game serializer with a verified $4084 frame. A private JP motion
+receipt passed the native command probe for 72 same-frame pairs.

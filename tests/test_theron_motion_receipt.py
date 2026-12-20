@@ -38,6 +38,8 @@ class MotionReceiptTests(unittest.TestCase):
             parse(HEADER, "--require-move")
         with self.assertRaisesRegex(ValueError, "no BRAM hash change"):
             parse(HEADER, "--require-bram-change")
+        with self.assertRaisesRegex(ValueError, "after a changed TII"):
+            parse(HEADER, "--require-bram-change-after-move")
 
     @unittest.skipUnless(os.environ.get("FIRESTAFF_THERON_MOTION_TRACE"),
                          "private authentic trace not provided")
@@ -45,6 +47,28 @@ class MotionReceiptTests(unittest.TestCase):
         data = Path(os.environ["FIRESTAFF_THERON_MOTION_TRACE"]).read_text(encoding="ascii")
         parse(data, "--require-move", "--require-bram-change")
         lines = data.splitlines(keepends=True)
+        moved = post_move_change = False
+        before_move = before_bram = None
+        for line in lines[1:]:
+            row = dict(part.split("=", 1) for part in line.split())
+            if row["event"] == "tii_before":
+                before_move = row
+            elif row["event"] == "tii_after":
+                old = (before_move["x"], before_move["y"])
+                new = (row["x"], row["y"])
+                staged = (before_move["staged_x"], before_move["staged_y"])
+                moved |= new == staged and old != new
+                before_move = None
+            elif row["event"] == "bram_begin":
+                before_bram = (row["bram_fnv"], moved)
+            elif row["event"] == "bram_return":
+                post_move_change |= before_bram[1] and row["bram_fnv"] != before_bram[0]
+                before_bram = None
+        if post_move_change:
+            parse(data, "--require-bram-change-after-move")
+        else:
+            with self.assertRaisesRegex(ValueError, "after a changed TII"):
+                parse(data, "--require-bram-change-after-move")
         for event, error in (("tii_before", "incomplete final receipt"),
                              ("tii_after", "unpaired TII completion"),
                              ("bram_begin", "incomplete final receipt"),

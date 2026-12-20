@@ -2310,3 +2310,32 @@ The bank offset follows the stage-two source layout. The listing is
 linear, so inline descriptors and data need separate interpretation.
 Runtime-modified RAM is outside this source view. Keep listings private
 because they contain original game bytes.
+
+## Interpreting movement and BRAM receipts
+
+The optional `--require-bram-change-after-move` flag on
+`scripts/verify_theron_motion_receipt.py` requires a changed BRAM return
+whose begin event follows a changed TII destination. Startup initialization
+can change BRAM before movement, so `--require-bram-change` alone cannot
+establish a later save. Temporal ordering alone cannot establish that
+a save completed or that a subsequent load restored the game.
+
+A private JP PCE Fast receipt supplied 72 same-frame TII pairs to the
+native command probe. The probe passed and 68 pairs changed coordinates.
+The recorded BRAM changes preceded those movements. This check covers
+the command owner and input adapter. It does not establish a native
+interactive playthrough or a game-driven save.
+
+## Selected caller and save handoff
+
+The selected glyph returns to the regional slot caller with its live
+stack frame. The native path executes the coordinate decoders, mapper,
+tile transformer and selected-slot operand stores. The nonempty and empty
+branches retain their distinct call frames. Original-media tests exercise
+both branches through their next bounded handoffs.
+
+The main-loop call at $4084 can enter the resident save prologue with
+its own authenticated return frame. A bridge test checks transfer to
+the game-owned serializer and rejects a corrupted frame. This test begins
+at the controlled handoff. Interactive save and reload still require a
+complete game-driven run.

@@ -31,26 +31,37 @@ static void check(const char *path,const char *md5,bool jp)
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     uint16_t target=jp?0xdc60:0xde12;
-    ram[0x1fb]=jp?0x21:0x27; ram[0x1fc]=0x46; ram[0x1fd]=0x69; ram[0x1fe]=0x49; ram[0x1ff]=0x40;
-    ram[0xf3]=0xff;
-    /* Simulate the already-tested tile helper's RTS. */
-    TheronV1ColdCpu c={.pc=target+3,.sp=0xfa,.p=0};
-    unsigned cycles=0;
-    for(unsigned i=0;i<80 && c.pc!=target+15;i++) {
-        /* VBlank IRQ updates the counter between the two reads. */
-        if(c.pc==0xe3c1) ++ram[0x241];
-        /* Exercise the IRQ-enabled nested VBlank service path as well. */
-        if(c.pc==target+12) ram[0xf3]=0;
-        assert(theron_v1_startup_game_target_step(&source,&bus,&c,&cycles));
-        assert(cycles);
+    for (unsigned main_call=0;main_call<2;main_call++) {
+        ram[0x1fb]=jp?0x21:0x27; ram[0x1fc]=0x46; ram[0x1fd]=0x69; ram[0x1fe]=main_call?0x88:0x49; ram[0x1ff]=0x40;
+        ram[0xf3]=0xff;
+        if (main_call) {
+            /* $4084 has an inline descriptor; it is not the scene initializer
+             * at $407A. Corrupting the original call must reject the frame. */
+            TheronV1ColdCpu probe={.pc=target+3,.sp=0xfa,.p=0};
+            unsigned n=0;
+            cd[0x84]^=1u;
+            assert(!theron_v1_startup_game_target_step(&source,&bus,&probe,&n));
+            cd[0x84]^=1u;
+        }
+        /* Simulate the already-tested tile helper's RTS. */
+        TheronV1ColdCpu c={.pc=target+3,.sp=0xfa,.p=0};
+        unsigned cycles=0;
+        for(unsigned i=0;i<80 && c.pc!=target+15;i++) {
+            /* VBlank IRQ updates the counter between the two reads. */
+            if(c.pc==0xe3c1) ++ram[0x241];
+            /* Exercise the IRQ-enabled nested VBlank service path as well. */
+            if(c.pc==target+12) ram[0xf3]=0;
+            assert(theron_v1_startup_game_target_step(&source,&bus,&c,&cycles));
+            assert(cycles);
+        }
+        assert(c.pc==target+15 && c.sp==0xfa && !(c.p&4));
+        assert((ram[0xf3]&0xc0)==0 && io_writes);
+        assert(theron_v1_native_save_manager_owns(&bus,c.pc));
+        assert(theron_v1_native_save_manager_step(&bus,&c,&cycles)==THERON_SAVE_MANAGER_STEP);
+        assert(c.pc==target+18 && cycles==5);
+        c.pc=target+6; c.sp=0xfa; ram[0x1fb]^=1;
+        assert(!theron_v1_startup_game_target_step(&source,&bus,&c,&cycles));
     }
-    assert(c.pc==target+15 && c.sp==0xfa && !(c.p&4));
-    assert((ram[0xf3]&0xc0)==0 && io_writes);
-    assert(theron_v1_native_save_manager_owns(&bus,c.pc));
-    assert(theron_v1_native_save_manager_step(&bus,&c,&cycles)==THERON_SAVE_MANAGER_STEP);
-    assert(c.pc==target+18 && cycles==5);
-    c.pc=target+6; c.sp=0xfa; ram[0x1fb]^=1;
-    assert(!theron_v1_startup_game_target_step(&source,&bus,&c,&cycles));
 }
 int main(void)
 {

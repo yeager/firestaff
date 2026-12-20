@@ -1,5 +1,7 @@
+#include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_startup_far_return.h"
+#include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_vdc_device.h"
 #include <assert.h>
@@ -451,6 +453,75 @@ static uint8_t mapped_read(void *ctx,uint16_t address)
 }
 static void mapped_write(void *ctx,uint16_t address,uint8_t v)
 { assert(theron_v1_scene_cold_bus_write(ctx,address,v)); }
+static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
+ uint8_t *cd,bool jp)
+{
+ uint16_t base=jp?0xce19u:0xce2cu;
+ TheronV1ColdCpu c={base,0,0,0,0,0xf2};
+ unsigned cycles=0,steps=0,decoders=0;
+ uint8_t old=bus->mpr[6]; bus->mpr[6]=0x6a;
+ unsigned code=2u*8192u+(base&8191u);
+ cd[code]^=1;
+ assert(!theron_v1_startup_selected_caller_step(bus,&c,jp,&cycles));
+ cd[code]^=1;
+ unsigned frame=0x1fbu; ram[frame]^=1;
+ assert(!theron_v1_startup_selected_caller_step(bus,&c,jp,&cycles)); ram[frame]^=1;
+ for(unsigned nonzero=0;nonzero<2;nonzero++) {
+  c=(TheronV1ColdCpu){base,0,0,0,0,0xf2}; steps=0; decoders=0;
+  ram[0xba]=2; ram[jp?0xefb:0xefc]=(uint8_t)nonzero;
+  while(c.pc!=base+21u && c.pc!=base+60u && steps++<20000u) {
+   if(c.pc==(jp?0xce6cu:0xce7fu)) ++decoders;
+   if(!theron_v1_startup_selected_caller_step(bus,&c,jp,&cycles)) {
+    fprintf(stderr,"selected caller failed pc=%04x sp=%02x mpr3=%02x steps=%u\n",
+        c.pc,c.sp,bus->mpr[3],steps); abort();
+   }
+   assert(cycles);
+  }
+  assert(steps<20000 && c.sp==0xf2 && c.pc==base+(nonzero?60u:21u) &&
+         decoders==2 && bus->mpr[3]==0x6b);
+  uint16_t start=jp?0xce2eu:0xce41u, empty=jp?0xce55u:0xce68u;
+  uint16_t op1=jp?0xce46u:0xce59u, op2=jp?0xce4du:0xce60u;
+  uint8_t expected=0, actual=0;
+  assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)((jp?0x4f3cu:0x4f41u)+c.x),&expected));
+  cd[2u*8192u+((nonzero?empty:start)&8191u)]^=1;
+  assert(!theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles));
+  cd[2u*8192u+((nonzero?empty:start)&8191u)]^=1;
+  unsigned count=0,total=0;
+  while(c.pc!=(nonzero?empty+2u:start+11u)) {
+   assert(++count<=4 && theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles));
+   total+=cycles;
+  }
+  assert(c.sp==0xf2 && total==(nonzero?2u:19u));
+  unsigned callcycles=0;
+  if(nonzero) {
+   assert(c.a==0x5b);
+   uint8_t x=c.x, a=c.a, old=0;
+   uint16_t bitaddr=(uint16_t)((jp?0x296fu:0x2970u)+x);
+   assert(theron_v1_scene_cold_bus_read(bus,bitaddr,&old));
+   for(unsigned i=0;i<4;i++) {
+    assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles));
+    callcycles+=cycles;
+   }
+   uint8_t actualbit=0;
+   assert(c.pc==empty+5u && c.sp==0xf2 && callcycles==24u);
+   assert(theron_v1_scene_cold_bus_read(bus,bitaddr,&actualbit) &&
+          actualbit==(uint8_t)(old|a));
+
+  } else {
+   assert(c.a==2);
+   for(unsigned i=0;i<2;i++) {
+    assert(theron_v1_startup_selected_slot_step(bus,&c,jp,&cycles));
+    callcycles+=cycles;
+   }
+   assert(c.pc==(jp?0x45ddu:0x45e3u) && c.sp==0xee && callcycles==14u);
+   assert(sc_word(bus,0xef,jp?0x5d99u:0x5d9bu));
+   assert(sc_word(bus,0xf1,jp?0xce3bu:0xce4eu));
+   assert(theron_v1_scene_cold_bus_read(bus,op1,&actual) && actual==expected);
+   assert(theron_v1_scene_cold_bus_read(bus,op2,&actual) && actual==expected);
+  }
+ }
+ bus->mpr[6]=old;
+}
 static void selected_glyph_return(const TheronV1StartupFarSource *source,
  TheronV1SceneColdMappedBus *bus,const TheronV1ColdCpu *cpu,uint8_t *ram)
 {
@@ -570,6 +641,7 @@ static void run(const char *path,const char *md5,bool jp)
    transfer(&source,&bus,&cpu,ram,cd);
    if(sp==0xebu) selected_glyph_return(&far,&bus,&cpu,ram);
   }
+  if(sp==0xebu) selected_caller(&bus,ram,cd,jp);
   if(jp || sp!=0xebu) assert(bus.mpr[6]==0x6d);
  }
  free(cd);

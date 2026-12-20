@@ -1058,6 +1058,201 @@ static void first_exec_entry(const char *path,bool jp)
     for(unsigned i=0;i<3;i++)
         assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(0x40d9u+i),&retry[i]));
     assert(retry[0]==0x4cu && retry[1]==0x48u && retry[2]==0x61u);
+    /* The idle pad bypasses the installed retry jump. The live stream
+     * pointer is preserved for the following indexed dispatch. */
+    uint16_t before_restart=(uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8));
+    unsigned restart_steps=0;
+    bool entered_restart=false;
+    for(unsigned i=0;i<2000u && c.pc!=0x40dcu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"stream restart pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        if(c.pc==0x6148u) entered_restart=true;
+        entry_clock_advance(&clock,cycles);
+        ++restart_steps;
+    }
+    assert(!entered_restart && restart_steps && c.pc==0x40dcu && c.sp==0xfdu);
+    assert((uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8))==before_restart);
+    for(unsigned i=0;i<3;i++)
+        assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(0x40d9u+i),&retry[i]));
+    assert(retry[0]==0x4cu && retry[1]==0x48u && retry[2]==0x61u);
+    unsigned dispatch_next=0;
+    for(unsigned i=0;i<8u && c.pc!=0x40e1u;i++) {
+        unsigned cycles=0;
+        assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles)==
+            THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++dispatch_next;
+    }
+    assert(dispatch_next && c.pc==0x40e1u && c.sp==0xfdu);
+    unsigned fourth_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&fourth_cycles)==
+        THERON_LOADED_ENTRY_STEP && fourth_cycles);
+    assert(c.pc==0x4291u && c.sp==0xfdu);
+    entry_clock_advance(&clock,fourth_cycles);
+    uint16_t idle_stream=(uint16_t)(ram[0x1cu]|((uint16_t)ram[0x1du]<<8));
+    uint8_t idle_index,idle_lo,idle_hi;
+    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(idle_stream+1u),&idle_index));
+    uint16_t idle_table=(uint16_t)(0x6800u+(uint8_t)(idle_index<<1));
+    assert(theron_v1_scene_cold_bus_read(&host.bus,idle_table,&idle_lo));
+    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)(idle_table+1u),&idle_hi));
+    unsigned idle_steps=0;
+    for(unsigned i=0;i<64u && c.pc!=0x40ccu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"stream idle call pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++idle_steps;
+    }
+    assert(idle_steps && c.pc==0x40ccu && c.sp==0xf7u);
+    assert(ram[0x1cu]==idle_lo && ram[0x1du]==idle_hi);
+    assert(ram[0x1f8u]==0xbcu && ram[0x1f9u]==0x42u);
+    /* The indexed cursor call invokes the same pad scan with its
+     * continuation and saved stream pointer still on the stack. */
+    unsigned nested_scan=0;
+    for(unsigned i=0;i<2000u && c.pc!=0x40d2u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested scan pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++nested_scan;
+    }
+    assert(nested_scan && c.pc==0x40d2u && c.sp==0xf7u);
+    unsigned nested_dispatch=0;
+    for(unsigned i=0;i<8u && c.pc!=0x40e1u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested dispatch pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++nested_dispatch;
+    }
+    assert(nested_dispatch && c.pc==0x40e1u && c.sp==0xf7u);
+    unsigned nested_jump=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&nested_jump)==
+        THERON_LOADED_ENTRY_STEP && nested_jump);
+    assert(c.pc==0x4214u && c.sp==0xf7u);
+    entry_clock_advance(&clock,nested_jump);
+    unsigned tile_steps=0;
+    for(unsigned i=0;i<32u && c.pc!=0x421fu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested tile pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++tile_steps;
+    }
+    assert(tile_steps && c.pc==0x421fu && c.sp==0xf5u);
+    assert(ram[0x1f6u]==0x18u && ram[0x1f7u]==0x42u &&
+        ram[0x1f8u]==0xbcu && ram[0x1f9u]==0x42u);
+    unsigned tile_call=0;
+    for(unsigned i=0;i<32u && c.pc!=0x4f5eu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested tile call pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++tile_call;
+    }
+    assert(tile_call && c.pc==0x4f5eu && c.sp==0xf3u);
+    assert(ram[0x1f4u]==0x2fu && ram[0x1f5u]==0x42u);
+    /* The tile helper loads the work-record offset and calls the shared
+     * transfer routine with the nested stage frame still on the stack. */
+    unsigned transfer_prefix=0;
+    for(unsigned i=0;i<8u && c.pc!=0x3114u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"tile transfer pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++transfer_prefix;
+    }
+    assert(transfer_prefix && c.pc==0x3114u && c.sp==0xf1u);
+    assert(ram[0x1f2u]==0x64u && ram[0x1f3u]==0x4fu &&
+        ram[0x1f4u]==0x2fu && ram[0x1f5u]==0x42u);
+    /* Run the source transfer setup up to its indexed jump. */
+    unsigned transfer_steps=0;
+    for(unsigned i=0;i<64u && c.pc!=0x313fu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"tile mapper pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++transfer_steps;
+    }
+    assert(transfer_steps && c.pc==0x313fu);
+    unsigned map_cycles=0;
+    assert(theron_v1_native_loaded_entry_step(&host.bus,&c,&map_cycles)==
+        THERON_LOADED_ENTRY_STEP && map_cycles);
+    assert(c.pc==0x329bu && c.x==4u && c.sp==0xebu);
+    entry_clock_advance(&clock,map_cycles);
+    unsigned map_steps=0;
+    for(unsigned i=0;i<32u && c.pc!=0x32ddu;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested mapper pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++map_steps;
+    }
+    assert(map_steps && c.pc==0x32ddu);
+    unsigned map_call=0;
+    for(unsigned i=0;i<8u && c.pc!=0x3206u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"nested mapper call pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++map_call;
+    }
+    assert(map_call && c.pc==0x3206u && c.sp==0xe7u);
+    assert(ram[0x1e8u]==0xdfu && ram[0x1e9u]==0x32u);
+    unsigned map_service=0;
+    for(unsigned i=0;i<32u && c.pc!=0x32e0u;i++) {
+        assert((c.p&4u) || (!directory_display.irq_asserted &&
+            !theron_v1_cd_drive_irq_pending(&drive)));
+        unsigned cycles=0;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&host.bus,&c,&cycles);
+        if(r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"tile mapper service pc=%04x sp=%02x result=%d\n",c.pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        entry_clock_advance(&clock,cycles);
+        ++map_service;
+    }
+    assert(map_service && c.pc==0x32e0u && c.sp==0xe9u);
     directory_video_active=false;
     directory_cpu=NULL; directory_drive=NULL;
     theron_v1_cd_media_close(media);

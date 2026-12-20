@@ -1,3 +1,5 @@
+#include "theron_v1_startup_selected_slot.h"
+#include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_startup_ground_renderer.h"
 #include "theron_v1_startup_ground_return.h"
@@ -1421,6 +1423,38 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         cycles=7; b->startup_sprite_far=false; b->startup_phase=START_IDLE;
         break;
     case START_RESTORE: {
+        if (b->startup_ground_selected_glyph_far) {
+            bool jp=b->startup_far_source.jp;
+            uint16_t start=jp?0xce2eu:0xce41u, empty=jp?0xce55u:0xce68u;
+            if (c.core.pc==(jp?0x45ddu:0x45e3u) || c.core.pc==empty+5u)
+                return boundary(b,0); /* far gateway / next external JSR */
+            if ((c.core.pc>=start && c.core.pc<=start+11u) || c.core.pc==empty ||
+                c.core.pc==(jp?0x5d97u:0x5d99u) ||
+                c.core.pc==(jp?0x5ba3u:0x5ba5u) ||
+                c.core.pc==(jp?0x5ba6u:0x5ba8u) ||
+                c.core.pc==(jp?0x5ba9u:0x5babu)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_slot_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu);
+                break;
+            }
+        }
+        if (b->startup_ground_selected_glyph_far &&
+            ((c.core.pc>=(b->startup_far_source.jp?0xce19u:0xce2cu) &&
+              c.core.pc<=(b->startup_far_source.jp?0xce2cu:0xce3fu)) ||
+             (c.core.pc>=(b->startup_far_source.jp?0xce6cu:0xce7fu) &&
+              c.core.pc<=(b->startup_far_source.jp?0xce82u:0xce95u)) ||
+             (c.core.pc>=(b->startup_far_source.jp?0x44e7u:0x44edu) &&
+              c.core.pc<=(b->startup_far_source.jp?0x44f0u:0x44f6u)) ||
+             (c.core.pc>=(b->startup_far_source.jp?0x46d2u:0x46d8u) &&
+              c.core.pc<=(b->startup_far_source.jp?0x46f8u:0x46feu)))) {
+            TheronV1ColdCpu cpu=startup_cold(c);
+            if (!theron_v1_startup_selected_caller_step(&h->bus,&cpu,
+                    b->startup_far_source.jp,&cycles)) goto invalid;
+            c=startup_cpu(cpu);
+            break;
+        }
         if (b->startup_ground_selected_glyph_far &&
             c.core.pc==(b->startup_far_source.jp?0x5deeu:0x5df0u)) {
             if (!b->startup_far_source.jp) {
@@ -1431,18 +1465,14 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             }
             if (!theron_v1_startup_selected_glyph_resume_step(&b->startup_far_source,
                     &c,h->bus.mpr,&io,&cycles)) goto invalid;
-            b->startup_ground_selected_glyph_far=false;
-            b->startup_phase=START_IDLE;
+            b->startup_phase=START_RESTORE;
             break;
         }
         if (b->startup_ground_selected_glyph_far && !b->startup_far_source.jp &&
             (c.core.pc==0x5df7u || c.core.pc==0x5dfau)) {
             if (!theron_v1_startup_selected_glyph_resume_step(&b->startup_far_source,
                     &c,h->bus.mpr,&io,&cycles)) goto invalid;
-            if (c.core.pc==0xce2cu) {
-                b->startup_ground_selected_glyph_far=false;
-                b->startup_phase=START_IDLE;
-            }
+            if (c.core.pc==0xce2cu) b->startup_phase=START_RESTORE;
             break;
         }
         if (b->startup_ground_outer_restore &&
@@ -1666,6 +1696,16 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         if (cpu.pc==(b->startup_far_source.jp?0xdc6fu:0xde21u)) {
             /* The serializer owns the live frame from here and replaces
              * the loaded program after its CD read. */
+            uint8_t lo,hi;
+            if (theron_v1_scene_cold_bus_read(&h->bus,0x21fe,&lo) && lo==0x88u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21ff,&hi) && hi==0x40u) {
+                /* The subsequent CD read replaces this main-loop program.
+                 * The game owner handles the serializer and post-CD boot. */
+                b->game.scene_main_waiting=false;
+                b->game.scene_init_active=false;
+                b->game.scene_main_active=false;
+                b->phase=BOOT_GAME;
+            }
             b->startup_game_far=false; b->startup_phase=START_IDLE;
         } else if (cpu.pc==0xe02du || cpu.pc==0xe018u)
             b->startup_phase=START_GAME_HW;
@@ -1972,9 +2012,38 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (r==THERON_NATIVE_GAME_TIMED_SCENE_CALL) return boundary(b,0);
-        /* The main-loop service body is still an external owner. Preserve
-         * its live JSR frame and expose the existing boundary. */
-        if (r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) return boundary(b,0);
+        /* Admit the source-qualified save call from the main loop. Other
+         * service bodies retain their existing boundary. */
+        if (r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
+            /* The $4084 main-loop call enters the same resident program
+             * as $4045. The far wrapper has already installed its frame.
+             * Continue the source-qualified prologue before transferring
+             * to the game-owned serializer. */
+            uint16_t target=b->startup_far_source.jp?0xdc60u:0xde12u;
+            uint8_t lo,hi,op,dl,dh;
+            if (h->cpu.pc==target && h->cpu.sp==0xfau &&
+                b->game.scene_main_waiting && !t->pending_master &&
+                !b->game.scene_prelude_remaining && h->bus.mpr[2]==0x68u &&
+                h->bus.mpr[6]==0x6du &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21fb,&lo) &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21fc,&hi) &&
+                lo==(b->startup_far_source.jp?0x21u:0x27u) && hi==0x46u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21fd,&op) && op==0x69u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21fe,&lo) && lo==0x88u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x21ff,&hi) && hi==0x40u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x4084,&op) && op==0x20u &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x4087,&dl) &&
+                theron_v1_scene_cold_bus_read(&h->bus,0x4088,&dh) &&
+                dl==(b->startup_far_source.jp?0x60u:0x12u) &&
+                dh==(b->startup_far_source.jp?0xbcu:0xbeu)) {
+                b->previous=b->game.previous_p;
+                b->startup_game_far=true;
+                b->startup_phase=START_GAME_TARGET;
+                b->phase=BOOT_LOADED;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            return boundary(b,0);
+        }
         if (r==THERON_NATIVE_GAME_TIMED_UNSUPPORTED || r==THERON_NATIVE_GAME_TIMED_IRQ_OTHER ||
             r==THERON_NATIVE_GAME_TIMED_IRQ_HANDLER) return boundary(b,vec);
         return fail(b);

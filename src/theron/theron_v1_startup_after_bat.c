@@ -339,8 +339,22 @@ bool theron_v1_startup_game_target_step(const TheronV1StartupAfterBatSource *s,
     for (unsigned i=0;i<sizeof s->game_tile;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(tile+i),&v) ||
             v!=s->game_tile[i]) return false;
+    /* The main loop also invokes this resident program at $4084.
+     * Its inline descriptor is the same as the cold-entry call at $4045,
+     * but the far wrapper leaves a different adjusted return word. */
+    uint8_t caller_lo;
+    if (!theron_v1_scene_cold_bus_read(b,0x21fe,&caller_lo)) return false;
+    bool main_call=caller_lo==0x88u;
+    if (main_call) {
+        const uint8_t call[]={0x20,s->jp?0xddu:0xe3u,0x45,
+            s->jp?0x60u:0x12u,s->jp?0xbcu:0xbeu};
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4084u+i),&v) ||
+                v!=call[i]) return false;
+    }
     const uint8_t frame[]={s->jp?0x62u:0x14u,s->jp?0xdcu:0xdeu,
-        (uint8_t)(wrapper-1u),(uint8_t)((wrapper-1u)>>8),0x69,0x49,0x40};
+        (uint8_t)(wrapper-1u),(uint8_t)((wrapper-1u)>>8),0x69,
+        main_call?0x88u:0x49u,0x40};
     /* The game-entry prologue calls three System Card services before
      * falling through to the resident serializer. Keep their real JSR
      * frames and let the VBlank service execute its nested wait. */
