@@ -2064,13 +2064,18 @@ original party teleporter to map 24, then walks west through normal runtime
 movement. At `(5,1)`, `(4,1)` and `(3,1)`, M11 accepts frames with 86 item
 materials and no blocked draws. From `(3,1)`, an M11 pointer click picks up
 original DB8 `0x201e` into the cursor. This proves that test-selected
-navigation and pickup path. The test selects hero 0's action hand through the
-runtime API, opens the inventory panel through M11 input, and uses the
-original M11 mouth event to consume that source-kind-8 potion: HP rises from
-830 to 893, while mana, stamina and equipped hand slots stay unchanged. The same
-DB8 becomes an empty flask (`W2=0x1400`) in the cursor and remains detached
-from the floor chain. This does not prove natural campaign arrival at map 41,
-allocation-failure behavior, other potion kinds, or other editions.
+navigation and pickup path. The test selects hero 0's action hand through its
+source-positioned M11 pointer event, opens the inventory panel through M11
+input, and uses the original M11 mouth event to consume that source-kind-8
+potion: HP rises from 830 to 893, while mana, stamina and equipped hand slots
+stay unchanged. The same DB8 becomes an empty flask (`W2=0x1400`) in the
+cursor and remains detached from the floor chain. This does not prove natural
+campaign arrival at map 41, allocation-failure behavior, or other potion kinds.
+
+A separate original Macintosh NEW GAME test takes the same map-41 party
+teleporter and walks to map-24 `(5,1)`. M11 accepts a frame with 85 item
+materials, 85 item traces and no blocked draws. It verifies the dense-pile
+rendering gate for that edition, not Mac pickup or potion consumption.
 
 ## DM2 DOS current-square floor pickup (2026-12-19)
 

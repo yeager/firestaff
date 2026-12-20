@@ -305,14 +305,17 @@ borrowed item pixel pointers were invalidated while the list was built,
 blocking the M11 frame. Frame-owned copies now let a test-selected party
 enter map 24 through its original map-41 teleporter, walk toward the pile,
 render all 86 materials and pick up original DB8 `0x201e` through M11.
-After runtime action-hand selection and M11 inventory-panel opening, the
-original kind-8 potion reaches the M11 mouth event, raises hero HP from 830
-to 893 and becomes an empty flask in the cursor. Other potion kinds and
-natural campaign arrival at map 41 remain unverified.
+After source-positioned M11 action-hand selection and inventory-panel
+opening, the original kind-8 potion reaches the M11 mouth event, raises
+hero HP from 830 to 893 and becomes an empty flask in the cursor. Other
+potion kinds and natural campaign arrival at map 41 remain unverified.
+An original Macintosh test takes the same teleporter and presents 85
+item materials with an accepted M11 frame and no blocked draws at map-24
+`(5,1)`. Mac potion pickup/consumption and Amiga/FM Towns dense-pile
+rendering remain open.
 Natural campaign navigation to map 19's water square, exact source zone
-admission
-across all view cells, multiple dense visible squares that exceed the global
-256-item bound, and other platform cases remain open. SKProject
+admission across all view cells, multiple dense visible squares that exceed
+the global 256-item bound, and other platform cases remain open. SKProject
 `SKULLWIN/c_gui_vp.cpp:3935-4066` and `c_events.cpp:~785-900` walk record
 links beyond eight items. Verify exact source click-zone activation and
 16-position wrapping across other maps and editions. In particular,
