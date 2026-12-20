@@ -1743,6 +1743,19 @@ original-media tests pass after the change. The surveyed DOS
 save's DB9 records did not expose a differing class value, so this is source
 parity with regression coverage, not an observed retail visual correction.
 
+## DM2 DOS cursor-owned food and water (2026-12-19)
+
+DOS mouth event 70 reads food and charged water from the cursor. Firestaff's
+food transaction now clears only that cursor before deallocation; charged
+water retains it and spends one charge. Both accept a cursor object distinct
+from the active hero's equipped hand. Separate original `sksave2.bak`
+in-memory candidates move an existing inventory food or charged-water item
+to the cursor, then check the meter, record state, cursor, unchanged equipped
+slot and snapshot inventory mirror. DOS viewport floor pickup now places its
+detached item only in the cursor; the authenticated map-16 New Game food test
+checks the equipped slot remains unchanged after pickup and mouth consumption.
+That test sets its pose to the source square; campaign navigation remains open.
+
 ## DM2 DOS water item mouth action (2026-12-19)
 
 DOS `SKW_IS_MISCITEM_DRINK_WATER` (`SKWINDOS/dm2byb.cpp:935-948`)

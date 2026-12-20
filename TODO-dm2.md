@@ -1529,6 +1529,13 @@ its bounded map-16 same-square floor pickup-to-mouth food route is verified.
 The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
+DOS mouth event 70 now accepts cursor-only GDAT food and charged-water items;
+the former clears only the cursor while the latter keeps it and spends one
+charge. Separate SKSAVE2 candidate fixtures prove hero food/water, record
+state and unchanged equipped slot/snapshot. Viewport floor pickup now places
+the detached item only in the cursor; the authenticated map-16 New Game food
+path checks the equipped slot through pickup and mouth consumption. Campaign
+navigation to that tile, food animation and other editions remain open.
 DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
 and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`

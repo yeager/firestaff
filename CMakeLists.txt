@@ -67412,6 +67412,28 @@ add_executable(test_dm2_v1_dos_m11_chest_pointer_real_media
     tests/test_dm2_v1_dos_m11_chest_pointer_real_media.c)
 add_executable(test_dm2_v1_dos_m11_potion_antidote_real_media
     tests/test_dm2_v1_dos_m11_potion_antidote_real_media.c)
+foreach(dm2_cursor_consumable IN ITEMS food water)
+    add_executable(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        tests/test_dm2_v1_dos_cursor_consumables_real_media.c)
+    if(dm2_cursor_consumable STREQUAL "water")
+        target_compile_definitions(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+            PRIVATE TEST_WATER=1)
+    endif()
+    target_include_directories(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        PRIVATE firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+            PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media
+        COMMAND test_dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media)
+    set_tests_properties(dm2_v1_dos_cursor_${dm2_cursor_consumable}_real_media PROPERTIES
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        SKIP_RETURN_CODE 77
+        LABELS "dm2;dos;cursor;mouth;real-media;in-memory")
+endforeach()
 add_executable(test_dm2_v1_dos_m11_potion_cursor_real_media
     tests/test_dm2_v1_dos_m11_potion_cursor_real_media.c)
 target_include_directories(test_dm2_v1_dos_m11_potion_cursor_real_media PRIVATE
