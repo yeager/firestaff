@@ -6970,7 +6970,17 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                  !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 5,
+              "F31E F7004 GAME retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                  view.csbFmtownsUtilityAckVblanksRemaining == 1,
+              "F31E F7004 waits four VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityGameSourceDialogActive &&
                   view.csbFmtownsUtilitySourceFromEditor,
               "F31E F7004 GAME asks which saved game to load");
         (void)M11_GameView_HandlePointerButton(
@@ -6985,9 +6995,25 @@ int main(int argc, char **argv)
         (void)M11_GameView_HandlePointerButton(
             &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
+            &view, 150, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityLoadDialogActive == 4,
+              "F31E F7004 CANCEL retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilityLoadDialogActive,
+              "F31E F7004 CANCEL restores the editor");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        result = M11_GameView_HandlePointerButton(
             &view, 200, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  !view.csbFmtownsUtilityLoadDialogActive &&
+                  view.csbFmtownsUtilityLoadDialogActive == 3 &&
+                  !view.csbFmtownsUtilityFilePickerActive,
+              "F31E F7004 PORTRAIT retains its inverted choice");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
                   view.csbFmtownsUtilityFilePickerActive,
               "F31E C06 F7004 PORTRAIT enters the source-owned file picker");
         memset(framebuffer, 0, sizeof(framebuffer));
@@ -7402,7 +7428,12 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              !view.csbFmtownsUtilityLoadDialogActive &&
+                              view.csbFmtownsUtilityLoadDialogActive == 2 &&
+                              !view.csbFmtownsUtilityGameSourceDialogActive,
+                          "F31J F7004 GAME retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
                               view.csbFmtownsUtilityGameSourceDialogActive &&
                               view.csbFmtownsUtilitySourceFromEditor,
                           "F31J F7004 GAME asks which saved game to load");
@@ -7422,8 +7453,30 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              !view.csbFmtownsUtilityLoadDialogActive,
+                              view.csbFmtownsUtilityLoadDialogActive == 4 &&
+                              view.csbFmtownsUtilityAckVblanksRemaining == 5,
+                          "F31J F7004 CANCEL retains its inverted choice");
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(!view.csbFmtownsUtilityLoadDialogActive,
                           "F31J F7004 cancel returns to the editor");
+                    if (view.csbFmtownsUtilityPortraitCatalog.valid) {
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        result = M11_GameView_HandlePointerButton(
+                            &view, 400, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                                  view.csbFmtownsUtilityLoadDialogActive == 3 &&
+                                  !view.csbFmtownsUtilityFilePickerActive,
+                              "F31J F7004 PORTRAIT retains its inverted choice");
+                        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                        (void)M11_GameView_AdvanceIdleTick(&view);
+                        CHECK(!view.csbFmtownsUtilityLoadDialogActive &&
+                                  view.csbFmtownsUtilityFilePickerActive,
+                              "F31J F7004 PORTRAIT opens the picker after five VBlanks");
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    }
                 }
                 result = M11_GameView_HandlePointerButton(
                     &view, 580, 134, DM1_V1_MOUSE_MASK_LEFT_PC34);

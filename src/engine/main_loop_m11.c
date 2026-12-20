@@ -14493,6 +14493,11 @@ static int m11_csb_fmtowns_utility_handle_keydown(
         if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
         return 1;
     }
+    if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
+        gameView->csbFmtownsUtilityLoadDialogActive) {
+        if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+        return 1;
+    }
     /* G2263 accepts Return for both F31 editions. */
     if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
         (gameView->csbFmtownsUtilitySaveDialogActive == 2 ||

@@ -21276,8 +21276,10 @@ static void m11_csb_fmtowns_utility_invert_save_choice(M11_GameViewState *state)
         {{160,297,202,237}, {330,475,202,237}, {246,393,252,287}}
     };
     int stage = state->csbFmtownsUtilitySaveDialogActive;
+    int load_stage = state->csbFmtownsUtilityLoadDialogActive;
     int japanese = !!state->csbFmtownsUtilityJapaneseEditorActive;
-    int choice = stage >= 8 ? stage - 8 : stage - 5;
+    int choice = load_stage >= 2 && load_stage <= 4 ? load_stage - 2 :
+                 stage >= 8 ? stage - 8 : stage - 5;
     int width = japanese ? 640 : 320;
     uint8_t *pixels = japanese ? state->csbFmtownsUtilityJapanesePixels
                                : state->csbFmtownsUtilityPixels;
@@ -21300,10 +21302,31 @@ static M11_GameInputResult m11_csb_fmtowns_utility_queue_save_choice(
         ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
 }
 
+/* F7004 uses the same F7072 choice boxes and five VBlanks as F7001.
+ * Load states 2..4 wait; 5..7 continue on idle. */
+static M11_GameInputResult m11_csb_fmtowns_utility_queue_load_choice(
+    M11_GameViewState *state, int choice)
+{
+    state->csbFmtownsUtilityLoadDialogActive = 1 + choice;
+    state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+    state->csbFmtownsUtilityAckVblankPhase = 0u;
+    return m11_csb_redraw_fmtowns_utility(state)
+        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+}
+
 static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
 {
     CSB_V1_FmtownsUtilityRenderReceipt rendered;
     if (!state || !state->csbFmtownsUtilityBound) return 0;
+    if (state->csbFmtownsUtilityLoadDialogActive >= 5 &&
+        state->csbFmtownsUtilityLoadDialogActive <= 7) {
+        int stage = state->csbFmtownsUtilityLoadDialogActive;
+        int drawn;
+        state->csbFmtownsUtilityLoadDialogActive = 0;
+        drawn = m11_csb_redraw_fmtowns_utility(state);
+        state->csbFmtownsUtilityLoadDialogActive = stage;
+        return drawn;
+    }
     if (state->csbFmtownsUtilitySaveDialogActive >= 8 &&
         state->csbFmtownsUtilitySaveDialogActive <= 10) {
         int stage = state->csbFmtownsUtilitySaveDialogActive;
@@ -21500,7 +21523,7 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
         return drawn;
     }
     if (state->csbFmtownsUtilityLoadDialogActive) {
-        return csb_v1_fmtowns_utility_render_load_dialog(
+        int drawn = csb_v1_fmtowns_utility_render_load_dialog(
             &state->csbFmtownsUtilityHandoffReceipt,
             &state->csbFmtownsUtilityMenuReceipt,
             &state->csbFmtownsUtilityFontReceipt,
@@ -21510,6 +21533,8 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             state->csbFmtownsUtilitySelectedColor,
             state->csbFmtownsUtilityPixels,
             sizeof(state->csbFmtownsUtilityPixels), &rendered);
+        if (drawn) m11_csb_fmtowns_utility_invert_save_choice(state);
+        return drawn;
     }
     return csb_v1_fmtowns_utility_render_editor(
         &state->csbFmtownsUtilityHandoffReceipt,
@@ -22488,6 +22513,9 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         }
         return M11_GAME_INPUT_REDRAW;
     }
+    if (state->csbFmtownsUtilityLoadDialogActive >= 2 &&
+        state->csbFmtownsUtilityLoadDialogActive <= 7)
+        return M11_GAME_INPUT_REDRAW;
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
@@ -22503,16 +22531,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (state->csbFmtownsUtilityLoadDialogActive &&
             (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 80 && x <= 148 && y >= 101 && y <= 118) {
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-            state->csbFmtownsUtilitySourceFromEditor = 1;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
-            if (!m11_csb_redraw_fmtowns_utility(state)) {
-                state->csbFmtownsUtilityLoadDialogActive = 1;
-                state->csbFmtownsUtilitySourceFromEditor = 0;
-                state->csbFmtownsUtilityGameSourceDialogActive = 0;
-                return M11_GAME_INPUT_IGNORED;
-            }
-            return M11_GAME_INPUT_REDRAW;
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 1);
         }
         /* F7001 choice 2 writes the selected CMP to the dedicated
          * writable portrait medium through the language-bound mapping. */
@@ -22526,19 +22545,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (state->csbFmtownsUtilityLoadDialogActive &&
             (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 165 && x <= 237 && y >= 101 && y <= 118) {
-            if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
-                !csb_v1_fmtowns_utility_file_picker_open(
-                    &state->csbFmtownsUtilityPortraitCatalog, 0u,
-                    &state->csbFmtownsUtilityFilePicker))
-                return M11_GAME_INPUT_IGNORED;
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-            state->csbFmtownsUtilityFilePickerActive = 1;
-            if (!m11_csb_redraw_fmtowns_utility(state)) {
-                state->csbFmtownsUtilityFilePickerActive = 0;
-                state->csbFmtownsUtilityLoadDialogActive = 1;
-                return M11_GAME_INPUT_IGNORED;
-            }
-            return M11_GAME_INPUT_REDRAW;
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 2);
         }
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
             x >= 123 && x <= 196 && y >= 126 && y <= 143) {
@@ -22546,9 +22553,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
              * Other choices still require the Japanese medium transaction. */
             if (state->csbFmtownsUtilitySaveDialogActive)
                 return m11_csb_fmtowns_utility_queue_save_choice(state, 3);
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-            return m11_csb_redraw_fmtowns_utility(state)
-                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 3);
         }
         return M11_GAME_INPUT_REDRAW;
     }
@@ -22630,27 +22635,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if (state->csbFmtownsUtilityLoadDialogActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
-        if (x >= 80 && x <= 148 && y >= 108 && y <= 116) {
-            /* F7004 calls F7051(C0_GAME_SOURCE), which first asks
-             * G7085/G7065 which saved game to load. */
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-            state->csbFmtownsUtilitySourceFromEditor = 1;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
-        } else if (x >= 165 && x <= 237 && y >= 108 && y <= 116) {
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-            if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
-                !csb_v1_fmtowns_utility_file_picker_open(
-                    &state->csbFmtownsUtilityPortraitCatalog, 0u,
-                    &state->csbFmtownsUtilityFilePicker)) {
-                m11_set_status(state, "CSB FM TOWNS", "CMP CATALOG UNAVAILABLE");
-                return M11_GAME_INPUT_IGNORED;
-            }
-            state->csbFmtownsUtilityFilePickerActive = 1;
-        } else if (x >= 123 && x <= 196 && y >= 128 && y <= 136) {
-            state->csbFmtownsUtilityLoadDialogActive = 0;
-        } else return M11_GAME_INPUT_REDRAW;
-        return m11_csb_redraw_fmtowns_utility(state)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        if (x >= 80 && x <= 148 && y >= 108 && y <= 116)
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 1);
+        if (x >= 165 && x <= 237 && y >= 108 && y <= 116)
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 2);
+        if (x >= 123 && x <= 196 && y >= 128 && y <= 136)
+            return m11_csb_fmtowns_utility_queue_load_choice(state, 3);
+        return M11_GAME_INPUT_REDRAW;
     }
     if (state->csbFmtownsUtilityFilePickerActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
@@ -46207,6 +46198,16 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         state->csbFmtownsUtilitySaveDialogActive = stage == 4 ? 0 : stage + 3;
         (void)m11_csb_redraw_fmtowns_utility(state);
     }
+    if (state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityLoadDialogActive >= 2 &&
+        state->csbFmtownsUtilityLoadDialogActive <= 4 &&
+        csb_v1_fmtowns_switch_advance_vblanks(
+            &state->csbFmtownsUtilityAckVblankPhase,
+            &state->csbFmtownsUtilityAckVblanksRemaining,
+            elapsedMs > 1000u ? 1000000u : elapsedMs * 1000u)) {
+        state->csbFmtownsUtilityLoadDialogActive += 3;
+        (void)m11_csb_redraw_fmtowns_utility(state);
+    }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
         csb_v1_fmtowns_utility_file_picker_hold_advance(
             &state->csbFmtownsUtilityFilePicker, elapsedMs))
@@ -47773,6 +47774,28 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityLoadDialogActive >= 5 &&
+        state->csbFmtownsUtilityLoadDialogActive <= 7) {
+        int choice = state->csbFmtownsUtilityLoadDialogActive - 4;
+        state->csbFmtownsUtilityLoadDialogActive = 0;
+        if (choice == 1) {
+            state->csbFmtownsUtilitySourceFromEditor = 1;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        } else if (choice == 2) {
+            if (!state->csbFmtownsUtilityPortraitCatalog.valid ||
+                !csb_v1_fmtowns_utility_file_picker_open(
+                    &state->csbFmtownsUtilityPortraitCatalog, 0u,
+                    &state->csbFmtownsUtilityFilePicker)) {
+                state->csbFmtownsUtilityLoadDialogActive = 1;
+                m11_set_status(state, "CSB FM TOWNS", "CMP CATALOG UNAVAILABLE");
+            } else {
+                state->csbFmtownsUtilityFilePickerActive = 1;
+            }
+        }
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->csbFmtownsUtilityBound &&
         state->csbFmtownsUtilitySaveDialogActive >= 8 &&
         state->csbFmtownsUtilitySaveDialogActive <= 10) {

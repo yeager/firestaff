@@ -5973,3 +5973,10 @@ CLIKVIEW.C F0377 queues C10 for the next source pass after the input
 wait. The Amiga bridge now accounts for the clock already advanced by
 F0002 and resumes the source pass immediately. A synthetic boot-bridge
 regression covers Atari, Amiga and FM Towns clock boundaries.
+
+## CSB F31 load choice acknowledgement (2026-12-20)
+
+CEDT001.C F7004 inverts the selected GAME, PORTRAIT or CANCEL box,
+waits five VBlanks and restores the editor before continuing. Both F31
+languages now share the choice clock and defer the next dialog. Full
+original-media interaction remains unverified.
