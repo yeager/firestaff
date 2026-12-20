@@ -90,9 +90,15 @@ static int dm1m3_c14(M11_GameViewState *s)
  if(dm1m3_last_spell<0)return 1;
  int i=dm1m3_last_spell;const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
  M3_REQUIRE(dm1topaz_word(raw)==s->world.things->projectiles[i].next,"observed real C14 raw/typed native lifetime remains synchronized");
- if(dm1topaz_word(raw)==THING_NONE){int events=0;for(int e=0;e<s->world.timeline.count;e++)events+=s->world.timeline.events[e].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[e].aux0==i;
-  M3_REQUIRE(!s->world.projectiles.entries[i].reserved3&&s->world.things->projectiles[i].eventIndex==0xffff&&dm1topaz_word(raw+6)==0xffff&&
-   dm1cavern_owners(s,(unsigned short)(0x3800|i))==0&&!events,"actual map3 Fireball retirement clears raw, typed, runtime, physical and C49 ownership");
+ if(dm1topaz_word(raw)==THING_NONE){int events=0;int native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+  int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+  for(int e=0;e<rows;e++){struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+   if(native){if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,e,&source,&payload))continue;}
+   else payload=s->world.timeline.events[e];
+   events+=payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==i;}
+  /* PROJEXPL.C F0215 frees C14 through Next; EventIndex remains stale. */
+  M3_REQUIRE(!s->world.projectiles.entries[i].reserved3&&s->world.things->projectiles[i].eventIndex==dm1topaz_word(raw+6)&&
+   dm1cavern_owners(s,(unsigned short)(0x3800|i))==0&&!events,"actual map3 Fireball retirement clears runtime, physical and C49 ownership while preserving source raw/typed fields");
   dm1m3_retired_spell=i;dm1m3_last_spell=-1;
   fprintf(stderr,"actual map3 C14 retirement slot%d owners0 C49none tick%u\n",i,s->world.gameTick);
  }
