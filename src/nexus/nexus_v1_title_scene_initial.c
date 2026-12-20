@@ -770,6 +770,27 @@ int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed)
+{
+    uint32_t timer;
+    int active;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)processed, sizeof(*processed)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    active = initial_long(ram + 0x82d0c) == 4;
+    if (active) {
+        timer = (uint32_t)initial_long(ram + 0x82d24) + ticks;
+        initial_store_long(ram + 0x82d24, timer);
+        if (timer < 0x80000000U && timer > 1800U)
+            initial_store_long(ram + 0x64634, 8);
+    }
+    *processed = active;
+    return 1;
+}
+
 int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan)

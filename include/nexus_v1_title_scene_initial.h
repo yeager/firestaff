@@ -231,6 +231,11 @@ typedef struct {
 int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan);
 
+/* State four waits for the title timer. On signed timeout it requests
+ * outer state eight at 06064634. The source leaves state four intact. */
+int nexus_v1_title_state4_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int *processed);
+
 /* State twelve advances the signed timer and handles the title confirmation
  * input. The probe result is the result of source call 0601EC24 when the
  * pending word is zero. Only event 06024B44 has a specified R4 argument.

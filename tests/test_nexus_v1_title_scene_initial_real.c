@@ -375,6 +375,33 @@ int main(int argc, char **argv)
 
     {
         static const struct {
+            uint32_t state, timer, ticks, timeout;
+        } cases[] = {{4,0,1,0},{4,1799,1,0},{4,1800,1,8},
+                     {4,UINT32_MAX,1,0},{4,0x80000000U,0,0},{12,1800,1,0}};
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        if (!owned || !expected) return 125;
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            int processed = -1;
+            memcpy(owned,ram,0x100000);
+            store_longword(owned + 0x82d0c,cases[i].state);
+            store_longword(owned + 0x82d24,cases[i].timer);
+            store_longword(owned + 0x64634,0);
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_state4_step(dm,555143,owned,0x100000,1,
+                cases[i].ticks,&processed) || processed != -1 ||
+                memcmp(owned,expected,0x100000)) return 126;
+            if (cases[i].state == 4) {
+                store_longword(expected + 0x82d24,cases[i].timer + cases[i].ticks);
+                store_longword(expected + 0x64634,cases[i].timeout);
+            }
+            if (!nexus_v1_title_state4_step(dm,555144,owned,0x100000,1,
+                cases[i].ticks,&processed) || processed != (cases[i].state == 4) ||
+                memcmp(owned,expected,0x100000)) return 127;
+        }
+        free(owned); free(expected);
+    }
+    {
+        static const struct {
             uint32_t timer, ticks, pending;
             uint16_t buttons;
             int probe;
