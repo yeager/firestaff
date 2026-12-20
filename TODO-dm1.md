@@ -4,20 +4,32 @@ Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.
 
+## Normal-resource PC34 continuation after first map-2 descent (2026-12-20)
+
+The original-media replay with the committed normal-resource profile now
+passes the live Copper Mummy, fountain and gate, the first map-2 descent,
+central chest, Matrix Gold and first exit lock. Its normal-resource controller
+omits five extra idle ticks after each Katana Slash in the Copper and northern
+Mummy encounters; the existing cooldown paths still consume native ticks.
+The assisted profile retains its former timing. The next
+stop is Creature Cavern group 19 at tick 13157, map 2 `(17,24,E)`:
+WUUF drops from HP 8 to 0 during the attempted long shelter retreat. The
+replay does not prove a complete unassisted campaign. Find a surviving route
+using native movement, combat and healing before claiming later progression.
+
 ## Gold57 and subsequent campaign verification (2026-12-15)
 
-- The normal-resource Gold57 endpoint passes. Continue verifying the live
-  Mummy encounter and Copper/fountain route without resource assistance.
-  The normal replay currently loses a champion while healing under attack.
+- The normal-resource Gold57 endpoint passed. This older replay lost a
+  champion during the Copper route; the 2026-12-20 section above supersedes
+  that failure and records the later Creature Cavern stop.
 - The assisted first map 2 descent passes. Continue the assisted campaign
   through later maps and independently verify normal-resource progression.
 
 ## Normal-resource campaign continuation (2026-12-15)
 
 - The native PC34 Iron/Solid prefix passes at map 1 (9,3,W), tick 2372.
-- Continue through the live Mummy6 group blocking the Gold57 exit after
-  AND55. The attempted normal-resource route loses a champion in combat.
-  Verify a surviving route and continue toward the remaining dungeon.
+- The earlier live Mummy6 attempt after AND55 lost a champion. The
+  2026-12-20 normal-resource continuation above now survives that group.
 
 ## Native projectile integration and current campaign gates (2026-12-14)
 
@@ -7166,10 +7178,15 @@ That does not establish exact rendered pixels for all 24 PC34 mirrors,
 host-window scaling, every graphic asset in context, or all door and plate
 interactions. Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
-instead of in the party inventory. It left inventory during the first refill
-idle tick at 1657, while all three heroes remained present. This fails
-before plate activation, so the plate actuator is not implicated by this
-test. The fixture now recovers that chest through ordinary floor input and
+instead of in the party inventory. A focused original-media tick trace shows
+hero 0 has the chest before idle tick 1656->1657, then reaches zero HP while
+the chest moves to floor `(19,3)` during that tick. The test-only refill runs
+after the death and cannot undo the drop. ReDMCSB `CHAMPION.C:1530-1550`
+`F0318_CHAMPION_DropAllObjects` and `:1560-1608`
+`F0319_CHAMPION_Kill` specify this transfer; retained party membership does
+not mean the hero survived. This fails before plate activation, so the plate
+actuator is not implicated by this test. The fixture now recovers that chest
+through ordinary floor input and
 restores the earlier plate weight displaced during pickup; both focused
 level-10 continuations pass. The unmodified resource route and complete
 campaign remain open. The separate

@@ -14268,6 +14268,24 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 600
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;campaign;keys;skip-safe")
+    set(dm1_pc34_normal_matrix_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_matrix_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_matrix_gold_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_matrix_gold.json"
+            --archive "${dm1_pc34_normal_matrix_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-matrix-gold"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_matrix_gold_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;matrix;gold;skip-safe")
+    unset(dm1_pc34_normal_matrix_archive)
     add_test(NAME m11_dm1_pc34_level9_d_chamber_route_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     # Exercise the original Ruster, spinner, button doors and D-wall route

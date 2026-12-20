@@ -5301,6 +5301,14 @@ int main(void)
     REQUIRE(dm1_pc34_map2_matrix_gold_route_real(&state, frame),
             "natural Matrix door, both original C001 sensors, genuine Gold and first exit lock passage");
     puts("PASS natural PC34 campaign through original Matrix Gold and first exit lock");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MATRIX_GOLD_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 2, 22, 30, 1);
+        puts(verified ? "PASS normal-resource PC34 Matrix Gold endpoint" :
+                        "FAIL normal-resource PC34 Matrix Gold endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     /* Actual F0070 input protects whichever caster is genuinely more hurt. */
     dm1cavern_tactical_formation = dm1gem_formation;
     dm1cavern_reserve_small_mummy_spells = 0;

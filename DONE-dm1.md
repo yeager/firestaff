@@ -9357,3 +9357,23 @@ displaces the earlier weight on plate `(20,3)`, the fixture retrieves and
 replaces the original item through ordinary inventory and floor input. It
 checks unique ownership at both steps. Both focused tests pass. This does
 not establish an unassisted full campaign or all plate interactions.
+
+## Normal-resource PC34 Copper and first map-2 descent, 2026-12-20
+
+The original-media replay using `dm1_pc34_normal_resources_probe.json`
+passes from Gold57 through the live three-creature Copper Mummy, original
+Copper/fountain gate, first map-2 descent, central chest, Matrix Gold and
+first exit lock. The normal-resource controller omits an extra five-tick idle
+after each Katana Slash in the Copper and northern Mummy fights; source
+cooldowns, movement, damage, ownership and raw/typed death checks remain live.
+The assisted ending profile retains its original waits.
+The previous first failures at ticks 4758 and 7299 move to Creature Cavern
+group 19 at tick 13157. The authenticated PC34 archive hash was unchanged
+before and after the replay. This is a verified normal-resource prefix, not
+an ending or full campaign result.
+The focused `m11_dm1_pc34_normal_matrix_gold_real` CTest registers this
+unassisted endpoint at map 2 `(22,30,E)` and passed against the original
+archive. Its runner checks that the archive and executable remain unchanged.
+The assisted full-ending profile was rerun with the original five-tick waits;
+its fixed-binary run passed authenticated END at tick 66804 in 302.66 seconds.
+The runner confirmed unchanged executable, profile and original archive.
