@@ -57946,6 +57946,17 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             return amiga_top_row_result;
         }
     }
+    /* COMMAND.C G0448 has no C083 secondary right-click row for
+     * MEDIA720 Amiga CSB. G0447 still owns the status boxes above,
+     * and G0449 owns C011 when the inventory is open. Do not let the
+     * remaining movement-page clicks reach the PC34 C002 route. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        !state->inventoryPanelActive &&
+        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
+        !(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        return M11_GAME_INPUT_IGNORED;
+    }
     {
         M11_GameInputResult fmtowns_top_row_result;
         if (m11_csb_fmtowns_top_row_pointer(state, x, y, buttonMask,

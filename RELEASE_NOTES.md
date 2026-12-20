@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Prevent CSB Amiga movement-mode right-clicks from invoking PC inventory shortcuts.
+
 - Correct CSB Atari right-click inventory routing and FM Towns utility function-key bindings.
 
 - Restore the CSB Atari Ctrl+S disk-menu route and align native Amiga and F31J dialog choices.

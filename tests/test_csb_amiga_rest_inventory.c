@@ -62,12 +62,47 @@ done:
     return ok;
 }
 
+/* COMMAND.C G0447/G0448/G0449: Amiga CSB has no movement-page
+ * C083 right-click. Status boxes still toggle C017, and G0449's
+ * screen-wide C011 closes it. */
+static int check_right_click(int variant)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    int ok = 0;
+    if (!view || !profile) goto done;
+    profile->variant_id = variant;
+    profile->runtime.variant_id = variant;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].MaximumHealth = 100;
+    profile->runtime.party_state.LeaderHandThing = THING_NONE;
+    profile->runtime.leader_index = 0;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    if (M11_GameView_HandlePointerButton(view, 100, 90, DM1_V1_MOUSE_MASK_RIGHT_PC34)
+            != M11_GAME_INPUT_IGNORED || view->inventoryPanelActive) goto done;
+    if (M11_GameView_HandlePointerButton(view, 280, 10, DM1_V1_MOUSE_MASK_RIGHT_PC34)
+            != M11_GAME_INPUT_IGNORED || view->inventoryPanelActive) goto done;
+    if (M11_GameView_HandlePointerButton(view, 10, 2, DM1_V1_MOUSE_MASK_RIGHT_PC34)
+            != M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) goto done;
+    (void)M11_GameView_HandlePointerButton(view, 100, 90, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+    ok = !view->inventoryPanelActive;
+done:
+    if (!ok) fprintf(stderr, "CSB Amiga right click failed for variant %d\n", variant);
+    free(profile);
+    free(view);
+    return ok;
+}
+
 int main(void)
 {
     const int variants[] = {CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
                             CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI};
     int ok = 1;
     for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i)
-        if (!check_rest(variants[i])) ok = 0;
+        if (!check_rest(variants[i]) || !check_right_click(variants[i])) ok = 0;
     return ok ? 0 : 1;
 }
