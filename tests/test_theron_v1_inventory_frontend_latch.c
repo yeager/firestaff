@@ -7,6 +7,11 @@
 #define theron_v1_native_boot_bridge_pad test_bridge_pad
 #include "../src/theron/theron_v1_native_frontend.c"
 #include <assert.h>
+#ifdef THERON_TEST_SDL_POINTER
+#include "../src/engine/theron_native_sdl_pointer.h"
+#include <SDL3/SDL.h>
+#endif
+
 
 typedef struct {
     TheronV1SceneColdMappedBus bus;
@@ -156,6 +161,44 @@ int main(int argc,char **argv)
     assert(theron_v1_native_frontend_pointer_motion_framebuffer(&exact,77,fy,640,400,true));
     assert(read_pad(&t,&exact,true,0)==0);
     assert(theron_v1_native_frontend_pointer_motion_framebuffer(&exact,-1,-1,640,400,false));
+#ifdef THERON_TEST_SDL_POINTER
+    /* Exercise the same SDL-window mapping and dispatch adapter as the
+     * production event loop. The dummy window retains a letterbox.
+     */
+    assert(SDL_SetHint("SDL_VIDEO_DRIVER","dummy"));
+    assert(SDL_SetHint("SDL_RENDER_DRIVER","software"));
+    assert(M11_Render_InitWithWindowMode(640,480,M11_SCALE_FIT,
+        M11_WINDOW_MODE_WINDOWED)==M11_RENDER_OK);
+    assert(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_CONTENT)==M11_RENDER_OK);
+    assert(M11_Render_SetIntegerScaling(0)==M11_RENDER_OK);
+    static unsigned char frame[320*200];
+    assert(M11_Render_PresentIndexedToResolution(frame,320,200,640,400)==M11_RENDER_OK);
+    int ww,wh,dw,dh,rx,ry,rw,rh;
+    assert(M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh));
+    assert(M11_Render_ComputeDrawablePresentationRect(ww,wh,dw,dh,640,400,
+        M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_CONTENT,&rx,&ry,&rw,&rh)==M11_RENDER_OK);
+    assert(ww==dw && wh==dh && rw==640 && rh==400 && ry>0);
+    ram[0x90e]=0;
+    ram[0xe3a+d]=(uint8_t)first.sprite_x;
+    ram[0xe7a+d]=(uint8_t)first.sprite_y;
+    TheronV1NativeFrontend sdl={0};
+    sdl.bridge=(TheronV1NativeBootBridge *)&t; sdl.viewport=&v;
+    TheronNativeSdlPoint point=theron_native_sdl_point(rx+76,ry+fy);
+    assert(point.x==76 && point.y==fy && point.width==640 && point.height==400);
+    assert(theron_native_sdl_motion(&sdl,point,true));
+    assert(theron_native_sdl_button(&sdl,point,false,true,true));
+    assert(theron_native_sdl_button(&sdl,point,false,false,true));
+    assert(read_pad(&t,&sdl,false,0)==THERON_PAD_RIGHT);
+    ram[0x90e]=1; ram[0xe3a+d]=(uint8_t)second.sprite_x;
+    ram[0xe7a+d]=(uint8_t)second.sprite_y;
+    assert(read_pad(&t,&sdl,true,0)==THERON_PAD_I);
+    point=theron_native_sdl_point(rx+76,ry-1);
+    assert(point.x<0 && point.y<0);
+    assert(theron_native_sdl_button(&sdl,point,false,true,true));
+    assert(theron_native_sdl_button(&sdl,point,false,false,true));
+    assert(read_pad(&t,&sdl,true,0)==0);
+    M11_Render_Shutdown();
+#endif
     puts("PASS: native inventory frontend pointer latch");
     return 0;
 }

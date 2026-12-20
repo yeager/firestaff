@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify native Theron inventory pointer mapping through the SDL renderer.
+
 - Extend native Theron selected callers and preserve framebuffer coordinates for inventory input.
 
 - Extend native Theron selected startup frames and preserve projected inventory pointer edges.

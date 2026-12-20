@@ -74246,6 +74246,19 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "$<TARGET_FILE:test_theron_v1_inventory_frontend_latch>")
     set_tests_properties(theron_v1_inventory_frontend_latch PROPERTIES
         LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_inventory_sdl tests/test_theron_v1_inventory_frontend_latch.c)
+    target_compile_definitions(test_theron_v1_inventory_sdl PRIVATE THERON_TEST_SDL_POINTER)
+    target_link_libraries(test_theron_v1_inventory_sdl PRIVATE firestaff_m11)
+    if(MSVC)
+        target_compile_options(test_theron_v1_inventory_sdl PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_inventory_sdl PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_inventory_sdl COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_inventory_target.py"
+        "$<TARGET_FILE:test_theron_v1_inventory_sdl>")
+    set_tests_properties(theron_v1_inventory_sdl PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_world_hover_source tests/test_theron_v1_world_hover_source.c)
     target_link_libraries(test_theron_v1_world_hover_source PRIVATE firestaff_theron)
     if(MSVC)

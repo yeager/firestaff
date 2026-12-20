@@ -16498,3 +16498,9 @@ Original-media tests cover the selected empty-slot caller and US bitmap
 body. The native inventory pointer receives content framebuffer coordinates
 through the SDL host. Strict replay reached JP $DA22 and US $B946 with
 zero position changes.
+
+## 2026-12-20 — verify SDL inventory coordinate mapping
+
+The production SDL pointer adapter is covered with a letterboxed renderer,
+authenticated regional inventory tables and native pad reads. The test
+uses a controlled cursor and does not establish live dungeon interaction.
