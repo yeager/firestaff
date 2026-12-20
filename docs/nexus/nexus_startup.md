@@ -4420,3 +4420,16 @@ advancing on the next step. Callers must avoid separately advancing the same
 frame. The real-data M11 test checks the state transitions and fade values
 with diagnostic counter values. Live runtime scheduling and audio transport
 still require integration.
+
+The owned session can resolve a pending title sound command with
+`nexus_v1_title_session_sound_transfer`. The returned payload borrows the
+current work RAM and expires on the next session update. M11 verifies the
+source address, length, destination and rejection of an unsupported command
+against the retained retail data. Audio delivery remains the caller's
+responsibility.
+
+A diagnostic state-two transition that enables NBG1 currently fails render
+validation in the owned session. The title compositor accepts the NBG0-only
+profile. The NBG1 display profile and its source-owned VRAM must be connected
+before this transition can be published. The session retains its previous
+state on failure.

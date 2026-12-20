@@ -110,6 +110,12 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
+/* Resolve a pending title sound command against the current owned work RAM.
+ * The returned bytes remain valid until the next session update or clear.
+ * The caller owns delivery to the sound transport. */
+int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleSoundTransfer *transfer);
+
 /* Advance the state-three wait and fade, or apply the TITL transfers and
  * publish RAM and bitmap after render validation. Remaining external effects
  * are returned in source order. Do not separately advance the fade during

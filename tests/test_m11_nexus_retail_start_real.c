@@ -62,6 +62,28 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             free(saved);
             goto done;
         }
+        {
+            Nexus_V1_TitleSoundTransfer transfer;
+            const uint8_t *ram = title->scene_binding->scene->work_ram_high;
+            uint32_t table = ((uint32_t)ram[0x82d08] << 24) |
+                ((uint32_t)ram[0x82d09] << 16) | ((uint32_t)ram[0x82d0a] << 8) | ram[0x82d0b];
+            uint32_t source;
+            if (table < 0x06000000u || table > 0x060ffff8u) {
+                free(saved);
+                goto done;
+            }
+            table -= 0x06000000u;
+            source = ((uint32_t)ram[table+4] << 24) | ((uint32_t)ram[table+5] << 16) |
+                     ((uint32_t)ram[table+6] << 8) | ram[table+7];
+            if (source < 0x06000000u || source > 0x060fe3fcu ||
+                !nexus_v1_title_session_sound_transfer(title, 1, &transfer) ||
+                transfer.size != 0x1c00u || transfer.destination != 0x25e5c000u ||
+                transfer.bytes != ram + (source - 0x06000000u) + 4u ||
+                nexus_v1_title_session_sound_transfer(title, 5, &transfer)) {
+                free(saved);
+                goto done;
+            }
+        }
         memcpy(seed, saved, 0x100000u);
         free(saved);
     }

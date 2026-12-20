@@ -360,6 +360,22 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleSoundTransfer *transfer)
+{
+    const struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->host.dm || !session->ram)
+        return 0;
+    /* Reject output inside owned RAM before delegating the source validation. */
+    if (!transfer || ((uintptr_t)transfer >= (uintptr_t)session->ram &&
+        (uintptr_t)transfer - (uintptr_t)session->ram < 0x100000u) ||
+        ((uintptr_t)transfer < (uintptr_t)session->ram &&
+         (uintptr_t)session->ram - (uintptr_t)transfer < sizeof(*transfer))) return 0;
+    return nexus_v1_title_sound_transfer(session->host.dm, session->host.dm_size,
+        session->ram, 0x100000u, 1, command, transfer);
+}
+
 int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining)
 {
