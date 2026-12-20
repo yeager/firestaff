@@ -97,12 +97,55 @@ done:
     return ok;
 }
 
+/* COMMAND.C F0380:2177-2183 rejects the G0458 inventory keys while
+ * G0299 owns the candidate panel. The existing panel must remain intact. */
+static int check_candidate_inventory_keys(int variant)
+{
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    int ok = 0;
+    if (!view || !profile) goto done;
+    profile->variant_id = variant;
+    profile->runtime.variant_id = variant;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].MaximumHealth = 100;
+    profile->runtime.party_state.LeaderHandThing = THING_NONE;
+    profile->runtime.leader_index = 0;
+    profile->runtime.candidate_champion_ordinal = 1;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->candidateMirrorPanelActive = 1;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    for (int i = 0; i < 4; ++i) {
+        if (M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY + i)
+                != M11_GAME_INPUT_IGNORED ||
+            !view->candidateMirrorPanelActive || !view->inventoryPanelActive ||
+            view->dm1InventoryChampionOrdinal != 1) goto done;
+    }
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "CSB candidate inventory keys failed for variant %d\n", variant);
+    free(profile);
+    free(view);
+    return ok;
+}
+
 int main(void)
 {
     const int variants[] = {CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
                             CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI};
     int ok = 1;
     for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i)
-        if (!check_rest(variants[i]) || !check_right_click(variants[i])) ok = 0;
+        if (!check_candidate_inventory_keys(variants[i]) || !check_rest(variants[i]) || !check_right_click(variants[i])) ok = 0;
+    {
+        const int other_variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+                                      CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA};
+        for (size_t i = 0; i < sizeof(other_variants) / sizeof(other_variants[0]); ++i)
+            if (!check_candidate_inventory_keys(other_variants[i])) ok = 0;
+    }
     return ok ? 0 : 1;
 }

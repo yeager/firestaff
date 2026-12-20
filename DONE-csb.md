@@ -1,3 +1,7 @@
+## CSB native inventory and F31J load transitions (2026-12-20)
+
+COMMAND.C F0380 rejects C007..C011 while G0299 owns a candidate. The CSB inventory-key route now preserves the candidate across Amiga, Atari and FM Towns. C145 closes G0423 before rest on Atari as on the other editions. CEDT001 F7004 choice GAME enters F7051 on F31J as on F31E. Focused source tests cover the inventory transitions. The F31J integrated media test requires the original CD and font ROM, and remains unverified on the build host.
+
 ## CSB Amiga movement right-click (2026-12-20)
 
 COMMAND.C G0447/G0448/G0449 separates status boxes from movement and inventory secondary input. Movement-mode right-clicks outside the status boxes no longer reach the PC34 shortcut. The focused Amiga inventory test passes for A31/A35 English and multilingual variants on trv2. Original interactive input remains unverified.

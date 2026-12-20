@@ -22272,6 +22272,22 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     if (state->csbFmtownsUtilityJapaneseEditorActive &&
         (state->csbFmtownsUtilitySaveDialogActive ||
          state->csbFmtownsUtilityLoadDialogActive)) {
+        /* F7004 choice 1 calls F7051(C0_GAME_SOURCE), as in F31E.
+         * The Japanese surface has already been converted to logical pixels. */
+        if (state->csbFmtownsUtilityLoadDialogActive &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 80 && x <= 148 && y >= 101 && y <= 118) {
+            state->csbFmtownsUtilityLoadDialogActive = 0;
+            state->csbFmtownsUtilitySourceFromEditor = 1;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+            if (!m11_csb_redraw_fmtowns_utility(state)) {
+                state->csbFmtownsUtilityLoadDialogActive = 1;
+                state->csbFmtownsUtilitySourceFromEditor = 0;
+                state->csbFmtownsUtilityGameSourceDialogActive = 0;
+                return M11_GAME_INPUT_IGNORED;
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
         /* G2261 F31J choice 2 opens F7082 for a champion portrait.
          * The save side uses a separate write transaction. */
         if (state->csbFmtownsUtilityLoadDialogActive &&
@@ -57896,13 +57912,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
             if (control_command == 140 || control_command == 145) {
-                /* C145 closes C017 through F0355 before entering rest.
-                 * Preserve the F31/Amiga owner until that close has run. */
-                if (control_command != 145 ||
-                    (!m11_csb_is_fmtowns_profile(
-                        (const CSB_V1_BootProfile *)state->csbBootProfile) &&
-                     !m11_csb_is_amiga_profile(
-                        (const CSB_V1_BootProfile *)state->csbBootProfile)))
+                /* C145 closes G0423 through F0355 on every CSB
+                 * edition. Preserve its owner until that transition. */
+                if (control_command != 145)
                     state->inventoryPanelActive = 0;
                 return M11_GameView_HandleInput(state, control_command == 140
                     ? M12_MENU_INPUT_SAVE_GAME : M12_MENU_INPUT_REST_TOGGLE);
@@ -93039,11 +93051,9 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
 
     if (input == M12_MENU_INPUT_REST_TOGGLE) {
         /* ReDMCSB COMMAND.C:2338-2345 calls F0355(C04) before
-         * F0456/F0379. F0355 clears G0423 and closes the chest in
-         * PANEL.C:2315-2320 on Amiga and F31. */
-        if (state->inventoryPanelActive &&
-            (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-             m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))) {
+         * F0456/F0379 on every edition. F0355 clears G0423 and closes
+         * the chest in PANEL.C:2315-2320. */
+        if (state->inventoryPanelActive) {
             (void)m11_toggle_champion_inventory(
                 state, m11_inventory_champion_index(state));
             if (state->inventoryPanelActive) return M11_GAME_INPUT_IGNORED;
@@ -93079,6 +93089,15 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
 
     if (input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
         input <= M12_MENU_INPUT_CHAMPION_4_INVENTORY) {
+        /* COMMAND.C F0380:2177-2183 rejects C007..C011 while
+         * G0299 owns the candidate panel, including G0458 F1..F4.
+         * F0355 itself remains usable by other source transactions. */
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (state->candidateMirrorPanelActive ||
+            (profile && profile->runtime.candidate_champion_ordinal)) {
+            return M11_GAME_INPUT_IGNORED;
+        }
         championIndex = (int)(input - M12_MENU_INPUT_CHAMPION_1_INVENTORY);
         return m11_toggle_champion_inventory(state, championIndex);
     }

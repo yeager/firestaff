@@ -7165,6 +7165,22 @@ int main(int argc, char **argv)
                               view.csbFmtownsUtilityLoadDialogActive,
                           "F31J F7004 owns the native load dialog");
                     result = M11_GameView_HandlePointerButton(
+                        &view, 224, 224, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              !view.csbFmtownsUtilityLoadDialogActive &&
+                              view.csbFmtownsUtilityGameSourceDialogActive &&
+                              view.csbFmtownsUtilitySourceFromEditor,
+                          "F31J F7004 GAME asks which saved game to load");
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    result = M11_GameView_HandlePointerButton(
+                        &view, 100, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(result == M11_GAME_INPUT_REDRAW &&
+                              view.csbFmtownsUtilityLoadDialogActive,
+                          "F31J F7004 resumes after source cancel");
+                    result = M11_GameView_HandlePointerButton(
                         &view, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
                               !view.csbFmtownsUtilityLoadDialogActive,

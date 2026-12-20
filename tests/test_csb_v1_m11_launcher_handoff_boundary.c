@@ -11677,6 +11677,36 @@ static void test_csb_atari_right_inventory_without_media(void)
     free(profile); free(view);
 }
 
+/* COMMAND.C C145 closes G0423 via F0355 before resting. */
+static void test_csb_atari_rest_closes_inventory_without_media(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate Atari rest fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        view->resting = 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                    "Atari C007 opens inventory before rest");
+        (void)M11_GameView_HandlePointerButton(view, 195, 40, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        expect_true(view->resting && !view->inventoryPanelActive &&
+                    !view->dm1InventoryChampionOrdinal,
+                    "Atari C145 closes the native inventory owner before rest");
+    }
+    free(profile); free(view);
+}
+
 static void test_csb_inventory_source_guards_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST21_EN,
@@ -12156,6 +12186,7 @@ int main(void) {
     check_atari_presented_page_during_input_wait();
     test_csb_amiga_title_keyboard_without_media();
     test_csb_inventory_source_guards_without_media();
+    test_csb_atari_rest_closes_inventory_without_media();
     test_csb_atari_right_inventory_without_media();
     test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
