@@ -374,6 +374,53 @@ int main(int argc, char **argv)
     }
 
     {
+        static const struct {
+            uint32_t timer, ticks, pending;
+            uint16_t buttons;
+            int probe;
+            size_t count;
+            uint32_t state, timeout;
+        } cases[] = {
+            {0,1,0,0,0,0,12,0}, {1799,1,0,0x800,0,3,4,0},
+            {0,1,0,0x800,1,4,4,0}, {0,1,1,0x800,1,2,4,0},
+            {1800,1,0,0x800,1,0,12,8}, {UINT32_MAX,1,0,0,0,0,12,0},
+            {0x80000000U,0,0,0x800,0,3,4,0}
+        };
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        Nexus_V1_TitleState12Plan plan, saved;
+        if (!owned || !expected) return 119;
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            memcpy(owned,ram,0x100000);
+            store_longword(owned + 0x82d0c,12);
+            store_longword(owned + 0x82d24,cases[i].timer);
+            store_longword(owned + 0x82d54,cases[i].pending);
+            store_longword(owned + 0x64634,0);
+            memcpy(expected,owned,0x100000);
+            memset(&plan,0x5a,sizeof(plan)); memcpy(&saved,&plan,sizeof(plan));
+            if (nexus_v1_title_state12_step(dm,555143,owned,0x100000,1,
+                cases[i].ticks,cases[i].buttons,cases[i].probe,&plan) ||
+                memcmp(&plan,&saved,sizeof(plan)) || memcmp(owned,expected,0x100000)) return 120;
+            store_longword(expected + 0x82d24,cases[i].timer + cases[i].ticks);
+            store_longword(expected + 0x82d0c,cases[i].state);
+            store_longword(expected + 0x64634,cases[i].timeout);
+            if (!nexus_v1_title_state12_step(dm,555144,owned,0x100000,1,
+                cases[i].ticks,cases[i].buttons,cases[i].probe,&plan) ||
+                !plan.processed || plan.count != cases[i].count ||
+                memcmp(owned,expected,0x100000)) return 121;
+            if (plan.count) {
+                size_t n = 0;
+                if (!cases[i].pending) {
+                    if (plan.events[n++].call != 0x0601ec24U) return 122;
+                    if (cases[i].probe && plan.events[n++].call != 0x0601ebceU) return 123;
+                }
+                if (plan.events[n].call != 0x06024b44U || plan.events[n++].r4 != 18 ||
+                    plan.events[n].call != 0x06024226U) return 124;
+            }
+        }
+        free(owned); free(expected);
+    }
+
+    {
         static const uint32_t offsets[5] = {0xb803c,0xb9c40,0xbb844,0xbd448,0xbf04c};
         Nexus_V1_TitleSoundTransfer transfer, saved_transfer;
         uint8_t *owned = malloc(0x100000);

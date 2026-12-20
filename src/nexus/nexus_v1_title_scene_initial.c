@@ -770,6 +770,40 @@ int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan)
+{
+    Nexus_V1_TitleState12Plan result = {0};
+    uint32_t timer;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)plan, sizeof(*plan)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (initial_long(ram + 0x82d0c) == 12) {
+        result.processed = 1;
+        timer = (uint32_t)initial_long(ram + 0x82d24) + ticks;
+        initial_store_long(ram + 0x82d24, timer);
+        /* SH-2 cmp/gt compares signed longwords. */
+        if (timer < 0x80000000U && timer > 1800U) {
+            initial_store_long(ram + 0x64634, 8);
+        } else if (buttons & 0x0800U) {
+            initial_store_long(ram + 0x82d0c, 4);
+            if (!initial_long(ram + 0x82d54)) {
+                result.events[result.count++] = (Nexus_V1_TitleState12Event){0x0601ec24, 0};
+                if (probe_result)
+                    result.events[result.count++] = (Nexus_V1_TitleState12Event){0x0601ebce, 0};
+                initial_store_long(ram + 0x82d54, 0);
+            }
+            result.events[result.count++] = (Nexus_V1_TitleState12Event){0x06024b44, 18};
+            result.events[result.count++] = (Nexus_V1_TitleState12Event){0x06024226, 0};
+        }
+    }
+    *plan = result;
+    return 1;
+}
+
 int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, int32_t command,
     Nexus_V1_TitleSoundTransfer *transfer)

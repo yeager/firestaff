@@ -231,6 +231,24 @@ typedef struct {
 int nexus_v1_title_state3_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState3Plan *plan);
 
+/* State twelve advances the signed timer and handles the title confirmation
+ * input. The probe result is the result of source call 0601EC24 when the
+ * pending word is zero. Only event 06024B44 has a specified R4 argument.
+ * Complete the ordered effects before publishing the updated RAM. */
+typedef struct {
+    uint32_t call, r4;
+} Nexus_V1_TitleState12Event;
+
+typedef struct {
+    Nexus_V1_TitleState12Event events[4];
+    size_t count;
+    int processed;
+} Nexus_V1_TitleState12Plan;
+
+int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan);
+
 typedef struct {
     const uint8_t *bytes;
     size_t size;
