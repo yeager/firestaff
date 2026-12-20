@@ -2955,7 +2955,8 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
      * TOWNSIO.C F0060 converts the source to RF5C68 sign-magnitude
      * before playback. The host needs linear PCM.  Resampling is host transport only. */
     if (!state || !state->initialized || !source || sourceBytes <= 0 ||
-        sourceRateHz != 5500 || sourceVolume != 100 || sourceHash == 0u ||
+        sourceRateHz != 5500 || (sourceVolume != 100 && sourceVolume != 64) ||
+        sourceHash == 0u ||
         m11_fnv1a_bytes((const unsigned char*)source, sourceBytes) != sourceHash) {
         if (state) {
             m11_sound_clear(&state->csbFmtownsAnmPcm);
@@ -2978,7 +2979,10 @@ int M11_Audio_PlayCsbFmtownsAnmPcm(
         if (sourceIndex >= (unsigned int)sourceBytes)
             sourceIndex = (unsigned int)sourceBytes - 1u;
         state->csbFmtownsAnmPcm.samples[outputIndex] =
-            (float)csb_v1_fmtowns_anm_pcm_sample((uint8_t)source[sourceIndex]) / 128.0f;
+            (float)csb_v1_fmtowns_anm_pcm_sample((uint8_t)source[sourceIndex]) / 128.0f *
+            /* F31 SWSH calls F0060 with volume 64. Keep the existing ANM
+             * transport normalization for its separate volume-100 path. */
+            (sourceVolume == 64 ? 64.0f / 127.0f : 1.0f);
     }
     state->csbFmtownsAnmPcm.sampleCount = (int)outputCount;
     state->csbFmtownsAnmSoundAccepted = 1;

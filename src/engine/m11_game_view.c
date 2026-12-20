@@ -22773,39 +22773,30 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
         int event;
         /* Probe ticks run without wall time. Advance the original PCM
          * duration on the same VBlank clock instead of waiting for SDL. */
+        /* F0710 waits for the source duration even when SFX is muted.
+         * The SFX queue can additionally be behind the source clock. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
-            (state->bootProbeFastForward
-                ? state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
-                    (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
-                     CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
-                    CSB_FMTOWNS_SWOOSH_PCM_RATE
-                : M11_Audio_Dm2MacMovieDrained(&state->audioState));
+            state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
+                (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
+                 CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
+                CSB_FMTOWNS_SWOOSH_PCM_RATE &&
+            (state->bootProbeFastForward ||
+             M11_Audio_SfxDrained(&state->audioState));
         accumulator -= 16667u;
         event = csb_v1_fmtowns_swoosh_vbl(&state->csbFmtownsSwoosh, drained);
         if ((event & CSB_FMTOWNS_SWOOSH_START_AUDIO) &&
             !state->bootProbeFastForward) {
-            int8_t signed_pcm[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
-            int16_t pcm16[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
-            size_t i;
-            /* Reuse the host's independently drainable movie stream. No
-             * movie can coexist with the selected CSB startup. F0710 waits
-             * for this stream to drain rather than guessing a duration. */
-            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
-            if (csb_v1_fmtowns_swoosh_signed_pcm(state->csbFmtownsSwooshPcm,
-                    CSB_FMTOWNS_SWOOSH_PCM_BYTES, signed_pcm, sizeof(signed_pcm))) {
-                for (i = 0; i < CSB_FMTOWNS_SWOOSH_PCM_BYTES; ++i)
-                    pcm16[i] = (int16_t)((int)signed_pcm[i] * 256);
-                if (!M11_Audio_PlayDm2MacMoviePcm(&state->audioState, pcm16,
-                        CSB_FMTOWNS_SWOOSH_PCM_BYTES, CSB_FMTOWNS_SWOOSH_PCM_RATE)) {
-                    /* A failed host audio device must not leave a partially
-                     * queued stream blocking F0710 indefinitely. */
-                    (void)M11_Audio_StopDm2MacMovie(&state->audioState);
-                    fprintf(stderr, "firestaff: CSB F31 swoosh audio unavailable\n");
-                }
+            const uint8_t *pcm = state->csbFmtownsSwooshPcm;
+            /* SWSH.C F0060 passes volume 64. Use the same SFX transport
+             * and sign-magnitude decoder as the Towns ANM sound path. */
+            if (!M11_Audio_PlayCsbFmtownsAnmPcm(&state->audioState,
+                    (const int8_t *)pcm, CSB_FMTOWNS_SWOOSH_PCM_BYTES,
+                    CSB_FMTOWNS_SWOOSH_PCM_RATE, 64,
+                    m11_audio_source_fnv1a(pcm, CSB_FMTOWNS_SWOOSH_PCM_BYTES))) {
+                fprintf(stderr, "firestaff: CSB F31 swoosh audio unavailable\n");
             }
         }
         if (event & CSB_FMTOWNS_SWOOSH_START_TITLE) {
-            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
             state->csbFmtownsSwooshActive = 0;
             state->csbFmtownsSwooshPcm = NULL;
             if (!m11_csb_bind_fmtowns_title(state, "TITLE.ANM", 0))

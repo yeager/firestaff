@@ -5221,3 +5221,11 @@ and starting F0438. The host now hides the pointer during the moving-door
 steps and restores it on handoff, return to the launcher or shutdown.
 The focused test covers the delay, animation and handoff decisions. Physical
 SDL cursor behavior remains to be checked on an interactive display.
+
+## CSB FM Towns Swoosh volume and completion (2026-12-20)
+
+The F31 Swoosh now uses the Towns SFX transport with source volume 64,
+matching ReDMCSB SWSH.C F2255 and TOWNSIO.C F0060. F0710 waits for
+the PCM channels, and the source duration is retained when SFX is muted.
+The SDL dummy-driver test covers gain, mute and pause. Physical audio
+output and full startup timing remain unverified.
