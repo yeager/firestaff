@@ -1,6 +1,6 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $BAE5 and US $BB68. Verify native movement.
+- Continue strict cold replay at JP $BA86 and US $BB09. Verify native movement.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 

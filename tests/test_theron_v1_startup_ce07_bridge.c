@@ -1,3 +1,4 @@
+#include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_startup_ground_frame.h"
 /* Exercise the private startup dispatcher with the actual selected frame.
  * The bridge owns this state, so include its implementation in this test. */
@@ -288,6 +289,47 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(count<8 && host.cpu.sp==0xe2 &&
                     ram[0x1e3]==0xce && ram[0x1e4]==0xba &&
                     ram[0x1e5]==0x85 && ram[0x1e6]==0xba);
+                assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
+                    &b.game.scene_main_source));
+                unsigned blocks=0,steps=0;
+                while(host.cpu.pc!=0xbacf && steps++<20000u) {
+                    unsigned off=host.cpu.pc-0xbae5u;
+                    if(off==3u || off==12u || off==102u || off==111u) {
+                        assert(theron_v1_native_scene_horizontal_transfer_begin(
+                            &b.game.scene_main_source,&tia,&host.bus,&host.cpu,3));
+                        do { tr=theron_v1_native_loaded_tia_step(
+                            &tia,&host.bus,&host.cpu,&clock,1000); }
+                        while(tr==THERON_NATIVE_TIA_STEP);
+                        assert(tr==THERON_NATIVE_TIA_DONE); ++blocks;
+                    } else {
+                        assert(theron_v1_native_scene_horizontal_step(
+                            &b.game.scene_main_source,&host.bus,&host.cpu,&cycles)
+                            ==THERON_NATIVE_MAIN_STEP && cycles);
+                    }
+                }
+                assert(steps<20000u && blocks>=2u && host.cpu.sp==0xe4);
+                assert(!theron_v1_native_scene_horizontal_transfer_begin(
+                    &b.game.scene_main_source,&tia,&host.bus,&host.cpu,3));
+                count=0;
+                while(host.cpu.pc!=0xba86u && count++<20000u) {
+                    if(host.cpu.pc>=0xbae5u && host.cpu.pc<0xbb5du) {
+                        unsigned off=host.cpu.pc-0xbae5u;
+                        if(off==3u || off==12u || off==102u || off==111u) {
+                            assert(theron_v1_native_scene_horizontal_transfer_begin(
+                                &b.game.scene_main_source,&tia,&host.bus,&host.cpu,3));
+                            do { tr=theron_v1_native_loaded_tia_step(
+                                &tia,&host.bus,&host.cpu,&clock,1000); }
+                            while(tr==THERON_NATIVE_TIA_STEP);
+                            assert(tr==THERON_NATIVE_TIA_DONE);
+                        } else assert(theron_v1_native_scene_horizontal_step(
+                            &b.game.scene_main_source,&host.bus,&host.cpu,&cycles)
+                            ==THERON_NATIVE_MAIN_STEP && cycles);
+                    } else assert(theron_v1_native_scene_main_step(
+                        &b.game.scene_main_source,&host.bus,&host.cpu,&cycles)
+                        ==THERON_NATIVE_MAIN_STEP && cycles);
+                }
+                assert(count<20000 && host.cpu.sp==0xe6);
+
 
             } else {
                 assert(host.cpu.pc==0x4e7e);

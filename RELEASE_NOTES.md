@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Clock the native Theron horizontal video transfers and extend regional
+  caller returns. Strict replay remains partial.
+
 - Extend the native Theron row returns and pose wrapper. Strict replay
   reaches the regional horizontal writers.
 

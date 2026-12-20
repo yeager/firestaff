@@ -502,6 +502,38 @@ static bool run(const char *path,const char *md5,bool jp)
     C(steps==4 && clocks==18 && cpu.pc==0xbb68 && cpu.sp==0xe2 &&
       ram[0x1e3]==0x51 && ram[0x1e4]==0xbb &&
       ram[0xba]==(uint8_t)(3u<<1));
+    /* The writer is admitted only with the selected BSR and caller frames. */
+    C(theron_v1_startup_bb68_owns(&bus,&cpu));
+    for(unsigned i=3;i<=6;i++) {
+     ram[0x1e0+i]^=1; C(!theron_v1_startup_bb68_owns(&bus,&cpu)); ram[0x1e0+i]^=1;
+    }
+    cpu.sp--; C(!theron_v1_startup_bb68_owns(&bus,&cpu)); cpu.sp++;
+    /* The horizontal writer's RTS consumes the $BB51 BSR frame. */
+    cpu.pc=0xbb52; cpu.sp=0xe4;
+    ram[0xb9]=0x10; ram[0xbb]=8; ram[0xb4]=0xf8; ram[0xb5]=0;
+    steps=0;
+    while(cpu.pc!=0xbb50 && steps++<32) {
+     if(cpu.pc>=0xb93a && cpu.pc<=0xb945) {
+      C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n));
+     } else {
+      unsigned at=8u*8192u+(cpu.pc&8191u);
+      cd[at]^=1; C(!theron_v1_startup_bb52_step(&bus,&cpu,&n)); cd[at]^=1;
+      ram[0x1e5]^=1; C(!theron_v1_startup_bb52_step(&bus,&cpu,&n)); ram[0x1e5]^=1;
+      C(theron_v1_startup_bb52_step(&bus,&cpu,&n));
+     }
+    }
+    C(cpu.pc==0xbb50 && cpu.sp==0xe4 && ram[0xb9]==0x10 &&
+      ram[0xbb]==0 && ram[0xb4]==8 && ram[0xb5]==1);
+    C(theron_v1_startup_bb4b_step(&bus,&cpu,&n) &&
+      cpu.pc==0xbb68 && cpu.sp==0xe2);
+    for(unsigned branch=0;branch<2;branch++) {
+     cpu.pc=0xbb52; cpu.sp=0xe4; ram[0xb9]=branch?8:0; ram[0xbb]=0;
+     steps=0;
+     while(cpu.pc!=0xbb09 && steps++<12) {
+      C(theron_v1_startup_bb52_step(&bus,&cpu,&n));
+     }
+     C(cpu.pc==0xbb09 && cpu.sp==0xe6);
+    }
     cpu=record; ram[0xaf]=1; ram[0xb1]=1; steps=0; clocks=0;
     while(cpu.pc!=0xbb17 && steps++<8) {
      C(theron_v1_startup_baf7_step(&bus,&cpu,&n)); clocks+=n;

@@ -1,5 +1,11 @@
 ## 2026-12-20 — verify private gameplay provenance
 
+## 2026-12-20 — clock the regional horizontal writers
+
+The native bridge resumes horizontal video transfers through the shared
+device clock. Strict replay reaches JP $BA86 and US $BB09 with zero
+position changes. Original-media tests cover the selected caller frames.
+
 ## 2026-12-20 — reach the regional horizontal writers
 
 Strict replay reaches JP $BAE5 and US $BB68. Original-media tests cover

@@ -8,7 +8,7 @@ Complete native movement and game-driven stage save and reload remain
 unverified.
 
 The regional bitmap and inline paths execute their qualified nested
-returns in original-media tests. The selected pose draw, lookup and
+returns and clocked horizontal video transfers in original-media tests. The selected pose draw, lookup and
 projection paths have separate timed native tests. Strict cold replay
 has yet to reach the pose paths.
 

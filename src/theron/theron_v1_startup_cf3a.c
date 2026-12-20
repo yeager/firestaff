@@ -1205,7 +1205,9 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
          (selected && c->sp==0xe0 && word(b,0x21e1,0xb977) && word(b,0x21e3,0xbb4a));
  if(c->pc>=0xb93a && c->pc<=0xb945)
   return (original && c->sp==0xe3 && word(b,0x21e4,0xb98b) && word(b,0x21e6,0xb9ca)) ||
-         (selected && c->sp==0xe0 && word(b,0x21e1,0xb98b) && word(b,0x21e3,0xbb4a));
+         (selected && c->sp==0xe0 && word(b,0x21e1,0xb98b) && word(b,0x21e3,0xbb4a)) ||
+         (selected && c->sp==0xe2 && word(b,0x21e3,0xbb64) &&
+          word(b,0x21e5,0xbb08));
  return false;
 }
 static void row_adc(TheronV1ColdCpu *c,uint8_t v)
@@ -1283,7 +1285,9 @@ bool theron_v1_startup_4e44_row_step(TheronV1SceneColdMappedBus *b,
   if(!wr(b,0x20b5,v)) return false; nz(&c,v); c.pc+=2; n=6; break;
  case 0xb939: case 0xb945: {
   uint16_t want=c.pc==0xb939?0xb977u:0xb98bu;
-  if(!word(b,st(c.sp,1),want) || !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+  if((!word(b,st(c.sp,1),want) &&
+      !(c.pc==0xb945 && word(b,st(c.sp,1),0xbb64))) ||
+     !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  }
  case 0xb996: case 0xb99c:
@@ -2143,4 +2147,73 @@ bool theron_v1_startup_bb4b_step(TheronV1SceneColdMappedBus *b,
  default: return false;
  }
  *cpu=c; *cycles=n; return true;
+}
+
+/* $BB68 returns here after the horizontal writer. A nonempty next
+ * segment advances the row pointer with the existing $B93A helper. */
+bool theron_v1_startup_bb52_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
+    !low_4e31_frame(b,0xe9,0) || c->sp!=0xe4 || !word(b,0x21e5,0xbb08) ||
+    !word(b,0x2003,0xbad9) || !word(b,0x2001,0x4e5e)) return false;
+ switch(c->pc) {
+ case 0xbb52: case 0xbb54: case 0xbb55: case 0xbb57:
+ case 0xbb58: case 0xbb5a: case 0xbb5c: case 0xbb5e:
+ case 0xbb60: case 0xbb62: case 0xbb65: case 0xbb67: return true;
+ default: return false;
+ }
+}
+bool theron_v1_startup_bb52_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa5,0xb9,0x18,0x65,0xbb,0x38,0xe9,8,
+  0x90,0x0b,0xf0,9,0x85,0xb9,0x64,0xbb,0x20,0x3a,0xb9,0x80,0xe9,0x60};
+ if(!cycles || !theron_v1_startup_bb52_owns(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xbb52u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ switch(c.pc) {
+ case 0xbb52: if(!rd(b,0x20b9,&c.a)) return false; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xbb54: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 0xbb55: if(!rd(b,0x20bb,&v)) return false; row_adc(&c,v); c.pc+=2; n=4; break;
+ case 0xbb57: c.p|=1u; ++c.pc; n=2; break;
+ case 0xbb58: {
+  uint8_t old=c.a; unsigned sum=(unsigned)old+0xf7u+(c.p&1u);
+  c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    (((old^8u)&(old^c.a)&0x80u)?0x40u:0u)); nz(&c,c.a);
+  c.pc+=2; n=2; break;
+ }
+ case 0xbb5a: case 0xbb5c: {
+  bool take=c.pc==0xbb5a ? !(c.p&1u) : !!(c.p&2u);
+  c.pc=take?0xbb67u:(uint16_t)(c.pc+2u); n=take?4:2; break;
+ }
+ case 0xbb5e: if(!wr(b,0x20b9,c.a)) return false; c.pc+=2; n=4; break;
+ case 0xbb60: if(!wr(b,0x20bb,0)) return false; c.pc+=2; n=4; break;
+ case 0xbb62:
+  if(!push(b,&c,0xbb) || !push(b,&c,0x64)) return false;
+  c.pc=0xb93a; n=7; break;
+ case 0xbb65: c.pc=0xbb50; n=4; break;
+ case 0xbb67:
+  if(!pop(b,&c,&lo) || !pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0xbb08)
+   return false;
+  c.pc=0xbb09; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* The horizontal writer has the same bank-$70 code as the main loop,
+ * but the selected bitmap's BSR and inline caller frames identify this use. */
+bool theron_v1_startup_bb68_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu)
+{
+ if(!cpu || cpu->sp!=0xe2 || cpu->pc<0xbb68 || cpu->pc>=0xbbe0)
+  return false;
+ TheronV1ColdCpu caller=*cpu;
+ caller.sp=0xe4; caller.pc=0xbb52;
+ return theron_v1_startup_bb52_owns(b,&caller) && word(b,0x21e3,0xbb51);
 }
