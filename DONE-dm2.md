@@ -2474,3 +2474,10 @@ leaves the chest head at END in the raw and pooled records; a further click
 on the empty open chest leaves the cursor empty. Each transfer checks the
 floor chain, cursor and snapshot. This proves the single-child and empty
 cases for this chest, not all chest subtypes or save/reload behavior.
+
+A further independent original-media session opens this chest with all eight
+children intact, picks up the original map-24 potion `0x601e`, and clicks the
+full chest while holding it. The source full-chest path leaves the eight-child
+head and open state unchanged, then places the potion on the chest tile
+`(6,13)`. The test checks the cursor/snapshot and pooled/raw chest and potion
+records. Other chest subtypes and save/reload behavior remain unverified.

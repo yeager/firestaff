@@ -4995,8 +4995,11 @@ DM2 Amiga floor chests: original-media opening, last-child withdrawal and
 reinsertion are verified for map-14 DB9 `0x240e`. A held click on that closed
 chest places an original potion on its tile. The same eight-child chest can
 be emptied through original-media clicks, including its final single-child
-cut and an empty-chest click. Verify full-chest rejection, rollback failures,
-other empty chests, chest subtypes and save/reload behavior. SPX v4
+cut and an empty-chest click. Verify rollback failures, other empty chests,
+chest subtypes and save/reload behavior. A held potion
+click on this open eight-child chest is verified to place the potion on its
+tile without modifying the child list; other full-chest variants remain
+untested. SPX v4
 requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
