@@ -103,6 +103,10 @@ typedef struct {
     /* Optional published menu state. In source-only mode this replaces the
      * live layout and descriptors. Leave those fields and count zero. */
     const Nexus_V1_TitleMenuPublication *publication;
+    /* Optional owned NBG0 bitmap state. The caller establishes its source
+     * transfers and lifetime. Without it the verified endpoint is rebuilt. */
+    const uint8_t *source_nbg0_bitmap;
+    size_t source_nbg0_bitmap_size;
 } Nexus_V1_TitleSceneMenuInput;
 
 typedef struct {

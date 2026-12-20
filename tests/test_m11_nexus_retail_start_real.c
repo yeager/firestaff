@@ -72,6 +72,21 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
         if (ram[0x82d26] != 7 || ram[0x82d27] != 9 || ram[0x64637] != 8 ||
             ram[0x82d0f] != 4) goto done;
     }
+    {
+        Nexus_V1_TitleState3Plan remaining;
+        const uint8_t *ram;
+        memcpy(seed, title->scene_binding->scene->work_ram_high, 0x100000u);
+        memset(seed + 0x82d0c, 0, 4); seed[0x82d0f] = 3;
+        seed[0x80af6] = seed[0x80af7] = 0;
+        if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+            !nexus_v1_title_session_step_state3(title, menu, &remaining) ||
+            !remaining.processed || remaining.count != 10 ||
+            remaining.events[0].call != 0x0603f690U ||
+            remaining.events[9].call != 0x06038d60U) goto done;
+        ram = title->scene_binding->scene->work_ram_high;
+        if (ram[0x82d0f] != 12 || ram[0x82d24] || ram[0x82d25] ||
+            ram[0x82d26] || ram[0x82d27]) goto done;
+    }
     ok = 1;
 done:
     if (installed && !nexus_v1_title_session_update_from_work_ram(

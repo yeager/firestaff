@@ -4359,3 +4359,10 @@ resolution and copy path. The real-data test compares both paths against all
 921-byte transfer. The state-three resource events can use this operation once
 the live display state is wired to the title dispatcher. Transfer timing and
 the remaining external calls still need that integration.
+
+The owned title session now retains its NBG0 bitmap. State three applies
+the three TITL transfers to a staged copy and validates the resulting render
+before publishing the bitmap and work RAM. The remaining ten external calls
+are returned in source order for the caller to execute. The M11 real-data
+test exercises the transition and checks its state and remaining calls.
+The host input loop and the remaining external effects still need wiring.

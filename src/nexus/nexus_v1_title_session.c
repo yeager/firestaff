@@ -1,5 +1,6 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_title_texture_restore.h"
+#include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_scene_state.h"
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_scene_initial.h"
@@ -25,6 +26,7 @@ struct Nexus_V1_TitleSession {
     Nexus_V1_Level *owned_level;
     uint8_t *owned_dgn, *owned_dm;
     uint8_t display_vram[0x80000], display_cram[0x1000], registers[0x120];
+    uint8_t title_bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
     Nexus_V1_GameplayWorkspace *workspace;
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
@@ -221,6 +223,13 @@ int nexus_v1_title_session_install(Nexus_TitleScreen *title,
     memcpy(session->camera_parent, camera_parent, sizeof(session->camera_parent));
     memcpy(session->scene_parent, scene_parent, sizeof(session->scene_parent));
     session->menu = *menu;
+    if (menu->source_nbg0_bitmap) {
+        if (menu->source_nbg0_bitmap_size != sizeof(session->title_bitmap)) goto done;
+        memcpy(session->title_bitmap, menu->source_nbg0_bitmap, sizeof(session->title_bitmap));
+    } else if (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
+            session->title_bitmap, sizeof(session->title_bitmap))) goto done;
+    session->menu.source_nbg0_bitmap = session->title_bitmap;
+    session->menu.source_nbg0_bitmap_size = sizeof(session->title_bitmap);
     if (menu->raster) {
         session->menu_raster = *menu->raster;
         /* The menu's source sprites do not read Gouraud tables. */
@@ -334,6 +343,52 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     ok = 1;
 done:
     free(staged);
+    return ok;
+}
+
+int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleState3Plan plan;
+    uint8_t *ram = NULL, *bitmap = NULL;
+    const uint8_t *previous_bitmap;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !remaining ||
+        !session->host.dm || !session->ram) return 0;
+    ram = malloc(0x100000u);
+    bitmap = malloc(sizeof(session->title_bitmap));
+    if (!ram || !bitmap) goto done;
+    memcpy(ram, session->ram, 0x100000u);
+    memcpy(bitmap, session->title_bitmap, sizeof(session->title_bitmap));
+    if (!nexus_v1_title_state3_step(session->host.dm, session->host.dm_size,
+            ram, 0x100000u, 1, &plan)) goto done;
+    if (plan.count) {
+        if (plan.count != 13) goto done;
+        for (size_t i = 0; i < 3; ++i) {
+            Nexus_V1_TitleState3Event event = plan.events[i];
+            if (event.call != 0x5449544cU ||
+                !nexus_v1_title_nbg0_copy_titl(session->menu.title_bin,
+                    session->menu.title_size, event.r4, event.r5, event.r6,
+                    bitmap, sizeof(session->title_bitmap))) goto done;
+        }
+        memmove(plan.events, plan.events + 3, 10 * sizeof(plan.events[0]));
+        plan.count = 10;
+    }
+    if (plan.processed) {
+        previous_bitmap = session->menu.source_nbg0_bitmap;
+        session->menu.source_nbg0_bitmap = bitmap;
+        ok = nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state);
+        session->menu.source_nbg0_bitmap = previous_bitmap;
+        if (!ok) goto done;
+        memcpy(session->title_bitmap, bitmap, sizeof(session->title_bitmap));
+    }
+    *remaining = plan;
+    ok = 1;
+done:
+    free(bitmap);
+    free(ram);
     return ok;
 }
 

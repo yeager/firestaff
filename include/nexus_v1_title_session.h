@@ -108,6 +108,12 @@ int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
+/* Apply the state-three TITL transfers and publish the resulting RAM and
+ * bitmap after render validation. Remaining external effects are returned
+ * in source order for the caller to execute before advancing again. */
+int nexus_v1_title_session_step_state3(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_TitleState3Plan *remaining);
+
 /* Advance the source title wait state in the owned session. A timeout
  * updates the outer state in work RAM. Failed validation is atomic. */
 int nexus_v1_title_session_step_state4(Nexus_TitleScreen *title,

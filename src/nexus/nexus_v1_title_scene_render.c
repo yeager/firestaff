@@ -357,11 +357,20 @@ int nexus_v1_title_scene_render_menu(Nexus_V1_Vdp2SceneFrame *frame,
             memcpy(memory, display.vram, 0x80000U);
             memcpy(memory + 0x80000U, display.cram, 0x1000U);
         }
+        if (menu->source_nbg0_bitmap &&
+            (!menu->source_nbg0 || menu->source_nbg0_bitmap_size !=
+                NEXUS_V1_TITLE_NBG0_BITMAP_BYTES)) {
+            free(memory);
+            return 0;
+        }
+        if (menu->source_nbg0_bitmap)
+            memcpy(memory, menu->source_nbg0_bitmap, NEXUS_V1_TITLE_NBG0_BITMAP_BYTES);
         if ((menu->title_cg &&
              !nexus_v1_title_cg_upload(menu->title_cg, menu->title_cg_size, memory, 0x80000U)) ||
             (menu->source_nbg0 &&
-            (!nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
-                memory, 0x80000U) ||
+            ((!menu->source_nbg0_bitmap &&
+              !nexus_v1_title_nbg0_build_bitmap(menu->title_bin, menu->title_size,
+                    memory, 0x80000U)) ||
             !nexus_v1_title_nbg0_build_palette(menu->title_bin, menu->title_size,
                     memory + 0x80000U, 0x1000U))) ||
             ((menu->back_table_dm || menu->back_table_dm_size) &&
