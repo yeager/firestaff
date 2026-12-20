@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.
+
 - Extend native Theron post-save mapper setup without requiring a System Card ROM.
 
 - Prioritize the active native Theron ground return over the bitmap tail.

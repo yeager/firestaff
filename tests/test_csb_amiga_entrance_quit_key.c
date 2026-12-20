@@ -59,6 +59,13 @@ int main(void) {
         }
         CHECK(cues == 4 && step == 64);
     }
+    /* A35 F0710 waits for the last C03 sample. A31 compiles F0710
+     * empty and does not use this wait. The original C673 has 2269 PCM
+     * bytes, source period 112, and a PAL audio clock of 3546895 Hz. */
+    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(2269u, 112u, 3546895u) == 15);
+    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(130u, 112u, 3546895u) == 0);
+    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(0u, 112u, 3546895u) == 0);
+    CHECK(m11_csb_amiga_entrance_sound_wait_vbl(2269u, 0u, 3546895u) == 0);
     view.active = 1;
     view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view.csbBootProfile = &profile;

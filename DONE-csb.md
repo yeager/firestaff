@@ -1,3 +1,10 @@
+## CSB Amiga 3.5 entrance sound wait (2026-12-20)
+
+The native A35 F0710 wait now holds the final entrance composite until
+its source-timed rattle completes. A31 retains its immediate handoff.
+The focused timing test uses the authenticated sample length and PAL
+period. Physical audio-device drain and interactive timing remain unverified.
+
 ## CSB Amiga APPB selection bitmap (2026-12-20)
 
 The selected language rectangle is expanded from authenticated APPB.FTL
