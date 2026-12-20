@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_projection.h"
+#include "nexus_v1_flat_grid_geometry.h"
 
 #include <limits.h>
 #include <string.h>
@@ -137,6 +138,75 @@ int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
     for (size_t i = 0; i < 5; ++i)
         memcpy(ram + (destination - UINT32_C(0x06000000)) + i*4,
             ram + (source - UINT32_C(0x06000000)) + i*4, 4);
+    return 1;
+}
+
+static int initial_title_level_verified(const uint8_t *dgn, size_t size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!dgn || size != 147456u) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= dgn[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash == UINT64_C(0xe715281f66445610);
+}
+
+int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t slot)
+{
+    uint32_t pointer_address, level_address, grid_address, disk_level, disk_grid;
+    uint32_t x, z, indices[2], count = 1;
+    const uint8_t *placement, *cell;
+    int32_t height;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        !initial_title_level_verified(dgn, dgn_size) ||
+        slot < UINT32_C(0x06000000) || slot > UINT32_C(0x060fffc4) ||
+        (slot & 3u) || (uint32_t)initial_long(ram + 0x64568) != slot ||
+        memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
+        memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
+    /* 0601ABA2 follows the current level pointer and its relocated grid.
+     * 0601AC76 reads only the height and direction flags of the selected
+     * cell and, for a step, its neighbour. Other live flags can change. */
+    pointer_address = (uint32_t)initial_long(ram + 0x1ac18);
+    if (pointer_address < UINT32_C(0x06000000) ||
+        pointer_address > UINT32_C(0x060ffffc) || (pointer_address & 3u)) return 0;
+    level_address = (uint32_t)initial_long(ram + (pointer_address - UINT32_C(0x06000000)));
+    if (level_address < UINT32_C(0x06000000) ||
+        level_address > UINT32_C(0x060fffe8) || (level_address & 3u)) return 0;
+    level_address -= UINT32_C(0x06000000);
+    grid_address = (uint32_t)initial_long(ram + level_address + 0x14);
+    if (ram[level_address + 2] != 64 || ram[level_address + 3] != 64 ||
+        grid_address < UINT32_C(0x06000000) ||
+        grid_address > UINT32_C(0x060f8000) || (grid_address & 3u)) return 0;
+    grid_address -= UINT32_C(0x06000000);
+    disk_level = (uint32_t)(((unsigned)dgn[12] << 8) | dgn[13]) * 2048u;
+    disk_grid = disk_level + (uint32_t)initial_long(dgn + disk_level + 0x14);
+    if (disk_grid > dgn_size || 32768u > dgn_size - disk_grid ||
+        (slot - UINT32_C(0x06000000) < grid_address + 32768u &&
+         grid_address < slot - UINT32_C(0x06000000) + 60u)) return 0;
+    placement = ram + (slot - UINT32_C(0x06000000)) + 40;
+    x = ((uint32_t)placement[0] << 8) | placement[1];
+    z = ((uint32_t)placement[2] << 8) | placement[3];
+    if (x >= 64u || z >= 64u) return 0;
+    indices[0] = z * 64u + x;
+    cell = dgn + disk_grid + indices[0] * 8u;
+    if (cell[1] & 0x20u) {
+        if ((cell[1] & 0x10u) ? z < 63u : x < 63u)
+            indices[count++] = indices[0] + ((cell[1] & 0x10u) ? 64u : 1u);
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t *live = ram + grid_address + indices[i] * 8u;
+        const uint8_t *disk = dgn + disk_grid + indices[i] * 8u;
+        if (((live[1] ^ disk[1]) & 0x30u) ||
+            ((live[2] ^ disk[2]) & 3u) || live[3] != disk[3]) return 0;
+    }
+    if (!nexus_v1_grid_placement_height(dgn, dgn_size, placement, 16, &height)) return 0;
+    initial_store_long(ram + (slot - UINT32_C(0x06000000)) + 56, (uint32_t)height);
     return 1;
 }
 

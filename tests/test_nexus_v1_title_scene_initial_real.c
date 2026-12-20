@@ -1,6 +1,7 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_title_camera_seed.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -237,7 +238,7 @@ int main(int argc, char **argv)
         uint32_t slot = 0, original = longword(ram + 0x64568);
         if (!staged || !expected) return 46;
         memcpy(staged, ram, 0x100000);
-        memset(staged + original - 0x06000000u, 0x5a, 20);
+        memset(staged + (original - 0x06000000u), 0x5a, 20);
         memcpy(expected, staged, 0x100000);
         if (nexus_v1_title_zero_slot_prepare(dm,555144,staged,0x100000,0,0xabcd,&slot) ||
             nexus_v1_title_zero_slot_prepare(dm,555143,staged,0x100000,1,0xabcd,&slot) ||
@@ -270,6 +271,58 @@ int main(int argc, char **argv)
         if (!nexus_v1_title_slot_copy_position(dm,555144,staged,0x100000,1,slot,source) ||
             memcmp(staged,expected,0x100000)) return 53;
         free(expected); free(staged);
+    }
+    {
+        const char *level_path = getenv("FIRESTAFF_NEXUS_TITLE_DGN");
+        if (level_path) {
+            uint8_t *level = malloc(147456), *staged = malloc(0x100000), *expected = malloc(0x100000);
+            uint32_t slot = longword(ram + 0x64568);
+            uint32_t pointer = longword(ram + 0x1ac18) - 0x06000000u;
+            uint32_t header, grid, disk_header, disk_grid, index = 0;
+            int32_t height;
+            if (!level || !staged || !expected || pointer > 0xffffc ||
+                !(f = fopen(level_path,"rb")) || fread(level,1,147456,f) != 147456 ||
+                fgetc(f) != EOF) return 54;
+            fclose(f);
+            header = longword(ram + pointer) - 0x06000000u;
+            if (header > 0xfffe8) return 55;
+            grid = longword(ram + header + 0x14) - 0x06000000u;
+            disk_header = (((uint32_t)level[12] << 8) | level[13]) * 2048u;
+            disk_grid = disk_header + longword(level + disk_header + 0x14);
+            if (grid > 0xf8000 || disk_grid > 147456u - 32768u) return 56;
+            memcpy(staged, ram, 0x100000);
+            memcpy(expected, ram, 0x100000);
+            memset(staged + (slot - 0x06000000u) + 56, 0x5a, 4);
+            if (nexus_v1_title_slot_resolve_height(dm,555144,level,147456,staged,0x100000,0,slot) ||
+                nexus_v1_title_slot_resolve_height(dm,555144,level,147455,staged,0x100000,1,slot) ||
+                !nexus_v1_title_slot_resolve_height(dm,555144,level,147456,staged,0x100000,1,slot) ||
+                memcmp(staged,expected,0x100000)) return 57;
+            /* The retail title level has a flat grid. */
+            for (index = 0; index < 4096; ++index)
+                if ((level[disk_grid + index*8 + 1] & 0x20u) ||
+                    (level[disk_grid + index*8 + 2] & 3u) ||
+                    level[disk_grid + index*8 + 3]) return 58;
+            index = 0;
+            memcpy(staged, ram, 0x100000);
+            staged[slot - 0x06000000u + 40] = 0;
+            staged[slot - 0x06000000u + 41] = (uint8_t)(index % 64u);
+            staged[slot - 0x06000000u + 42] = 0;
+            staged[slot - 0x06000000u + 43] = (uint8_t)(index / 64u);
+            store_longword(staged + (slot - 0x06000000u) + 48, 0x100000);
+            store_longword(staged + (slot - 0x06000000u) + 52, 0x100000);
+            staged[grid + 1] ^= 0x40u;
+            memcpy(expected, staged, 0x100000);
+            if (!nexus_v1_grid_placement_height(level,147456,staged + (slot - 0x06000000u) + 40,16,&height))
+                return 59;
+            store_longword(expected + (slot - 0x06000000u) + 56, (uint32_t)height);
+            if (!nexus_v1_title_slot_resolve_height(dm,555144,level,147456,staged,0x100000,1,slot) ||
+                memcmp(staged,expected,0x100000)) return 60;
+            staged[grid + index*8 + 3] ^= 1;
+            memcpy(expected, staged, 0x100000);
+            if (nexus_v1_title_slot_resolve_height(dm,555144,level,147456,staged,0x100000,1,slot) ||
+                memcmp(staged,expected,0x100000)) return 61;
+            free(expected); free(staged); free(level);
+        }
     }
     root_word = (uint16_t)(((unsigned)ram[0x49b04] << 8) | ram[0x49b05]);
     if (!nexus_v1_title_initial_projection(dm,555144,root_word,&projection) ||

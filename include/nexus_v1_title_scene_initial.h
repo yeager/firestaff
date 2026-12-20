@@ -51,6 +51,13 @@ int nexus_v1_title_zero_slot_prepare(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_slot_copy_position(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t slot, uint32_t source);
 
+/* Resolve the slot's terrain height through the active LEV00 grid.
+ * The live grid's relevant fields must match the authenticated level.
+ * Writes only slot + 56 on success. */
+int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    int verified, uint32_t slot);
+
 /* Reproduce the title caller at 060116ba..060116cc. The root word is
  * the runtime word at 06049b04, which the caller passes to both axes.
  * The caller must establish its ownership. Failure leaves output unchanged. */

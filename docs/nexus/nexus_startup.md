@@ -3794,6 +3794,13 @@ prefix from the caller's live source into the allocated slot at offset 40.
 It requires disjoint source and destination ranges. The SH-2 verifier checks
 this copy up to the call at 0601897E. The called routine and its effects
 remain separate.
+`nexus_v1_title_slot_resolve_height` implements the supported terrain
+height call at that boundary. It follows the active level and grid pointers,
+checks the selected live height and direction fields against retail LEV00,
+and writes the result at slot +56. Other live grid flags may differ from
+the disk image. The initial title session applies this operation to its
+staged RAM before initializing the camera. The real-data test checks the
+captured flat title grid, changed unrelated flags and rejected height changes.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first

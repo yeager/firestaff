@@ -2,6 +2,7 @@
 #include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_title_scene_state.h"
 #include "nexus_v1_title_camera_seed.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_scene_resources.h"
 #include <limits.h>
@@ -425,7 +426,14 @@ int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
     bound = *hardware;
-    ok = nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, ram_size, verified);
+    {
+        uint32_t slot = ((uint32_t)staged[0x64568] << 24) |
+            ((uint32_t)staged[0x64569] << 16) |
+            ((uint32_t)staged[0x6456a] << 8) | staged[0x6456b];
+        ok = nexus_v1_title_slot_resolve_height(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, verified, slot) &&
+            nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, ram_size, verified);
+    }
     if (ok && !bound.vdp1_vram && !bound.vdp1_vram_size) {
         textures = nexus_v1_title_texture_build(dgn, dgn_size, dm, dm_size, staged, ram_size, verified);
         ok = textures && nexus_v1_scene_texture_resources_bind(textures, &candidates, &bank,
