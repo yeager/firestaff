@@ -84,8 +84,8 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_wor
 }
 
 Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_source(
-    const uint8_t *vram, size_t size, const uint8_t *ram, size_t ram_size,
-    int scene_verified, const uint8_t *dm, size_t dm_size, int dm_verified)
+    const uint8_t *ram, size_t ram_size, int scene_verified,
+    const uint8_t *dm, size_t dm_size, int dm_verified)
 {
     const uint32_t base = UINT32_C(0x25c00000);
     Nexus_V1_ScenePoolLayout layout;
@@ -101,9 +101,20 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_sou
     if ((offset & 7u) || offset / 8u > UINT16_MAX ||
         layout.pointers[2] - layout.pointers[1] < 256u ||
         offset > VRAM_BYTES - 256u) return NULL;
-    resources = nexus_v1_scene_texture_resources_create_from_work_ram(
-        vram, size, ram, ram_size, scene_verified);
+    /* The texture loader and shade writer own their respective regions.
+     * Allocate the backing store directly, without copying captured VRAM. */
+    resources = calloc(1, sizeof(*resources));
     if (!resources) return NULL;
+    resources->state = calloc(1, sizeof(*resources->state));
+    if (!resources->state) { free(resources); return NULL; }
+    resources->palette_base = layout.pointers[3] +
+        (uint32_t)layout.words[3] * 32u - base;
+    if (resources->palette_base >= VRAM_BYTES ||
+        !nexus_v1_scene_pool_initialize_from_work_ram(ram, ram_size, scene_verified,
+            resources->state->bus, VRAM_BYTES, &resources->state->head)) {
+        nexus_v1_scene_texture_resources_destroy(resources);
+        return NULL;
+    }
     if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, dm_verified,
             (uint16_t)(offset / 8u), resources->state->bus, VRAM_BYTES)) {
         nexus_v1_scene_texture_resources_destroy(resources);

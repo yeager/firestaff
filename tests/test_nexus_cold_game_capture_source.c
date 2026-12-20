@@ -14,9 +14,10 @@
 typedef struct {
     Nexus_V1_GameplayCaptureSource *source;
     uint8_t vram[0x80000];
+    int omit_vram;
 } ShadeRebuildFixture;
 
-static int provide_without_shade(Nexus_V1_Engine *engine, void *context,
+static int provide_modified_vram(Nexus_V1_Engine *engine, void *context,
     Nexus_V1_GameplayCaptureProfile *profile, Nexus_V1_GameplaySessionSeed *seed,
     const uint8_t **ram, size_t *size)
 {
@@ -27,7 +28,12 @@ static int provide_without_shade(Nexus_V1_Engine *engine, void *context,
     memcpy(fixture->vram, seed->vram, sizeof(fixture->vram));
     if (!fixture->vram[offset]) return 0;
     memset(fixture->vram + offset, 0, 256);
+    memset(fixture->vram, 0xa5, 32);
     seed->vram = fixture->vram;
+    if (fixture->omit_vram) {
+        seed->vram = NULL;
+        seed->vram_size = 0;
+    }
     return 1;
 }
 
@@ -42,6 +48,8 @@ static int check_rebuilt_shade(Nexus_V1_Engine *engine, const ShadeRebuildFixtur
     dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!bank || !bank->vram_bus || bank->vram_size != 0x80000u ||
         !dm || dm_size < 0x3a1a0u) return 0;
+    for (i = 0; i < 32; ++i)
+        if (bank->vram_bus[i] || fixture->vram[i] != 0xa5u) return 0;
     for (i = 0; i < 32; ++i) {
         unsigned level = dm[0x3a180u + i];
         unsigned colour = 0x8000u | level | (level << 5) | (level << 10);
@@ -181,16 +189,18 @@ int main(void)
             fixture = calloc(1, sizeof(*fixture));
             if (!fixture) goto done;
             fixture->source = source;
-            if (nexus_v1_launcher_init(retail) != 0) goto done;
-            live = nexus_v1_launcher_get_engine();
-            ok = live && nexus_v1_launcher_set_gameplay_provider(
-                    provide_without_shade, fixture) &&
-                nexus_v1_launcher_start_retail_new_game(&receipt) &&
-                nexus_viewport_source_scene_ready(live->viewport) &&
-                check_rebuilt_shade(live, fixture) &&
-                check_raster_update(live, ram, size);
-            nexus_v1_launcher_shutdown();
-            if (!ok) goto done;
+            for (fixture->omit_vram = 0; fixture->omit_vram < 2; ++fixture->omit_vram) {
+                if (nexus_v1_launcher_init(retail) != 0) goto done;
+                live = nexus_v1_launcher_get_engine();
+                ok = live && nexus_v1_launcher_set_gameplay_provider(
+                        provide_modified_vram, fixture) &&
+                    nexus_v1_launcher_start_retail_new_game(&receipt) &&
+                    nexus_viewport_source_scene_ready(live->viewport) &&
+                    check_rebuilt_shade(live, fixture) &&
+                    check_raster_update(live, ram, size);
+                nexus_v1_launcher_shutdown();
+                if (!ok) goto done;
+            }
         }
     }
     puts("PASS: verified cold-boot gameplay source with empty party panels");

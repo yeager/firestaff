@@ -44,6 +44,8 @@ int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
  * header are copied during installation. Optional line snapshots and HUD
  * resources must outlive the session. */
 typedef struct {
+    /* VRAM may be NULL with size zero when reallocation is enabled.
+     * A supplied image is checked against the original texture bank. */
     const uint8_t *vram, *level_header;
     size_t vram_size, level_header_size;
     uint32_t allocator_head, palette_base;
@@ -96,7 +98,8 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
 /* Rebuild the texture bank in a reset pool derived from verified work RAM.
  * Allocation addresses can differ from the capture. The supplied VRAM
- * provides other reserved data. The Gouraud table is rebuilt from DM.BIN.
+ * is checked against the original texture bank when supplied. Reallocated
+ * resources use fresh VRAM and rebuild the Gouraud table from DM.BIN.
  * Failure preserves the session. */
 int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplayCaptureProfile *profile,

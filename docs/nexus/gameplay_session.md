@@ -278,6 +278,13 @@ unsupported mode preserves the previous frame.
 For reallocated gameplay banks, the Gouraud table is reconstructed from the
 verified DM.BIN levels at offset `0x3a180`. Its destination is the second
 reserved pool pointer at `06095230`, validated against the initialized pool
-layout. Other reserved VRAM still comes from the supplied image. The cold
-capture test clears the table in a private copy and checks all 128 restored
-words in the installed bank.
+layout. Reallocated texture resources start with a fresh VRAM image. The
+texture loader populates the image and palette regions from DGN data.
+Other reserved regions remain zero in this texture-owned image. When an
+original VDP1 image is supplied, its texture bank is checked independently
+during installation. Reallocation also accepts a missing VDP1 image and
+builds the bank from the verified DGN and work-RAM layout. The cold capture
+test exercises both paths. It clears the table and modifies the first command
+slot in a private copy, then checks all 128 restored words and the untouched
+fresh slot in the installed bank. The scene globals and VDP2 display still
+come from the authenticated capture in this test.

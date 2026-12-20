@@ -653,7 +653,9 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     const Nexus_V1_GridTextureFlags *flags;
     const Nexus_V1_LoaderBases *bases;
     if (!engine || !engine->viewport || !source || !source->scene || !seed ||
-        !seed->scene_state_verified || !seed->vram || !seed->level_header ||
+        !seed->scene_state_verified ||
+        (seed->vram ? seed->vram_size != 0x80000u : (!reallocate || seed->vram_size != 0)) ||
+        !seed->level_header ||
         seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
         source->scene->magic_ring || !source->scene->candidates ||
@@ -689,8 +691,8 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     session->palette_index_base = scene_word(seed->level_header + 4);
     session->workspace = nexus_v1_gameplay_workspace_create(seed->capacity);
     session->textures = reallocate
-        ? nexus_v1_scene_texture_resources_create_from_source(seed->vram,
-            seed->vram_size, verified_ram, ram_size, seed->scene_state_verified,
+        ? nexus_v1_scene_texture_resources_create_from_source(verified_ram,
+            ram_size, seed->scene_state_verified,
             source->dm, source->dm_size, 1)
         : nexus_v1_scene_texture_resources_create(seed->vram,
             seed->vram_size, seed->allocator_head, seed->palette_base);
@@ -712,16 +714,18 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         if (reallocate) {
             /* Verify the original bank before replacing its addresses. Future
              * snapshots are checked against these original descriptors. */
-            captured = nexus_v1_scene_texture_resources_create(seed->vram,
-                seed->vram_size, seed->allocator_head, seed->palette_base);
-            if (!captured || !nexus_v1_scene_texture_resources_restore(captured,
-                    engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
-                    1, seed->level_header, seed->level_header_size,
-                    session->capture_descriptors, bytes)) {
+            if (seed->vram) {
+                captured = nexus_v1_scene_texture_resources_create(seed->vram,
+                    seed->vram_size, seed->allocator_head, seed->palette_base);
+                if (!captured || !nexus_v1_scene_texture_resources_restore(captured,
+                        engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
+                        1, seed->level_header, seed->level_header_size,
+                        session->capture_descriptors, bytes)) {
+                    nexus_v1_scene_texture_resources_destroy(captured);
+                    goto fail;
+                }
                 nexus_v1_scene_texture_resources_destroy(captured);
-                goto fail;
             }
-            nexus_v1_scene_texture_resources_destroy(captured);
             if (!nexus_v1_scene_texture_resources_load(session->textures,
                     engine->current_level_dgn_data, (size_t)engine->current_level_dgn_size,
                     1, seed->level_header, seed->level_header_size)) goto fail;
