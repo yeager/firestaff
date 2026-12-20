@@ -652,6 +652,24 @@ int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06024248 clears the pending pointer and associated owner only when
+     * the pointer is nonzero. The queue cursor and count are unconditional. */
+    initial_store_long(ram + 0x7983c, 0);
+    initial_store_long(ram + 0x79810, 0);
+    initial_store_long(ram + 0x79814, 0);
+    if (initial_long(ram + 0x797ac)) {
+        initial_store_long(ram + 0x797ac, 0);
+        initial_store_long(ram + 0x49b58, 0);
+    }
+    return 1;
+}
+
 int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan)
 {

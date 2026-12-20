@@ -217,6 +217,11 @@ typedef struct {
 int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState0Plan *plan);
 
+/* Apply the direct reset stores of 06024248. The caller must then invoke
+ * 06023CD8 with R4 zero and the stack argument 06046CA8. */
+int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 typedef struct {
     Nexus_V1_TitleState2Event events[5];
     size_t count;

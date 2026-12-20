@@ -4511,3 +4511,9 @@ The fade implementation also supports the observed mode-one, duration-two
 profile. Its signed color offset advances toward zero. The SH tick comparison
 checks the first step and completion, and the native test checks the
 corresponding RAM writes.
+
+The first state-zero call, 06024248, resets the event queue cursor and count.
+Its pending pointer and associated owner are cleared only when the pointer
+is nonzero. `nexus_v1_title_event_queue_reset` applies these direct stores.
+The caller still owns the subsequent 06023CD8 call with stack argument
+06046CA8. The SH comparison covers both pending-pointer branches.
