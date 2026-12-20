@@ -67,8 +67,9 @@ bool theron_v1_host_native_mouse_button_add(TheronV1HostPadMode mode,M12_MenuInp
 }
 uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right)
 {
-    return (uint8_t)((held&15u)|(left ? THERON_PAD_I : 0u)|
-        (right ? THERON_PAD_II : 0u));
+    /* PCE mouse wire order is right, left, Select, Run. Held
+     * keyboard/gamepad bits already use the game's physical nibble. */
+    return (uint8_t)((held&15u)|(left ? 2u : 0u)|(right ? 1u : 0u));
 }
 bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *pad,
     uint8_t held,bool focused)

@@ -3699,6 +3699,14 @@ panel_continue:
                     port->select=0; port->read_index=0;
                     port->mouse.sel=false; port->mouse.buttons=0;
                     port->mouse_pending=0; port->mouse_key_pending=0;
+                    /* PCE mouse wire bits are right=0 and left=1.
+                     * A complete SDL click survives until the button read. */
+                    assert(theron_v1_native_frontend_mouse_button(s,false,true,true));
+                    assert(theron_v1_native_frontend_mouse_button(s,false,false,true));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3d);
+                    assert(theron_v1_native_frontend_mouse_button(s,true,true,true));
+                    assert(theron_v1_native_frontend_mouse_button(s,true,false,true));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3e);
                     assert(theron_v1_native_frontend_key_make(s,1,THERON_PAD_I));
                     theron_v1_native_frontend_key_release(s,1);
                     assert(theron_v1_native_frontend_key_make(s,2,THERON_PAD_II));

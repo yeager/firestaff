@@ -2239,3 +2239,8 @@ The regional post-save call now executes the slot-specific initialization
 prefix and hands its nested frame to BM_READ. The original JP and US tracks
 and System Card ROM cover the seed instructions and service call. The
 continuation after the service remains a boundary.
+
+The opt-in physical PCE mouse maps right and left to the source wire bits
+0 and 1. SDL held and edge events use the same mapping. Standard-pad
+pointer behavior remains unchanged. The source startup consumer reads the
+device as a pad, so these tests do not establish mouse-aware dungeon input.

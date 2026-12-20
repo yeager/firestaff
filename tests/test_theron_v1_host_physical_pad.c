@@ -73,7 +73,7 @@ int main(void)
         M12_MENU_INPUT_ACCEPT,out,&out));
     for (unsigned held=0;held<256;held++) for (unsigned buttons=0;buttons<4;buttons++)
         assert(theron_v1_host_mouse_buttons((uint8_t)held,buttons&1u,buttons&2u)==
-            ((held&15u)|buttons));
+            ((held&15u)|((buttons&1u)?2u:0u)|((buttons&2u)?1u:0u)));
     /* Standard-pad mouse buttons must coexist with keyboard movement.
      * A selected panel chord is also merged, never substituted. */
     for (unsigned held=0;held<256;held++) for (unsigned buttons=0;buttons<4;buttons++) {

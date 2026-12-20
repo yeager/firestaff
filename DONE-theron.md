@@ -1,3 +1,9 @@
+## 2026-12-20 — correct physical mouse button wiring
+
+The opt-in PCE mouse now uses the source right/left wire order for held
+and edge events. Tests cover short clicks and the host mapping. Standard
+pad behavior remains unchanged. Native dungeon input remains unverified.
+
 ## 2026-12-20 — extend post-save initialization to BM_READ
 
 The native post-save path executes the regional initialization prefix

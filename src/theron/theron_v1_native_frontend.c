@@ -750,8 +750,8 @@ bool theron_v1_native_frontend_mouse_button(TheronV1NativeFrontend *s,
 {
     if (!s || !s->mouse || s->failed || !s->bridge) return false;
     TheronV1ScenePhysicalPad *p=pad(s);
-    return p && theron_v1_scene_physical_pad_mouse_button(p,right?2u:1u,
-        down,focused);
+    uint8_t bit=theron_v1_host_mouse_buttons(0,!right,right);
+    return p && theron_v1_scene_physical_pad_mouse_button(p,bit,down,focused);
 }
 
 bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *s,int16_t dx,int16_t dy,

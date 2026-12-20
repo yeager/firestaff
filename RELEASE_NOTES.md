@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native Theron physical mouse button wiring.
+
 - Extend native Theron post-save initialization to the BM_READ call.
 
 - Extend native Theron post-save startup through the System Card VDC setup return.
