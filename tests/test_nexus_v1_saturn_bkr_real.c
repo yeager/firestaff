@@ -1440,7 +1440,10 @@ int main(void)
             "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7", 1U, 20U) ||
         !verify_extra_save("FIRESTAFF_NEXUS_MOVED_BKR",
             "6ec96e4b6e7f3f8cca3bfb92be07d6c595f31076af908282f7aa13f0841fde3a",
-            "362573934cb7468811323a4311fdf649184b71c7c5d0a49963f6a878c1df6ca4", 0U, 21U)) {
+            "362573934cb7468811323a4311fdf649184b71c7c5d0a49963f6a878c1df6ca4", 0U, 21U) ||
+        !verify_extra_save("FIRESTAFF_NEXUS_RELOADED_BKR",
+            "72c56e0f6ceb9de714c62f5e74a2b0a9dfcdd0062dd6fa6d426fce136c8eceaf",
+            "2547ab822f37308381024fad425fa8e447825cd19fa5e3a3409c597de7d65dd7", 0U, 21U)) {
         fprintf(stderr, "FAIL: Ymir-written additional save\n");
         failed = 1;
     }

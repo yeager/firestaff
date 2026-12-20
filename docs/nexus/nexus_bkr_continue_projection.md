@@ -507,3 +507,6 @@ retail menu in an isolated Ymir profile. Keep the image outside Git.
 `FIRESTAFF_NEXUS_MOVED_BKR` optionally selects a second Ymir-written image
 whose loader tuple advances from x=20 to x=21 after movement. Both captures
 retain the original level and two champions.
+`FIRESTAFF_NEXUS_RELOADED_BKR` selects the subsequent retail save after
+loading the moved card in Ymir. Its tuple retains x=21 without additional
+movement. The three private images are kept outside the repository.
