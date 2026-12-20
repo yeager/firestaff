@@ -1663,6 +1663,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             cpu->pc==(jp?0x5c8au:0x5c8cu) ||
             cpu->pc==(jp?0x5cabu:0x5cadu) || cpu->pc==(jp?0x5cadu:0x5cafu) ||
             cpu->pc==(jp?0x5cafu:0x5cb1u) || cpu->pc==(jp?0x5cb2u:0x5cb4u) ||
+            (cpu->pc>=(jp?0x5e93u:0x5e60u) && cpu->pc<=(jp?0x5ea8u:0x5e75u)) ||
             (cpu->pc>=(jp?0x5de1u:0x5de3u) && cpu->pc<=(jp?0x5de5u:0x5de7u)) ||
             cpu->pc==(jp?0x52fcu:0x5301u) || cpu->pc==(jp?0x52feu:0x5303u) ||
             cpu->pc==(jp?0x51c5u:0x51cau) || cpu->pc==(jp?0x51c6u:0x51cbu) ||

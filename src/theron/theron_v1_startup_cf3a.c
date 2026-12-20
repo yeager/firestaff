@@ -3146,3 +3146,114 @@ bool theron_v1_startup_jp_c100_return_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+
+/* $DA7E resumes after the selected JP far call. The mapper at $43BF
+ * returns to $DA85 with the original enclosing frame still on the stack. */
+bool theron_v1_startup_da7e_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t frame[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+  0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ static const uint8_t code[]={0xa5,0xba,0xf0,0x2e,0x20,0xbf,0x43};
+ static const uint8_t mapper[]={0xad,0xa1,0x27,0x85,0x07,0x60};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !eq(b,0x4036,0x4a))
+  return false;
+ bool sub=cpu->pc==0x43bf || cpu->pc==0x43c2 || cpu->pc==0x43c4;
+ if(cpu->sp!=(sub?0xec:0xee)) return false;
+ if(sub && (!eq(b,0x21ed,0x84) || !eq(b,0x21ee,0xda))) return false;
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!eq(b,(uint16_t)(0x21efu+i),frame[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xda7eu+i),code[i])) return false;
+ for(unsigned i=0;i<sizeof mapper;i++)
+  if(!eq(b,(uint16_t)(0x43bfu+i),mapper[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ switch(c.pc) {
+ case 0xda7e: if(!rd(b,0x20ba,&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xda80: c.pc=(c.p&2u)?0xdab0u:0xda82u; n=(c.p&2u)?4:2; break;
+ case 0xda82: if(!push(b,&c,0xda) || !push(b,&c,0x84)) return false;
+  c.pc=0x43bf; n=7; break;
+ case 0x43bf: if(!rd(b,0x27a1,&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x43c2: if(!wr(b,0x2007,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0x43c4: if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+   (lo|((unsigned)hi<<8))!=0xda84) return false;
+  c.pc=0xda85; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+
+/* $DA85 sets up the JP glyph transfers. The two TII instructions
+ * modify executable CD RAM and must run on the loaded transfer clock. */
+static bool da85_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ static const uint8_t frame[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+  0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ if(!b || !b->bound || !c || (c->p&0x28u) || c->sp!=0xee ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !eq(b,0x4036,0x4a)) return false;
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!eq(b,(uint16_t)(0x21efu+i),frame[i])) return false;
+ return true;
+}
+bool theron_v1_startup_da85_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa9,1,0x05,9,0x85,9};
+ if(!cycles || !da85_frame(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xda85u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xda85: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xda87: if(!rd(b,0x2009,&v)) return false;
+  c.a|=v; nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xda89: if(!wr(b,0x2009,c.a)) return false; c.pc+=2; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+bool theron_v1_startup_da8b_tii(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ static const uint8_t code[]={0x73,0x8a,0x20,0xa5,0xda,2,0,
+                              0x73,0x8c,0x20,0xac,0xda,2,0};
+ if(!t || t->active || !da85_frame(b,c) || (ratio!=3 && ratio!=12) ||
+    (c->pc!=0xda8b && c->pc!=0xda92)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xda8bu+i),code[i])) return false;
+ *t=(TheronV1NativeLoadedTia){.src=c->pc==0xda8b?0x208a:0x208c,
+  .dst=c->pc==0xda8b?0xdaa5:0xdaac,.mode=2,.len=2,.ratio=ratio,
+  .left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+bool theron_v1_startup_da99_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa5,0xa1,0x69,9,0x8d,0xaa,0xda};
+ if(!cycles || !da85_frame(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!eq(b,(uint16_t)(0xda99u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xda99: if(!rd(b,0x20a1,&c.a)) return false;
+  nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xda9b: {
+  uint8_t a=c.a; unsigned sum=a+9u+(c.p&1u); c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(a^9u)&(a^c.a)&0x80u)?0x40u:0u)); nz(&c,c.a);
+  c.pc+=2; n=2; break;
+ }
+ case 0xda9d: if(!wr(b,0xdaaa,c.a)) return false; c.pc+=3; n=5; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}

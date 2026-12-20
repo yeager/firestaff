@@ -1834,6 +1834,20 @@ static void check(const char *path,const char *md5)
                                         }
                                         assert(host.cpu.sp==0xe3 && host.cpu.a==12 &&
                                             host.cpu.x==0x80 && ram[7]==12 && ram[9]==0x80);
+                                        uint16_t glyph=source.jp?0xa47du:0xa30au;
+                                        for(unsigned k=0;host.cpu.pc!=glyph;k++) {
+                                            assert(k<55);
+                                            uint64_t before=line.master.elapsed_master;
+                                            int z=theron_v1_native_game_timed_step(&game,
+                                                THERON_CPU_CLOCK_HIGH,10000,&vector);
+                                            if(z!=THERON_NATIVE_GAME_TIMED_STEP && z!=THERON_NATIVE_GAME_TIMED_FRAME)
+                                                fprintf(stderr,"renderer fail jp=%d k=%u pc=%04x sp=%02x mpr5=%02x z=%d\n",source.jp,k,host.cpu.pc,host.cpu.sp,host.bus.mpr[5],z);
+                                            assert((z==THERON_NATIVE_GAME_TIMED_STEP ||
+                                                z==THERON_NATIVE_GAME_TIMED_FRAME) &&
+                                                line.master.elapsed_master>before);
+                                        }
+                                        assert(host.cpu.sp==0xdd && host.bus.mpr[5]==(uint8_t)(ram[0]+9u));
+
 
 
 

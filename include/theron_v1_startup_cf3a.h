@@ -147,4 +147,8 @@ bool theron_v1_startup_us_c100_outer(TheronV1SceneColdMappedBus *);
  * outline dispatcher after the inline descriptor. */
 bool theron_v1_startup_jp_c100_return_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da7e_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da85_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_da8b_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_da99_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif
