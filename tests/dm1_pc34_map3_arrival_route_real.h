@@ -6,6 +6,20 @@
 #ifndef DM1_PC34_MAP3_ARRIVAL_ROUTE_REAL_H
 #define DM1_PC34_MAP3_ARRIVAL_ROUTE_REAL_H
 #define ARRIVAL_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 preparation: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1arrival_event(const M11_GameViewState *s,int slot,struct TimelineEvent_Compat *out)
+{
+ if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)) {
+  struct DM1_Event_V1 source;
+  return F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,slot,&source,out);
+ }
+ if(slot<0||slot>=s->world.timeline.count)return 0;
+ *out=s->world.timeline.events[slot];return 1;
+}
+static int dm1arrival_event_rows(const M11_GameViewState *s)
+{
+ return F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?
+  F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+}
 
 static int dm1_pc34_map3_ra_key_pickup_real(M11_GameViewState *s,unsigned char *fb)
 {
@@ -96,8 +110,10 @@ static int dm1_pc34_map3_arrival_route_real(M11_GameViewState *s,unsigned char *
         dm1topaz_word(keyRaw)==THING_NONE&&s->world.things->junks[29].next==THING_NONE&&memcmp(keyPayload,keyRaw+2,2)==0&&
         s->world.things->sensors[46].sensorType==0&&memcmp(expectedLock,lockRaw,8)==0&&dm1cavern_owners(s,0x28fe)==1,
         "ordinary fourth Gold use retires its exact raw/typed item owner, disables only OnceOnly46 and queues source delay1 SET");
-    for(int event=0;event<s->world.timeline.count;event++) {
-        const struct TimelineEvent_Compat *e=&s->world.timeline.events[event];
+    for(int event=0;event<dm1arrival_event_rows(s);event++) {
+        struct TimelineEvent_Compat payload;
+        if(!dm1arrival_event(s,event,&payload))continue;
+        const struct TimelineEvent_Compat *e=&payload;
         if(e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==2&&e->mapX==31&&e->mapY==25&&e->fireAtTick==clickTick+1)
             ARRIVAL_REQUIRE(e->cell==0,"F0272 non-wall remote effects carry source cell0 rather than the clicked wall face");
     }
@@ -136,8 +152,10 @@ static int dm1_pc34_map3_arrival_route_real(M11_GameViewState *s,unsigned char *
             ARRIVAL_REQUIRE(dm1cavern_owners(s,t)==1,"each actually arrived map3 C04 has one real physical native owner");
             for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].reserved0==gi&&s->world.creatureAI[i].groupMapIndex==3&&
                 s->world.creatureAI[i].groupMapX==x&&s->world.creatureAI[i].groupMapY==y;
-            for(int i=0;i<s->world.timeline.count;i++) {
-                const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];
+            for(int i=0;i<dm1arrival_event_rows(s);i++) {
+                struct TimelineEvent_Compat payload;
+                if(!dm1arrival_event(s,i,&payload))continue;
+                const struct TimelineEvent_Compat *e=&payload;
                 if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->mapIndex==3&&e->aux0==gi) {
                     ARRIVAL_REQUIRE(e->aux2==37&&e->aux3==0&&(e->aux4&0x100)&&e->mapX==x&&e->mapY==y&&e->fireAtTick==beforeStairs+1,
                         "original F0195/F0180 activation owns one native C37 at source stairs-command T+1 before any extra idle");
