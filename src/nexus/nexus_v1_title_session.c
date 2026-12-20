@@ -411,15 +411,33 @@ int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
     Nexus_V1_GameplayWorkspaceCapacity capacity)
 {
     uint8_t *staged;
+    Nexus_V1_SceneTextureResources *textures = NULL;
+    Nexus_V1_TitleSceneHardware bound;
+    Nexus_V1_SceneBankCandidateState candidates = {0};
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster = {0};
+    const Nexus_V1_GridTextureFlags *flags;
+    const Nexus_V1_LoaderBases *bases;
     int ok;
     if (!title || !ram || ram_size != 0x100000u || !verified || !hardware || !state)
         return 0;
     staged = malloc(ram_size);
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
-    ok = nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, ram_size, verified) &&
-        nexus_v1_title_session_install_from_source(title, dgn, dgn_size, dm, dm_size,
-            staged, ram_size, verified, hardware, camera_parent, scene_parent, state, capacity);
+    bound = *hardware;
+    ok = nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, ram_size, verified);
+    if (ok && !bound.vdp1_vram && !bound.vdp1_vram_size) {
+        textures = nexus_v1_title_texture_build(dgn, dgn_size, dm, dm_size, staged, ram_size, verified);
+        ok = textures && nexus_v1_scene_texture_resources_bind(textures, &candidates, &bank,
+            &raster, &flags, &bases);
+        if (ok) {
+            bound.vdp1_vram = bank.vram_bus;
+            bound.vdp1_vram_size = bank.vram_size;
+        }
+    }
+    if (ok) ok = nexus_v1_title_session_install_from_source(title, dgn, dgn_size, dm, dm_size,
+        staged, ram_size, verified, &bound, camera_parent, scene_parent, state, capacity);
+    nexus_v1_scene_texture_resources_destroy(textures);
     free(staged);
     return ok;
 }

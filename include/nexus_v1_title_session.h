@@ -48,7 +48,9 @@ int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
 
 /* Initialize the admitted zero-mode title projection and camera before
  * installing the source scene. The caller supplies RAM at the established
- * loader boundary and matching hardware. The input RAM is never modified.
+ * loader boundary and matching hardware. With null VDP1 VRAM and size zero,
+ * the title texture bank is rebuilt from the retail sources and pool layout.
+ * The input RAM is never modified.
  * Failure preserves the previous title session. */
 int nexus_v1_title_session_install_initial_from_source(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,

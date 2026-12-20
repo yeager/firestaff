@@ -4487,6 +4487,41 @@ int main(int argc, char **argv)
                                                                     free(initial);
                                                                     previous = owned.owned_scene_session;
                                                                 }
+                                                                {
+                                                                    Nexus_V1_SceneTextureResources *built =
+                                                                        nexus_v1_title_texture_build(dgn, (size_t)dgn_size,
+                                                                            dm, (size_t)dm_size, ram, 0x100000U, 1);
+                                                                    Nexus_V1_SceneBankCandidateState candidates = {0};
+                                                                    Nexus_V1_SceneVdp1Bank bank;
+                                                                    Nexus_V1_SceneVdp1RasterState raster = {0};
+                                                                    const Nexus_V1_GridTextureFlags *flags;
+                                                                    const Nexus_V1_LoaderBases *bases;
+                                                                    Nexus_V1_TitleSceneHardware generated = hw;
+                                                                    if (!built || !nexus_v1_scene_texture_resources_bind(built,
+                                                                            &candidates, &bank, &raster, &flags, &bases)) return 252;
+                                                                    /* The initial installer rebuilds the bank when no VRAM is supplied. */
+                                                                    generated.vdp1_vram = NULL;
+                                                                    generated.vdp1_vram_size = 0;
+                                                                    if (bank.vram_size != 0x80000U) return 255;
+                                                                    if (!nexus_v1_title_session_install_initial_from_source(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,
+                                                                            ram, 0x100000U, 1, &generated, parent, parent,
+                                                                            &state, limits)) return 253;
+                                                                    nexus_v1_scene_texture_resources_destroy(built);
+                                                                    {
+                                                                        size_t descriptor = 0x4be44U +
+                                                                            (size_t)scene.bank->first * 10U;
+                                                                        ram[descriptor] ^= 1u;
+                                                                        built = nexus_v1_title_texture_build(dgn, (size_t)dgn_size,
+                                                                            dm, (size_t)dm_size, ram, 0x100000U, 1);
+                                                                        ram[descriptor] ^= 1u;
+                                                                        if (built) { nexus_v1_scene_texture_resources_destroy(built); return 256; }
+                                                                    }
+                                                                    if (!nexus_v1_retail_title_menu_render_native_rgba(
+                                                                            &owned, &state, 0, actual, sizeof(actual)) ||
+                                                                        memcmp(actual, expected, sizeof(actual))) return 254;
+                                                                    previous = owned.owned_scene_session;
+                                                                }
                                                                 dgn[0] ^= 1u;
                                                                 dm[0] ^= 1u;
                                                                 {

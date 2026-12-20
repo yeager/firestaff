@@ -3810,6 +3810,12 @@ before installing the owned source scene. The integration test checks the
 rendered menu against the authenticated reference and verifies that a failed
 initialization preserves the prior session. The caller still supplies matching
 hardware and the loader-boundary RAM.
+When VDP1 VRAM is omitted, `nexus_v1_title_texture_build` reconstructs the
+title bank and shading tables from the retail DGN, DM.BIN and pool layout.
+The first descriptor determines the reserved suffix above the bank. Every
+generated descriptor must match RAM. Contents of earlier allocations and
+command lists remain outside this reconstruction. The integration test renders
+the menu using the rebuilt bank and rejects a changed descriptor.
 `nexus_v1_title_host_pose_from_work_ram` applies this pose to an admitted host
 binding. It rejects the path when the later camera replacement is pending.
 The caller also establishes that the earlier pose path executed. The real-data
