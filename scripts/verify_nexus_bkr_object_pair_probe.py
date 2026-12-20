@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Verify Ymir's non-skipped object-pair stores using the diagnostic card."""
+
+import argparse
+import hashlib
+from pathlib import Path
+
+from make_nexus_bkr_object_pair_probe import make_probe
+from make_nexus_bkr_stat_probe import payload_offsets
+from verify_nexus_bkr_level_table_trace import require, store_tuple, stores, trace, word
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("original", type=Path)
+    parser.add_argument("evidence", type=Path)
+    args = parser.parse_args()
+    try:
+        image = (args.evidence / "diagnostic.bkr").read_bytes()
+        require(image == make_probe(args.original.read_bytes()), "diagnostic card differs")
+        require(hashlib.sha256(image).hexdigest() ==
+                "1f393952d3ee33a059ae5bb8cfe9d1bdf1165cd1b776c698fac5d49d85838704",
+                "unexpected diagnostic card hash")
+        payload = bytes(image[i] for i in payload_offsets(image))
+        section = word(payload, 0x30)
+        record = section + word(payload, section + 0x24) + 4
+        pair = payload[record + 8:record + 10]
+        rows = trace(args.evidence)
+        for pc, address, value in ((0x060313f0, 0x06080d3c, pair[0]),
+                                   (0x06031400, 0x06080d3e, pair[1])):
+            observed = stores(rows, 0x060312cc, pc)
+            require(len(observed) == 1 and store_tuple(observed[0]) == (address, 2, value),
+                    "object pair store differs")
+        for pc in (0x06031430, 0x06031440, 0x06031470, 0x06031482, 0x060314b4, 0x060314c4):
+            require(not stores(rows, 0x060312cc, pc), "unexpected skipped-pair store")
+    except (OSError, ValueError, IndexError, KeyError) as error:
+        parser.exit(1, f"FAIL: {error}\n")
+    print("PASS: diagnostic object pair stores match Ymir")
+
+
+if __name__ == "__main__":
+    main()

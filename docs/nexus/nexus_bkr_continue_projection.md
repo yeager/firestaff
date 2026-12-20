@@ -567,9 +567,26 @@ state and are outside the header projection.
 SH-2 pair branches at `0x060313cc..0x060314d0`. Each source pair at
 `+8, +10, +12, +14` writes two unsigned words at the corresponding
 runtime offsets starting at `+0x5c`. A first byte of `0xff` skips the pair.
-All four observed objects take the skip path, as confirmed by the trace.
-The non-skipped branch follows the disassembly and still needs an authentic
-nonempty pair capture. The remaining source bytes are outside these branches.
+All four original objects take the skip path, as confirmed by the trace.
+An isolated diagnostic replay changed the first pair to a pair already present
+in the source record. Ymir recorded the two word stores at `0x060313f0` and
+`0x06031400`. The other pairs remained skipped. The remaining source bytes
+are outside these branches.
+
+`scripts/make_nexus_bkr_object_pair_probe.py` creates the diagnostic card
+from the pinned two-champion original. Its output is intended solely for
+capturing the retail branch and must remain outside Git. The evidence is in
+`nexus_bkr_object_pair_probe_20261220` on the external evidence disk.
+Run the same slot-3 replay and frame 405–414 object-pool trace described
+below, with the diagnostic card installed as internal backup RAM. Verify
+the retained capture with
+
+```sh
+python3 scripts/verify_nexus_bkr_object_pair_probe.py /path/to/original.bkr /path/to/evidence
+```
+
+Set `FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE` to the diagnostic card to exercise
+the corresponding C projection. The original-card tests remain separate.
 
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers

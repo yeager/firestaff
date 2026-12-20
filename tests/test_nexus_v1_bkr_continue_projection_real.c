@@ -681,6 +681,35 @@ static int check_card(const char *root, const Corpus *c)
     return 1;
 }
 
+static int check_object_pair_probe(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE");
+    Nexus_V1_SaturnBkrNexusFileReceipt receipt;
+    Nexus_V1_BkrLevelObjects objects;
+    uint8_t payload[20480], row[0x74], expected[sizeof(row)];
+    const uint8_t *section, *record;
+    unsigned offset, size, part;
+    if (!path || !*path) return 1;
+    if (!nexus_v1_saturn_bkr_read_nexus_file(path, payload, sizeof(payload), &receipt)) return 0;
+    offset = receipt.nexus_payload.level_sections[0].offset;
+    size = receipt.nexus_payload.level_sections[0].bytes;
+    if (offset > sizeof(payload) || size > sizeof(payload) - offset) return 0;
+    section = payload + offset;
+    if (size < 0x28U) return 0;
+    part = be16(section + 0x24);
+    if (part > size || !nexus_v1_bkr_continue_level_objects(section + part,
+            size - part, &objects) || objects.object_count != 4U) return 0;
+    record = section + part + objects.objects_offset;
+    /* The diagnostic card was made solely to capture the non-skipped
+     * retail branch. Ymir wrote its first pair to object +0x5c/+0x5e. */
+    if (record[8] != 0 || record[9] != 0 || record[10] != 0xffU) return 0;
+    memset(row, 0x5a, sizeof(row));
+    memcpy(expected, row, sizeof(row));
+    expected[0x5c] = expected[0x5d] = expected[0x5e] = expected[0x5f] = 0;
+    return nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, sizeof(row)) &&
+        !memcmp(row, expected, sizeof(row));
+}
+
 int main(void)
 {
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
@@ -691,6 +720,10 @@ int main(void)
             fprintf(stderr, "FAIL: BKR Continue projection %s\n", corpus[i].name);
             return 1;
         }
+    }
+    if (!check_object_pair_probe()) {
+        fputs("FAIL: diagnostic object pair projection\n", stderr);
+        return 1;
     }
     puts("PASS: four authentic BKR Continue projections");
     return 0;
