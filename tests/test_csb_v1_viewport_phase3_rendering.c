@@ -11145,6 +11145,14 @@ static void test_front_inscription_layer(void *user, uint8_t *pixels,
     if (pixels && stride >= width && width == 224 && height == 136) ++*calls;
 }
 
+static void test_front_inscription_paint(void *user, uint8_t *pixels,
+    int stride, int width, int height)
+{
+    (void)user;
+    for (int y = 0; y < height; ++y)
+        memset(pixels + y * stride, 0xFE, (size_t)width);
+}
+
 static void test_native_front_inscription_layer(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -11171,6 +11179,20 @@ static void test_native_front_inscription_layer(void)
     calls = 0;
     csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
     check_int("inscription.no_wall.no_layer", calls, 0);
+
+    /* F0128 draws D0L after the D1C F0107 inscription. The nearer
+     * opaque pixels must cover it, while transparent pixels preserve it. */
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    aspects[2 * 7 + 3] = 0;
+    aspects[3 * 7 + 2] = 0;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = test_d0_wall_layout_graphic;
+    cfg.floor_pit_geometry_callback = test_d0_wall_layout_geometry;
+    cfg.front_inscription_callback = test_front_inscription_paint;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_int("inscription.d0_wall.covers", screen[10 * 320], 7);
+    check_int("inscription.d0_wall.transparent", screen[10 * 320 + 1], 0xFE);
 }
 
 static void test_f31_inscription_wall_patch(void)

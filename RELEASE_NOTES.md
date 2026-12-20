@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga inscription layering and Atari animated-door mask ordering.
+
 - Preserve the native CSB Amiga dead-champion HUD graphic.
 
 - Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.

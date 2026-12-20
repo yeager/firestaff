@@ -7791,13 +7791,14 @@ static int m11_csb_atari_st_blit_ornamented_door(
     int ok = 0;
 
     if (!first && !second) return 1;
-    for (layer = 0u; layer < 2u; ++layer) {
-        if (csb_v1_csbwin_atari_door_ornament_plan(
-                dungeon, level, door_word, door_state, depth, layer,
-                &plans[count])) ++count;
-    }
+    if (csb_v1_csbwin_atari_door_ornament_plan(
+            dungeon, level, door_word, door_state, depth, 0u,
+            &plans[count])) ++count;
     if (runtime && csb_v1_csbwin_atari_door_window_plan(
             d1_center, runtime->party_state.Event73CountThievesEye,
+            &plans[count])) ++count;
+    if (csb_v1_csbwin_atari_door_ornament_plan(
+            dungeon, level, door_word, door_state, depth, 1u,
             &plans[count])) ++count;
     if (!count && !animated) {
         return (!first || m11_csb_blit_atari_st_viewport_graphic(
@@ -7813,7 +7814,8 @@ static int m11_csb_atari_st_blit_ornamented_door(
         asset->width != width || asset->height != height) return 0;
     memcpy(pixels, asset->pixels, (size_t)width * height);
     for (layer = 0u; layer < count; ++layer) {
-        if (plans[layer].graphic_index == 301u) continue;
+        if (plans[layer].graphic_index == 301u ||
+            plans[layer].graphic_index == 302u) continue;
         if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
@@ -7825,9 +7827,10 @@ static int m11_csb_atari_st_blit_ornamented_door(
     /* F0111 animates the complete ornamented panel before F0102 crops it. */
     if (animated && !csb_v1_csbwin_atari_door_animation_prepare(
             runtime, pixels, width, height)) return 0;
-    /* The destroyed mask is applied after the animated panel flips. */
+    /* F0111 applies the D1C eye, then the destroyed mask, after flips. */
     for (layer = 0u; layer < count; ++layer) {
-        if (plans[layer].graphic_index != 301u) continue;
+        if (plans[layer].graphic_index != 302u &&
+            plans[layer].graphic_index != 301u) continue;
         if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
@@ -14765,6 +14768,17 @@ static void m11_csb_amiga_alcove_objects(
     }
 }
 
+/* F0107 paints the readable inscription on the D1C wall before
+ * nearer squares. The viewport callback owns a 224x136 local raster. */
+static void m11_csb_amiga_front_inscription(
+    void *user_data, uint8_t *pixels, int stride, int width, int height)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    if (!pixels || width != DM1_VIEWPORT_WIDTH ||
+        height != DM1_VIEWPORT_HEIGHT || stride < width) return;
+    (void)m11_draw_csb_front_inscription_at(state, pixels, stride, height, 0, 0);
+}
+
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
  * F0095 have loaded the active MAP.C floor and wall sets.  The PC34 terminal
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
@@ -14836,6 +14850,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.floor_ornament_ordinal_user_data = state;
     binding.graphic_provider_callback = m11_csb_amiga_viewport_graphic_provider;
     binding.graphic_provider_user_data = (void *)state;
+    binding.front_inscription_callback = m11_csb_amiga_front_inscription;
+    binding.front_inscription_user_data = state;
     binding.floor_pit_geometry_callback =
         m11_csb_amiga_floor_pit_geometry;
     binding.floor_pit_geometry_user_data = (void *)state;
@@ -14861,13 +14877,6 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
      * FM Towns presenters. Publish its actual draw counts as well, so debug
      * telemetry and original-media gates observe the native Amiga callbacks. */
     m11_csb_runtime_overlay_stats_apply(state, &counts);
-    /* ReDMCSB DUNVIEW.C F0107:3619-3638 draws the selected front C02
-     * inscription from native M648 using the MEDIA720 F0635 line zones.
-     * The Amiga runtime uses its separate viewport transaction above, so it
-     * replaces the generic unreadable front plaque with the same source-bound
-     * M648 pass before this candidate page is committed. */
-    (void)m11_draw_csb_front_inscription(
-        state, candidate, framebuffer_width, framebuffer_height);
     if (memcmp(candidate, framebuffer, byte_count) == 0) {
         free(candidate);
         return 0;

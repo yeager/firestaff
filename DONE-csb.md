@@ -1,3 +1,11 @@
+## CSB native viewport layer order (2026-12-20)
+
+Amiga front inscriptions now draw in the F0107 wall pass so nearer
+geometry can cover them. Atari F0111 applies the D1C eye after animated
+door flips and before the destroyed mask. The source-order regression
+and viewport tests passed on the build host. The Atari original mask
+was checked locally. Full matching interactive frames remain unverified.
+
 ## CSB Amiga dead-champion HUD (2026-12-20)
 
 F0292 leaves C008 intact for a dead champion. The status-name renderer
