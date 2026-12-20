@@ -14,12 +14,23 @@ static int dm1m3_group(const M11_GameViewState *s,int x,int y)
  for(int n=0;t!=THING_NONE&&t!=THING_ENDOFLIST&&n<64;n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))if(THING_GET_TYPE(t)==THING_TYPE_GROUP)return THING_GET_INDEX(t);
  return -1;
 }
+static int dm1m3_raw_group_cells(const M11_GameViewState *s,int gi)
+{
+ /* GROUP.C F0183 publishes the ACTIVE_GROUP source slot in current-map
+  * C04 byte5; typed Cells retains its off-map packed representation. */
+ if(!F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)||s->world.partyMapIndex!=3)
+  return s->world.things->groups[gi].cells;
+ for(int i=0;i<s->world.creatureAICount;i++)if(s->world.creatureAI[i].reserved0==gi&&
+  s->world.creatureAI[i].groupMapIndex==3&&s->world.pc34ActiveGroupSourceSlotValid[i]==1)
+  return s->world.pc34ActiveGroupSourceSlot[i];
+ return -1;
+}
 static int dm1m3_live(M11_GameViewState *s,int gi)
 {
  const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];const unsigned char *r=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
  int x,y;unsigned cells;
  M3_REQUIRE(g->health[0]>0&&locate_group(s,gi,&x,&y,&cells)==3&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==1&&
-  dm1topaz_word(r)==g->next&&dm1topaz_word(r+2)==g->slot&&r[4]==g->creatureType&&r[5]==g->cells&&((dm1topaz_word(r+14)>>5)&3)==g->count,
+  dm1topaz_word(r)==g->next&&dm1topaz_word(r+2)==g->slot&&r[4]==g->creatureType&&r[5]==dm1m3_raw_group_cells(s,gi)&&((dm1topaz_word(r+14)>>5)&3)==g->count,
   "genuinely bypassed living group retains one map3 physical owner and exact raw/typed count, cells and possessions");
  for(int i=0;i<4;i++)M3_REQUIRE(dm1topaz_word(r+6+i*2)==g->health[i],"live disengagement preserves every source-owned creature HP word");
  return 1;
@@ -311,7 +322,8 @@ static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned cha
  M3_REQUIRE(pose(s,3,30,31,0)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"resume actual map3 stair arrival with living original party and empty cursor");
  struct DungeonGroup_Compat *guard=&s->world.things->groups[29];const unsigned char *gr=s->world.things->rawThingData[THING_TYPE_GROUP]+29*16;
  M3_REQUIRE(chain_has(s,3,26,28,0x101d)&&guard->creatureType==7&&guard->count==0&&guard->health[0]==132&&guard->slot==THING_ENDOFLIST&&
-  dm1topaz_word(gr)==THING_ENDOFLIST&&dm1topaz_word(gr+2)==THING_ENDOFLIST&&gr[4]==7&&gr[5]==0xff&&dm1topaz_word(gr+6)==132&&dm1cavern_owners(s,0x101d)==1,
+  dm1topaz_word(gr)==THING_ENDOFLIST&&dm1topaz_word(gr+2)==THING_ENDOFLIST&&gr[4]==7&&
+  gr[5]==dm1m3_raw_group_cells(s,29)&&dm1topaz_word(gr+6)==132&&dm1cavern_owners(s,0x101d)==1,
   "actual original single Rockpile29 begins at its raw/typed source location and HP132 before any new map3 input");
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
   int positiveFood=1;
