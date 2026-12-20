@@ -522,3 +522,8 @@ retain the original level and two champions.
 `FIRESTAFF_NEXUS_RELOADED_BKR` selects the subsequent retail save after
 loading the moved card in Ymir. Its tuple retains x=21 without additional
 movement. The three private images are kept outside the repository.
+
+The projection test also imports these cards through the atomic party and
+pose helper when their paths are supplied. It checks the changed leader,
+the moved and reloaded positions, and the shared saved-level fingerprint.
+The saved-level fingerprint differs from the earlier corpus after gameplay.

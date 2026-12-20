@@ -70,6 +70,60 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         pose.direction == (be16(bytes + 0x12) == 0x8000 ? NEXUS_DIR_NORTH : NEXUS_DIR_EAST);
 }
 
+static int check_moved_cards(const Nexus_V1_Level *level)
+{
+    static const struct {
+        const char *env, *image_sha, *payload_sha;
+        unsigned leader, x;
+    } cases[] = {
+        {"FIRESTAFF_NEXUS_EXTRA_BKR",
+         "fb86b8b24579d395685d90c0f936b66327e332a383a538f3ce0ebf194354eadd",
+         "251bab8f934b862f45b6c107d15dc2b5dcde18b99a0dcbe4a0198a18389036b7", 1, 20},
+        {"FIRESTAFF_NEXUS_MOVED_BKR",
+         "6ec96e4b6e7f3f8cca3bfb92be07d6c595f31076af908282f7aa13f0841fde3a",
+         "362573934cb7468811323a4311fdf649184b71c7c5d0a49963f6a878c1df6ca4", 0, 21},
+        {"FIRESTAFF_NEXUS_RELOADED_BKR",
+         "72c56e0f6ceb9de714c62f5e74a2b0a9dfcdd0062dd6fa6d426fce136c8eceaf",
+         "2547ab822f37308381024fad425fa8e447825cd19fa5e3a3409c597de7d65dd7", 0, 21}
+    };
+    static uint8_t image[32768], storage[32768];
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const char *path = getenv(cases[i].env);
+        Nexus_V1_SaturnBkrEntry entries[NEXUS_V1_SATURN_BKR_MAX_ENTRIES];
+        Nexus_V1_SaturnBkrReceipt card;
+        Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+        const uint8_t *bytes;
+        char digest[65];
+        FILE *f;
+        size_t n;
+        int extra;
+        if (!path || !*path) continue;
+        if (!(f = fopen(path, "rb"))) return 0;
+        n = fread(image, 1, sizeof(image), f);
+        extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(image) || extra != EOF ||
+            firestaff_x68k_media_receipt_sha256_hex(image, sizeof(image), digest, sizeof(digest)) ||
+            strcmp(digest, cases[i].image_sha) ||
+            !nexus_v1_saturn_bkr_parse(image, sizeof(image), entries,
+                NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, sizeof(storage), &card) ||
+            card.entry_count != 1 || entries[0].payload_offset > sizeof(storage) ||
+            entries[0].payload_bytes > sizeof(storage) - entries[0].payload_offset) return 0;
+        bytes = storage + entries[0].payload_offset;
+        if (firestaff_x68k_media_receipt_sha256_hex(bytes, entries[0].payload_bytes,
+                digest, sizeof(digest)) || strcmp(digest, cases[i].payload_sha) ||
+            !nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], bytes,
+                entries[0].payload_bytes, &receipt) ||
+            receipt.champion_count != 2 || receipt.party_leader_index != cases[i].leader ||
+            receipt.loader_tuple.x != cases[i].x || receipt.level_sections[0].bytes != 0x148 ||
+            firestaff_x68k_media_receipt_sha256_hex(bytes + receipt.level_sections[0].offset,
+                0x148, digest, sizeof(digest)) ||
+            strcmp(digest, "026a8b626edd7004cd4f83462a912e3ae587406eac9aea30aca3e11cdddf620d") ||
+            !check_party_pose(&entries[0], bytes, &receipt, level)) return 0;
+    }
+    return 1;
+}
+
 static int check_object_headers(const uint8_t *part, size_t span,
     const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
 {
@@ -409,7 +463,8 @@ static int check_card(const char *root, const Corpus *c)
                 free(dgn); return 0;
             }
             free(dgn);
-            if (!check_party_pose(&entries[0], bytes, &payload, &level)) return 0;
+            if (!check_party_pose(&entries[0], bytes, &payload, &level) ||
+                (c == &corpus[0] && !check_moved_cards(&level))) return 0;
             resolved = sentinel;
             if (nexus_v1_bkr_continue_resolve_pose(&payload, &level, 2, &resolved) ||
                 memcmp(&resolved, &sentinel, sizeof(resolved)) ||
