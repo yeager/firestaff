@@ -29,6 +29,7 @@ def main():
     ):
         raise SystemExit("Retail DM.BIN identity mismatch")
     captures = {}
+    rows = {}
     for name, digest in ARCHIVES.items():
         path = Path(root) / (name + ".tar.gz")
         if not path.is_file():
@@ -45,6 +46,7 @@ def main():
         if len(ram) != 0x100000:
             raise SystemExit("Unexpected high WRAM size")
         base = 0x7fba0
+        rows[name] = ram[base:base + 0x131]
         captures[name] = (
             ram[base + 0x3d:base + 0x42].hex(),
             struct.unpack_from(">i", ram, base + 0x10)[0],
@@ -78,15 +80,31 @@ def main():
     centers = ((285, 79), (297, 85), (303, 97), (297, 109),
                (285, 115), (273, 109), (267, 97), (273, 85))
     directions = (1, 3, 2, 6, 4, 12, 8, 9)
-    for slot, ((x, y), mask) in enumerate(zip(centers, directions)):
+    for slot, ((x, y), mask) in enumerate(zip(centers[:6], directions[:6])):
         expected = select_input(str(slot))
         if select_input(f"p:{x}:{y}") != expected or select_input(f"d:{mask}") != expected:
             raise SystemExit(f"Ring input differs from direct selection {slot}")
     if select_input("p:0:0").split()[0] != "0" or select_input("d:5").split()[0] != "0":
         raise SystemExit("Unrecognized ring input was accepted")
-    initial = initial_state[0]
     names = ("up-a-capture", "diag-up-right-a-capture", "right-a-capture",
              "diag-down-right-a-capture", "down-a-capture", "diag-down-left-a-capture")
+    def row_probe(row, *args):
+        fields = subprocess.check_output([sys.argv[1], *args], input=row, text=False).decode().split()
+        return [int(x) for x in fields[:5]], bytes.fromhex(fields[5])
+
+    for slot, ((x, y), mask) in enumerate(zip(centers[:6], directions[:6])):
+        for request in (f"s:{slot}", f"p:{x}:{y}", f"d:{mask}"):
+            fields, updated = row_probe(rows["control-down-captures"], "--row", dm,
+                request, str(mode), "0")
+            assert fields[0:2] == [1, slot]
+            assert updated[0x3d:0x42].hex() == select_input(str(slot)).split()[1]
+            assert struct.unpack_from(">i", updated, 0x10)[0] == captures[names[slot]][1]
+            assert fields[2] == mana - captures[names[slot]][1]
+    fields, submitted = row_probe(rows["up-a-capture"], "--row-submit", "65535", "65023")
+    assert fields[0] == 1 and fields[3:] == [1, 32]
+    assert submitted[0x3d] == 0
+    assert submitted[0x3e:0x42] == rows["up-a-capture"][0x3e:0x42]
+    initial = initial_state[0]
     for action, name in enumerate(names):
         if append(initial, action, 1) != (1, captures[name][0]):
             raise SystemExit(f"Composer mismatch for {name}")

@@ -396,3 +396,20 @@ The caller owns the two scratch surfaces and verifies that the state and
 draw order belong to the same frame. The capture test compares this path
 with composition of the corresponding Ymir framebuffer. The desktop
 presentation route remains unbound.
+
+## Champion row input bridge
+
+`nexus_v1_magic_composer_row_select` and
+`nexus_v1_magic_composer_row_input` apply ring selections directly to a
+Saturn-order champion row. The bridge reads and writes the composer,
+saved sequence, mana and attributes at their retail offsets. Direction
+edges and pointer coordinates resolve through the same selection logic.
+
+`nexus_v1_magic_composer_row_submit` applies a C press edge to the row
+and the event queue. A full queue leaves the row unchanged. The event
+consumer and desktop input routing remain separate.
+
+The private capture test compares direct, directional and pointer
+selections against six retail input traces and checks the submitted row
+and queued event. The caller must provide an authentic row and verified
+mode and resource state.
