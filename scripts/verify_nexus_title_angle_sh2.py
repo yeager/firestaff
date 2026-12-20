@@ -32,9 +32,17 @@ def main():
             int.from_bytes(dm[0x1704:0x1708], "big") != 0x06017e30 or \
             int.from_bytes(dm[0x1708:0x170c], "big") != 0x0604be2c:
         raise ValueError("Initial state writer differs")
-    for start, end in ((0x060110ac,0x06011100),(0x06021092,0x0602109a)):
+    for start, end in ((0x060110ac,0x06011100),(0x06021092,0x0602109a),
+                       (0x06089052,0x06089078),(0x060116ce,0x060116e0)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError(f"Code differs at {start:08x}")
+    m = AngleMachine(ram)
+    m.r[14] = 0x0604950c
+    m.run(0x06089052, {0x06089078})
+    for index, source_offset in enumerate((4, 12, 16, 8, 20)):
+        if m.read(0x060970a0 + index*4, 4) != m.read(0x0604950c + source_offset, 4):
+            raise ValueError("Title scene pointer store differs")
+    print("PASS: title scene pointer bindings")
     m = AngleMachine(ram)
     m.run(0x060116ce, {0x060116da})
     m.plain(0x060116de)  # RTS delay slot

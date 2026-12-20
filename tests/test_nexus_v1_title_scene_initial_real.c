@@ -143,6 +143,7 @@ int main(int argc, char **argv)
         size_t pose_offset = pointers.pose - 0x06000000u;
         if (!staged || !before) return 36;
         memcpy(staged, ram, 0x100000);
+        memset(staged + 0x970a0, 0x5a, 20);
         memset(staged + 0x970e0, 0x5a, 4);
         memset(staged + 0x970ec, 0x5a, 24);
         memset(staged + 0x4be30, 0x5a, 2);
@@ -157,6 +158,11 @@ int main(int argc, char **argv)
             nexus_v1_title_scene_initialize(dm,555143,1,staged,0x100000,1) ||
             nexus_v1_title_scene_initialize(dm,555144,2,staged,0x100000,1) ||
             memcmp(staged,before,0x100000)) return 37;
+        staged[0x4950c] ^= 1u;
+        memcpy(before, staged, 0x100000);
+        if (nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,1) ||
+            memcmp(staged,before,0x100000)) return 46;
+        staged[0x4950c] ^= 1u;
         if (!nexus_v1_title_scene_initialize(dm,555144,1,staged,0x100000,1)) return 38;
         if (memcmp(staged,ram,0x100000)) {
             for (size_t i = 0; i < 0x100000; ++i) if (staged[i] != ram[i]) {

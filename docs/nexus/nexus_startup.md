@@ -4034,6 +4034,10 @@ The staged title initializer also applies the stores at 060116CE–060116DE.
 These set the title angle word to 2000, clear the word at 0604BE34 and
 clear the scene gate at 0606460C. The intervening word at 0604BE32 is
 preserved. The bounded title-angle SH-2 regression checks the stores.
+The initializer also binds the five scene pointers copied by
+06089052–06089076 from the title's static structure at 0604950C. The
+source structure must match the authenticated DM.BIN bytes. The SH-2
+regression checks the pointer order.
 
 `nexus_v1_title_session_install_from_engine` reads LEV00.DGN through the
 engine's active media source and uses its authenticated DM.BIN cache. It

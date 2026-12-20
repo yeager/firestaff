@@ -166,6 +166,16 @@ int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
         free(staged);
         return 0;
     }
+    /* 060116B2 passes 0604950C to 06089038. The stores at
+     * 06089052..06089076 bind its five scene pointers. */
+    if (memcmp(staged + 0x4950c, dm + 0x3950c, 24)) {
+        free(staged);
+        return 0;
+    }
+    static const unsigned source_offsets[5] = {4,12,16,8,20};
+    for (size_t i = 0; i < 5; ++i)
+        camera_store_long(staged + 0x970a0 + i*4,
+            camera_long(staged + 0x4950c + source_offsets[i]));
     /* 060116CE..060116DE initializes the title angle and clears the
      * adjacent word and the scene gate. The word at 0604BE32 is retained. */
     camera_store_word(staged + 0x4be30, 0x2000);
