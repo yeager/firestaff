@@ -64,8 +64,10 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     put_le16(raw, 88, (unsigned short)(3u << 10));
     put_le16(raw, 90, 0xfffeu);
     put_le16(raw, 92, DM1_SENSOR_FLOOR_PARTY_ON_STAIRS);
+    /* F0364 removes the party from the entered stair. C005 uses
+     * AddThing=false here, so RevertEffect makes this SET fire. */
     put_le16(raw, 94, (unsigned short)((1u << 2) | (DM1_EFFECT_SET << 3) |
-                                        (1u << 6) | (3u << 7)));
+                                        (1u << 5) | (1u << 6) | (3u << 7)));
     put_le16(raw, 96, sensor_target(2, 0, 3));
 
     csb_v1_runtime_init(profile, NULL);
@@ -89,7 +91,7 @@ static void queue_forward(struct Dm1V1InputCommandQueuePc34Compat *queue)
           "MOVE_FORWARD enters the C005 source route");
 }
 
-static void test_stairs_addition_publishes_source_effect(void)
+static void test_stairs_removal_publishes_source_effect(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -107,7 +109,7 @@ static void test_stairs_addition_publishes_source_effect(void)
               result.sensor_last_type == DM1_SENSOR_FLOOR_PARTY_ON_STAIRS &&
               result.sensor_event_count == 1 &&
               result.sensor_last_event_type == DM1_EVENT_FAKEWALL,
-          "C005 evaluates the entered stairs square before F0364 changes level");
+          "C005 evaluates the entered stairs square on departure before F0364 changes level");
     CHECK(profile.current_level == 1 && result.stair_transition_applied == 1,
           "C005 leaves the authentic stairs transition intact");
     CHECK(profile.timeline_queue.eventCount == 1 &&
@@ -146,7 +148,7 @@ static void test_non_stairs_rejects_without_mutation(void)
 
 int main(void)
 {
-    test_stairs_addition_publishes_source_effect();
+    test_stairs_removal_publishes_source_effect();
     test_non_stairs_rejects_without_mutation();
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;

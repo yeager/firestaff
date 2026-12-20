@@ -50,6 +50,7 @@ static void seed_csb_view(M11_GameViewState* view)
     for (i = 0; i < 4; ++i) {
         char label[8];
         view->world.party.champions[i].present = 1;
+        view->world.party.champions[i].hp.current = 100;
         memset(view->world.party.champions[i].name, ' ',
                sizeof(view->world.party.champions[i].name));
         snprintf(label, sizeof(label), "CSB%d", i + 1);
@@ -96,7 +97,7 @@ static void make_csb_wall_click_dungeon(CSB_V1_DungeonData* dungeon,
     raw[real_format_square_offset(1, 0)] = 0x10u; /* front wall + thing list */
     raw[real_format_square_offset(2, 0)] = (unsigned char)((4u << 5) | 4u);
     test_put_le16(raw, 60 + 1 * 2, 0);
-    test_put_le16(raw, 66, (3u << 10)); /* C03 sensor thing, cell 0 */
+    test_put_le16(raw, 66, (3u << 10) | (2u << 14)); /* sensor on wall face opposite party direction */
     test_put_le16(raw, 68, 0xfffeu);
     test_put_le16(raw, 70, 1u); /* C001 wall-ornament click */
     test_put_le16(raw, 72, 0u); /* DM1_EFFECT_SET << 3 */
@@ -258,6 +259,10 @@ int main(void)
     boot.runtime.chaos_magic.magic_initialized = 1;
     boot.runtime.dungeon_handle = &dungeon;
     boot.runtime.party_state_valid = 1;
+    boot.runtime.leader_index = 0;
+    boot.runtime.party_state.LeaderIndex = 0;
+    boot.runtime.party_state.ChampionCount = 1;
+    boot.runtime.party_state.Champions[0].CurrentHealth = 100;
     boot.runtime.current_level = 0;
     boot.runtime.party_x = 1;
     boot.runtime.party_y = 1;

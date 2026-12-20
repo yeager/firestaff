@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Retire completed CSBWin door animation timers.
+
+- Correct CSB FM Towns swoosh palette and audio timing.
+
 - Restrict CSB FM Towns entrance keyboard input to the native credits path.
 
 - Select native side-wall ornament bitmaps on CSB FM Towns.
