@@ -65,8 +65,18 @@ int main(void)
         if (!m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34) ||
             !m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_RIGHT_PC34) ||
             m11_csb_amiga_credits_initial_mouse_held(view, 0)) ++failures;
+        for (int button = 1; button <= 2; ++button) {
+            input = M12_MENU_INPUT_ACCEPT;
+            if (!m11_csb_startup_credits_keydown_with_buttons(view, 0, button, &input) ||
+                input != M12_MENU_INPUT_NONE) ++failures;
+        }
+        if (!m11_csb_startup_credits_keydown_with_buttons(view, 0, 0, &input) ||
+            input != M12_MENU_INPUT_ACCEPT) ++failures;
         view->csbState.startup_entrance_credits_remaining_ticks = 1799;
         if (m11_csb_amiga_credits_initial_mouse_held(view, DM1_V1_MOUSE_MASK_LEFT_PC34)) ++failures;
+        if (!m11_csb_startup_credits_keydown_with_buttons(view, 0,
+                DM1_V1_MOUSE_MASK_LEFT_PC34, &input) ||
+            input != M12_MENU_INPUT_ACCEPT) ++failures;
         if (m11_csb_amiga_entrance_ignored_keydown(view, 0, 1, 0) ||
             m11_csb_amiga_entrance_ignored_keydown(view, 0, 0, 1) ||
             !m11_csb_amiga_entrance_ignored_keydown(view, 1, 1, 0) ||

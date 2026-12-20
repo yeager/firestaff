@@ -148,6 +148,18 @@ static inline int m11_csb_startup_credits_keydown(
     *out_input = M12_MENU_INPUT_ACCEPT;
     return 1;
 }
+/* F0442 drains keyboard input until the initiating mouse button is
+ * released. Handle the key here so it cannot fall through to menu input. */
+static inline int m11_csb_startup_credits_keydown_with_buttons(
+    const M11_GameViewState *view, int repeat, int buttons, M12_MenuInput *out_input)
+{
+    if (out_input && m11_csb_amiga_credits_initial_mouse_held(view, buttons)) {
+        *out_input = M12_MENU_INPUT_NONE;
+        return 1;
+    }
+    return m11_csb_startup_credits_keydown(view, repeat, out_input);
+}
+
 /* COMMAND.C:559 and 575 maps A35M's 0x1091 and F31's 0x1011
  * to C216. INPUT.C:540-548 sets the Control qualifier. A31 and
  * A35E have no keyboard quit in their entrance tables. */

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB Amiga credits initial mouse-release wait.
+
 - Retire completed CSBWin door animation timers.
 
 - Correct CSB FM Towns swoosh palette and audio timing.

@@ -5652,3 +5652,11 @@ corrected fixture passes against the same runtime on trv2.
 
 The C005 stairs test now sets RevertEffect for the source removal from
 the entered stair. The corrected fixture passes all ten checks on trv2.
+
+## CSB Amiga credits held-button input (2026-12-20)
+
+F0442 drains keyboard input while the initiating mouse button is held.
+The host keyboard ingress now consumes keys during that initial wait.
+Focused tests cover both buttons across all four Amiga variants and
+reproduce the early dismissal before the correction. Physical input
+presentation remains unverified.

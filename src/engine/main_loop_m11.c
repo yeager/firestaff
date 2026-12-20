@@ -1936,6 +1936,14 @@ static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState
     m11_bind_current_dm1_mouse(view);
     return M11_GameView_HandlePointerMove(view,x,y);
 }
+static int m11_current_csb_startup_credits_keydown(
+    const M11_GameViewState *view, int repeat, M12_MenuInput *input)
+{
+    SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+    int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
+                         ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
+    return m11_csb_startup_credits_keydown_with_buttons(view, repeat, source_buttons, input);
+}
 static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *view)
 {
     m11_bind_current_dm1_mouse(view);
@@ -15217,7 +15225,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         ev.key.key == SDLK_Q, (ev.key.mod & SDL_KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }
-            if (m11_csb_startup_credits_keydown(gameView, ev.key.repeat,
+            if (m11_current_csb_startup_credits_keydown(gameView, ev.key.repeat,
                                               &creditsInput)) {
                 return creditsInput;
             }
@@ -16055,7 +16063,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         ev.key.keysym.sym == SDLK_q, (ev.key.keysym.mod & KMOD_CTRL) != 0,
                         ev.key.repeat, &quitInput)) return quitInput;
             }
-            if (m11_csb_startup_credits_keydown(gameView, ev.key.repeat,
+            if (m11_current_csb_startup_credits_keydown(gameView, ev.key.repeat,
                                               &creditsInput)) {
                 return creditsInput;
             }
