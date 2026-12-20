@@ -1,6 +1,7 @@
 #include "nexus_v1_magic_composer.h"
 #include "nexus_v1_magic_skill.h"
 #include "nexus_v1_magic_target.h"
+#include "nexus_v1_magic_feedback.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@ int main(int argc, char **argv)
     uint8_t rhifix[5448];
     FILE *file;
     int result;
-    if ((argc != 3 && argc != 6 && argc != 8 && argc != 10) ||
+    if ((argc != 3 && argc != 5 && argc != 6 && argc != 8 && argc != 10) ||
         strlen(argv[2]) != 8) return 1;
     file = fopen(argv[1], "rb");
     if (!file || fread(rhifix, 1, sizeof(rhifix), file) != sizeof(rhifix) ||
@@ -25,6 +26,17 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 5 && strcmp(argv[3], "--reject") == 0) {
+        Nexus_V1_MagicFeedback feedback = {999, 999};
+        composer.cursor = 3;
+        result = nexus_v1_magic_spell_reject(&composer,
+            (Nexus_V1_MagicRejectionReason)atoi(argv[4]), &feedback);
+        printf("%d %u %u %u ", result, (unsigned)feedback.duration,
+               (unsigned)feedback.code, (unsigned)composer.cursor);
+        for (unsigned i = 0; i < 4; ++i) printf("%02x", composer.actions[i]);
+        putchar('\n');
+        return 0;
+    }
     if (argc == 6 && strcmp(argv[3], "--target") == 0) {
         uint8_t row[0x116], entries[2048], mode[4];
         Nexus_V1_MagicTarget target = {999, 999, 999};
