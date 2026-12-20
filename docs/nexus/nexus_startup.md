@@ -4220,12 +4220,18 @@ NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
 other fields. This projection covers the format fields only, and still
 requires the remaining map, scroll, cycle and display state.
 
+`scripts/verify_nexus_vdp2_nbg0_format_sh2.py` additionally compares 444
+NBG0 format projections with retail execution, including individual source
+bits, mixed configurations and mode flags. Run it through the
+`nexus_vdp2_nbg0_format_sh2` CTest with the retail DM and QEMU configured.
+
 The corresponding `nexus_v1_vdp2_scene_project_nbg1_format` projects the
 high byte of CHCTLA, PNCN1 and the NBG1 plane-size bits from the live
 configuration at `06080b44`. It preserves the other register fields.
 `scripts/verify_nexus_vdp2_nbg1_format_sh2.py` compares the native projection
-with the retail formatter executed under QEMU for three register seeds and
-100 configuration inputs, including each source bit in isolation. The CTest
+with the retail formatter executed under QEMU for 444 cases, including
+individual source bits, mixed configurations and mode flags. All four layer
+verifiers share `scripts/verify_nexus_vdp2_format_sh2.py`. The CTest
 `nexus_vdp2_nbg1_format_sh2` accepts
 `FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
 The projection does not initialize the map addresses or display timing.
