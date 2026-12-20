@@ -1773,6 +1773,20 @@ after charge exhaustion. The registered French DOS New Game input test also
 passes this path with the local French archive. These tests do not prove a
 natural floor-pickup route, French Resume or non-DOS editions.
 
+## DM2 DOS potion kind bitfield correction (2026-12-19)
+
+SKWINDOS `ulrshift(W2, 1, 9) - 6` extracts DB8 W2 bits 8–14; SPX v5
+uses the same 16-bit shift. Firestaff previously read bits 9–15. The
+authentic `sksave2.bak` DB8 `0x2000` has W2 `0x1400`, class-2 value 20,
+and is an empty flask. Previous tests treated it as kind 4 because of the
+incorrect decoder; those results did not prove retail antidote consumption.
+The DOS runtime now uses the source bitfield. The positive kind tests encode
+W2 as `((kind + 6) << 8) | power` only in private candidates; the saved
+archive and baseline spell and menu tests are unchanged. The antidote test
+also sets W2 bit 15 in a poisoned candidate and verifies that the kind is
+unchanged. Natural pickup and
+retail consumption of any particular potion still need separate evidence.
+
 ## DM2 DOS antidote mouth action (2026-12-19)
 
 The DOS event-70 M11 path now accepts cursor-held DB8 potion kind 4 for a living
@@ -1780,14 +1794,17 @@ hero, applies `SKW_2c1d_1bb5` poison-timer cure in source-slot order, consumes
 the potion and returns a newly allocated empty DB8 flask type `0x14` to the
 cursor. The equipped hero hand slot is separate. Record
 pools, hero, timer queue, raw dungeon mirror and hand selection roll back on
-transaction failure. The original `sksave2.bak` contains kind-4 DB8 `0x2000`
-in a dead hero's inventory; tests move only that in-memory record to a living
-hand. The original-media M11 test clicks the retail mouth hitbox and checks
+transaction failure. The original `sksave2.bak` contains empty DB8 `0x2000`
+in a dead hero's inventory; positive tests re-encode its W2 as source kind 4
+only in candidate memory and move it to a living cursor. The original-media
+M11 test clicks the retail mouth hitbox and checks
 the flask. A separate poisoned in-memory fixture starts with two timers worth
 3 and 7 in opposite tick/source-slot order and verifies cure amount 8 leaves
-poison 2 and the second source timer worth 2. An invalid kind-10 fixture
+poison 2 and the second source timer worth 2. The original source-invalid
+kind-14 empty-flask fixture
 checks unchanged hand, hero, records and timers. The original archive is not
-modified. Other potion kinds, save/reload and non-DOS routes remain open.
+modified. Later sections cover the other kinds in bounded DOS candidate
+tests; natural acquisition, save/reload and non-DOS routes remain open.
 
 ## DM2 DOS cursor-owned potion event 70 (2026-12-19)
 
@@ -1796,8 +1813,9 @@ from `savegamewpc.w0` and returns the new empty flask through
 `SKW_TAKE_OBJECT`; it does not replace the selected hero's inventory hand.
 Firestaff's DOS potion transaction now uses its cursor-only setter and keeps
 `hero.item[hand]` and the inventory mirror unchanged. An independent M11 test
-removes original `sksave2.bak` DB8 `0x2000` from dead hero 1's slot 9 only in
-candidate memory, sets it as the candidate cursor object, and clicks the
+removes original empty `sksave2.bak` DB8 `0x2000` from dead hero 1's slot 9
+only in candidate memory, re-encodes its kind there, sets it as the candidate
+cursor object, and clicks the
 retail mouth hitbox. It checks kind-4 cure, cursor/snapshot flask type `0x14`,
 and the living hero's unchanged hand slot. All ten focused DOS potion CTests
 passed against local original media. This constructed handoff does not prove
@@ -1811,7 +1829,8 @@ they already read the session snapshot, they also check its inventory mirror.
 The DOS event-70 potion transaction also accepts DB8 kind 9 and applies
 `SKW_PLAYER_CONSUME_OBJECT` water gain `min(water + 0x640, 0x800)` before
 replacing the potion with the same empty flask. A separate original-media
-test changes only the in-memory `sksave2.bak` DB8 `0x2000` kind from 4 to 9.
+test changes only the in-memory `sksave2.bak` DB8 `0x2000` class-2 value from
+empty-flask 20 to potion-kind-9 value 15.
 It checks water gains at initial values 0 and 700, including saturation at
 2048, the source hero and session snapshot, and pool/raw flask agreement.
 The original archive remains unchanged. This establishes only the DOS

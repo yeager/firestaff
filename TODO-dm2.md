@@ -1547,14 +1547,20 @@ path checks the equipped slot through pickup and mouth consumption. Campaign
 navigation to that tile, food animation and other editions remain open.
 DOS potion kinds 0–9 now use a source-shaped consumption transaction. These
 cover abilities, antidote, stamina, aura, mana, HP and injury clearing,
-and water. Direct runtime tests change the original SKSAVE2.BAK DB8 `0x2000`
-only in memory, transfer it from its dead owner to a living cursor hand, consume it,
+and water. A source audit corrected the kind field: SKWINDOS
+`ulrshift(W2, 1, 9) - 6` reads W2 bits 8–14, whereas Firestaff previously
+read bits 9–15. Original SKSAVE2.BAK DB8 `0x2000` has W2 `0x1400`, source
+class-2 value 20: it is an empty flask, not an antidote potion. The earlier
+kind-4 interpretation and fixture encoding were incorrect. Direct runtime
+tests re-encode that record only in private candidate memory, transfer it
+from its dead owner to a living cursor hand, consume it,
 and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
 tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
 A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
-opposite tick order, leaving poison 2 and one timer of value 2. Invalid kind
-10 is rejected without changing hand, hero, timers or records. A separate
+opposite tick order, leaving poison 2 and one timer of value 2. The original
+empty flask is rejected as source kind 14 without changing hand, hero,
+timers or records. A separate
 in-memory kind-9 variant checks +1600 water and saturation at 2048 with the
 same flask replacement. Both original archives and the baseline save remain
 unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and

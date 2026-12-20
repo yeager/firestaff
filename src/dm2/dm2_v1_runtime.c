@@ -26776,7 +26776,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0, &field);
     if ((field & 1u) != 0u) return 0;
     word = dm2_runtime_record_rd16(rt, record + 2u);
-    kind = (int)(word >> 9) - 6;
+    /* SKWINDOS ulrshift(W2, 1, 9) extracts bits 8..14. */
+    kind = (int)((word >> 8) & 0x7fu) - 6;
     power = (int)(word & 0xffu);
     if ((kind < 0 || kind > 9))
         return 0;
