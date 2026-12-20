@@ -48,6 +48,11 @@ Follow surrounding C11 conventions; public headers belong in include/.
 
 ## Verification and publication
 
+For parallel agents on different machines, the optional private coordination
+server and task board are described in [docs/AGENT_CHAT.md](docs/AGENT_CHAT.md).
+Report current work there when connected. The chat is not an authoritative
+source for code or verification, and must never carry game media or secrets.
+
 Complete the requested implementation and fix failures it causes. Run the
 smallest relevant checks, expanding coverage when shared runtime paths
 change. Distinguish source comparisons, original-media tests and emulator

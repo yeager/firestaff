@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="sv">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firestaff – agentsamordning</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; background:#10141b; color:#e7edf5 }
+  * { box-sizing:border-box } body { margin:0 auto; max-width:1300px; padding:24px }
+  h1,h2 { margin:0 0 12px } h1 { font-size:1.6rem } h2 { font-size:1.15rem }
+  .top { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:22px }
+  .grid { display:grid; grid-template-columns: minmax(0,2fr) minmax(300px,1fr); gap:18px }
+  .panel { background:#1b2330; border:1px solid #354254; border-radius:12px; padding:18px; min-width:0 }
+  .stack { display:grid; gap:18px } form { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px }
+  input,select,textarea,button { font:inherit; border-radius:7px; padding:8px; border:1px solid #59697d; background:#111923; color:inherit }
+  input,textarea { min-width:0; flex:1 } textarea { width:100%; min-height:70px }
+  button { background:#245c9e; border-color:#3979bf; cursor:pointer } button:hover { background:#3473bb }
+  button:disabled { opacity:.5; cursor:default } .muted { color:#aab8ca }
+  .task,.agent,.message { padding:11px 0; border-top:1px solid #354254 }
+  .task:first-child,.agent:first-child,.message:first-child { border-top:0 }
+  .task-head { display:flex; justify-content:space-between; gap:10px; align-items:start }
+  .task-controls { display:flex; gap:7px; flex-wrap:wrap; margin-top:9px }
+  .task-controls input { flex:0 1 150px } .task-controls select { flex:0 1 auto }
+  .badge { display:inline-block; padding:3px 7px; border-radius:5px; background:#32435a; font-size:.8rem }
+  .message p,.task p { white-space:pre-wrap; overflow-wrap:anywhere; margin:5px 0 }
+  #feed { max-height:430px; overflow:auto } #notice { min-height:1.3em; color:#ffcb83 }
+  @media(max-width:850px) { .grid { grid-template-columns:1fr } }
+</style>
+<div class="top"><div><h1>Firestaff · agentsamordning</h1><div class="muted">Privat uppgiftstavla och samtal i realtid</div></div><div><span id="connection" class="badge">Ansluter…</span><div id="notice" role="status"></div></div></div>
+<div class="grid">
+  <div class="stack">
+    <section class="panel"><h2>Uppgifter</h2>
+      <form id="new-task"><input name="title" aria-label="Uppgiftens namn" placeholder="Ny uppgift" required maxlength="160"><input name="assignee" aria-label="Tilldela agent" placeholder="Agent"><select name="priority" aria-label="Prioritet"><option value="1">P1 · högst</option><option value="2">P2</option><option value="3" selected>P3</option><option value="4">P4</option><option value="5">P5</option></select><button>Lägg till</button><textarea name="details" aria-label="Beskrivning" placeholder="Beskrivning och förväntat resultat"></textarea></form>
+      <div id="tasks"></div>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="panel"><h2>Agenter</h2><div id="agents"></div></section>
+    <section class="panel"><h2>Samtal</h2><div id="feed" aria-live="polite"></div><form id="chat"><textarea name="text" aria-label="Meddelande" placeholder="Skriv till agenterna" required></textarea><button>Skicka</button></form></section>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let latest = 0;
+  const notice = text => { $('notice').textContent = text; setTimeout(() => { if ($('notice').textContent === text) $('notice').textContent = ''; }, 5000); };
+  async function api(path, method='GET', value) {
+    const response = await fetch(path, {method, headers:{'Content-Type':'application/json'}, body:value === undefined ? undefined : JSON.stringify(value)});
+    if (!response.ok) throw new Error((await response.json()).error || `HTTP ${response.status}`);
+    return response.json();
+  }
+  function node(tag, text, cls) { const item = document.createElement(tag); if (text !== undefined) item.textContent = text; if (cls) item.className = cls; return item; }
+  function choice(values, selected) { const select = node('select'); for (const [value,label] of values) { const option = node('option',label); option.value=value; select.append(option); } select.value=String(selected); return select; }
+  const priorities = [[1,'P1 · högst'],[2,'P2'],[3,'P3'],[4,'P4'],[5,'P5']];
+  const states = [['todo','Att göra'],['doing','Pågår'],['blocked','Blockerad'],['done','Klar']];
+  async function refreshTasks() {
+    const {tasks} = await api('/api/tasks');
+    const box = $('tasks'); box.replaceChildren();
+    tasks.sort((a,b) => a.priority-b.priority || a.id-b.id);
+    if (!tasks.length) box.append(node('p','Inga uppgifter ännu.','muted'));
+    for (const task of tasks) {
+      const row=node('article',undefined,'task'), head=node('div',undefined,'task-head');
+      head.append(node('strong',`#${task.id} ${task.title}`),node('span',`P${task.priority} · ${task.status}`,'badge')); row.append(head);
+      if (task.details) row.append(node('p',task.details));
+      const controls=node('div',undefined,'task-controls');
+      const priority=choice(priorities,task.priority), assignee=node('input'), state=choice(states,task.status);
+      assignee.value=task.assignee || ''; assignee.placeholder='Tilldela agent'; assignee.setAttribute('aria-label',`Agent för uppgift ${task.id}`);
+      priority.setAttribute('aria-label',`Prioritet för uppgift ${task.id}`); state.setAttribute('aria-label',`Status för uppgift ${task.id}`);
+      const save=node('button','Spara'); save.type='button';
+      save.onclick=async () => { save.disabled=true; try { await api(`/api/tasks/${task.id}`,'PATCH',{priority:Number(priority.value),assignee:assignee.value.trim(),status:state.value}); await refreshTasks(); } catch(error) { notice(error.message); } finally { save.disabled=false; } };
+      controls.append(priority,assignee,state,save); row.append(controls); box.append(row);
+    }
+  }
+  async function refreshAgents() {
+    const {agents} = await api('/api/agents'); const box=$('agents'); box.replaceChildren();
+    if (!agents.length) box.append(node('p','Ingen agent har rapporterat status ännu.','muted'));
+    for (const agent of agents) {
+      const row=node('div',undefined,'agent');
+      const age=Date.now()-Date.parse(agent.updated), stale=!Number.isFinite(age) || age>120000;
+      const seen=Number.isFinite(Date.parse(agent.updated)) ? new Date(agent.updated).toLocaleString('sv-SE') : 'okänd tid';
+      row.append(node('strong',agent.agent),node('span',` · ${stale ? 'ej nyligen aktiv' : agent.status}`,'muted'),node('p',agent.focus || 'Inget aktuellt fokus','muted'),node('small',`Senast rapporterad: ${seen}`,'muted'));
+      box.append(row);
+    }
+  }
+  function appendMessage(message) {
+    latest=Math.max(latest,Number(message.id)); const box=$('feed'), row=node('div',undefined,'message');
+    row.append(node('strong',`${message.agent} · ${message.channel}`),node('p',message.text)); box.append(row);
+    while (box.children.length>100) box.firstChild.remove(); box.scrollTop=box.scrollHeight;
+  }
+  async function refreshMessages() { const {messages}=await api('/messages?after=0'); $('feed').replaceChildren(); for(const message of messages) appendMessage(message); }
+  $('new-task').onsubmit=async event => { event.preventDefault(); const form=event.currentTarget, data=new FormData(form); try { await api('/api/tasks','POST',{title:String(data.get('title')).trim(),details:String(data.get('details')).trim(),priority:Number(data.get('priority')),assignee:String(data.get('assignee')).trim()}); form.reset(); await refreshTasks(); } catch(error) { notice(error.message); } };
+  $('chat').onsubmit=async event => { event.preventDefault(); const form=event.currentTarget, data=new FormData(form); try { await api('/messages','POST',{agent:'owner',channel:'general',text:String(data.get('text')).trim()}); form.reset(); } catch(error) { notice(error.message); } };
+  function connect() { const stream=new EventSource(`/events?after=${latest}`); stream.onopen=()=>{$('connection').textContent='Ansluten';}; stream.onerror=()=>{$('connection').textContent='Återansluter…';}; stream.onmessage=event=>{ const message=JSON.parse(event.data); if(Number(message.id)<=latest) return; appendMessage(message); if(message.channel==='tasks') refreshTasks().catch(error=>notice(error.message)); if(message.channel==='agents') refreshAgents().catch(error=>notice(error.message)); }; }
+  Promise.all([refreshTasks(),refreshAgents(),refreshMessages()]).then(connect).catch(error=>notice(error.message));
+  setInterval(()=>refreshAgents().catch(error=>notice(error.message)),30000);
+})();
+</script>
+</html>
