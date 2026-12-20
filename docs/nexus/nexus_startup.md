@@ -4382,3 +4382,8 @@ The SH verifier accepts the authenticated work-RAM capture through
 `--work-ram`. The VDP2 verifier covers the unit zoom through
 `--unit-zoom`. Five external calls remain in the returned plan, with an
 additional diagnostic call when the sound queue is full.
+
+The following state-three scroll reset writes zero to the two NBG0
+scroll coordinates and selects register bank four. The SH verifier checks
+the complete work-RAM effects with four dirty-word values. Four external
+calls remain, plus the optional sound-queue diagnostic.

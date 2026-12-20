@@ -514,6 +514,19 @@ int nexus_v1_title_state3_nbg0_zoom(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state3_nbg0_scroll_reset(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06038910 selects bank four and writes both zero scroll coordinates.
+     * The register writer leaves the dirty word unchanged. */
+    memset(ram + 0x952e8, 0, 8);
+    initial_store_long(ram + 0x97400, 4);
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t scale, uint32_t ticks, uint8_t *registers, size_t registers_size,
     uint32_t *next_scale)

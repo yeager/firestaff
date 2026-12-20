@@ -346,6 +346,11 @@ int main(int argc, char **argv)
             if (dirty <= 1) expected[0x97405] = 1;
             if (!nexus_v1_title_state3_nbg0_zoom(dm,555144,owned,0x100000,1) ||
                 memcmp(owned,expected,0x100000)) return 122;
+            memcpy(expected, owned, 0x100000);
+            memset(expected + 0x952e8, 0, 8);
+            if (nexus_v1_title_state3_nbg0_scroll_reset(dm,555143,owned,0x100000,1) ||
+                !nexus_v1_title_state3_nbg0_scroll_reset(dm,555144,owned,0x100000,1) ||
+                memcmp(owned,expected,0x100000)) return 123;
         }
         free(owned); free(expected);
     }
