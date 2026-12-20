@@ -4290,3 +4290,10 @@ rejected before any writes.
 `scripts/verify_nexus_title_normal_display_sh2.py` checks the original
 enable and disable routines against seeded work-RAM images for both layers.
 The caller must still execute the remaining planned effects in source order.
+
+The state-two fade initializer supports the two observed calls, mode 3 for
+32 ticks and mode 4 for 8 ticks. It writes the initial fade descriptor and
+color-offset A shadows. The original routines were executed under QEMU
+with two different seeded shadow images by
+`scripts/verify_nexus_title_fade_sh2.py`. The fade tick and audio call remain
+separate.

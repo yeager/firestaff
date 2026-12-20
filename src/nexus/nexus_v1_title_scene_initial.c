@@ -639,6 +639,28 @@ int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration)
+{
+    if (!verified || ram_size != 0x100000U ||
+        !((mode == 3U && duration == 32U) || (mode == 4U && duration == 8U)) ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06038D60 initializes the descriptor, sets color offset A and advances
+     * the first component after the signed division. These two source paths
+     * are checked by the SH instruction harness. */
+    initial_store_word(ram + 0x80af0, (uint16_t)(mode == 3U ? 224 : 7));
+    initial_store_word(ram + 0x80af2, (uint16_t)(mode == 3U ? 0 : 255));
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 3U ? -32 : 8));
+    initial_store_word(ram + 0x80af6, (uint16_t)mode);
+    ram[0x96193] |= 0x47U;
+    ram[0x96195] &= 0xf8U;
+    for (size_t i = 0; i < 3; ++i)
+        initial_store_word(ram + 0x96196 + i * 2, (uint16_t)(mode == 3U ? 255 : 0));
+    ram[0x961a4] |= 4U;
+    return 1;
+}
+
 int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
     unsigned layer)

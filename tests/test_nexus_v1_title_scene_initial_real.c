@@ -204,6 +204,35 @@ int main(int argc, char **argv)
         }
         free(owned); free(expected);
     }
+    {
+        uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+        static const uint8_t descriptors[2][8] = {
+            {0,0xe0,0,0,0xff,0xe0,0,3}, {0,7,0,0xff,0,8,0,4}
+        };
+        if (!owned || !expected) return 98;
+        for (unsigned i = 0; i < 2; ++i) {
+            unsigned mode = i ? 4 : 3, duration = i ? 8 : 32;
+            memcpy(owned,ram,0x100000);
+            memset(owned + 0x80af0,0x5a,8);
+            memset(owned + 0x96192,0xab,16);
+            owned[0x961a4] = 0x81;
+            memcpy(expected,owned,0x100000);
+            if (nexus_v1_title_state2_fade(dm,555144,owned,0x100000,1,mode,0) ||
+                nexus_v1_title_state2_fade(dm,555143,owned,0x100000,1,mode,duration) ||
+                memcmp(owned,expected,0x100000)) return 99;
+            memcpy(expected + 0x80af0,descriptors[i],8);
+            expected[0x96193] |= 0x47;
+            expected[0x96195] &= 0xf8;
+            for (unsigned j = 0; j < 3; ++j) {
+                expected[0x96196 + j*2] = 0;
+                expected[0x96197 + j*2] = i ? 0 : 0xff;
+            }
+            expected[0x961a4] |= 4;
+            if (!nexus_v1_title_state2_fade(dm,555144,owned,0x100000,1,mode,duration) ||
+                memcmp(owned,expected,0x100000)) return 100;
+        }
+        free(owned); free(expected);
+    }
     if (!verify_state2(dm, ram)) return 90;
     {
         uint8_t registers[0x120], expected[0x120];

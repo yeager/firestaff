@@ -191,6 +191,12 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_state2_sprite_priorities(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call);
 
+/* Initialize the two state-two fade profiles. This applies the descriptor and
+ * VDP2 color-offset shadows. Subsequent fade ticks remain separate.
+ * Unsupported mode or duration leaves RAM unchanged. */
+int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t mode, uint32_t duration);
+
 /* Apply the normal-background enable or disable call for the two verified
  * retail title configurations. The source configuration and VRAM mode must
  * match the supported profile. Failure leaves RAM unchanged. */
