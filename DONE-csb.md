@@ -5464,3 +5464,13 @@ spacer column used by ReDMCSB TEXT.C F0040. A focused test checks the
 five glyph pixels and untouched spacer with opaque text. The full
 Firestaff target and HUD test build and pass on trv2. Matched original
 HUD captures remain necessary for complete visual verification.
+
+## CSB Amiga inventory controls and door raster (2026-12-20)
+
+Native Amiga inventory misses no longer fall through to the PC34 music,
+save, rest or close controls. COMMAND.C G0449 omits the music control
+and C696 places the other controls differently. The original-media
+handoff test includes a native-miss regression. A separate synthetic
+viewport test checks D3C/D2C/D1C frame placement and reflection through
+the live dispatcher. These checks do not establish matched-frame pixel
+parity.

@@ -3850,6 +3850,35 @@ static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
     *saved_view = *view;
     *saved_runtime = profile->runtime;
     memcpy(saved_raw, dungeon->raw_data, (size_t)dungeon->raw_size);
+    /* COMMAND.C G0449 omits C141 on Amiga. PC34's music box must
+     * not dispatch when native C696 controls miss. */
+    {
+        CSB_V1_F31InventorySlotRectangle faces[2];
+        int native_hit = csb_v1_media720_amiga_inventory_button_command(
+            layout, layout_size, 169, 3);
+        if (csb_v1_media720_f0635_f31_face_rectangles(
+                layout, layout_size, 1, faces)) {
+            for (int i = 0; i < 2; ++i)
+                native_hit |= 169 >= faces[i].x && 169 < faces[i].x + faces[i].width &&
+                              3 >= faces[i].y && 3 < faces[i].y + faces[i].height;
+        }
+        if (!native_hit) {
+            int before_music = M11_GameView_GetMusicEnabled(view);
+            view->inventoryPanelActive = 1;
+            view->candidateMirrorPanelActive = 0;
+            view->candidateMirrorRenameActive = 0;
+            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                view, 169, 36, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            expect_true(result == M11_GAME_INPUT_IGNORED &&
+                        M11_GameView_GetMusicEnabled(view) == before_music &&
+                        view->inventoryPanelActive,
+                        "Amiga native control miss cannot toggle PC music");
+            if (M11_GameView_GetMusicEnabled(view) != before_music)
+                (void)M11_GameView_SetMusicEnabled(view, before_music);
+            *view = *saved_view;
+            profile->runtime = *saved_runtime;
+        }
+    }
     /* MEDIA720 G0448 C083 and G0449 C011 use C002_SCREEN.
      * The primary C151..C154 boxes still take precedence. */
     view->inventoryPanelActive = 0;

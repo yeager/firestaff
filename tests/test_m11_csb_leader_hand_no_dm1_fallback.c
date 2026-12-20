@@ -1338,7 +1338,7 @@ static void check_atari_message_area(void)
     memset(&font, 0, sizeof(font));
     font.loaded = 1;
     font.graphicIndex = M11_FONT_GRAPHIC_INDEX_LEGACY;
-    font.bitmap['A'] = 0x10; /* first visible bit in M653 cell */
+    font.bitmap['A'] = 0x14; /* first glyph bit and an unused spacer bit */
     memset(pixels, 7, sizeof(pixels));
     runtime->game_time = 100;
     runtime->csb_party_text_rows_receipt.valid = 1;
@@ -1354,6 +1354,7 @@ static void check_atari_message_area(void)
         check(m11_csb_draw_atari_st_message_area(&font, runtime, pixels, 320),
               "Atari C015 message admission");
         check(pixels[194 * 320] == 15 && pixels[194 * 320 + 1] == 0 &&
+              pixels[194 * 320 + 5] == 0 &&
               pixels[187 * 320] == 0 && pixels[168 * 320] == 7 &&
               pixels[199 * 320 + 319] == 0,
               "Atari F0046 baseline, expired row and C015 bounds");

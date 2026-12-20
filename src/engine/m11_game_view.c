@@ -57515,15 +57515,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             DM1_V1_MOUSE_MASK_LEFT_PC34,
             &space,
             &zoneId);
-        /* ST's G0449 has literal C140/C145/C011 boxes, already handled
-         * above. It has no C141 music box. A miss must not be reinterpreted
-         * as a PC34 C562/C564/C566/C565 control. */
+        /* ST/Amiga G0449 has native C140/C145/C011 boxes and no
+         * C141 music box. A miss must not be reinterpreted as PC34;
+         * Amiga C696 places C562/C564/C566 differently. */
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
             state->csbBootProfile) {
             const CSB_V1_BootProfile *profile =
                 (const CSB_V1_BootProfile *)state->csbBootProfile;
-            if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                 profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            if ((profile->variant_id == CSB_V1_VARIANT_ST20_EN || profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+                 m11_csb_is_amiga_profile(profile)) &&
                 ((command == 140 && zoneId == 562) ||
                  (command == 145 && zoneId == 564) ||
                  (command == 11 && zoneId == 566) ||

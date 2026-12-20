@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Prevent CSB Amiga inventory misses from triggering PC34 controls.
+- Cover native Amiga door-frame raster placement and Atari message spacing.
+
 - Preserve the native CSB Atari HUD text spacer column.
 
 - Verify CSB Amiga native front-door frame anchors against original C696 data.
