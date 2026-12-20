@@ -116,6 +116,11 @@ int nexus_v1_gameplay_session_update_from_capture_scanlines(Nexus_V1_Engine *eng
     const uint8_t *work_ram_high, size_t size, int scene_verified,
     const Nexus_V1_Vdp2SceneInput *display, const uint8_t *line_registers,
     size_t stride, size_t count, int lines_verified);
+/* Open or change the retail Magic ring. A selection of -1 closes it.
+ * Opening requires verified scene/marker/ring ordering and matching display
+ * palette state. The session owns the retail MENU.BPK bytes. */
+int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
+    int selection, int after_scene_verified);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

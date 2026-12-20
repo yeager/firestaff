@@ -396,8 +396,15 @@ award value and initial writes for a failed skill check.
 supplied VDP1 scene and composes it with the supplied gameplay VDP2 state.
 The caller owns the two scratch surfaces and verifies that the state and
 draw order belong to the same frame. The capture test compares this path
-with composition of the corresponding Ymir framebuffer. The desktop
-presentation route remains unbound.
+with composition of the corresponding Ymir framebuffer.
+
+The gameplay session can opt into the ring with
+`nexus_v1_gameplay_session_set_magic_ring`. It owns the retail MENU.BPK
+bytes, verifies all eight palette bindings, and requires the caller to
+verify the ring's position after the scene command list. A selection of
+minus one closes the ring. Scanline overrides are rejected while the ring
+is active until their palette and priority behavior is verified. Desktop
+input dispatch and casting remain unbound.
 
 The ring compositor preserves existing pixels whose VDP1 command
 ordinals follow the ring draw at that pixel. The caller must establish

@@ -2282,6 +2282,36 @@ int main(int argc, char **argv)
                                                         hud.marker_command_index = 80;
                                                         raster_a = raster_b;
                                                     }
+                                                    {
+                                                        Nexus_V1_MagicRingOverlay ring = {
+                                                            menu, (size_t)menu_size, 0, 0};
+                                                        Nexus_V1_TitleSceneRenderInput with_ring = game_scene;
+                                                        int saved_after = hud.marker_after_scene;
+                                                        hud.marker_after_scene = 1;
+                                                        with_ring.magic_ring = &ring;
+                                                        if (nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt))
+                                                            return 188;
+                                                        ring.after_scene_verified = 1;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                            !gameplay.composition.valid) return 189;
+                                                        expected_hud = pipeline_frame;
+                                                        ring.selection = 1;
+                                                        memset(a.camera, 0, sizeof(a.camera));
+                                                        memset(a.screen, 0, sizeof(a.screen));
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            !nexus_v1_gameplay_scene_render_hud(&pipeline_frame,
+                                                                &with_ring, &work, &hud, &gameplay, &hud_receipt) ||
+                                                            !memcmp(&pipeline_frame, &expected_hud, sizeof(expected_hud)))
+                                                            return 190;
+                                                        hud.marker_after_scene = saved_after;
+                                                    }
                                                     for (pose = 0; pose < 2; ++pose) {
                                                         memset(a.camera, 0, sizeof(a.camera));
                                                         memset(a.screen, 0, sizeof(a.screen));
@@ -2966,6 +2996,32 @@ int main(int argc, char **argv)
                                                                         if (!nexus_v1_gameplay_session_install_capture(
                                                                                 engine, &profile, &seed, work_ram, (size_t)bytes))
                                                                             return 271;
+                                                                        {
+                                                                            char saved_dir[sizeof(engine->data_dir)];
+                                                                            int saved_source = engine->source;
+                                                                            const char *separator = strrchr(stabg_path, '/');
+                                                                            size_t n;
+                                                                            memcpy(saved_dir, engine->data_dir, sizeof(saved_dir));
+                                                                            if (!separator || (n = (size_t)(separator - stabg_path)) >=
+                                                                                sizeof(engine->data_dir)) return 191;
+                                                                            memcpy(engine->data_dir, stabg_path, n);
+                                                                            engine->data_dir[n] = 0;
+                                                                            engine->source = NEXUS_SRC_EXTRACTED;
+                                                                            if (nexus_v1_gameplay_session_set_magic_ring(engine, 0, 0) ||
+                                                                                nexus_v1_gameplay_session_set_magic_ring(engine, 6, 1) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 0, 1))
+                                                                                return 192;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 1, 1))
+                                                                                return 193;
+                                                                            nexus_viewport_render(&viewport, engine);
+                                                                            if (!nexus_viewport_source_scene_ready(&viewport) ||
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, -1, 0))
+                                                                                return 194;
+                                                                            engine->source = saved_source;
+                                                                            memcpy(engine->data_dir, saved_dir, sizeof(saved_dir));
+                                                                        }
                                                                         {
                                                                             const char *directory = getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR");
                                                                             if (directory && *directory) {

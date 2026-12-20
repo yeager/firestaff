@@ -262,6 +262,8 @@ struct Nexus_V1_GameplaySession {
     size_t capture_descriptor_size;
     Nexus_V1_GameplayWorkspace *workspace;
     Nexus_V1_SceneTextureResources *textures;
+    Nexus_V1_MagicRingOverlay magic_ring;
+    uint8_t *magic_menu;
 };
 
 static void session_destroy(Nexus_V1_GameplaySession *session)
@@ -272,7 +274,62 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     free(session->remap);
     free(session->capture_descriptors);
     free(session->owned_lines);
+    free(session->magic_menu);
     free(session);
+}
+
+static int gameplay_magic_palette(const Nexus_V1_MagicRingOverlay *ring,
+    const uint8_t *cram, size_t cram_size, const uint8_t *registers, size_t registers_size)
+{
+    uint16_t palette[256];
+    if (!ring || !ring->menu || ring->selection >= 6u || !ring->after_scene_verified) return 0;
+    for (unsigned slot = 0; slot < 8u; ++slot)
+        if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
+                cram, cram_size, registers, registers_size, palette, 256)) return 0;
+    return 1;
+}
+
+int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
+    int selection, int after_scene_verified)
+{
+    Nexus_V1_GameplaySession *s;
+    Nexus_V1_MagicRingOverlay ring;
+    uint8_t *loaded = NULL;
+    int size = 0;
+    if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
+        engine->viewport->source_scene != &s->binding ||
+        engine->viewport->source_scene_frame_valid < 0 || selection < -1 || selection >= 6)
+        return 0;
+    if (selection < 0) {
+        s->scene.magic_ring = NULL;
+        engine->viewport->source_scene_frame_valid = 0;
+        return 1;
+    }
+    if (after_scene_verified != 1) return 0;
+    if (s->scene.gameplay_line_registers || s->scene.gameplay_line_stride ||
+        s->scene.gameplay_line_count || s->scene.gameplay_lines_verified ||
+        s->hud.line_registers || s->hud.line_register_stride || s->hud.line_register_count ||
+        s->hud.line_registers_verified || s->hud.nbg0_rows || s->hud.nbg0_row_count ||
+        s->hud.nbg0_rows_verified || s->hud.nbg1_rows || s->hud.nbg1_row_count ||
+        s->hud.nbg2_lines || s->hud.nbg2_line_count) return 0;
+    if (!s->magic_menu) {
+        loaded = nexus_v1_read_file(engine, "MENU.BPK", &size);
+        if (!loaded || size <= 0) { free(loaded); return 0; }
+    }
+    ring.menu = loaded ? loaded : s->magic_menu;
+    ring.menu_size = loaded ? (size_t)size : s->magic_ring.menu_size;
+    ring.selection = (unsigned)selection;
+    ring.after_scene_verified = 1;
+    if (!gameplay_magic_palette(&ring, s->display_cram, sizeof(s->display_cram),
+            s->display_registers, sizeof(s->display_registers))) {
+        free(loaded);
+        return 0;
+    }
+    if (loaded) s->magic_menu = loaded;
+    s->magic_ring = ring;
+    s->scene.magic_ring = &s->magic_ring;
+    engine->viewport->source_scene_frame_valid = 0;
+    return 1;
 }
 
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
@@ -355,6 +412,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (replace_lines) {
         if (!display) return 0;
         if (lines) {
+            if (s->scene.magic_ring) return 0;
             Nexus_V1_Vdp2YmirNbg0RowState row0[NEXUS_FB_H], row1[NEXUS_FB_H];
             Nexus_V1_Vdp2Nbg2LineState row2[NEXUS_FB_H];
             size_t y;
@@ -371,6 +429,12 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         memcpy(shadow_registers, s->display_registers, sizeof(shadow_registers));
         if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, size, verified,
                 shadow_registers, sizeof(shadow_registers))) { free(owned_lines); return 0; }
+    }
+    if (s->scene.magic_ring && !gameplay_magic_palette(s->scene.magic_ring,
+            display ? display->cram : s->display_cram, sizeof(s->display_cram),
+            display ? display->registers : shadow_registers, sizeof(s->display_registers))) {
+        free(owned_lines);
+        return 0;
     }
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
@@ -493,7 +557,8 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         !seed->scene_state_verified || !seed->vram || !seed->level_header ||
         seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
-        !source->scene->candidates || !source->scene->bank || !source->scene->raster ||
+        source->scene->magic_ring || !source->scene->candidates ||
+        !source->scene->bank || !source->scene->raster ||
         !source->scene->packet || !source->scene->display ||
         !source->scene->display->display_state_verified ||
         !source->scene->display->display || !source->scene->display->vram ||

@@ -79,4 +79,17 @@ int nexus_v1_magic_ring_compose(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *menu, size_t menu_size, unsigned selection);
 
+/* As above, with the first ring command placed in the active command list.
+ * The selected sprite is at first_command + 9. */
+int nexus_v1_magic_ring_compose_at(
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const uint8_t *menu, size_t menu_size, unsigned selection, uint16_t first_command);
+
+typedef struct {
+    const uint8_t *menu;
+    size_t menu_size;
+    unsigned selection;
+    int after_scene_verified;
+} Nexus_V1_MagicRingOverlay;
+
 #endif

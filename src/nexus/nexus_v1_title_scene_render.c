@@ -58,6 +58,14 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         hud->nbg2_lines || hud->nbg2_line_count || hud->line_registers ||
         hud->line_register_stride || hud->line_register_count ||
         hud->line_registers_verified)) return 0;
+    /* Ring palette and priority are verified against static display state. */
+    if (in && in->magic_ring && (gameplay_lines || (hud && (hud->nbg0_rows ||
+        hud->nbg0_row_count || hud->nbg0_rows_verified || hud->nbg1_rows ||
+        hud->nbg1_row_count || hud->nbg2_lines || hud->nbg2_line_count ||
+        hud->line_registers || hud->line_register_stride || hud->line_register_count ||
+        hud->line_registers_verified)) || !gameplay_receipt || menu ||
+        !in->magic_ring->after_scene_verified || in->magic_ring->selection >= 6u ||
+        !in->magic_ring->menu)) return 0;
     if (in && (in->work_ram_high || in->work_ram_size || in->work_ram_scene_verified)) {
         if (!in->display || !in->display->registers ||
             in->display->registers_size < sizeof(shadow_registers)) return 0;
@@ -217,6 +225,19 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 if (i == menu->count) return 0;
             }
         }
+    }
+    if (in->magic_ring) {
+        const Nexus_V1_MagicRingOverlay *ring = in->magic_ring;
+        size_t first = (size_t)in->raster->command_index + ws->queue->count;
+        uint16_t palette[256];
+        if (hud && hud->party_count) ++first;
+        if (first > UINT16_MAX - 10u) return 0;
+        for (unsigned slot = 0; slot < 8u; ++slot)
+            if (!nexus_v1_magic_ring_surface_palette(ring->menu, ring->menu_size, slot,
+                    display.cram, display.cram_size, display.registers,
+                    display.registers_size, palette, 256)) return 0;
+        if (!nexus_v1_magic_ring_compose_at(ws->surface, ws->scratch, ring->menu,
+                ring->menu_size, ring->selection, (uint16_t)first)) return 0;
     }
     if (gameplay_receipt) {
         Nexus_V1_GameplaySceneRenderReceipt gameplay;
