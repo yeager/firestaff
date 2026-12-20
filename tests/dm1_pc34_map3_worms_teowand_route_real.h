@@ -222,7 +222,7 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
   "actual non-material frontier is the genuinely owned single Ghost32, with no fabricated physical pose or loot");
  for(int turn=0;turn<128&&g->health[0];turn++) {
   WT_REQUIRE(dm1wt_poison(s),"native poison and all genuine projectile lifetimes continue during non-material combat");
-  if(turn&&dm1wt_ghost_c25_death_proved&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,32);
+  if(turn&&dm1wt_ghost_c25_death_proved&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1wt_dead(s,32);
   int x,y;unsigned cells;WT_REQUIRE(locate_group(s,32,&x,&y,&cells)==3,"Des Ew aim follows the actual physical Ghost owner rather than its original27,17 location");
   if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)!=1) {
    int approach=0;for(int d=0;d<4&&!approach;d++){int ax=x-dx[d],ay=y-dy[d];if(ax>=0&&ay>=0&&ax<32&&ay<32&&dm1m3_walk_one(s,ax,ay,d,0))approach=dm1m3_walk_one(s,ax,ay,d,1);}
