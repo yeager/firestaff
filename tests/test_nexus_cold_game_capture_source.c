@@ -6,6 +6,7 @@
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_vdp1_packet.h"
 #include "nexus_v1_vdp1_raster_state.h"
+#include "nexus_v1_stabg_nbg2.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,6 +71,7 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     Nexus_V1_SceneVdp1RasterState raster, unchanged;
     Nexus_V1_SceneVdp1RasterState control_state = {0}, saved_control;
     uint8_t packet[32], expected[32];
+    uint8_t *vram;
     const uint16_t coordinates[4] = {0, 0, 320, 224};
     const uint16_t local_coordinates[4] = {0x1fff, 112, 0, 0};
     uint16_t tvmd;
@@ -108,6 +110,17 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
         nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &control_state) &&
         control_state.local_x == -1 && control_state.local_y == 112 &&
         control_state.user_clip_x1 == 320;
+    vram = malloc(0x80000u);
+    if (!vram) { free(dm); return 0; }
+    memcpy(vram, profile->display->vram, 0x80000u);
+    memset(vram + 0x60000u, 0x5a, 0x1000u);
+    ok = ok && nexus_v1_stabg_nbg2_initialize_names(dm, 555144u, 1, vram, 0x80000u) &&
+        !memcmp(vram, profile->display->vram, 0x80000u);
+    dm[0x3b90c] ^= 0x80u;
+    ok = ok && !nexus_v1_stabg_nbg2_initialize_names(dm, 555144u, 1, vram, 0x80000u) &&
+        !memcmp(vram, profile->display->vram, 0x80000u);
+    dm[0x3b90c] ^= 0x80u;
+    free(vram);
     memcpy(packet, expected, sizeof(packet));
     saved_control = control_state;
     packet[0] |= 0x40u;

@@ -17,6 +17,13 @@ typedef struct {
     uint32_t character_base;
 } Nexus_V1_StabgNbg2Panels;
 
+/* Execute the retail NBG2 page initializer's 4096-byte name fill.
+ * The destination is derived from the verified DM.BIN address table.
+ * The caller owns the VRAM image and the remaining page and character data.
+ * Failure leaves VRAM unchanged. */
+int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t dm_size,
+    int dm_verified, uint8_t *vram, size_t vram_size);
+
 /* Build 8bpp NBG2 character data and two-word names from the cached,
  * retail-verified STABG panels. character_base is a byte address aligned
  * to 32 bytes in VDP2 VRAM. Names refer to that address. The caller owns

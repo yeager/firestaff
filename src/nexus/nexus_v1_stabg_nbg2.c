@@ -7,6 +7,43 @@ static unsigned stabg_word(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static uint32_t stabg_long(const uint8_t *p)
+{
+    return ((uint32_t)stabg_word(p) << 16) | stabg_word(p + 2);
+}
+
+int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    const uint32_t vdp2_base = UINT32_C(0x25e00000);
+    uint32_t destination, name;
+    size_t offset, i;
+    /* 060380bc selects layer two. 060380d4 clears its first 64 bytes,
+     * then 060380f8..06038104 fills 0x1000 bytes with the name at
+     * 0604b948 through the 06027ce0 longword fill routine. */
+    if (!verified || !dm || size < 0x3b94cu || !vram || vram_size != 0x80000u ||
+        stabg_word(dm + 0x280d4) != 0xd336u ||
+        stabg_word(dm + 0x280d6) != 0xe540u ||
+        stabg_word(dm + 0x280f8) != 0x954fu ||
+        stabg_word(dm + 0x28104) != 0x422bu ||
+        stabg_word(dm + 0x2819a) != 0x1000u ||
+        stabg_word(dm + 0x17ce8) != 0x2762u ||
+        stabg_word(dm + 0x17cee) != 0x8ffbu) return 0;
+    destination = stabg_long(dm + 0x3b90c);
+    name = stabg_long(dm + 0x3b948);
+    if (destination < vdp2_base || destination - vdp2_base > vram_size - 0x1000u)
+        return 0;
+    offset = destination - vdp2_base;
+    if (offset != 0x60000u) return 0;
+    for (i = 0; i < 0x1000u; i += 4) {
+        vram[offset + i] = (uint8_t)(name >> 24);
+        vram[offset + i + 1] = (uint8_t)(name >> 16);
+        vram[offset + i + 2] = (uint8_t)(name >> 8);
+        vram[offset + i + 3] = (uint8_t)name;
+    }
+    return 1;
+}
+
 int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
     const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
     uint32_t page, size_t *count, int *leader)

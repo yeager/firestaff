@@ -288,3 +288,10 @@ test exercises both paths. It clears the table and modifies the first command
 slot in a private copy, then checks all 128 restored words and the untouched
 fresh slot in the installed bank. The scene globals and VDP2 display still
 come from the authenticated capture in this test.
+
+The NBG2 name initializer models the retail fill at `060380bc` for layer two.
+It reads the destination and blank name from DM.BIN at `0604b90c` and
+`0604b948`, then writes the first 4096 bytes of the name page. The remaining
+page and character data retain their existing owners. The cold capture
+regression poisons that span and verifies the restored bytes against the
+authentic VDP2 image.
