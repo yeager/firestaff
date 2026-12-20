@@ -168,15 +168,23 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             }
             {
                 Nexus_V1_TitleFrameResult frame_result;
-                if (!nexus_v1_title_session_step_zoom_frame(title, &scene_state, 1, 0, 32,
-                        &frame_result) || !frame_result.zoom_processed ||
+                if (!nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                        1, 0, 37, 0, 0, NULL, NULL, &frame_result) ||
+                    frame_result.source_state != 1 || frame_result.processed ||
+                    frame_result.zoom_processed) {
+                    fprintf(stderr, "Nexus input-gated frame dispatch failed\n");
+                    free(saved);
+                    goto done;
+                }
+                if (!nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                        1, 0, 32, 0, 0, NULL, NULL, &frame_result) || !frame_result.zoom_processed ||
                     !frame_result.state2.processed || frame_result.source_state != 1) {
                     fprintf(stderr, "Nexus zoom-frame dispatch failed\n");
                     free(saved);
                     goto done;
                 }
-                if (!nexus_v1_title_session_step_zoom_frame(title, &scene_state, 1, 0, 37,
-                        &frame_result) || frame_result.zoom_processed ||
+                if (!nexus_v1_title_session_step_frame_with_input(title, &scene_state,
+                        1, 0, 37, 0, 0, NULL, NULL, &frame_result) || frame_result.zoom_processed ||
                     !frame_result.state2.processed || frame_result.source_state != 2 ||
                     title->scene_binding->scene->work_ram_high[0x82d67] != 9) {
                     fprintf(stderr, "Nexus skipped-zoom dispatch failed\n");

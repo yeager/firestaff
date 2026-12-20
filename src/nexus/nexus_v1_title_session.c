@@ -936,6 +936,23 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     return 1;
 }
 
+int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t input_sample, uint16_t buttons, int probe_result,
+    Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result)
+{
+    struct Nexus_V1_TitleSession *session;
+    const uint8_t *p;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram || !state || !result) return 0;
+    p = session->ram + 0x82d18;
+    if (!p[0] && !p[1] && !p[2] && p[3] == 1)
+        return nexus_v1_title_session_step_zoom_frame(title, state, ticks, mask,
+            input_sample, result);
+    return nexus_v1_title_session_step_frame_with_calls(title, state, ticks, mask,
+        buttons, probe_result, call, context, result);
+}
+
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified,

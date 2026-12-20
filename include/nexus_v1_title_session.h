@@ -199,6 +199,15 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, Nexus_V1_TitleFrameResult *result);
 
+/* Dispatch the admitted title states with the processed signed input sample.
+ * State one runs the zoom gate and the following state-two check in source
+ * order. The caller supplies the input-service results and delivers effects.
+ * Failure leaves the session and result unchanged. */
+int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t input_sample, uint16_t buttons, int probe_result,
+    Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,

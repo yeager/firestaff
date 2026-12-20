@@ -4576,3 +4576,10 @@ The retail 06023CD8 returns immediately in this case, as checked by the SH
 comparison without a stub. An enabled service still invokes the caller's
 queue callback. M11 checks the reset and rejection of a failed transfer before
 the session publishes its staged RAM.
+
+The input-aware frame dispatcher accepts the processed signed input sample
+alongside the button mask. It schedules state one through the zoom gate and
+the immediately following state-two check. Other admitted states use the
+existing dispatcher. M11 covers the skipped zoom, transition and next frame.
+The host still supplies the processed input-service sample and delivers
+external effects.
