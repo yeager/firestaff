@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Render dense DM2 item piles on DOS, Macintosh, Amiga and FM Towns; pick up
+  original pile items through M11 on DOS, Macintosh and Amiga. Consume the
+  original Macintosh healing potion through the inventory mouth. Other
+  potions and Amiga/FM Towns consumption remain unverified.
+
 - Run the CSB Amiga ending on the source PAL VBlank cadence.
 
 - Bind CSB FM Towns alcove input zones to the displayed viewport.
