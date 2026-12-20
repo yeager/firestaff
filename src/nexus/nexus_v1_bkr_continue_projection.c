@@ -217,6 +217,17 @@ int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t rec
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    if (!record || record_size < 0x28U || !row || row_size < 0x0eU) return -1;
+    if (!(record[0] & 0x80U)) return 0;
+    /* 060314d8..060314f8 also updates the pointed-to word and calls a
+     * handler. The caller owns those operations and the live pointer. */
+    project_word(row + 0x0cU, (uint16_t)(bkr_word(row + 0x0cU) | 0x0200U));
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     Nexus_V1_BkrGlobalState *state)
 {

@@ -242,6 +242,11 @@ static int check_object_headers(const uint8_t *part, size_t span,
         }
         if (!nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, sizeof(row)) ||
             memcmp(row, before, sizeof(row))) return 0;
+        memcpy(before, row, sizeof(row));
+        if (nexus_v1_bkr_continue_project_object_flag(record, 0x27, row, sizeof(row)) != -1 ||
+            nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, 0x0d) != -1 ||
+            nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) != 0 ||
+            memcmp(row, before, sizeof(row))) return 0;
         if (captured && memcmp(row, before, sizeof(row))) return 0;
         if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
     }
@@ -681,9 +686,9 @@ static int check_card(const char *root, const Corpus *c)
     return 1;
 }
 
-static int check_object_pair_probe(void)
+static int check_object_probe(const char *variable, int flag)
 {
-    const char *path = getenv("FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE");
+    const char *path = getenv(variable);
     Nexus_V1_SaturnBkrNexusFileReceipt receipt;
     Nexus_V1_BkrLevelObjects objects;
     uint8_t payload[20480], row[0x74], expected[sizeof(row)];
@@ -700,6 +705,16 @@ static int check_object_pair_probe(void)
     if (part > size || !nexus_v1_bkr_continue_level_objects(section + part,
             size - part, &objects) || objects.object_count != 4U) return 0;
     record = section + part + objects.objects_offset;
+    if (flag) {
+        if (!(record[0] & 0x80U)) return 0;
+        memset(row, 0x5a, sizeof(row));
+        row[0x0c] = 0;
+        row[0x0d] = 3;
+        memcpy(expected, row, sizeof(row));
+        expected[0x0c] = 2;
+        return nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) == 1 &&
+            !memcmp(row, expected, sizeof(row));
+    }
     /* The diagnostic card was made solely to capture the non-skipped
      * retail branch. Ymir wrote its first pair to object +0x5c/+0x5e. */
     if (record[8] != 0 || record[9] != 0 || record[10] != 0xffU) return 0;
@@ -721,8 +736,9 @@ int main(void)
             return 1;
         }
     }
-    if (!check_object_pair_probe()) {
-        fputs("FAIL: diagnostic object pair projection\n", stderr);
+    if (!check_object_probe("FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE", 0) ||
+        !check_object_probe("FIRESTAFF_NEXUS_BKR_OBJECT_FLAG_PROBE", 1)) {
+        fputs("FAIL: diagnostic object projection\n", stderr);
         return 1;
     }
     puts("PASS: four authentic BKR Continue projections");

@@ -588,6 +588,20 @@ python3 scripts/verify_nexus_bkr_object_pair_probe.py /path/to/original.bkr /pat
 Set `FIRESTAFF_NEXUS_BKR_OBJECT_PAIR_PROBE` to the diagnostic card to exercise
 the corresponding C projection. The original-card tests remain separate.
 
+The same probe tool accepts `--mode flag` to set the first object's high
+flag for a separate diagnostic capture. The retained evidence is in
+`nexus_bkr_object_flag_probe_20261220`. The pool trace records the direct
+word at object +0x0c changing from 0x0003 to 0x0203. The paired pointer
+trace records the pointed-to long changing from 0x21 to 0x221 at
+`0x060314f2`. Later callbacks also write that location.
+
+`nexus_v1_bkr_continue_project_object_flag` applies the direct word and
+returns whether the caller must perform the pointer update and dispatch.
+It leaves those operations to the owner of the live allocation. Verify the
+capture with `verify_nexus_bkr_object_pair_probe.py --mode flag`, supplying
+the original card and flag evidence directory. Set
+`FIRESTAFF_NEXUS_BKR_OBJECT_FLAG_PROBE` to its diagnostic card for the C test.
+
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
 the trace bundles, CSV files and low WorkRAM snapshot. Verify it with the original two-champion

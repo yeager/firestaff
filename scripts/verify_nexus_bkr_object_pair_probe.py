@@ -14,18 +14,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument("--mode", choices=("pair", "flag"), default="pair")
     args = parser.parse_args()
     try:
         image = (args.evidence / "diagnostic.bkr").read_bytes()
-        require(image == make_probe(args.original.read_bytes()), "diagnostic card differs")
+        require(image == make_probe(args.original.read_bytes(), args.mode), "diagnostic card differs")
         require(hashlib.sha256(image).hexdigest() ==
-                "1f393952d3ee33a059ae5bb8cfe9d1bdf1165cd1b776c698fac5d49d85838704",
+                ({"pair": "1f393952d3ee33a059ae5bb8cfe9d1bdf1165cd1b776c698fac5d49d85838704",
+                  "flag": "4097577f88042ca6ef8056950e7335b48522dc7ab42e73eb96edd327e0da8063"}
+                 [args.mode]),
                 "unexpected diagnostic card hash")
         payload = bytes(image[i] for i in payload_offsets(image))
         section = word(payload, 0x30)
         record = section + word(payload, section + 0x24) + 4
         pair = payload[record + 8:record + 10]
         rows = trace(args.evidence)
+        if args.mode == "flag":
+            initial = [r for r in stores(rows, 0x0603d300, 0x0603d536)
+                       if int(r["address"], 0) == 0x06080cec]
+            flag = stores(rows, 0x060312cc, 0x060314e8)
+            require(len(initial) == len(flag) == 1 and store_tuple(initial[0]) == (0x06080cec, 2, 3) and
+                    store_tuple(flag[0]) == (0x06080cec, 2, 0x203), "direct flag store differs")
+            pointer_rows = trace(args.evidence / "pointer")
+            before = stores(pointer_rows, 0x06033f7e, 0x06033fa4)
+            indirect = stores(pointer_rows, 0x060312cc, 0x060314f2)
+            require(len(before) == len(indirect) == 1 and
+                    store_tuple(before[0]) == (0x0607a584, 4, 0x21) and
+                    store_tuple(indirect[0]) == (0x0607a584, 4, 0x221),
+                    "indirect flag store differs")
+            print("PASS: diagnostic object flag stores match Ymir")
+            return
         for pc, address, value in ((0x060313f0, 0x06080d3c, pair[0]),
                                    (0x06031400, 0x06080d3e, pair[1])):
             observed = stores(rows, 0x060312cc, pc)

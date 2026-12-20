@@ -111,6 +111,12 @@ int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t re
 int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size);
 
+/* Apply the direct +0x0c flag store in FUN_060312cc. Return 1 when the
+ * caller must also update the pointed-to flags and dispatch the callback,
+ * 0 for the skipped branch, or -1 for invalid arguments. */
+int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
 /* FUN_060226f8 sign-extends two words and copies six following bytes.
  * The final two bytes of the 12-byte global section are not consumed here. */
 typedef struct {
