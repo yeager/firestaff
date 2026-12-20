@@ -1432,6 +1432,18 @@ not cover the whole ornament. Establish an instrumented original pose and
 the source clip/overpaint that narrows it before claiming complete corridor
 pixel parity.
 
+A local RGB diagnostic restricted to near-neutral pixels in the left cave
+region bounded the original entry sliver at viewport x=79..84 and the
+Firestaff entry shape at x=78..93. After one forward move, the bounds were
+x=63..72 and x=63..82 respectively. This is corroborating image evidence,
+not an original-coordinate assertion. The DOS GRAPHICSSET scene color key is
+9, whereas SKProject `DM2_DRAW_WALL` supplies alpha mask 0 at rest through
+`QUERY_TEMP_PICST`; a temporary renderer candidate that used raw index 0
+for wall drawing and replay removed valid cave-wall pixels in both authentic
+Firestaff poses and was reverted. Trace the decoded wall bitmap and source
+alpha transform before changing that key. The remaining width gap may be
+ornament placement or overlap, not just wall transparency.
+
 The corridor regression now covers the full 224×136 dungeon viewport at
 both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full
