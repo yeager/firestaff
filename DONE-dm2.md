@@ -2158,8 +2158,14 @@ DOS floor placement now clears only the cursor after appending the held
 record to the floor chain. The original-media New Game pickup and placement
 test checks the resulting floor record, empty cursor, and an occupied,
 different active hand slot in both the runtime and session snapshot. This
-covers the tested placement path; wall interactions and failed-placement
-rollback remain unverified.
+covers the tested placement path; failed-placement rollback remains
+unverified.
+
+DOS alcove and keyhole item transfers likewise change only the cursor. The
+original-media wall test places and retrieves an alcove item through M11 and
+checks a distinct occupied action-hand slot in the runtime and snapshot after
+each click. Keyhole transfer ownership and failed wall-transaction rollback
+remain unverified by this assertion.
 
 SKWINDOS `CLICK_ITEM_SLOT` uses the cursor object in `savegamewpc.w0` and
 the hero inventory in `warrc3` as separate owners. The live click callbacks

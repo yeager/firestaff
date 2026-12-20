@@ -22811,8 +22811,8 @@ static int dm2_runtime_wall_item_transfer(DM2_V1_RuntimeState *rt,
     }
     /* TAKE_OBJECT clears the wall direction before handing over the item
      * (SKWINSPX v4 skuievnt.cpp:251-256). */
-    if (dm2_v1_runtime_set_leader_hand_object(
-            place ? 0xffffu : (item & 0x3fffu)) != 0)
+    if (dm2_runtime_set_cursor_hand_object(
+            rt, place ? 0xffffu : (item & 0x3fffu)) != 0)
         goto rollback;
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);
