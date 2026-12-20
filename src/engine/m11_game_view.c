@@ -23062,7 +23062,7 @@ static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
         /* F0710 waits for the source duration even when SFX is muted.
          * The SFX queue can additionally be behind the source clock. */
         int drained = state->csbFmtownsSwoosh.audio_started &&
-            state->csbFmtownsSwoosh.elapsed_vbl >= 20u +
+            state->csbFmtownsSwoosh.elapsed_vbl >= 19u +
                 (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
                  CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
                 CSB_FMTOWNS_SWOOSH_PCM_RATE &&
