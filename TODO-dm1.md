@@ -7165,7 +7165,11 @@ focused graphic, mirror-equipment, door/button and pit-plate tests pass.
 That does not establish exact rendered pixels for all 24 PC34 mirrors,
 host-window scaling, every graphic asset in context, or all door and plate
 interactions. Two PC34 campaign plate continuations still fail at tick 1667,
-map8 `(18,4,dir1)`, HP61: the expected plate weight is not carried uniquely
-before placement, so their later level-10 goals are unproven. The separate
+map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
+instead of in the party inventory. It left inventory during the first refill
+idle tick at 1657, while all three heroes remained present. This fails
+before plate activation, so the plate actuator is not implicated by this
+test. Verify an ordinary UI recovery route or safer timing before claiming
+their later level-10 goals. The separate
 Clockwise map10 creature obstruction is addressed in the focused level-13
 entry route. Continue with the earlier plate fixture and full campaign.
