@@ -21425,6 +21425,17 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             state->csbFmtownsUtilityPixels,
             sizeof(state->csbFmtownsUtilityPixels), &rendered);
     }
+    if (state->csbFmtownsUtilitySaveDialogActive >= 2) {
+        CSB_V1_FmtownsUtilityLoadStatusReceipt status;
+        return csb_v1_fmtowns_utility_english_empty_name_status_open(
+                   &state->csbFmtownsUtilityHandoffReceipt, &status) &&
+            csb_v1_fmtowns_utility_render_english_csb_status(
+                   &state->csbFmtownsUtilityHandoffReceipt,
+                   &state->csbFmtownsUtilityFontReceipt, NULL, &status,
+                   state->csbFmtownsUtilitySaveDialogActive == 4 ? 4 : 3,
+                   state->csbFmtownsUtilityPixels,
+                   sizeof(state->csbFmtownsUtilityPixels), &rendered);
+    }
     if (state->csbFmtownsUtilitySaveDialogActive) {
         return csb_v1_fmtowns_utility_render_save_dialog(
             &state->csbFmtownsUtilityHandoffReceipt,
@@ -22190,8 +22201,7 @@ static void m11_csb_fmtowns_utility_save_game(M11_GameViewState *state)
     /* F7052 calls F7076 before opening M746. A duplicate or empty
      * name anywhere in the party displays G7081, even when the selected
      * champion has a valid name. F7074 owns this error (stage 3). */
-    if (state->csbFmtownsUtilityJapaneseEditorActive &&
-        !csb_v1_fmtowns_utility_champion_names_unique(
+    if (!csb_v1_fmtowns_utility_champion_names_unique(
             &state->csbFmtownsUtilityParty)) {
         state->csbFmtownsUtilitySaveDialogActive = 3;
         return;
@@ -22389,6 +22399,20 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 return M11_GAME_INPUT_IGNORED;
             }
             return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (!state->csbFmtownsUtilityJapaneseEditorActive &&
+        state->csbFmtownsUtilitySaveDialogActive >= 2) {
+        int stage = state->csbFmtownsUtilitySaveDialogActive;
+        if ((stage == 2 || stage == 3) &&
+            (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+            x >= 80 && x <= 237 && y >= 128 && y <= 136) {
+            state->csbFmtownsUtilitySaveDialogActive = 4;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         return M11_GAME_INPUT_REDRAW;
     }
@@ -22733,11 +22757,10 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_SAVE_CHAMPIONS) {
         /* F7001 checks the selected CMP name before offering a save.
          * F31J's G7081 uses the ROM-bound Japanese error presentation. */
-        if (state->csbFmtownsUtilityJapaneseEditorActive &&
-            (state->csbFmtownsUtilitySelectedChampion >=
+        if (state->csbFmtownsUtilitySelectedChampion >=
                 state->csbFmtownsUtilityParty.ChampionCount ||
-             !state->csbFmtownsUtilityParty.Champions[
-                 state->csbFmtownsUtilitySelectedChampion].Name[0])) {
+            !state->csbFmtownsUtilityParty.Champions[
+                 state->csbFmtownsUtilitySelectedChampion].Name[0]) {
             state->csbFmtownsUtilitySaveDialogActive = 2;
         } else {
             state->csbFmtownsUtilitySaveDialogActive = 1;
@@ -46123,7 +46146,6 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         }
     }
     if (state->csbFmtownsUtilityBound &&
-        state->csbFmtownsUtilityJapaneseEditorActive &&
         state->csbFmtownsUtilitySaveDialogActive == 4 &&
         csb_v1_fmtowns_switch_advance_vblanks(
             &state->csbFmtownsUtilityAckVblankPhase,

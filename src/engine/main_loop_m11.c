@@ -14493,15 +14493,15 @@ static int m11_csb_fmtowns_utility_handle_keydown(
         if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
         return 1;
     }
-    /* G2263 accepts Return for the F31J F7001 empty-name error.
-     * Route it through the same G7060 button path as a pointer press. */
+    /* G2263 accepts Return for both F31 editions. */
     if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
-        gameView->csbFmtownsUtilityJapaneseEditorActive &&
         (gameView->csbFmtownsUtilitySaveDialogActive == 2 ||
          gameView->csbFmtownsUtilitySaveDialogActive == 3) &&
         (key == SDLK_RETURN || key == SDLK_KP_ENTER)) {
+        int japanese = gameView->csbFmtownsUtilityJapaneseEditorActive;
         result = M11_GameView_HandlePointerButton(
-            gameView, 320, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            gameView, japanese ? 320 : 160, japanese ? 270 : 132,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (outResult) *outResult = result;
         return 1;
     }

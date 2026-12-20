@@ -6800,6 +6800,29 @@ int main(int argc, char **argv)
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   !view.csbFmtownsUtilitySaveDialogActive,
               "F31E C06 save-dialog cancel restores the editor");
+        {
+            CSB_V1_PartyState saved_party = view.csbFmtownsUtilityParty;
+            CSB_V1_FmtownsUtilityLoadStatusReceipt error;
+            uint16_t selected = view.csbFmtownsUtilitySelectedChampion;
+            CHECK(csb_v1_fmtowns_utility_english_empty_name_status_open(
+                      &view.csbFmtownsUtilityHandoffReceipt, &error) && error.valid &&
+                      memcmp(error.damaged, "\nEACH CHAMPION MUST\nHAVE A UNIQUE FIRST NAME!", 45u) == 0,
+                  "F31E G7081 comes from the original utility");
+            view.csbFmtownsUtilityParty.Champions[selected].Name[0] = '\0';
+            (void)M11_GameView_HandlePointerButton(&view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(view.csbFmtownsUtilitySaveDialogActive == 2,
+                  "F31E F7001 rejects an empty selected name");
+            result = M11_GameView_HandlePointerButton(&view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(result == M11_GAME_INPUT_REDRAW && view.csbFmtownsUtilitySaveDialogActive == 4,
+                  "F31E F7074 retains inverted OK");
+            (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+            CHECK(view.csbFmtownsUtilitySaveDialogActive == 4,
+                  "F31E F7074 waits five VBlanks");
+            (void)M11_GameView_TickSessionTimerMs(&view, 17u);
+            CHECK(!view.csbFmtownsUtilitySaveDialogActive,
+                  "F31E F7074 restores the editor");
+            view.csbFmtownsUtilityParty = saved_party;
+        }
 #ifndef _WIN32
         /* C06 F7001 choice GAME must construct its own F7052 transaction
          * from MINI.DAT, rather than borrowing this test's active C03

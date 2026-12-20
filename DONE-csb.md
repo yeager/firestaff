@@ -5951,3 +5951,11 @@ G7081 on failure. F7074 keeps the inverted OK button for five VBlanks
 before restoring the editor. The F7001 selected-name check also calls
 F7074 on F31J. Source-independent name checks pass, while the
 original-media editor integration still needs a matching Japanese ROM.
+
+## CSB F31E name validation and acknowledgement (2026-12-20)
+
+The English editor now uses the same F7001/F7076 validation and F7074
+five-VBlank acknowledgement as F31J, with G7081/G7060 read from UTILE.EXP.
+The original-media integration test covers the English error path. A short
+local production-function check verified G7081/G7060 against both original
+UTILE.EXP and UTILJ.EXP. Full editor interaction remains unverified.

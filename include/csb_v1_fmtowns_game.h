@@ -393,7 +393,7 @@ typedef struct {
 typedef struct {
     int valid;
     uint8_t loading[44];
-    uint8_t damaged[40];
+    uint8_t damaged[48];
     uint8_t ok[5];
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityLoadStatusReceipt;
@@ -651,6 +651,10 @@ int csb_v1_fmtowns_utility_load_status_open(
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 
 /* F7001's selected-champion name error uses G7081 and G7060. */
+int csb_v1_fmtowns_utility_english_empty_name_status_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
 int csb_v1_fmtowns_utility_japanese_empty_name_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
