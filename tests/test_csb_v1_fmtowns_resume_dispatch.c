@@ -38,6 +38,19 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         view->csbFmtownsResumeDialogActive ||
         !view->csbState.startup_entrance_active) goto done;
+    /* F0435's damaged initial save uses one OK choice. F0666 ends
+       the session after acknowledgment. A direct launch must exit. */
+    view->directCliLaunch = 1;
+    view->csbFmtownsResumeDialogActive = 3;
+    if (M11_GameView_HandlePointerButton(view, 100, 105,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+        view->csbFmtownsResumeDialogActive != 3) goto done;
+    if (M11_GameView_HandlePointerButton(view, 100, 143,
+            DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_IGNORED ||
+        view->csbFmtownsResumeDialogActive != 3) goto done;
+    if (M11_GameView_HandlePointerButton(view, 100, 143,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_RETURN_TO_MENU ||
+        view->csbFmtownsResumeDialogActive) goto done;
     ok = 1;
 done:
     free(profile);

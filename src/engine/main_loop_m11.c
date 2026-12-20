@@ -10354,6 +10354,8 @@ static int m11_is_supported_game_id(const char *gameId) {
          strcmp(gameId, "theron") == 0);
 }
 
+static int s_m11_csb_enda_appb_restart;
+
 static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                                      M12_StartupMenuState* menuState,
                                      uint32_t* idleAccumulatorMs,
@@ -10620,7 +10622,8 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
          * program hands off to TITLE/ENTRANCE; Firestaff keeps CSB title and
          * entrance in M11 but still needs the SWSH prelude. */
         if (launchEntry && launchEntry->gameId &&
-            strcmp(launchEntry->gameId, "csb") == 0) {
+            strcmp(launchEntry->gameId, "csb") == 0 &&
+            !s_m11_csb_enda_appb_restart) {
             M11_Render_RaiseWindow();
             m11_play_ftl_swoosh_for_game_if_available(menuState,
                                                        dataDir,
@@ -11191,6 +11194,8 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
         return 0;
     }
     const int directCliLaunch = gameView->directCliLaunch;
+    const int csbEndaAppb = gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->csbAmigaEndaFinished && !gameView->csbAmigaEndaRejected;
     int launched;
     /* ReDMCSB ENDGAME.C F0444 lines 568-590 observes
      * G0523_B_RestartGameRequested after queue processing and returns to
@@ -11200,11 +11205,26 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     M11_GameView_Shutdown(gameView);
     M11_GameView_Init(gameView);
     menuState->launchRequested = 1;
+    /* APPB starts a new game, even if this session originally resumed a save. */
+    if (csbEndaAppb) {
+        menuState->quickResumeLaunchRequested = 0;
+        menuState->csbImportDm1LaunchRequested = 0;
+        menuState->csbImportDm1SavePath[0] = '\0';
+    }
+    s_m11_csb_enda_appb_restart = csbEndaAppb;
     launched = m11_open_requested_launch(gameView,
                                      menuState,
                                      idleAccumulatorMs,
                                      dataDir,
                                      0, rawKeyboard);
+    s_m11_csb_enda_appb_restart = 0;
+    if (launched && csbEndaAppb && !menuState->shouldExit &&
+        gameView->active && !M11_GameView_ResumeCsbAmigaAppb(gameView)) {
+        fprintf(stderr, "firestaff: CSB Amiga APPB restart rejected\n");
+        M11_GameView_Shutdown(gameView);
+        M11_GameView_Init(gameView);
+        return 0;
+    }
     if (launched) gameView->directCliLaunch = directCliLaunch;
     return launched;
 }
@@ -18415,6 +18435,33 @@ native_end_return_to_menu:
                  * changes the active screen. Amiga and FM Towns Quit then
                  * finish the source-owned end stream on idle ticks; dispatch
                  * that final result through the same launcher handoff. */
+                if (tickResult == M11_GAME_INPUT_RESTART_GAME &&
+                    gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    gameView.csbAmigaEndaFinished) {
+                    DM1_V1_PendingMotionQueue_ClearPc34Compat(
+                        &pendingDm1V1MotionQueue);
+                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
+                    memset(&scriptLastPresented, 0, sizeof(scriptLastPresented));
+                    if (!m11_restart_current_launch(&gameView, &menuState,
+                            &idleAccumulatorMs, o->dataDir, &rawKeyboard) ||
+                        !gameView.active) {
+                        if (o->directLaunch || menuState.shouldExit) {
+                            quitRequested = 1;
+                        } else {
+                            M11_ApplyStartupMenuRuntime(&menuState);
+                            m11_draw_launcher(&menuState, launcherFramebuffer,
+                                              modernRgba, useModern);
+                        }
+                        gameFrameNeedsPresent = 0;
+                    } else {
+                        m11_draw_game_frame_for_loop(&gameView, o->debug,
+                            &perfLoopDrawMs, &perfLoopDrawCount);
+                        gameFrameNeedsPresent = 1;
+                    }
+                    idleAccumulatorMs = 0;
+                    break;
+                }
                 if (tickResult == M11_GAME_INPUT_RETURN_TO_MENU) {
                     if (o->directLaunch) {
                         if (o->debug) {

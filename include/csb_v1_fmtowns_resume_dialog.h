@@ -2,7 +2,8 @@
 #define CSB_V1_FMTOWNS_RESUME_DIALOG_H
 #include "csb_v1_fmtowns_game.h"
 typedef struct {
-    uint8_t missing[32], insert_disk[32], load[20], cancel[8], ok[4];
+    uint8_t missing[32], insert_disk[32], load[20], cancel[8], ok[4], damaged[24];
+    int japanese;
 } CSB_V1_FmtownsResumeDialogText;
 /* F0435/F0427 text remains owned by the verified CHTW executable. */
 int csb_v1_fmtowns_resume_dialog_text_open(

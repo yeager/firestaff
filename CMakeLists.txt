@@ -20693,6 +20693,16 @@ endif()
         COMMAND test_csb_v1_m11_amiga_f0354_portrait)
     set_tests_properties(csb_v1_m11_amiga_f0354_portrait PROPERTIES LABELS "csb")
 
+    add_executable(test_csb_v1_m11_amiga_enda_appb
+        tests/test_csb_v1_m11_amiga_enda_appb.c)
+    target_include_directories(test_csb_v1_m11_amiga_enda_appb PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_m11_amiga_enda_appb
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_v1_m11_amiga_enda_appb
+        COMMAND test_csb_v1_m11_amiga_enda_appb)
+    set_tests_properties(csb_v1_m11_amiga_enda_appb PROPERTIES LABELS "csb")
+
     add_executable(test_csb_v1_m11_prison_runtime_hud_pc34
         tests/test_csb_v1_m11_prison_runtime_hud_pc34.c
     )

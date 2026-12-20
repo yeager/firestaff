@@ -36,12 +36,13 @@ int csb_v1_fmtowns_resume_dialog_text_open(
      * Offsets and hashes include the terminating NUL in CHTW. */
     static const SourceString english[] = {
         {162772u, 23u, 0x8fa0421du}, {162992u, 28u, 0xdf417b34u},
-        {163192u, 16u, 0x4d8cd6a0u}, {163228u, 7u, 0x7bb5b9c1u}
+        {163192u, 16u, 0x4d8cd6a0u}, {163228u, 7u, 0x7bb5b9c1u},
+        {163222u, 3u, 0xf60df1fdu}, {162968u, 21u, 0xf86f5258u}
     };
     static const SourceString japanese[] = {
         {163264u, 32u, 0x801fd76du}, {163464u, 31u, 0x39dec06du},
         {163676u, 20u, 0xb78c71a0u}, {163716u, 6u, 0xfe625c2cu},
-        {163712u, 4u, 0x08ffedc4u}
+        {163712u, 4u, 0x08ffedc4u}, {163448u, 16u, 0xce114ed4u}
     };
     const SourceString *source;
     if (!out) return 0;
@@ -49,14 +50,14 @@ int csb_v1_fmtowns_resume_dialog_text_open(
     if (!game || !game->valid || !game->executable_verified ||
         !game->language_matches_profile) return 0;
     if (game->language == CSB_FMTOWNS_SWITCH_ENGLISH) source = english;
-    else if (game->language == CSB_FMTOWNS_SWITCH_JAPANESE) source = japanese;
+    else if (game->language == CSB_FMTOWNS_SWITCH_JAPANESE) { source = japanese; out->japanese = 1; }
     else return 0;
     if (!read_source(game, source, out->missing, sizeof(out->missing)) ||
         !read_source(game, source + 1, out->insert_disk, sizeof(out->insert_disk)) ||
         !read_source(game, source + 2, out->load, sizeof(out->load)) ||
         !read_source(game, source + 3, out->cancel, sizeof(out->cancel)) ||
-        (game->language == CSB_FMTOWNS_SWITCH_JAPANESE &&
-         !read_source(game, source + 4, out->ok, sizeof(out->ok)))) {
+        !read_source(game, source + 4, out->ok, sizeof(out->ok)) ||
+        !read_source(game, source + 5, out->damaged, sizeof(out->damaged))) {
         memset(out, 0, sizeof(*out));
         return 0;
     }
@@ -209,7 +210,7 @@ int csb_v1_fmtowns_resume_dialog_render(
     if (!print_text(viewport, version, 192, 7, 0, 2, 1, font, glyph, context))
         return 0;
     messages[0] = text->missing; messages[1] = text->insert_disk;
-    if (!notice && text->ok[0]) start = 1;
+    if (!notice && text->japanese) start = 1;
     for (i = start; i < end; ++i) {
         jp[i] = japanese(messages[i]);
         widths[i] = text_width(messages[i], jp[i]);

@@ -74,6 +74,11 @@ int main(int argc, char **argv)
             assert(csb_v1_fmtowns_resume_dialog_render(&text, 0, graphic,
                 sizeof(graphic), font, sizeof(font), fake_glyph, NULL,
                 pixels, sizeof(pixels)));
+            assert(text.damaged[0] && text.ok[0]);
+            memcpy(text.missing, text.damaged, sizeof(text.damaged));
+            assert(csb_v1_fmtowns_resume_dialog_render(&text, 1, graphic,
+                sizeof(graphic), font, sizeof(font), fake_glyph, NULL,
+                pixels, sizeof(pixels)));
             if (game.language == CSB_FMTOWNS_SWITCH_JAPANESE)
                 assert(csb_v1_fmtowns_resume_dialog_render(&text, 1, graphic,
                     sizeof(graphic), font, sizeof(font), fake_glyph, NULL,

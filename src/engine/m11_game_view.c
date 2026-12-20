@@ -16972,6 +16972,16 @@ static void m11_csb_play_amiga_enda_sound(
                   (unsigned int)event->right_volume, (int)event->period);
 }
 
+/* ANIM.C:912 keeps only A31E in the final-frame delay loop. Other
+ * Amiga editions return APPB after F1226 restores the screen bitmap. */
+static int m11_csb_amiga_enda_returns_appb(const CSB_V1_BootProfile *profile)
+{
+    return m11_csb_is_amiga_a35e_profile(profile) ||
+           m11_csb_is_amiga_a35m_profile(profile) ||
+           (m11_csb_is_amiga_a31_profile(profile) &&
+            !m11_csb_is_amiga_a31e_profile(profile));
+}
+
 static int m11_csb_advance_amiga_enda(M11_GameViewState *state)
 {
     int result;
@@ -17205,6 +17215,34 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     state->csbAmigaAppbSelectionActive = 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
     return 1;
+}
+
+/* Called only after the host has fully torn down and relaunched the
+ * selected CSB session. Skip TITL and enter the APPB program selected by
+ * COMPILE.H for this edition. Never reuse the won world's runtime. */
+int M11_GameView_ResumeCsbAmigaAppb(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || !state->active ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_amiga_enda_returns_appb(profile) || state->gameWon)
+        return 0;
+    if (m11_csb_is_amiga_a35e_profile(profile))
+        return m11_csb_complete_amiga_a35e_direct_handoff(state);
+    state->csbState.startup_title_active = 1;
+    state->csbState.startup_entrance_active = 0;
+    if (m11_csb_is_amiga_a35m_profile(profile)) {
+        int language;
+        if (!m11_csb_prepare_amiga_a35m_appb_selection(state)) return 0;
+        language = m11_csb_amiga35_saved_language();
+        if (language >= 0)
+            return m11_csb_complete_amiga_appb_language_handoff(
+                state, (uint8_t)language);
+        return 1;
+    }
+    return m11_csb_prepare_amiga_appb_selection(state);
 }
 
 static int m11_csb_handle_amiga_appb_pointer_press(
@@ -45199,9 +45237,14 @@ static int m11_csb_fmtowns_prepare_resume_dialog(M11_GameViewState *state)
         !csb_v1_fmtowns_graphics_copy_raw_item(graphics, size, 695u,
             font, sizeof(font), &raw) || raw.stream_byte_count != sizeof(font))
         return 0;
+    if (state->csbFmtownsResumeDialogActive == 3) {
+        /* F0435 T0435037: a damaged initial save has one OK choice,
+         * then F0666 ends the native session. */
+        memcpy(text.missing, text.damaged, sizeof(text.damaged));
+    }
     /* In-place expansion preserves the original 224x136 graphic while
      * replacing the F0427 patch and printing into the same owned surface. */
-    return csb_v1_fmtowns_resume_dialog_render(&text, state->csbFmtownsResumeDialogActive == 2,
+    return csb_v1_fmtowns_resume_dialog_render(&text, state->csbFmtownsResumeDialogActive != 1,
         state->csbFmtownsUtilityPixels,
         224u * 136u, font, sizeof(font), m11_csb_fmtowns_resume_glyph, NULL,
         state->csbFmtownsUtilityPixels, sizeof(state->csbFmtownsUtilityPixels));
@@ -45229,7 +45272,7 @@ static int m11_csb_fmtowns_resume_attempt(M11_GameViewState *state)
     const char *name;
     size_t length;
     int present;
-    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path))) return -1;
+    if (!m11_csb_fmtowns_native_save_path(path, sizeof(path))) return -2;
     present = m11_path_is_readable(path);
     name = strrchr(path, '/');
     name = name ? name + 1 : path;
@@ -45241,6 +45284,17 @@ static int m11_csb_fmtowns_resume_attempt(M11_GameViewState *state)
         present = m11_path_is_readable(backup);
     }
     if (!present) return 0;
+    /* F0435 opens the backup only when the primary cannot be opened.
+     * A readable but corrupt primary goes to T0435037, even if a valid
+     * backup exists. Validate before the host's recovery helper can rename
+     * a backup over the selected primary. */
+    if (m11_path_is_readable(path)) {
+        CSB_V1_FmtownsUserSaveReceipt receipt;
+        if (!csb_v1_fmtowns_game_user_save_open(
+                (const CSB_V1_BootProfile *)state->csbBootProfile,
+                &state->csbFmtownsGameHandoffReceipt, path, &receipt))
+            return -1;
+    }
     if (!m11_csb_fmtowns_load_user_save_path(state, path)) return -1;
     state->csbFmtownsResumeDialogActive = 0;
     state->csbState.startup_title_active = 0;
@@ -46341,6 +46395,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             if (state->csbAmigaEndaActive &&
                 !state->csbAmigaEndaFinished) {
                 const int ending_result = m11_csb_advance_amiga_enda(state);
+                if (ending_result == 2 &&
+                    m11_csb_amiga_enda_returns_appb(profile))
+                    return M11_GAME_INPUT_RESTART_GAME;
                 return ending_result > 0 ? M11_GAME_INPUT_REDRAW
                                          : M11_GAME_INPUT_IGNORED;
             }
@@ -56797,7 +56854,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 CSB_V1_FmtownsResumeChoice choice =
                     csb_v1_fmtowns_resume_dialog_choice(x, y,
                         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0,
-                        state->csbFmtownsResumeDialogActive == 2);
+                        state->csbFmtownsResumeDialogActive != 1);
+                if (choice == CSB_FMTOWNS_RESUME_ACK &&
+                    state->csbFmtownsResumeDialogActive == 3) {
+                    M11_GameInputResult result = m11_csb_quit_fmtowns_game_entrance(state);
+                    if (result != M11_GAME_INPUT_IGNORED)
+                        state->csbFmtownsResumeDialogActive = 0;
+                    return result;
+                }
                 if (choice == CSB_FMTOWNS_RESUME_ACK) {
                     state->csbFmtownsResumeDialogActive = 1;
                     if (!m11_csb_fmtowns_prepare_resume_dialog(state))
@@ -56811,10 +56875,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (choice == CSB_FMTOWNS_RESUME_RETRY) {
                     int result = m11_csb_fmtowns_resume_attempt(state);
                     if (result > 0) return M11_GAME_INPUT_REDRAW;
-                    /* A damaged file is a different one-choice F0427
-                     * branch and must not be reported as missing. */
-                    if (result < 0) {
-                        state->csbFmtownsResumeDialogActive = 0;
+                    if (result == -1) {
+                        state->csbFmtownsResumeDialogActive = 3;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 1;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
                         return M11_GAME_INPUT_REDRAW;
                     }
                 }
@@ -56845,6 +56911,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (command == 202) {
                     int result = m11_csb_fmtowns_resume_attempt(state);
                     if (result > 0) return M11_GAME_INPUT_REDRAW;
+                    if (result == -1) {
+                        state->csbFmtownsResumeDialogActive = 3;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 0;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
                     if (result == 0) {
                         state->csbFmtownsResumeDialogActive =
                             state->csbFmtownsGameHandoffReceipt.language ==

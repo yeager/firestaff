@@ -1910,7 +1910,7 @@ typedef struct M11_GameViewState {
      * PC VGA special palette. */
     uint8_t csbFmtownsEntrancePaletteRgb6[16][3];
     int csbFmtownsEntrancePaletteValid;
-    /* 0 closed, 1 Load/Cancel, 2 Japanese preliminary OK. */
+    /* 0 closed, 1 Load/Cancel, 2 Japanese preliminary OK, 3 damaged-save OK. */
     int csbFmtownsResumeDialogActive;
     uint8_t csbFmtownsDungeonPaletteRgb6[6][16][3];
     /* F31 G8183 dungeon registers belong to the game session. LIGHT3
@@ -2597,6 +2597,9 @@ int M11_GameView_RenderDm1FmtownsMenu(
     uint8_t            label_fg,
     uint8_t            label_bg);
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
+/* Resume the selected CSB Amiga session at its native APPB boundary after
+ * a full host session restart. Returns zero if the edition/media is invalid. */
+int M11_GameView_ResumeCsbAmigaAppb(M11_GameViewState *state);
 /* Advance the CSB native PAL interrupt clock from host elapsed time.
  * Returns whether the message raster needs presentation. */
 int M11_GameView_AdvanceCsbNativeGameplayVBlankMs(
