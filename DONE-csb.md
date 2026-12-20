@@ -1,3 +1,7 @@
+## CSB Amiga movement right-click (2026-12-20)
+
+COMMAND.C G0447/G0448/G0449 separates status boxes from movement and inventory secondary input. Movement-mode right-clicks outside the status boxes no longer reach the PC34 shortcut. The focused Amiga inventory test passes for A31/A35 English and multilingual variants on trv2. Original interactive input remains unverified.
+
 ## CSB FM Towns input ordering and Amiga entrance handoff (2026-12-20)
 
 F31E/J champion icon presses, releases and modal commands now share the
