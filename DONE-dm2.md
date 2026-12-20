@@ -1799,6 +1799,20 @@ fields, empty flask type, source snapshot and pool/raw mirror. This verifies
 constructed DOS states only; natural acquisition, save/reload and other
 editions remain open.
 
+## DM2 DOS stamina and mana potions (2026-12-19)
+
+The DOS potion transaction now handles kind 5 stamina and kind 7 mana using
+`SKW_PLAYER_CONSUME_OBJECT`'s signed integer formulas. SKProject computes the
+shared `wordrg6` divisor before the kind switch; for power 35 its denominator
+is zero. Firestaff rejects that encoded power before mutating any kind. The
+kind-5 test checks power 0, 34 and 36, including the source's negative gain
+at 36 under DOS/x86 arithmetic shift semantics. Kind 7 checks normal gain,
+over-max damping and the 900 intermediate cap. Both reject power 35 without
+changing the hand, hero or DB8 record. The original-media fixture modifies
+only an in-memory copy of `sksave2.bak` DB8 `0x2000`; successful cases check
+the empty flask, session snapshot and pool/raw mirror. This is bounded DOS
+evidence, not a claim about natural acquisition, save/reload or other editions.
+
 ## Wake-up viewport callback, 2026-12-19
 
 The SKW_38c8_0060 compatibility handler now requests restoration of the

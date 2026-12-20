@@ -26737,7 +26737,10 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     word = dm2_runtime_record_rd16(rt, record + 2u);
     kind = (int)(word >> 9) - 6;
     power = (int)(word & 0xffu);
-    if ((kind < 0 || kind > 4) && kind != 9) return 0;
+    if ((kind < 0 || kind > 5) && kind != 7 && kind != 9) return 0;
+    /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
+     * For power 35 the signed denominator is zero. Reject before mutation. */
+    if (power == 35) return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26763,6 +26766,30 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
                               ability_by_kind[kind], delta);
     } else if (kind == 4) {
         dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    } else if (kind == 5) {
+        /* SKWINDOS/dm2byf.cpp:7095-7099,7136-7138. The source's signed
+         * right shifts round negative values downward (DOS/x86 semantics). */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t denominator = 32 - (7 * (power + 1) + 7) / 8;
+        int32_t quotient = (511 - power) / denominator;
+        int32_t wordrg6 = quotient >= 0 ? quotient / 2 :
+                           -((-quotient + 1) / 2);
+        int32_t available = (int32_t)hero->maxStamina - hero->curStamina;
+        int32_t gain;
+        if (wordrg6 == 0) goto rollback;
+        gain = hero->maxStamina / wordrg6;
+        if (gain > available) gain = available;
+        hero->curStamina = (int16_t)(hero->curStamina + gain);
+    } else if (kind == 7) {
+        /* SKWINDOS/dm2byf.cpp:7148-7159. */
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int32_t wordrg22 = power / 25 + 8;
+        int32_t mana = hero->curMP + 2 * wordrg22 - 8;
+        int32_t max_prior = hero->curMP > hero->maxMP ?
+                            hero->curMP : hero->maxMP;
+        if (mana > 0x384) mana = 0x384;
+        if (mana > hero->maxMP) mana -= (mana - max_prior) / 2;
+        hero->curMP = (int16_t)mana;
     } else {
         /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
