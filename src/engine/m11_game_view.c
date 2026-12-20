@@ -1939,6 +1939,10 @@ static int m11_csb_fmtowns_viewport_graphic_provider(
     int *out_width, int *out_height);
 
 /* F31 F0107 draws readable inscriptions at the wall layer. */
+static void m11_csb_fmtowns_alcove_objects(
+    void *user_data, int view_wall_index, int map_x, int map_y,
+    uint8_t *pixels, int stride);
+
 static void m11_csb_fmtowns_front_inscription(
     void *user_data, uint8_t *pixels, int stride, int width, int height)
 {
@@ -7791,13 +7795,14 @@ static int m11_csb_atari_st_blit_ornamented_door(
     int ok = 0;
 
     if (!first && !second) return 1;
-    for (layer = 0u; layer < 2u; ++layer) {
-        if (csb_v1_csbwin_atari_door_ornament_plan(
-                dungeon, level, door_word, door_state, depth, layer,
-                &plans[count])) ++count;
-    }
+    if (csb_v1_csbwin_atari_door_ornament_plan(
+            dungeon, level, door_word, door_state, depth, 0u,
+            &plans[count])) ++count;
     if (runtime && csb_v1_csbwin_atari_door_window_plan(
             d1_center, runtime->party_state.Event73CountThievesEye,
+            &plans[count])) ++count;
+    if (csb_v1_csbwin_atari_door_ornament_plan(
+            dungeon, level, door_word, door_state, depth, 1u,
             &plans[count])) ++count;
     if (!count && !animated) {
         return (!first || m11_csb_blit_atari_st_viewport_graphic(
@@ -7813,7 +7818,8 @@ static int m11_csb_atari_st_blit_ornamented_door(
         asset->width != width || asset->height != height) return 0;
     memcpy(pixels, asset->pixels, (size_t)width * height);
     for (layer = 0u; layer < count; ++layer) {
-        if (plans[layer].graphic_index == 301u) continue;
+        if (plans[layer].graphic_index == 301u ||
+            plans[layer].graphic_index == 302u) continue;
         if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
@@ -7825,9 +7831,10 @@ static int m11_csb_atari_st_blit_ornamented_door(
     /* F0111 animates the complete ornamented panel before F0102 crops it. */
     if (animated && !csb_v1_csbwin_atari_door_animation_prepare(
             runtime, pixels, width, height)) return 0;
-    /* The destroyed mask is applied after the animated panel flips. */
+    /* F0111 applies the D1C eye, then the destroyed mask, after flips. */
     for (layer = 0u; layer < count; ++layer) {
-        if (plans[layer].graphic_index != 301u) continue;
+        if (plans[layer].graphic_index != 302u &&
+            plans[layer].graphic_index != 301u) continue;
         if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
@@ -11260,6 +11267,8 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.front_inscription_user_data = state;
         drawer_binding.front_wall_portrait_callback = m11_csb_fmtowns_front_wall_portrait;
         drawer_binding.front_wall_portrait_user_data = state;
+        drawer_binding.alcove_objects_callback = m11_csb_fmtowns_alcove_objects;
+        drawer_binding.alcove_objects_user_data = state;
         drawer_binding.floor_pit_geometry_callback =
             m11_csb_fmtowns_floor_pit_geometry;
         drawer_binding.floor_pit_geometry_user_data = state;
@@ -14765,6 +14774,81 @@ static void m11_csb_amiga_alcove_objects(
     }
 }
 
+/* F0121/F0124 call F0115 immediately after drawing a front alcove.
+ * F31 uses C696/F0635 and the native 32/21/14 scales, not the Amiga
+ * object scales. Wall squares are absent from the floor-overlay pass. */
+static void m11_csb_fmtowns_alcove_objects(
+    void *user_data, int view_wall_index, int map_x, int map_y,
+    uint8_t *pixels, int stride)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    const CSB_V1_DungeonData *dungeon = runtime ? runtime->dungeon_handle : NULL;
+    int thing, links = 0, pile = 0;
+    if (!dungeon || !pixels || stride < DM1_VIEWPORT_WIDTH) return;
+    thing = csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, map_x, map_y);
+    while (thing >= 0 && thing != CSB_THING_ENDOFLIST &&
+           thing != CSB_THING_PARTY && links++ < 4096) {
+        const uint16_t id = (uint16_t)thing;
+        const int next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, id);
+        CSB_V1_RuntimeObjectOverlayInfo info;
+        if ((int)THING_GET_CELL(id) == ((runtime->party_dir + 2) & 3) &&
+            csb_v1_runtime_object_overlay_info(runtime, id, &info)) {
+            const int graphic = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                info.thing_type, info.subtype_index);
+            CSB_V1_F0115AlcovePlan plan;
+            if (csb_v1_viewport_f0115_alcove_plan_pc34(
+                    graphic, view_wall_index, runtime->party_dir, pile, &plan) &&
+                m11_csb_install_runtime_source_graphic(state, (unsigned)plan.graphic)) {
+                const M11_AssetSlot *slot = M11_AssetLoader_Load(
+                    (M11_AssetLoader *)&state->assetLoader, (unsigned)plan.graphic);
+                if (slot && slot->loaded && slot->pixels && slot->width && slot->height) {
+                    const int scale = plan.scale_index == 0 ? 32 :
+                                      plan.scale_index == 2 ? 21 : 14;
+                    const int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
+                    const int height = ((int)slot->height * scale + (scale >> 1)) >> 5;
+                    const int shift_set = plan.scale_index >> 1;
+                    int sx, sy, x, y;
+                    /* F0115 starts each alcove list at index 2, regardless of facing. */
+                    dm1_viewport_3d_object_pile_shift_indices(
+                        2 + pile % 12, &sx, &sy);
+                    ++pile;
+                    if (csb_v1_media720_f0635_object_origin(
+                            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                            plan.zone, width, height,
+                            dm1_viewport_3d_object_source_shift_value(shift_set, sx),
+                            dm1_viewport_3d_object_source_shift_value(shift_set, sy),
+                            &x, &y)) {
+                        (void)m11_csb_blit_verified_native_object_slot(
+                            slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
+                            x, y, width, height, plan.mirror, 10,
+                            plan.scale_index == 0 ? NULL :
+                                csb_v1_fmtowns_game_object_palette_map(
+                                    &state->csbFmtownsGameHandoffReceipt,
+                                    plan.scale_index / 2 + 1, 2));
+                    }
+                }
+            }
+        }
+        if (next == thing) break;
+        thing = next;
+    }
+}
+
+/* F0107 paints the readable inscription on the D1C wall before
+ * nearer squares. The viewport callback owns a 224x136 local raster. */
+static void m11_csb_amiga_front_inscription(
+    void *user_data, uint8_t *pixels, int stride, int width, int height)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    if (!pixels || width != DM1_VIEWPORT_WIDTH ||
+        height != DM1_VIEWPORT_HEIGHT || stride < width) return;
+    (void)m11_draw_csb_front_inscription_at(state, pixels, stride, height, 0, 0);
+}
+
 /* ReDMCSB GAMELOOP.C calls F0128 each native Amiga game tick after F0094/
  * F0095 have loaded the active MAP.C floor and wall sets.  The PC34 terminal
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
@@ -14836,6 +14920,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.floor_ornament_ordinal_user_data = state;
     binding.graphic_provider_callback = m11_csb_amiga_viewport_graphic_provider;
     binding.graphic_provider_user_data = (void *)state;
+    binding.front_inscription_callback = m11_csb_amiga_front_inscription;
+    binding.front_inscription_user_data = state;
     binding.floor_pit_geometry_callback =
         m11_csb_amiga_floor_pit_geometry;
     binding.floor_pit_geometry_user_data = (void *)state;
@@ -14861,13 +14947,6 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
      * FM Towns presenters. Publish its actual draw counts as well, so debug
      * telemetry and original-media gates observe the native Amiga callbacks. */
     m11_csb_runtime_overlay_stats_apply(state, &counts);
-    /* ReDMCSB DUNVIEW.C F0107:3619-3638 draws the selected front C02
-     * inscription from native M648 using the MEDIA720 F0635 line zones.
-     * The Amiga runtime uses its separate viewport transaction above, so it
-     * replaces the generic unreadable front plaque with the same source-bound
-     * M648 pass before this candidate page is committed. */
-    (void)m11_draw_csb_front_inscription(
-        state, candidate, framebuffer_width, framebuffer_height);
     if (memcmp(candidate, framebuffer, byte_count) == 0) {
         free(candidate);
         return 0;

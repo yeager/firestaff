@@ -1,3 +1,19 @@
+## CSB FM Towns alcove rendering (2026-12-20)
+
+The F31 wall pass now calls the native-scaled F0115 alcove object
+renderer. Focused source-order and synthetic-object checks used both
+original C696 language resources. The sampled original maps contained no
+matching alcove objects. Full interactive raster and click behavior
+remain unverified.
+
+## CSB native viewport layer order (2026-12-20)
+
+Amiga front inscriptions now draw in the F0107 wall pass so nearer
+geometry can cover them. Atari F0111 applies the D1C eye after animated
+door flips and before the destroyed mask. The source-order regression
+and viewport tests passed on the build host. The Atari original mask
+was checked locally. Full matching interactive frames remain unverified.
+
 ## CSB Amiga dead-champion HUD (2026-12-20)
 
 F0292 leaves C008 intact for a dead champion. The status-name renderer

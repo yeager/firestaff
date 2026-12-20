@@ -6,6 +6,10 @@
 
 - Extend the native Theron second ground helper and post-save CD descriptor and service return. Add an optional original US motion receipt check and correct the runtime mouse latch test. Dungeon play remains unverified.
 
+- Draw CSB FM Towns alcove contents in the native wall pass.
+
+- Correct CSB Amiga inscription layering and Atari animated-door mask ordering.
+
 - Preserve the native CSB Amiga dead-champion HUD graphic.
 
 - Preserve the CSB Amiga 3.5 entrance sound wait before dungeon handoff.

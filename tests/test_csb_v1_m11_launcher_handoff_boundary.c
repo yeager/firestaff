@@ -39,6 +39,7 @@
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "csb_v1_csbwin_layout_0232.h"
+#include "csb_v1_csbwin_viewport_graphics_map.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
@@ -10067,6 +10068,55 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
     memset(without_ornament, 0, sizeof(without_ornament));
     M11_GameView_Draw(view, without_ornament, 320, 200);
     ((uint8_t *)record)[2] = original_byte;
+    /* F0111 flips the ornamented animated panel first, then applies C16
+     * (Thieves Eye) to D1C. Check the actual M11 frame against the native
+     * mask at its unflipped destination for several source random seeds. */
+    {
+        CSB_V1_CSBWinViewportLayout022e layout;
+        const CSB_V1_CSBWinViewportProjectionRectangle *projection, *unused;
+        const M11_AssetSlot *eye = M11_AssetLoader_Load(&view->assetLoader, 302u);
+        uint32_t old_seed = profile->runtime.csbwin_random_seed;
+        int old_seed_valid = profile->runtime.csbwin_random_seed_valid;
+        unsigned old_eye = profile->runtime.party_state.Event73CountThievesEye;
+        uint8_t eye_pixels[96u * 88u];
+        unsigned tested = 0u, mismatches = 0u;
+        int ready = eye && eye->pixels && eye->width == 96u && eye->height == 88u &&
+            csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
+                profile->graphics_path, &layout) &&
+            csb_v1_csbwin_viewport_door_panel_projections(
+                &layout, CSB_V1_CSBWIN_DOOR_PANEL_F1, 4u, 1,
+                &projection, &unused) && projection &&
+            projection->x2 - projection->x1 + 1 == 96 &&
+            projection->y2 - projection->y1 + 1 == 88 &&
+            projection->source_x == 0u && projection->source_y == 0u;
+        expect_true(ready, "Atari native D1C eye has source geometry");
+        if (ready) {
+            /* Drawing can replace the cached decoded asset. */
+            memcpy(eye_pixels, eye->pixels, sizeof(eye_pixels));
+            profile->runtime.party_state.Event73CountThievesEye = 1u;
+            profile->runtime.csbwin_random_seed_valid = 1;
+            for (unsigned seed = 0u; seed < 8u; ++seed) {
+                profile->runtime.csbwin_random_seed = seed;
+                memset(with_ornament, 0, sizeof(with_ornament));
+                M11_GameView_Draw(view, with_ornament, 320, 200);
+                for (unsigned y = 0u; y < 88u; ++y) {
+                    for (unsigned x = 0u; x < 96u; ++x) {
+                        uint8_t color = eye_pixels[y * 96u + x];
+                        if (color == 9u || color == 10u) continue;
+                        ++tested;
+                        if (with_ornament[(33u + projection->y1 + y) * 320u +
+                                          48u + projection->x1 + x] != color)
+                            ++mismatches;
+                    }
+                }
+            }
+            expect_true(tested > 0u && mismatches == 0u,
+                        "Atari F0111 applies the D1C eye after animated flips");
+        }
+        profile->runtime.csbwin_random_seed = old_seed;
+        profile->runtime.csbwin_random_seed_valid = old_seed_valid;
+        profile->runtime.party_state.Event73CountThievesEye = old_eye;
+    }
     dungeon->raw_data[square_offset] = original_square;
     for (int y = 33; y < 169; ++y)
         for (int x = 48; x < 272; ++x)
