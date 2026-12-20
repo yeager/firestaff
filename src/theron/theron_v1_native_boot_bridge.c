@@ -1862,7 +1862,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_phase=START_RESTORE;
             } else if (b->startup_low_jp_deep && c.core.pc==(b->startup_far_source.jp?0x5d9cu:0x5d9eu) &&
                 h->bus.mpr[6]==0x6au) {
-                b->startup_phase=START_IDLE;
+                b->startup_low_jp_restore=false; b->startup_phase=START_IDLE;
             } else if (b->startup_low_us_restore &&
                 (c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
                  c.core.pc==0xdb1au || c.core.pc==0xdb3du || c.core.pc==0xdb44u) && h->bus.mpr[6]==0x6au) {
@@ -4032,20 +4032,23 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            theron_v1_startup_4e2c_pixel_frame(&h->bus) &&
-            ((h->cpu.sp==0xe7u &&
+            (theron_v1_startup_4e2c_pixel_frame(&h->bus) ||
+             theron_v1_startup_4e2c_next_pixel_frame(&h->bus)) &&
+            (((h->cpu.sp==0xe7u && theron_v1_startup_4e2c_pixel_frame(&h->bus)) ||
+              (h->cpu.sp==0xe3u && theron_v1_startup_4e2c_next_pixel_frame(&h->bus))) &&
               (h->cpu.pc==0xbab4u || h->cpu.pc==0xbabbu || h->cpu.pc==0xbabcu) &&
               (startup_jp_stack_word(&h->bus,0x2001,0x4e59) ||
                startup_jp_stack_word(&h->bus,0x2001,0x4e6d)) &&
               startup_jp_stack_word(&h->bus,0x2003,0xba56)) ||
-             b->startup_ba_dispatch)) {
+             b->startup_ba_dispatch) {
             const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
             uint16_t pc=h->cpu.pc;
             unsigned cycles=0;
             uint8_t prior=h->cpu.p;
             if (b->startup_ba_dispatch) {
                 unsigned off=pc-0x59a3u;
-                unsigned expected_sp=off<=13u?0xe7u:off<=16u?0xe8u:0xe9u;
+                unsigned shift=theron_v1_startup_4e2c_next_pixel_frame(&h->bus)?4u:0u;
+                unsigned expected_sp=(off<=13u?0xe7u:off<=16u?0xe8u:0xe9u)-shift;
                 if (pc<0x59a3u || pc>0x59b6u || h->cpu.sp!=expected_sp ||
                     (pc==0x59b6u && !startup_jp_stack_word(
                         &h->bus,0x2003,b->startup_ba_dispatch_target)))

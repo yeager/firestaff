@@ -179,7 +179,45 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
         c.a=pc==0xfa86 ? v : (uint8_t)(c.a|v);
         nz(&c,c.a); c.pc+=2; n=7; break;
     }
-    case 0xfa8a: if (!(c.p&2u)) return false; c.pc=0xfadd; n=4; break;
+    case 0xfa8a:
+        if (c.p&2u) { c.pc=0xfadd; n=4; }
+        else { c.pc=0xfa8c; n=2; }
+        break;
+    /* $FA8C..FAA2 skips one validated directory record. The $FF startup
+     * request cannot select a record in a valid physical directory. */
+    case 0xfa8c: case 0xfa8e: {
+        uint16_t at=pc==0xfa8c ? 0x20f8u : 0x22b3u;
+        if (!rd(b,at,&v)) return false;
+        v=(uint8_t)(v+(pc==0xfa8c ? 1u : -1));
+        if (!wr(b,at,v)) return false;
+        nz(&c,v); c.pc+=pc==0xfa8c ? 2 : 3; n=pc==0xfa8c ? 6 : 7; break;
+    }
+    case 0xfa91:
+        /* Selected-entry copy is outside the bounded $FF startup path. */
+        if (c.p&2u) return false;
+        c.pc+=2; n=2; break;
+    case 0xfa93: case 0xfa96: {
+        uint8_t low,high;
+        if (!rd(b,0x20f0,&low) || !rd(b,0x20f1,&high) ||
+            !rd(b,(uint16_t)(((uint16_t)high<<8|low)+(pc==0xfa93 ? c.y : 0u)),&c.a))
+            return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0xfa95: if (!push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+    case 0xfa98: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xfa99: case 0xfa9e: {
+        if (!rd(b,pc==0xfa99 ? 0x20f0u : 0x20f1u,&v)) return false;
+        unsigned sum=(unsigned)c.a+v+(c.p&1u);
+        uint8_t result=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            (((~(c.a^v)&(c.a^result)&0x80u)!=0) ? 0x40u : 0u));
+        c.a=result; nz(&c,c.a); c.pc+=2; n=4; break;
+    }
+    case 0xfa9b: case 0xfaa0:
+        if (!wr(b,pc==0xfa9b ? 0x20f0u : 0x20f1u,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xfa9d: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xfaa2: c.pc=0xfa86; n=4; break;
     case 0xfadd: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xfadf: c.pc=0xfc7f; n=4; break;
     case 0xf8bb: case 0xf8c4: {

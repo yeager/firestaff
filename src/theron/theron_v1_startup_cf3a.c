@@ -1371,7 +1371,8 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
   if(c->pc>=0xb92c && c->pc<=0xb939)
    return c->sp==0xdc && word(b,0x21dd,0xb977) && word(b,0x21df,0xbb4a);
   if(c->pc>=0xb93a && c->pc<=0xb945)
-   return c->sp==0xdc && word(b,0x21dd,0xb98b) && word(b,0x21df,0xbb4a);
+   return (c->sp==0xdc && word(b,0x21dd,0xb98b) && word(b,0x21df,0xbb4a)) ||
+          (c->sp==0xde && word(b,0x21df,0xbb64));
   return false;
  }
  if(!low_4e31_frame(b,0xe9,0)) return false;
@@ -2047,7 +2048,9 @@ bool theron_v1_startup_4e44_post_tii(TheronV1NativeLoadedTia *t,
 bool theron_v1_startup_4f0e_owns(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu)
 {
  if(!cpu || (cpu->pc!=0x4f0e && cpu->pc!=0x4f10) || (cpu->p&0x28u) ||
-    cpu->sp!=0xe9 || !low_4e2c_frame(b) || b->mpr[6]!=0x69) return false;
+    !((cpu->sp==0xe9 && low_4e2c_frame(b)) ||
+      (cpu->sp==0xe5 && low_4e2c_next_frame(b))) || b->mpr[6]!=0x69 ||
+    !word(b,(uint16_t)(0x2100u | (uint8_t)(cpu->sp+1u)),0x4621)) return false;
  static const uint8_t code[]={0xa6,0x8b,0x60};
  for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0x4f0eu + i),code[i])) return false;
  return true;
@@ -2530,9 +2533,13 @@ bool theron_v1_startup_bb52_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
-    !low_4e31_frame(b,0xe9,0) || c->sp!=0xe4 ||
-    (!word(b,0x21e5,0xbb08) && !word(b,0x21e5,0xbb16)) ||
-    !word(b,0x2003,0xbad9) || !us_selected_descriptor(b)) return false;
+    !word(b,0x2003,0xbad9)) return false;
+ bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
+  (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b);
+ bool outline=c->sp==0xe0 && word(b,0x21e1,0xbb08) && word(b,0x21e4,0xdab5) &&
+  us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
+  eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
+ if(!original && !outline) return false;
  switch(c->pc) {
  case 0xbb52: case 0xbb54: case 0xbb55: case 0xbb57:
  case 0xbb58: case 0xbb5a: case 0xbb5c: case 0xbb5e:
@@ -2587,11 +2594,12 @@ bool theron_v1_startup_bb52_step(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_bb68_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu)
 {
- if(!cpu || cpu->sp!=0xe2 || cpu->pc<0xbb68 || cpu->pc>=0xbbe0)
+ if(!cpu || (cpu->sp!=0xe2 && cpu->sp!=0xde) || cpu->pc<0xbb68 || cpu->pc>=0xbbe0)
   return false;
  TheronV1ColdCpu caller=*cpu;
- caller.sp=0xe4; caller.pc=0xbb52;
- return theron_v1_startup_bb52_owns(b,&caller) && word(b,0x21e3,0xbb51);
+ caller.sp=(uint8_t)(cpu->sp+2u); caller.pc=0xbb52;
+ return theron_v1_startup_bb52_owns(b,&caller) &&
+  word(b,st(cpu->sp,1),0xbb51);
 }
 
 /* US polygon caller resumes after the first or second horizontal segment.

@@ -366,6 +366,29 @@ bool theron_v1_syscard_bm_prefix_begin(TheronV1BmPrefix *s,
     return true;
 }
 
+/* $FA72 enumerates directory entries. The startup $42D1 caller requests
+ * $FF, beyond every possible valid 2 KiB directory. Validate the complete
+ * physical directory and its record checksums before admitting this path. */
+static bool startup_directory_scan(const uint8_t *ram,size_t size)
+{
+    if (!ram || size<2048u || memcmp(ram,"HUBM",4)) return false;
+    unsigned limit=ram[4]|((unsigned)ram[5]<<8);
+    unsigned used=ram[6]|((unsigned)ram[7]<<8);
+    if (limit<0x8012u || limit>0x8800u || used<0x8010u ||
+        used+2u>limit) return false;
+    unsigned end=used-0x8000u, count=0;
+    for (unsigned pos=16;pos<end;) {
+        if (end-pos<16u) return false;
+        unsigned n=ram[pos]|((unsigned)ram[pos+1u]<<8);
+        if (n<16u || n>end-pos) return false;
+        unsigned sum=ram[pos+2u]|((unsigned)ram[pos+3u]<<8);
+        for (unsigned j=4;j<n;j++) sum+=ram[pos+j];
+        if (sum&0xffffu) return false;
+        pos+=n; ++count;
+    }
+    return count<255u && !ram[end] && !ram[end+1u];
+}
+
 bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
     TheronV1SceneColdHost *h,TheronV1CpuClockSpeed speed)
 {
@@ -405,7 +428,12 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
     /* BM_WRITE already validated the complete directory and request above.
      * Other startup services remain restricted to the empty layout. */
     if (!memcmp(ram,"HUBM",4)) {
-        if (h->cpu.pc!=0xe051u && (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) return false;
+        if (h->cpu.pc!=0xe051u && (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) {
+            uint8_t index;
+            if (h->cpu.pc!=0xe057u || !rd(&h->bus,0x20f8,&index) ||
+                index!=0xffu || !startup_directory_scan(ram,h->bus.storage.backup_size))
+                return false;
+        }
         unsigned end=ram[4]|((unsigned)ram[5]<<8);
         if (end<0x8022u || end>0x8800u) return false;
     }
