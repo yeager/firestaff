@@ -327,3 +327,15 @@ then writes 120 at 0x06079af0. Its reason selects the word at
 `nexus_v1_magic_spell_reject` projects these writes. Sound and other
 callbacks remain separate. The private `rejection` captures and
 `nexus_magic_feedback_capture` verify all three rejection paths.
+
+## Retail spell skill callback value
+
+Before the skill check, 0602c60a draws a random value. The handler
+combines its low three bits with the selected power and record requirement
+and stores the low word at 0602c634. The result is later passed to the
+skill callback at the successful end of the handler.
+
+`nexus_v1_magic_spell_skill_value` computes this word from the first draw.
+The caller owns RNG ordering and the callback. The private
+`spell-skill-value` traces and `nexus_magic_skill_value_capture` compare
+the intermediate register and stored word for two retail records.

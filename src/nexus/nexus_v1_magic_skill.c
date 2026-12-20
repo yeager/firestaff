@@ -56,6 +56,24 @@ int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
     return level + (int)bonus;
 }
 
+int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
+    const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value)
+{
+    uint32_t power, requirement, combined;
+    if (!composer || !record || !value || record->index >= 25 ||
+        record->header[0] != 0x80 || composer->actions[0] < 0xda ||
+        composer->actions[0] > 0xdf ||
+        memcmp(record->header + 1, composer->actions + 1, 3) != 0)
+        return 0;
+    power = (uint32_t)(composer->actions[0] - 0xda + 1);
+    requirement = record->header[4];
+    combined = power + requirement;
+    /* 0602c60e..0602c634 stores the low word of this expression. */
+    *value = (uint16_t)((random_value & 7u) + combined * 16u +
+                        (power - 1u) * requirement * 8u + combined * combined);
+    return 1;
+}
+
 Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
     const Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicSpellRecord *record,
     int skill, uint8_t aptitude, const uint8_t *rolls, size_t roll_count,

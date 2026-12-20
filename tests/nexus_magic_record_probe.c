@@ -26,6 +26,16 @@ int main(int argc, char **argv)
     }
     memset(&record, 0, sizeof(record));
     result = nexus_v1_magic_spell_record(&composer, rhifix, sizeof(rhifix), &record);
+    if (argc == 5 && strcmp(argv[3], "--skill-value") == 0) {
+        char *end;
+        unsigned long random_value = strtoul(argv[4], &end, 0);
+        uint16_t value = 0;
+        if (*end || random_value > UINT32_MAX || !result) return 11;
+        result = nexus_v1_magic_spell_skill_value(&composer, &record,
+                                                  (uint32_t)random_value, &value);
+        printf("%d %u\n", result, (unsigned)value);
+        return 0;
+    }
     if (argc == 5 && strcmp(argv[3], "--reject") == 0) {
         Nexus_V1_MagicFeedback feedback = {999, 999};
         composer.cursor = 3;

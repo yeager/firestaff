@@ -9,6 +9,12 @@
 int nexus_v1_magic_skill_level_from_row(const Nexus_V1_MagicSpellRecord *record,
     const uint8_t *row, size_t row_size, uint8_t fixed_level);
 
+/* Calculate the word passed to the skill callback by 0602c5a4.
+ * random_value is the first draw, before any skill-check rolls.
+ * Return 0 for an invalid sequence or record, leaving value unchanged. */
+int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
+    const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,
