@@ -91,6 +91,7 @@ struct TheronV1NativeBootBridge {
     unsigned startup_phase;
     bool startup_ready,startup_scene_far,startup_play_far,startup_nested_far,startup_finish_far,startup_game_far,startup_deep_far,startup_target_far;
     bool startup_reference_far, startup_c7_far, startup_c7_child_far, startup_c7_prefix_active;
+    bool startup_ground_far;
     bool startup_c7_sprite_active;
     bool startup_sprite_child_far;
     bool startup_object_far,startup_object_inner_far,startup_object_deep_far,startup_object_lookup_far,startup_sprite_far;
@@ -962,6 +963,8 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             b->startup_phase=START_RESTORE;
         } else if (b->startup_target_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
             b->startup_phase=START_RESTORE;
+        } else if (b->startup_ground_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
+            b->startup_phase=START_RESTORE;
         } else if (b->startup_deep_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
             b->startup_phase=START_RESTORE;
         } else if (b->startup_nested_far && h->cpu.pc==(b->startup_far_source.jp?0x4622u:0x4628u)) {
@@ -1095,7 +1098,12 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
         TheronV1StartupC7PrefixResult r=theron_v1_startup_c7_prefix_step(
             &b->startup_c7_source,&io,&c,h->bus.mpr,&cycles);
         if (r==THERON_START_C7_INVALID) goto invalid;
-        if (r==THERON_START_C7_BITMAP || r==THERON_START_C7_SPRITE ||
+        if (r==THERON_START_C7_GROUND_5D97_CALL) {
+            if (c.core.sp!=0xe5u || h->bus.mpr[6]!=0x6bu ||
+                b->startup_ground_far || b->startup_far.active) goto invalid;
+            b->startup_c7_prefix_active=false;
+            b->startup_ground_far=true; b->startup_phase=START_FAR;
+        } else if (r==THERON_START_C7_BITMAP || r==THERON_START_C7_SPRITE ||
             r==THERON_START_C7_POST_BITMAP || r==THERON_START_C7_GROUND_BITMAP_CALL ||
             r==THERON_START_C7_GROUND_5D97_CALL || r==THERON_START_C7_GROUND_RETURN) {
             b->startup_c7_prefix_active=false; b->startup_phase=START_IDLE;
@@ -1138,7 +1146,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             goto invalid;
         }
         if (r==THERON_START_FAR_CALLEE) {
-            if (c.core.pc==0xd5fau) b->startup_phase=START_CLEAR;
+            if (b->startup_ground_far && c.core.pc==0xddb3u)
+                b->startup_phase=START_IDLE;
+            else if (c.core.pc==0xd5fau) b->startup_phase=START_CLEAR;
             else if (c.core.pc==(b->startup_far_source.jp?0xd9b5u:0xd9f0u))
                 b->startup_phase=START_IDLE;
             else if (b->startup_game_far && c.core.pc==(b->startup_far_source.jp?0xdc60u:0xde12u))
@@ -1231,13 +1241,16 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
     case START_RESTORE: {
         cycles=startup_restore_cycles(c.core.pc,b->startup_far_source.jp);
         TheronV1StartupFarReturn r=theron_v1_startup_far_return_step(
-            &b->startup_far_source,b->startup_c7_far?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
+            &b->startup_far_source,(b->startup_ground_far || b->startup_c7_far)?0x6bu:b->startup_sprite_child_far?0x69u:b->startup_object_lookup_far?0x6eu:b->startup_object_deep_far?0x6cu:b->startup_sprite_far?0x6bu:
             b->startup_object_inner_far?0x6au:b->startup_object_far?0x6du:
             b->startup_deep_far?(b->startup_nested_far?0x6cu:0x6au):(b->startup_target_far || b->startup_nested_far)?0x6au:b->startup_saved_mpr6,
             &c,h->bus.mpr,&io);
         if (r==THERON_START_FRET_INVALID) goto invalid;
         if (r==THERON_START_FRET_CALLER) {
-            if (b->startup_c7_child_far &&
+            if (b->startup_ground_far &&
+                c.core.pc==(b->startup_far_source.jp?0x5d9cu:0x5d9eu)) {
+                b->startup_ground_far=false; b->startup_phase=START_IDLE;
+            } else if (b->startup_c7_child_far &&
                 c.core.pc==(b->startup_far_source.jp?0x492cu:0x4932u)) {
                 b->startup_c7_child_far=false;
                 b->startup_c7_prefix_active=true; b->startup_phase=START_IDLE;

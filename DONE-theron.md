@@ -15975,3 +15975,8 @@ retain their original caller frames for further continuation.
 The selected ground return now executes the second-band mapper and setup
 through $5D97/$5D99. Original JP/US tests verify the caller frame and
 regional source bytes.
+
+The selected ground and command far wrappers validate their original
+JP/US frames and bank restoration. The second ground band now accepts
+the incoming sprite X before TAX replaces it. A pinned private dungeon
+state and screenshot match all 64,000 native static scanout pixels.

@@ -477,7 +477,7 @@ TheronV1StartupC7PrefixResult theron_v1_startup_c7_prefix_step(
         uint16_t ground=s->jp?0xc710u:0xc71eu;
         unsigned d=(uint16_t)(c->core.pc-band), n=0;
         if (d<sizeof s->ground_band) {
-            if (c->core.sp!=0xe5u || c->x>=5u ||
+            if (c->core.sp!=0xe5u || (d==0?c->a>=5u:c->x>=5u) ||
                 (!pair(b,c->core.sp,1u,(uint16_t)(tail+26u)) &&
                  !pair(b,c->core.sp,1u,s->jp?0xc74fu:0xc75du)) ||
                 !pair(b,c->core.sp,3u,s->jp?0x4577u:0x457du) ||

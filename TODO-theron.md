@@ -4063,3 +4063,7 @@ the native frontend reaches a playable dungeon.
 
 Continue the selected $5D97/$5D99 far entry and its $DDB3 callee.
 Native live movement and a game-driven save and reload remain unverified.
+
+Connect the selected ground $DDB3 and command $DAC3/$D07F callees to
+their native owners, including nested calls and returns. Static scanout
+coverage does not establish live movement or a game-driven save and reload.

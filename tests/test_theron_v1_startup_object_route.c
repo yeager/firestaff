@@ -501,6 +501,53 @@ static bool run(const char *path,const char *md5,bool jp)
  }
  C(h->cpu.pc==(jp?0x5d97:0x5d99) && h->cpu.sp==0xe5 &&
    ram[0x1e6]==(jp?0x63:0x71) && ram[0x1e7]==0xc7 && ram[7]==8 && ram[9]==8);
+ /* The ground band's next far call uses the selected $6B frame.
+  * Test admission, mapper, and restoration using the original wrapper. */
+ C(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
+ for(unsigned i=0x1e6u;i<=0x1ffu;i++) {
+  ram[i]^=1u;
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+  C(h->cpu.pc==(jp?0x5d97u:0x5d99u) && h->cpu.sp==0xe5u);
+  ram[i]^=1u; b.boundary=false; b.remaining=0; b.startup_phase=START_FAR;
+ }
+ h->bus.mpr[6]=0x6a;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ h->bus.mpr[6]=0x6b; b.boundary=false; b.remaining=0; b.startup_phase=START_FAR;
+ unsigned far_steps=0;
+ while(h->cpu.pc!=0xddb3u && far_steps++<100u) {
+  TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(&b,32);
+  if(r!=THERON_BOOT_BRIDGE_STEP || !b.remaining)
+   fprintf(stderr,"ground far jp=%d step=%u pc=%04x sp=%02x result=%d phase=%u mpr6=%02x\n",
+    jp,far_steps,h->cpu.pc,h->cpu.sp,r,b.startup_phase,h->bus.mpr[6]);
+  C(r==THERON_BOOT_BRIDGE_STEP && b.remaining>0); b.remaining=0;
+ }
+ C(far_steps<100u && h->cpu.sp==0xe0u && h->bus.mpr[6]==0x6eu &&
+   b.startup_ground_far && ram[0x1e1]==(jp?0x21:0x27) && ram[0x1e2]==0x46 &&
+   ram[0x1e3]==0x6b && ram[0x1e4]==(jp?0x9b:0x9d) && ram[0x1e5]==0x5d);
+ /* Model the callee RTS only; the restore executes the real wrapper. */
+ h->cpu.pc=jp?0x4622u:0x4628u; h->cpu.sp=0xe2u;
+ ram[0x1e6]^=1u;
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_BOUNDARY);
+ ram[0x1e6]^=1u; b.boundary=false; b.remaining=0; b.startup_phase=START_IDLE;
+ far_steps=0;
+ while(h->cpu.pc!=(jp?0x5d9cu:0x5d9eu) && far_steps++<30u) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  b.remaining=0;
+ }
+ C(far_steps<30u && h->cpu.sp==0xe5u && h->bus.mpr[6]==0x6bu &&
+   !b.startup_ground_far);
+ /* The second band enters with the previous sprite X still in the CPU.
+  * TAX at $4958/$495E replaces it with the new band index. */
+ h->cpu=(TheronV1ColdCpu){.pc=jp?0xc746u:0xc754u,.sp=0xe7u,.x=0x10u};
+ ram[0xbb]=0; b.startup_c7_prefix_active=true; b.startup_phase=START_IDLE;
+ for(unsigned i=0;i<5u;i++) {
+  C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+  b.remaining=0;
+ }
+ C(h->cpu.pc==(jp?0x4958u:0x495eu) && h->cpu.a==1u && h->cpu.x==0x10u);
+ C(theron_v1_native_boot_bridge_step(&b,32)==THERON_BOOT_BRIDGE_STEP);
+ b.remaining=0;
+ C(h->cpu.x==1u && h->cpu.pc==(jp?0x4959u:0x495fu));
  /* The out-of-range stage branch returns through the synthetic frame. */
  h->cpu=(TheronV1ColdCpu){.pc=jp?0xc746:0xc754,.sp=0xe7};
  ram[0xbb]=4; b.startup_c7_prefix_active=true; b.startup_phase=START_IDLE;

@@ -2034,3 +2034,13 @@ The selected ground return executes the first-band continuation at
 $C746/$C754, including the second-band mapper and the $5DE1/$5DE3 setup.
 The $5D97/$5D99 call retains its selected outer frame for the next far-entry
 continuation.
+
+The selected ground far entry now maps $6E:DDB3 and restores $6B through
+the original wrapper. The command's two far entries map $6F:DAC3/$D07F
+and preserve their distinct caller frames. Their callee owners remain to
+be connected to the native bridge.
+
+An optional [static dungeon scanout test](source-lock/theron-jp-dungeon-static-scanout.md)
+compares the native renderer with pinned private JP state and screenshot
+references. All 64,000 sampled pixels match. This test does not execute
+gameplay or establish movement.

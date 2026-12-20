@@ -13,6 +13,19 @@ static uint8_t pull(TheronV1SystemIrq1Cpu *c,const TheronV1HostCpuIrqBus *b)
 { ++c->core.sp; return b->read(b->context,stack(c->core.sp,0)); }
 static void nz(TheronV1SystemIrq1Cpu *c)
 { c->core.p=(uint8_t)((c->core.p&~0x82u)|(c->a&0x80u)|(c->a?0u:2u)); }
+static bool command_frame(const TheronV1HostCpuIrqBus *b,bool jp)
+{
+    const uint8_t frame[]={jp?0x21:0x27,0x46,0x6a,jp?0x8f:0x91,0x5d,
+        jp?0xbc:0xcf,0xcd};
+    const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
+        jp?0x04:0x07,0x42,0x3f,0x40};
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (b->peek(b->context,(uint16_t)(0x21ebu+i))!=frame[i]) return false;
+    for (unsigned i=0;i<sizeof outer;i++)
+        if (b->peek(b->context,(uint16_t)(0x21f3u+i))!=outer[i]) return false;
+    return b->peek(b->context,0x4036u)==(jp?0x4au:0x50u);
+}
 TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     const TheronV1StartupFarSource *s,uint8_t saved,TheronV1SystemIrq1Cpu *c,
     uint8_t mpr[8],const TheronV1HostCpuIrqBus *b)
@@ -29,6 +42,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     bool play=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x4204u:0x4207u);
     bool finish=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x420eu:0x4211u);
     bool game=pair(b,c->core.sp,off<=2?2u:1u,0x4049u);
+    bool command=saved==0x6eu &&
+        (pair(b,c->core.sp,off<=2?2u:1u,0xc45cu) ||
+         pair(b,c->core.sp,off<=2?2u:1u,0xc46au));
     bool reference=pair(b,c->core.sp,off<=2?2u:1u,s->jp?0xd83du:0xd850u);
     unsigned nested_depth=off<=2?2u:1u;
     uint16_t nested_first=s->jp?0xcbb9u:0xcbccu;
@@ -72,7 +88,13 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         c->core.sp==(off<=2u?0xe8u:0xe9u) &&
         b->peek(b->context,s->jp?0x4957u:0x495du)==0x60u &&
         theron_v1_startup_selected_c7_frame(b,c->core.sp,nested_depth+1u,s->jp);
-    if(!selected_sprite_return &&
+    if (command) {
+        if (mpr[0]!=0xffu || mpr[1]!=0xf8u || mpr[3]<0x68u ||
+            mpr[3]>0x87u || mpr[7]!=0 ||
+            mpr[6]!=(off<=3?0x6fu:saved) ||
+            c->core.sp!=(off<=2?0xe3u:0xe4u) || !command_frame(b,s->jp))
+            return THERON_START_FRET_INVALID;
+    } else if(!selected_sprite_return &&
        mpr[6]!=(off<=3?(reference?0x6eu:selected_direction?0x6cu:sprite?0x69u:slot_child?0x6eu:deep?nested_bank:nested?nested_bank:play?0x6au:0x6du):saved))
         return THERON_START_FRET_INVALID;
     for(unsigned i=0;i<sizeof code;++i)
@@ -82,7 +104,14 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (selected_direction) {
+    if (command) {
+        uint16_t pc=pair(b,sp,depth,0xc45cu)?0xc458u:0xc466u;
+        const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,
+            pc==0xc458u?0xc3:0x7f,pc==0xc458u?0xfa:0xf0};
+        for (unsigned i=0;i<sizeof call;i++)
+            if (b->peek(b->context,(uint16_t)(pc+i))!=call[i])
+                return THERON_START_FRET_INVALID;
+    } else if (selected_direction) {
         if (saved!=0x6au || mpr[3]<0x68u || mpr[3]>0x87u ||
             !theron_v1_startup_reference_far_frame(b,sp,depth+5u,s->jp))
             return THERON_START_FRET_INVALID;
@@ -135,6 +164,15 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             b->peek(b->context,stack(sp,depth+13u))!=0x69u ||
             !pair(b,sp,depth+14u,s->jp?0x4204u:0x4207u) ||
             !pair(b,sp,depth+16u,0x403fu)) return THERON_START_FRET_INVALID;
+    } else if (deep && saved==0x6bu) {
+        /* The ground band's $5D97 call returns through a different
+         * synthetic frame from the older selected-slot caller. */
+        if ((off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
+            !pair(b,sp,depth+2u,s->jp?0xc763u:0xc771u) ||
+            !pair(b,sp,depth+4u,s->jp?0x4577u:0x457du) ||
+            !pair(b,sp,depth+6u,s->jp?0xc810u:0xc81eu) ||
+            !theron_v1_startup_selected_c7_frame(b,sp,depth+7u,s->jp))
+            return THERON_START_FRET_INVALID;
     } else if (deep) {
         uint16_t trampoline=s->jp?0x4577u:0x457du;
         uint16_t outer=s->jp?0x4621u:0x4627u;
