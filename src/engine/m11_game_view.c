@@ -55588,12 +55588,16 @@ static int m11_csb_amiga_top_row_pointer(
 
     if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
         int icon_index = -1;
-        /* The native A31/A35 icon grid is 26/19 pixels wide rather than
-         * I34E's 19-pixel grid. Its one-pixel row/column gaps are inert. */
-        if (x >= 274 && x <= 299 && y <= 13) icon_index = 0;
+        const int left_icon_x = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN
+            ? 274 : 281;
+        /* MEDIA720 C696 C110..C116 in original A31M/A33M/A35E/A35M
+         * resolve to 19x14 cells at x=281/301, with inert seams.
+         * COMMAND.C G0447 binds these zones to C125..C128. The separate
+         * A31E layout retains its existing bound pending media verification. */
+        if (x >= left_icon_x && x <= 299 && y <= 13) icon_index = 0;
         else if (x >= 301 && x <= 319 && y <= 13) icon_index = 1;
         else if (x >= 301 && x <= 319 && y >= 15) icon_index = 2;
-        else if (x >= 274 && x <= 299 && y >= 15) icon_index = 3;
+        else if (x >= left_icon_x && x <= 299 && y >= 15) icon_index = 3;
         if (icon_index >= 0) {
             return m11_csb_native_champion_icon_pointer(
                 state, icon_index, &state->csbAmigaHeldChampionIconOrdinal,

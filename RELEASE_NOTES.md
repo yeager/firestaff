@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga formation icon click bounds for the verified graphics layouts.
+
 - Use the PAL Paula clock for the CSB Amiga Swoosh prelude.
 
 - Route the CSB FM Towns Swoosh through SFX volume and preserve its source timing when muted.

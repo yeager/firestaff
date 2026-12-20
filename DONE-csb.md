@@ -5235,3 +5235,12 @@ output and full startup timing remain unverified.
 The Amiga SWSH prelude uses the PAL Paula clock alongside its existing
 50 Hz presentation policy. The SDL transport test covers the resulting
 sample count. NTSC hardware timing and physical audio remain unverified.
+
+## CSB Amiga formation icon hit boxes (2026-12-20)
+
+The A31M/A33M/A35E/A35M graphics contain C696 cells starting at
+x=281 and x=301. The pointer dispatcher no longer accepts the seven
+pixels immediately left of C113/C116 for those editions. ReDMCSB
+COMMAND.C G0447 and the original C110..C116 layout establish the bounds.
+The synthetic dispatcher regression covers both rows. A31E retains its
+previous bounds until its original graphics can be checked separately.
