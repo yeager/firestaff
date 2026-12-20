@@ -53949,6 +53949,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             }
             state->nexusState.hand_pointer_active =
                 !state->nexusState.hand_pointer_active;
+            state->nexusState.desktop_pointer_active = 0;
             if (state->nexusState.hand_pointer_active &&
                 !state->nexusState.hand_pointer_position_known &&
                 state->nexusEngine &&
@@ -56524,7 +56525,9 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         return M11_GAME_INPUT_REDRAW;
     }
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
-        state->nexusState.hand_pointer_active) {
+        state->nexusState.level_loaded && !state->nexusState.title_active &&
+        !state->nexusState.startup_save_select_active &&
+        !state->nexusState.champion_select_active) {
         int cursor_x, cursor_y;
         if (!nexus_v1_saturn_cursor_host_position(
                 m11_nexus_pointer_frame_height(state), x, y,
@@ -56533,6 +56536,7 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         state->nexusState.hand_pointer_y = cursor_y;
         state->nexusState.hand_pointer_position_known = 1;
         state->nexusState.hand_pointer_fixed_valid = 0;
+        state->nexusState.desktop_pointer_active = 1;
         return M11_GAME_INPUT_REDRAW;
     }
     track_theron_control =
@@ -58481,19 +58485,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->nexusState.hand_pointer_y = cursor_y;
             state->nexusState.hand_pointer_position_known = 1;
             state->nexusState.hand_pointer_fixed_valid = 0;
+            state->nexusState.desktop_pointer_active = 1;
             cursor_updated = 1;
         }
         /* Startup has first refusal above. During gameplay, only the left
          * desktop button drives the Nexus viewport control surface; never
          * fall through to DM1's unrelated object or HUD click routes. */
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
-            return state->nexusState.hand_pointer_active && cursor_updated
+            return (state->nexusState.hand_pointer_active ||
+                    state->nexusState.desktop_pointer_active) && cursor_updated
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         {
             M11_GameInputResult movement = m11_nexus_handle_gameplay_pointer(state, x, y);
             if (movement != M11_GAME_INPUT_IGNORED) return movement;
-            return state->nexusState.hand_pointer_active && cursor_updated
+            return (state->nexusState.hand_pointer_active ||
+                    state->nexusState.desktop_pointer_active) && cursor_updated
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
     }
@@ -103981,7 +103988,8 @@ int M11_GameView_NexusPointerOverlayReady(const M11_GameViewState* state,
         state->nexusState.title_active ||
         state->nexusState.startup_save_select_active ||
         state->nexusState.champion_select_active ||
-        !state->nexusState.hand_pointer_active ||
+        (!state->nexusState.hand_pointer_active &&
+         !state->nexusState.desktop_pointer_active) ||
         !state->nexusState.hand_pointer_position_known ||
         !(engine = state->nexusEngine) ||
         !engine->item_ibs_runtime_source.source_bound ||

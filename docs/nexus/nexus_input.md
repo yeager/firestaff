@@ -564,6 +564,9 @@ are inside the host surface. Native presentation maps window input directly
 to the 320×224 image. Pointer travel uses the observed gameplay cursor
 bounds of 0,0 through 313,219, including the upper HUD. The indexed fallback
 remains 320×200. The host uses its existing keyboard repeat schedule.
+Desktop mouse motion also shows the source-bound cursor during gameplay when
+keyboard pointer mode is off. Moving the mouse leaves keyboard movement mode
+unchanged. Startup menus retain their own pointer handling.
 Other runtime modes may use different cursor bounds. Pointer actions remain gated.
 
 ## Ymir scheduled mouse port verification

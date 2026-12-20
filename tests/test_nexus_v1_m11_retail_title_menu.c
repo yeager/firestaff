@@ -1073,6 +1073,23 @@ int main(void)
                     live_state.nexusState.title_active = 0;
                     live_state.nexusState.startup_save_select_active = 0;
                     live_state.nexusState.champion_select_active = 0;
+                    {
+                        int level_loaded = live_state.nexusState.level_loaded;
+                        live_state.nexusState.level_loaded = 1;
+                        live_state.nexusState.hand_pointer_active = 0;
+                        live_state.nexusState.desktop_pointer_active = 0;
+                        if (M11_GameView_HandlePointerMove(&live_state, 120, 80) != M11_GAME_INPUT_REDRAW ||
+                            live_state.nexusState.hand_pointer_active ||
+                            !live_state.nexusState.desktop_pointer_active ||
+                            live_state.nexusState.hand_pointer_x != 120 ||
+                            live_state.nexusState.hand_pointer_y != 80 ||
+                            !M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                            fprintf(stderr, "FAIL: desktop mouse cursor requires keyboard pointer mode\n");
+                            ++failures;
+                        }
+                        live_state.nexusState.level_loaded = level_loaded;
+                        live_state.nexusState.desktop_pointer_active = 0;
+                    }
                     live_state.nexusState.hand_pointer_active = 1;
                     live_state.nexusState.hand_pointer_position_known = 1;
                     live_state.nexusState.hand_pointer_x = 313;
