@@ -188,14 +188,14 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
     case 0xfa8c: case 0xfa8e: {
         uint16_t at=pc==0xfa8c ? 0x20f8u : 0x22b3u;
         if (!rd(b,at,&v)) return false;
-        v=(uint8_t)(v+(pc==0xfa8c ? 1u : -1));
+        v=pc==0xfa8c ? (uint8_t)(v+1u) : (uint8_t)(v-1u);
         if (!wr(b,at,v)) return false;
         nz(&c,v); c.pc+=pc==0xfa8c ? 2 : 3; n=pc==0xfa8c ? 6 : 7; break;
     }
     case 0xfa91:
-        /* Selected-entry copy is outside the bounded $FF startup path. */
-        if (c.p&2u) return false;
-        c.pc+=2; n=2; break;
+        if (c.p&2u) { c.pc=0xfaa4; n=4; }
+        else { c.pc+=2; n=2; }
+        break;
     case 0xfa93: case 0xfa96: {
         uint8_t low,high;
         if (!rd(b,0x20f0,&low) || !rd(b,0x20f1,&high) ||
@@ -218,6 +218,88 @@ static bool execute(TheronV1BmEmptyBody *s,TheronColdServiceSpeed speed,
         c.pc+=2; n=4; break;
     case 0xfa9d: if (!pop(b,&c,&c.a)) return false; nz(&c,c.a); ++c.pc; n=4; break;
     case 0xfaa2: c.pc=0xfa86; n=4; break;
+    case 0xfaa4: case 0xfaaa: {
+        uint8_t low,high;
+        if (!rd(b,0x20f0,&low) || !rd(b,0x20f1,&high) ||
+            !rd(b,(uint16_t)(((uint16_t)high<<8|low)+(pc==0xfaaa ? c.y : 0u)),&c.a))
+            return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0xfaa6: c.p|=1u; ++c.pc; n=2; break;
+    case 0xfaa7: case 0xfaac:
+        sbc(&c,pc==0xfaa7 ? 0x10 : 0); c.pc+=2; n=2; break;
+    case 0xfaa9: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xfaae: case 0xfaaf:
+        if (!push(b,&c,pc==0xfaae ? c.a : c.x)) return false;
+        ++c.pc; n=3; break;
+    case 0xfab0: case 0xfab7: case 0xfabd: case 0xfac1:
+    case 0xfd7b: case 0xfd8e:
+        if (!rd(b,pc==0xfab0 ? 0x20f0 : pc==0xfab7 ? 0x20f1 :
+            pc==0xfabd ? 0x20fa : pc==0xfac1 ? 0x20fb : 0x20ef,&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0xfab2: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+    case 0xfab3: case 0xfab9: {
+        unsigned sum=(unsigned)c.a+(pc==0xfab3 ? 4u : 0u)+(c.p&1u);
+        uint8_t value=(uint8_t)sum, operand=pc==0xfab3 ? 4u : 0u;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            (((~(c.a^operand)&(c.a^value)&0x80u)!=0) ? 0x40u : 0u));
+        c.a=value; nz(&c,c.a); c.pc+=2; n=2; break;
+    }
+    case 0xfab5: case 0xfabb: case 0xfabf: case 0xfac3:
+        if (!wr(b,pc==0xfab5 ? 0x20f0 : pc==0xfabb ? 0x20f1 :
+            pc==0xfabf ? 0x20ee : 0x20ef,c.a)) return false;
+        c.pc+=2; n=4; break;
+    case 0xfac5:
+        if (!push(b,&c,0xfa) || !push(b,&c,0xc7)) return false;
+        c.pc=0xfd7b; n=7; break;
+    case 0xfd7d: case 0xfd7e: case 0xfd7f: case 0xfd80: {
+        uint8_t carry=c.p&1u;
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a=(uint8_t)((c.a<<1)|carry);
+        nz(&c,c.a); ++c.pc; n=2; break;
+    }
+    case 0xfd81: case 0xfd90:
+        c.a&=pc==0xfd81 ? 7u : 0x1fu; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfd83: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0xfd84: case 0xfd89:
+        if (c.x>6 || !rd(b,(uint16_t)((pc==0xfd84 ? 0x22b5u : 0x22b6u)+c.x),&c.a))
+            return false;
+        nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0xfd87: b->mpr[5]=c.a; c.pc+=2; n=5; break;
+    case 0xfd8c: b->mpr[6]=c.a; c.pc+=2; n=5; break;
+    case 0xfd92: c.a|=0xa0u; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0xfd94: if (!wr(b,0x20ef,c.a)) return false; c.pc+=2; n=4; break;
+    case 0xfd96: {
+        uint8_t low,high;
+        if (!pop(b,&c,&low) || !pop(b,&c,&high) || low!=0xc7 || high!=0xfa)
+            return false;
+        c.pc=0xfac8; n=7; break;
+    }
+    case 0xfac8: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags. */
+    case 0xfac9: {
+        uint8_t low,high;
+        if (!rd(b,0x20f0,&low) || !rd(b,0x20f1,&high) ||
+            !rd(b,(uint16_t)(((uint16_t)high<<8|low)+c.y),&c.a)) return false;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    }
+    case 0xfacb: case 0xfad3: case 0xfad7: {
+        uint8_t low,high;
+        if (!rd(b,0x20ee,&low) || !rd(b,0x20ef,&high) ||
+            !wr(b,(uint16_t)(((uint16_t)high<<8|low)+c.y),c.a)) return false;
+        c.pc+=2; n=7; break;
+    }
+    case 0xfacd: case 0xfad5: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xface:
+        c.p=(uint8_t)((c.p&~0x83u)|(c.y>=12 ? 1u : 0u)|
+            ((uint8_t)(c.y-12u)&0x80u)|(c.y==12 ? 2u : 0u));
+        c.pc+=2; n=2; break;
+    case 0xfad0:
+        if (!(c.p&1u)) { c.pc=0xfac9; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0xfad2: case 0xfad6:
+        if (!pop(b,&c,&c.a)) return false;
+        nz(&c,c.a); ++c.pc; n=4; break;
+    case 0xfad9: c.a=0; ++c.pc; n=2; break; /* CLA preserves flags. */
+    case 0xfada: c.pc=0xfc7f; n=4; break;
     case 0xfadd: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xfadf: c.pc=0xfc7f; n=4; break;
     case 0xf8bb: case 0xf8c4: {

@@ -431,8 +431,24 @@ bool theron_v1_syscard_bm_startup_prefix_begin(TheronV1BmPrefix *s,
         if (h->cpu.pc!=0xe051u && (ram[6]!=0x10 || ram[7]!=0x80 || ram[16] || ram[17])) {
             uint8_t index;
             if (h->cpu.pc!=0xe057u || !rd(&h->bus,0x20f8,&index) ||
-                index!=0xffu || !startup_directory_scan(ram,h->bus.storage.backup_size))
-                return false;
+                !startup_directory_scan(ram,h->bus.storage.backup_size)) return false;
+            if (index!=0xffu) {
+                /* $4337/$4340 enumerates the startup file list. Its
+                 * $4366 helper supplies the one-based index from $5179. */
+                static const uint8_t call[]={0x20,0x57,0xe0};
+                static const uint8_t index_code[]={0xad,0x79,0x51,0x85,0xf8,0x60};
+                uint8_t current;
+                if (h->external_resume!=0x4343u ||
+                    !rd(&h->bus,0x5179,&current) || current!=index) return false;
+                for (unsigned i=0;i<sizeof call;i++) {
+                    uint8_t v;
+                    if (!rd(&h->bus,(uint16_t)(0x4340u+i),&v) || v!=call[i]) return false;
+                }
+                for (unsigned i=0;i<sizeof index_code;i++) {
+                    uint8_t v;
+                    if (!rd(&h->bus,(uint16_t)(0x4366u+i),&v) || v!=index_code[i]) return false;
+                }
+            }
         }
         unsigned end=ram[4]|((unsigned)ram[5]<<8);
         if (end<0x8022u || end>0x8800u) return false;

@@ -1,3 +1,10 @@
+## 2026-12-20 — extend outlines and populated BRAM traversal
+
+Original-media tests cover the second-outline drawing frames, populated
+startup directory enumeration and selected-entry copying. Strict replay
+reaches JP $BAB4 and US $B946 with zero position changes. Native movement
+and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend second-outline drawing frames
 
 Original-media tests cover JP horizontal returns and US $5983 dispatch.

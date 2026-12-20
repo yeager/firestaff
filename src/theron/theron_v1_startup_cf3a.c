@@ -1256,7 +1256,7 @@ bool theron_v1_startup_bb42_owns(TheronV1SceneColdMappedBus *b,
   !word(b,0x2003,0xbad9)) return false;
  /* The second outline's inline call has consumed its descriptor
   * return. The $DAB5 caller and far frame remain below saved Y. */
- bool outline=c->sp==0xe0 && word(b,0x21e1,0xbb08) &&
+ bool outline=c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
   word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) &&
   word(b,0x2001,0x4eab) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
@@ -1362,16 +1362,20 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
  /* The inline second outline has an extra $DAB5 return and saved Y.
   * Row and pointer helpers retain the $BB4A return above that frame. */
- bool outline=word(b,0x21e1,0xbb08) && word(b,0x21e4,0xdab5) &&
+ bool outline=(word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16) ||
+  word(b,0x21e1,0xbb24) || word(b,0x21e1,0xbb33)) &&
+  word(b,0x21e4,0xdab5) &&
   us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
   word(b,0x2003,0xbad9) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(outline) {
   if(c->pc>=0xb962 && c->pc<=0xb9a2)
-   return c->sp==0xde && word(b,0x21df,0xbb4a);
+   return c->sp==0xde && (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8));
   if(c->pc>=0xb92c && c->pc<=0xb939)
-   return c->sp==0xdc && word(b,0x21dd,0xb977) && word(b,0x21df,0xbb4a);
+   return c->sp==0xdc && word(b,0x21dd,0xb977) &&
+    (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8));
   if(c->pc>=0xb93a && c->pc<=0xb945)
-   return (c->sp==0xdc && word(b,0x21dd,0xb98b) && word(b,0x21df,0xbb4a)) ||
+   return (c->sp==0xdc && word(b,0x21dd,0xb98b) &&
+           (word(b,0x21df,0xbb4a) || word(b,0x21df,0xbbe8))) ||
           (c->sp==0xde && word(b,0x21df,0xbb64));
   return false;
  }
@@ -2495,7 +2499,8 @@ bool theron_v1_startup_bb4b_owns(TheronV1SceneColdMappedBus *b,
   (c->pc==0xbb4b || c->pc==0xbb4d || c->pc==0xbb4e || c->pc==0xbb50) &&
   ((c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
     (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b)) ||
-   (c->sp==0xe0 && word(b,0x21e1,0xbb08) && word(b,0x21e4,0xdab5) &&
+   (c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
+  word(b,0x21e4,0xdab5) &&
     us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
     eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31)));
 }
@@ -2536,7 +2541,8 @@ bool theron_v1_startup_bb52_owns(TheronV1SceneColdMappedBus *b,
     !word(b,0x2003,0xbad9)) return false;
  bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
   (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b);
- bool outline=c->sp==0xe0 && word(b,0x21e1,0xbb08) && word(b,0x21e4,0xdab5) &&
+ bool outline=c->sp==0xe0 && (word(b,0x21e1,0xbb08) || word(b,0x21e1,0xbb16)) &&
+  word(b,0x21e4,0xdab5) &&
   us_outline_far_frame(b,0x21e6) && word(b,0x2001,0x4eab) &&
   eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
  if(!original && !outline) return false;
@@ -2610,10 +2616,12 @@ bool theron_v1_startup_bb09_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
-    !low_4e31_frame(b,0xe9,0) || !word(b,0x2003,0xbad9) ||
-    !us_selected_descriptor(b)) return false;
- if(c->pc==0xbb35) return c->sp==0xe7;
- if(c->sp!=0xe6) return false;
+    !word(b,0x2003,0xbad9)) return false;
+ bool original=low_4e31_frame(b,0xe9,0) && us_selected_descriptor(b);
+ bool outline=word(b,0x21e4,0xdab5) && us_outline_far_frame(b,0x21e6) &&
+  word(b,0x2001,0x4eab) && eq(b,0x4eac,0x2b) && eq(b,0x4ead,0x31);
+ if(c->pc==0xbb35) return (original && c->sp==0xe7) || (outline && c->sp==0xe3);
+ if(!((original && c->sp==0xe6) || (outline && c->sp==0xe2))) return false;
  switch(c->pc) {
  case 0xbb09: case 0xbb0b: case 0xbb0d: case 0xbb0f:
  case 0xbb11: case 0xbb13: case 0xbb15: case 0xbb17:
@@ -2681,10 +2689,10 @@ bool theron_v1_startup_bb09_step(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_bbe0_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
- if(!c || c->sp!=0xe4) return false;
- TheronV1ColdCpu caller=*c; caller.sp=0xe6; caller.pc=0xbb09;
+ if(!c || (c->sp!=0xe4 && c->sp!=0xe0)) return false;
+ TheronV1ColdCpu caller=*c; caller.sp=(uint8_t)(c->sp+2u); caller.pc=0xbb09;
  if(!theron_v1_startup_bb09_owns(b,&caller) ||
-    (!word(b,0x21e5,0xbb24) && !word(b,0x21e5,0xbb33))) return false;
+    (!word(b,st(c->sp,1),0xbb24) && !word(b,st(c->sp,1),0xbb33))) return false;
  switch(c->pc) {
  case 0xbbe0: case 0xbbe2: case 0xbbe4: case 0xbbe6: case 0xbbe9:
  case 0xbbeb: case 0xbbed: case 0xbbee: case 0xbbf0: case 0xbbf1:

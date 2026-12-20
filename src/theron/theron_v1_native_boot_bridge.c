@@ -4433,6 +4433,24 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The second outline's reverse trampoline restores the original
+         * $DAE8 caller after $D9C3 consumes its synthetic return. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->bus.mpr[6]==0x6au && h->cpu.sp==0xecu &&
+            h->cpu.pc>=0x4578u && h->cpu.pc<=0x459eu &&
+            startup_jp_stack_word(&h->bus,0x21ed,0xdae8u) &&
+            startup_jp_stack_word(&h->bus,0x21f9,0x4621u) &&
+            startup_jp_eq(&h->bus,0x21fb,0x69u) &&
+            startup_jp_stack_word(&h->bus,0x21fc,0x4204u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!theron_v1_native_game_command_reference_restore_step(
+                    &h->bus,&h->cpu,true,&cycles) || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The second outline far call retains an additional $DAE8
          * return below the inline gateway's fixed $4577 frame. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&

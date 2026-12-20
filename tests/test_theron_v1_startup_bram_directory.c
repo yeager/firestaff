@@ -13,7 +13,8 @@ static bool scan(void *p,TheronV1HostScanEvent e,unsigned line,int event)
 int main(void)
 {
  const char *path=getenv("FIRESTAFF_THERON_BRAM_US");
- if (!path) return 77;
+ const char *track=getenv("FIRESTAFF_THERON_STARTUP_TRACK_US");
+ if (!path || !track) return 77;
  FILE *f=fopen(path,"rb"); assert(f && fread(bram,1,2048,f)==2048 && fgetc(f)==EOF); fclose(f);
  uint32_t hash=2166136261u;for(unsigned i=0;i<2048;i++) hash=(hash^bram[i])*16777619u;
  assert(hash==0xbc90dd08u);
@@ -25,6 +26,12 @@ int main(void)
  uint8_t mpr[]={0xff,0xf8,0x80,0x81,0xf7,0x83,0x84,0};
  TheronV1SceneColdHost h={.cpu={.pc=0xe057,.sp=0xfd},.bound=true,.waiting=true,
  .external_target=0xe057,.external_resume=0x42e3,.external_sp=0xff};
+ /* Read the authenticated stage-two page from the original Track 02. */
+ f=fopen(track,"rb"); assert(f && !fseek(f,0x1d1800,SEEK_SET));
+ assert(fread(cd+24u*8192u,1,8192,f)==8192); fclose(f);
+ uint32_t page_hash=2166136261u;
+ for(unsigned i=0;i<8192;i++) page_hash=(page_hash^cd[24u*8192u+i])*16777619u;
+ assert(page_hash==0xb0358083u);
  assert(theron_v1_scene_cold_bus_bind(&h.bus,&st,mpr,false));
  mainram[0x1fe]=0xe2;mainram[0x1ff]=0x42;mainram[0xf8]=0xff;
  TheronV1BmPrefix prefix={0};
@@ -34,6 +41,16 @@ int main(void)
  mainram[0xf8]=0xff;bram[18]^=1;
  assert(!theron_v1_syscard_bm_startup_prefix_begin(&prefix,&h,THERON_CPU_CLOCK_HIGH));
  bram[18]^=1;
+ /* The actual startup list caller passes the index in $5179. */
+ h.external_resume=0x4343;mainram[0x1fe]=0x42;mainram[0x1ff]=0x43;
+ mainram[0xf8]=1;
+ assert(theron_v1_scene_cold_bus_write(&h.bus,0x5179,1));
+ prefix=(TheronV1BmPrefix){0};
+ assert(theron_v1_syscard_bm_startup_prefix_begin(&prefix,&h,THERON_CPU_CLOCK_HIGH));
+ assert(theron_v1_scene_cold_bus_write(&h.bus,0x4340,0));
+ prefix=(TheronV1BmPrefix){0};
+ assert(!theron_v1_syscard_bm_startup_prefix_begin(&prefix,&h,THERON_CPU_CLOCK_HIGH));
+ assert(theron_v1_scene_cold_bus_write(&h.bus,0x4340,0x20));
  assert(theron_v1_scene_cold_bus_set_backup(&h.bus,true));
  mainram[0xf8]=0;mainram[0xf0]=0x10;mainram[0xf1]=0x80;mainram[0x2b3]=0xff;
  h.cpu=(TheronV1ColdCpu){.pc=0xfa86,.sp=0xfd,.y=1,.p=4};
@@ -53,5 +70,25 @@ int main(void)
  }
  assert(h.cpu.pc==0xfadd && h.cpu.sp==0xfd && mainram[0xf8]==1 &&
         mainram[0x2b3]==0xfe && (mainram[0xf0]|((unsigned)mainram[0xf1]<<8))==end);
- free(vdc); puts("Populated startup directory: source-timed not-found scan passed");return 0;
+ /* A one-based selection copies the original record name and its payload
+  * size to the caller's mapped buffer. Preserve the real JSR/PHA frames. */
+ memset(mainram,0,sizeof mainram);
+ mainram[0xf0]=0x10;mainram[0xf1]=0x80;mainram[0x2b3]=1;
+ mainram[0xfa]=0;mainram[0xfb]=0x40;
+ memcpy(mainram+0x2b5,mpr,8);
+ h.cpu=(TheronV1ColdCpu){.pc=0xfa86,.sp=0xfd,.y=1,.p=4};
+ body=(TheronV1BmEmptyBody){.host=&h,.pc=0xfa86,.speed=THERON_CPU_CLOCK_HIGH,.bound=true};
+ steps=0;
+ while(h.cpu.pc!=0xfc7f && steps++<2000) {
+  TheronV1BmBodyResult r=theron_v1_syscard_bm_empty_body_step(&body,&bridge,speed,NULL,200);
+  assert(r==THERON_BM_BODY_STEP || r==THERON_BM_BODY_FRAME);
+  if(r==THERON_BM_BODY_FRAME) assert(theron_v1_host_audio_clock_next_frame(&bridge));
+ }
+ unsigned size=bram[16]|((unsigned)bram[17]<<8);
+ const uint8_t *dst=cd+24u*8192u;
+ assert(h.cpu.pc==0xfc7f && h.cpu.sp==0xfd && h.cpu.a==0);
+ assert(!memcmp(dst+1,bram+21,11));
+ assert((dst[12]|((unsigned)dst[13]<<8))==size-16u);
+ assert(h.bus.mpr[5]==0x80 && h.bus.mpr[6]==0x81);
+ free(vdc); puts("Populated startup directory: source-timed scan and selection passed");return 0;
 }
