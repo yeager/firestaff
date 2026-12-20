@@ -3525,6 +3525,18 @@ the mode from that instruction. The bounded SH-2 regression checks the
 setter for modes zero, one, two and 65535.
 It also executes the title caller from 060116ba through the projection
 update with an explicit root and checks the resulting mode and depth limits.
+An independent Ymir cold boot with initialized Japanese SMPC settings
+recorded 67 writes to the mode word with zero dropped rows. At VDP1 frames
+6895 and 11514, the master SH-2 wrote mode two through 06089644, first
+from 06089038 and then from 060116b0. The trace also records 57 zero writes
+at the instruction boundary following the store at 060125d0. The final
+captured Work RAM contains mode two and both scales equal to -256000.
+These observations establish the title writes and intervening resets for
+this boot. Gameplay entry ownership remains to be traced.
+The trace SHA-256 is
+`c0dde05e3a57d5389ef2814e38ed4d81de8099d0d28989e824b58dbaedfd282e`.
+Set `FIRESTAFF_NEXUS_PROJECTION_MODE_TRACE` to the trace CSV and run
+`ctest -R nexus_projection_mode_trace` to verify its identity and writers.
 `nexus_v1_gameplay_projection_initial` also reproduces the gameplay setup at
 06025226 through 06025254. It reads the center and dimensions from the
 authenticated instructions and literals, derives the root from the width and

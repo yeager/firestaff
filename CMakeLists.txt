@@ -932,6 +932,11 @@ add_test(NAME nexus_gameplay_projection_sh2 COMMAND ${Python3_EXECUTABLE} -B
 set_tests_properties(nexus_gameplay_projection_sh2 PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data;disassembly")
 
+add_test(NAME nexus_projection_mode_trace COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_projection_mode_trace.py)
+set_tests_properties(nexus_projection_mode_trace PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data;ymir")
+
 add_executable(test_nexus_v1_title_camera_seed_real tests/test_nexus_v1_title_camera_seed_real.c)
 target_link_libraries(test_nexus_v1_title_camera_seed_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_camera_seed_real COMMAND test_nexus_v1_title_camera_seed_real)
