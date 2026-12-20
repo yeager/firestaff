@@ -13,6 +13,9 @@ HASHES = {
     "skill-gate/wram-hi.bin": "bf83dbbc253791a5f9c8cf14f974d27699d762e4911acf086067845910ca0adc",
     "skill-success/skill.csv": "3c44d4a05982230c7f5d5fe97885354aed21c44b256c0d88cda715d8b0aed77c",
     "skill-success/wram-hi.bin": "48a69cc5a22cd0562343f6db804244b43a663556de9b936d1730f07a82c6d040",
+    "skill-boundary/skill.csv": "249fa10b5c8c3c3714d0a0d34ccd5a5c22441d2469bb026059aa1e64f8651cab",
+    "skill-boundary/roll.csv": "eccbc42a42e84f5308937e22bb34dd84d79bdaee4d8dbd72a8459b7194cd7a89",
+    "skill-boundary/wram-hi.bin": "1ab61e6a760e0262be52841a3da2c51535db4728e39e2b9461741cf3ae8b8fa4",
     "timer-effect/DM.BIN": "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124",
     "timer-effect/0602c8f8.csv": "caa6e4fe2afaa320d778a9d976d09b239ded38de7c87ea303544b898bbf98af0",
     "timer-effect/timer-writes.csv": "be23b6c2c99893e2328a25ee59d76b619dbb35b50462d2b35fd13000b0a8e6f2",
@@ -38,7 +41,7 @@ def main():
     with (root / "skill-gate/roll.csv").open(newline="") as stream:
         roll = int(list(csv.DictReader(stream))[0]["r0"], 0)
     def prepare(actions, capture, rolls, blocked):
-        trace_row = fail if capture == "skill-gate" else success
+        trace_row = trace(capture)
         offset = int(trace_row["r14"], 0) - 0x06000000
         return subprocess.check_output(
             [sys.argv[1], str(root / "RHIFIX.BIN"), actions, "--prepare",
@@ -46,8 +49,14 @@ def main():
              str(blocked)], text=True).strip()
     assert prepare("dae0e980", "skill-gate", [], 0) == "1 0 999"
     assert prepare("dae0e980", "skill-gate", [roll], 1) == "2 1 999"
-    assert prepare("dae0e980", "skill-gate", [72], 1) == "3 1 999"
-    assert prepare("dae0e980", "skill-gate", [72], 0) == "4 1 0"
+    assert prepare("dae0e980", "skill-gate", [72, 72], 1) == "3 2 999"
+    assert prepare("dae0e980", "skill-gate", [72, 72], 0) == "4 2 0"
+    boundary = trace("skill-boundary")
+    assert int(boundary["r0"], 0) == 1 and int(boundary["r10"], 0) == 2
+    with (root / "skill-boundary/roll.csv").open(newline="") as stream:
+        boundary_roll = int(list(csv.DictReader(stream))[0]["r0"], 0)
+    assert prepare("dae18080", "skill-boundary", [], 0) == "1 0 999"
+    assert prepare("dae18080", "skill-boundary", [boundary_roll], 0) == "2 1 999"
     assert prepare("dae38080", "skill-success", [], 0) == "4 0 5"
     assert prepare("dae38080", "skill-success", [], 1) == "3 0 999"
     assert prepare("dae0ec80", "skill-gate", [], 0) == "0 0 999"

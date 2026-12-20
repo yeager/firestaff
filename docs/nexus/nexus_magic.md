@@ -246,9 +246,10 @@ lookup registers.
 
 The handler at 0x0602c5a4 obtains the selected champion's skill for the
 record's skill byte at +0x05. It compares that result with the selected
-power (one through six) plus the record's requirement at +0x04. If the
-difference exceeds one, the handler draws up to difference minus one
-random values. Each value's low seven bits must be at most the champion's
+power (one through six) plus the record's requirement at +0x04. When
+skill is below the requirement, the handler draws one random value per
+missing level, stopping at the first failure. Each value's low seven bits
+must be at most the champion's
 byte at +0x64 plus 15, capped at 115. A failed draw takes the cleanup
 path. A separate global gate and the effect handler follow this check.
 
@@ -261,7 +262,9 @@ champion aptitude of 57 and the random value 126. The threshold is 72,
 so the original rejects the cast. The `nexus_magic_skill_capture` test
 compares the captured registers and RAM with the helper and checks the
 threshold boundaries. It uses the same evidence environment as the
-record lookup test.
+record lookup test. The additional `skill-boundary` capture shows a
+failed roll when the requirement exceeds skill by exactly one. The
+instruction loop at 0x0602c6b8 establishes this boundary.
 
 The skill lookup called by the cast handler resolves to 0x06039f76.
 For unflagged spell skill indices, it combines the row's 16-bit practice

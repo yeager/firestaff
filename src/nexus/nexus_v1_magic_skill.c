@@ -70,10 +70,10 @@ Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
         return NEXUS_MAGIC_SKILL_INVALID;
     *rolls_used = 0;
     /* 0602c5f0 adds the selected power to the record's requirement.
-     * 0602c64a skips the first difference unit before rolling. */
+     * The loop at 0602c6b8 rolls once per missing skill level. */
     required = (unsigned)(composer->actions[0] - 0xda + 1) + record->header[4];
     if ((unsigned)skill >= required) return NEXUS_MAGIC_SKILL_PASSED;
-    needed = required - (unsigned)skill - 1u;
+    needed = required - (unsigned)skill;
     /* 0602c66c..0602c69c compares the low seven RNG bits with this cap. */
     threshold = (unsigned)aptitude + 15u;
     if (threshold > 115u) threshold = 115u;
