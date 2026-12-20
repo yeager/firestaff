@@ -159,7 +159,7 @@ static int title_state3_test_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
     TitleState2Calls *calls = context;
-    if (size != 0x100000u || event->call != 0x06024084U || event->arguments != 2 ||
+    if (size != 0x100000u || event->call != 0x06024084U || event->arguments != 3 ||
         event->r4 != 0x06046a64U || event->r5 != 0x2b3U) return 0;
     ++calls->count;
     ram[0x79810] ^= 0x80;

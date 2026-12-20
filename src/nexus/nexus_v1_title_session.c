@@ -704,7 +704,7 @@ static int title_session_step_state3_with_calls(Nexus_TitleScreen *title,
             if (slot < 0) {
                 plan.events[0] = (Nexus_V1_TitleState3Event){0x06024084U,0x06046a64U,0x2b3U,0};
                 if (call) {
-                    Nexus_V1_TitleState0Event event = {0x06024084U, 0x06046a64U, 0x2b3U, 0, 2};
+                    Nexus_V1_TitleState0Event event = {0x06024084U, 0x06046a64U, 0x2b3U, 0, 3};
                     if (!call(context, &event, ram, 0x100000u)) goto done;
                     memmove(plan.events, plan.events + 1, 9 * sizeof(plan.events[0]));
                     plan.count = 9;
