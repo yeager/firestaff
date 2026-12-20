@@ -16089,3 +16089,7 @@ The US $DA89 memory TIA executes on the shared device clock through
 $DA90. The JP glyph caller uses its own qualified $B920 bitmap frame
 and reaches $B92A. Original-media tests cover the distinct frames and
 clocked transfers. Live movement remains unverified.
+
+The US post-TIA caller executes $DA90 through the BSR to $DAAC,
+retaining the VDC helper return frame. The helper remains a separate
+handoff. Original-media tests check the instruction results and timing.

@@ -111,7 +111,7 @@ struct TheronV1NativeBootBridge {
     bool startup_reference_far, startup_c7_far, startup_c7_child_far, startup_c7_prefix_active;
     bool startup_ground_far, startup_command_far, startup_ground_renderer_active;
     TheronV1GlyphTargetSource startup_glyph_target_source;
-    bool startup_ground_glyph_target_active;
+    bool startup_ground_glyph_target_active, startup_ground_glyph_post_active;
     bool startup_ground_glyph_far;
     bool startup_ground_glyph_active, startup_ground_glyph_loop, startup_ground_return;
     unsigned startup_ground_cont_phase;
@@ -3063,6 +3063,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_GLYPH_TARGET_HANDOFF) {
                 b->startup_ground_glyph_target_active=false;
                 if (!b->startup_glyph_target_source.jp) {
+                    b->startup_ground_glyph_post_active=true;
                     if (!theron_v1_startup_glyph_tia_begin(&b->tia,
                             &b->startup_glyph_target_source,&h->bus,&h->cpu,
                             b->speed==THERON_CPU_CLOCK_HIGH?3u:12u))
@@ -3073,6 +3074,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     return THERON_BOOT_BRIDGE_STEP;
                 }
             }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_ground_glyph_post_active) {
+            unsigned cycles=0;
+            uint8_t prior=h->cpu.p;
+            TheronV1GlyphTargetResult r=theron_v1_startup_glyph_post_step(
+                &b->startup_glyph_target_source,&h->bus,&h->cpu,&cycles);
+            if (r==THERON_GLYPH_TARGET_INVALID || !cycles) return boundary(b,0);
+            if (r==THERON_GLYPH_TARGET_HANDOFF) b->startup_ground_glyph_post_active=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

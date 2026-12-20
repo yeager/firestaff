@@ -17,4 +17,8 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
 bool theron_v1_startup_glyph_tia_begin(TheronV1NativeLoadedTia *,
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,
  const TheronV1ColdCpu *,unsigned master_per_cycle);
+/* Execute the US post-TIA caller through the first VDC helper BSR.
+ * HANDOFF leaves its real stack frame at $DAAC. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_post_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 #endif

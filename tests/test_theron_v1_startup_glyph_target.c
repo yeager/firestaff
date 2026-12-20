@@ -50,7 +50,32 @@ static void transfer(const TheronV1GlyphTargetSource *source,
         cpu->y==before.y && cpu->p==before.p);
  assert(line.master.elapsed_master==(17u+6u*40u)*3u);
  assert(ram[0x5a2]==cd[0x11d+38] && ram[0x5a3]==cd[0x11d+39]);
- assert(cd[5u*8192u+(0xda90u&8191u)]==0xaa); /* TAX remains unexecuted. */
+ assert(cd[5u*8192u+(0xda90u&8191u)]==0xaa);
+ /* Instruction-by-instruction expectations from the authenticated US
+  * $DA90 caller. Its BSR enters the VDC helper with the real return. */
+ static const uint16_t pcs[]={0xda90,0xda91,0xda92,0xda95,0xda97,
+                               0xda98,0xda9b,0xda9c,0xda9e,0xda9f};
+ static const uint8_t ns[]={2,2,5,2,3,5,4,2,2,8};
+ static const uint8_t as[]={0,0,0,0x40,0x40,0,0,0x65,0x65,0x65};
+ static const uint8_t xs[]={0,0,0,0,0,0,0x40,0x40,0x40,0x40};
+ static const uint8_t ps[]={3,2,2,0,0,2,0,0,0,0};
+ uint8_t sp=cpu->sp;
+ cd[code+7]^=1;
+ unsigned cycles=0;
+ assert(theron_v1_startup_glyph_post_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_INVALID);
+ cd[code+7]^=1;
+ unsigned total=0;
+ for(unsigned i=0;i<sizeof ns;i++) {
+  assert(cpu->pc==pcs[i]);
+  TheronV1GlyphTargetResult g=theron_v1_startup_glyph_post_step(source,bus,cpu,&cycles);
+  assert(g==(i+1u==sizeof ns?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP));
+  assert(cycles==ns[i] && cpu->a==as[i] && cpu->x==xs[i] && cpu->p==ps[i]);
+  assert(cpu->y==(i<8?before.y:0x65));
+  total+=cycles;
+ }
+ assert(total==35 && cpu->pc==0xdaac && cpu->sp==(uint8_t)(sp-2u));
+ assert(ram[0x100u|(uint8_t)(sp-1u)]==0xa0 && ram[0x100u|sp]==0xda);
+
  free(vdc);
 }
 static void run(const char *path,const char *md5,bool jp)
