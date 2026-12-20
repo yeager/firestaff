@@ -56,4 +56,32 @@ static inline bool gr_us_nested_rows_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+/* The first US tile call follows the six-row packing loop.
+ * BSR leaves its real return on the stack for the tile owner. */
+static inline bool gr_us_nested_tile_entry_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t entry_sp)
+{
+ static const uint8_t code[]={0xa6,0x9d,0xbd,0x00,0xa1,0xc2,0x44,0x59};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-3u) ||
+    !gr_nested_glyph_frame(b,false,entry_sp) || !gr_code(b,0xa172,code,sizeof code))
+  return false;
+ uint8_t bank,v; TheronV1ColdCpu c=*cpu; unsigned n;
+ if(!theron_v1_scene_cold_bus_read(b,0x2000,&bank) || b->mpr[4]!=(uint8_t)(bank+12u))
+  return false;
+ switch(c.pc) {
+ case 0xa172:
+  if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xa174:
+  if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa100u+c.x),&v)) return false;
+  c.a=v; gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xa177: c.y=0; ++c.pc; n=2; break; /* CLY does not change flags. */
+ case 0xa178:
+  if(!gr_push(b,&c,0xa1) || !gr_push(b,&c,0x79)) return false;
+  c.pc=0xa1d3; n=8; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

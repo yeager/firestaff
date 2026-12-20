@@ -21,4 +21,10 @@ bool theron_v1_startup_glyph_tia_begin(TheronV1NativeLoadedTia *,
  * HANDOFF leaves its real stack frame at $DAAC. */
 TheronV1GlyphTargetResult theron_v1_startup_glyph_post_step(
  const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* Execute the US $DAAC VDC setup and the $DABE CLI. HANDOFF
+ * at $DAB7 requires the clocked TAI; $DABF is the next TII boundary. */
+TheronV1GlyphTargetResult theron_v1_startup_glyph_vdc_step(
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+bool theron_v1_startup_glyph_vdc_tai_begin(TheronV1NativeLoadedTia *,
+ const TheronV1GlyphTargetSource *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 #endif

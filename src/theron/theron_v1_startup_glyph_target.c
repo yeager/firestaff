@@ -29,6 +29,9 @@ bool theron_v1_startup_glyph_target_read(const uint8_t *raw,size_t n,const char 
       memcmp(buf,post,sizeof post) ||
       !scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdaacu&8191u),buf,sizeof target) ||
       memcmp(buf,target,sizeof target)) return false;
+  static const uint8_t tail[]={0xf3,0x02,0x00,0x00,0x25,0xa0,0x00,0x58,0x73};
+  if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xdab7u&8191u),buf,sizeof tail) ||
+      memcmp(buf,tail,sizeof tail)) return false;
   uint8_t v;
   if (!scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xda79u&8191u),&v,1) || v ||
       !scene_media_copy_user(raw,n,md5,base+5u*8192u+(0xda81u&8191u),&v,1) || v)
@@ -252,4 +255,62 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_post_step(
  }
  *cpu=c; *cycles=n;
  return off==15u?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
+}
+
+static bool glyph_vdc_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && b->mpr[5]==0x71 && b->mpr[6]==0x6d &&
+        b->mpr[7]==0 && frame(b,false,(uint8_t)(c->sp+6u)) &&
+        word(b,c->sp,1,0xdaa0) && word(b,c->sp,3,0xda6d) &&
+        eq(b,stack(c->sp,5),0) && eq(b,stack(c->sp,6),6);
+}
+static bool glyph_vdc_code(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t code[]={0x78,0x03,0x01,0x8e,0x02,0x00,0x8c,0x03,0x00,
+                              0x03,0x02,0xf3,0x02,0x00,0x00,0x25,0xa0,0x00,0x58,0x73};
+ return bytes(b,0xdaacu,code,sizeof code);
+}
+TheronV1GlyphTargetResult theron_v1_startup_glyph_vdc_step(
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!s || s->tag!=TAG || s->jp || !cpu || !cycles || (cpu->p&0x28u) ||
+    !glyph_vdc_frame(b,cpu) || !glyph_vdc_code(b) || !b->storage.write_other ||
+    !b->storage.read_other || cpu->a!=0x65 || cpu->x!=0x40 || cpu->y!=0x65)
+  return THERON_GLYPH_TARGET_INVALID;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xdaac: c.p|=4u; ++c.pc; n=2; break;
+ case 0xdaad: case 0xdab5:
+  if(!b->storage.write_other(b->storage.other_context,0x1fe000u,
+                            c.pc==0xdaad ? 1u : 2u)) return THERON_GLYPH_TARGET_INVALID;
+  c.pc+=2; n=4; break;
+ case 0xdaaf: case 0xdab2:
+  if(!wr(b,c.pc==0xdaaf?2u:3u,c.pc==0xdaaf?c.x:c.y))
+   return THERON_GLYPH_TARGET_INVALID;
+  c.pc+=3; n=6; break; /* Absolute VDC stores steal one cycle. */
+ case 0xdabe:
+  if(!(c.p&4u)) return THERON_GLYPH_TARGET_INVALID;
+  c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+ default: return THERON_GLYPH_TARGET_INVALID;
+ }
+ *cpu=c; *cycles=n;
+ return (c.pc==0xdab7u || c.pc==0xdabfu)?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP;
+}
+bool theron_v1_startup_glyph_vdc_tai_begin(TheronV1NativeLoadedTia *t,
+ const TheronV1GlyphTargetSource *s,TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || !s || s->tag!=TAG || s->jp || !c ||
+    (ratio!=3u && ratio!=12u) || c->pc!=0xdab7 || (c->p&0x28u) || !(c->p&4u) ||
+    c->a!=0x65 || c->x!=0x40 || c->y!=0x65 || !glyph_vdc_frame(b,c) ||
+    !glyph_vdc_code(b) || !b->storage.read_other || !b->storage.write_other)
+  return false;
+ /* $F3 TAI alternates the VDC read ports and increments main RAM.
+  * The shared transfer owner charges the VDC read steal and defers IRQs. */
+ *t=(TheronV1NativeLoadedTia){.src=2,.dst=0x2500,.mode=1,.len=0xa0,
+                            .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ memcpy(t->mpr,b->mpr,sizeof t->mpr);
+ return true;
 }

@@ -22,6 +22,14 @@ static unsigned oracle(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
  uint8_t op=fetch(b,c),z,lo,hi,v,old; unsigned addr;
  switch(op) {
  case 0xc2: c->y=0; return 2;
+ case 0xbd: lo=fetch(b,c); hi=fetch(b,c);
+  c->a=rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c->x)); nz(c,c->a); return 5;
+ case 0x44: {
+  int8_t delta=(int8_t)fetch(b,c); unsigned raw=(uint16_t)(c->pc-1u);
+  wr(b,0x2100u|c->sp,(uint8_t)(raw>>8)); --c->sp;
+  wr(b,0x2100u|c->sp,(uint8_t)raw); --c->sp;
+  c->pc=(uint16_t)(c->pc+delta); return 8;
+ }
  case 0x62: c->a=0; return 2;
  case 0x99: lo=fetch(b,c); hi=fetch(b,c);
   wr(b,(uint16_t)((lo|((unsigned)hi<<8))+c->y),c->a); return 5;
@@ -85,6 +93,13 @@ int main(void)
       a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,sizeof ar));
   }
   CK(a.sp==(uint8_t)(sp-3) && a.y==6);
+  for(unsigned k=0;k<4;k++) {
+   CK(gr_us_nested_tile_entry_step(&x,&a,&cycles,sp));
+   unsigned expected=oracle(&y,&z);
+   CK(cycles==expected && a.pc==z.pc && a.sp==z.sp && a.p==z.p &&
+      a.a==z.a && a.x==z.x && a.y==z.y && !memcmp(ar,br,sizeof ar));
+  }
+  CK(a.pc==0xa1d3 && a.sp==(uint8_t)(sp-5));
 
  }
  free(cd); return 0;

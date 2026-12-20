@@ -2186,3 +2186,12 @@ Original-media tests compare instruction state, memory and timing.
 The JP glyph bitmap caller executes the rectangle body through $B946
 or its $B985 empty exit. The original selected bitmap body uses the
 distinct glyph stack frame. Original-media tests cover both exits.
+
+The JP nested glyph dispatch executes $A144 through $A18F and leaves
+the compact $A2B6 or BIOS $A190 handoff. The US $DAAC VDC setup and
+clocked $DAB7 TAI reach the $DABF TII boundary. Original-media tests
+cover the dispatch branches and VDC transfer.
+
+The US glyph row loop reaches the first tile BSR at $A178, leaving
+its return frame at $A1D3. The source-bound test compares the entry
+instructions with the original bytes and stack effects.

@@ -12,6 +12,17 @@ static void word(uint8_t *ram,uint8_t sp,unsigned off,uint16_t v)
 }
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool vdc_read(void *ctx,uint32_t address,uint8_t *v)
+{
+ TheronV1VdcDisplayClock *d=ctx;
+ return (address==0x1fe002u || address==0x1fe003u) &&
+        theron_v1_vdc_device_read_vrr(d->device,(uint8_t)address,v);
+}
+static bool vdc_write(void *ctx,uint32_t address,uint8_t v)
+{
+ return address>=0x1fe000u && address<=0x1fe003u &&
+        theron_v1_vdc_display_write(ctx,(uint8_t)address,v);
+}
 static void transfer(const TheronV1GlyphTargetSource *source,
                      TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,
                      uint8_t *ram,uint8_t *cd)
@@ -75,6 +86,38 @@ static void transfer(const TheronV1GlyphTargetSource *source,
  }
  assert(total==35 && cpu->pc==0xdaac && cpu->sp==(uint8_t)(sp-2u));
  assert(ram[0x100u|(uint8_t)(sp-1u)]==0xa0 && ram[0x100u|sp]==0xda);
+ /* The helper reads actual VDC VRR bytes into main RAM. Seed the
+  * reference VRAM from authenticated track bytes. */
+ memcpy(vdc->vram+2u*0x6540u,cd+0x11du,0xa0u);
+ bus->storage.read_other=vdc_read; bus->storage.write_other=vdc_write;
+ bus->storage.other_context=&display;
+ static const uint16_t vp[]={0xdaac,0xdaad,0xdaaf,0xdab2,0xdab5};
+ static const uint8_t vn[]={2,4,6,6,4};
+ for(unsigned i=0;i<sizeof vn;i++) {
+  assert(cpu->pc==vp[i]);
+  TheronV1GlyphTargetResult g=theron_v1_startup_glyph_vdc_step(source,bus,cpu,&cycles);
+  assert(g==(i+1u==sizeof vn?THERON_GLYPH_TARGET_HANDOFF:THERON_GLYPH_TARGET_STEP));
+  assert(cycles==vn[i] && (cpu->p&4u));
+  uint64_t used=0;
+  assert(theron_v1_host_audio_clock_advance(&clock,cycles*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+  assert(used==cycles*3u);
+ }
+ assert(cpu->pc==0xdab7 && vdc->ports.selected==2 && vdc->ports.registers[1]==0x6540);
+ assert(theron_v1_startup_glyph_vdc_tai_begin(&tia,source,bus,cpu,3));
+ unsigned tai_steps=0;
+ do {
+  r=theron_v1_native_loaded_tia_step(&tia,bus,cpu,&clock,10);
+  assert(r!=THERON_NATIVE_TIA_ERROR && r!=THERON_NATIVE_TIA_FRAME && ++tai_steps<400);
+ } while(r==THERON_NATIVE_TIA_STEP);
+ assert(r==THERON_NATIVE_TIA_DONE && cpu->pc==0xdabe && cpu->sp==(uint8_t)(sp-2u));
+ assert(!memcmp(ram+0x500,cd+0x11d,0xa0));
+ assert(vdc->ports.registers[1]==0x6590);
+ assert(theron_v1_startup_glyph_vdc_step(source,bus,cpu,&cycles)==THERON_GLYPH_TARGET_HANDOFF);
+ assert(cycles==2 && cpu->pc==0xdabf && !(cpu->p&4u));
+ uint64_t used=0;
+ assert(theron_v1_host_audio_clock_advance(&clock,cycles*3u,10,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+ assert(line.master.elapsed_master==(17u+6u*40u+22u+17u+7u*0xa0u+2u)*3u);
+ bus->storage.read_other=NULL; bus->storage.write_other=NULL; bus->storage.other_context=NULL;
 
  free(vdc);
 }
