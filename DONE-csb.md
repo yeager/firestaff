@@ -5302,9 +5302,13 @@ row. The Atari message area now accounts for those source VBlanks. The
 focused regression checks that subsequent VBlanks do not restore the row.
 Matched original presentation remains unverified.
 
-## CSB FM Towns zoom frame (2026-12-20)
+## CSB FM Towns utility box raster (2026-12-20)
 
-CEDT006 F7042 calls F7030 with a three-pixel exterior border around
-G2277. Both language renderers now use the source-box helper. A focused
-synthetic probe verifies all four edges and the portrait interior; the
-Japanese original-media handoff test also checks the exterior.
+CEDT006 F7029/F7030 expand only negative-width boxes. Positive widths
+paint inclusive strips inward, and the zoom portrait subsequently covers
+the complete zoom box. The earlier exterior-border interpretation was
+incorrect. Both language paths now use the same source geometry, including
+the negative-width dialog and selected swatch. A synthetic CTest checks
+every F31J initial-panel pixel against the source-coordinate oracle.
+Focused Japanese dialog probes and the Linux build pass. Full original
+interactive comparison remains open.

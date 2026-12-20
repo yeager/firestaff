@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Correct the exterior frame of the CSB FM Towns utility zoom portrait.
+- Correct CSB FM Towns utility box geometry, including dialog borders and selected color swatches.
 
 - Correct the CSB FM Towns Japanese source chooser background and Atari message expiration during scrolling.
 

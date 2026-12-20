@@ -5294,22 +5294,22 @@ int main(void)
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_initial_panels(
                       &utility_handoff, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                      pixels[84u * 640u + 570u] == 15u &&
-                      pixels[88u * 640u + 574u] == 0u &&
+                      pixels[84u * 640u + 570u] == 2u &&
+                      pixels[88u * 640u + 574u] == 15u &&
                       pixels[102u * 640u + 572u] == 12u &&
-                      pixels[130u * 640u + 320u] == 0u &&
-                      pixels[120u * 640u + 311u] == 3u &&
-                      pixels[200u * 640u + 511u] == 3u &&
-                      pixels[295u * 640u + 400u] == 3u &&
+                      pixels[130u * 640u + 320u] == 3u &&
+                      pixels[120u * 640u + 311u] == 0xaau &&
+                      pixels[200u * 640u + 504u] == 3u &&
+                      pixels[295u * 640u + 400u] == 0xaau &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 initial panels use native swatches and preserve other pixels");
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
             CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_buttons(
                       &utility_handoff, &utility_menu, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                      pixels[354u * 640u + 0u] == 2u &&
-                      pixels[358u * 640u + 4u] == 0u &&
-                      pixels[365u * 640u + 10u] == 0u &&
+                      pixels[358u * 640u + 4u] == 2u &&
+                      pixels[362u * 640u + 8u] == 2u &&
+                      pixels[364u * 640u + 10u] == 0u &&
                       pixels[300u * 640u + 10u] == 0xaau,
                   "F31J F7042 buttons use native geometry and preserve other pixels");
             free(pixels);
@@ -6108,18 +6108,18 @@ int main(void)
                   utility_frame[147u * 320u + 100u] == 15u &&
                   utility_frame[80u * 320u + 62u] == 15u &&
                   utility_frame[80u * 320u + 255u] == 15u &&
-                  utility_frame[80u * 320u + 63u] == 15u &&
+                  utility_frame[80u * 320u + 63u] == 12u &&
                   utility_frame[80u * 320u + 64u] == 12u &&
                   utility_frame[80u * 320u + 253u] == 12u &&
-                  utility_frame[80u * 320u + 254u] == 15u &&
-                  utility_frame[49u * 320u + 100u] == 15u &&
+                  utility_frame[80u * 320u + 254u] == 12u &&
+                  utility_frame[49u * 320u + 100u] == 12u &&
                   utility_frame[50u * 320u + 100u] == 12u &&
                   utility_frame[147u * 320u + 100u] == 12u &&
-                  utility_frame[148u * 320u + 100u] == 15u &&
+                  utility_frame[148u * 320u + 100u] == 12u &&
                   utility_frame[50u * 320u + 64u] == 12u &&
-                  utility_frame[104u * 320u + 163u] == 2u &&
-                  utility_frame[116u * 320u + 239u] == 2u &&
-                  utility_frame[107u * 320u + 166u] == 0u,
+                  utility_frame[104u * 320u + 163u] == 12u &&
+                  utility_frame[116u * 320u + 239u] == 12u &&
+                  utility_frame[107u * 320u + 166u] == 2u,
               "F7072/F7030 draw expanded dialog and button strips");
         {
             /* F7070 centers each G7070 line using six pixels per character.
@@ -6157,12 +6157,12 @@ int main(void)
                   utility_render.rendered_champion_count == 1u &&
                   utility_render.pixel_fnv1a != 0u &&
                   utility_frame[9u * 320u + 6u] == 9u &&
-                  utility_frame[184u * 320u + 0u] == 2u &&
-                  utility_frame[186u * 320u + 2u] == 0u &&
-                  utility_frame[188u * 320u + 4u] == 0u &&
-                  utility_frame[42u * 320u + 285u] == 15u &&
-                  utility_frame[43u * 320u + 286u] == 0u &&
-                  utility_frame[44u * 320u + 287u] == 0u &&
+                  utility_frame[184u * 320u + 0u] == 0u &&
+                  utility_frame[186u * 320u + 2u] == 2u &&
+                  utility_frame[188u * 320u + 4u] == 2u &&
+                  utility_frame[42u * 320u + 285u] == 2u &&
+                  utility_frame[43u * 320u + 286u] == 15u &&
+                  utility_frame[44u * 320u + 287u] == 15u &&
                   utility_frame[51u * 320u + 286u] == 12u,
               "F31E C06 initial editor frame uses only verified source pixels");
         {
@@ -6175,10 +6175,10 @@ int main(void)
                 &mini_portraits, 0u, 3u, -1, 0u, 0, utility_frame,
                 sizeof(utility_frame), &utility_render);
             for (unsigned int i = 0; matches && i < 16; ++i)
-                if (utility_frame[(44u + i * 8u) * 320u + 287u] != colors[i])
+                if (utility_frame[(46u + i * 8u) * 320u + 289u] != colors[i])
                     matches = 0;
-            if (matches && (utility_frame[66u * 320u + 285u] != 15u ||
-                            utility_frame[74u * 320u + 304u] != 15u))
+            if (matches && (utility_frame[67u * 320u + 286u] != 15u ||
+                            utility_frame[73u * 320u + 303u] != 15u))
                 matches = 0;
             CHECK(matches, "F31E C06 swatches use the native G2274 colors");
         }
