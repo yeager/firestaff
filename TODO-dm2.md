@@ -1530,7 +1530,7 @@ The earlier adjacent `(4,4)` pose draws the direction-zero item but source
 cell 3 does not admit its click. Natural campaign navigation to the item
 remains open.
 DOS potion kinds 0–5 (abilities, antidote and stamina), 7 (mana), 8
-(uninjured HP gain) and 9 (water)
+(HP and injury clearing) and 9 (water)
 now pass a source-shaped
 event-70 transaction:
 the original SKSAVE2.BAK DB8 `0x2000` is transferred only in memory from its
@@ -1546,8 +1546,10 @@ unchanged. A distinct in-memory DB8 variant tests kinds 0–3 at power 0 and
 The source computes a shared signed divisor before dispatch; power 35
 would divide by zero, so Firestaff rejects it before mutation for all kinds.
 The kind-5 test includes the DOS/x86 negative-divisor outcome at power 36;
-its broader campaign behavior remains unverified. Kind 8 is accepted only
-with bodyflag zero: the source's injury-clearing RNG branch is still open.
+its broader campaign behavior remains unverified. Kind 8 now uses the live
+source RNG for injury clearing; its in-memory fixture verifies zero, one,
+two and ten draws, but natural campaign paths and post-RNG transaction
+failure remain unverified.
 Potion kind 6,
 save/reload, non-DOS routes and other item-use branches remain open.
 

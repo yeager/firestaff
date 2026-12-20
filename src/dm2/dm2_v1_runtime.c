@@ -26679,6 +26679,13 @@ int dm2_v1_runtime_get_poison_timer_slot(uint8_t champion,
     return found;
 }
 
+int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed)
+{
+    if (!out_seed || !g_dm2_runtime.source_party_valid) return 0;
+    *out_seed = g_dm2_runtime.session_rng.random;
+    return 1;
+}
+
 int dm2_v1_runtime_consume_potion_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -26688,6 +26695,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     DM2_V1_Party party_before;
     DM2_V1_SessionState session_before;
     DM2_V1_SourceTimerQueue timers_before;
+    DM2_V1_DropRng rng_before;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
@@ -26742,9 +26750,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     /* SKWINDOS/dm2byf.cpp:7095-7099 divides before the kind switch.
      * For power 35 the signed denominator is zero. Reject before mutation. */
     if (power == 35) return 0;
-    /* Injury removal consumes the session RNG and is not yet bound here. */
-    if (kind == 8 && rt->source_party.hero[hero_index].bodyflag != 0)
-        return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
 
@@ -26754,6 +26759,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     party_before = rt->source_party;
     session_before = rt->session_snapshot;
     timers_before = rt->timer_queue;
+    rng_before = rt->session_rng;
     memcpy(inventory_before, rt->champion_inventory_objects,
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
@@ -26804,6 +26810,23 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
                            -((-quotient + 1) / 2);
         if (wordrg6 == 0) goto rollback;
         hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
+        if (hero->bodyflag != 0) {
+            /* SKWINDOS/dm2byf.cpp:7162-7183: the first pass consumes
+             * max(1, power/42) draws even if the first clears an injury;
+             * subsequent passes consume one, up to ten passes total. */
+            int16_t original_bodyflag = hero->bodyflag;
+            int draws = power / 0x2a;
+            if (draws < 1) draws = 1;
+            for (int pass = 0; pass < 10; ++pass) {
+                for (int draw = 0; draw < draws; ++draw) {
+                    hero->bodyflag = (int16_t)(
+                        (uint16_t)hero->bodyflag &
+                        (uint16_t)dm2_v1_drops_rand24(&rt->session_rng));
+                }
+                if (hero->bodyflag != original_bodyflag) break;
+                draws = 1;
+            }
+        }
     } else {
         /* SKWINDOS/dm2byf.cpp:7188-7190, potion kind 9. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
@@ -26846,6 +26869,7 @@ rollback:
     rt->source_party = party_before;
     rt->session_snapshot = session_before;
     rt->timer_queue = timers_before;
+    rt->session_rng = rng_before;
     memcpy(rt->champion_inventory_objects, inventory_before,
            sizeof(inventory_before));
     rt->leader_hand_object = hand_before;

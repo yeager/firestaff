@@ -1813,18 +1813,22 @@ only an in-memory copy of `sksave2.bak` DB8 `0x2000`; successful cases check
 the empty flask, session snapshot and pool/raw mirror. This is bounded DOS
 evidence, not a claim about natural acquisition, save/reload or other editions.
 
-## DM2 DOS uninjured HP potion (2026-12-19)
+## DM2 DOS HP and injury potion (2026-12-19)
 
-The DOS potion transaction now accepts kind 8 only when the champion's
-`bodyflag` is zero. It applies the source's `curHP += maxHP / wordrg6`
-without a max-HP cap. The separate original-media test changes only an
-in-memory copy of `sksave2.bak` DB8 `0x2000` to kind 8 at power 0. It checks
-HP 100 to 120 and 155 to 175 with maxHP 160, empty-flask replacement and
-the source hero snapshot. An injured fixture checks rejection with unchanged
-hand, observed hero fields, snapshot champion bytes, and pool/raw DB8 bytes.
-The original archive remains unchanged. Injury clearing consumes source RNG
-and remains unsupported; natural acquisition, save/reload and other editions
-are also unverified.
+The DOS potion transaction handles kind 8 with source `curHP +=
+maxHP / wordrg6` and the injury-mask RNG loop. The first pass consumes
+`max(1, power / 42)` draws; later passes consume one, up to ten passes.
+The live session RNG is copied into the transaction backup and restored on
+rollback. A narrow read-only getter exposes its live seed for postconditions;
+the session snapshot's legacy seed does not track this stream. The separate
+original-media test changes only an in-memory copy of `sksave2.bak` DB8
+`0x2000`. With maxHP 160, it checks HP 100 to 120 and 155 to 175 without
+an HP cap. Seed 0 clears injury bit 1 in one draw, including a power-84 case
+where the first pass consumes both required draws. Seed `0x4cb08541` keeps
+injury bit 2 for ten draws, leaving live seed `0xd13da3cb`; the eleventh
+would clear it. The test checks the source hero snapshot, empty flask and
+pool/raw mirror. The archive is unchanged. Natural acquisition, save/reload,
+post-RNG transaction failure and other editions remain unverified.
 
 ## Wake-up viewport callback, 2026-12-19
 
