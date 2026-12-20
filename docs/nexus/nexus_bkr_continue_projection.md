@@ -415,3 +415,18 @@ panel rectangles. Clicking a slot on the other panel switches to that
 device and requests a load only if the slot is occupied. These are host
 mouse bindings to the verified pad actions. Pointer events leave the
 palette clocks unchanged.
+
+### M11 host presentation
+
+Set FIRESTAFF_NEXUS_INTERNAL_BKR and/or FIRESTAFF_NEXUS_CARTRIDGE_BKR
+to explicit Saturn backup image paths to open the Japanese source-bound
+Load menu through Continue. The host supports keyboard navigation, mouse
+hover and clicks. MENU.BPK, RLOWFIX.BIN and RHIFIX.BIN are read from the
+selected game data. The renderer converts verified frames to an exact
+indexed palette and rejects frames exceeding 256 colors.
+
+The M11 integration currently keeps the title session active when an
+occupied slot is accepted. Complete Saturn world restoration is unavailable,
+so this action reports a load failure. The native quicksave route remains
+available when neither card path is configured. The real-media M11 test
+exercises menu presentation, navigation, rejected load and return to title.

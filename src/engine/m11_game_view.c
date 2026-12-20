@@ -59,6 +59,7 @@ enum {
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_movement.h"
 #include "nexus_v1_save.h"
+#include "nexus_v1_bkr_load_scene.h"
 #include "nexus_v1_startup_layout.h"
 #include "nexus_v1_startup_menu.h"
 #include "nexus_v1_title.h"
@@ -1174,6 +1175,7 @@ static void m11_format_champion_title(const unsigned char* raw,
 static int m11_nexus_resume_from_save_path(M11_GameViewState* state,
                                            const char* savePath);
 static void m11_nexus_release_title(M11_GameViewState* state);
+static void m11_nexus_bkr_menu_close(M11_GameViewState *state);
 static int m11_path_has_extension(const char* path, const char* ext);
 static int m11_path_tail_equals_ascii(const char* path, const char* tail);
 static void m11_award_magic_xp(M11_GameViewState* state,
@@ -37804,6 +37806,7 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     free(state->theronTrack01CddaAudioBytes);
     state->theronTrack01CddaAudioBytes = NULL;
     state->theronTrack01CddaAudioSize = 0u;
+    m11_nexus_bkr_menu_close(state);
     m11_nexus_release_title(state);
     /* FM Towns TITLE/SWOOSH is copied only into this state-owned RAM buffer
      * from the selected HME-242 IMG.  Release it before its boot profile
@@ -37906,6 +37909,149 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     M11_Audio_Shutdown(&state->audioState);
     memset(state, 0, sizeof(*state));
     m11_pc34_source_sound_reset(state);
+}
+
+typedef struct {
+    Nexus_V1_BkrDevicePresenter presenter;
+    Nexus_V1_SaturnBkrEntry internal, cartridge[4];
+    const Nexus_V1_SaturnBkrEntry *internal_slot, *cartridge_slots[4];
+    uint8_t *menu, *rhifix;
+    size_t menu_size, rhifix_size;
+    Nexus_V1_Vdp2SceneFrame frame;
+    uint8_t indices[NEXUS_FB_W * NEXUS_FB_H], rgb[256][3];
+    unsigned color_count;
+    int dirty;
+} M11_NexusBkrMenu;
+
+static void m11_nexus_bkr_menu_close(M11_GameViewState *state)
+{
+    M11_NexusBkrMenu *menu;
+    if (!state || !(menu = state->nexusBkrMenu)) return;
+    free(menu->menu);
+    free(menu->rhifix);
+    free(menu);
+    state->nexusBkrMenu = NULL;
+}
+
+static int m11_nexus_bkr_menu_frame(M11_GameViewState *state, M11_NexusBkrMenu *menu)
+{
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    if (!state || !state->nexusEngine || !menu) return 0;
+    if (!menu->dirty) return 1;
+    if (!nexus_v1_bkr_device_presenter_render(&menu->presenter, &menu->frame,
+            menu->internal_slot, menu->cartridge_slots, menu->menu, menu->menu_size,
+            state->nexusEngine->rlowfix_data, state->nexusEngine->rlowfix_size,
+            menu->rhifix, menu->rhifix_size, &receipt) ||
+        !nexus_v1_vdp2_scene_indexed(&menu->frame, menu->indices, sizeof(menu->indices),
+            menu->rgb, &menu->color_count)) return 0;
+    menu->dirty = 0;
+    return 1;
+}
+
+/* Explicit card paths keep host save discovery separate from Saturn media.
+ * The scene renderer authenticates the Japanese source assets before opening. */
+static M11_NexusBkrMenu *m11_nexus_bkr_menu_open(M11_GameViewState *state)
+{
+    const char *internal = getenv("FIRESTAFF_NEXUS_INTERNAL_BKR");
+    const char *cartridge = getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR");
+    M11_NexusBkrMenu *menu;
+    Nexus_V1_SaturnBkrNexusFileReceipt file;
+    Nexus_V1_LoadPaletteClock clock;
+    Nexus_V1_LoadControlPalettePulse pulse = {0x8001U, 1};
+    uint8_t payload[20480];
+    int size;
+    if (!state || !state->nexusEngine || ((!internal || !*internal) &&
+            (!cartridge || !*cartridge))) return NULL;
+    menu = calloc(1U, sizeof(*menu));
+    if (!menu) return NULL;
+    if (internal && *internal && nexus_v1_saturn_bkr_read_nexus_slot(internal, 1U,
+            payload, sizeof(payload), &file)) {
+        menu->internal = file.entry;
+        menu->internal_slot = &menu->internal;
+    }
+    if (cartridge && *cartridge) {
+        for (unsigned i = 0; i < 4U; ++i)
+            if (nexus_v1_saturn_bkr_read_nexus_slot(cartridge, i + 1U,
+                    payload, sizeof(payload), &file)) {
+                menu->cartridge[i] = file.entry;
+                menu->cartridge_slots[i] = &menu->cartridge[i];
+            }
+    }
+    if (!menu->internal_slot && !menu->cartridge_slots[0] && !menu->cartridge_slots[1] &&
+        !menu->cartridge_slots[2] && !menu->cartridge_slots[3]) goto failed;
+    menu->menu = nexus_v1_read_file(state->nexusEngine, "MENU.BPK", &size);
+    if (!menu->menu || size <= 0) goto failed;
+    menu->menu_size = (size_t)size;
+    menu->rhifix = nexus_v1_read_file(state->nexusEngine, "RHIFIX.BIN", &size);
+    if (!menu->rhifix || size <= 0) goto failed;
+    menu->rhifix_size = (size_t)size;
+    if (!nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 0U) ||
+        !nexus_v1_bkr_device_presenter_init(&menu->presenter, menu->internal_slot,
+            menu->cartridge_slots, NEXUS_BKR_DEVICE_INTERNAL, 0U, &clock, &pulse) ||
+        nexus_v1_bkr_device_presenter_step(&menu->presenter, NEXUS_BKR_LOAD_ACCEPT) !=
+            NEXUS_BKR_LOAD_REDRAW)
+        goto failed;
+    menu->dirty = 1;
+    if (!m11_nexus_bkr_menu_frame(state, menu)) goto failed;
+    return menu;
+failed:
+    free(menu->menu);
+    free(menu->rhifix);
+    free(menu);
+    return NULL;
+}
+
+static int m11_nexus_bkr_menu_draw(M11_GameViewState *state, uint8_t *pixels, int width, int height)
+{
+    M11_NexusBkrMenu *menu = state ? state->nexusBkrMenu : NULL;
+    int w = width < NEXUS_FB_W ? width : NEXUS_FB_W;
+    int h = height < NEXUS_FB_H ? height : NEXUS_FB_H;
+    if (!pixels || width <= 0 || height <= 0 || !m11_nexus_bkr_menu_frame(state, menu) ||
+        M11_Render_SetIndexedPaletteRgb8(menu->rgb) != M11_RENDER_OK) return 0;
+    for (int y = 0; y < h; ++y)
+        memcpy(pixels + y * width, menu->indices + y * NEXUS_FB_W, (size_t)w);
+    return 1;
+}
+
+static M11_GameInputResult m11_nexus_bkr_menu_result(M11_GameViewState *state, int result)
+{
+    M11_NexusBkrMenu *menu = state ? state->nexusBkrMenu : NULL;
+    if (!menu) return M11_GAME_INPUT_IGNORED;
+    if (result == NEXUS_BKR_LOAD_EXIT_REQUEST) {
+        m11_nexus_bkr_menu_close(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (result == NEXUS_BKR_LOAD_REQUEST) {
+        /* World restoration is still source-gated. Preserve the active title
+         * session and selected card until that importer can admit it. */
+        menu->dirty = 1;
+        m11_set_status(state, "LOAD", "NEXUS SAVE FAILED");
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (result == NEXUS_BKR_LOAD_REDRAW) {
+        menu->dirty = 1;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
+static M11_GameInputResult m11_nexus_bkr_menu_input(M11_GameViewState *state, int input)
+{
+    M11_NexusBkrMenu *menu = state ? state->nexusBkrMenu : NULL;
+    int action;
+    if (!menu) return M11_GAME_INPUT_IGNORED;
+    switch (input) {
+    case M12_MENU_INPUT_UP: action = NEXUS_BKR_CURSOR_UP; break;
+    case M12_MENU_INPUT_RIGHT: action = NEXUS_BKR_CURSOR_RIGHT; break;
+    case M12_MENU_INPUT_DOWN: action = NEXUS_BKR_CURSOR_DOWN; break;
+    case M12_MENU_INPUT_LEFT: action = NEXUS_BKR_CURSOR_LEFT; break;
+    case M12_MENU_INPUT_ACCEPT:
+    case M12_MENU_INPUT_ACTION: action = NEXUS_BKR_LOAD_ACCEPT; break;
+    case M12_MENU_INPUT_BACK: action = NEXUS_BKR_LOAD_BACK; break;
+    default: return M11_GAME_INPUT_IGNORED;
+    }
+    return m11_nexus_bkr_menu_result(state,
+        nexus_v1_bkr_device_presenter_step(&menu->presenter, action));
 }
 
 static void m11_nexus_release_title(M11_GameViewState* state) {
@@ -46877,6 +47023,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             /* Engine not available — do not tick. */
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        if (state->nexusBkrMenu) {
+            M11_NexusBkrMenu *menu = state->nexusBkrMenu;
+            if (nexus_v1_bkr_device_presenter_step(&menu->presenter, -1) != NEXUS_BKR_LOAD_INVALID) {
+                menu->dirty = 1;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
         if (state->nexusState.title_active ||
             state->nexusState.startup_save_select_active ||
             state->nexusState.champion_select_active) {
@@ -52541,6 +52695,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (!state->nexusEngine) {
             return M11_GAME_INPUT_IGNORED;
         }
+        if (state->nexusBkrMenu) return m11_nexus_bkr_menu_input(state, input);
         if (state->nexusState.title_active) {
             if (!state->nexusState.retail_title_menu.menu_active) {
                 if (!nexus_title_full_boot_start_ready(
@@ -52620,8 +52775,23 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                     input == M12_MENU_INPUT_ACTION) {
                     char continue_path[M11_GAME_VIEW_PATH_CAPACITY];
                     int continue_available = 0;
+                    M11_NexusBkrMenu *bkr_menu = NULL;
+                    if (state->nexusState.retail_title_menu.selection ==
+                            NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE) {
+                        bkr_menu = m11_nexus_bkr_menu_open(state);
+                        continue_available = bkr_menu != NULL;
+                        if (!bkr_menu) {
+                            const char *internal = getenv("FIRESTAFF_NEXUS_INTERNAL_BKR");
+                            const char *cartridge = getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR");
+                            if ((internal && *internal) || (cartridge && *cartridge)) {
+                                m11_set_status(state, "LOAD", "NEXUS SAVE FAILED");
+                                return M11_GAME_INPUT_REDRAW;
+                            }
+                        }
+                    }
                     if (state->nexusState.retail_title_menu.selection ==
                             NEXUS_V1_RETAIL_TITLE_MENU_CONTINUE &&
+                        !continue_available &&
                         !nexus_v1_action_semantics_proven() &&
                         m11_nexus_quicksave_path(state, continue_path,
                             sizeof(continue_path))) {
@@ -52647,6 +52817,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                         }
                         if (menu_result ==
                             NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SHOW_LOAD_PANEL) {
+                            if (bkr_menu) {
+                                state->nexusBkrMenu = bkr_menu;
+                                return M11_GAME_INPUT_REDRAW;
+                            }
                             /* The host currently exposes one movement-only
                              * quicksave. Resume it through the same validated
                              * launcher route as F9. The retail card panel
@@ -52672,6 +52846,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                             }
                         }
                         return M11_GAME_INPUT_REDRAW;
+                    }
+                    if (bkr_menu) {
+                        free(bkr_menu->menu);
+                        free(bkr_menu->rhifix);
+                        free(bkr_menu);
                     }
                     return M11_GAME_INPUT_IGNORED;
                 }
@@ -54216,6 +54395,11 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
         !state->nexusEngine) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->nexusBkrMenu) {
+        M11_NexusBkrMenu *menu = state->nexusBkrMenu;
+        return m11_nexus_bkr_menu_result(state,
+            nexus_v1_bkr_device_presenter_pointer(&menu->presenter, x, y, 1));
+    }
     if (state->nexusState.title_active) {
         if (!nexus_title_full_boot_start_ready(
                 state->nexusState.title_frame)) {
@@ -55201,6 +55385,11 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     }
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN && state->nexusBkrMenu) {
+        M11_NexusBkrMenu *menu = state->nexusBkrMenu;
+        return m11_nexus_bkr_menu_result(state,
+            nexus_v1_bkr_device_presenter_pointer(&menu->presenter, x, y, 0));
     }
     if (state->csbFmtownsUtilityBound && state->csbFmtownsUtilityFilePickerActive &&
         state->csbFmtownsUtilityFilePicker.hold_command) {
@@ -100623,7 +100812,12 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         int copyH = framebufferHeight < NEXUS_FB_H ? framebufferHeight : NEXUS_FB_H;
         int directDraw = 0;
         nexus_fb_init(&nexusFb);
-        if (state->nexusState.title_active ||
+        if (state->nexusBkrMenu) {
+            directDraw = 1;
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                0, 0, framebufferWidth, framebufferHeight, M11_COLOR_BLACK);
+            (void)m11_nexus_bkr_menu_draw(state, framebuffer, framebufferWidth, framebufferHeight);
+        } else if (state->nexusState.title_active ||
             state->nexusState.startup_save_select_active ||
             (state->nexusState.champion_select_active &&
              state->nexusEngine)) {

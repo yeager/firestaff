@@ -1449,6 +1449,7 @@ typedef struct M11_GameViewState {
      * Owned by nexus_v1_launcher.c (singleton). */
     struct Nexus_V1_Engine *nexusEngine;
     void *nexusTitleScreen; /* Nexus_TitleScreen*, owned by M11 startup. */
+    void *nexusBkrMenu; /* Owned source-bound Saturn backup selection. */
     Nexus_V1_LightRuntime nexusLightRuntime;
     int nexusLightRuntimeReady;
     struct {
