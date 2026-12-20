@@ -5441,3 +5441,11 @@ The media-free FM Towns picker test also exercises the live M11 pointer
 boundary and focus-pause cancellation. The picker, Amiga/Atari message and
 dummy-audio tests passed on trv2. The picker and message tests also passed
 focused AddressSanitizer and UndefinedBehaviorSanitizer builds.
+
+## CSB FM Towns portrait load undo (2026-12-20)
+
+F7050 snapshots the selected portrait before opening F7004. A successful
+CMP selection retains the snapshot and resets the name cursor, so F6 can
+exchange the loaded and previous portraits. A media-free M11 input test
+covers the snapshot and both undo exchanges using a simulated CMP transfer.
+Actual CMP I/O and rendered output remain separate verification paths.

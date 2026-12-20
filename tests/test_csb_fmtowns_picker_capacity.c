@@ -1,9 +1,56 @@
 /* F31 CEDT013.C F7152 asks F7316 for up to 200 file names. */
 #include "csb_v1_fmtowns_utility_render.h"
 #include "m11_game_view.h"
+#include "csb_v1_boot.h"
+#include <string.h>
 
 #include <stdio.h>
 #include <stdlib.h>
+
+/* Exercise the F7050 C11/F7037 and F6 ownership through public input.
+ * No ROM is supplied, so rendering and actual CMP I/O remain unavailable.
+ * The replacement below models the successful CMP payload transfer. */
+static int test_load_undo(void)
+{
+    M11_GameViewState *view = calloc(1u, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1u, sizeof(*profile));
+    M11_GameInputResult result;
+    int ok = 0;
+    if (!view || !profile) goto done;
+    profile->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbState.startup_title_active = 1;
+    view->csbFmtownsUtilityBound = 1;
+    view->csbFmtownsUtilityMenuReceipt.valid = 1;
+    view->csbFmtownsUtilityMenuReceipt.language = CSB_FMTOWNS_SWITCH_ENGLISH;
+    view->csbFmtownsUtilityParty.ChampionCount = 1;
+    memset(view->csbFmtownsUtilityPortraitReceipt.source_bytes[0], 42,
+           sizeof(view->csbFmtownsUtilityUndoPortrait));
+    view->csbFmtownsUtilityPortraitModified[0] = 1;
+    (void)M11_GameView_HandlePointerButton(
+        view, 20, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (!view->csbFmtownsUtilityUndoAvailable ||
+        !view->csbFmtownsUtilityUndoModified ||
+        view->csbFmtownsUtilityUndoPortrait[0] != 42) goto done;
+    /* Without media the redraw fails and closes the dialog. */
+    view->csbFmtownsUtilityLoadDialogActive = 0;
+    memset(view->csbFmtownsUtilityPortraitReceipt.source_bytes[0], 19,
+           sizeof(view->csbFmtownsUtilityUndoPortrait));
+    view->csbFmtownsUtilityPortraitModified[0] = 0;
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 6, &result) ||
+        view->csbFmtownsUtilityPortraitReceipt.source_bytes[0][0] != 42 ||
+        !view->csbFmtownsUtilityPortraitModified[0]) goto done;
+    if (!M11_GameView_CsbFmtownsUtilityFunctionKey(view, 6, &result) ||
+        view->csbFmtownsUtilityPortraitReceipt.source_bytes[0][0] != 19 ||
+        view->csbFmtownsUtilityPortraitModified[0]) goto done;
+    ok = 1;
+done:
+    free(profile);
+    free(view);
+    return ok;
+}
 
 int main(void)
 {
@@ -76,6 +123,7 @@ int main(void)
             free(view);
         }
     }
+    ok = ok && test_load_undo();
     free(catalog);
     if (!ok) fputs("F31 picker capacity, hold timing or host input ownership failed\n", stderr);
     return ok ? 0 : 1;

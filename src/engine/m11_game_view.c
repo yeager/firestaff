@@ -21363,6 +21363,20 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
 static void m11_csb_fmtowns_utility_select_name(
     M11_GameViewState *state, uint16_t champion);
 
+/* CEDT006.C F7050 C11 calls F7037 before opening F7004, even if
+ * the dialog is cancelled. F7040(false) after a CMP load retains it. */
+static void m11_csb_fmtowns_utility_snapshot_portrait(M11_GameViewState *state)
+{
+    uint16_t champion = state->csbFmtownsUtilitySelectedChampion;
+    if (champion >= state->csbFmtownsUtilityParty.ChampionCount) return;
+    memcpy(state->csbFmtownsUtilityUndoPortrait,
+           state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
+           sizeof(state->csbFmtownsUtilityUndoPortrait));
+    state->csbFmtownsUtilityUndoModified =
+        state->csbFmtownsUtilityPortraitModified[champion];
+    state->csbFmtownsUtilityUndoAvailable = 1;
+}
+
 static int m11_csb_fmtowns_utility_revert_portrait(M11_GameViewState *state)
 {
     uint16_t champion;
@@ -22289,7 +22303,9 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES);
             state->csbFmtownsUtilityPortraitModified[
                 state->csbFmtownsUtilitySelectedChampion] = 0u;
-            state->csbFmtownsUtilityUndoAvailable = 0;
+            /* F7040(false) redraws the loaded champion and retains F7037. */
+            m11_csb_fmtowns_utility_select_name(
+                state, state->csbFmtownsUtilitySelectedChampion);
             state->csbFmtownsUtilityFilePickerActive = 0;
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -22414,7 +22430,8 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
     } else if (hit.action == CSB_V1_FMTOWNS_UTILITY_ACTION_LOAD_CHAMPIONS) {
-        /* F7004 presents G7068/G7064 before choosing F7051 or F7003. */
+        /* F7004 presents G7068/G7064 after F7037 snapshots the portrait. */
+        m11_csb_fmtowns_utility_snapshot_portrait(state);
         state->csbFmtownsUtilityLoadDialogActive = 1;
         if (!m11_csb_redraw_fmtowns_utility(state)) {
             state->csbFmtownsUtilityLoadDialogActive = 0;
