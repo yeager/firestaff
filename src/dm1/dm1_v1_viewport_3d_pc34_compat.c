@@ -2404,8 +2404,15 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D3C, 3, 3, 0);
-            const int *left_frame = dm1_v1_g0166_table_pc34();
-            const int *right_frame = dm1_v1_g0167_table_pc34();
+            /* MEDIA720 F0118 uses C722/C723 with native M657.
+             * A33 C696 resolves the 10x42 bitmap at (82,27)/(132,27).
+             * The PC frame tables are wider and have different anchors. */
+            static const int amiga_left[8] = {82, 91, 27, 68, 5, 42, 0, 0};
+            static const int amiga_right[8] = {132, 141, 27, 68, 5, 42, 0, 0};
+            const int *left_frame = state->native_floor_ceiling_parity
+                ? amiga_left : dm1_v1_g0166_table_pc34();
+            const int *right_frame = state->native_floor_ceiling_parity
+                ? amiga_right : dm1_v1_g0167_table_pc34();
             /* M657_GRAPHIC_WALLSET_0_DOOR_FRAME_LEFT_D3C is record 89;
              * F0096 advances it by the active wall-set's 40-record span.
              * The provider owns that mapping and rejects missing source. */
@@ -5000,9 +5007,10 @@ static void dm1_viewport_3d_draw_d3_side_square(
     if (element == DM1_VP_ELEMENT_DOOR_FRONT) {
         /* ReDMCSB F0116:6446-6454 and F0117:6582-6590 place these frames
          * between F0115's rear and front thing passes. */
-        if (state->fmtowns_background_parity) {
-            /* F0116/F0117 use both C718/C719 or C720/C721 with M658.
-             * C721 is right-anchored and one pixel above C720. */
+        if (state->fmtowns_background_parity || state->native_floor_ceiling_parity) {
+            /* MEDIA720 F0116/F0117 use C718/C719 or C720/C721 with
+             * M658. C721 is right-anchored and one pixel above C720.
+             * A33 C696 and M658 give the same 16x43 frame geometry. */
             const int left[4] = {
                 right ? 147 : 16, right ? 162 : 31, 27, 69
             };

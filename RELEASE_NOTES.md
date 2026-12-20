@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore native CSB Amiga D3 door frame placement and side-panel composition.
+
 - Restore the CSB FM Towns English game-save disk prompt, retry/status dialogs and selection delays.
 
 - Restore CSB Amiga center-view door-panel composition.

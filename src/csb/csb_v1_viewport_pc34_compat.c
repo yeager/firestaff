@@ -557,7 +557,9 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
          view_index == DM1_VIEW_DOOR_TRANSACTION_D1L ||
          view_index == DM1_VIEW_DOOR_TRANSACTION_D1R) && !amiga_profile)
         return;
-    if (amiga_profile && view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
+    if (amiga_profile && view_index != DM1_VIEW_DOOR_TRANSACTION_D3L &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D3R &&
+        view_index != DM1_VIEW_DOOR_BUTTON_D3C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D2C &&
         view_index != DM1_VIEW_DOOR_BUTTON_D1C &&
         view_index != DM1_VIEW_DOOR_TRANSACTION_D2L &&

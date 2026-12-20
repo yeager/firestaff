@@ -5392,3 +5392,10 @@ The focused test covers clipping and opening states. ENDA playback now
 replaces the preceding queued cue on the same Paula pair. The SDL dummy
 transport test checks that unplayed samples are removed. Physical audio
 and matched original frame comparisons remain open.
+
+## CSB Amiga D3 door frames (2026-12-20)
+
+F0116–F0118 now use the native D3 side and center frame geometry and
+allow the corresponding side-panel transactions. The focused test covers
+dispatch, clipping, mirroring and the unchanged PC frame path. Original
+interactive capture comparisons remain open.
