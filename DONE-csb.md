@@ -1,3 +1,14 @@
+## CSB native startup and resume boundaries (2026-12-20)
+
+Amiga ENDA now restarts the selected session at APPB for the editions
+that return there. A31E retains its final frame. The host clears stale
+resume/import intent and redraws after the handoff. Missing APPB media
+ends the title chain. FM Towns F31E/J distinguishes damaged saves from
+missing saves and waits for the initiating credits click to be released.
+The full application built on the verification host and focused dispatch,
+timing and raster tests passed. Local CHTWE/CHTWJ text checks passed.
+Interactive original-media restart and visual comparisons remain open.
+
 ## CSB inventory-owner leader selection (2026-12-19)
 
 F0367 selects the open inventory owner before resolving hand boxes. The

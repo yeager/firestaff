@@ -42,6 +42,19 @@ int main(void)
             M11_GameView_AdvanceIdleTick(view) != M11_GAME_INPUT_IGNORED)
             return 1;
     }
+    /* At the TITL -> APPB boundary, a missing APPB must stop the
+     * session instead of retrying authentication every idle tick. */
+    memset(view, 0, sizeof(*view));
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    view->csbState.startup_title_active = 1;
+    view->csbAmigaTitlVbl = 606u;
+    if (M11_GameView_AdvanceIdleTick(view) != M11_GAME_INPUT_RETURN_TO_MENU) {
+        fputs("CSB Amiga missing APPB did not stop the title chain\n", stderr);
+        return 1;
+    }
     free(profile);
     free(view);
     puts("ok: CSB Amiga ENDA returns to APPB except A31E");

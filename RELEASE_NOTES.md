@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Restore CSB Amiga ending-to-APPB handoff and stop when APPB media is unavailable.
+- Show the CSB FM Towns damaged-save acknowledgment and honor the initial credits mouse release.
+
 - Show the native CSB FM Towns missing-save Resume dialog.
 - Preserve Amiga CSB status text spacing.
 

@@ -46648,7 +46648,15 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                  * title stream's clock. */
                 m11_csb_advance_amiga_titl(state, 20u);
                 if (state->csbAmigaTitlVbl >= 606u) {
-                    (void)m11_csb_prepare_amiga_appb_selection(state);
+                    if (!m11_csb_prepare_amiga_appb_selection(state)) {
+                        /* APPA.C stops the FTL chain when LoadAndExecute
+                         * fails. Do not retry hashing the missing program on
+                         * every VBlank after TITL has completed. */
+                        m11_set_status(state, "CSB AMIGA", "APPB.FTL UNAVAILABLE");
+                        m11_log_event(state, 9u,
+                                      "CSB AMIGA APPB rejected: missing, mismatched, or malformed media");
+                        return M11_GAME_INPUT_RETURN_TO_MENU;
+                    }
                 }
             }
             return M11_GAME_INPUT_REDRAW;
@@ -46727,6 +46735,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             /* ENTRANCE.C F0442:1081-1090 uses F0022 -> F0693
              * VSYNC for each wait. The nominal 60 Hz video clock is
              * independent of F2262's 16,632 us Timer-A interrupt. */
+            /* F0442 first drains input while the initiating mouse button
+             * remains down. No credits VBlank is counted until release. */
+            if (state->csbFmtownsCreditsInputPending < 0)
+                return M11_GAME_INPUT_REDRAW;
             int before = state->csbState.startup_entrance_credits_remaining_ticks;
             uint16_t remaining = (uint16_t)before;
             (void)csb_v1_fmtowns_switch_advance_vblanks(
@@ -52634,8 +52646,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
             if (input != M12_MENU_INPUT_NONE) {
-                /* F0442 checks the keyboard after the next video blank. */
-                state->csbFmtownsCreditsInputPending = 1;
+                /* F0442 drains keys while waiting for the initiating button
+                 * to be released, then samples input after a video blank. */
+                if (state->csbFmtownsCreditsInputPending >= 0)
+                    state->csbFmtownsCreditsInputPending = 1;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -55499,6 +55513,15 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     if (M11_GameView_IsPaused(state))
         return M11_GAME_INPUT_IGNORED;
     if (state && state->v1FoodCommandPending) return M11_GAME_INPUT_IGNORED;
+    if (state && state->active && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        state->csbState.startup_entrance_credits_active &&
+        state->csbFmtownsCreditsInputPending < 0 &&
+        (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        state->csbFmtownsCreditsInputPending = 0;
+        state->csbFmtownsCreditsVblankPhase = 0u;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (!state || !state->active ||
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
@@ -56890,7 +56913,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 /* F0442 waits for any mouse button at any position. */
                 if (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                                   DM1_V1_MOUSE_MASK_RIGHT_PC34)) {
-                    state->csbFmtownsCreditsInputPending = 1;
+                    if (state->csbFmtownsCreditsInputPending >= 0)
+                        state->csbFmtownsCreditsInputPending = 1;
                     return M11_GAME_INPUT_REDRAW;
                 }
                 return M11_GAME_INPUT_IGNORED;
@@ -56942,7 +56966,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         state->csbState.startup_entrance_credits_active = 1;
                         state->csbState.startup_entrance_credits_remaining_ticks = 1800;
                         state->csbFmtownsCreditsVblankPhase = 0u;
-                        state->csbFmtownsCreditsInputPending = 0;
+                        /* C203 is dispatched on LEFT down. F0442 waits
+                         * for that button's release before its timed loop. */
+                        state->csbFmtownsCreditsInputPending = -1;
                         return M11_GAME_INPUT_REDRAW;
                     }
                 }
