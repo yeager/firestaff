@@ -1495,11 +1495,11 @@ DM2 tests, including the movement collision gate and shared runtime weather
 test, pass. With the local original DOS archive, all six authentic push/pull
 tests pass: arrow 1 moves both party and DB4 body, while arrows 0, 2, 3, 4,
 and 5 reject blocked destinations without changing party, body, or stamina.
-The arrow-1 transaction completes after eight runtime ticks, exercising
-the delayed handoff, but the test does not assert the exact source countdown.
+The arrow-1 transaction completes on exactly the eighth runtime tick in the
+fixed SKSAVE0 in-memory pose and hero fixture, with no partial earlier move.
 An additional authentic test changes the party pose while the transaction is
 pending; after 16 ticks, the party stays at the new pose and the DB4 body
-stays at its source. Add original-media tests for exact countdown,
+stays at its source. Add original-media tests for other countdown branches,
 stale creature, command 3 versus 4–6 ordering, stamina/RNG, turning and
 DB4 ownership before calling the handoff fully verified.
 

@@ -1638,7 +1638,8 @@ SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
-body after eight runtime ticks and reduces eligible heroes' stamina. Five
+body on exactly the eighth runtime tick, with no partial earlier move, and
+reduces eligible heroes' stamina. Five
 other arrow previews are blocked in this map pose without moving the party or
 body or changing stamina. A separate pending transaction is cancelled when
 the party pose changes before reentry; the DB4 body remains in place after 16
@@ -1648,7 +1649,7 @@ to onscreen y=160. A second in-memory party pose beside the same authentic
 DB4 body verifies pull arrows 3 and 4: each moves the body into the party's
 old tile, steps the party to the source direction, and lowers eligible hero
 stamina after eight ticks. The fixture does not establish a campaign route,
-command-4 pull success, exact source countdown, RNG parity or complete
+command-4 pull success, other countdown branches, RNG parity or complete
 record-chain integrity.
 An additional authentic-save test selects pull arrow 2 in that pose. After
 16 ticks, the blocked party step has left party position, facing and both
