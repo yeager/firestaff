@@ -217,17 +217,27 @@ static int draw_load_controls(Nexus_V1_SceneVdp1WordSurface *surface,
         {0x1005,0x003c,0x00e0,0x700c,0xd5a0,0x0210,0x010f,0x00bb,
          0x0129,0x00bb,0x0129,0x00d5,0x010f,0x00d5,0,0}
     };
-    static const unsigned entries[4][3] = {
-        {90U, 96U, 97U}, {90U, 133U, 134U}, {134U, 90U, 133U}, {134U, 90U, 133U}
+    static const uint16_t neutral_commands[3][16] = {
+        {0x1501,0x0030,0x00a0,0x6000,0xcb78,0x0210,0x0124,0x00b0,
+         0x0010,0x0010,0xff5d,0x0021,0xff8b,0x0021,0,0},
+        {0x1501,0x0034,0x00a0,0x6000,0xd5a0,0x0210,0x0114,0x00c0,
+         0x0010,0x0010,0x0139,0x00c5,0x011f,0x00c5,0,0},
+        {0x1501,0x0038,0x00a0,0x6000,0xcbb8,0x0210,0x0104,0x00b0,
+         0x0010,0x0010,0x0129,0x00d5,0x010f,0x00d5,0,0}
     };
-    const uint16_t (*active_commands)[16] = layout == 2U ? internal_commands :
+    static const unsigned entries[5][3] = {
+        {90U, 96U, 97U}, {90U, 133U, 134U}, {134U, 90U, 133U},
+        {134U, 90U, 133U}, {134U, 90U, 133U}
+    };
+    const uint16_t (*active_commands)[16] = layout == 4U ? neutral_commands :
+        layout == 2U ? internal_commands :
         layout == 3U ? cancel_commands : commands;
     Nexus_V1_SceneVdp1WordSurface *scratch;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
     uint8_t bus[32], command[32];
     int ok = 0;
-    if (!surface || layout > 3U) return 0;
+    if (!surface || layout > 4U) return 0;
     scratch = malloc(sizeof(*scratch));
     if (!scratch) return 0;
     *scratch = *surface;
@@ -244,7 +254,7 @@ static int draw_load_controls(Nexus_V1_SceneVdp1WordSurface *surface,
         if (!rasterize_load_icon_entry(scratch, menu, menu_size, icon,
                 entries[layout][icon], bus, sizeof(bus), &state, &receipt)) goto done;
     }
-    {
+    if (layout != 4U) {
         Nexus_V1_Vdp1YmirCaptureInput input = {0};
         bkr_command_bus(active_commands[3], bus);
         for (unsigned i = 0; i < sizeof(command); i += 2U) {
@@ -293,6 +303,12 @@ static int draw_cancel_load_controls(
     return draw_load_controls(surface, menu, menu_size, 3U);
 }
 
+static int draw_neutral_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size)
+{
+    return draw_load_controls(surface, menu, menu_size, 4U);
+}
+
 int nexus_v1_bkr_compose_first_load_controls_scene(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *display,
     const Nexus_V1_SaturnBkrEntry *entry,
@@ -329,7 +345,8 @@ enum {
     BKR_SCENE_INTERNAL_SLOT = 4,
     BKR_SCENE_INTERNAL_DEVICE = 5,
     BKR_SCENE_CARTRIDGE_DEVICE = 6,
-    BKR_SCENE_CANCEL_DEVICE = 7
+    BKR_SCENE_CANCEL_DEVICE = 7,
+    BKR_SCENE_NEUTRAL_DEVICE = 8
 };
 
 int nexus_v1_bkr_load_control_palette_step(Nexus_V1_LoadControlPalettePulse *pulse)
@@ -384,7 +401,9 @@ static int render_load_scene(
     if (!b) return 0;
     if (!nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size, rhifix, rhifix_size,
             animation_index, palette, 256U) ||
-        !(cartridge ? (selected == BKR_SCENE_CANCEL_DEVICE
+        !(cartridge ? (selected == BKR_SCENE_NEUTRAL_DEVICE
+                          ? draw_neutral_load_controls(&b->controls, menu, menu_size)
+                          : selected == BKR_SCENE_CANCEL_DEVICE
                           ? draw_cancel_load_controls(&b->controls, menu, menu_size)
                           : (selected == BKR_SCENE_INTERNAL_SLOT || selected == BKR_SCENE_INTERNAL_DEVICE)
                           ? nexus_v1_bkr_draw_internal_load_controls(&b->controls, menu, menu_size)
@@ -502,7 +521,7 @@ int nexus_v1_bkr_render_device_selection_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
 {
-    if (!cartridge || device > 2U) {
+    if (!cartridge || device > 3U) {
         if (receipt) memset(receipt, 0, sizeof(*receipt));
         return 0;
     }

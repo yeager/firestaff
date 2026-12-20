@@ -122,6 +122,74 @@ int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
     return 1;
 }
 
+static int load_navigation_valid(const Nexus_V1_BkrLoadNavigation *n)
+{
+    return n && n->phase <= NEXUS_BKR_LOAD_EXIT &&
+        n->device <= NEXUS_BKR_DEVICE_NEUTRAL && n->cartridge_row < 4U &&
+        !(n->internal_mask & ~1U) && !(n->cartridge_mask & ~15U) &&
+        (n->phase != NEXUS_BKR_LOAD_SLOT || n->device <= NEXUS_BKR_DEVICE_CARTRIDGE);
+}
+
+int nexus_v1_bkr_load_navigation_init(Nexus_V1_BkrLoadNavigation *navigation,
+    unsigned device, unsigned cartridge_row, unsigned internal_mask, unsigned cartridge_mask)
+{
+    Nexus_V1_BkrLoadNavigation n = {NEXUS_BKR_LOAD_DEVICE, device, cartridge_row,
+        internal_mask, cartridge_mask};
+    if (!navigation || !load_navigation_valid(&n)) return 0;
+    *navigation = n;
+    return 1;
+}
+
+int nexus_v1_bkr_load_navigation_step(Nexus_V1_BkrLoadNavigation *navigation, unsigned input)
+{
+    Nexus_V1_BkrLoadNavigation n;
+    if (!load_navigation_valid(navigation) || input > NEXUS_BKR_LOAD_BACK)
+        return NEXUS_BKR_LOAD_INVALID;
+    n = *navigation;
+    if (n.phase == NEXUS_BKR_LOAD_EXIT) return NEXUS_BKR_LOAD_UNCHANGED;
+    if (n.phase == NEXUS_BKR_LOAD_DEVICE) {
+        if (input <= NEXUS_BKR_CURSOR_LEFT) {
+            static const unsigned devices[] = {NEXUS_BKR_DEVICE_NEUTRAL,
+                NEXUS_BKR_DEVICE_CARTRIDGE, NEXUS_BKR_DEVICE_CANCEL, NEXUS_BKR_DEVICE_INTERNAL};
+            if (n.device == devices[input]) return NEXUS_BKR_LOAD_UNCHANGED;
+            n.device = devices[input];
+        } else if (input == NEXUS_BKR_LOAD_BACK) {
+            if (n.device == NEXUS_BKR_DEVICE_NEUTRAL) return NEXUS_BKR_LOAD_UNCHANGED;
+            n.phase = NEXUS_BKR_LOAD_EXIT;
+            *navigation = n;
+            return NEXUS_BKR_LOAD_EXIT_REQUEST;
+        } else {
+            if (n.device == NEXUS_BKR_DEVICE_NEUTRAL) return NEXUS_BKR_LOAD_UNCHANGED;
+            if (n.device == NEXUS_BKR_DEVICE_CANCEL) {
+                n.phase = NEXUS_BKR_LOAD_EXIT;
+                *navigation = n;
+                return NEXUS_BKR_LOAD_EXIT_REQUEST;
+            }
+            n.phase = NEXUS_BKR_LOAD_SLOT;
+        }
+    } else {
+        if (input == NEXUS_BKR_LOAD_BACK) {
+            n.phase = NEXUS_BKR_LOAD_DEVICE;
+        } else if (input == NEXUS_BKR_LOAD_ACCEPT) {
+            unsigned mask = n.device == NEXUS_BKR_DEVICE_INTERNAL ? n.internal_mask : n.cartridge_mask;
+            unsigned row = n.device == NEXUS_BKR_DEVICE_INTERNAL ? 0U : n.cartridge_row;
+            return (mask & (1U << row)) ? NEXUS_BKR_LOAD_REQUEST : NEXUS_BKR_LOAD_UNCHANGED;
+        } else if (n.device == NEXUS_BKR_DEVICE_CARTRIDGE &&
+                   (input == NEXUS_BKR_CURSOR_UP || input == NEXUS_BKR_CURSOR_DOWN)) {
+            Nexus_V1_SaturnBkrLoadCursor cursor = {0, n.cartridge_row, 0, 0, 1, 4, 1, 4, 5};
+            if (!nexus_v1_saturn_bkr_move_load_cursor(&cursor, input))
+                return NEXUS_BKR_LOAD_INVALID;
+            n.cartridge_row = cursor.row;
+        } else {
+            return NEXUS_BKR_LOAD_UNCHANGED;
+        }
+        if (n.phase == navigation->phase && n.cartridge_row == navigation->cartridge_row)
+            return NEXUS_BKR_LOAD_UNCHANGED;
+    }
+    *navigation = n;
+    return NEXUS_BKR_LOAD_REDRAW;
+}
+
 int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
     const Nexus_V1_SaturnBkrLoadCursor *cursor, Nexus_V1_SaturnBkrLoadGrid *grid)
 {
@@ -507,7 +575,8 @@ static int compose_device_load_nbg0(
             plane[y * 320U + 293U] = panel[(y - 29U) * 128U + 117U];
         }
     }
-    if (ok) ok = internal_active == 2 ? render_cancel_heading_nbg0(font, font_size, plane, size) :
+    if (ok) ok = internal_active == 3 ? 1 :
+        internal_active == 2 ? render_cancel_heading_nbg0(font, font_size, plane, size) :
         internal_active
         ? render_internal_heading_nbg0(font, font_size, plane, size)
         : nexus_v1_saturn_bkr_render_cartridge_heading_nbg0(font, font_size, plane, size);
@@ -556,9 +625,9 @@ int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size)
 {
-    if (device > 2U) return 0;
+    if (device > 3U) return 0;
     return compose_device_load_nbg0(internal, cartridge, 0U,
-        device == 2U ? 2 : device == 0U, 0,
+        device == 3U ? 3 : device == 2U ? 2 : device == 0U, 0,
         menu, menu_size, font, font_size, nbg0, nbg0_size);
 }
 

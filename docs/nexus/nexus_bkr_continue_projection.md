@@ -385,3 +385,16 @@ Set `FIRESTAFF_NEXUS_DEVICE_INTERNAL_DISPLAY`,
 `FIRESTAFF_NEXUS_DEVICE_CANCEL_DISPLAY` to paired Ymir dump directories
 for full-frame comparisons. These captures also verify that neither
 load grid's selection border is drawn on the device screen.
+The neutral device selection is device 3. It retains the panels and
+renders the three small controls without a heading or selection outline.
+Set `FIRESTAFF_NEXUS_DEVICE_NEUTRAL_DISPLAY` to its paired dump directory
+to verify the complete frame.
+
+The Load navigation reducer models the observed device and slot phases.
+Directional input selects internal, cartridge, cancel or neutral in the
+device phase. Accept enters the selected slot grid, and Back returns to
+the device phase. Accept on an empty slot leaves the grid active.
+Accept on an occupied slot returns a load request for the caller to validate
+and apply. Back on an active device or Accept on Cancel requests exit.
+The caller supplies slot availability and retains the cartridge row when
+returning to the device selector. The reducer does not restore world state.

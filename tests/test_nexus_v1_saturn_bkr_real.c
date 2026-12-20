@@ -94,6 +94,49 @@ static int verify_load_control_pulse(void)
     return 1;
 }
 
+static int verify_load_navigation(void)
+{
+    /* Direction transitions and retained row observed in the multi-card
+     * Ymir session. The occupied cartridge slots are 2, 3 and 4. */
+    static const struct {
+        unsigned input, phase, device, row;
+        int result;
+    } steps[] = {
+        {NEXUS_BKR_LOAD_BACK, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_CARTRIDGE, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_DOWN, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_CANCEL, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_UP, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_NEUTRAL, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_NEUTRAL, 2, NEXUS_BKR_LOAD_UNCHANGED},
+        {NEXUS_BKR_CURSOR_LEFT, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_INTERNAL, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_INTERNAL, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_INTERNAL, 2, NEXUS_BKR_LOAD_REQUEST},
+        {NEXUS_BKR_LOAD_BACK, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_INTERNAL, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_RIGHT, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_CARTRIDGE, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 2, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_DOWN, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 3, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_DOWN, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 0, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 0, NEXUS_BKR_LOAD_UNCHANGED},
+        {NEXUS_BKR_CURSOR_UP, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 3, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_SLOT, NEXUS_BKR_DEVICE_CARTRIDGE, 3, NEXUS_BKR_LOAD_REQUEST},
+        {NEXUS_BKR_LOAD_BACK, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_CARTRIDGE, 3, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_CURSOR_DOWN, NEXUS_BKR_LOAD_DEVICE, NEXUS_BKR_DEVICE_CANCEL, 3, NEXUS_BKR_LOAD_REDRAW},
+        {NEXUS_BKR_LOAD_ACCEPT, NEXUS_BKR_LOAD_EXIT, NEXUS_BKR_DEVICE_CANCEL, 3, NEXUS_BKR_LOAD_EXIT_REQUEST}
+    };
+    Nexus_V1_BkrLoadNavigation n, before;
+    if (!nexus_v1_bkr_load_navigation_init(&n, NEXUS_BKR_DEVICE_CARTRIDGE, 2, 1, 14))
+        return 0;
+    n.phase = NEXUS_BKR_LOAD_SLOT;
+    for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); ++i)
+        if (nexus_v1_bkr_load_navigation_step(&n, steps[i].input) != steps[i].result ||
+            n.phase != steps[i].phase || n.device != steps[i].device ||
+            n.cartridge_row != steps[i].row) return 0;
+    before = n;
+    if (nexus_v1_bkr_load_navigation_step(&n, 99) != NEXUS_BKR_LOAD_INVALID ||
+        memcmp(&n, &before, sizeof(n)) ||
+        nexus_v1_bkr_load_navigation_init(&n, 4, 0, 0, 0) ||
+        memcmp(&n, &before, sizeof(n))) return 0;
+    return 1;
+}
+
 static int verify_load_icons(const uint8_t *menu, size_t menu_size,
     const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *rlowfix, size_t rlowfix_size,
     const uint8_t *rhifix, size_t rhifix_size)
@@ -731,16 +774,17 @@ done:
 static int verify_cartridge_scene(const Nexus_V1_SaturnBkrEntry *internal,
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size)
 {
-    const char *roots[8] = {getenv("FIRESTAFF_NEXUS_MULTICARD_DISPLAY"),
+    const char *roots[9] = {getenv("FIRESTAFF_NEXUS_MULTICARD_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_INTERNAL_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_DEVICE_INTERNAL_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_DEVICE_CARTRIDGE_DISPLAY"),
-                            getenv("FIRESTAFF_NEXUS_DEVICE_CANCEL_DISPLAY")};
-    const unsigned selected[8] = {2U, 0U, 1U, 3U, 4U, 5U, 6U, 7U};
-    for (unsigned i = 0; i < 8U; ++i)
+                            getenv("FIRESTAFF_NEXUS_DEVICE_CANCEL_DISPLAY"),
+                            getenv("FIRESTAFF_NEXUS_DEVICE_NEUTRAL_DISPLAY")};
+    const unsigned selected[9] = {2U, 0U, 1U, 3U, 4U, 5U, 6U, 7U, 8U};
+    for (unsigned i = 0; i < 9U; ++i)
         if (roots[i] && *roots[i] &&
             !verify_cartridge_scene_at(roots[i], selected[i], internal,
                 menu, menu_size, font, font_size)) return 0;
@@ -921,6 +965,10 @@ static int verify_multicard_slots(void)
 
 int main(void)
 {
+    if (!verify_load_navigation()) {
+        fprintf(stderr, "FAIL: Nexus Load navigation\n");
+        return 1;
+    }
     if (!verify_load_palette_clock()) return 1;
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     uint8_t *payloads[sizeof(corpus) / sizeof(corpus[0])] = {0};

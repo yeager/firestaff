@@ -52,6 +52,34 @@ int nexus_v1_saturn_bkr_decode_load_cursor(const uint8_t *control, size_t size,
  * Callback dispatch and global dirty flags remain caller-owned. */
 int nexus_v1_saturn_bkr_move_load_cursor(Nexus_V1_SaturnBkrLoadCursor *cursor,
     unsigned direction);
+
+enum {
+    NEXUS_BKR_DEVICE_INTERNAL = 0, NEXUS_BKR_DEVICE_CARTRIDGE = 1,
+    NEXUS_BKR_DEVICE_CANCEL = 2, NEXUS_BKR_DEVICE_NEUTRAL = 3
+};
+enum {
+    NEXUS_BKR_LOAD_DEVICE = 0, NEXUS_BKR_LOAD_SLOT = 1, NEXUS_BKR_LOAD_EXIT = 2
+};
+enum {
+    NEXUS_BKR_LOAD_ACCEPT = 4, NEXUS_BKR_LOAD_BACK = 5
+};
+enum {
+    NEXUS_BKR_LOAD_INVALID = -1, NEXUS_BKR_LOAD_UNCHANGED = 0,
+    NEXUS_BKR_LOAD_REDRAW = 1, NEXUS_BKR_LOAD_REQUEST = 2,
+    NEXUS_BKR_LOAD_EXIT_REQUEST = 3
+};
+typedef struct {
+    unsigned phase, device, cartridge_row;
+    unsigned internal_mask, cartridge_mask;
+} Nexus_V1_BkrLoadNavigation;
+
+/* Bind the available retail slots and the current device and cartridge row.
+ * The masks use bit zero for slot 1. Device availability remains caller-owned. */
+int nexus_v1_bkr_load_navigation_init(Nexus_V1_BkrLoadNavigation *navigation,
+    unsigned device, unsigned cartridge_row, unsigned internal_mask, unsigned cartridge_mask);
+/* Directions use NEXUS_BKR_CURSOR_* or LOAD_ACCEPT/LOAD_BACK. A load request
+ * identifies the selected device and row without applying its payload. */
+int nexus_v1_bkr_load_navigation_step(Nexus_V1_BkrLoadNavigation *navigation, unsigned input);
 /* Bind a moved cursor to the control's pixel geometry. A cursor outside
  * the current viewport is rejected until the viewport reaches it. */
 int nexus_v1_saturn_bkr_load_grid_from_cursor(const uint8_t *control, size_t size,
@@ -188,8 +216,8 @@ int nexus_v1_saturn_bkr_compose_internal_load_nbg0(
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size,
     uint8_t *nbg0, size_t nbg0_size);
 
-/* Device 0 selects internal memory, 1 selects the cartridge and 2 selects
- * Cancel. The device-selection phase has no slot outline. */
+/* Device 0 selects internal memory, 1 selects the cartridge, 2 selects
+ * Cancel and 3 denotes the neutral selection. No slot outline is drawn. */
 int nexus_v1_saturn_bkr_compose_device_selection_nbg0(
     const Nexus_V1_SaturnBkrEntry *internal,
     const Nexus_V1_SaturnBkrEntry *const cartridge[4], unsigned device,
