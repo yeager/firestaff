@@ -11,7 +11,8 @@ The regional bitmap and inline paths execute their qualified nested
 returns and clocked horizontal and vertical video transfers in original-media
 tests. The selected pose draw, lookup, projection and regional tile caller paths
 have separate timed native tests, including the JP second-tile branch and
-clocked transfer. The US caller reaches the next tile boundary. Strict cold replay has yet to reach the pose paths.
+clocked transfer. The JP caller reaches the third tile and the US caller reaches the next
+tile boundary in the composed tests. Strict cold replay has yet to reach the pose paths.
 
 Private Mednafen JP and US gameplay snapshots and physical BRAM can be
 checked with the [offline provenance verifier](THERON_MEDNAFEN_SNAPSHOT.md).

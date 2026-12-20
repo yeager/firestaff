@@ -104,14 +104,32 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(ph->cpu.pc==(zero?0xdac3u:0xda95u));
             ram[9]=0x40; ram[0x7a1]=0x37;
             ram[0x8a]=0x34; ram[0x8b]=0x12; ram[0x8c]=0x78; ram[0x8d]=0x56;
-            unsigned steps=0, vdc_entries=0;
-            while((ph->cpu.pc!=(zero?0xdac9u:0xa18cu) || probe->tia.active) && steps++<20000u) {
+            unsigned steps=0, vdc_entries=0, caller_transfers=0;
+            while((ph->cpu.pc!=(zero?0xdac9u:0xa1bau) || probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
                     ram[0x1eb]^=1;
                     assert(!theron_v1_startup_low_us_glyph_return_step(&ph->bus,&ph->cpu,&rejected));
                     ram[0x1eb]^=1;
                     assert(ph->cpu.sp==0xe8u && rejected==0);
+                }
+                if(ph->cpu.pc==0xa283u) {
+                    unsigned rejected=0;
+                    ram[0x1e2]^=1;
+                    assert(!gr_us_tile_caller_step(&ph->bus,&ph->cpu,&rejected,0xe6u));
+                    ram[0x1e2]^=1;
+                    assert(ph->cpu.sp==0xe1u && rejected==0);
+                }
+                if(ph->cpu.pc==0xa1b9u) {
+                    assert(ram[0x95]==ram[0x93] && ram[0x96]==ram[0x94]);
+                }
+                if(ph->cpu.pc==0xa1b2u) {
+                    ++caller_transfers;
+                    unsigned rejected=0;
+                    ram[0x1e2]^=1;
+                    assert(!gr_us_tile_caller_transfer(&probe->tia,&ph->bus,&ph->cpu,0xe6u,3u));
+                    ram[0x1e2]^=1;
+                    assert(!probe->tia.active && ph->cpu.sp==0xe1u && rejected==0);
                 }
                 if(ph->cpu.pc==0xa18au) {
                     unsigned rejected=0;
@@ -166,15 +184,16 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<20000u && !probe->startup_low_us_resume && !probe->tia.active &&
-                   ph->cpu.sp==(zero?0xee:0xe3) && ram[9]==(zero?0x42:0x41));
+                   ph->cpu.sp==(zero?0xee:0xe1) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
                 assert(ram[7]==0x37 && ph->bus.mpr[5]==0x71 &&
                     ph->bus.mpr[4]==0x74 &&
                     ram[0x1e4]==0x31 && ram[0x1e5]==0xa3 &&
                     ram[0x1e7]==0x7a && ram[0x1e8]==0x5e &&
-                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe3);
-                assert(vdc_entries==2 && ram[0x1e2]==0x8bu && ram[0x1e3]==0xa1u);
+                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe1);
+                assert(vdc_entries==2 && caller_transfers==1 &&
+                       ram[0x1e2]==0x9fu && ram[0x1e3]==0xa1u);
                 assert((uint8_t)(ram[0x90]^ram[0x91])==0xffu && ram[0x92]==0);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
@@ -1816,6 +1835,56 @@ static void check_region(const char *path,const char *md5,bool jp)
                                 }
                                 assert(host.cpu.pc==0xa253u && host.cpu.sp==0xe3u &&
                                     transfers>=3);
+                                assert(gr_jp_pose_address_step(&host.bus,&host.cpu,
+                                    &cycles,0xe6u) && cycles==8 &&
+                                    host.cpu.pc==0xa2aeu && host.cpu.sp==0xe1u &&
+                                    ram[0x1e2]==0x54 && ram[0x1e3]==0xa2);
+                                assert(gr_jp_pose_address_transfer(&tia,&host.bus,
+                                    &host.cpu,0xe6u,3));
+                                do { tile_result=theron_v1_native_loaded_tia_step(
+                                    &tia,&host.bus,&host.cpu,&clock,1000); }
+                                while(tile_result==THERON_NATIVE_TIA_STEP);
+                                assert(tile_result==THERON_NATIVE_TIA_DONE &&
+                                    host.cpu.pc==0xa2b5u);
+                                assert(gr_jp_pose_address_step(&host.bus,&host.cpu,
+                                    &cycles,0xe6u) && cycles==7 &&
+                                    host.cpu.pc==0xa255u && host.cpu.sp==0xe3u);
+                                assert(gr_jp_pose_address_step(&host.bus,&host.cpu,
+                                    &cycles,0xe6u) && cycles==7 &&
+                                    host.cpu.pc==0xa407u && host.cpu.sp==0xe1u);
+                                for(unsigned n=0;host.cpu.pc!=0xa258u && n<24;n++)
+                                    assert(gr_jp_tile_caller_step(&host.bus,&host.cpu,
+                                        &cycles,0xe6u) && cycles);
+                                assert(host.cpu.pc==0xa258u && host.cpu.sp==0xe3u);
+                                transfers=0;
+                                for(unsigned n=0;host.cpu.pc!=0xa26bu && n<5000;n++) {
+                                    if(host.cpu.pc==0xa37du || host.cpu.pc==0xa386u ||
+                                       host.cpu.pc==0xa3e9u || host.cpu.pc==0xa3f2u) {
+                                        assert(gr_jp_tile_vdc_transfer(
+                                            &tia,&host.bus,&host.cpu,0xe6u,3));
+                                        do { tile_result=theron_v1_native_loaded_tia_step(
+                                            &tia,&host.bus,&host.cpu,&clock,1000); }
+                                        while(tile_result==THERON_NATIVE_TIA_STEP);
+                                        assert(tile_result==THERON_NATIVE_TIA_DONE);
+                                        ++transfers;
+                                    } else if(host.cpu.pc>=0xa33eu && host.cpu.pc<=0xa356u) {
+                                        assert(gr_jp_third_tile_step(&host.bus,&host.cpu,
+                                            &cycles,0xe6u) && cycles);
+                                    } else if(host.cpu.pc>=0xa3fbu && host.cpu.pc<=0xa414u) {
+                                        assert(gr_jp_tile_caller_step(&host.bus,&host.cpu,
+                                            &cycles,0xe6u) && cycles);
+                                    } else if(host.cpu.pc>=0xa258u && host.cpu.pc<=0xa268u) {
+                                        assert(gr_jp_pose_tiles_step(&host.bus,&host.cpu,
+                                            &cycles,0xe6u) && cycles);
+                                    } else {
+                                        assert((gr_jp_compact_tile_setup_step(
+                                            &host.bus,&host.cpu,&cycles,0xe6u) ||
+                                            gr_jp_tile_vdc_step(&host.bus,&host.cpu,
+                                                &cycles,0xe6u)) && cycles);
+                                    }
+                                }
+                                assert(host.cpu.pc==0xa26bu && host.cpu.sp==0xe3u &&
+                                    transfers>=6);
                                 memcpy(host.bus.mpr,glyph_mpr,sizeof glyph_mpr);
                                 host.cpu.pc=0x5e3d; host.cpu.sp=0xec;
                                 ram[4]^=1;

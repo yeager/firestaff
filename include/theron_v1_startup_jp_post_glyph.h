@@ -9,7 +9,11 @@ static inline bool gr_jp_third_tile_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-5u) ||
     !gr_nested_glyph_frame(b,true,sp) ||
-    !(gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa323u) ||
+    !((gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa261u) &&
+       gr_code(b,0xa25fu,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa26au) &&
+       gr_code(b,0xa268u,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa323u) ||
       gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa335u)) ||
     !gr_code(b,0xa322,(const uint8_t[]){0x44,0x1a},2) ||
     !gr_glyph_hash(b,0xa33e,25,0xd4b9d9f2u) ||
