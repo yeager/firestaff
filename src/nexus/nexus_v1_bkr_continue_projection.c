@@ -1,5 +1,6 @@
 #include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_game.h"
+#include "nexus_v1_face_bin.h"
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_world.h"
 
@@ -171,7 +172,7 @@ int nexus_v1_bkr_continue_resolve_pose(
     return 1;
 }
 
-int nexus_v1_bkr_continue_apply_vitals(
+static int bkr_continue_party_valid(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool)
 {
@@ -188,6 +189,26 @@ int nexus_v1_bkr_continue_apply_vitals(
         for (j = 0; j < i; ++j)
             if (pool->party[j] == index) return 0;
     }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_portraits(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool)
+{
+    uint32_t i;
+    if (!bkr_continue_party_valid(payload, pool)) return 0;
+    for (i = 0; i < payload->champion_count; ++i)
+        if (payload->champion_face_index[i] >= NEXUS_FACE_BIN_PORTRAIT_COUNT) return 0;
+    for (i = 0; i < payload->champion_count; ++i)
+        pool->champions[pool->party[i]].portrait_index = payload->champion_face_index[i];
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_vitals(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool)
+{
+    uint32_t i;
+    if (!bkr_continue_party_valid(payload, pool)) return 0;
     for (i = 0; i < payload->champion_count; ++i) {
         Nexus_V1_Champion *champion = &pool->champions[pool->party[i]];
         champion->health = payload->champion_health_current[i];

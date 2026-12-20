@@ -118,6 +118,9 @@ static int check_card(const char *root, const Corpus *c)
                     digest, sizeof(digest)) ||
                 strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
                 return 0;
+            for (unsigned j = 0; j < payload.champion_count; ++j)
+                if (wram[0x7fba0U + j * 0x13cU + 0x32U] !=
+                    payload.champion_face_index[j]) return 0;
             {
                 uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
                 unsigned count;
@@ -221,6 +224,21 @@ static int check_card(const char *root, const Corpus *c)
         pool.party[i] = (int)(c->count - 1 - i);
         pool.champions[i].health = 100 + (int)i;
         pool.champions[i].mana = 200 + (int)i;
+    }
+    {
+        Nexus_V1_ChampionPool portraits = pool, wanted = pool;
+        Nexus_V1_SaturnBkrNexusPayloadReceipt bad = payload;
+        for (i = 0; i < c->count; ++i) {
+            unsigned index = bytes[0x11cU + i * 0xe0U + 6U];
+            if (payload.champion_face_index[i] != index || index >= 20U) return 0;
+            wanted.champions[wanted.party[i]].portrait_index = (int)index;
+        }
+        if (!nexus_v1_bkr_continue_apply_portraits(&payload, &portraits) ||
+            memcmp(&portraits, &wanted, sizeof(portraits))) return 0;
+        portraits = pool;
+        bad.champion_face_index[c->count - 1U] = 255U;
+        if (nexus_v1_bkr_continue_apply_portraits(&bad, &portraits) ||
+            memcmp(&portraits, &pool, sizeof(pool))) return 0;
     }
     expected = pool;
     for (i = 0; i < c->count; ++i) {

@@ -48,6 +48,9 @@ typedef struct {
     uint32_t payload_bytes;
     uint32_t champion_count;
     uint32_t party_leader_index;
+    /* Retail FUN_0602eb4c copies record +0x06 to runtime +0x32,
+     * the FACE.BIN index used by FUN_060355c4. */
+    uint8_t champion_face_index[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     /* Retail BKR byte +0x09 maps to champion runtime +0x35. Its domain
      * meaning is unresolved; keep the byte opaque until its consumer is bound. */
     union {

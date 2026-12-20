@@ -169,7 +169,7 @@ int main(void) {
     }
     if (pool.champions[0].alive != 0 ||
         pool.champions[0].roster_row_available != 1 ||
-        pool.champions[0].portrait_index != -1) return 1;
+        pool.champions[0].portrait_index != 0) return 1;
     if (nexus_v1_champion_recruit(&pool, 0) != 0 ||
         nexus_v1_champion_recruit(&pool, 1) != 1) return 1;
     {
@@ -201,7 +201,7 @@ int main(void) {
         for (row = 0; row < NEXUS_NEXUS_PLRD_CHAMPION_COUNT; ++row) {
             if (pool.champions[row].portrait_type !=
                     retail_portrait_types[row] ||
-                pool.champions[row].portrait_index != -1) return 1;
+                pool.champions[row].portrait_index != row) return 1;
         }
     }
     if (!english_source) {

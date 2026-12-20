@@ -33,6 +33,11 @@ int nexus_v1_bkr_continue_apply_vitals(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool);
 
+/* Apply the saved FACE.BIN indices to an already bound party in record
+ * order. Invalid indices or party bindings leave the pool unchanged. */
+int nexus_v1_bkr_continue_apply_portraits(
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool);
+
 /* Project the direct header stores from retail FUN_0602eb4c into an
  * existing Saturn-order world context. The caller supplies the initial
  * context and owns indirect initialization and all unmapped bytes. This

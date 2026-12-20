@@ -269,3 +269,18 @@ capacity. The record contents remain opaque.
 All four retained retail saves have zero timeline records. The two-champion
 WRAM snapshot confirms the cleared table. Nonempty timeline behavior is
 supported by the decompiled loop and still needs an authentic runtime capture.
+
+## Portrait indices
+
+Retail `FUN_0602eb4c` copies each saved record's byte `+0x06` to runtime
+`+0x32`. The loader calls `FUN_060355c4` for the slot. That routine obtains
+the slot through `FUN_06036b58` and uses `+0x32` to index the FACE.BIN
+offset table. The two-champion WRAM snapshot confirms the saved indices at
+the corresponding runtime record offsets.
+
+`nexus_v1_bkr_continue_apply_portraits` applies these indices to a party
+whose record order is already bound. It validates every index before writing.
+The indices identify portraits, and do not establish the identity or name of
+a champion. The New Game initializer `FUN_0603b014` stores its PLRD ordinal
+at the same runtime offset and calls the same face loader, so the native
+roster loader now retains the corresponding FACE.BIN index.
