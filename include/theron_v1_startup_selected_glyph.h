@@ -1,6 +1,7 @@
 #ifndef THERON_V1_STARTUP_SELECTED_GLYPH_H
 #define THERON_V1_STARTUP_SELECTED_GLYPH_H
 #include "theron_v1_startup_selected_map.h"
+#include "theron_v1_startup_low_us_glyph_copy.h"
 #include "theron_v1_native_collision_glyph_address.h"
 
 static inline bool sc_glyph_parent(TheronV1SceneColdMappedBus *b,bool jp)
@@ -12,18 +13,19 @@ static inline bool sc_glyph_parent(TheronV1SceneColdMappedBus *b,bool jp)
 }
 /* The US list receives its own JSR frame. The two glyph calls retain
  * a saved Y above that frame. */
-static inline bool sc_glyph_us_list(TheronV1SceneColdMappedBus *b,
- TheronV1ColdCpu *cpu,unsigned *cycles)
+static inline bool sc_glyph_us_list_impl(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool low)
 {
  const uint8_t code[]={0xc2,0xb1,0x99,0xf0,0x18,0xc9,0x0a,0xf0,0x18,
   0xc9,0x0d,0xd0,0x06,0x5a,0x20,0x91,0xa2,0x80,0x06,0x5a,0x20,0x10,
   0xa1,0x44,0x0e,0x7a,0xc8,0x80,0xe4,0x8c,0x74,0x28,0x60,0x5a,0x20,
   0x91,0xa2,0x80,0xf2};
- if(!cpu || !cycles || (cpu->p&0x28u) || !sc_glyph_parent(b,false) ||
-    !sc_word(b,0xed,0x5e55u) || !sc_code(b,0xa31b,code,sizeof code)) return false;
+ if(!cpu || !cycles || (cpu->p&0x28u) || !(low ? lus_copy_outer(b) : (sc_glyph_parent(b,false) &&
+    sc_word(b,0xed,0x5e55u))) || !sc_code(b,0xa31b,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
- if(c.sp!=((c.pc==0xa329u || c.pc==0xa32fu || c.pc==0xa33du ||
-             c.pc==0xa32cu || c.pc==0xa334u || c.pc==0xa340u)?0xebu:0xecu))
+ uint8_t expected=(c.pc==0xa329u || c.pc==0xa32fu || c.pc==0xa33du ||
+             c.pc==0xa32cu || c.pc==0xa334u || c.pc==0xa340u)?0xebu:0xecu;
+ if(c.sp!=(uint8_t)(expected-(low?6u:0u)))
   return false;
  switch(c.pc) {
  case 0xa31b: c.y=0; ++c.pc; n=2; break;
@@ -63,6 +65,12 @@ static inline bool sc_glyph_us_list(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+static inline bool sc_glyph_us_list(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return sc_glyph_us_list_impl(b,cpu,cycles,false); }
+static inline bool gr_low_us_list_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return sc_glyph_us_list_impl(b,cpu,cycles,true); }
 /* The wrapper is called after PHY in the selected list. A nested
  * $A415/$A291 call remains a separate handoff. */
 static inline bool sc_glyph_wrapper(TheronV1SceneColdMappedBus *b,

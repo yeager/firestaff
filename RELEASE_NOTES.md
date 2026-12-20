@@ -1,5 +1,7 @@
 # Firestaff v3.0.600
 
+- Extend native Theron low-frame glyph and renderer returns. Strict gameplay remains partial.
+
 - Extend native Theron pose and glyph returns. Strict gameplay remains partial.
 
 - Correct native Theron JP bridge dispatch. Strict replay remains partial.

@@ -36,6 +36,42 @@ static void check_region(const char *path,const char *md5,bool jp)
         jp?0x04:0x07,0x42,0x3f,0x40};
     memcpy(ram+0x1f3,frame,sizeof frame);
     if (!jp) {
+      {
+        /* Low-US list after the second glyph wrapper. Both the return
+         * character and ordinary glyph exercise the actual bridge. */
+        uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+        TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe); assert(probe);
+        TheronV1HostLineClock line={0};
+        TheronV1HostAudioClockBridge clock={.line=&line};
+        probe->stage.runtime.host=host;
+        TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
+        probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
+        probe->phase=BOOT_LOADED; probe->startup_ready=true;
+        probe->startup_low_us_resume=true; probe->startup_low_us_advanced=true;
+        probe->speed=THERON_CPU_CLOCK_HIGH;
+        ph->bus.mpr[3]=0x6f; ph->bus.mpr[5]=0x71; ph->bus.mpr[6]=0x6a;
+        const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+            0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(ram+0x1ef,outer,16);
+        ram[0]=0x68; ram[1]=0xb5; ram[2]=0xda; ram[3]=0x63; ram[4]=0x5e;
+        ram[0x1eb]=0x70; ram[0x1e7]=0x77; ram[0x1e8]=0x5e;
+        ram[0x99]=0; ram[0x9a]=0x21;
+        for(unsigned empty=0;empty<2;empty++) {
+            ram[0x100]=empty?0:0x41;
+            ph->cpu=(TheronV1ColdCpu){.pc=0xa31c,.sp=0xe6,.p=0};
+            probe->startup_low_us_resume=true; probe->startup_low_us_advanced=true;
+            unsigned n=0;
+            while(ph->cpu.pc!=0xa110u && ph->cpu.pc!=0x5e78u && n++<20u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(probe->remaining!=0);
+            }
+            assert(n<20u && ph->cpu.pc==(empty?0x5e78u:0xa110u));
+            assert(ph->cpu.sp==(empty?0xe8u:0xe3u));
+        }
+        free(probe); memcpy(ram,saved,sizeof saved);
+      }
+
         /* Actual low US bitmap, $DA8E -> $5D99 -> $DDB3 ->
          * $4628 -> $5D9E -> $DA91, using the original mapped banks. */
         uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
@@ -108,7 +144,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             bool advanced=false;
             while(((zero?ph->cpu.pc!=0xdac9u:
                        (!advanced || (ph->cpu.pc!=0xa110u && ph->cpu.pc!=0xa291u &&
-                                       ph->cpu.pc!=0x5e7bu))) ||
+                                       ph->cpu.pc!=0x5e8bu))) ||
                     probe->tia.active) && steps++<20000u) {
                 if(ph->cpu.pc==0x5e78u) {
                     unsigned rejected=0;
@@ -117,6 +153,17 @@ static void check_region(const char *path,const char *md5,bool jp)
                     ram[0x1eb]^=1;
                     assert(ph->cpu.sp==0xe8u && rejected==0);
                 }
+                if(ph->cpu.pc==0x5e7bu) {
+                    assert(ram[0x1e7]==0x7au && ram[0x1e8]==0x5eu);
+                    unsigned rejected=0;
+                    ram[0x1ef]^=1;
+                    assert(!lus_render_finish_step(&ph->bus,&ph->cpu,&rejected));
+                    ram[0x1ef]^=1;
+                    assert(ph->cpu.sp==0xe8u && rejected==0);
+                }
+                if(ph->cpu.pc==0x5e84u) {
+                    assert(ph->cpu.sp==0xeau && ph->cpu.x==5);
+                    }
                 if(ph->cpu.pc==0xa336u) {
                     advanced=true;
                     unsigned rejected=0;
@@ -217,17 +264,15 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<20000u && !probe->startup_low_us_resume && !probe->tia.active &&
-                   ph->cpu.sp==(zero?0xee:0xe8) && ram[9]==(zero?0x42:0x41));
+                   ph->cpu.sp==(zero?0xee:0xeau) && ram[9]==(zero?0x42:0x41));
             if(!zero) {
                 uint8_t lo,hi;
                 assert(ram[7]==0x37 && ph->bus.mpr[5]==0x71 &&
                     ph->bus.mpr[4]==0x74 &&
-                    ram[0x1e7]==0x7a && ram[0x1e8]==0x5e &&
-                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xe8);
+                    ram[1]==0xb5 && ram[2]==0xda && ram[3]==0x63 && ram[4]==0x5e && ph->cpu.sp==0xeau);
                 assert(vdc_entries>=3 && caller_transfers>=2 &&
                        advanced && !probe->startup_low_us_advanced &&
-                       ph->cpu.pc==0x5e7bu && ram[0x1e7]==0x7au && ram[0x1e8]==0x5eu);
-                assert((uint8_t)(ram[0x90]^ram[0x91])==0xffu);
+                       ph->cpu.pc==0x5e8bu && ram[0x1e8]==5u);
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab8,0x34));
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,0xdab9,0x12));
                 assert(theron_v1_scene_cold_bus_read(&ph->bus,0xdab8,&lo) && lo==0x34);
@@ -2056,7 +2101,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                                 }
                                 assert(host.cpu.pc==0xa29du && host.cpu.sp==0xe3u &&
                                     transfers>=6);
-                                uint8_t last_ram[8192]; memcpy(last_ram,ram,sizeof last_ram);
+                                uint8_t last_ram[8192],last_mpr[8]; memcpy(last_ram,ram,sizeof last_ram); memcpy(last_mpr,host.bus.mpr,8);
                                 TheronV1ColdCpu rest_return=host.cpu;
                                 ram[0x9d]=0;
                                 assert(gr_jp_pose_last_step(&host.bus,&host.cpu,&cycles,0xe6u));
@@ -2079,7 +2124,27 @@ static void check_region(const char *path,const char *md5,bool jp)
                                     assert(gr_jp_post_glyph_step(&host.bus,&host.cpu,
                                         &cycles,0xe6u) && cycles);
                                 assert(host.cpu.pc==0x5e55u && host.cpu.sp==0xe8u);
-                                host.cpu=rest_return; memcpy(ram,last_ram,sizeof last_ram); ram[0x9d]=1;
+                                for(unsigned n=0;host.cpu.pc!=0x5e5eu && n<8;n++)
+                                    assert(gr_low_jp_return_step(&host.bus,&host.cpu,&cycles) && cycles);
+                                assert(host.cpu.pc==0x5e5eu && host.cpu.sp==0xeau);
+                                assert(gr_low_jp_return_tii(&tia,&host.bus,&host.cpu,3));
+                                do { tile_result=theron_v1_native_loaded_tia_step(
+                                    &tia,&host.bus,&host.cpu,&clock,1000); }
+                                while(tile_result==THERON_NATIVE_TIA_STEP);
+                                assert(tile_result==THERON_NATIVE_TIA_DONE);
+                                for(unsigned n=0;host.cpu.pc!=0xdaa7u && n<32;n++)
+                                    assert(gr_low_jp_return_step(&host.bus,&host.cpu,&cycles) && cycles);
+                                assert(host.cpu.pc==0xdaa7u && host.cpu.sp==0xeeu &&
+                                    host.bus.mpr[5]==0x70u);
+                                uint8_t next_x,next_y;
+                                assert(theron_v1_scene_cold_bus_read(&host.bus,0xdaaa,&next_x));
+                                assert(theron_v1_scene_cold_bus_read(&host.bus,0xdaab,&next_y));
+                                for(unsigned n=0;host.cpu.pc!=0x5e3du && n<32;n++)
+                                    assert(theron_v1_startup_low_jp_glyph_step(
+                                        &host.bus,&host.cpu,&cycles) && cycles);
+                                assert(host.cpu.pc==0x5e3du && host.cpu.sp==0xecu &&
+                                    host.cpu.x==next_x && host.cpu.y==next_y);
+                                host.cpu=rest_return; memcpy(ram,last_ram,sizeof last_ram); memcpy(host.bus.mpr,last_mpr,8); ram[0x9d]=1;
                                 for(unsigned n=0;host.cpu.pc!=0xa2aeu && n<5000;n++) {
                                     if(host.cpu.pc==0xa37du || host.cpu.pc==0xa386u ||
                                        host.cpu.pc==0xa3e9u || host.cpu.pc==0xa3f2u) {
