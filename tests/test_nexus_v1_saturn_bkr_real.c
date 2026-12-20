@@ -71,28 +71,37 @@ static int read_file(const char *path, uint8_t **out, size_t *out_size)
     return 1;
 }
 
-static int verify_load_icons(const uint8_t *menu, size_t menu_size)
+static int verify_load_icons(const uint8_t *menu, size_t menu_size,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size)
 {
-    const char *root = getenv("FIRESTAFF_NEXUS_LOAD_VDP1_CAPTURE");
-    static const char *names[] = {"vdp1-vram.bin", "vdp1-fbs.bin"};
+    const char *root = getenv("FIRESTAFF_NEXUS_LOAD_DISPLAY_CAPTURE");
+    static const char *names[] = {"vdp1-vram.bin", "vdp1-fbs.bin", "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
     static const char *hashes[] = {
         "e6890e9025831487693850105058e2465499bdb207055d84ec7173d82b721529",
-        "0cb959a01def58d21d86679208f044af333dd13b8eba47c5fa2408abdc630826"
+        "0cb959a01def58d21d86679208f044af333dd13b8eba47c5fa2408abdc630826",
+        "1fee56a536e09babb178a12f3aa4709a668e7bbef09c06c2ed4ed934222720d2",
+        "4063a752a179087b00d57e7e2fdba4b7296709c8824e5bf6a9dde5cfe71a4573",
+        "a0d1c9644f59eddfaafb149bc46ce8a9b30860bdf3931163c360f8046475c7ec"
     };
     static const size_t addresses[] = {0x1a0U, 0x1c0U, 0x160U};
-    uint8_t *data[2] = {0};
-    size_t lengths[2] = {0};
+    static const size_t sizes[] = {0x80000U, 0x80000U, 0x80000U, 0x1000U, 512U};
+    uint8_t *data[5] = {0};
+    size_t lengths[5] = {0};
     Nexus_V1_SceneVdp1WordSurface *surface = NULL, *native = NULL;
     Nexus_V1_SceneVdp1RasterState state = {0};
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+    Nexus_V1_Vdp2SceneFrame *actual = NULL, *expected_frame = NULL;
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+    Nexus_V1_Vdp2SceneInput display = {0};
     char path[2048], digest[65];
     unsigned count = 0;
     int ok = 0;
     if (!root || !*root) return 1;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         int n = snprintf(path, sizeof(path), "%s/%s", root, names[i]);
         if (n < 0 || (size_t)n >= sizeof(path) ||
-            !read_file(path, &data[i], &lengths[i]) || lengths[i] != 0x80000U ||
+            !read_file(path, &data[i], &lengths[i]) || lengths[i] != sizes[i] ||
             firestaff_x68k_media_receipt_sha256_hex(data[i], lengths[i], digest, sizeof(digest)) ||
             strcmp(digest, hashes[i])) goto done;
     }
@@ -131,6 +140,45 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
         }
     }
     if (!count) goto done;
+    /* Retain the captured later commands and other sprites while replacing
+     * only the independently verified icon pixels with source-rendered words. */
+    for (unsigned y = 0; y < NEXUS_FB_H; ++y) {
+        for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+            size_t pos = y * NEXUS_FB_W + x;
+            size_t bus = (y * 512U + x) * 2U;
+            uint16_t captured = (uint16_t)(((uint16_t)data[1][bus] << 8U) | data[1][bus + 1U]);
+            int border = ((x == 287U || x == 313U) && y >= 171U && y <= 197U) ||
+                ((y == 171U || y == 197U) && x >= 287U && x <= 313U);
+            native->words[pos] = captured;
+            if (border || surface->command_owner[pos] < 11U || surface->command_owner[pos] > 13U)
+                surface->words[pos] = captured;
+        }
+    }
+    actual = malloc(sizeof(*actual));
+    expected_frame = malloc(sizeof(*expected_frame));
+    if (!actual || !expected_frame) goto done;
+    display.display_state_verified = 1;
+    display.vram = data[2]; display.vram_size = lengths[2];
+    display.cram = data[3]; display.cram_size = lengths[3];
+    display.registers = data[4]; display.registers_size = lengths[4];
+    display.display = native;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(expected_frame, &display, &composition)) goto done;
+    display.display = surface;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(actual, &display, &composition) ||
+        memcmp(actual, expected_frame, sizeof(*actual))) goto done;
+    {
+        unsigned phase;
+        uint16_t palette[256];
+        unsigned selected = ((unsigned)data[3][0x106U] << 8U) | data[3][0x107U];
+        for (phase = 0; phase < 32U; ++phase) {
+            if (nexus_v1_saturn_bkr_load_nbg0_palette(menu, menu_size,
+                    rhifix, rhifix_size, phase, palette, 256U) && palette[0x83] == selected) break;
+        }
+        if (phase == 32U || !nexus_v1_bkr_compose_first_load_scene(actual, &display, entry,
+                menu, menu_size, rlowfix, rlowfix_size, rhifix, rhifix_size,
+                phase, &composition) || memcmp(actual, expected_frame, sizeof(*actual))) goto done;
+        printf("PASS: source Load NBG0 and icon composition match frame 559 (palette phase %u)\n", phase);
+    }
     {
         uint8_t pixels[256], saved[256];
         memset(pixels, 0x5a, sizeof(pixels));
@@ -146,7 +194,8 @@ static int verify_load_icons(const uint8_t *menu, size_t menu_size)
     printf("PASS: %u source-bound Load icon pixels match retail VDP1 framebuffer\n", count);
     ok = 1;
 done:
-    free(data[0]); free(data[1]); free(surface); free(native);
+    for (unsigned i = 0; i < 5; ++i) free(data[i]);
+    free(surface); free(native); free(actual); free(expected_frame);
     return ok;
 }
 
@@ -186,7 +235,8 @@ static int verify_load_scene(const Nexus_V1_SaturnBkrEntry *entry)
             firestaff_x68k_media_receipt_sha256_hex(data[i], lengths[i], digest, sizeof(digest)) ||
             strcmp(digest, hashes[i]))) goto done;
     }
-    if (!verify_load_icons(data[3], lengths[3])) goto done;
+    if (!verify_load_icons(data[3], lengths[3], entry, data[4], lengths[4],
+            data[5], lengths[5])) goto done;
     sprites = calloc(1, sizeof(*sprites));
     actual = malloc(sizeof(*actual));
     expected = malloc(sizeof(*expected));

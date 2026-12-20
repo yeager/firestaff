@@ -164,7 +164,7 @@ the existing Ymir adapter. The caller supplies verified same-frame
 command and coordinate state.
 
 The real-data test can compare the resulting pixels with the frame-559
-VDP1 framebuffer. Set `FIRESTAFF_NEXUS_LOAD_VDP1_CAPTURE` to the
+VDP1 framebuffer. Set `FIRESTAFF_NEXUS_LOAD_DISPLAY_CAPTURE` to the
 directory containing the hash-pinned `vdp1-vram.bin` and
 `vdp1-fbs.bin` from the paired capture. The later command 14 outline
 overwrites the selected icon's border, which is excluded from this
@@ -178,3 +178,13 @@ and verified state without requiring a VRAM snapshot. The caller must
 establish the command-to-slot binding. The capture adapter additionally
 checks the source bytes against VRAM. The real-data test compares both
 paths' complete word and ownership surfaces.
+
+
+The paired display regression also composes the reconstructed first-slot
+NBG0 and source-rendered icons with frame-559 VDP2 state. It matches the
+reference composition using the captured framebuffer and VDP2 memory.
+Other VDP1 commands, including the later outline, are retained from the
+capture in this test. The matching palette phase is 3. This comparison
+does not establish native ownership of those other commands.
+The display capture directory must contain the paired VDP1 and VDP2
+VRAM, framebuffer, CRAM and register files used by the test.
