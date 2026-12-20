@@ -477,7 +477,8 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         int beforeCount=g->count+1;
         int caster=weakFinish?-1:s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
-        if(caster>=0 && g->creatureType==10 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
+        if(caster>=0 && (g->creatureType==10 || gi==19 || gi==22) &&
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
             M11_GameView_GetSkillLevel(s,caster,16)<4)
             caster=-1;
         /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
@@ -753,9 +754,12 @@ static int dm1cavern_button(M11_GameViewState *s,unsigned char *fb,int x,int y,i
 }
 static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
 {
+    int target=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+        s->world.party.mapIndex==1&&s->world.party.mapX==14&&
+        s->world.party.mapY==28?1:512;
     for(int meal=0;meal<8;meal++) {
         int recipient=-1;
-        for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].food<512&&
+        for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].food<target&&
             (recipient<0||s->world.party.champions[hero].food<s->world.party.champions[recipient].food))recipient=hero;
         if(recipient<0)return 1;
         unsigned short food=THING_NONE;int owner=-1,slot=-1;

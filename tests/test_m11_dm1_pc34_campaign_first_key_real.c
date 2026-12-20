@@ -5351,6 +5351,15 @@ int main(void)
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
     dm1cavern_automatic_shelter_enabled = 1;
     puts("PASS natural PC34 campaign through fourth Gold exit and actual map3 arrival");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_ARRIVAL_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 30, 31, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 map3 arrival endpoint" :
+                        "FAIL normal-resource PC34 map3 arrival endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");
     puts("PASS natural PC34 campaign through original map3 first supply floor");
@@ -5363,6 +5372,15 @@ int main(void)
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 6, 18, 0) &&
+            dm1cavern_owners(&state, 0x28fe) == 1;
+        puts(verified ? "PASS normal-resource PC34 map3 west-food endpoint" :
+                        "FAIL normal-resource PC34 map3 west-food endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");

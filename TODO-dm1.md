@@ -4,15 +4,30 @@ Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.
 
-## Normal-resource PC34 continuation after first map-2 descent (2026-12-20)
+## Normal-resource PC34 continuation after map 3 west food (2026-12-20)
 
-The original-media replay with the committed normal-resource profile now
+The focused original-media replay now passes Creature Cavern, the Gem room,
+the Ra alcove, Time Is Of The Essence, fourth Gold, map 3 first supply and
+Gold, Teowand, and west food at `(6,18,N)`, tick 28449. It uses no HP/mana
+resource assistance. The continuous normal-resource run then stops during
+the Door55 prisoner approach: a generated Worm blocks the door, and IAIDO
+dies during the long crush at tick 28815. A reverted formation trial moved
+IAIDO behind the other champions through real F0070 input; the Worm then
+died at tick 28889, but the route stopped farther north at tick 28973.
+Find a surviving native route past that live frontier before claiming the
+prisoner release or map 4 handoff. The assisted full ending remains separate
+evidence. Mirror lifecycle, asset census, and focused plate/door checks do
+not prove all rendered pixels or interactions.
+
+## Earlier normal-resource PC34 Creature Cavern diagnostics (2026-12-20)
+
+The earlier original-media replay with the normal-resource profile
 passes the live Copper Mummy, fountain and gate, the first map-2 descent,
 central chest, Matrix Gold and first exit lock. Its normal-resource controller
 omits five extra idle ticks after each Katana Slash in the Copper and northern
 Mummy encounters; the existing cooldown paths still consume native ticks.
-The assisted profile retains its former timing. The next
-stop is Creature Cavern group 19 at tick 13157, map 2 `(17,24,E)`:
+The assisted profile retains its former timing. That replay's next
+stop was Creature Cavern group 19 at tick 13157, map 2 `(17,24,E)`:
 WUUF drops from HP 8 to 0 during the attempted long shelter retreat. The
 replay does not prove a complete unassisted campaign. Find a surviving route
 using native movement, combat and healing before claiming later progression.
