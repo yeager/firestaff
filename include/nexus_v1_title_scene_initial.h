@@ -211,6 +211,18 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, Nexus_V1_TitleState2Call call,
     unsigned layer);
 
+typedef struct {
+    int processed, sound_pending;
+    int32_t sound_command;
+} Nexus_V1_TitleState2Result;
+
+/* Apply the state-two stores and supported display effects transactionally.
+ * A pending sound command must be delivered to the audio transport by the
+ * caller. Failure leaves RAM and the result unchanged. */
+int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result);
+
 /* Derive the title's centered raster geometry for the verified full-screen
  * viewport. Register words establish the supported display mode. User clip,
  * texture ownership and command ordering remain independently owned. */

@@ -728,6 +728,59 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, uint32_t mask,
+    Nexus_V1_TitleState2Result *result)
+{
+    Nexus_V1_TitleState2Plan plan;
+    Nexus_V1_TitleState2Result output = {0};
+    uint8_t *staged;
+    int ok = 0;
+    if (!verified || ram_size != 0x100000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)result, sizeof(*result)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)result, sizeof(*result))) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    if (!nexus_v1_title_state2_step(dm, dm_size, staged, ram_size, verified,
+            ticks, mask, &plan)) goto done;
+    output.processed = plan.processed;
+    for (size_t i = 0; i < plan.count; ++i) {
+        const Nexus_V1_TitleState2Event *event = &plan.events[i];
+        switch (event->call) {
+        case NEXUS_V1_TITLE_STATE2_FADE:
+            if (!nexus_v1_title_state2_fade(dm, dm_size, staged, ram_size,
+                    verified, event->r4, event->r5)) goto done;
+            break;
+        case NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES:
+        case NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES:
+            if (!nexus_v1_title_state2_sprite_priorities(dm, dm_size, staged,
+                    ram_size, verified, event->call)) goto done;
+            break;
+        case NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL:
+        case NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL:
+            if (!nexus_v1_title_state2_normal_display(dm, dm_size, staged,
+                    ram_size, verified, event->call, event->r4)) goto done;
+            break;
+        case NEXUS_V1_TITLE_STATE2_SOUND:
+            if (output.sound_pending || event->r5) goto done;
+            output.sound_pending = 1;
+            output.sound_command = event->r4 <= INT32_MAX ? (int32_t)event->r4 :
+                -1 - (int32_t)(UINT32_MAX - event->r4);
+            break;
+        default:
+            goto done;
+        }
+    }
+    memcpy(ram, staged, ram_size);
+    *result = output;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     Nexus_V1_TitleSceneInitialConstants *output)
 {

@@ -4304,3 +4304,9 @@ clears the mode at the target. It requires the other fade controls to be
 inactive. The preceding sprite update at 0603EBF0 remains a separate effect.
 `scripts/verify_nexus_title_fade_tick_sh2.py` checks the original descriptor
 path with that sprite call stubbed, including both completion boundaries.
+
+`nexus_v1_title_state2_apply` stages the state-two stores and supported
+display operations together. It publishes the work RAM only after every
+operation succeeds. The result carries a pending source sound command for
+the caller to deliver through the audio transport. It does not play audio.
+The active fade can subsequently be advanced with `nexus_v1_title_fade_advance`.

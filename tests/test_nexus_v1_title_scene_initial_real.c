@@ -105,6 +105,68 @@ done:
     return ok;
 }
 
+static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
+{
+    static const uint8_t configs[2][16] = {
+            {0,1,0,0,0,1,1,0,0,0,0,0,0x25,0xe0,0,0},
+            {0,0,0,0,0,1,0,0,0,0,0,0,0x25,0xe5,0xc0,0}
+    };
+    uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
+    Nexus_V1_TitleState2Result result, saved;
+    Nexus_V1_TitleState2Plan plan;
+    int ok = 0;
+    if (!owned || !expected) goto done;
+    for (unsigned i = 0; i < 4; ++i) {
+        memcpy(owned,ram,0x100000);
+        memcpy(owned + 0x80af8,configs[0],16);
+        memcpy(owned + 0x80b44,configs[1],16);
+        owned[0x96148] = owned[0x96149] = 0;
+        store_longword(owned + 0x4b94c,4);
+        store_longword(owned + 0x4b950,4);
+        store_longword(owned + 0x82d0c,2);
+        store_longword(owned + 0x82d64,i == 0 ? 9 : 0);
+        store_longword(owned + 0x82d28,i == 3 ? 0 : 1);
+        owned[0x82d2e] = i == 2 ? 0 : 0x7f;
+        owned[0x82d2f] = i == 2 ? 4 : 0xff;
+        memcpy(expected,owned,0x100000);
+        memset(&result,0x5a,sizeof(result));
+        memcpy(&saved,&result,sizeof(saved));
+        if (nexus_v1_title_state2_apply(dm,555143,owned,0x100000,1,1,1,&result) ||
+            memcmp(&result,&saved,sizeof(result)) || memcmp(owned,expected,0x100000)) goto done;
+        if (!nexus_v1_title_state2_step(dm,555144,expected,0x100000,1,1,1,&plan)) goto done;
+        for (size_t j = 0; j < plan.count; ++j) {
+            Nexus_V1_TitleState2Event e = plan.events[j];
+            if (e.call == NEXUS_V1_TITLE_STATE2_FADE) {
+                if (!nexus_v1_title_state2_fade(dm,555144,expected,0x100000,1,e.r4,e.r5)) goto done;
+            } else if (e.call == NEXUS_V1_TITLE_STATE2_RESET_SPRITE_PRIORITIES ||
+                       e.call == NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES) {
+                if (!nexus_v1_title_state2_sprite_priorities(dm,555144,expected,0x100000,1,e.call)) goto done;
+            } else if (e.call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL ||
+                       e.call == NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL) {
+                if (!nexus_v1_title_state2_normal_display(dm,555144,expected,0x100000,1,e.call,e.r4)) goto done;
+            } else if (e.call != NEXUS_V1_TITLE_STATE2_SOUND) goto done;
+        }
+        if (!nexus_v1_title_state2_apply(dm,555144,owned,0x100000,1,1,1,&result) ||
+            memcmp(owned,expected,0x100000) || result.processed != 1 ||
+            result.sound_pending != (i == 3) ||
+            (i == 3 && result.sound_command != -32768)) goto done;
+    }
+    /* Reject an unsupported second layer after the earlier fade and clear. */
+    memcpy(expected,owned,0x100000);
+    store_longword(owned + 0x82d0c,2);
+    store_longword(owned + 0x82d64,0);
+    store_longword(owned + 0x82d28,0);
+    owned[0x80b45] ^= 0x80;
+    memcpy(expected,owned,0x100000);
+    memcpy(&saved,&result,sizeof(saved));
+    if (nexus_v1_title_state2_apply(dm,555144,owned,0x100000,1,1,1,&result) ||
+        memcmp(&result,&saved,sizeof(result)) || memcmp(owned,expected,0x100000)) goto done;
+    ok = 1;
+done:
+    free(owned); free(expected);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     FILE *f;
@@ -275,6 +337,7 @@ int main(int argc, char **argv)
         free(owned); free(expected);
     }
     if (!verify_state2(dm, ram)) return 90;
+    if (!verify_state2_apply(dm, ram)) return 105;
     {
         uint8_t registers[0x120], expected[0x120];
         memset(registers, 0x5a, sizeof(registers));
