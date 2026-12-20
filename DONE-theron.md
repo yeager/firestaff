@@ -1,3 +1,13 @@
+## 2026-12-20 — extend low-bank returns and preserve native input
+
+Original-media tests cover the low-bank division instruction sequence,
+regional quotient returns and the US far gateway. Native gamepad axis
+events retain short excursions, and mouse focus loss drops unlatched
+motion. BRAM persistence retains a valid pending image across interrupted
+writes and host I/O failure. The pad handoff preserves pending input.
+Strict replay reaches JP $D9BA and US $4E7A with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — extend regional product returns
 
 Original-media bridge tests cover the JP and US product transfers and

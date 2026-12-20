@@ -72991,6 +72991,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         target_compile_options(test_theron_v1_scene_physical_pad PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME theron_v1_scene_physical_pad COMMAND test_theron_v1_scene_physical_pad)
+    add_executable(test_theron_native_gamepad_axis tests/test_theron_native_gamepad_axis.c)
+    target_include_directories(test_theron_native_gamepad_axis PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/engine")
+    add_test(NAME theron_native_gamepad_axis COMMAND test_theron_native_gamepad_axis)
+
     set_tests_properties(theron_v1_scene_physical_pad PROPERTIES
         LABELS "theron;real_data;disassembly")
     add_executable(test_theron_v1_syscard_bm_write tests/test_theron_v1_syscard_bm_write.c)

@@ -35,11 +35,15 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
         !theron_v1_native_cold_runtime_attach_pad(runtime)) {
         *out=(TheronV1NativeColdStage2){0}; return false;
     }
-    /* Keep the runtime's I/O fallback while transferring peripheral latches. */
-    runtime->pad.held=pad->held; runtime->pad.select=pad->select;
-    runtime->pad.mouse=pad->mouse;
-    runtime->pad.mouse_clock=pad->mouse_clock;
-    runtime->pad.mouse_clock_context=pad->mouse_clock_context;
+    /* Transfer the complete peripheral state. The new runtime owns the
+     * I/O fallback, while the host's sampling callback remains attached. */
+    TheronColdBusReadOther pad_read=runtime->pad.read_fallback;
+    TheronColdBusWriteOther pad_write=runtime->pad.write_fallback;
+    void *pad_context=runtime->pad.fallback_context;
+    runtime->pad=*pad;
+    runtime->pad.read_fallback=pad_read;
+    runtime->pad.write_fallback=pad_write;
+    runtime->pad.fallback_context=pad_context;
     if (!theron_v1_scene_physical_pad_rebind_master_mouse(&runtime->pad,
             &old->master.elapsed_master,&runtime->line.master.elapsed_master)) {
         *out=(TheronV1NativeColdStage2){0}; return false;

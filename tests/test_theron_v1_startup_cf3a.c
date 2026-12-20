@@ -1,3 +1,6 @@
+#include "theron_v1_startup_low_us_bat_dispatch.h"
+#include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_low_us_bat_after.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_sprite_target.h"
 #include "theron_v1_startup_far_return.h"
@@ -208,6 +211,65 @@ static bool run(const char *path,const char *md5,bool jp)
     cpu.pc==0x45e3 && cpu.sp==0xec && ram[0x1ed]==0x37 && ram[0x1ee]==0xda);
  }
  if(!jp) {
+  /* $D9CF uses the same $4E31 body with a different caller chain. */
+  static const uint8_t bat[]={0x27,0x46,0x6a,0xd3,0xd9,0x7d,0x45,0xfb,0xda,
+   0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x6a;
+  memcpy(ram+0x1e6,bat,sizeof bat); ram[0]=0x68;
+  cpu=(TheronV1ColdCpu){.pc=0x4e31,.sp=0xe5,.a=5,.x=3,.p=0};
+  for(unsigned i=0;i<sizeof bat;i++) {
+   ram[0x1e6+i]^=1; C(!theron_v1_startup_4e31_step(&bus,&cpu,&n)); ram[0x1e6+i]^=1;
+  }
+  steps=0;
+  while(cpu.pc!=0x4e4e && steps++<30)
+   C(theron_v1_startup_4e31_step(&bus,&cpu,&n) && n>0);
+  C(steps<30 && cpu.sp==0xe5 && bus.mpr[6]==0x69);
+  bus.mpr[6]=0x6a;
+  memcpy(ram+0x1eb,bat+5,sizeof bat-5);
+  cpu=(TheronV1ColdCpu){.pc=0xd9d4,.sp=0xea,.p=0};
+  ram[0xbb]=0x42;
+  C(lub_after_step(&bus,&cpu,&n) && n==4 && cpu.x==0x42 && cpu.pc==0xd9d6);
+  C(lub_after_step(&bus,&cpu,&n) && n==7 && cpu.pc==0x457e && cpu.sp==0xec);
+  /* $457E restores the inline stack transfer, then returns through $DAFB. */
+  for(unsigned length=1;length<=12;length++) {
+   bus.mpr[6]=0x6a; ram[0xd6]=0x30;
+   ram[0x32f]=(uint8_t)length;
+   for(unsigned i=0;i<32;i++) { ram[0x32e - i]=(uint8_t)(0x80u+i); ram[0xbbu - i]=0; }
+   memcpy(ram+0x1eb,bat+5,sizeof bat-5);
+   cpu=(TheronV1ColdCpu){.pc=0x457e,.sp=0xec,.a=0x5a,.x=0x61,.y=0x73,.p=0};
+   ram[0x1ed]^=1;
+   C(!theron_v1_native_game_command_reference_restore_step(&bus,&cpu,false,&n));
+   ram[0x1ed]^=1;
+   steps=0; unsigned clocks=0;
+   while(cpu.pc!=0xdafc && steps++<30) {
+    C(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,false,&n) && n>0);
+    clocks+=n;
+   }
+   C(steps<30 && cpu.sp==0xee && ram[0xd6]==0x2fu-length && clocks>6u*length);
+   for(unsigned i=0;i<length;i++) C(ram[0xbbu - i]==(uint8_t)(0x80u+i));
+  }
+
+  /* The restored caller branches or prepares the next inline far JSR. */
+  for(unsigned variant=0;variant<4;variant++) {
+   bus.mpr[2]=0x68; bus.mpr[5]=0x70; bus.mpr[6]=0x6a;
+   static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+     0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+   memcpy(ram+0x1ef,outer,sizeof outer); ram[0x1ed]=0xfb; ram[0x1ee]=0xda;
+   ram[0xba]=variant?1:0; ram[0x9b7]=variant==2?0x80:0;
+   ram[0x9bf]=0; ram[0x967]=variant==3?1:0;
+   cpu=(TheronV1ColdCpu){.pc=0xdafc,.sp=0xee,.x=3,.p=0};
+   for(unsigned j=0;j<sizeof outer;j++) {
+    ram[0x1ef+j]^=1; C(!lub_dispatch_step(&bus,&cpu,&n)); ram[0x1ef+j]^=1;
+   }
+   steps=0; unsigned clocks=0;
+   while(cpu.pc!=0xdb15 && cpu.pc!=0xdb44 && steps++<20) {
+    C(lub_dispatch_step(&bus,&cpu,&n) && n>0); clocks+=n;
+   }
+   C(steps<20 && cpu.sp==0xee && clocks>0);
+   if(!variant) C(cpu.pc==0xdb44);
+   else C(cpu.pc==0xdb15 && cpu.a==0x37 && cpu.x==0x48 &&
+          cpu.y==(variant==1?1:12));
+  }
   const uint8_t frame[]={0x27,0x46,0x6a,0x39,0xda,0x7d,0x45,0x6f,0xce,
    0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
   for(unsigned variant=0;variant<2;variant++) {

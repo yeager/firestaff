@@ -136,8 +136,23 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     }
     bool low_us_direct=!s->jp && saved==0x6au &&
         (pair(b,c->core.sp,off<=2?2u:1u,0xda39u) ||
-         pair(b,c->core.sp,off<=2?2u:1u,0xda46u));
-    if (low_us_direct) {
+         pair(b,c->core.sp,off<=2?2u:1u,0xda46u) ||
+         pair(b,c->core.sp,off<=2?2u:1u,0xd9d3u));
+    bool low_us_bat=low_us_direct && pair(b,c->core.sp,off<=2?2u:1u,0xd9d3u);
+    if (low_us_bat) {
+        static const uint8_t outer[]={0x7d,0x45,0xfb,0xda,0x7d,0x45,0x6f,0xce,
+            0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        const uint8_t code[]={0x20,0xe3,0x45,0x31,0x0e};
+        if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 || mpr[5]!=0x70 ||
+           mpr[7]!=0 || mpr[6]!=(off<=3?0x69u:0x6au) ||
+           c->core.sp!=(off<=2?0xe7u:0xe8u) ||
+           (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6a) ||
+           b->peek(b->context,0x4036)!=0x50) return THERON_START_FRET_INVALID;
+        for(unsigned i=0;i<sizeof outer;i++)
+            if(b->peek(b->context,(uint16_t)(0x21ebu+i))!=outer[i]) return THERON_START_FRET_INVALID;
+        for(unsigned i=0;off>=5 && i<sizeof code;i++)
+            if(b->peek(b->context,(uint16_t)(0xd9cfu+i))!=code[i]) return THERON_START_FRET_INVALID;
+    } else if (low_us_direct) {
         static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
             0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
         bool second=pair(b,c->core.sp,off<=2?2u:1u,0xda46u);

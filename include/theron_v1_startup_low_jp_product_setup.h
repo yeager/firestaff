@@ -14,11 +14,17 @@ static inline bool gr_low_jp_product_setup_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[5]!=0x70u || !gr_code(b,0xd977,call,sizeof call) ||
     !gr_code(b,0xd9c4,code,sizeof code) || !gr_word(b,0x21eb,0x4577u) ||
     !gr_word(b,0x21ed,0xdae8u)) return false;
- if(c->pc==0xd977u) return c->sp==0xeau;
+ if(c->pc==0xd977u || c->pc==0xd98du || c->pc==0xd9b5u)
+  return c->sp==0xeau && gr_code(b,0xd98d,(const uint8_t[]){0x44,0x35},2) &&
+   gr_code(b,0xd9b5,(const uint8_t[]){0x44,0x0d},2);
  if(c->pc>=0xd9c4u && c->pc<=0xd9d2u)
-  return c->sp==0xe8u && gr_word(b,0x21e9,0xd978u);
+  return c->sp==0xe8u && (gr_word(b,0x21e9,0xd978u) ||
+   (gr_word(b,0x21e9,0xd98eu) && gr_code(b,0xd98d,(const uint8_t[]){0x44,0x35},2)) ||
+   (gr_word(b,0x21e9,0xd9b6u) && gr_code(b,0xd9b5,(const uint8_t[]){0x44,0x0d},2)));
  if(c->pc>=0xd9d3u && c->pc<=0xd9d9u)
-  return c->sp==0xe7u && gr_word(b,0x21e9,0xd978u);
+  return c->sp==0xe7u && (gr_word(b,0x21e9,0xd978u) ||
+   (gr_word(b,0x21e9,0xd98eu) && gr_code(b,0xd98d,(const uint8_t[]){0x44,0x35},2)) ||
+   (gr_word(b,0x21e9,0xd9b6u) && gr_code(b,0xd9b5,(const uint8_t[]){0x44,0x0d},2)));
  return false;
 }
 static inline bool gr_low_jp_product_setup_step(TheronV1SceneColdMappedBus *b,
@@ -27,8 +33,8 @@ static inline bool gr_low_jp_product_setup_step(TheronV1SceneColdMappedBus *b,
  if(!cycles || !gr_low_jp_product_setup_owns(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {
- case 0xd977:
-  if(!gr_push(b,&c,0xd9) || !gr_push(b,&c,0x78)) return false;
+ case 0xd977: case 0xd98d: case 0xd9b5:
+  if(!gr_push(b,&c,0xd9) || !gr_push(b,&c,c.pc==0xd977?0x78:c.pc==0xd98d?0x8e:0xb6)) return false;
   c.pc=0xd9c4; n=8; break;
  case 0xd9c4: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
  case 0xd9c5:

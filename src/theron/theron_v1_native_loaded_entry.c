@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_divide.h"
 #include "theron_v1_startup_low_us_product.h"
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
@@ -22161,7 +22162,12 @@ static bool loaded_low_jp_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp
     return b && b->bound && sp==0xe5u && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
         b->mpr[2]==0x68u && b->mpr[3]==0x6fu && b->mpr[5]==0x70u &&
         b->mpr[6]==0x6au && b->mpr[7]==0 &&
-        dir_frame(b,sp,0,0xd9dbu) && dir_frame(b,sp,3,0xd978u) &&
+        dir_frame(b,sp,0,0xd9dbu) &&
+        (dir_frame(b,sp,3,0xd978u) ||
+         (dir_frame(b,sp,3,0xd98eu) &&
+          loaded_cd_code_matches(b,0xd98du,(const uint8_t[]){0x44,0x35},2)) ||
+         (dir_frame(b,sp,3,0xd9b6u) &&
+          loaded_cd_code_matches(b,0xd9b5u,(const uint8_t[]){0x44,0x0d},2))) &&
         dir_frame(b,sp,5,0x4577u) && dir_frame(b,sp,7,0xdae8u) &&
         dir_frame(b,sp,9,0x4577u) && dir_frame(b,sp,11,0xce5cu) &&
         dir_frame(b,sp,13,0x4577u) && dir_frame(b,sp,15,0xcca9u) &&
@@ -22278,6 +22284,17 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The low scene's $5ABD/$5ABF divide is called from bank $6A.
+     * Its logical address also occurs in other mapped banks. */
+    if (b && b->bound && cpu && b->mpr[2]==0x68u && b->mpr[3]==0x6fu &&
+        cpu->pc>=0x5abau && cpu->pc<=0x5b0eu) {
+        bool jp=ldiv_frame(b,cpu->sp,true);
+        bool us=ldiv_frame(b,cpu->sp,false);
+        if (jp || us)
+            return theron_v1_startup_low_divide_step(b,cpu,cycles,jp) ?
+                THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    }
+
     if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
         lub_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,false);

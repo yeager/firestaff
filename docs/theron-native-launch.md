@@ -2,10 +2,17 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $5ABD at frame 3378 and US $5ABF at
+Strict native replay reaches JP $D9BA at frame 3378 and US $4E7A at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The low-bank division and regional quotient returns have original-media
+bridge coverage. The division is compared instruction by instruction against
+source bytes for 120 JP and US cases. Native gamepad axis events retain
+short excursions between held-state samples. Mouse focus loss discards
+unlatched motion while preserving the in-flight packet. A valid pending
+BRAM image survives a subsequent interrupted write and host I/O failure.
 
 The regional product transfers and call handoffs have original-media
 bridge coverage. Keyboard turn bindings preserve physical mouse buttons.
