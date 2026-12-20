@@ -75,6 +75,14 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_csb_st_swoosh tests/test_csb_st_swoosh.c
+        src/csb/csb_v1_atari_st_swoosh.c)
+    target_include_directories(test_csb_st_swoosh PRIVATE include)
+    add_test(NAME csb_st_swoosh COMMAND test_csb_st_swoosh)
+    set_tests_properties(csb_st_swoosh PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING)
     add_test(NAME nexus_host_route_callers
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_host_route_callers.py)
@@ -8569,6 +8577,7 @@ set(M11_SOURCES
     src/dm1/dm1_v1_custom_dungeon_loader.c
     src/dm1/dm1_v1_champion_status_layout_pc34_compat.c
     src/csb/csb_v1_boot.c
+    src/csb/csb_v1_atari_st_swoosh.c
     src/csb/csb_hint_oracle_atari_runtime.c
     src/csb/csb_hint_oracle_atari_save_session.c
     src/csb/csb_hint_oracle_session.c

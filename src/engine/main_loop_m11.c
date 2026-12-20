@@ -75,6 +75,7 @@
 #include "dm1_v1_amiga_graphics_dat.h"
 #include "redmcsb_amiga_graphic_expand.h"
 #include "csb_v1_amiga_swsh_ftl.h"
+#include "csb_v1_atari_st_swoosh.h"
 #include "dm1_v1_iigs_graphics_dat.h"
 #include "dm1_v1_iigs_installation.h"
 #include "dm1_v1_iigs_title_f0437.h"
@@ -7089,6 +7090,97 @@ cleanup:
     return completed;
 }
 
+/* ReDMCSB SWSH.C T0901000–T0901004 (lines 10–45) runs before
+ * START.PRG. The authenticated ST21 SWOOSH.IMG implements the same sequence.
+ * The native program
+ * writes its palette one register at a time and waits for Vsync. Consecutive
+ * writes without a wait belong to the same visible frame. */
+static int m11_play_csb_st21_swoosh(const char *graphicsPath,
+                                    const M12_StartupMenuState *menuState) {
+    char path[FSP_PATH_MAX];
+    uint8_t *source = NULL, *storage = NULL, *pixels, *rgba;
+    size_t size = 0u, cursor = 0u;
+    unsigned char palette[16][3] = {{0}};
+    M11_AudioState audio;
+    Uint64 deadline;
+    int index, dirty = 0, ok = 1, audioReady = 0, quitRequested = 0;
+    uint16_t value;
+
+    if (!csb_v1_amiga_selected_companion(graphicsPath, "SWOOSH.IMG",
+            path, sizeof(path)) ||
+        !asset_read_path_alloc(path, &source, &size)) return 1;
+    storage = (uint8_t *)malloc(CSB_ST_SWOOSH_PIXELS * 5u);
+    if (!storage || !csb_st_swoosh_decode(source, size, storage,
+                                           CSB_ST_SWOOSH_PIXELS)) {
+        free(storage);
+        free(source);
+        return 1;
+    }
+    pixels = storage;
+    rgba = storage + CSB_ST_SWOOSH_PIXELS;
+    memset(&audio, 0, sizeof(audio));
+    /* The 56-byte Dosound stream in the authenticated ST21 executable
+     * is byte-identical to the existing Atari SWSH audio owner. */
+    {
+        unsigned int soundBytes = 0u;
+        const unsigned char *sound = SWSH_Compat_GetAtariDosoundProgram(&soundBytes);
+        if (sound && soundBytes == 56u &&
+            memcmp(source + 0xb5au, sound, soundBytes) == 0 &&
+            M11_Audio_Init(&audio)) {
+            audioReady = 1;
+            g_m11_intro_local_audio = &audio;
+            (void)M11_ApplyIntroAudioPreferences(&audio, menuState);
+            (void)M11_Audio_PlayDm1AtariSwshDosoundProgram(
+                &audio, sound, (int)soundBytes, 20u);
+        }
+    }
+    deadline = m11_intro_active_ticks();
+    while (csb_st_swoosh_event(source, size, &cursor, &index, &value)) {
+        if (M11_Render_PumpEvents()) {
+            g_m11_startup_intro_quit_requested = 1;
+            ok = 0;
+            break;
+        }
+        if (index >= 0) {
+            palette[index][0] = (unsigned char)(((value >> 8) & 7u) * 34u);
+            palette[index][1] = (unsigned char)(((value >> 4) & 7u) * 34u);
+            palette[index][2] = (unsigned char)((value & 7u) * 34u);
+            dirty = 1;
+        } else {
+            if (dirty) {
+                m11_swsh_indexed_to_rgba(pixels, rgba, palette);
+                if (M11_Render_PresentRGBA(rgba, 320, 200) != M11_RENDER_OK) {
+                    ok = 0;
+                    break;
+                }
+                dirty = 0;
+            }
+            /* The source waits on the machine's VBL. This presentation
+             * uses the project's PAL 50 Hz policy. NTSC is not yet selected. */
+            deadline += (Uint64)value * 20u;
+            if (m11_wait_for_intro_active_tick(deadline, &quitRequested)) {
+                if (quitRequested) g_m11_startup_intro_quit_requested = 1;
+                ok = 0;
+                break;
+            }
+        }
+    }
+    if (ok && dirty) {
+        m11_swsh_indexed_to_rgba(pixels, rgba, palette);
+        ok = M11_Render_PresentRGBA(rgba, 320, 200) == M11_RENDER_OK;
+    }
+    if (audioReady) {
+        g_m11_intro_local_audio = NULL;
+        M11_Audio_Shutdown(&audio);
+    }
+    free(storage);
+    free(source);
+    if (g_m11_debug_startup_detail)
+        fprintf(stderr, "firestaff: startup-source-%s game=csb phase=st21-swos cursor=%zu\n",
+                ok ? "complete" : "abort", cursor);
+    return ok;
+}
+
 static int m11_play_ftl_swoosh_for_game_if_available(
                                               const M12_StartupMenuState* menuState,
                                               const char* dataDir,
@@ -7170,6 +7262,16 @@ static int m11_play_ftl_swoosh_for_game_if_available(
         Uint64 audioStartedAt = 0u;
         Uint64 soundDurationMs = 0u;
 
+        if (selectedVersion && selectedVersion->matched &&
+            selectedVersion->versionId &&
+            strcmp(selectedVersion->versionId, "st20-21-en") == 0 &&
+            strcmp(selectedVersion->matchedMd5,
+                   "ebf6a57af3f27782e358c0490bfd2f2e") == 0) {
+            /* Only the selected ST21 disk owns this executable. Never
+             * substitute a PC or another disk's swoosh. */
+            return m11_play_csb_st21_swoosh(selectedVersion->matchedPath,
+                                           menuState);
+        }
         memset(&amigaAssets, 0, sizeof(amigaAssets));
         memset(&amigaAudio, 0, sizeof(amigaAudio));
         /* The Amiga SWSH prelude is owned by the selected Amiga game disk.
@@ -10499,6 +10601,11 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                                                        0,
                                                        NULL);
             M11_Render_DiscardPresentationTexture();
+            if (g_m11_startup_intro_quit_requested) {
+                menuState->launchRequested = 0;
+                menuState->shouldExit = 1;
+                return 1;
+            }
         }
         /* Theron enters its native runtime directly; the DM1/CSB title
          * prelude does not apply to this launch path. */

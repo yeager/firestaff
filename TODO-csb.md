@@ -3127,6 +3127,10 @@ The indexed decoder comparison covers original raster and palette at each
 source VBL. Verify actual SDL presentation timing against the source 50 Hz
 clock on supported displays and refresh rates.
 
+The ST 2.1 SWOOSH.IMG prelude uses the existing PAL timing policy. Establish
+an explicit source-frequency policy for US TOS 60 Hz and compare physical
+audio and presentation timing before claiming full startup parity.
+
 ## CSB fake-wall and timing capture follow-up
 
 Compare Atari closed-fake-wall ornaments and Amiga gameplay cadence with
