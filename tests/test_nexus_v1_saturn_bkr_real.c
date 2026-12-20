@@ -694,10 +694,29 @@ static int verify_cartridge_scene_at(const char *root, unsigned selected,
     display.vram = data[1]; display.vram_size = lengths[1];
     display.cram = data[2]; display.cram_size = lengths[2];
     display.registers = data[3]; display.registers_size = lengths[3];
-    if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &display, &receipt) ||
-        !nexus_v1_bkr_render_cartridge_load_scene(actual, internal, slots, selected,
-            menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt) ||
-        memcmp(actual, expected, sizeof(*actual))) goto done;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(expected, &display, &receipt)) goto done;
+    if (selected == 4U) {
+        if (!nexus_v1_bkr_render_internal_load_scene(actual, internal, slots,
+                menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt))
+            goto done;
+    } else if (!nexus_v1_bkr_render_cartridge_load_scene(actual, internal, slots, selected,
+            menu, menu_size, font, font_size, rhifix, rhifix_size, phase, color, &receipt))
+        goto done;
+    if (memcmp(actual, expected, sizeof(*actual))) {
+        size_t differences = 0;
+        for (unsigned y = 0; y < NEXUS_FB_H; ++y)
+            for (unsigned x = 0; x < NEXUS_FB_W; ++x) {
+                size_t pos = y * NEXUS_FB_W + x;
+                if (actual->rgba[pos] != expected->rgba[pos]) {
+                    if (differences < 8)
+                        fprintf(stderr, "Load scene %u mismatch (%u,%u): %08x/%08x\n",
+                            selected, x, y, actual->rgba[pos], expected->rgba[pos]);
+                    ++differences;
+                }
+            }
+        fprintf(stderr, "Load scene %u differences: %zu\n", selected, differences);
+        goto done;
+    }
     ok = 1;
 done:
     for (unsigned i = 0; i < 4U; ++i) free(data[i]);
@@ -708,12 +727,13 @@ done:
 static int verify_cartridge_scene(const Nexus_V1_SaturnBkrEntry *internal,
     const uint8_t *menu, size_t menu_size, const uint8_t *font, size_t font_size)
 {
-    const char *roots[4] = {getenv("FIRESTAFF_NEXUS_MULTICARD_DISPLAY"),
+    const char *roots[5] = {getenv("FIRESTAFF_NEXUS_MULTICARD_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY"),
                             getenv("FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY"),
-                            getenv("FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY")};
-    const unsigned selected[4] = {2U, 0U, 1U, 3U};
-    for (unsigned i = 0; i < 4U; ++i)
+                            getenv("FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY"),
+                            getenv("FIRESTAFF_NEXUS_INTERNAL_DISPLAY")};
+    const unsigned selected[5] = {2U, 0U, 1U, 3U, 4U};
+    for (unsigned i = 0; i < 5U; ++i)
         if (roots[i] && *roots[i] &&
             !verify_cartridge_scene_at(roots[i], selected[i], internal,
                 menu, menu_size, font, font_size)) return 0;

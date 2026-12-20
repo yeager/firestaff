@@ -45,6 +45,13 @@ int nexus_v1_bkr_render_cartridge_load_scene(
     const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+int nexus_v1_bkr_render_internal_load_scene(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const uint8_t *menu, size_t menu_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const uint8_t *rhifix, size_t rhifix_size, unsigned animation_index, uint16_t control_color,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 typedef struct {
     uint16_t color;
     int ascending;
@@ -87,6 +94,8 @@ int nexus_v1_bkr_draw_first_load_controls(
 
 /* Draw the controls observed while the cartridge device is active. */
 int nexus_v1_bkr_draw_cartridge_load_controls(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size);
+int nexus_v1_bkr_draw_internal_load_controls(
     Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *menu, size_t menu_size);
 
 /* Compose the observed first-slot layout with source-owned VDP1 controls.

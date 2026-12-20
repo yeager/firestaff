@@ -371,4 +371,8 @@ Optional `FIRESTAFF_NEXUS_MULTICARD_ROW0_DISPLAY`,
 `FIRESTAFF_NEXUS_MULTICARD_ROW1_DISPLAY` and
 `FIRESTAFF_NEXUS_MULTICARD_ROW3_DISPLAY` provide the other selected rows
 in the same directory format.
+The internal-memory selection is also reconstructed by
+`nexus_v1_bkr_render_internal_load_scene`. Its heading and selected
+control layout match the paired capture. Set `FIRESTAFF_NEXUS_INTERNAL_DISPLAY`
+to the corresponding display directory to compare the complete frame.
 The live title and menu dispatch still need to bind this scene.
