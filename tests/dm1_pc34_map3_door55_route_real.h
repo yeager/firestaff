@@ -123,6 +123,16 @@ static int dm1_pc34_map3_door55_route_real(M11_GameViewState *s,unsigned char *f
  int hurt=-1;
  for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum*3/4&&(hurt<0||s->world.party.champions[h].hp.current*s->world.party.champions[hurt].hp.maximum<s->world.party.champions[hurt].hp.current*s->world.party.champions[h].hp.maximum))hurt=h;
  if(hurt>=0&&dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=4) {
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&hurt==1&&
+     s->world.party.champions[1].mana.current<4)
+   for(int dose=0;dose<2&&s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum*3/4&&
+       dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=4&&
+       s->world.party.champions[2].mana.current>=4;dose++) {
+    P55_REQUIRE(s->world.things->potions[21].type==20&&dm1prisoner_prepare_potion(s,fb,1),
+     "WUUF pays for one real Lo Vi in the original flask at observed safe spacing");
+    P55_REQUIRE(dm1cavern_drink_ready_vi(s,fb,1),
+     "IAIDO drinks the finite prepared Vi before the Rockpile frontier");
+   }
   if(s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4)P55_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"actual finite priest mana brews the genuinely carried flask at observed safe spacing");
   if(s->world.things->potions[21].type==14)P55_REQUIRE(dm1cavern_drink_ready_vi(s,fb,hurt),"actual recipient mouth uses the prepared Vi for exact source HP and original empty-flask ownership");
  }
