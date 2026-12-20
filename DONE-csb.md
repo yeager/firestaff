@@ -1,3 +1,10 @@
+## CSB Atari wall ornament geometry and palette (2026-12-20)
+
+ST20/ST21 C558 G0205 and G0198 now match the native geometry and
+normalized D3 palette. Focused tests cover the corrected entries; an
+original-media audit and sanitizer checks passed. Matched in-game
+presentation remains unverified.
+
 ## CSB Atari inventory ownership regression (2026-12-20)
 
 The two-champion pointer regression now runs for ST20 and ST21, verifying

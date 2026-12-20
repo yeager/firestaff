@@ -1,5 +1,5 @@
-/* ReDMCSB DUNVIEW.C MEDIA353/MEDIA009 data used by MEDIA379 G20E.
- * G0194, G0205 and G0198/G0199 are source constants, not C558 fields. */
+/* CSB ST20/ST21 GRAPHICS.DAT C558: G0194, G0205 and G0198/G0199.
+ * Palette entries below are normalized from native color values / 10. */
 #ifndef CSB_V1_ATARI_ST_WALL_ORNAMENT_DATA_H
 #define CSB_V1_ATARI_ST_WALL_ORNAMENT_DATA_H
 
@@ -97,7 +97,7 @@ static const unsigned char csb_atari_st_g0205[8][13][6] = {
     { 98, 129, 34, 53, 16, 20 },
     { 179, 210, 34, 53, 16, 20 },
     { 66, 75, 34, 56, 8, 23 },
-    { 148, 157, 34, 56, 8, 23 },
+    { 147, 157, 34, 56, 8, 23 },
     { 0, 26, 33, 61, 24, 29 },
     { 91, 133, 33, 61, 24, 29 },
     { 194, 223, 33, 61, 24, 29 },
@@ -123,9 +123,9 @@ static const unsigned char csb_atari_st_g0205[8][13][6] = {
   {
     { 74, 85, 25, 75, 8, 51 },
     { 137, 149, 25, 75, 8, 51 },
-    { 0, 75, 25, 75, 40, 51 },
-    { 74, 149, 25, 75, 40, 51 },
-    { 148, 223, 25, 75, 40, 51 },
+    { 0, 83, 25, 75, 48, 51 },
+    { 74, 149, 25, 75, 48, 51 },
+    { 139, 223, 25, 75, 48, 51 },
     { 60, 77, 20, 90, 16, 71 },
     { 146, 163, 20, 90, 16, 71 },
     { 0, 74, 20, 90, 56, 71 },
@@ -138,7 +138,7 @@ static const unsigned char csb_atari_st_g0205[8][13][6] = {
 };
 
 static const unsigned char csb_atari_st_g0198_d3[16] =
-    { 0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2 };
+    { 0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13 };
 static const unsigned char csb_atari_st_g0199_d2[16] =
     { 0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13 };
 

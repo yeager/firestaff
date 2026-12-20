@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari ST wall ornament geometry and D3 palette entries from native media.
+
 - Restore CSB Atari ST champion portraits on decorated front walls.
 
 - Extend the native Theron pose lookup and regional bitmap return paths.
