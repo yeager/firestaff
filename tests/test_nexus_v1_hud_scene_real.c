@@ -1,4 +1,5 @@
 #include "nexus_v1_hud_scene.h"
+#include "nexus_v1_stabg_nbg2.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -441,10 +442,19 @@ int main(void)
             int ok = dm && n > 0 && (size_t)n < sizeof(path) &&
                 read_file(path, dm, 555144U);
             if (ok) {
+                uint8_t *names = malloc(0x80000U);
+                if (!names) ok = 0;
+                else {
+                    memcpy(names, clean, 0x80000U);
+                    ok = nexus_v1_stabg_nbg2_rebuild_names(dm, 555144U, 1, 1,
+                        names, 0x80000U) &&
+                        !memcmp(names + 0x60004U, names + 0x60000U, 4U);
+                    free(names);
+                }
                 changed.name_source_dm = dm;
                 changed.name_source_dm_size = 555144U;
                 changed.name_source_verified = 1;
-                ok = nexus_v1_hud_scene_compose(frame, &changed, &receipt) &&
+                ok = ok && nexus_v1_hud_scene_compose(frame, &changed, &receipt) &&
                     !memcmp(frame, baseline, sizeof(*frame));
                 changed.name_source_dm = NULL;
                 changed.name_source_dm_size = 0;
