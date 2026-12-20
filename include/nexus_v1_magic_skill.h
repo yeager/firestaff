@@ -48,6 +48,15 @@ int nexus_v1_magic_wizard_level_up(uint8_t *row, size_t row_size,
     const Nexus_V1_MagicAwardLevels *levels, uint32_t *random_state,
     uint32_t random_bias);
 
+/* Apply a spell's XP and the supported parent level-up writes together.
+ * The caller owns the notification at 0603a320. No random values are
+ * consumed without a level increase. An unsupported level-up branch or
+ * invalid input leaves the row, random state and levels unchanged. */
+int nexus_v1_magic_spell_award(uint8_t *row, size_t row_size,
+    const Nexus_V1_MagicSpellRecord *record, uint8_t multiplier,
+    uint16_t skill_value, uint8_t fixed_level, uint32_t *random_state,
+    uint32_t random_bias, Nexus_V1_MagicAwardLevels *levels);
+
 typedef enum {
     NEXUS_MAGIC_PREPARE_INVALID = -1,
     NEXUS_MAGIC_PREPARE_UNKNOWN = 0,

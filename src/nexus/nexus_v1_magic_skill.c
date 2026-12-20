@@ -206,6 +206,38 @@ int nexus_v1_magic_wizard_level_up(uint8_t *row, size_t row_size,
     return award_casting_level_up(row, row_size, levels, random_state, random_bias, 0);
 }
 
+int nexus_v1_magic_spell_award(uint8_t *row, size_t row_size,
+    const Nexus_V1_MagicSpellRecord *record, uint8_t multiplier,
+    uint16_t skill_value, uint8_t fixed_level, uint32_t *random_state,
+    uint32_t random_bias, Nexus_V1_MagicAwardLevels *levels)
+{
+    uint8_t next[0x116];
+    uint32_t state;
+    Nexus_V1_MagicAwardLevels result;
+    unsigned index, parent;
+    if (!row || row_size < sizeof(next) || !record || !random_state || !levels)
+        return 0;
+    memcpy(next, row, sizeof(next));
+    state = *random_state;
+    if (!nexus_v1_magic_skill_award_levels(record, next, sizeof(next), multiplier,
+            skill_value, fixed_level, &result)) return 0;
+    index = record->header[5];
+    parent = index < 4u ? index : (index - 4u) >> 2;
+    if (result.current_level > result.previous_level) {
+        int applied;
+        if (parent == 2u)
+            applied = nexus_v1_magic_priest_level_up(next, sizeof(next), &result, &state, random_bias);
+        else if (parent == 3u)
+            applied = nexus_v1_magic_wizard_level_up(next, sizeof(next), &result, &state, random_bias);
+        else return 0;
+        if (!applied) return 0;
+    }
+    memcpy(row, next, sizeof(next));
+    *random_state = state;
+    *levels = result;
+    return 1;
+}
+
 int nexus_v1_magic_spell_skill_value(const Nexus_V1_MagicComposer *composer,
     const Nexus_V1_MagicSpellRecord *record, uint32_t random_value, uint16_t *value)
 {

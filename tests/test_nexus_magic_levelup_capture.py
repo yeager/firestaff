@@ -88,6 +88,22 @@ def main():
         assert address == 0x607fba0 + offset
         assert int.from_bytes(row[offset:offset + width], "big") == value, hex(pc)
     assert int.from_bytes(row[0x54:0x58], "big") & 0x100
+    combined = subprocess.check_output(
+        [sys.argv[1], str(root / "RHIFIX.BIN"), "dae38080" if wizard else "dae0e980",
+         "--spell-award", str(evidence / "initial-row.bin"), "0",
+         "43" if wizard else "16", "1", str(seed), "0xc56"], text=True
+    ).split()
+    combined_row = bytes.fromhex(combined[1])
+    assert int(combined[0]) == states[-1]
+    assert combined_row[:0x70] == row[:0x70]
+    for pc, offset, width in (
+        (0x603a10e, 0xf4 if wizard else 0xec, 4),
+        (0x603a134, 0xf0 if wizard else 0xe8, 2),
+        (0x603a14c, 0x8c if wizard else 0x84, 4),
+    ):
+        address, value = writes[pc]
+        assert address == 0x607fba0 + offset
+        assert int.from_bytes(combined_row[offset:offset + width], "big") == value
     print("Retail parent level transition and casting writes agree")
     return 0
 

@@ -469,3 +469,12 @@ Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the parent evidence directory
 and run `nexus_magic_wizard_levelup_capture`. The test verifies the private
 capture hashes, row writes and all nine random-state writes. Fighter and
 ninja branches and live gameplay integration remain open.
+
+### Combined spell skill award
+
+`nexus_v1_magic_spell_award` applies the initial skill writes and the
+supported priest or wizard level-up writes to the same champion row.
+It preserves the random state when no level is gained. Unsupported
+level-up branches leave the row and random state unchanged. The caller
+still owns the external notification. Both instrumented capture tests
+compare the combined result with the recorded skill and stat writes.
