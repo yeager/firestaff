@@ -542,6 +542,19 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                         e.mode=THERON_CDDA_PLAYING;
                     }
                     e.tick=tick; e.end=lba; e.finish_tick=0;
+                    if (e.mode==THERON_CDDA_PLAYING) {
+                        /* A new endpoint can already be behind the paused
+                         * read position. The next sector load observes it. */
+                        uint64_t delta=(uint64_t)lba-e.start-1u, end_tick;
+                        if (delta>UINT64_MAX-e.sector ||
+                            !playback_sector_tick(e,e.sector+delta,&end_tick)) return false;
+                        if (end_tick<=tick) {
+                            if (tick<e.paused_ticks) return false;
+                            uint64_t current=units_at(tick-e.paused_ticks,SECTOR_DEN);
+                            if (current==UINT64_MAX ||
+                                !playback_sector_tick(e,current+1u,&e.finish_tick)) return false;
+                        }
+                    }
                     if (!event(c,e)) return false;
                     if (e.mode==THERON_CDDA_PLAYING && e.paused_ticks) {
                         uint64_t sample=units_at(tick-e.paused_ticks,SAMPLE_DEN);

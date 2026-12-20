@@ -1622,6 +1622,14 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             (cpu->pc>=helper && cpu->pc<helper+34u) ||
             (cpu->pc>=(jp?0x59a3u:0x59a5u) && cpu->pc<=(jp?0x59b8u:0x59bau)) ||
             cpu->pc==(jp?0x5ccbu:0x5ccdu) ||
+            cpu->pc==sub+3u || cpu->pc==(jp?0x5be4u:0x5be6u) ||
+            cpu->pc==sub+6u || cpu->pc==sub+8u || cpu->pc==sub+10u ||
+            cpu->pc==(jp?0x52fcu:0x5301u) || cpu->pc==(jp?0x52feu:0x5303u) ||
+            cpu->pc==(jp?0x51c5u:0x51cau) || cpu->pc==(jp?0x51c6u:0x51cbu) ||
+            cpu->pc==(jp?0x51c7u:0x51ccu) ||
+            (cpu->pc>=(jp?0x5142u:0x5147u) && cpu->pc<=(jp?0x515du:0x5162u)) ||
+            (cpu->pc>=(jp?0x510cu:0x5111u) && cpu->pc<=(jp?0x5112u:0x5117u)) ||
+            (cpu->pc>=(jp?0x44e7u:0x44edu) && cpu->pc<=(jp?0x44f0u:0x44f6u)) ||
             cpu->pc==(jp?0xb927u:0xb9aau) || cpu->pc==sub || si==0 || si==2 || si==4 ||
             si==6 || si==9 || mi==0 || mi==1 || mi==2 || mi==3 || mi==5 ||
             mi==7 || mi==8 || mi==9);

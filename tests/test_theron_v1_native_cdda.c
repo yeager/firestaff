@@ -227,6 +227,21 @@ int main(int argc,char **argv)
         toc.tracks[13].start_lba-resume.start[0]+2u)+resume.live.paused_ticks+123u;
     assert(theron_v1_native_cdda_advance(&resume,beyond,&done));
     end_cmd[2]=0x14;
+    /* A past endpoint also takes effect on the next sector load when
+     * supplied while resuming from pause. Exercise all three modes. */
+    for (unsigned mode=1;mode<=3u;++mode) {
+        TheronV1NativeCdda paused=resume;
+        end_cmd[1]=(uint8_t)mode;
+        assert(theron_v1_native_cdda_command(&paused,&toc,beyond,pause_cmd,&status,&done));
+        assert(theron_v1_native_cdda_command(&paused,&toc,beyond+123456u,end_cmd,&status,&done));
+        uint64_t boundary=paused.live.finish_tick;
+        assert(boundary>beyond+123456u && !done);
+        assert(theron_v1_native_cdda_advance(&paused,boundary-1u,&done) && !done);
+        assert(theron_v1_native_cdda_advance(&paused,boundary,&done));
+        assert(done==(mode==2u));
+        assert(paused.live.mode==(mode==1u ? THERON_CDDA_PLAYING : THERON_CDDA_STOPPED));
+    }
+    end_cmd[1]=2;
     assert(theron_v1_native_cdda_command(&resume,&toc,beyond,end_cmd,&status,&done));
     uint64_t finish=resume.live.finish_tick;
     assert(finish>beyond && !done && resume.live.mode==THERON_CDDA_PLAYING);

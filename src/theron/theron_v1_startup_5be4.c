@@ -129,11 +129,17 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
 static bool pose_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
 {
  uint16_t draw=jp?0xdbfa:0xdc0d, target=jp?0xd8ec:0xd8ff;
- return eq(b,draw+33u,0x20) && eq(b,draw+34u,jp?0xe4:0xe6) &&
-  eq(b,draw+35u,0x5b) && sw(b,sp,d+1,draw+35u) &&
-  sw(b,sp,d+3,jp?0x4577:0x457d) && sw(b,sp,d+5,target+49u) &&
-  sw(b,sp,d+7,jp?0x4621:0x4627) && eq(b,st(sp,d+9),0x6e) &&
-  sw(b,sp,d+10,0xc2d9);
+ uint16_t sub=jp?0x5c73:0x5c75, wrap=jp?0x5be4:0x5be6;
+ bool direct=sw(b,sp,d+1,draw+35u);
+ bool nested=sw(b,sp,d+1,sub+5u) && sw(b,sp,d+3,draw+48u) &&
+  eq(b,sub+3u,0x20) && eq(b,sub+4u,(uint8_t)wrap) && eq(b,sub+5u,0x5b) &&
+  eq(b,draw+46u,0x20) && eq(b,draw+47u,(uint8_t)sub) && eq(b,draw+48u,0x5c);
+ unsigned shift=nested?2u:0u;
+ return (direct || nested) &&
+  eq(b,draw+33u,0x20) && eq(b,draw+34u,(uint8_t)wrap) && eq(b,draw+35u,0x5b) &&
+  sw(b,sp,d+3+shift,jp?0x4577:0x457d) && sw(b,sp,d+5+shift,target+49u) &&
+  sw(b,sp,d+7+shift,jp?0x4621:0x4627) && eq(b,st(sp,d+9+shift),0x6e) &&
+  sw(b,sp,d+10+shift,0xc2d9);
 }
 bool theron_v1_startup_5be4_pose_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c,bool jp)
@@ -165,6 +171,9 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   return selected_type_tail(b,cpu,cycles,jp);
  uint16_t base=jp?0x5bc6:0x5bc8,
   callsite=pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+ if(pose && sw(b,cpu->sp,((uint16_t)(cpu->pc-base)<30u)?3u:1u,
+               jp?0x5c78u:0x5c7au))
+  callsite=jp?0x5c76u:0x5c78u;
  /* The selected wrapper jumps to the shared slot return, retaining
   * the scene's JSR frame. Do not admit the unrelated slot callers. */
  uint16_t tail=jp?0x5c70:0x5c72;

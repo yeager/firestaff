@@ -1,6 +1,87 @@
 #ifndef THERON_V1_STARTUP_SPRITE_CLIP_FRAME_H
 #define THERON_V1_STARTUP_SPRITE_CLIP_FRAME_H
 #include "theron_v1_scene_cold_host.h"
+#include "theron_v1_startup_cf3a.h"
+/* The US low-bank sprite retains its saved MPR5 at $E7 and
+ * the $4E82 return at $E8. The inline helper saved $01/$02
+ * as data at $E5/$E6; $C1E4 remains live through $C200. */
+static inline bool theron_v1_startup_us_sprite_clip_frame(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool descriptor)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x69 ||
+    b->mpr[7]!=0 || !theron_v1_startup_us_c100_outer(b) ||
+    c->sp!=(descriptor?0xe0u:0xe2u)) return false;
+ uint8_t v;
+ const uint8_t frame[]={0xe4,0xc1};
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21e3u+i),&v) ||
+     v!=frame[i]) return false;
+ if(descriptor &&
+    (!theron_v1_scene_cold_bus_read(b,0x21e1,&v) || v!=0xa7 ||
+     !theron_v1_scene_cold_bus_read(b,0x21e2,&v) || v!=0xc3)) return false;
+ return true;
+}
+/* $C3A8 resumes after $C200. $C3CE may push a temporary
+ * $C3D0 return for the $C2BF flip helper. The outer $C1E4 and
+ * the low-bank caller frame remain live in both cases. */
+static inline bool theron_v1_startup_us_sprite_bounds_frame(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ if(!c) return false;
+ bool flip=c->pc>=0xc2bfu && c->pc<=0xc2d1u;
+ if(c->sp!=(flip?0xe0u:0xe2u)) return false;
+ TheronV1ColdCpu anchor=*c; anchor.sp=0xe2u;
+ if(!theron_v1_startup_us_sprite_clip_frame(b,&anchor,false)) return false;
+ uint8_t lo,hi;
+ return !flip || (theron_v1_scene_cold_bus_read(b,0x21e1,&lo) &&
+   theron_v1_scene_cold_bus_read(b,0x21e2,&hi) && lo==0xd0 && hi==0xc3);
+}
+/* The JP C100 sprite has the same clip call stack as the US sprite,
+ * with the JP outline return and source signature. */
+static inline bool theron_v1_startup_jp_sprite_clip_frame(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool descriptor)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x69 ||
+    b->mpr[7]!=0 || !theron_v1_startup_jp_c100_bitmap_frame(b) ||
+    c->sp!=(descriptor?0xe0u:0xe2u)) return false;
+ uint8_t v;
+ if(!theron_v1_scene_cold_bus_read(b,0x21e3,&v) || v!=0xe4 ||
+    !theron_v1_scene_cold_bus_read(b,0x21e4,&v) || v!=0xc1) return false;
+ return !descriptor ||
+    (theron_v1_scene_cold_bus_read(b,0x21e1,&v) && v==0xa7 &&
+     theron_v1_scene_cold_bus_read(b,0x21e2,&v) && v==0xc3);
+}
+/* $C3A8 resumes after $C200 with the JP low-bank caller still live.
+ * The $C2BF flip helper adds a temporary return word. */
+static inline bool theron_v1_startup_jp_sprite_bounds_frame(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ if(!c) return false;
+ bool flip=c->pc>=0xc2bfu && c->pc<=0xc2d1u;
+ if(c->sp!=(flip?0xe0u:0xe2u)) return false;
+ TheronV1ColdCpu anchor=*c; anchor.sp=0xe2u;
+ if(!theron_v1_startup_jp_sprite_clip_frame(b,&anchor,false)) return false;
+ uint8_t lo,hi;
+ return !flip || (theron_v1_scene_cold_bus_read(b,0x21e1,&lo) &&
+   theron_v1_scene_cold_bus_read(b,0x21e2,&hi) && lo==0xd0 && hi==0xc3);
+}
+/* Once $C39E returns, $E3/$E4 hold its $C1E4 return until
+ * clipping consumes it. The saved $C100 bank and outer return survive
+ * the draw, clear and inline-resume calls. */
+static inline bool theron_v1_startup_us_sprite_draw_frame(
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool clipping)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x69 ||
+    b->mpr[7]!=0 || !theron_v1_startup_us_c100_outer(b) ||
+    c->sp>0xe6u) return false;
+ uint8_t lo,hi;
+ return !clipping ||
+   (c->sp<=0xe2u && theron_v1_scene_cold_bus_read(b,0x21e3,&lo) &&
+    theron_v1_scene_cold_bus_read(b,0x21e4,&hi) && lo==0xe4u && hi==0xc1u);
+}
 /* The $C200 call retains the $5981-saved pointer and the $49B4
  * mapper frame. Those three bytes are data, not return addresses. */
 static inline bool theron_v1_startup_sprite_clip_parent(

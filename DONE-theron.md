@@ -1,3 +1,11 @@
+## 2026-12-20 — extend regional native replay
+
+Original-media tests cover the regional bitmap and inline paths and the
+separately timed pose transfers. Strict replay reaches JP $C3F8 and US
+$C515 with zero native position changes. Native movement and game-driven
+stage save and reload remain unverified. CDDA tests cover resuming with a
+passed endpoint in normal, interrupt and loop modes.
+
 ## 2026-12-20 — extend regional cold replay and pose transfers
 
 The JP sprite setup reaches $B92A through its distinct caller frame.

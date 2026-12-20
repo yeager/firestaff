@@ -1644,6 +1644,101 @@ static void check(const char *path,const char *md5)
                                         }
                                         assert(call.sp==0xe5 && ram[1]==oldlo && ram[2]==oldhi &&
                                             ram[3]==(uint8_t)(source.jp?0x5ccbu:0x5ccdu) && ram[4]==0x5c);
+                                        n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==7 &&
+                                            call.pc==(source.jp?0x5be4u:0x5be6u) && call.sp==0xe3);
+                                        n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &call,source.jp,&game.pose_far,&n) && n==7 &&
+                                            call.pc==(source.jp?0x5bc6u:0x5bc8u) && call.sp==0xe1);
+                                        assert(ram[0x1e2]==(source.jp?0xe6:0xe8) &&
+                                            ram[0x1e3]==0x5b);
+                                        /* Reuse the lookup through the bitmap's second
+                                         * caller, preserving the additional JSR word. */
+                                        assert(theron_v1_startup_5be4_pose_owns(
+                                            &host.bus,&call,source.jp));
+                                        ram[0x36]=0; ram[0x37]=0;
+                                        for(unsigned i=0;call.pc!=(source.jp?0x53efu:0x53f1u);i++) {
+                                            assert(i<12); n=0;
+                                            assert(theron_v1_startup_5be4_step(
+                                                &host.bus,&call,&n,source.jp) && n>0);
+                                        }
+                                        assert(call.sp==0xdfu &&
+                                            theron_v1_startup_5be4_pose_child_owns(
+                                                &host.bus,&call,source.jp));
+                                        for(unsigned i=0;call.pc!=(source.jp?0x5c79u:0x5c7bu);i++) {
+                                            assert(i<160); n=0;
+                                            bool child=theron_v1_startup_5be4_pose_child_owns(
+                                                &host.bus,&call,source.jp);
+                                            bool ok=child ? theron_v1_startup_5be4_pose_child_step(
+                                                &host.bus,&call,&n,source.jp) :
+                                                theron_v1_startup_5be4_step(
+                                                &host.bus,&call,&n,source.jp);
+                                            if(!ok) fprintf(stderr,"lookup pc=%04x sp=%02x child=%d\n",
+                                                call.pc,call.sp,child);
+                                            assert(ok && n>0);
+                                        }
+                                        assert(call.sp==0xe5u);
+                                        /* Both comparison outcomes retain the
+                                         * original pose frame. The equal path
+                                         * pushes the real nested JSR return. */
+                                        TheronV1ColdCpu branch=call;
+                                        branch.a=0x40; n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==2);
+                                        assert(branch.p&2u);
+                                        TheronV1ColdCpu unequal=branch;
+                                        unequal.p&=(uint8_t)~2u; n=0;
+                                        assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &unequal,source.jp,&game.pose_far,&n) && n==4 &&
+                                            unequal.pc==(source.jp?0x5c8cu:0x5c8eu));
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==2);
+                                        n=0; assert(theron_v1_native_pose_draw_step(&host.bus,
+                                            &branch,source.jp,&game.pose_far,&n) && n==7 &&
+                                            branch.pc==(source.jp?0x52fcu:0x5301u) &&
+                                            branch.sp==0xe3u);
+                                        assert(ram[0x1e4]==(source.jp?0x7fu:0x81u) &&
+                                            ram[0x1e5]==0x5c);
+                                        branch.x=0x5a;
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x5142u:0x5147u);i++) {
+                                            assert(i<6); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xddu && branch.a==3 &&
+                                            ram[0x1de]==(source.jp?0xc9u:0xceu) &&
+                                            ram[0x1df]==0x51 && ram[0x1e0]==0x5a &&
+                                            ram[0x1e1]==3 && ram[0x1e2]==(source.jp?0u:5u) &&
+                                            ram[0x1e3]==0x53);
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x514bu:0x5150u);i++) {
+                                            assert(i<24); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xddu &&
+                                            host.bus.mpr[3]==(uint8_t)(ram[0]+12u) &&
+                                            branch.x==(uint8_t)((ram[0x37]&0x3cu)>>2) &&
+                                            branch.a==0x0c);
+                                        uint8_t saved_x=branch.x, table;
+                                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                                            (uint16_t)((source.jp?0x69e3u:0x69b7u)+saved_x),&table));
+                                        for(unsigned i=0;branch.pc!=(source.jp?0x59b9u:0x59bbu);i++) {
+                                            assert(i<12); n=0;
+                                            assert(theron_v1_native_pose_draw_step(&host.bus,
+                                                &branch,source.jp,&game.pose_far,&n) && n>0);
+                                        }
+                                        assert(branch.sp==0xdau && ram[0xdd]==saved_x &&
+                                            ram[0x16]==table && ram[0x17]==0 &&
+                                            ram[0x14]==ram[0x36] && ram[0x15]==(ram[0x37]&3u));
+
+
+
+
+
+
+
 
                                     }
                                     assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,mpr5));

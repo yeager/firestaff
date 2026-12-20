@@ -1,4 +1,5 @@
 #include "theron_v1_startup_cf3a.h"
+#include "theron_v1_startup_sprite_target.h"
 #include "theron_v1_startup_far_return.h"
 #include "theron_v1_selected_pixel.h"
 #include "theron_v1_selected_bitmap_tail.h"
@@ -791,6 +792,131 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     C(cpu.pc==0xc100 && cpu.sp==0xe7 && cpu.x==0x34 &&
       ram[0x1e8]==0x82 && ram[0x1e9]==0x4e && clocks==15);
+    /* Compose the original US sprite setup through both mapper calls. */
+    { unsigned count=0; uint8_t old3=bus.mpr[3];
+      uint8_t saved[8192], dst[3]; memcpy(saved,ram,sizeof saved);
+      memcpy(dst,cd+8192u+0x140u,sizeof dst);
+      memcpy(ram+0x1ea,outer,sizeof outer); ram[0x1e8]=0x82; ram[0x1e9]=0x4e;
+      while(cpu.pc!=0xb9a3 && count++<100) {
+       unsigned at=(cpu.pc>=0xc000?8192u:0u)+(cpu.pc&8191u);
+       cd[at]^=1; C(!theron_v1_startup_us_c100_step(&bus,&cpu,&n)); cd[at]^=1;
+       ram[0x1e8]^=1; C(!theron_v1_startup_us_c100_step(&bus,&cpu,&n)); ram[0x1e8]^=1;
+       C(theron_v1_startup_us_c100_step(&bus,&cpu,&n) && n>0);
+      }
+      C(count<100 && cpu.pc==0xb9a3 && cpu.sp==0xe4 &&
+        ram[0x1e5]==0x2f && ram[0x1e6]==0xc1 && ram[0x1e7]==0x70 &&
+        bus.mpr[3]==0x75 && bus.mpr[5]==0x70);
+      for(unsigned descriptor=0;descriptor<2;descriptor++) {
+       ram[1]=0x42; ram[2]=0x13; ram[3]=0; ram[4]=0;
+       ram[0x1e5]=descriptor?0x37:0x2f; ram[0x1e6]=0xc1;
+       cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe4,.x=8,.y=2};
+       TheronV1NativeLoadedTia ti={0};
+       C(theron_v1_startup_4e44_bitmap_begin(&ti,&bus,&cpu,3));
+       for(unsigned k=0;k<ti.len;k++) {
+        uint8_t v; C(theron_v1_scene_cold_bus_read(&bus,ti.src+k,&v) &&
+          theron_v1_scene_cold_bus_write(&bus,ti.dst+(k&1u),v));
+       }
+       cpu.pc+=7;
+       C(theron_v1_startup_4e44_bitmap_call(&bus,&cpu,&n) && cpu.pc==0x5983 &&
+         cpu.sp==0xe2 && n==7);
+       unsigned j=0;
+       while(cpu.pc!=0xb9ad && j++<40) {
+        C(theron_v1_startup_4e44_inline_owns(&bus,&cpu));
+        ram[0x1e8]^=1; C(!theron_v1_startup_4e44_inline_step(&bus,&cpu,&n)); ram[0x1e8]^=1;
+        C(theron_v1_startup_4e44_inline_step(&bus,&cpu,&n) && n>0);
+       }
+       C(j<40 && cpu.pc==0xb9ad && cpu.sp==0xe4 &&
+          ram[1]==(descriptor?0x37:0x2f) && ram[2]==0xc1 &&
+          ram[3]==0xad && ram[4]==0xb9 && ram[0x1e5]==0x42 && ram[0x1e6]==0x13);
+       j=0;
+       while(cpu.pc!=0xb946 && j++<20) {
+        C(theron_v1_startup_4e44_body_owns(&bus,&cpu));
+        C(theron_v1_startup_4e44_body_step(&bus,&cpu,&n) && n>0);
+       }
+       C(j<20 && cpu.pc==0xb946 && cpu.sp==0xe2 &&
+         ram[0x1e3]==0xc8 && ram[0x1e4]==0xb9);
+       j=0;
+       while(cpu.pc!=0xb9c9 && j++<40) {
+        C(theron_v1_startup_4e44_rect_owns(&bus,&cpu));
+        ram[0x1e8]^=1; C(!theron_v1_startup_4e44_rect_step(&bus,&cpu,&n)); ram[0x1e8]^=1;
+        C(theron_v1_startup_4e44_rect_step(&bus,&cpu,&n) && n>0);
+       }
+       C(j<40 && cpu.pc==0xb9c9 && cpu.sp==0xe4);
+       j=0;
+       while(cpu.pc!=0xb9dc && j++<1000) {
+        C(theron_v1_startup_4e44_row_owns(&bus,&cpu));
+        if(cpu.pc==0xb97b || cpu.pc==0xb98f || cpu.pc==0xb9d5) {
+         TheronV1NativeLoadedTia ti={0};
+         C(theron_v1_startup_4e44_row_tii(&ti,&bus,&cpu,3));
+         uint8_t x,y;
+         C(theron_v1_scene_cold_bus_read(&bus,ti.src,&x) &&
+           theron_v1_scene_cold_bus_read(&bus,ti.src+1,&y) &&
+           theron_v1_scene_cold_bus_write(&bus,ti.dst,x) &&
+           theron_v1_scene_cold_bus_write(&bus,ti.dst+1,y));
+         cpu.pc+=7;
+        } else C(theron_v1_startup_4e44_row_step(&bus,&cpu,&n) && n>0);
+       }
+       C(j<1000 && cpu.pc==0xb9dc && cpu.sp==0xe4);
+       C(theron_v1_startup_4e44_pixel_call(&bus,&cpu,&n) && n==8 &&
+         cpu.pc==0xba24 && cpu.sp==0xe2 && ram[0x1e3]==0xdd && ram[0x1e4]==0xb9);
+       ram[0xb1]=2; ram[0xba]=1; ram[0xad]=1; ram[0xb9]=1; ram[0xb8]=1;
+       j=0; unsigned pixel_blocks=0;
+       while(cpu.pc!=0xb9de && j++<1000) {
+        if(cpu.pc==0xba3f || cpu.pc==0xba48) {
+         TheronV1NativeLoadedTia ti={0};
+         C(theron_v1_selected_pixel_transfer_begin(&ti,&pixel,&bus,&cpu,3) && ti.active);
+         cpu.pc+=7; ++pixel_blocks;
+        } else if(cpu.pc==0xba76 || cpu.pc==0xba7f) {
+         TheronV1NativeLoadedTia ti={0};
+         C(theron_v1_selected_bitmap_transfer_begin(&bitmap,&ti,&bus,&cpu,3) && ti.active);
+         cpu.pc+=7; ++pixel_blocks;
+        } else if(cpu.pc>=0xba50 && cpu.pc<=0xba87)
+         C(theron_v1_selected_bitmap_mask_step(&bitmap,&bus,&cpu,&n) && n>0);
+        else C(theron_v1_selected_pixel_step(&pixel,&bus,&cpu,&n) && n>0);
+       }
+       C(j<1000 && cpu.pc==0xb9de && cpu.sp==0xe4 && pixel_blocks>0);
+       TheronV1SelectedRectAddressSource rect;
+       C(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&rect));
+       j=0;
+       while(cpu.pc!=0x59a5 && j++<1000) {
+        C(theron_v1_selected_bitmap_tail_owns(&bitmap,&bus,&cpu));
+        if(cpu.pc==0xba08) {
+         TheronV1NativeLoadedTia ti={0};
+         C(theron_v1_selected_bitmap_zero_begin(&bitmap,&ti,&bus,&cpu,3) && ti.active);
+         cpu.pc+=7;
+        } else C(theron_v1_selected_bitmap_tail_step(&rect,&bitmap,&bus,&cpu,&n) && n>0);
+       }
+       C(j<1000 && cpu.pc==0x59a5 && cpu.sp==0xe4);
+       j=0;
+       while(cpu.pc!=0xc135 && cpu.pc!=0xc13d && j++<20)
+        C(theron_v1_startup_4e44_jump_step(&bus,&cpu,&n) && n>0);
+       C(j<20 && cpu.pc==(descriptor?0xc13d:0xc135) && cpu.sp==0xe6 &&
+         ram[1]==0x42 && ram[2]==0x13 && ram[3]==(descriptor?0x3d:0x35) && ram[4]==0xc1);
+
+
+       if(descriptor) {
+        C(theron_v1_startup_us_c100_owns(&bus,&cpu));
+        cd[8192u+0x13du]^=1;
+        C(!theron_v1_startup_us_c100_step(&bus,&cpu,&n));
+        cd[8192u+0x13du]^=1;
+        C(theron_v1_startup_us_c100_step(&bus,&cpu,&n) && n==7 &&
+          cpu.pc==0xc1df && cpu.sp==0xe4 &&
+          ram[0x1e5]==0x3f && ram[0x1e6]==0xc1);
+        j=0;
+        while(cpu.pc!=0xc39e && j++<40) {
+         ram[0x1e8]^=1;
+         C(!theron_v1_startup_sprite_target_step(&bus,&cpu,&n,false));
+         ram[0x1e8]^=1;
+         C(theron_v1_startup_sprite_target_step(&bus,&cpu,&n,false) && n>0);
+        }
+        C(j<40 && cpu.pc==0xc39e && cpu.sp==0xe2 &&
+          ram[0x1e3]==0xe4 && ram[0x1e4]==0xc1 &&
+          ram[1]==0x3f && ram[2]==0xc1 && ram[3]==0xe2 && ram[4]==0xc1);
+       }
+      }
+      bus.mpr[3]=old3; memcpy(ram,saved,sizeof saved);
+      memcpy(cd+8192u+0x140u,dst,sizeof dst);
+    }
     cpu=(TheronV1ColdCpu){.pc=0x4e7a,.sp=0xe9,.y=3,.p=0};
     steps=0;
     while(cpu.pc!=0x4e8a && steps++<8)

@@ -1,4 +1,5 @@
 #include "theron_v1_startup_sprite_target.h"
+#include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_sprite_frame.h"
 #include "theron_v1_startup_sprite_clip_frame.h"
 
@@ -34,9 +35,15 @@ static bool selected_frame(TheronV1SceneColdMappedBus *b,bool jp)
   if(!eq(b,st(0xe4,3u+i),expected[i])) return false;
  return true;
 }
+static bool sprite_c100(TheronV1SceneColdMappedBus *b,bool jp)
+{
+ return jp ? theron_v1_startup_jp_c100_bitmap_frame(b) :
+             theron_v1_startup_us_c100_outer(b);
+}
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned extra,bool jp)
 {
- if ((uint8_t)(sp+extra)==0xe4u && selected_frame(b,jp)) return true;
+ if ((uint8_t)(sp+extra)==0xe4u &&
+     (selected_frame(b,jp) || sprite_c100(b,jp))) return true;
  unsigned d=4u+extra;
  return eq(b,st(sp,d),0x6b) &&
   eq(b,st(sp,d+1),jp?0x21:0x27) && eq(b,st(sp,d+2),0x46) &&
@@ -70,7 +77,8 @@ static bool outline(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
   0x5a,0xda,0xa0,0x01,0xb1,0x01,0xaa,0xc8,0xb1,0x01,0xa8,0x6c,0x03,0x20};
  uint16_t base=jp?0x5981:0x5983;
  bool selected=selected_frame(b,jp);
- uint16_t caller=selected?(jp?0x4950:0x4956):(jp?0x49e1:0x49e7);
+ uint16_t caller=sprite_c100(b,jp)?0xc13d:
+  selected?(jp?0x4950:0x4956):(jp?0x49e1:0x49e7);
  unsigned off=(uint16_t)(c->pc-base), n=0;
  uint8_t sp=off==0?0xe2:off==1?0xe3:
   (off>=15 && off<=17)?0xe5:
@@ -127,7 +135,8 @@ static bool clip_entry(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
     unsigned *cycles,bool jp)
 {
  static const uint8_t tail[]={0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
- uint16_t caller=selected_frame(b,jp)?(jp?0x4952:0x4958):(jp?0x49e3:0x49e9);
+ uint16_t caller=sprite_c100(b,jp)?0xc13f:
+  selected_frame(b,jp)?(jp?0x4952:0x4958):(jp?0x49e3:0x49e9);
  if(b->mpr[6]!=0x69 || c->sp!=0xe2 || !frame(b,0xe4,0,jp) ||
     !eq(b,st(c->sp,1),0xe4) || !eq(b,st(c->sp,2),0xc1) ||
     !eq(b,0x2001,caller&255u) || !eq(b,0x2002,caller>>8) ||
@@ -166,8 +175,9 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  uint16_t m0=jp?0x44e7:0x44ed, m1=(uint16_t)(m0+10u);
  if(b->mpr[6]!=0x69 || !frame(b,0xe4,0,jp) ||
     !eq(b,st(0xe0,1),0xa7) || !eq(b,st(0xe0,2),0xc3) ||
-    !eq(b,0x2001,selected_frame(b,jp)?(jp?0x52:0x58):(jp?0xe3:0xe9)) ||
-    !eq(b,0x2002,0x49) ||
+    !eq(b,0x2001,sprite_c100(b,jp)?0x3f:
+        selected_frame(b,jp)?(jp?0x52:0x58):(jp?0xe3:0xe9)) ||
+    !eq(b,0x2002,sprite_c100(b,jp)?0xc1:0x49) ||
     !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
     !code(b,0xc200,expected,sizeof expected) || !code(b,m0,maps,sizeof maps))
   return false;
@@ -263,15 +273,20 @@ bool theron_v1_startup_sprite_target_step(TheronV1SceneColdMappedBus *b,
  /* The selected-C7 call reaches the same sprite routines with a
   * different, fully checked outer frame and a live MPR3. */
  if(b->mpr[6]==0x69u && b->mpr[5]==0x70u &&
-    b->mpr[3]>=0x68u && b->mpr[3]<=0x87u && selected_frame(b,jp)) {
+    b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
+    (selected_frame(b,jp) || sprite_c100(b,jp))) {
   TheronV1ColdCpu c=*cpu; unsigned n=0;
   if(c.pc==0xc1dfu || c.pc==0xc1e2u) {
    if(c.sp!=0xe4u || !code(b,0xc1dfu,jp?entry_jp:entry_us,sizeof entry_jp)) return false;
    if(c.pc==0xc1dfu) {
-    if(!eq(b,st(c.sp,1),jp?0x52:0x58) || !eq(b,st(c.sp,2),0x49) ||
+    bool sprite=sprite_c100(b,jp);
+    if(!eq(b,st(c.sp,1),sprite?0x3f:jp?0x52:0x58) ||
+       !eq(b,st(c.sp,2),sprite?0xc1:0x49) ||
        !jsr(b,&c,jp?0x5981:0x5983)) return false;
    } else {
-    if(!eq(b,0x2001,jp?0x52:0x58) || !eq(b,0x2002,0x49) ||
+    bool sprite=sprite_c100(b,jp);
+    if(!eq(b,0x2001,sprite?0x3f:jp?0x52:0x58) ||
+       !eq(b,0x2002,sprite?0xc1:0x49) ||
        !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
        !jsr(b,&c,0xc39e)) return false;
    }
@@ -396,6 +411,30 @@ bool theron_v1_startup_sprite_suffix_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+bool theron_v1_startup_c100_sprite_transfer_begin(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,unsigned ratio)
+{
+ static const uint8_t tail[]={0x62,0x20,0x20,0x00,0x20,0x00,0xc2};
+ if(!t || t->active || !b || !c || (ratio!=3 && ratio!=12) ||
+    c->pc!=0xc39eu || b->mpr[5]!=0x70 ||
+    !(jp ? theron_v1_startup_jp_sprite_clip_frame(b,c,false) :
+          theron_v1_startup_us_sprite_clip_frame(b,c,false)) ||
+    !eq(b,0x2001,0x3f) || !eq(b,0x2002,0xc1) ||
+    !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
+    !eq(b,0xc39e,0xf3) || !code(b,0xc3a1,tail,sizeof tail)) return false;
+ uint8_t lo,hi;
+ if(!rd(b,0xc39f,&lo) || !rd(b,0xc3a0,&hi)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=(uint16_t)(lo|((unsigned)hi<<8)),
+    .dst=0x2062u,.mode=1u,.len=32u,.ratio=ratio,.left=17u*ratio,
+    .cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+
+bool theron_v1_startup_us_sprite_transfer_begin(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{ return theron_v1_startup_c100_sprite_transfer_begin(t,b,c,false,ratio); }
 
 bool theron_v1_startup_c7_sprite_transfer_begin(TheronV1NativeLoadedTia *t,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bool jp,unsigned ratio)

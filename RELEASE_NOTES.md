@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup and pose transfers. Strict replay
+  remains partial with no verified native movement.
+
 - Extend the JP sprite setup and US selected far-call timing. Cover the
   native pose inline return. Strict replay remains partial.
 
