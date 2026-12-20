@@ -43,6 +43,41 @@ static void initial_store_word(uint8_t *p, uint16_t value)
     p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
+int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *control, size_t control_size)
+{
+    if (!control || control_size < 20u ||
+        !initial_separate(dm, dm_size, control, 20u) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 060110E2..060110FA initializes the title-mode-zero control.
+     * 060110FA reads the heading word at 0601114C. */
+    initial_store_word(control + 0, 0);
+    initial_store_word(control + 2, (uint16_t)(((unsigned)dm[0x114c] << 8) | dm[0x114d]));
+    initial_store_word(control + 4, 0x20);
+    initial_store_word(control + 6, 0x27);
+    control[8] = 0;
+    initial_store_long(control + 12, 0);
+    initial_store_long(control + 16, 0);
+    return 1;
+}
+
+int nexus_v1_title_initial_position(const uint8_t *dm, size_t dm_size,
+    const uint8_t *control, size_t control_size, uint8_t *position, size_t position_size)
+{
+    if (!control || control_size < 20u || !position || position_size < 20u ||
+        !initial_separate(dm, dm_size, position, 20u) ||
+        !initial_separate(control, 20u, position, 20u) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06021076..06021090 writes the stack position. The vertical
+     * constant at 06021128 belongs to the caller's source record. */
+    memcpy(position, control + 4, 4);
+    position[4] = control[8];
+    memcpy(position + 8, control + 12, 4);
+    memcpy(position + 12, control + 16, 4);
+    memcpy(position + 16, dm + 0x11128, 4);
+    return 1;
+}
+
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,
     Nexus_V1_TitleInitialPosePointers *output)
 {

@@ -58,6 +58,28 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    {
+        uint8_t control[20], position[20], before[20];
+        memset(control, 0x5a, sizeof(control));
+        memset(position, 0xa5, sizeof(position));
+        memcpy(before, control, sizeof(before));
+        if (nexus_v1_title_initial_control(dm,555143,control,sizeof(control)) ||
+            memcmp(control,before,sizeof(control)) ||
+            !nexus_v1_title_initial_control(dm,555144,control,sizeof(control)) ||
+            control[0] || control[1] || control[2] != 0x80 || control[3] ||
+            control[4] || control[5] != 0x20 || control[6] || control[7] != 0x27 ||
+            control[8] || control[9] != 0x5a || control[10] != 0x5a || control[11] != 0x5a)
+            return 67;
+        memcpy(before, position, sizeof(before));
+        if (nexus_v1_title_initial_position(dm,555144,position,20,position,20) ||
+            nexus_v1_title_initial_position(dm,555143,control,20,position,20) ||
+            memcmp(position,before,20) ||
+            !nexus_v1_title_initial_position(dm,555144,control,20,position,20) ||
+            memcmp(position,control+4,4) || position[4] ||
+            position[5] != 0xa5 || position[6] != 0xa5 || position[7] != 0xa5 ||
+            memcmp(position+8,control+12,8) || memcmp(position+16,dm+0x11128,4))
+            return 68;
+    }
     if (!nexus_v1_title_initial_pose_pointers(dm,555144,&pointers) ||
         pointers.source != longword(ram + 0x64568) ||
         pointers.pose != longword(ram + 0x6455c) ||

@@ -19,6 +19,18 @@ typedef struct {
     uint32_t pose, angle_target, source, height;
 } Nexus_V1_TitleInitialPosePointers;
 
+/* Apply the title-mode-zero control stores at 060110E2..0601111E.
+ * The caller supplies the existing 20-byte control record. Unwritten bytes
+ * retain their values. Failure leaves the record unchanged. */
+int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
+    uint8_t *control, size_t control_size);
+
+/* Construct the position argument passed through 06021076..06021098.
+ * Bytes 5..7 of the caller's stack record are retained. The control record
+ * and destination must be separate. */
+int nexus_v1_title_initial_position(const uint8_t *dm, size_t dm_size,
+    const uint8_t *control, size_t control_size, uint8_t *position, size_t position_size);
+
 /* Resolve the zero-index title setup's initial global pointers from DM.BIN.
  * The caller establishes that the setup ran. This does not initialize the
  * source object's fields or establish its current ownership. */

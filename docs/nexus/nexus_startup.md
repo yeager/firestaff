@@ -3816,6 +3816,15 @@ and terrain result with the trace. A paired Ymir read trace and register
 snapshots identify the live source address for the slot. The verifier restores
 the observed words at that address for the native comparison. This witnesses
 the Continue call path.
+`nexus_v1_title_initial_control` projects the title-mode-zero control
+record from 060110E2..0601111E. The record starts at grid coordinates
+32,39 with the heading word from DM.BIN. The later camera can move away
+from this initial cell. `nexus_v1_title_initial_position` reproduces the
+position argument assembled at 06021076..06021090, including the vertical
+constant at 06021128. Unwritten stack bytes remain caller-owned.
+Run `scripts/verify_nexus_title_start_sh2.py DM.BIN WRAM
+--native-library LIBRARY` to compare both operations against bounded SH-2
+execution with three retained-byte inputs.
 `nexus_v1_title_camera_seed` follows the active pose, height and angle-source
 pointers and preserves the previous camera's first translation. It requires
 the two pose destinations to alias and the source to be separate. The first
