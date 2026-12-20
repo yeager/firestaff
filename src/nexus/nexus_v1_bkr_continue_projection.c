@@ -201,6 +201,22 @@ int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t re
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size)
+{
+    uint8_t pairs[8];
+    if (!record || record_size < 0x28U || !row || row_size < 0x6cU) return 0;
+    memcpy(pairs, record + 8U, sizeof(pairs));
+    /* The four unrolled SH-2 branches at 313cc..314d0 test the first
+     * byte against 0xff and store each byte as an unsigned word. */
+    for (unsigned i = 0; i < 4U; ++i) {
+        if (pairs[i * 2U] == 0xffU) continue;
+        project_word(row + 0x5cU + i * 4U, pairs[i * 2U]);
+        project_word(row + 0x5eU + i * 4U, pairs[i * 2U + 1U]);
+    }
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     Nexus_V1_BkrGlobalState *state)
 {

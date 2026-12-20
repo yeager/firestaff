@@ -118,6 +118,13 @@ def verify_objects(section, part, directory):
     for pc, values in expected.items():
         require([store_tuple(r) for r in stores(rows, 0x060312cc, pc)] == values,
                 "object header stores differ")
+    # These four retail objects take the 0xff skip path for all four pairs.
+    pair_pcs = (0x060313f0, 0x06031400, 0x06031430, 0x06031440,
+                0x06031470, 0x06031482, 0x060314b4, 0x060314c4)
+    require(all(records[i * 0x28 + 8 + j * 2] == 0xff
+                for i in range(count) for j in range(4)), "unexpected object pair")
+    require(not any(stores(rows, 0x060312cc, pc) for pc in pair_pcs),
+            "unexpected object pair store")
 
 
 def verify(card, root):

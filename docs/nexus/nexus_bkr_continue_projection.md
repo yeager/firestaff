@@ -563,6 +563,14 @@ trace establishes these direct stores in the watched range. Allocation,
 pointer-mediated writes and matrix initialization still require live runtime
 state and are outside the header projection.
 
+`nexus_v1_bkr_continue_project_object_pairs` follows the four unrolled
+SH-2 pair branches at `0x060313cc..0x060314d0`. Each source pair at
+`+8, +10, +12, +14` writes two unsigned words at the corresponding
+runtime offsets starting at `+0x5c`. A first byte of `0xff` skips the pair.
+All four observed objects take the skip path, as confirmed by the trace.
+The non-skipped branch follows the disassembly and still needs an authentic
+nonempty pair capture. The remaining source bytes are outside these branches.
+
 The private evidence is retained on the external evidence disk in
 `nexus_bkr_level_tables_trace_20261220`. Its `SHA256SUMS.txt` covers
 the trace bundles, CSV files and low WorkRAM snapshot. Verify it with the original two-champion

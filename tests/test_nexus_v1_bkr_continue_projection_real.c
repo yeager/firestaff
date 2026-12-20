@@ -228,6 +228,20 @@ static int check_object_headers(const uint8_t *part, size_t span,
         if (nexus_v1_bkr_continue_project_object_header(record, 0x27, row, sizeof(row)) ||
             memcmp(row, before, sizeof(row)) ||
             !nexus_v1_bkr_continue_project_object_header(record, 0x28, row, sizeof(row))) return 0;
+        memcpy(before, row, sizeof(before));
+        if (nexus_v1_bkr_continue_project_object_pairs(record, 0x27, row, sizeof(row)) ||
+            nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, 0x6b) ||
+            memcmp(row, before, sizeof(row))) return 0;
+        for (unsigned j = 0; j < 4; ++j) {
+            if (record[8 + 2 * j] != 0xffU) {
+                before[0x5c + 4 * j] = 0;
+                before[0x5d + 4 * j] = record[8 + 2 * j];
+                before[0x5e + 4 * j] = 0;
+                before[0x5f + 4 * j] = record[9 + 2 * j];
+            }
+        }
+        if (!nexus_v1_bkr_continue_project_object_pairs(record, 0x28, row, sizeof(row)) ||
+            memcmp(row, before, sizeof(row))) return 0;
         if (captured && memcmp(row, before, sizeof(row))) return 0;
         if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
     }

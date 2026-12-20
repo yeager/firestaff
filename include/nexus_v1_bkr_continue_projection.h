@@ -105,6 +105,12 @@ int nexus_v1_bkr_continue_project_level_scratch(const uint8_t *record, size_t si
 int nexus_v1_bkr_continue_project_object_header(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size);
 
+/* FUN_060312cc copies four optional byte pairs to words at +0x5c.
+ * A first byte of 0xff preserves that pair. The remaining object bytes
+ * and allocation state are caller-owned. */
+int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size);
+
 /* FUN_060226f8 sign-extends two words and copies six following bytes.
  * The final two bytes of the 12-byte global section are not consumed here. */
 typedef struct {
