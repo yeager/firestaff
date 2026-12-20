@@ -1,3 +1,6 @@
+#include "theron_v1_scene_physical_video_io.h"
+#include "theron_v1_track02.h"
+#include "theron_v1_cd_drive.h"
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_cd_context.h"
@@ -294,9 +297,20 @@ static void run(const char *path,unsigned slot,bool jp)
 /* The mapped $8000 startup calls write hardware registers. Record these
  * writes without advancing device time in this instruction-owner test. */
 static TheronV1ColdCpu *directory_cpu;
+static TheronV1CdDrive *directory_drive;
+static TheronV1ScenePhysicalVideoIo directory_video;
+static Theron_V1_VdcDevice directory_vdc;
+static TheronV1VdcDisplayClock directory_display;
+static TheronV1VcePalettePorts directory_vce;
+static uint8_t directory_control, directory_table[0x24];
+static unsigned directory_vdc_writes;
+static bool directory_video_active;
 static bool entry_io_read(void *ctx,uint32_t physical,uint8_t *value)
 {
     (void)ctx;
+    if (directory_video_active && (physical>>13)==0xffu && (physical&8191u)<0x800u)
+        return theron_v1_scene_physical_video_io_read(&directory_video,physical,value);
+    if (directory_drive) return theron_v1_cd_drive_read(directory_drive,physical,value);
     if ((physical>>13)!=0xffu) return false;
     switch (physical&8191u) {
     case 0x1800:
@@ -312,6 +326,16 @@ static bool entry_io_read(void *ctx,uint32_t physical,uint8_t *value)
 static bool entry_io_write(void *ctx,uint32_t physical,uint8_t value)
 {
     unsigned *count=ctx;
+    if (directory_video_active && (physical>>13)==0xffu && (physical&8191u)<0x800u) {
+        unsigned offset=physical&8191u;
+        if(offset<0x400u) {
+            unsigned k=directory_vdc_writes++;
+            assert(k<sizeof directory_table && (offset&3u)==(k%3u==0 ? 0u : k%3u==1 ? 2u : 3u));
+            assert(value==directory_table[k]);
+        }
+        return theron_v1_scene_physical_video_io_write(&directory_video,physical,value);
+    }
+    if (directory_drive) return theron_v1_cd_drive_write(directory_drive,physical,value);
     (void)value;
     if((physical>>13)!=0xffu) return false;
     ++*count;
@@ -436,26 +460,112 @@ static void first_exec_entry(const char *path,bool jp)
     assert(c.pc==0xe900u);
     assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP);
     assert(c.pc==0xe903u);
+    /* Original CUE INDEX 01 locations, resolved by the authenticated
+     * run_theron_v1_cd_drive_test.py layout check (JP 72aeb5de...,
+     * US 62a6b11f...). GET DIRECTORY mode 0 reports the track range. */
+    static const uint32_t starts[2][19]={
+        {0,3738,7109,19752,26510,32000,34675,48392,61231,68163,76760,87997,101790,109474,111975,125956,136426,168938,174973},
+        {0,3234,6605,19416,26174,31664,34339,48056,60895,67827,76424,87661,101454,109138,111639,125620,136090,168602,174637}};
+    TheronV1CdToc toc={.count=19,.leadout=jp?178045u:177559u};
+    for(unsigned i=0;i<19;i++)
+        toc.tracks[i]=(TheronV1CdTocTrack){i+1u,(i==1 || i==18)?4u:0u,starts[jp?0:1][i]};
+    FILE *media_file=fopen(path,"rb"); assert(media_file && !fseek(media_file,0,SEEK_END));
+    long media_size=ftell(media_file); assert(media_size>0 && !fseek(media_file,0,SEEK_SET));
+    uint8_t *media_bytes=malloc((size_t)media_size); assert(media_bytes);
+    assert(fread(media_bytes,1,(size_t)media_size,media_file)==(size_t)media_size);
+    fclose(media_file);
+    TheronV1CdMedia *media=theron_v1_cd_media_open(media_bytes,(size_t)media_size,
+        jp?THERON_TRACK02_MD5_JP_BIN:THERON_TRACK02_MD5_US_BIN);
+    free(media_bytes); assert(media);
+    TheronV1CdDrive drive;
+    assert(theron_v1_cd_drive_bind(&drive,media,&toc));
+    directory_drive=&drive;
     directory_cpu=&c;
-    for(unsigned i=0;i<200u && c.pc!=0xe913u;i++)
+    for(unsigned i=0;i<200u && c.pc!=0xe913u && c.pc!=0xe95au;i++) {
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
-    assert(c.pc==0xe913u);
+        assert(theron_v1_cd_drive_advance(&drive,(uint64_t)n*3u));
+    }
+    assert(c.pc==0xe913u || c.pc==0xe95au);
     /* The directory stack must remain owned across the controller handoff. */
     uint8_t *stack_byte=&ram[0x100u|(uint8_t)(c.sp+1u)], old=*stack_byte;
     *stack_byte^=1u;
     TheronV1ColdCpu before=c;
     assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_INVALID);
     assert(!memcmp(&c,&before,sizeof c)); *stack_byte=old;
-    for(unsigned i=0;i<100000u && c.pc!=0xe933u;i++) {
+    assert(theron_v1_cd_drive_advance(&drive,0));
+    bool sent=false, data=false;
+    for(unsigned i=0;i<2000000u && c.pc!=0xe9c4u;i++) {
         uint16_t pc=c.pc;
         TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
         if(r!=THERON_LOADED_ENTRY_STEP || !n)
-            fprintf(stderr,"directory select pc=%04x sp=%02x step=%u result=%d cycles=%u\n",pc,c.sp,i,r,n);
+            fprintf(stderr,"directory handshake pc=%04x sp=%02x step=%u result=%d cycles=%u phase=%d\n",
+                pc,c.sp,i,r,n,drive.phase);
         assert(r==THERON_LOADED_ENTRY_STEP && n);
+        assert(theron_v1_cd_drive_advance(&drive,(uint64_t)n*3u));
+        sent|=drive.command_size>=6 && drive.command[0]==0xde;
+        data|=drive.phase==THERON_CD_DATA_IN;
     }
-    assert(c.pc==0xe933u);
-    assert(theron_v1_native_loaded_entry_step(&bus,&c,&n)==THERON_LOADED_ENTRY_STEP && n);
-    directory_cpu=NULL;
+    assert(c.pc==0xe9c4u && sent && data);
+    uint8_t expected[4]; unsigned getdir_count=0;
+    assert(drive.sector_len==sizeof expected);
+    memcpy(expected,drive.sector,sizeof expected);
+    /* Finish status/message and return from GET DIRECTORY through the
+     * BIOS wrapper. Stop before the next video device call. */
+    for(unsigned i=0;i<10000u && c.pc!=0x81e3u;i++) {
+        uint16_t pc=c.pc;
+        uint8_t lo=0,hi=0;
+        if(pc==0xea50u) {
+            assert(getdir_count<sizeof expected && c.a==expected[getdir_count]);
+            assert(theron_v1_scene_cold_bus_read(&bus,0x20fa,&lo));
+            assert(theron_v1_scene_cold_bus_read(&bus,0x20fb,&hi));
+        }
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP || !n)
+            fprintf(stderr,"directory return pc=%04x sp=%02x result=%d\n",pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+        if(pc==0xea50u) {
+            uint8_t value;
+            assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(lo|((uint16_t)hi<<8)),&value));
+            assert(value==expected[getdir_count++]);
+        }
+        assert(theron_v1_cd_drive_advance(&drive,(uint64_t)n*3u));
+    }
+    assert(c.pc==0x81e3u && drive.phase==THERON_CD_BUS_FREE && !drive.unsupported);
+    assert(getdir_count==sizeof expected);
+    /* The next startup call runs the resident VDC register table.
+     * Route the actual bus writes to the live VDC/VCE owners. */
+    uint8_t table_lo,table_hi;
+    assert(theron_v1_scene_cold_bus_read(&bus,0x8013,&table_lo));
+    assert(theron_v1_scene_cold_bus_read(&bus,0x8014,&table_hi));
+    uint16_t table=(uint16_t)((table_lo|((uint16_t)table_hi<<8))+0x20u);
+    for(unsigned i=0;i<sizeof directory_table;i++)
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(table+i),&directory_table[i]));
+    theron_v1_vdc_device_init(&directory_vdc);
+    theron_v1_vce_palette_init(&directory_vce);
+    directory_display=(TheronV1VdcDisplayClock){.device=&directory_vdc};
+    directory_control=0; directory_vdc_writes=0;
+    assert(theron_v1_scene_physical_video_io_bind(&directory_video,&bus,&directory_display,
+        &directory_vce,&directory_control,NULL,NULL,NULL));
+    directory_video_active=true;
+    bool entered_vdc=false;
+    for(unsigned i=0;i<2000u && c.pc!=0x8015u;i++) {
+        uint16_t pc=c.pc;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(&bus,&c,&n);
+        if(r!=THERON_LOADED_ENTRY_STEP || !n)
+            fprintf(stderr,"directory VDC pc=%04x sp=%02x result=%d\n",pc,c.sp,r);
+        assert(r==THERON_LOADED_ENTRY_STEP && n);
+        if(pc==0x8012u) {
+            assert(c.pc==0x83edu || c.pc==0x83b8u);
+            entered_vdc=true;
+        }
+        assert(theron_v1_cd_drive_advance(&drive,(uint64_t)n*3u));
+        assert(theron_v1_vdc_display_dma_advance(&directory_display,(uint64_t)n*3u,directory_control));
+    }
+    assert(entered_vdc && c.pc==0x8015u && directory_control==4u);
+    assert(directory_vdc_writes==sizeof directory_table);
+    directory_video_active=false;
+    directory_cpu=NULL; directory_drive=NULL;
+    theron_v1_cd_media_close(media);
 
 }
 

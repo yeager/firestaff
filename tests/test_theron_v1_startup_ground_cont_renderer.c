@@ -7,6 +7,7 @@
 #include "theron_v1_startup_ground_cont_renderer.h"
 #include "theron_v1_startup_real_slot.h"
 #include "theron_v1_startup_ground_second.h"
+#include "theron_v1_startup_ground_second_renderer.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
@@ -307,7 +308,14 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(gr_second_return_step(&x,&a,&cycles,jp) && cycles);
    CHECK(count<40u && a.sp==0xe5u && rd(&x,0x21e6)==(jp?0x93:0xa1));
    CHECK(rd(&x,jp?0xc894:0xc8a2)==0x0f);
+   count=0;
+   while(a.pc!=(jp?0xa47du:0xa30au) && count++<100u)
+    CHECK(gr_second_renderer_step(&x,&a,&cycles,jp) && cycles);
+   CHECK(count<100u && a.sp==0xdfu && x.mpr[5]==0x71u);
+   CHECK(rd(&x,0x2001)==(jp?0x93:0xa1));
+
    /* Re-enter the alternate BCS exit with an independent CPU state. */
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&x,5,0x70u));
    a=(TheronV1ColdCpu){.pc=jp?0xc880u:0xc88eu,.sp=0xe7u};
    ar[0xba]=4;
    count=0;

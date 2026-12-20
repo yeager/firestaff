@@ -1,3 +1,12 @@
+## 2026-12-20 — extend the second ground wrapper
+
+The regional wrapper now executes its inline helper and mapper through
+the glyph call at $A47D/$A30A. Original JP and US tests cover the
+composed bitmap and wrapper path. A composed CD_GET_DIR test also
+reaches $8015 after reading the original directory through the live drive
+and executing the video table call. The test checks all 36 table writes.
+The glyph handoff and following loaded code remain open.
+
 ## 2026-12-20 — extend the regional ground caller
 
 The second ground caller now executes its guarded self-modifying

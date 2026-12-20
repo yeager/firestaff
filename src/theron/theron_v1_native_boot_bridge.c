@@ -42,6 +42,7 @@
 #include "theron_v1_syscard_cdda_pause_continue.h"
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_startup_ground_second.h"
+#include "theron_v1_startup_ground_second_renderer.h"
 #include "theron_v1_native_save_manager.h"
 #include "theron_v1_host_inventory_target.h"
 #include "theron_v1_native_game_entry_io.h"
@@ -3484,11 +3485,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     b->startup_ground_glyph_active=true;
                     b->startup_ground_return=true;
                 }
+            } else if (b->startup_ground_cont_phase==12u) {
+                if (!gr_second_renderer_step(&h->bus,&h->cpu,&cycles,jp))
+                    return boundary(b,0);
+                if (h->cpu.pc==(jp?0xa47du:0xa30au))
+                    b->startup_ground_cont_phase=0u;
             } else if (b->startup_ground_cont_phase==11u) {
                 if (!gr_second_return_step(&h->bus,&h->cpu,&cycles,jp))
                     return boundary(b,0);
                 if (h->cpu.pc==(jp?0x5e3au:0x5e60u))
-                    b->startup_ground_cont_phase=0u;
+                    b->startup_ground_cont_phase=12u;
                 else if (h->cpu.pc==(jp?0x4578u:0x457eu) && h->cpu.sp==0xe9u) {
                     b->startup_ground_cont_phase=0u;
                     b->startup_ground_glyph_active=true;
