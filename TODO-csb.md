@@ -3157,12 +3157,3 @@ the final image; A31M/A35M and A35E return to APPB.
 Compare the ST20/ST21 title zoom and intermediate fades with matching
 Hatari frames. The initial palette, CPU-dependent bitmap preparation and
 separate FTL boot logo remain unverified.
-
-## CSB falling-group death smoke position
-
-ReDMCSB MOVESENS.C F0267 calls F0191 on the source map before
-placing a fallen group's drops on the destination map. The current
-runtime moves the group first, so lethal fall smoke appears at the
-destination. Preserve the original source position separately through
-the fall transaction while retaining destination ownership for drops and
-unlinking. Verify a lethal fall with distinct source and destination maps.

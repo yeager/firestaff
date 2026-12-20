@@ -3447,12 +3447,12 @@ static int csb_v1_runtime_move_group_thing_to_square(
 static int csb_v1_runtime_apply_group_consequences_at_square(
     CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
-    int *out_group_alive);
+    int *out_group_alive, int source_level, int source_x, int source_y);
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile, uint16_t *inout_group_thing,
     int *inout_map_index, int *inout_map_x, int *inout_map_y,
     int *out_group_alive, int *out_move_deferred,
-    int synchronize_active_group);
+    int synchronize_active_group, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_delete_group_events_at_square(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
 static int csb_v1_runtime_c7_direction_is_possible(
@@ -3539,7 +3539,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
                     (void)csb_v1_runtime_apply_group_consequences_at_square_internal(
                         profile, &group_thing, &moved_map_index,
                         &moved_x, &moved_y, &group_alive,
-                        &move_deferred, 0);
+                        &move_deferred, 0, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive || move_deferred) {
                         /* F0209 returns when F0267 owns a deferred move or
                          * removes the group. Do not retain source C29-C41
@@ -8231,7 +8231,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y);
+    int map_y, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_sync_active_group_state_from_record(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -8354,7 +8354,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int *inout_map_y,
     int *out_group_alive,
     int *out_move_deferred,
-    int synchronize_active_group)
+    int synchronize_active_group, int source_level, int source_x, int source_y)
 {
     CSB_V1_DungeonData *dungeon;
     int moved_count = 0;
@@ -8461,7 +8461,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     group_thing,
                     target_map_index,
                     target_x,
-                    target_y) == 2) {
+                    target_y, source_level, source_x, source_y) == 2) {
                 if (out_group_alive) *out_group_alive = 0;
                 break;
             }
@@ -8699,11 +8699,11 @@ static int csb_v1_runtime_apply_group_consequences_at_square(
     int *inout_map_index,
     int *inout_map_x,
     int *inout_map_y,
-    int *out_group_alive)
+    int *out_group_alive, int source_level, int source_x, int source_y)
 {
     return csb_v1_runtime_apply_group_consequences_at_square_internal(
         profile, inout_group_thing, inout_map_index, inout_map_x, inout_map_y,
-        out_group_alive, NULL, 1);
+        out_group_alive, NULL, 1, source_level, source_x, source_y);
 }
 
 /* ReDMCSB BASE.C F0027/F0028/F0029 owns one process-wide G0349 stream.
@@ -9625,7 +9625,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
                 profile, (int)thing_record[4], moved_map_x, moved_map_y);
             (void)csb_v1_runtime_apply_group_consequences_at_square(
                 profile, &group_thing, &moved_map_index,
-                &moved_map_x, &moved_map_y, &group_alive);
+                &moved_map_x, &moved_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
             if (!group_alive) return;
             thing_record = csb_v1_runtime_mutable_thing_record(
                 dungeon, group_thing, &thing_type, &thing_size);
@@ -9804,7 +9804,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], moved_x, moved_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing, &moved_map, &moved_x, &moved_y,
-                        &group_alive);
+                        &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10137,7 +10137,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], wander_x, wander_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing,
-                        &w_map, &wander_x, &wander_y, &group_alive);
+                        &w_map, &wander_x, &wander_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10202,7 +10202,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         profile, (int)thing_record[4], flee_x, flee_y);
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_thing,
-                        &flee_map_index, &flee_x, &flee_y, &group_alive);
+                        &flee_map_index, &flee_x, &flee_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
@@ -10492,7 +10492,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             csb_v1_runtime_apply_group_consequences_at_square(
                                 profile, &group_thing,
                                 &target_map_index, &target_x, &target_y,
-                                &group_alive);
+                                &group_alive, record->mapIndex, record->mapX, record->mapY);
                         if (!group_alive) return;
                         thing_record = csb_v1_runtime_mutable_thing_record(
                             dungeon, group_thing, &thing_type, &thing_size);
@@ -10588,7 +10588,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             &target_map_index,
                             &target_x,
                             &target_y,
-                            &group_alive);
+                            &group_alive, record->mapIndex, record->mapX, record->mapY);
                         if (!group_alive) {
                             return;
                         }
@@ -10767,7 +10767,7 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         &target_level,
         &target_x,
         &target_y,
-        &group_alive);
+        &group_alive, source_level, source_x, source_y);
     /* MOVESENS.C F0267 requests movement audio on the final destination
      * map after traversing teleporters, pits and stairs. */
     if (group_alive && target_level == profile->current_level) {
@@ -14697,7 +14697,7 @@ static void csb_v1_runtime_end_f0190_death_transaction(
     memset(transaction, 0, sizeof(*transaction));
 }
 
-static int csb_v1_runtime_pack_dead_group_creature(
+static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint8_t *group_record,
@@ -14706,7 +14706,7 @@ static int csb_v1_runtime_pack_dead_group_creature(
     int map_x,
     int map_y,
     int creature_index,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng, int smoke_level, int smoke_x, int smoke_y)
 {
     uint16_t flags;
     int raw_count;
@@ -14750,9 +14750,9 @@ static int csb_v1_runtime_pack_dead_group_creature(
         profile,
         creature_type,
         killed_cell,
-        level,
-        map_x,
-        map_y);
+        smoke_level,
+        smoke_x,
+        smoke_y);
     if (!csb_v1_runtime_drop_creature_fixed_possessions(
         profile,
         dungeon,
@@ -14878,12 +14878,22 @@ rollback:
     return 0;
 }
 
+static int csb_v1_runtime_pack_dead_group_creature(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint8_t *group_record, uint16_t group_thing, int level, int map_x,
+    int map_y, int creature_index, struct RngState_Compat *rng)
+{
+    return csb_v1_runtime_pack_dead_group_creature_at_smoke(
+        profile, dungeon, group_record, group_thing, level, map_x, map_y,
+        creature_index, rng, level, map_x, map_y);
+}
+
 static int csb_v1_runtime_apply_group_fall_damage(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y)
+    int map_y, int source_level, int source_x, int source_y)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *group_record;
@@ -14962,7 +14972,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
             if (creature && creature->baseDefense == 255) continue;
         }
         if (damage >= (int)hp) {
-            if (!csb_v1_runtime_pack_dead_group_creature(
+            if (!csb_v1_runtime_pack_dead_group_creature_at_smoke(
                 profile,
                 dungeon,
                 group_record,
@@ -14971,7 +14981,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
                 map_x,
                 map_y,
                 i,
-                &rng)) {
+                &rng, source_level, source_x, source_y)) {
                 result = killed_some ? 1 : 0;
                 goto finish;
             }
@@ -29918,7 +29928,7 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
 
                 (void)csb_v1_runtime_apply_group_consequences_at_square(
                     profile, &group_receipt.group_thing, &group_map_index,
-                    &group_map_x, &group_map_y, &group_alive);
+                    &group_map_x, &group_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
             }
             csb_v1_runtime_move_open_square_objects(
                 profile, record->mapIndex, record->mapX, record->mapY);

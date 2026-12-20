@@ -14135,6 +14135,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
         }
     }
 
+    for (int lethal = 0; lethal < 2; ++lethal) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 3;
     dungeon.level_widths[2] = 3;
@@ -14152,6 +14153,12 @@ static void test_c37_group_approach_teleporter_rotation(void)
     dungeon.thing_type_counts[1] = 1;
     dungeon.thing_data_bases[4] = 152;
     dungeon.thing_type_counts[4] = 1;
+    if (lethal) {
+        dungeon.thing_data_bases[10] = 170;
+        dungeon.thing_type_counts[10] = 1;
+        test_put_le16(raw, 170, 0xfffeu);
+        test_put_le16(raw, 172, 1u);
+    }
     raw[dungeon.level_offsets[0] + real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[dungeon.level_offsets[0] + real_format_square_offset(0, 1)] =
@@ -14176,10 +14183,10 @@ static void test_c37_group_approach_teleporter_rotation(void)
                              (1u << 13)));
     test_put_le16(raw, 140, (uint16_t)(1u << 8));
     test_put_le16(raw, 152, 0xfffeu);
-    test_put_le16(raw, 154, 0u);
-    raw[156] = 9u;
+    test_put_le16(raw, 154, lethal ? (uint16_t)(10u << 10) : 0u);
+    raw[156] = lethal ? 0u : 9u;
     raw[157] = 0u;
-    test_put_le16(raw, 158, 40u);
+    test_put_le16(raw, 158, lethal ? 1u : 40u);
     test_put_le16(raw, 160, 0u);
     test_put_le16(raw, 162, 0u);
     test_put_le16(raw, 164, 0u);
@@ -14213,6 +14220,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
           "C37 teleported pit fixture queues the approach event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 teleported pit fixture dispatches the approach event");
+    if (!lethal) {
     CHECK(test_get_le16(raw, 126) == (uint16_t)(4u << 10),
           "C37 teleported group falls to the next map");
     CHECK(test_get_le16(raw, 158) >= 18u && test_get_le16(raw, 158) <= 23u,
@@ -14222,6 +14230,20 @@ static void test_c37_group_approach_teleporter_rotation(void)
     CHECK(profile.csbwin_random_seed == UINT32_C(0xe3bb57cb),
           "C37 teleported group retains the F0191 random stream");
 
+    } else {
+        int smoke = find_live_explosion_type(&profile, C040_EXPLOSION_SMOKE);
+        int dropped = csb_v1_dungeon_get_first_thing(&dungeon, 2, 1, 1);
+        CHECK(dropped >= 0 && ((unsigned)dropped & 0x3fffu) == (10u << 10),
+              "lethal fall drops the carried object at the destination");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 0) == 0xfffe,
+              "lethal fall leaves no group or dropped object at the source");
+        CHECK(smoke >= 0 &&
+              profile.explosions.entries[smoke].mapIndex == 0 &&
+              profile.explosions.entries[smoke].mapX == 0 &&
+              profile.explosions.entries[smoke].mapY == 0,
+              "F0267 fall creates death smoke on the original source square");
+    }
+    }
     for (int pit_case = 0; pit_case < 2; ++pit_case) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.level_count = 2;

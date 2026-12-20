@@ -5989,3 +5989,10 @@ The F31 import now preserves the raw portrait separately from these fields.
 The media-backed regression covers invalid initials and full-width names.
 A short local production-loader check also passed with an in-memory copy
 of an original CMP record. Full UI interaction remains unverified.
+
+## CSB falling-group death smoke position (2026-12-20)
+
+F0267 invokes F0191 on the original source map before dropping the
+fallen group's possessions at the destination. The runtime now carries
+that source position to the smoke effect separately from the drop and
+unlink transaction. A lethal teleporter-to-pit fixture checks both maps.
