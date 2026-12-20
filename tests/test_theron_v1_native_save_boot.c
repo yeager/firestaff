@@ -40,10 +40,35 @@ static void run(const char *path,unsigned slot,bool jp)
             if(slot!=6) assert(ram[0x701]==slot);
             assert(total==(slot==6 ? 4+107+2+5+2+7 : 2+5+2+5+2+7));
             assert(c.a==0 && c.x==0x23 && c.y==0x45);
+            /* Complete the fade's RTS at the authentic caller. */
+            c.pc=slot==6 ? 0x4012 : 0x400e; c.sp=0xe7;
+            for(unsigned j=0;j<3;j++) {
+                unsigned ncycles=0;
+                TheronV1SaveBootResult q=theron_v1_native_save_boot_step(&bus,&c,&ncycles);
+                assert(ncycles==(j==0 ? 2u : j==1 ? 4u : 7u));
+                if(j<2) assert(q==THERON_SAVE_BOOT_STEP);
+                else assert(q==THERON_SAVE_BOOT_PSG);
+            }
+            assert(c.pc==0xe0d8 && c.sp==0xe5 && ram[0xff]==1 &&
+                ram[0x1e6]==(slot==6 ? 0x18 : 0x14) && ram[0x1e7]==0x40);
+            assert(theron_v1_native_save_boot_psg_caller(&bus,slot==6 ? 0x4018 : 0x4014));
+            assert(!theron_v1_native_save_boot_psg_caller(&bus,slot==6 ? 0x4014 : 0x4018));
             n++; break;
         }
     }
     assert(n==1);
+    unsigned base=slot==6 ? 0x12u : 0x0eu;
+    uint16_t raw=(uint16_t)(0x4000u+base+6u);
+    for(unsigned i=0;i<7;i++) {
+        uint8_t *p=cd+24u*8192u+base+i,old=*p;
+        *p^=0x80;
+        assert(!theron_v1_native_save_boot_psg_caller(&bus,raw));
+        TheronV1ColdCpu before={.pc=(uint16_t)(0x4000u+base),.sp=0xe7},bad=before;
+        unsigned cycles=123;
+        assert(theron_v1_native_save_boot_step(&bus,&bad,&cycles)==THERON_SAVE_BOOT_INVALID);
+        assert(!memcmp(&bad,&before,sizeof bad) && cycles==123);
+        *p=old;
+    }
     /* Every byte of the actual entry must be checked before modifying CPU. */
     unsigned len=slot==6?17:14;
     for(unsigned i=0;i<len;i++) {

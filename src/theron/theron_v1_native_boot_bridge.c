@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_startup_ground_renderer.h"
 #include "theron_v1_startup_ground_return.h"
 #include "theron_v1_startup_ground_continue.h"
@@ -181,7 +182,7 @@ struct TheronV1NativeBootBridge {
     TheronV1CddaPlayContinuation play_continuation;
     unsigned seek_transport;
     bool seek_active,ad_active,ad_read_active,irq_active,boundary,failed,poll_due,started,fade_active,play_active,play_handoff,play_done,play_continuing;
-    bool save_boot_fade,save_boot_fade_finished;
+    bool save_boot_fade,save_boot_fade_finished,save_boot_psg,save_boot_psg_finished;
     TheronV1NativeTraceEntry *trace;
     unsigned trace_head,trace_count;
     bool trace_enabled;
@@ -1886,6 +1887,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->save_boot_fade=true;
                 b->save_boot_fade_finished=false;
                 b->phase=BOOT_LOADED;
+            } else if (pc==0xe0d8u && b->game.save_boot_phase==5u) {
+                b->save_boot_psg=true; b->save_boot_psg_finished=false;
+                b->phase=BOOT_LOADED;
             } else if ((pc==0xe04e || pc==0xe051) && h->bus.mpr[6]==0x6d &&
                 !t->startup_call_active) {
                 if (!theron_v1_native_bm_begin(&b->bm,t,false,b->speed)) return fail(b);
@@ -2079,8 +2083,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->save_boot_psg_finished) {
+            b->save_boot_psg=false; b->save_boot_psg_finished=false;
+            b->game.save_boot_phase=6u; t->service_wait=false;
+            return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        }
         if (b->phase==BOOT_LOADED && b->save_boot_fade_finished) {
             b->save_boot_fade=false; b->save_boot_fade_finished=false;
+            b->game.save_boot_phase=4u;
             t->service_wait=false;
             return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
         }
@@ -3880,6 +3890,16 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 t->service_wait=false; return boundary(b,0);
             }
             b->bm_loaded=true; b->previous=p; b->phase=BOOT_BM;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->save_boot_psg) {
+            unsigned cycles=0;
+            TheronV1PsgDispatchResult r=theron_v1_syscard_psg_dispatch_step(
+                &h->bus,&h->cpu,&cycles);
+            if (r==THERON_PSG_DISPATCH_INVALID || !cycles) return fail(b);
+            if (r==THERON_PSG_DISPATCH_RETURN) b->save_boot_psg_finished=true;
+            b->previous=p;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && (b->fade_active || h->cpu.pc==0xe02du)) {

@@ -6,7 +6,8 @@ typedef enum {
     THERON_SAVE_BOOT_INVALID=-1,
     THERON_SAVE_BOOT_STEP,
     THERON_SAVE_BOOT_TII,
-    THERON_SAVE_BOOT_FADE
+    THERON_SAVE_BOOT_FADE,
+    THERON_SAVE_BOOT_PSG
 } TheronV1SaveBootResult;
 
 /* CD-loaded startup, not the cold IPL. TII leaves the CPU at $4002 for
@@ -14,4 +15,7 @@ typedef enum {
  * on the stack and PC at $E02D for the System Card service. */
 TheronV1SaveBootResult theron_v1_native_save_boot_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
+/* Validate the post-save JSR frame's raw return address and its original
+ * caller bytes. This is separate from the cold startup PSG caller. */
+bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *,uint16_t raw);
 #endif

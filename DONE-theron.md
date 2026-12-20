@@ -1,3 +1,11 @@
+## 2026-12-20 — extend the post-save return through PSG
+
+The native save return now executes the authenticated fixed and six slot
+initialization entries, fade, and System Card PSG dispatcher. Original JP
+and US media tests cover the source frames and controlled CD return.
+Interactive save and reload and the next startup instructions remain
+unverified.
+
 ## 2026-12-20 — extend post-save startup and regional callers
 
 The game-owned save return now executes the authenticated post-CD

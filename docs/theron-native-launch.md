@@ -2200,3 +2200,18 @@ The JP glyph bitmap tail executes its clocked copies and rectangle
 addressing through $B9A1 or the empty $DA40 exit. The US VDC helper
 executes its twenty RAM copies, VDC transfer and return to $DAA3.
 Original-media tests cover the distinct caller frames and clocks.
+
+The game-origin save CD read can replace the program at $4000 with a
+different startup entry. Original JP and US Track 02 sectors show a fixed
+entry at user LBA $3C3 and six slot entries at $3C7+4*n. The fixed entry
+clears zero page through a clocked TII and writes $2700=8. Slot entries
+write $2700=9 and their slot number to $2701. Both call CD_FADE, set
+$FF=1, and call the System Card PSG dispatcher. The dispatcher checks the
+source and the distinct return frame, then restores MPR6=$6D.
+
+The native bridge arms this path only after the game-origin save CD read
+returns. Original-media tests cover the seven entry variants, corrupted
+source and caller frames, and a controlled CD read through fade and PSG
+return. The next instructions at $4019 or $4015 remain a boundary.
+These tests do not establish that interactive play reaches the save UI
+or that a saved game can be reloaded.

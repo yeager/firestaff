@@ -1192,8 +1192,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
      * The newly loaded $4000 is a different program from the cold IPL. */
     if (g->save_boot_phase==1u && cpu->pc==0x4000u)
         g->save_boot_phase=2u;
-    if (g->save_boot_phase==3u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
-    if (g->save_boot_phase==2u) {
+    if (g->save_boot_phase==3u || g->save_boot_phase==5u || g->save_boot_phase==6u) return THERON_NATIVE_GAME_TIMED_UNSUPPORTED;
+    if (g->save_boot_phase==2u || g->save_boot_phase==4u) {
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         TheronV1SaveBootResult r=theron_v1_native_save_boot_step(&t->host->bus,cpu,&cycles);
@@ -1206,8 +1206,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
         if (!cycles) goto fault;
-        if (r==THERON_SAVE_BOOT_FADE) {
-            g->save_boot_phase=3u;
+        if (r==THERON_SAVE_BOOT_FADE || r==THERON_SAVE_BOOT_PSG) {
+            g->save_boot_phase=r==THERON_SAVE_BOOT_FADE ? 3u : 5u;
             t->service_wait=true;
         }
         g->previous_p=previous;

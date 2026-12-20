@@ -133,7 +133,7 @@ typedef struct {
     unsigned game_irq_end;
     uint8_t previous_p;
     bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done,display_enabled,display_done,display_tail_enabled,irq_return_enabled;
-    /* 1: successful game save read, 2: new CD entry, 3: fade handoff. */
+    /* Post-save CD entry, fade and PSG handoff phases. */
     unsigned save_boot_phase;
 } TheronV1NativeGameTimed;
 

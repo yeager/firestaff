@@ -1,3 +1,9 @@
+## 2026-12-20 — continue post-save initialization
+
+Continue the source-owned post-save path at $4019/$4015 after the PSG
+return. Verify game-driven save and reload, native dungeon movement, and
+keyboard and mouse interaction through the complete startup path.
+
 ## 2026-12-20 — continue the regional tile handoff
 
 Extend the source-owned JP and US tile handoffs from the latest strict

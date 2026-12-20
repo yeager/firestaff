@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron save initialization through the System Card PSG return. Interactive save and reload and dungeon play remain unverified.
+
 - Extend native Theron post-save initialization and regional tile caller handling. Dungeon play remains unverified.
 
 - Extend native Theron save-service return ownership and mouse-mode system keys. Full game-driven save and reload remain unverified.

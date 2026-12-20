@@ -1,3 +1,4 @@
+#include "theron_v1_native_save_boot.h"
 #include "theron_v1_syscard_psg_dispatch.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
 { return theron_v1_scene_cold_bus_read(b,a,v); }
@@ -15,10 +16,19 @@ static bool root(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
     uint8_t v;
     bool ten=frame(b,sp,off,0x403c),one=frame(b,sp,off,0x4043);
-    return (ten || one) && rd(b,0x20ff,&v) && v==(ten ? 0x10 : 1);
+    bool post=(frame(b,sp,off,0x4014u) &&
+               theron_v1_native_save_boot_psg_caller(b,0x4014u)) ||
+              (frame(b,sp,off,0x4018u) &&
+               theron_v1_native_save_boot_psg_caller(b,0x4018u));
+    return (ten || one || post) && rd(b,0x20ff,&v) && v==(ten ? 0x10 : 1);
 }
 static bool saved(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ uint8_t v; return at(b,sp,off,&v) && v==0x6b; }
+{
+    uint8_t v;
+    return at(b,sp,off,&v) &&
+        ((v==0x6b && (frame(b,sp,off+3,0x403c) || frame(b,sp,off+3,0x4043))) ||
+         (v==0x6d && (frame(b,sp,off+3,0x4014) || frame(b,sp,off+3,0x4018))));
+}
 static bool dispatch(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 { return frame(b,sp,off,0xfe21) && saved(b,sp,off+2) && root(b,sp,off+5); }
 static void nz(TheronV1ColdCpu *c,uint8_t v)
@@ -32,6 +42,17 @@ TheronV1PsgDispatchResult theron_v1_syscard_psg_dispatch_step(
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
         b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a || b->mpr[7]!=0)
         return THERON_PSG_DISPATCH_INVALID;
+    /* The post-save caller has a dynamically mapped CD page. Require its
+     * exact source and return frame before accepting that mapping. */
+    bool cold=b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        b->mpr[4]==0x69 && b->mpr[5]==0x6a;
+    bool post=b->mpr[2]>=0x68 && b->mpr[2]<=0x87;
+    bool post_frame=false;
+    for(unsigned off=0;post && off<=7;off++)
+        if(root(b,cpu->sp,off) &&
+           (frame(b,cpu->sp,off,0x4014) || frame(b,cpu->sp,off,0x4018)))
+            post_frame=true;
+    if(!cold && !post_frame) return THERON_PSG_DISPATCH_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint8_t selector;
     if (!rd(b,0x20ff,&selector) || (selector!=0x10 && selector!=1) ||
@@ -41,11 +62,11 @@ TheronV1PsgDispatchResult theron_v1_syscard_psg_dispatch_step(
         (c.pc>=0xc221 && c.pc<=0xc249 &&
          selector!=(frame(b,c.sp,0,0xc01f) ? 1 : 0x10)))
         return THERON_PSG_DISPATCH_INVALID;
-    unsigned off=0, bank=0x6b,n=0;
+    unsigned off=0, bank=post_frame ? 0x6d : 0x6b,n=0;
     if (c.pc==0xe0d8 || c.pc==0xfe0c) off=0;
     else if (c.pc==0xfe0d) off=1;
     else if (c.pc==0xfe0e || c.pc==0xfe10) off=2;
-    else if (c.pc>=0xfe11 && c.pc<=0xfe1f) { off=3; bank=c.pc<=0xfe13 ? 0x6b : 2; }
+    else if (c.pc>=0xfe11 && c.pc<=0xfe1f) { off=3; bank=c.pc<=0xfe13 ? (post_frame ? 0x6d : 0x6b) : 2; }
     else if (c.pc==0xfe2a || (c.pc>=0xc019 && c.pc<=0xc029) ||
              (c.pc>=0xc221 && c.pc<=0xc249)) {
         bank=2;
@@ -110,14 +131,16 @@ execute:
         uint8_t lo,hi;
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) goto invalid;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
-        if (c.pc==0x403d || c.pc==0x4044) {
+        if (c.pc==0x403d || c.pc==0x4044 || c.pc==0x4015 || c.pc==0x4019) {
             *cpu=c; *cycles=n; return THERON_PSG_DISPATCH_RETURN;
         }
         break;
     }
     case 0xfe22: c.y=c.a; nz(&c,c.y); c.pc=0xfe23; n=2; break;
     case 0xfe23: if (!pop(b,&c,&c.a)) goto invalid; nz(&c,c.a); c.pc=0xfe24; n=4; break;
-    case 0xfe24: if (c.a!=0x6b || !theron_v1_scene_cold_bus_set_mpr(b,6,c.a)) goto invalid;
+    case 0xfe24: if (!((c.a==0x6b && (frame(b,c.sp,2,0x403c) || frame(b,c.sp,2,0x4043))) ||
+                         (c.a==0x6d && (frame(b,c.sp,2,0x4014) || frame(b,c.sp,2,0x4018)))) ||
+                         !theron_v1_scene_cold_bus_set_mpr(b,6,c.a)) goto invalid;
         c.pc=0xfe26; n=5; break;
     case 0xfe26: c.a=c.y; nz(&c,c.a); c.pc=0xfe27; n=2; break;
     case 0xfe27: if (!pop(b,&c,&c.y)) goto invalid; nz(&c,c.y); c.pc=0xfe28; n=4; break;

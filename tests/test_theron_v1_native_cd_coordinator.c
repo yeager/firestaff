@@ -1,3 +1,4 @@
+#include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_syscard_cdda_fade.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_native_game_abi_power.h"
@@ -294,8 +295,63 @@ static void verify_save_read(TheronV1ColdStage2Timed *t,TheronV1CdMedia *media,
                 if(z==THERON_CDDA_FADE_RETURN) {
                     assert(h->cpu.pc==0x4012 && h->cpu.sp==0xff);
                     t->service_wait=false;
+                    game.save_boot_phase=4u;
                     assert(theron_v1_native_game_timed_service_resume(&game,h->cpu.p));
-                    fprintf(stderr,"save CD prefix and fade returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
+                    bool psg=false;
+                    for(unsigned j=0;j<20 && !psg;j++) {
+                        uint16_t vector=0;
+                        TheronV1NativeGameTimedResult q=theron_v1_native_game_timed_step(
+                            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                        if(q==THERON_NATIVE_GAME_TIMED_FRAME)
+                            assert(theron_v1_cold_stage2_timed_next_frame(t));
+                        else if(q==THERON_NATIVE_GAME_TIMED_SERVICE) {
+                            assert(h->cpu.pc==0xe0d8 && h->cpu.sp==0xfd && t->service_wait);
+                            assert(game.save_boot_phase==5u && h->cpu.a==1);
+                            psg=true;
+                        } else assert(q==THERON_NATIVE_GAME_TIMED_STEP);
+                        int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                        while(t->audio->audio->pending)
+                            assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                    }
+                    assert(psg);
+                    /* A crossed caller must not enter the shared PSG service. */
+                    uint8_t saved;
+                    assert(theron_v1_scene_cold_bus_read(b,0x21fe,&saved));
+                    assert(theron_v1_scene_cold_bus_write(b,0x21fe,0x14));
+                    unsigned rejected_cycles=123;
+                    TheronV1ColdCpu before=h->cpu;
+                    assert(theron_v1_syscard_psg_dispatch_step(b,&h->cpu,&rejected_cycles)==
+                        THERON_PSG_DISPATCH_INVALID);
+                    assert(!memcmp(&before,&h->cpu,sizeof before) && rejected_cycles==123);
+                    assert(theron_v1_scene_cold_bus_write(b,0x21fe,saved));
+                    bool done=false;
+                    for(unsigned j=0;j<200 && !done;j++) {
+                        unsigned cycles=0;
+                        uint16_t at=h->cpu.pc; uint8_t sp=h->cpu.sp;
+                        TheronV1PsgDispatchResult q=theron_v1_syscard_psg_dispatch_step(b,&h->cpu,&cycles);
+                        if(q==THERON_PSG_DISPATCH_INVALID || !cycles)
+                            fprintf(stderr,"PSG invalid pc=%04x sp=%02x step=%u mpr6=%02x\n",at,sp,j,b->mpr[6]);
+                        assert(q!=THERON_PSG_DISPATCH_INVALID && cycles);
+                        uint64_t remaining=cycles*3u;
+                        while(remaining) {
+                            uint64_t used=0;
+                            TheronV1HostAudioClockResult a=theron_v1_host_audio_clock_advance(
+                                t->audio,remaining,8,&used);
+                            assert(used<=remaining); remaining-=used;
+                            if(a==THERON_V1_CLOCK_BRIDGE_FRAME)
+                                assert(theron_v1_cold_stage2_timed_next_frame(t));
+                            else assert(a==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+                            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                            while(t->audio->audio->pending)
+                                assert(theron_v1_adpcm_schedule_mix(t->audio->audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                        }
+                        if(q==THERON_PSG_DISPATCH_RETURN) {
+                            assert(h->cpu.pc==0x4019 && h->cpu.sp==0xff && b->mpr[6]==0x6d);
+                            done=true;
+                        }
+                    }
+                    assert(done);
+                    fprintf(stderr,"save CD prefix, fade and PSG returned region=%s LBA=%u steps=%u\n",jp ? "JP" : "US",lba,i);
                     return;
                 }
             }
