@@ -78,12 +78,12 @@ int main(void)
               0x2000u, NULL, NULL, NULL))) goto done;
     if (candidate->record_pools.source_words_big_endian) {
         if (record[2] != 0x14u || record[3] != 0u) goto done;
-        record[2] = raw_record[2] = 0x18u;
+        record[2] = raw_record[2] = 0x0cu;
         record[3] = raw_record[3] = 0u;
     } else {
         if (record[2] != 0u || record[3] != 0x14u) goto done;
         record[2] = raw_record[2] = 0u;
-        record[3] = raw_record[3] = 0x18u;
+        record[3] = raw_record[3] = 0x0cu;
     }
     candidate->party.hero[1].item[9] = -1;
     candidate->leader_hand_record = 0x2000;

@@ -65,6 +65,18 @@ int main(void)
         profile->game_load_runtime_session_candidate;
     if (!candidate || candidate->party.hero[1].item[9] != 0x2000 ||
         candidate->party.hero[0].curHP <= 0) goto done;
+    {
+        uint8_t *pool_record = dm2_v1_record_pool_address_mut(
+            &candidate->record_pools, 0x2000);
+        uint8_t *raw_record = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(
+                (DM2_V1_DungeonData *)profile->dungeon_data,
+                0x2000u, NULL, NULL, NULL);
+        if (!pool_record || !raw_record || pool_record[2] != 0x00u ||
+            pool_record[3] != 0x14u) goto done;
+        pool_record[2] = raw_record[2] = 0x00u;
+        pool_record[3] = raw_record[3] = 0x0au;
+    }
     candidate->party.hero[1].item[9] = -1;
     candidate->leader_hand_record = 0x2000;
     stage = 2;
@@ -99,6 +111,6 @@ done:
         fprintf(stderr, "FAIL: DOS M11 kind4 mouth pointer stage=%d\n", stage);
         return 1;
     }
-    puts("PASS: authentic DOS kind4 potion consumed through M11 event 70 pointer");
+    puts("PASS: source-encoded DOS kind4 candidate consumed through M11 event 70 pointer");
     return 0;
 }
