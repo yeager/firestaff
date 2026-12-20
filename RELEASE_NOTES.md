@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP row and horizontal drawing returns. Strict gameplay remains partial.
+
 - Extend native Theron regional drawing gateways and their clocked returns. Strict gameplay remains partial.
 
 - Extend the native Theron JP far gateway and its saved-frame return. Strict gameplay remains partial.

@@ -1,3 +1,10 @@
+## 2026-12-20 — extend JP row and horizontal drawing
+
+Original-media bridge tests cover the $B8DF row and $BAE5 horizontal
+paths with the distinct $E5 outer frame and clocked transfers.
+Strict replay reaches JP $BACF and US $4E7A with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-20 — connect regional drawing gateways
 
 Original-media tests cover the JP $4E3B mapper and clocked $B920

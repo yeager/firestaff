@@ -36,6 +36,7 @@ bool theron_v1_startup_ba4a_owns(TheronV1SceneColdMappedBus *,const TheronV1Cold
 bool theron_v1_startup_ba4a_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 bool theron_v1_startup_ba4a_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_4e2c_pixel_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_startup_4e2c_next_pixel_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_b959_call(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_b8c3_rect_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_b8c3_rect_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);

@@ -1542,6 +1542,10 @@ bool theron_v1_startup_4e2c_pixel_frame(TheronV1SceneColdMappedBus *b)
 {
  return low_4e2c_frame(b) && b->mpr[5]==0x70;
 }
+bool theron_v1_startup_4e2c_next_pixel_frame(TheronV1SceneColdMappedBus *b)
+{
+ return low_4e2c_next_frame(b) && b->mpr[5]==0x70;
+}
 bool theron_v1_startup_b959_call(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -1562,19 +1566,21 @@ bool theron_v1_startup_b920_row_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x4a) ||
-    !low_4e2c_frame(b)) return false;
+    (!low_4e2c_frame(b) && !low_4e2c_next_frame(b))) return false;
  /* $BA74 calls $BABF, which calls $B8DF. The extra saved Y and
   * BSR frame move the row's return slots three bytes below $B947. */
  if(word(b,0x2003,0xba56) && jp_ba_return(b,0x2001)) {
+  unsigned shift=low_4e2c_next_frame(b)?4u:0u;
   if(c->pc>=0xb8df && c->pc<=0xb91f)
-   return c->sp==0xe2 && word(b,0x21e3,0xbac7) && word(b,0x21e5,0xba85);
+   return c->sp==(uint8_t)(0xe2-shift) && word(b,(uint16_t)(0x21e3-shift),0xbac7) && word(b,(uint16_t)(0x21e5-shift),0xba85);
   if(c->pc>=0xb8a9 && c->pc<=0xb8c2) {
    uint16_t ret=c->pc<=0xb8b6?0xb8f4:0xb908;
-   return c->sp==0xe0 && word(b,0x21e1,ret) &&
-      word(b,0x21e3,0xbac7) && word(b,0x21e5,0xba85);
+   return c->sp==(uint8_t)(0xe0-shift) && word(b,(uint16_t)(0x21e1-shift),ret) &&
+      word(b,(uint16_t)(0x21e3-shift),0xbac7) && word(b,(uint16_t)(0x21e5-shift),0xba85);
   }
   return false;
  }
+ if(low_4e2c_next_frame(b)) return false;
  bool sprite=word(b,0x2001,0xc12f) && jp_c100_bitmap_ptr(b,0xc12f);
  sprite=sprite || (word(b,0x2001,0xc137) && jp_c100_bitmap_ptr(b,0xc137));
  if(!word(b,0x2003,0xb92a) ||
@@ -1614,7 +1620,7 @@ bool theron_v1_startup_b920_row_step(TheronV1SceneColdMappedBus *b,
  else { code=stride;base=0xb8b7;size=sizeof stride; }
  for(unsigned i=0;i<size;i++) if(!eq(b,(uint16_t)(base+i),code[i])) return false;
  bool sprite=word(b,0x2001,0xc12f) || word(b,0x2001,0xc137);
- unsigned shift=sprite?3u:0u;
+ unsigned shift=word(b,0x2003,0xba56)?(low_4e2c_next_frame(b)?4u:0u):sprite?3u:0u;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
  switch(c.pc) {
  case 0xb946: if(!row_call(b,&c,0xb8df)) return false; n=8; break;
@@ -1658,7 +1664,7 @@ bool theron_v1_startup_b920_row_step(TheronV1SceneColdMappedBus *b,
   if(!wr(b,0x20b5,v)) return false; nz(&c,v); c.pc+=2; n=6; break;
  case 0xb8b6: case 0xb8c2: {
   uint16_t want=c.pc==0xb8b6?0xb8f4u:0xb908u;
-  if(!word(b,word(b,0x2003,0xba56)?0x21e1u:(uint16_t)(0x21e4u-shift),want) ||
+  if(!word(b,word(b,0x2003,0xba56)?(uint16_t)(0x21e1u-shift):(uint16_t)(0x21e4u-shift),want) ||
      !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  }
@@ -1669,7 +1675,7 @@ bool theron_v1_startup_b920_row_step(TheronV1SceneColdMappedBus *b,
  case 0xb917: case 0xb91d:
   if(!wr(b,c.pc==0xb917?0x20ba:0x20bb,c.a)) return false; c.pc+=2; n=4; break;
  case 0xb91f:
-  if(!word(b,word(b,0x2003,0xba56)?0x21e3u:(uint16_t)(0x21e6u-shift),
+  if(!word(b,word(b,0x2003,0xba56)?(uint16_t)(0x21e3u-shift):(uint16_t)(0x21e6u-shift),
            word(b,0x2003,0xba56)?0xbac7u:0xb947u) ||
      !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;

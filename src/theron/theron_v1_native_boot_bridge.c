@@ -4097,12 +4097,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            h->cpu.sp==0xe2u && h->cpu.pc>=0xbae5u && h->cpu.pc<0xbb5du &&
-            theron_v1_startup_4e2c_pixel_frame(&h->bus) &&
-            startup_jp_eq(&h->bus,0x21e3u,0xceu) &&
-            startup_jp_eq(&h->bus,0x21e4u,0xbau) &&
-            startup_jp_eq(&h->bus,0x21e5u,0x85u) &&
-            startup_jp_eq(&h->bus,0x21e6u,0xbau)) {
+            h->cpu.pc>=0xbae5u && h->cpu.pc<0xbb5du &&
+            ((h->cpu.sp==0xe2u && theron_v1_startup_4e2c_pixel_frame(&h->bus) &&
+              startup_jp_eq(&h->bus,0x21e3u,0xceu) &&
+              startup_jp_eq(&h->bus,0x21e4u,0xbau) &&
+              startup_jp_eq(&h->bus,0x21e5u,0x85u) &&
+              startup_jp_eq(&h->bus,0x21e6u,0xbau)) ||
+             (h->cpu.sp==0xdeu && theron_v1_startup_4e2c_next_pixel_frame(&h->bus) &&
+              startup_jp_eq(&h->bus,0x21dfu,0xceu) &&
+              startup_jp_eq(&h->bus,0x21e0u,0xbau) &&
+              startup_jp_eq(&h->bus,0x21e1u,0x85u) &&
+              startup_jp_eq(&h->bus,0x21e2u,0xbau)))) {
             const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;
             unsigned off=h->cpu.pc-0xbae5u, cycles=0;
             uint8_t prior=h->cpu.p;

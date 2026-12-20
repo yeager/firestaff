@@ -277,6 +277,8 @@ static void check_region(const char *path,const char *md5,bool jp)
         route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
         route->phase=BOOT_LOADED; route->startup_ready=true;
         route->startup_far_source.jp=true; route->speed=THERON_CPU_CLOCK_HIGH;
+        assert(theron_v1_native_scene_main_read(raw,(size_t)len,md5,
+            &route->game.scene_main_source));
         rh->cpu=(TheronV1ColdCpu){.pc=0xd961,.sp=0xec,.p=2,.a=2,.x=0};
         assert(gr_low_jp_slot_render_owns(&rh->bus,&rh->cpu));
         ram[0x1ed]^=1; assert(!gr_low_jp_slot_render_owns(&rh->bus,&rh->cpu));
@@ -466,6 +468,7 @@ static void check_region(const char *path,const char *md5,bool jp)
                 assert(r==THERON_BOOT_BRIDGE_STEP);
             }
             assert(rh->cpu.pc==0xba76 && rh->cpu.sp==0xe2);
+            uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
         }
         rh->cpu=outline_cpu; ram[0x8a]=0;
         for(unsigned n=0;rh->cpu.pc!=0xb92a && n<100;n++) {
