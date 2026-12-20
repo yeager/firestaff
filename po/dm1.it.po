@@ -2655,7 +2655,7 @@ msgstr "GIOCO BLOCCATO"
 #: src/engine/m11_game_view.c:102884 src/engine/m11_game_view.c:102755
 #: src/engine/m11_game_view.c:102820 src/engine/m11_game_view.c:102835
 #: src/engine/m11_game_view.c:102845 src/engine/m11_game_view.c:103043
-#: src/engine/m11_game_view.c:103057
+#: src/engine/m11_game_view.c:103057 src/engine/m11_game_view.c:103062
 msgid "RESTART THIS GAME"
 msgstr "RIAVVIA QUESTA PARTITA"
 
@@ -2857,6 +2857,6 @@ msgstr "RIAVVIA QUESTA PARTITA"
 #: src/engine/m11_game_view.c:102885 src/engine/m11_game_view.c:102756
 #: src/engine/m11_game_view.c:102821 src/engine/m11_game_view.c:102836
 #: src/engine/m11_game_view.c:102846 src/engine/m11_game_view.c:103044
-#: src/engine/m11_game_view.c:103058
+#: src/engine/m11_game_view.c:103058 src/engine/m11_game_view.c:103063
 msgid "QUIT GAME"
 msgstr "ESCI DAL GIOCO"

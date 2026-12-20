@@ -53019,10 +53019,15 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbState.startup_entrance_active &&
             !state->csbState.startup_entrance_credits_active) {
-            /* ReDMCSB COMMAND.C:551-564 G2195 contains only its
-             * terminator for F31E/J. F0441 installs it as the primary
-             * keyboard table. Enter and Quit are mouse commands here.
-             * F0442 credits separately samples any keyboard input. */
+            /* COMMAND.C:573-576 G2195 maps F31 Return to C200 and
+             * Ctrl+Q to C216. ENTRANCE.C:745 installs the table in F0441.
+             * Use the same host transitions as the corresponding clicks. */
+            if (!state->csbState.startup_entrance_opening_active) {
+                if (input == M12_MENU_INPUT_ACCEPT)
+                    return m11_csb_handle_fmtowns_game_entrance_input(state, input);
+                if (input == M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT)
+                    return m11_csb_quit_fmtowns_game_entrance(state);
+            }
             return M11_GAME_INPUT_IGNORED;
         }
         if (m11_csb_is_amiga_a35m_profile(csb_profile) &&

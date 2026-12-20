@@ -4096,8 +4096,8 @@ static void check_csb_f0337_hand_order(void)
 
 int main(void)
 {
-    /* COMMAND.C G2195 has no F31 entrance keyboard commands.
-     * F0442 credits instead samples any key. Exercise M11 dispatch before
+    /* COMMAND.C:573-576 G2195 maps Return to C200 and Ctrl+Q to
+     * C216. F0442 credits samples any key. Exercise M11 dispatch before
      * the media gate so this also runs in data-free CI. */
     {
         M11_GameViewState *v = calloc(1, sizeof(*v));
@@ -4113,13 +4113,23 @@ int main(void)
                 p->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA :
                                            CSB_V1_VARIANT_FMTOWNS_EN;
                 v->csbState.startup_entrance_active = 1;
-                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
-                          M11_GAME_INPUT_IGNORED &&
-                          !v->csbState.startup_entrance_opening_active,
-                      "F31 Return does not enter the dungeon");
+                /* Match the live F31 C004 handoff. The generic entrance
+                 * dispatcher rejects commands before the wait stage. */
+                v->csbState.startup_entrance_source_step =
+                    csb_v1_startup_entrance_wait_stage_pc34();
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) ==
+                          M11_GAME_INPUT_RETURN_TO_MENU,
+                      "F31 Ctrl+Q exits a direct launch");
+                v->csbState.startup_entrance_opening_active = 1;
                 CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_CSB_NATIVE_ENTRANCE_QUIT) ==
                           M11_GAME_INPUT_IGNORED,
-                      "F31 has no entrance quit keyboard binding");
+                      "F31 opening owns input until the transition completes");
+                v->csbState.startup_entrance_opening_active = 0;
+                CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==
+                          M11_GAME_INPUT_REDRAW &&
+                          v->csbState.startup_entrance_opening_active,
+                      "F31 Return opens the entrance");
+                v->csbState.startup_entrance_opening_active = 0;
                 v->csbState.startup_entrance_credits_active = 1;
                 v->csbFmtownsCreditsInputPending = 0;
                 CHECK(M11_GameView_HandleInput(v, M12_MENU_INPUT_ACCEPT) ==

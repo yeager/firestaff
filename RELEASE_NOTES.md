@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB FM Towns entrance keyboard commands for Return and Ctrl+Q.
+
 - Align the CSB FM Towns Japanese inventory base with C007 and retain Atari credits input until the first VBlank.
 
 - Hide the CSB Atari ST pointer throughout entrance credits and both fades.
