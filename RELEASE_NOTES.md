@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Cancel CSB FM Towns picker holds when focus or pointer ownership is lost.
+- Correct original-media CSB Amiga clipped-edge test expectations and skip absent media.
+
 - Repeat held arrows at the CSB FM Towns utility file picker’s native video-blank cadence.
 
 - Correct CSB Amiga D0C door-frame presentation order.

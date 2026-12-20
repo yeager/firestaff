@@ -45341,6 +45341,9 @@ void M11_GameView_SetPauseReason(M11_GameViewState* state,
     if (state->pauseReasons & ~previous) {
         state->csbFmtownsUtilityStrokeActive = 0;
         state->csbFmtownsUtilityPaletteDragActive = 0;
+        /* A release may arrive while host input is suspended. */
+        state->csbFmtownsUtilityFilePicker.hold_command = 0;
+        state->csbFmtownsUtilityFilePicker.hold_vblank_phase = 0u;
         fs_gesture_recognizer_reset();
     }
     paused = state->pauseReasons != 0u;

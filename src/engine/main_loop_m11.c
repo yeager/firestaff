@@ -12582,6 +12582,16 @@ static int m11_game_view_is_theron(const M11_GameViewState* gameView) {
            gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02;
 }
 
+/* A held C06 arrow must stop even when the host cannot map the pointer
+ * into the game rectangle or a release occurs outside the window. */
+static void m11_csb_forget_fmtowns_picker_hold(M11_GameViewState *view)
+{
+    if (!view || !view->csbFmtownsUtilityBound ||
+        !view->csbFmtownsUtilityFilePickerActive) return;
+    view->csbFmtownsUtilityFilePicker.hold_command = 0;
+    view->csbFmtownsUtilityFilePicker.hold_vblank_phase = 0u;
+}
+
 /* An unmappable pointer must not keep selecting the last Theron control.
  * Clear hover through the normal move handler so the old highlight redraws. */
 static M11_GameInputResult m11_theron_forget_pointer(
@@ -14851,6 +14861,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             continue;
         }
+        if (ev.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+            m11_csb_forget_fmtowns_picker_hold(gameView);
         if (ev.type == SDL_EVENT_WINDOW_MOUSE_LEAVE &&
             gameViewResult && m11_game_view_is_theron(gameView)) {
             *gameViewResult = m11_theron_forget_pointer(gameView);
@@ -14873,6 +14885,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
                 }
+            } else if (gameView && gameView->csbFmtownsUtilityFilePickerActive &&
+                       gameView->csbFmtownsUtilityFilePicker.hold_command) {
+                m11_csb_forget_fmtowns_picker_hold(gameView);
             } else if (gameViewResult && m11_game_view_is_theron(gameView)) {
                 *gameViewResult = m11_theron_forget_pointer(gameView);
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED)
@@ -15069,6 +15084,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
             gameView && gameView->active &&
             ev.button.button == SDL_BUTTON_LEFT) {
+            m11_csb_forget_fmtowns_picker_hold(gameView);
             if (gameViewResult &&
                 m11_map_window_pointer_to_game_source(gameView,
                                                        (int)ev.button.x,
@@ -15719,6 +15735,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             continue;
         }
+        if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_LEAVE)
+            m11_csb_forget_fmtowns_picker_hold(gameView);
         if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_LEAVE &&
             gameViewResult && m11_game_view_is_theron(gameView)) {
             *gameViewResult = m11_theron_forget_pointer(gameView);
@@ -15741,6 +15759,9 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
                 }
+            } else if (gameView && gameView->csbFmtownsUtilityFilePickerActive &&
+                       gameView->csbFmtownsUtilityFilePicker.hold_command) {
+                m11_csb_forget_fmtowns_picker_hold(gameView);
             } else if (gameViewResult && m11_game_view_is_theron(gameView)) {
                 *gameViewResult = m11_theron_forget_pointer(gameView);
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED)
@@ -15916,6 +15937,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         if (ev.type == SDL_MOUSEBUTTONUP &&
             gameView && gameView->active &&
             ev.button.button == SDL_BUTTON_LEFT) {
+            m11_csb_forget_fmtowns_picker_hold(gameView);
             if (gameViewResult &&
                 m11_map_window_pointer_to_game_source(gameView,
                                                        ev.button.x,

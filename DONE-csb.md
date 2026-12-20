@@ -5423,5 +5423,16 @@ behavior with matching original media remains to be verified.
 ## CSB Amiga original door-frame dimensions (2026-12-20)
 
 The in-memory ZIP/ADF test checks M655–M660 against their native decoded
-dimensions. The local original passes this check. The complete media test
-still stops at the existing C696 floor-ornament count comparison.
+dimensions. The local original passes this check. The C696 clipped-edge test expectations
+were subsequently corrected against the original layout and bitmap sizes.
+
+## CSB native picker cancellation and Amiga clipping tests (2026-12-20)
+
+Held FM Towns picker arrows now cancel on focus pause, window leave,
+unmappable pointer motion and release. The source-level handoff test covers
+doubled Japanese coordinates and pause. Live SDL input still needs testing.
+
+The original Amiga C696 test now includes the partially visible edge pixels
+from F0635. Its floor, footprint and object counts match both supplied media
+layouts. The full in-memory ZIP/ADF test passes locally with the original;
+missing media now reports a skip on the build host.
