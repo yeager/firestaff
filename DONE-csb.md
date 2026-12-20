@@ -5280,3 +5280,11 @@ y=80..85 with a 16-byte source stride. The existing layout test now
 checks this case in a synthetic fixture and in the original-media path.
 The synthetic test passes on Linux. The original-media path remains to be
 run with the updated test.
+
+## CSB FM Towns Japanese utility dialog backgrounds (2026-12-20)
+
+CEDTINC4 F7072 and F7070 fill the dialog and text background with C12.
+The Japanese file, status and missing-CSB dialogs now use that native color.
+A focused synthetic renderer probe checks the frame and glyph backgrounds;
+the original-media handoff test also checks the dialog fill. Full visual
+comparison with the original Japanese utility remains open.

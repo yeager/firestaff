@@ -5326,7 +5326,7 @@ int main(void)
             CHECK(pixels && csb_v1_fmtowns_utility_render_japanese_missing_csb(
                       &utility_handoff, &missing, pixels,
                       CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
-                      drawn.valid && drawn.pixel_fnv1a != 0u,
+                      drawn.valid && drawn.pixel_fnv1a != 0u && pixels[190u * 640u + 400u] == 12u,
                   "F31J missing CSB retry dialog renders through TBIOS");
             free(pixels);
         }
@@ -5348,6 +5348,7 @@ int main(void)
                           &utility_handoff, &status, 1, pixels,
                           CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &drawn) &&
                           drawn.valid && drawn.pixel_fnv1a != loading_hash &&
+                          pixels[190u * 640u + 400u] == 12u &&
                           pixels[252u * 640u + 160u] == 2u &&
                           pixels[248u * 640u + 156u] == 2u &&
                           pixels[248u * 640u + 479u] == 2u &&

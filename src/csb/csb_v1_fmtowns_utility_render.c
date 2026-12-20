@@ -14,6 +14,7 @@ enum {
     C02_LIGHT_GRAY = 2,
     C03_DARK_BROWN = 3,
     C09_GOLD = 9,
+    C12_DARKEST_GRAY = 12,
     C15_WHITE = 15,
     C06_FONT_GLYPHS = 70,
     C06_FONT_ROWS = 6,
@@ -385,7 +386,7 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
         }
         if (end > start &&
             !c06_japanese_text(318 - width / 2, (baseline - 14) * 2,
-                color, C01_DARK_GRAY, message + start, end - start, pixels))
+                color, C12_DARKEST_GRAY, message + start, end - start, pixels))
             return 0;
         baseline += japanese ? 18 : 13;
         if (end >= size || !message[end]) break;
@@ -899,7 +900,7 @@ int csb_v1_fmtowns_utility_render_japanese_file_dialog(
     title = save ? dialog->save_title : dialog->load_title;
     title_size = save ? sizeof(dialog->save_title) : sizeof(dialog->load_title);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(title, title_size, C15_WHITE, pixels))
         return 0;
     for (index = 0u; index < 3u; ++index)
@@ -924,7 +925,7 @@ int csb_v1_fmtowns_utility_render_japanese_load_status(
         !fmtowns_bios_host_current_pc34()) return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(damaged ? status->damaged : status->loading,
             damaged ? sizeof(status->damaged) : sizeof(status->loading),
             damaged ? 8u : C15_WHITE, pixels)) return 0;
@@ -972,7 +973,7 @@ int csb_v1_fmtowns_utility_render_japanese_missing_csb(
         return 0;
     memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
     c06_japanese_box((C06_Box){124, 511, 96, 299}, 4,
-                     C01_DARK_GRAY, C15_WHITE, pixels);
+                     C12_DARKEST_GRAY, C15_WHITE, pixels);
     if (!c06_japanese_dialog_title(missing->message, sizeof(missing->message),
                                    C09_GOLD, pixels) ||
         !c06_japanese_button((C06_Box){160, 297, 252, 287},

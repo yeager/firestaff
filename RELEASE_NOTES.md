@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the CSB FM Towns Japanese utility dialog background color.
+
 - Correct CSB FM Towns utility glyph spacing and native inventory-slot selection for magic maps.
 
 - Allow the CSB FM Towns utility portrait picker to reach all 200 source-supported entries.
