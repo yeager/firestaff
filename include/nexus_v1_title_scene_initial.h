@@ -237,6 +237,11 @@ int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size);
 
+/* Clear the VDP2 rectangle described by the active 060795B0 record.
+ * The caller supplies the separate bus-order VRAM image. */
+int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size);
+
 /* Execute the state-zero branch in source order. The callback applies each
  * external call to staged RAM and returns nonzero on success. It must not
  * publish effects outside that RAM. Failure leaves the supplied RAM unchanged.

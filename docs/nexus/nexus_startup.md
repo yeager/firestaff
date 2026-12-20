@@ -4547,3 +4547,10 @@ words and ignores the low eight bits of the NBG0 fractional scroll registers
 when sampling. The frame-8037 test checks the dual-layer profile and equivalent
 signed offsets using a diagnostic projection over captured data. Full cold-start
 pixel parity still requires the resource calls and a matching emulator capture.
+
+The separate VDP2 clear helper reconstructs 06023080 from the active
+060795B0 descriptor. It clears width bytes per row using the descriptor stride
+and signed offsets. The source loop includes the final row. The SH comparison
+checks the captured profile, a displaced rectangle and a single longword
+against the complete VRAM image. Invalid descriptors are rejected before any
+write. Session integration still requires staged ownership of VRAM effects.

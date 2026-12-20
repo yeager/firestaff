@@ -721,6 +721,40 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
+{
+    uint32_t pointer, base, stride, width, rows;
+    int32_t x, y;
+    int64_t start, end;
+    const uint8_t *record;
+    if (!verified || ram_size != 0x100000U || vram_size != 0x80000U ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, vram, vram_size) ||
+        !initial_separate(ram, ram_size, vram, vram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    pointer = (uint32_t)initial_long(ram + 0x795b0);
+    if ((pointer & 3U) || pointer < 0x06000000U || pointer > 0x060fffe8U) return 0;
+    record = ram + (pointer - 0x06000000U);
+    base = (uint32_t)initial_long(record);
+    stride = (uint32_t)initial_long(record + 4);
+    width = (uint32_t)initial_long(record + 8);
+    rows = (uint32_t)initial_long(record + 12);
+    x = (int16_t)(((unsigned)record[16] << 8) | record[17]);
+    y = (int16_t)(((unsigned)record[18] << 8) | record[19]);
+    if (base < 0x25e00000U || base >= 0x25e80000U || (base & 3U) ||
+        !width || (width & 3U) || (stride & 3U) || width > stride ||
+        stride > 0x80000U || rows > 511U) return 0;
+    start = (int64_t)(base - 0x25e00000U) + x + (int64_t)y * stride;
+    end = start + (int64_t)rows * stride + width;
+    if (start < 0 || (start & 3) || end > 0x80000) return 0;
+    /* 06023080 clears width bytes for each row, including the final row.
+     * The source advances by the full stride between rows. */
+    for (uint32_t row = 0; row <= rows; ++row)
+        memset(vram + (size_t)start + (size_t)row * stride, 0, width);
+    return 1;
+}
+
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
     {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
     {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
