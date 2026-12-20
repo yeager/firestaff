@@ -343,8 +343,10 @@ the intermediate register and stored word for two retail records.
 
 `nexus_v1_magic_spell_prepare_rng` combines the initial draw with the
 subsequent skill rolls. Its consumed count includes the initial draw even
-when a skill check fails. The record and callback value are published only
-when preparation succeeds. The caller still owns the RNG and effect
+when a skill check fails. Successful preparation publishes the record and
+callback value. A failed check also publishes them, with the score shifted
+right by the missing skill levels as at 0602c65a. The captured failed
+callback receives 16. The caller still owns the RNG and effect
 execution. The preparation capture test checks the observed initial draw
 and failure roll as well as incomplete and blocked preparations.
 

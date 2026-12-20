@@ -16,8 +16,9 @@ typedef enum {
 
 /* Prepare a dequeued EV_DO_SPELL for the selected champion. Rejections
  * for unknown and blocked casts clear the composer and publish feedback.
- * SKILL_FAILED leaves the composer intact so the caller can run the
- * required skill callback before invoking spell_reject with SKILL.
+ * SKILL_FAILED publishes the record and skill value and leaves the
+ * composer intact so the caller can run the required skill callback before
+ * invoking spell_reject with SKILL.
  * READY publishes the record and skill value for the effect handler.
  * The caller owns RNG, skill callbacks, effect execution and successful
  * cleanup. Other events and incomplete preparations leave the composer

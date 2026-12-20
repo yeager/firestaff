@@ -204,6 +204,16 @@ Nexus_V1_MagicPrepareResult nexus_v1_magic_spell_prepare_rng(
     if (result == NEXUS_MAGIC_PREPARE_READY) {
         *record = prepared;
         *skill_value = value;
+    } else if (result == NEXUS_MAGIC_PREPARE_SKILL_FAILED) {
+        /* 0602c65a shifts the score by the missing skill levels before
+         * 0602c6a6 awards it on a failed check. */
+        int skill = nexus_v1_magic_skill_level_from_row(&found, row, row_size, fixed_level);
+        unsigned required = (unsigned)(composer->actions[0] - 0xda + 1) + found.header[4];
+        unsigned missing;
+        if (skill < 0 || (unsigned)skill >= required) return NEXUS_MAGIC_PREPARE_INVALID;
+        missing = required - (unsigned)skill;
+        *record = found;
+        *skill_value = missing >= 16u ? 0 : (uint16_t)(value >> missing);
     }
     return result;
 }
