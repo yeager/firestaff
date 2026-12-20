@@ -122,4 +122,20 @@ typedef struct {
 int nexus_v1_magic_spell_record(const Nexus_V1_MagicComposer *composer,
     const uint8_t *rhifix, size_t rhifix_size, Nexus_V1_MagicSpellRecord *record);
 
+typedef enum {
+    NEXUS_MAGIC_SKILL_INVALID = -1,
+    NEXUS_MAGIC_SKILL_NEEDS_ROLL = 0,
+    NEXUS_MAGIC_SKILL_FAILED = 1,
+    NEXUS_MAGIC_SKILL_PASSED = 2
+} Nexus_V1_MagicSkillResult;
+
+/* The skill check in 0602c5a4, before the separate global cast gate.
+ * The record comes from spell_record. Skill is the result of the retail
+ * skill lookup and aptitude is the champion-row byte at +0x64. Rolls are
+ * supplied by the caller's RNG in order. Only consumed rolls are counted. */
+Nexus_V1_MagicSkillResult nexus_v1_magic_spell_skill_check(
+    const Nexus_V1_MagicComposer *composer, const Nexus_V1_MagicSpellRecord *record,
+    int skill, uint8_t aptitude, const uint8_t *rolls, size_t roll_count,
+    size_t *rolls_used);
+
 #endif

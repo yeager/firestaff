@@ -241,3 +241,24 @@ Set `FIRESTAFF_NEXUS_MAGIC_SUBMIT_EVIDENCE` to the private
 `nexus-magic-cast-20261220` directory and run
 `nexus_magic_record_capture` to compare all records and the captured
 lookup registers.
+
+## Retail spell skill check
+
+The handler at 0x0602c5a4 obtains the selected champion's skill for the
+record's skill byte at +0x05. It compares that result with the selected
+power (one through six) plus the record's requirement at +0x04. If the
+difference exceeds one, the handler draws up to difference minus one
+random values. Each value's low seven bits must be at most the champion's
+byte at +0x64 plus 15, capped at 115. A failed draw takes the cleanup
+path. A separate global gate and the effect handler follow this check.
+
+`nexus_v1_magic_spell_skill_check` accepts the skill, aptitude and ordered
+random values from its caller. It reports how many values it consumed and
+leaves the global gate and effect execution to the caller.
+
+The private `skill-gate` capture contains the Ymir skill result of 1, the
+champion aptitude of 57 and the random value 126. The threshold is 72,
+so the original rejects the cast. The `nexus_magic_skill_capture` test
+compares the captured registers and RAM with the helper and checks the
+threshold boundaries. It uses the same evidence environment as the
+record lookup test.
