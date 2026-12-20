@@ -123,6 +123,19 @@ static int title_state5_test_call(void *context,
     return 1;
 }
 
+typedef struct { unsigned count; int fail; } TitleState12Calls;
+
+static int title_state12_test_call(void *context,
+    const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
+{
+    TitleState12Calls *calls = context;
+    static const uint32_t expected[] = {0x0601ec24, 0x0601ebce};
+    if (size != 0x100000u || calls->count >= 2 || event->call != expected[calls->count] ||
+        ram[0x82d1b] != 4) return 0;
+    ++calls->count;
+    return !calls->fail || calls->count != 2;
+}
+
 /* Exercise the owned session against the authenticated title capture.
  * The state-two counters are diagnostic inputs to the retail code path. */
 static int verify_title_state2_session(Nexus_TitleScreen *title,
@@ -518,6 +531,26 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
             plan.events[3].call != 0x06024226U ||
             title->scene_binding->scene->work_ram_high[0x82d1b] != 4 ||
             title->scene_binding->scene->work_ram_high[0x80af1] != 15) goto done;
+        {
+            TitleState12Calls calls = {0, 1};
+            memset(seed + 0x7985c, 0, 4);
+            memset(seed + 0x4be24, 0, 4);
+            memset(seed + 0x79818, 0, 4); seed[0x7981b] = 7;
+            memset(seed + 0x79810, 0x5a, 8);
+            if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u, 1, menu) ||
+                nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 0, 0x800, 1,
+                    title_state12_test_call, &calls, &frame_result) || calls.count != 2 ||
+                memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) goto done;
+            calls.count = 0; calls.fail = 0;
+            if (!nexus_v1_title_session_step_frame_with_calls(title, menu, 1, 0, 0x800, 1,
+                    title_state12_test_call, &calls, &frame_result) || calls.count != 2 ||
+                frame_result.state12.count ||
+                title->scene_binding->scene->work_ram_high[0x7981f] != 7 ||
+                title->scene_binding->scene->work_ram_high[0x7981b] != 18 ||
+                title->scene_binding->scene->work_ram_high[0x7983f] != 1 ||
+                memcmp(title->scene_binding->scene->work_ram_high + 0x79810,
+                    (const uint8_t[8]){0}, 8)) goto done;
+        }
     }
     {
         Nexus_V1_TitleFrameResult frame_result;

@@ -175,6 +175,11 @@ typedef struct {
     Nexus_V1_TitleState12Plan state12;
 } Nexus_V1_TitleFrameResult;
 
+/* With a callback, state twelve executes its ordered effects on staged RAM.
+ * Bounded selection and disabled-sound queue operations are handled locally.
+ * Other calls go to the callback. A failed callback leaves the session
+ * unchanged. Without a callback, state twelve returns its effect plan. */
+
 /* Execute the admitted zoom branch and the following state-two check in one
  * frame. The caller establishes the source branch and supplies its processed
  * input and mask. A transition to state two can run its handler immediately.

@@ -4702,3 +4702,12 @@ also supports the mode-1 duration-4 and mode-2 duration-8 descriptors used by
 these transitions. The SH-2 tick verifier covers initial and completion steps
 for both profiles. M11 checks the waiting frame and the state 6 and 7 exits.
 Sound queue consumption remains dependent on the audio service.
+
+State 12 can execute its ordered effects through the frame dispatcher when a
+callback is supplied. The selection store for argument 18 and the queue reset
+with the sound service disabled are applied locally. Other effects are passed
+to the callback on staged RAM. Without a callback the dispatcher returns the
+original effect plan. The SH-2 verifier
+`scripts/verify_nexus_title_state12_effects_sh2.py` compares the two local
+operations with the retail instructions. M11 checks callback failure rollback
+and successful publication of the selection and queue stores.

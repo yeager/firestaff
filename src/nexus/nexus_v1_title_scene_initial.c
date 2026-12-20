@@ -1577,6 +1577,26 @@ done:
     return ok;
 }
 
+int nexus_v1_title_state12_local_effect(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t call, uint32_t argument)
+{
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    if (call == 0x06024b44U && argument == 18U && !initial_long(ram + 0x7985c)) {
+        /* 06024B44 retains the previous selection before storing 18.
+         * The renderer branch is inactive when 0607985C is zero. */
+        memcpy(ram + 0x7981c, ram + 0x79818, 4);
+        initial_store_long(ram + 0x79818, 18);
+    } else if (call == 0x06024226U && !argument && !initial_long(ram + 0x4be24)) {
+        /* 06024226 initializes the queue and calls the disabled sound service. */
+        initial_store_long(ram + 0x79810, 0);
+        initial_store_long(ram + 0x79814, 0);
+        initial_store_long(ram + 0x7983c, 1);
+    } else return 0;
+    return 1;
+}
+
 int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan)

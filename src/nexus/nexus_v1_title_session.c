@@ -834,9 +834,10 @@ done:
     return ok;
 }
 
-int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
+static int title_session_step_state12_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
-    int probe_result, Nexus_V1_TitleState12Plan *plan)
+    int probe_result, Nexus_V1_TitleState0ApplyCall call, void *context,
+    Nexus_V1_TitleState12Plan *plan)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleState12Plan output;
@@ -856,6 +857,21 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
              staged, 0x100000u, 1))) goto done;
     if (!nexus_v1_title_state12_step(session->host.dm, session->host.dm_size,
             staged, 0x100000u, 1, ticks, buttons, probe_result, &output)) goto done;
+    if (call) {
+        /* Execute the ordered effects on the staged image. The two local
+         * operations are the bounded 06024B44(18) and 06024226 paths. */
+        for (size_t i = 0; i < output.count; ++i) {
+            Nexus_V1_TitleState12Event event = output.events[i];
+            if (!((event.call == 0x06024b44U || event.call == 0x06024226U) &&
+                nexus_v1_title_state12_local_effect(session->host.dm, session->host.dm_size,
+                    staged, 0x100000u, 1, event.call, event.r4))) {
+                Nexus_V1_TitleState0Event external = {event.call, event.r4, 0, 0,
+                    event.call == 0x06024b44U ? 1U : 0U};
+                if (!call(context, &external, staged, 0x100000u)) goto done;
+            }
+        }
+        output.count = 0;
+    }
     if (output.processed &&
         !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
         goto done;
@@ -864,6 +880,14 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 done:
     free(staged);
     return ok;
+}
+
+int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint16_t buttons,
+    int probe_result, Nexus_V1_TitleState12Plan *plan)
+{
+    return title_session_step_state12_with_calls(title, state, ticks, buttons,
+        probe_result, NULL, NULL, plan);
 }
 
 int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
@@ -1005,8 +1029,8 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         break;
     }
     case 12:
-        ok = nexus_v1_title_session_step_state12(title, state, ticks, buttons,
-            probe_result, &output.state12);
+        ok = title_session_step_state12_with_calls(title, state, ticks, buttons,
+            probe_result, call, context, &output.state12);
         output.processed = output.state12.processed;
         break;
     default:

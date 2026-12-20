@@ -404,6 +404,11 @@ typedef struct {
     int processed;
 } Nexus_V1_TitleState12Plan;
 
+/* Apply the bounded menu selection and disabled-sound queue operations
+ * returned by state twelve. Unsupported calls leave RAM unchanged. */
+int nexus_v1_title_state12_local_effect(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t call, uint32_t argument);
+
 int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState12Plan *plan);
