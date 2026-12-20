@@ -1,4 +1,5 @@
 #include "theron_v1_startup_selected_slot.h"
+#include "theron_v1_startup_selected_map.h"
 #include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_syscard_psg_dispatch.h"
 #include "theron_v1_startup_ground_renderer.h"
@@ -1466,8 +1467,50 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                     goto invalid;
                 c=startup_cpu(cpu); break;
             }
-            if (c.core.pc==(jp?0x5defu:0x5dfbu))
-                return boundary(b,0); /* next far wrapper */
+            if (c.core.pc==(jp?0xa4a8u:0x5e1eu) ||
+                (jp && (c.core.pc==0xa4b1u || c.core.pc==0xa4b5u)))
+                return boundary(b,0); /* next drawing call or list exit */
+            if ((jp && c.core.pc>=0xa48cu && c.core.pc<=0xa4a7u) ||
+                (!jp && c.core.pc>=0xa2feu && c.core.pc<=0xa309u)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_surface_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if (c.core.pc>=(jp?0x5e0fu:0x5e1bu) &&
+                c.core.pc<=(jp?0x5e19u:0x5e1bu)) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_surface_return(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if ((c.core.pc>=(jp?0xa418u:0xa299u) &&
+                 c.core.pc<=(jp?0xa47cu:0xa2feu)) ||
+                (c.core.pc>=(jp?0xa407u:0xa283u) &&
+                 c.core.pc<=(jp?0xa414u:0xa290u))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_collision_glyph_address_step(
+                        &h->bus,&cpu,&cycles,jp,0xecu)) goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if ((c.core.pc>=(jp?0x44fbu:0x4501u) &&
+                 c.core.pc<=(jp?0x4504u:0x450au)) ||
+                (c.core.pc>=(jp?0x5e05u:0x5e11u) &&
+                 c.core.pc<=(jp?0x5e0cu:0x5e18u))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_map_finish(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
+            if ((c.core.pc>=(jp?0x5defu:0x5dfbu) &&
+                 c.core.pc<=(jp?0x5e02u:0x5e0eu)) ||
+                (c.core.pc>=(jp?0x5981u:0x5983u) &&
+                 c.core.pc<=(jp?0x59a0u:0x59a2u))) {
+                TheronV1ColdCpu cpu=startup_cold(c);
+                if (!theron_v1_startup_selected_map_step(&h->bus,&cpu,jp,&cycles))
+                    goto invalid;
+                c=startup_cpu(cpu); break;
+            }
             if ((c.core.pc>=start && c.core.pc<=start+11u) || c.core.pc==empty ||
                 c.core.pc==empty+5u || c.core.pc==(jp?0xd9fbu:0xda0eu) ||
                 c.core.pc==(jp?0x5d9cu:0x5d9eu) ||

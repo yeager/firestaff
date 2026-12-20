@@ -16408,3 +16408,19 @@ of sector $3E3. A read-only live probe confirmed its bytes in JP.
 The selected slot now clocks its two-byte TII and follows the empty
 helper through its next regional call or return. Composed tests use the
 original JP and US media and check the bounded handoffs.
+
+The direct $49FB path now reads the original stream bytes and
+continues through $4C3F and the nested $3A2E scan. Composed JP/US tests
+cover the return to $4101 and the physical pad read through $E063.
+
+The selected slot continues through $5DEF/$5DFB and the mapper
+helper to the regional surface call. The composed tests check the
+mapper stack, saved banks and collision arithmetic.
+
+The selected surface caller now reaches $A48C/$A2FE with its saved
+banks and caller frame intact.
+
+The selected surface callee now reaches JP $A4A8 or its list exits,
+and US returns to $5E1E. The direct startup path also executes the
+original $3221 pointer setter. Composed tests verify its source and
+return frame.

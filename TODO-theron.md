@@ -4180,3 +4180,7 @@ remain unverified.
 Continue the $49FB startup handler and the selected far wrapper at
 $5DEF/$5DFB. Verify interactive native dungeon movement and game-driven
 persistent save and reload.
+
+Continue the direct startup after the pad read and the selected
+surface caller after $5E0F/$5E1B. Verify interactive dungeon movement
+and game-driven persistent save and reload from a cold launch.

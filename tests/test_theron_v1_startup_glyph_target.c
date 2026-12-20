@@ -1,4 +1,6 @@
 #include "theron_v1_startup_selected_slot.h"
+#include "theron_v1_startup_selected_map.h"
+#include "theron_v1_native_collision_glyph_address.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_startup_glyph_target.h"
@@ -597,6 +599,95 @@ static void selected_caller(TheronV1SceneColdMappedBus *bus,uint8_t *ram,
    assert(theron_v1_scene_cold_bus_read(bus,jp?0xce49u:0xce5cu,&v) && v==hi);
    assert(theron_v1_startup_selected_slot_next(bus,&dc,jp,&cycles) && cycles==7);
    assert(dc.pc==(jp?0x5defu:0x5dfbu) && dc.sp==0xf0u);
+   unsigned mc=0, helper_count=0;
+   while(dc.pc!=(jp?0x44fbu:0x4501u)) {
+    uint16_t pc=dc.pc;
+    if(pc==(jp?0x5981u:0x5983u)) ++helper_count;
+    if(!mc) {
+     unsigned loc=((jp?0x5defu:0x5dfbu)&8191u);
+     cd[loc]^=1;
+     assert(!theron_v1_startup_selected_map_step(bus,&dc,jp,&cycles));
+     cd[loc]^=1;
+    }
+    assert(++mc<100 && theron_v1_startup_selected_map_step(bus,&dc,jp,&cycles));
+    assert(cycles);
+   }
+   assert(helper_count==1 && dc.sp==0xed && bus->mpr[6]==0x6a);
+   assert(sc_word(bus,0xee,jp?0x5e04u:0x5e10u));
+   uint8_t ml,mh;
+   assert(theron_v1_scene_cold_bus_read(bus,0x2001,&ml));
+   assert(theron_v1_scene_cold_bus_read(bus,0x2002,&mh));
+   assert((uint16_t)(ml|((unsigned)mh<<8))==(jp?0xce45u:0xce58u));
+   uint8_t old5=bus->mpr[5],old4=bus->mpr[4],base;
+   assert(theron_v1_scene_cold_bus_read(bus,0x2000,&base));
+   unsigned ticks=0;
+   while(dc.pc!=(jp?0xa418u:0xa299u)) {
+    assert(++ticks<30);
+    assert(theron_v1_startup_selected_map_finish(bus,&dc,jp,&cycles) && cycles);
+   }
+   assert(dc.sp==0xec && bus->mpr[5]==(uint8_t)(base+9u));
+   assert(sc_word(bus,0xedu,jp?0x5e0eu:0x5e1au));
+   uint8_t saved;
+   assert(theron_v1_scene_cold_bus_read(bus,0x21efu,&saved) && saved==old4);
+   assert(theron_v1_scene_cold_bus_read(bus,0x21f0u,&saved) && saved==old5);
+   unsigned glyph_ticks=0,helper_ticks=0;
+   while(dc.pc!=(jp?0x5e0fu:0x5e1bu)) {
+    if(dc.pc==(jp?0xa407u:0xa283u)) ++helper_ticks;
+    assert(++glyph_ticks<500 && theron_v1_collision_glyph_address_step(
+        bus,&dc,&cycles,jp,0xecu) && cycles);
+   }
+   assert(glyph_ticks>20 && (jp || helper_ticks) && dc.sp==0xeeu &&
+          bus->mpr[5]==(uint8_t)(base+9u));
+   unsigned tail_ticks=0;
+   cd[(jp?0x5e0fu:0x5e1bu)&8191u]^=1;
+   assert(!theron_v1_startup_selected_surface_return(bus,&dc,jp,&cycles));
+   cd[(jp?0x5e0fu:0x5e1bu)&8191u]^=1;
+   while(dc.pc!=(jp?0xa48cu:0xa2feu)) {
+    assert(++tail_ticks<10 && theron_v1_startup_selected_surface_return(
+        bus,&dc,jp,&cycles) && cycles);
+   }
+   assert(tail_ticks==(jp?6u:1u) && dc.sp==0xecu);
+   assert(sc_word(bus,0xedu,jp?0x5e1bu:0x5e1du));
+   if(jp) {
+    uint8_t v;
+    assert(theron_v1_scene_cold_bus_read(bus,0x20a0,&v) && v==0x10);
+    assert(theron_v1_scene_cold_bus_read(bus,0x209f,&v) && v==0x14);
+    assert(theron_v1_scene_cold_bus_read(bus,0x20a3,&v) && (v&1u));
+   }
+   unsigned target_code=((unsigned)bus->mpr[5]-0x68u)*8192u+
+                        ((jp?0xa48cu:0xa2feu)&8191u);
+   cd[target_code]^=1;
+   assert(!theron_v1_startup_selected_surface_step(bus,&dc,jp,&cycles));
+   cd[target_code]^=1;
+   ram[0x1edu]^=1;
+   assert(!theron_v1_startup_selected_surface_step(bus,&dc,jp,&cycles));
+   ram[0x1edu]^=1;
+   unsigned surface_ticks=0;
+   while(dc.pc!=(jp?0xa4a8u:0x5e1eu) &&
+         !(jp && (dc.pc==0xa4b1u || dc.pc==0xa4b5u))) {
+    assert(++surface_ticks<20 && theron_v1_startup_selected_surface_step(
+        bus,&dc,jp,&cycles) && cycles);
+   }
+   assert(surface_ticks>=4u);
+   if(jp) assert(dc.sp==(dc.pc==0xa4a8u?0xebu:0xecu));
+   else assert(dc.sp==0xeeu && dc.y==4u);
+   if(jp) {
+    /* Exercise the authentic list decoder's zero, ten and signed entries. */
+    const uint8_t values[]={0,10,1,0x80};
+    const uint16_t exits[]={0xa4b1,0xa4b5,0xa4a8,0xa4a8};
+    for(unsigned j=0;j<sizeof values;j++) {
+     TheronV1ColdCpu probe=dc;
+     probe.pc=0xa497; probe.sp=0xec; probe.y=0;
+     ram[0x99]=0x80; ram[0x9a]=0x20; ram[0x80]=values[j];
+     unsigned limit=0;
+     while(probe.pc!=exits[j]) {
+      assert(++limit<12 && theron_v1_startup_selected_surface_step(
+          bus,&probe,true,&cycles) && cycles);
+     }
+     assert(probe.sp==(exits[j]==0xa4a8?0xebu:0xecu));
+    }
+   }
+   bus->mpr[5]=old5;
    free(vdc);
   }
  }

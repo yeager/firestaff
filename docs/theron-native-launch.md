@@ -2354,3 +2354,18 @@ The selected slot's two-byte TII advances the video clock before its
 regional far call. The empty-slot helper resumes its caller through
 the next regional call or return. Native dungeon movement and
 game-driven persistent save and reload remain unverified.
+
+The direct $49FB stream reader now continues through the $4C3F service,
+the nested $3A2E scan and the $4101 dispatch. Original JP/US composed
+tests exercise the physical pad read and its return through $E063.
+
+The selected-slot mapper preserves the caller's saved banks through
+the regional surface call. Its composed tests exercise the collision
+arithmetic and return to $5E0F/$5E1B. The caller then reaches
+$A48C/$A2FE with the saved banks on the stack. Interactive dungeon movement
+and game-driven persistent save and reload remain unverified.
+
+The selected surface callee reaches JP $A4A8 or its list exits and
+returns to US $5E1E. The direct path executes the original $3221
+pointer setter and returns to $4C49. These bounded handoffs are covered
+by original-media tests.

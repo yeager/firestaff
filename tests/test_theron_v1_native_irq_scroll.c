@@ -3,6 +3,7 @@
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_scene_physical_pad.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -2130,10 +2131,214 @@ static void check(const char *path,unsigned sector)
     assert(ram[0x1fc]==0x64 && ram[0x1fd]==0x4f);
     free(cd);
 }
+/* $49FB loads three live stream bytes before the $4C3F service.
+ * Restore the original bank rather than a synthetic instruction image. */
+static void check_record54(const char *path,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    unsigned base=(0x80u-0x68u)*8192u;
+    for (unsigned i=0;i<8192u;i++) {
+        unsigned user=0x1ef800u+0x4000u+i;
+        long pos=(long)((jp?224u:225u)+user/2048u)*2352L+16L+user%2048u;
+        assert(!fseek(f,pos,SEEK_SET)); assert(fread(cd+base+i,1,1,f)==1);
+    }
+    /* The scan routine is resident in main RAM after the original
+     * $3E3/$3E4 load. Preserve its actual source bytes. */
+    for (unsigned i=0;i<2u;i++) {
+        assert(!fseek(f,(long)((jp?224u:225u)+0x3e3u+i)*2352L+16L,SEEK_SET));
+        assert(fread(ram+0x1000u+i*2048u,1,2048,f)==2048);
+    }
+    fclose(f);
+    /* A controlled empty list exercises the source's carry-set return. */
+    cd[base+0xd7b]=0; cd[base+0xd7c]=0; cd[base+0xd7d]=0x28;
+    ram[0x800]=0;
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x6d,0x6e,0x6f,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    static const uint8_t frame[]={0xbc,0x42,0x9c,0x42,0x60,0x3e,0x1d,0x40};
+    memcpy(ram+0x1f8,frame,sizeof frame);
+    ram[0x1c]=0x20; ram[0x1d]=0x21;
+    ram[0x120]=0x11; ram[0x121]=0x22; ram[0x122]=0x33;
+    ram[0x123]=0x44; ram[0x124]=0x55;
+    TheronV1ColdCpu initial={.pc=0x49fb,.sp=0xf7,.p=0,.y=0};
+    TheronV1ColdCpu cpu=initial;
+    unsigned cycles=0;
+    for (unsigned i=0;i<25u;i++) {
+        cd[base+0x9fbu+i]^=1u; cpu=initial;
+        assert(!theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        cd[base+0x9fbu+i]^=1u;
+    }
+    for (unsigned i=0;i<4u;i++) {
+        ram[0x1f8u+i]^=1u; cpu=initial;
+        assert(!theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        ram[0x1f8u+i]^=1u;
+    }
+    cpu=initial;
+    static const uint16_t pcs[]={0x49fb,0x49e1,0x49e2,0x49e4,0x49e7,0x49fd,
+        0x49fe,0x4a00,0x4a03,0x4a04,0x4a06,0x4a09,0x4a0a,0x4a0c,0x4a0f};
+    static const unsigned clocks[]={8,2,7,5,7,2,7,5,2,7,5,2,7,5,7};
+    for (unsigned i=0;i<sizeof pcs/sizeof pcs[0];i++) {
+        assert(cpu.pc==pcs[i]);
+        assert(theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        assert(cycles==clocks[i]);
+    }
+    assert(cpu.pc==0x4c3f && cpu.sp==0xf5 && cpu.y==4);
+    assert(ram[0x1f6]==0x11 && ram[0x1f7]==0x4a);
+    assert(cd[base+0xec2]==0x22 && cd[base+0xec1]==0x33 &&
+        cd[base+0xec5]==0x44 && cd[base+0xec6]==0x55);
+    /* The existing dynamic service executes with this new caller frame,
+     * through its nested $4F31 lookup to the $3A2E scan. */
+    unsigned steps=0;
+    while(cpu.pc!=0x3a2e && steps++<64u) {
+        bool ok=cpu.pc==0x4c3fu ?
+            theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles) :
+            theron_v1_native_stage_dynamic_step(&bus,&cpu,&cycles);
+        if (!ok) fprintf(stderr,"record54 pc=%04x sp=%02x step=%u\n",cpu.pc,cpu.sp,steps);
+        assert(ok && cycles);
+    }
+    assert(steps<64u && cpu.pc==0x3a2e && cpu.sp==0xf1);
+    assert(ram[0x1f2]==0xd6 && ram[0x1f3]==0x4e);
+    assert(ram[0x1f4]==0x41 && ram[0x1f5]==0x4c);
+    assert(ram[0x1f6]==0x11 && ram[0x1f7]==0x4a);
+    /* Run the original RAM scan, nested table lookup, and the carry-set
+     * return through $4C42/$4C3B/$4C3E to the next dispatch. */
+    steps=0;
+    bool saw_scan=false,saw_scan_return=false,saw_service_return=false,saw_jump=false;
+    bool saw_dispatch=false,saw_advance=false,saw_scan_entry=false;
+    while(cpu.pc!=0x40cfu && steps++<200u) {
+        if (cpu.pc==0x3a2e) saw_scan=true;
+        if (cpu.pc==0x3a30) saw_scan_return=true;
+        if (cpu.pc==0x4c42) saw_service_return=true;
+        if (cpu.pc==0x49de) saw_jump=true;
+        if (cpu.pc==0x4101) { saw_dispatch=true; assert(cpu.p&1u); }
+        if (cpu.pc==0x40e4) saw_advance=true;
+        if (cpu.pc==0x40cc) saw_scan_entry=true;
+        TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+            &bus,&cpu,&cycles);
+        if (r!=THERON_LOADED_ENTRY_STEP)
+            fprintf(stderr,"record54 continuation pc=%04x sp=%02x step=%u\n",
+                cpu.pc,cpu.sp,steps);
+        assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+    }
+    assert(steps<200u && cpu.pc==0x40cfu && cpu.sp==0xf7u);
+    assert(saw_scan && saw_scan_return && saw_service_return && saw_jump &&
+        saw_dispatch && saw_advance && saw_scan_entry);
+    assert(ram[0x1c]==0x25 && ram[0x1d]==0x21 && bus.mpr[3]==0x81);
+    /* $40CF calls the authentic System Card pad scanner, then returns
+     * to $40D2. Run this only with the original BIOS available. */
+    const char *bios_path=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    if (bios_path) {
+        FILE *bios=fopen(bios_path,"rb"); assert(bios);
+        assert(!fseek(bios,512,SEEK_SET));
+        uint8_t *rom=malloc(THERON_COLD_BUS_ROM_BYTES); assert(rom);
+        assert(fread(rom,1,THERON_COLD_BUS_ROM_BYTES,bios)==THERON_COLD_BUS_ROM_BYTES);
+        fclose(bios);
+        TheronV1ScenePhysicalPad pad;
+        theron_v1_scene_physical_pad_bind(&pad,8,NULL,NULL,NULL);
+        bus.storage.system_rom=rom; bus.storage.rom_size=THERON_COLD_BUS_ROM_BYTES;
+        bus.storage.read_other=theron_v1_scene_physical_pad_read;
+        bus.storage.write_other=theron_v1_scene_physical_pad_write;
+        bus.storage.other_context=&pad;
+        TheronV1ColdCpu before=cpu;
+        cd[base+0xcfu]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==
+            THERON_LOADED_ENTRY_INVALID);
+        assert(!memcmp(&cpu,&before,sizeof cpu));
+        cd[base+0xcfu]^=1u;
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==
+            THERON_LOADED_ENTRY_STEP && cycles==7u);
+        assert(cpu.pc==0xe063u && cpu.sp==0xf5u &&
+            ram[0x1f6]==0xd1 && ram[0x1f7]==0x40);
+        steps=0;
+        while(cpu.pc!=0x40d2u && steps++<1000u) {
+            TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+                &bus,&cpu,&cycles);
+            if (r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"record54 pad pc=%04x sp=%02x step=%u\n",
+                    cpu.pc,cpu.sp,steps);
+            assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        }
+        assert(steps<1000u && cpu.pc==0x40d2u && cpu.sp==0xf7u);
+        assert(cpu.a==0 && cpu.y==5 && ram[0x228]==8);
+        /* The stream's ID $53 selects $49FB through the original
+         * indexed jump table after the System Card returns. */
+        ram[0x125]=0x53;
+        steps=0;
+        bool saw_index=false;
+        while(cpu.pc!=0x49fbu && steps++<32u) {
+            if (cpu.pc==0x40e1u) {
+                saw_index=true;
+                TheronV1ColdCpu saved=cpu;
+                cd[base+0x1b3u]^=1u;
+                assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==
+                    THERON_LOADED_ENTRY_INVALID);
+                assert(!memcmp(&cpu,&saved,sizeof cpu));
+                cd[base+0x1b3u]^=1u;
+            }
+            TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+                &bus,&cpu,&cycles);
+            if (r!=THERON_LOADED_ENTRY_STEP)
+                fprintf(stderr,"record54 dispatch pc=%04x sp=%02x step=%u\n",
+                    cpu.pc,cpu.sp,steps);
+            assert(r==THERON_LOADED_ENTRY_STEP && cycles);
+        }
+        assert(saw_index && cpu.pc==0x49fbu && cpu.sp==0xf7u && cpu.x==0xa6);
+        free(rom);
+    }
+    free(cd);
+}
+/* $3221 is executable work RAM populated from the original stage data.
+ * Exercise its real JSR frame and reject changes to the code or frame. */
+static void check_ram3221(const char *path,bool jp)
+{
+    FILE *f=fopen(path,"rb"); assert(f);
+    uint8_t ram[8192]={0},backup[2048]={0};
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    assert(!fseek(f,jp?0x2bc1c1L:0x2bcaf1L,SEEK_SET));
+    assert(fread(ram+0x1221,1,9,f)==9); fclose(f);
+    static const uint8_t code[]={0xa9,0xa3,0x85,0x02,0xa9,0x30,0x85,0x03,0x60};
+    assert(!memcmp(ram+0x1221,code,sizeof code));
+    static const uint8_t frame[]={0x48,0x4c,0x11,0x4a,0xbc,0x42,
+        0x9c,0x42,0x60,0x3e,0x1d,0x40};
+    memcpy(ram+0x1f4,frame,sizeof frame);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x6d,0x6e,0x6f,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1ColdCpu initial={.pc=0x3221,.sp=0xf3,.p=0x80},cpu=initial;
+    unsigned cycles;
+    for(unsigned i=0;i<sizeof code;i++) {
+        ram[0x1221+i]^=1; cpu=initial;
+        assert(!theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        assert(!memcmp(&cpu,&initial,sizeof cpu)); ram[0x1221+i]^=1;
+    }
+    for(unsigned i=0;i<8;i++) {
+        ram[0x1f4+i]^=1; cpu=initial;
+        assert(!theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        ram[0x1f4+i]^=1;
+    }
+    static const uint16_t pcs[]={0x3221,0x3223,0x3225,0x3227,0x3229};
+    static const unsigned clocks[]={2,4,2,4,7};
+    cpu=initial;
+    for(unsigned i=0;i<5;i++) {
+        assert(cpu.pc==pcs[i]);
+        assert(theron_v1_native_stage_49d3_step(&bus,&cpu,&cycles));
+        assert(cycles==clocks[i]);
+    }
+    assert(cpu.pc==0x4c49 && cpu.sp==0xf5 && ram[2]==0xa3 && ram[3]==0x30);
+    free(cd);
+}
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
     if (!jp || !us) return 77;
+    check_ram3221(jp,true); check_ram3221(us,false);
+    check_record54(jp,true); check_record54(us,false);
     check_stage_dispatch();
     check_stage_record();
     check(jp,0x4d0); check(us,0x4d1);

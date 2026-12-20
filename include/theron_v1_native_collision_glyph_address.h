@@ -1,6 +1,7 @@
 #ifndef THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #define THERON_V1_NATIVE_COLLISION_GLYPH_ADDRESS_H
 #include "theron_v1_startup_ground_glyph_loop.h"
+#include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
 
 /* The newline branch calls $A415 directly from $A4B6, with a saved Y
@@ -45,6 +46,17 @@ static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
 static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t glyph_sp)
 {
+ /* The selected slot calls the same address body directly after its
+  * two mapper calls. MPR4 and MPR5 are saved below this JSR. */
+ if(glyph_sp==0xecu) {
+  uint8_t m4,m5;
+  return sc_frame(b,jp) && sc_region(b,jp) && b->mpr[5]==0x71u &&
+   sc_word(b,0xedu,jp?0x5e0eu:0x5e1au) &&
+   dc_r(b,0x21efu,&m4) && m4>=0x68u && m4<=0x87u &&
+   dc_r(b,0x21f0u,&m5) && m5>=0x68u && m5<=0x87u &&
+   gr_code(b,jp?0x5e0cu:0x5e18u,
+    (const uint8_t[]){0x20,jp?0x18:0x99,jp?0xa4:0xa2},3);
+ }
  if(collision_glyph_direct_frame(b,jp,glyph_sp)) return true;
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6b ||
@@ -72,7 +84,7 @@ static inline bool theron_v1_collision_glyph_address_step(
                    jp?0xf9f8a5a9u:0xa3867e41u) ||
     !gr_glyph_hash(b,jp?0xa407:0xa283,14,0x5adb6e1au)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
- bool direct=collision_glyph_direct_frame(b,jp,glyph_sp);
+ bool direct=glyph_sp==0xecu || collision_glyph_direct_frame(b,jp,glyph_sp);
  uint8_t sp=direct?glyph_sp:(uint8_t)(glyph_sp-3u);
  uint16_t helper=jp?0xa407:0xa283;
  if(c.pc>=helper && c.pc<helper+14u) {
@@ -185,8 +197,9 @@ static inline bool theron_v1_collision_glyph_address_step(
    case 0xa2ff:
     if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
     uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
-    if(raw!=(direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
-       !(!jp && direct && (raw==0xa32bu || raw==0xa33fu))) return false;
+    if(raw!=(glyph_sp==0xecu?(jp?0x5e0eu:0x5e1au):
+             direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
+       !(!jp && direct && glyph_sp!=0xecu && (raw==0xa32bu || raw==0xa33fu))) return false;
     c.pc=(uint16_t)(raw+1u); n=7; break;
    default: return false;
    }

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the native Theron startup scan and selected surface caller.
+
 - Extend native Theron startup through the bank-$80 writer and selected slot continuation.
 
 - Add authenticated Theron bank disassembly and extend the native startup prologue, selected far gateway and JP bitmap continuation. Verify the prologue IRQ return and indexed startup entry.
