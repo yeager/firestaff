@@ -38,6 +38,17 @@ int nexus_v1_saturn_magic_open(Nexus_V1_SaturnEventQueue *queue,
     return nexus_v1_saturn_event_push(queue, event);
 }
 
+int nexus_v1_saturn_magic_window_callback(Nexus_V1_SaturnEventQueue *queue, int *queued) {
+    const Nexus_V1_SaturnEvent event = {NEXUS_EV_GO_SPELL, 1, 0};
+    int result;
+    if (!queued) return -1;
+    result = nexus_v1_saturn_event_push(queue, event);
+    if (result < 0) return -1;
+    *queued = result;
+    /* 0602a104 returns one independently of the queue result. */
+    return 1;
+}
+
 Nexus_V1_MagicDispatch nexus_v1_saturn_magic_dispatch(
     const Nexus_V1_SaturnEvent *event, uint16_t enable_word, uint32_t active) {
     /* DM.BIN 0x75e tests the word at 0x06080090 and the long at
@@ -112,8 +123,10 @@ int nexus_v1_saturn_magic_window_apply_ram(uint8_t *high, size_t size, int verif
 int nexus_v1_saturn_magic_dispatch_ram(uint8_t *high, size_t size, int verified,
     const Nexus_V1_SaturnEvent *event, uint32_t context_address, uint32_t entry_object) {
     static const size_t globals[] = {0x798dc, 0x798e0, 0x79b18, 0x79afc, 0x79ae8, 0x7985c};
-    size_t flag, i;
+    size_t flag, object = 0, i;
     uint32_t active;
+    uint16_t enable;
+    Nexus_V1_MagicDispatch action;
     int result;
     if (!high || size != 0x100000U || verified != 1 || !event ||
         context_address < 0x06000000U || context_address > 0x060ffffcU) return -1;
@@ -122,8 +135,25 @@ int nexus_v1_saturn_magic_dispatch_ram(uint8_t *high, size_t size, int verified,
         if (flag >= globals[i] && flag < globals[i] + 4U) return -1;
     if (flag == 0x80090U || flag == 0x80091U) return -1;
     active = magic_ram_long(high + 0x79ae8);
+    enable = (uint16_t)(((uint16_t)high[0x80090] << 8) | high[0x80091]);
+    action = nexus_v1_saturn_magic_dispatch(event, enable, active);
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER) {
+        /* 0602a136..0602a140 writes the callback at +0x60 and clears
+         * bit 4 of the allocated object's first long. */
+        if (entry_object < 0x06000000U || entry_object > 0x060fff9cU ||
+            (entry_object & 3U)) return -1;
+        object = (size_t)(entry_object - 0x06000000U);
+        if ((flag >= object && flag < object + 0x64U) ||
+            (object <= 0x80091U && object + 0x64U > 0x80090U)) return -1;
+        for (i = 0; i < sizeof(globals) / sizeof(globals[0]); ++i)
+            if (object < globals[i] + 4U && object + 0x64U > globals[i]) return -1;
+    }
     result = nexus_v1_saturn_magic_window_apply_ram(high, size, verified, event, entry_object);
     if (result != 1) return result;
+    if (action == NEXUS_V1_MAGIC_DISPATCH_ENTER) {
+        magic_ram_put_long(high + object + 0x60U, UINT32_C(0x0602a0f4));
+        magic_ram_put_long(high + object, magic_ram_long(high + object) & ~UINT32_C(0x10));
+    }
     if (active) high[flag] &= 0x7fU;
     else high[flag] |= 0x80U;
     return 1;

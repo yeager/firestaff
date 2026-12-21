@@ -209,9 +209,19 @@ open the desktop window or execute the entry handler.
 
 `nexus_v1_saturn_magic_dispatch_ram` additionally applies the dispatcher’s
 bit-7 update at the verified R8 context address plus three. The retail
-instructions set the bit after entry and clear it after exit. The capture
-test checks those instructions and obtains R8 from the Ymir register trace.
-The caller still owns the entry object and handler callbacks.
+instructions set the bit after entry and clear it after exit. On entry,
+the helper also installs callback `0x0602a0f4` at object offset `0x60`
+and clears bit 4 of the object's first long. The capture test checks the
+corresponding retail instructions and obtains R8 from the Ymir register
+trace. Allocation, callback execution and exit-side object handling remain
+caller-owned.
+
+The installed callback at `0602a0f4` calls `06024288` with event 21,
+arguments 1 and 0, then returns 1. `nexus_v1_saturn_magic_window_callback`
+projects this queue request and reports queue admission separately from the
+callback return. The test checks the retail instruction bytes and exercises
+both available and full queues. A live callback invocation has yet to be
+captured in Ymir.
 
 ## Host ring input
 
