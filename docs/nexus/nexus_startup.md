@@ -5305,3 +5305,11 @@ installs and renders from the completed platform state and checks that
 failed installation preserves both seeds and the previous session.
 Its retained depth bounds and raster profile exercise composition.
 Pixel parity for the newly bootstrapped pose remains unverified.
+
+The title raster prefix can be derived from the live work RAM with
+`nexus_v1_title_raster_from_work_ram`. It checks the viewport against
+the retail DM and applies the user clip record at 0604B95C through
+the same control-packet writer used by the title scene. Invalid clip
+coordinates leave the output unchanged. The retail session regression
+uses this path and checks rejection of a damaged clip. Register values
+and traversal bounds still come from the caller.

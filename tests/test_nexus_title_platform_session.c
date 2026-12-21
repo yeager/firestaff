@@ -20,7 +20,7 @@ int main(void)
     const Nexus_V1_TitleDepthBounds depth = {-450677, -6553}, invalid = {0, -1};
     const Nexus_V1_GameplayWorkspaceCapacity capacity = {8192,8192,8192,512,128};
     Nexus_V1_TitleSceneHardware hw = {0};
-    Nexus_V1_TitleSceneInitialConstants constants;
+    Nexus_V1_SceneVdp1RasterState saved_raster;
     Nexus_V1_RetailTitleMenuState state;
     Nexus_TitleScreen title = {0};
     struct Nexus_V1_TitleSession *previous;
@@ -44,18 +44,17 @@ int main(void)
     title.retail_menu_nbg0_bitmap = bitmap;
     title.retail_title_cg = title_cg;
     title.retail_title_cg_size = sizeof(title_cg);
-    /* Derive the scene's system clip and local coordinates from the
-     * retail viewport and the platform's VDP1/VDP2 register shadows. */
-    if (!nexus_v1_title_scene_initial_constants(dm, sizeof(dm), &constants) ||
-        !nexus_v1_title_raster_from_viewport(dm, sizeof(dm), &constants.bounds,
+    /* Derive the command prefix from the live viewport and clip record. */
+    if (!nexus_v1_title_raster_from_work_ram(dm, sizeof(dm), ram, sizeof(ram), 1,
             (uint16_t)((ram[0x972bc] << 8) | ram[0x972bd]),
             (uint16_t)(((ram[0x972be] << 8) | ram[0x972bf]) | 3),
             (uint16_t)((ram[0x95278] << 8) | ram[0x95279]), 0, &hw.raster)) return 1;
-    /* The retained title capture supplies the user clip until the live
-     * command list establishes it independently. */
-    hw.raster.user_clip_verified = 1;
-    hw.raster.user_clip_x1 = hw.raster.sys_clip_h;
-    hw.raster.user_clip_y1 = hw.raster.sys_clip_v;
+    saved_raster = hw.raster;
+    ram[0x4b960] ^= 0x80;
+    if (nexus_v1_title_raster_from_work_ram(dm, sizeof(dm), ram, sizeof(ram), 1,
+            0, 3, 0x8000, 0, &hw.raster) ||
+        memcmp(&saved_raster, &hw.raster, sizeof(hw.raster))) return 1;
+    ram[0x4b960] ^= 0x80;
     hw.menu_raster.state_verified = hw.menu_raster.single_density = 1;
     hw.menu_raster.sys_clip_h = 319; hw.menu_raster.sys_clip_v = 223;
     hw.menu_raster.command_index = 50000;

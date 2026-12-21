@@ -474,6 +474,13 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
     uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output);
 
+/* Include the live user clip written by the title scene command prefix.
+ * Register words describe the same frame. Failure leaves output unchanged. */
+int nexus_v1_title_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmr,
+    uint16_t fbcr, uint16_t tvmd, uint16_t command_index,
+    Nexus_V1_SceneVdp1RasterState *output);
+
 /* Execute the VDP1 register setup stores at 0608D3A6..0608D3D6 and
  * 0608D41C..0608D42C. mode is the caller's R4. Registers are bus-order
  * bytes and the two mode shadows are written to owned high RAM.

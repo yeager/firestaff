@@ -1914,6 +1914,35 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmr,
+    uint16_t fbcr, uint16_t tvmd, uint16_t command_index,
+    Nexus_V1_SceneVdp1RasterState *output)
+{
+    Nexus_V1_TitleSceneInitialConstants constants;
+    Nexus_V1_SceneVdp1RasterState raster;
+    uint16_t coordinates[4];
+    uint8_t packet[32] = {0};
+    if (!verified || !ram || ram_size != 0x100000u || !output ||
+        !nexus_v1_title_scene_initial_constants(dm, dm_size, &constants) ||
+        memcmp(ram + 0x97450, dm + 0x87450, 16) ||
+        !nexus_v1_title_raster_from_viewport(dm, dm_size, &constants.bounds,
+            tvmr, fbcr, tvmd, command_index, &raster)) return 0;
+    /* 06031B82..06031B88 passes 0604B95C to the user-clip
+     * command writer at 060837BC. */
+    for (size_t i = 0; i < 4; ++i)
+        coordinates[i] = (uint16_t)(((unsigned)ram[0x4b95c + i * 2] << 8) |
+                                    ram[0x4b95d + i * 2]);
+    if (coordinates[0] > coordinates[2] || coordinates[1] > coordinates[3] ||
+        coordinates[2] > (unsigned)raster.sys_clip_h ||
+        coordinates[3] > (unsigned)raster.sys_clip_v ||
+        !nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_USER_CLIP,
+            coordinates, packet, sizeof(packet)) ||
+        !nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &raster)) return 0;
+    *output = raster;
+    return 1;
+}
+
 int nexus_v1_title_vdp1_registers_initialize(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, uint32_t mode,
     uint8_t *registers, size_t registers_size)
