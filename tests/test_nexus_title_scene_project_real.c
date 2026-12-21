@@ -20,6 +20,8 @@
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_live_grid_center.h"
+#include "nexus_v1_live_scene_pose.h"
+#include "nexus_v1_scene_light.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
@@ -4550,9 +4552,61 @@ int main(int argc, char **argv)
                                                             !nexus_v1_retail_title_menu_render_native_rgba(
                                                                 &host_title, &state, 0, actual,
                                                                 sizeof(actual)) ||
-                                                            memcmp(actual, expected, sizeof(actual)) ||
-                                                            !nexus_v1_title_host_bind(&host_title, NULL))
+                                                            memcmp(actual, expected, sizeof(actual)))
                                                             return 201;
+                                                        {
+                                                            static uint8_t changed[sizeof(actual)];
+                                                            Nexus_V1_TitleHostBinding saved_host = host;
+                                                            Nexus_V1_TitleSceneRenderInput explicit_scene = *host.scene;
+                                                            Nexus_V1_SceneCamera pose, next;
+                                                            Nexus_V1_SceneWindow next_window;
+                                                            Nexus_V1_TitleSceneMenuReceipt receipt;
+                                                            Nexus_V1_TitleMenuPublication publication = {0};
+                                                            Nexus_V1_TitleSceneMenuInput explicit_menu = *host.menu;
+                                                            int32_t direction[3];
+                                                            /* Change the live SH-2 light offset while keeping the pose.
+                                                             * Compare the host with an explicitly bound source render. */
+                                                            ram[0x494e4] ^= 0x10u;
+                                                            if (!nexus_v1_live_scene_pose(&host.camera,
+                                                                    host.position, host.angles, host.height_offset,
+                                                                    host.vertical_step, &pose) ||
+                                                                !nexus_v1_scene_light_title_direction(
+                                                                    &verified_scene.state.light, host.angles[1],
+                                                                    ram, 0x100000U, &pose, dm, (size_t)dm_size,
+                                                                    parent, direction)) return 216;
+                                                            explicit_scene.direction = direction;
+                                                            explicit_menu.layout = NULL;
+                                                            explicit_menu.count = 0;
+                                                            explicit_menu.descriptors = NULL;
+                                                            explicit_menu.descriptor_size = 0;
+                                                            explicit_menu.descriptors_verified = 0;
+                                                            explicit_menu.vram_bus = NULL;
+                                                            explicit_menu.vram_size = 0;
+                                                            explicit_menu.publication = &publication;
+                                                            if (!nexus_v1_title_menu_publication_capture_selection(
+                                                                    &publication, dm, (size_t)dm_size, ram, 0x100000U,
+                                                                    1, (unsigned)state.selection,
+                                                                    state.marker_clock.frame) ||
+                                                                !nexus_v1_title_menu_publication_publish(&publication))
+                                                                return 216;
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue,
+                                                                    queue_heads, queue_tails, 512,
+                                                                    queue_links, queued_faces, 8192)) return 216;
+                                                            if (!nexus_v1_live_title_scene_render_menu(&pipeline_frame,
+                                                                    &explicit_scene, &work, &host.camera, host.position,
+                                                                    host.angles, host.height_offset, host.vertical_step,
+                                                                    dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                                    &next, &next_window, &explicit_menu, &receipt)) return 216;
+                                                            if (!nexus_v1_vdp2_scene_rgba_bytes(&pipeline_frame,
+                                                                    changed, sizeof(changed))) return 216;
+                                                            if (!nexus_v1_title_host_render_menu(&host_title,
+                                                                    &state, actual, sizeof(actual)) ||
+                                                                memcmp(actual, changed, sizeof(actual)) ||
+                                                                !memcmp(actual, expected, sizeof(actual))) return 216;
+                                                            host = saved_host;
+                                                            ram[0x494e4] ^= 0x10u;
+                                                        }
+                                                        if (!nexus_v1_title_host_bind(&host_title, NULL)) return 201;
                                                         {
                                                             static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
                                                             static uint8_t bus[0x80000];
