@@ -9986,3 +9986,11 @@ The DM1 scheduler now receives the F0172 wall or corridor aspect for
 closed or open fake walls. The focused M11 test passed 35 checks on trv2.
 An isolated local I34E probe checked 84 closed and three open fake walls.
 The incremental link and isolated probe do not establish full frame parity.
+
+## PC entrance timing API
+
+The entrance runtime-delay helper now returns the same 55 ms presentation
+cadence as the production PC door transition for all 31 source steps.
+The source schedule still records one logical VBlank per step. The focused
+frontend integration test passed on trv2. This does not establish a measured
+original-PC frame duration.
