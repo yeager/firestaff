@@ -4857,3 +4857,16 @@ door-opening action remain unverified.
 
 Set `FIRESTAFF_NEXUS_COLD_GAME_DOWN_CONTACT_DUMP_DIR` to the capture dump
 directory to run the regression with the other cold-game data settings.
+
+### Title light initialization
+
+The title scene initializer now executes the direct angle-copy path at
+`06089240` and reconstructs the light matrix and vector from the live
+`0604BE30` angle record and the retail vector at `06097440`.
+The real-data regression compares the control record, angle words, matrix
+and transformed vector with the retained title capture. The camera-space
+direction remains the responsibility of the scene renderer. The per-frame
+update at `060114D0` derives the second angle from the live slot word and
+the offset at `060494E4`. The regression checks this addition, word
+wrapping and rejection of an invalid slot. The title bootstrap applies
+the update after initializing the pose.

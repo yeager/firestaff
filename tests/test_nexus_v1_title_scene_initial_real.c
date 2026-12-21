@@ -4,6 +4,7 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_light.h"
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_title_scene_graph.h"
@@ -22,6 +23,59 @@ static void store_longword(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
     p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+static int verify_title_light(const uint8_t *dm, const uint8_t *captured)
+{
+    uint8_t *ram = calloc(1, 0x100000), *before = malloc(0x100000);
+    int ok = 0;
+    if (!ram || !before ||
+        !nexus_v1_title_initial_boot_program(dm, 555144, ram, 0x100000)) goto done;
+    /* Supply the live angle record from the independently captured title.
+     * The matrix, vector and control record are generated from retail code. */
+    memcpy(ram + 0x4be30, captured + 0x4be30, 8);
+    memset(ram + 0x96a04, 0xa5, 48);
+    memset(ram + 0x9705c, 0xa5, 20);
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_scene_light_title_apply(dm, 555143, ram, 0x100000, 1) ||
+        nexus_v1_scene_light_title_apply(dm, 555144, ram, 0x100000, 0) ||
+        nexus_v1_scene_light_title_apply(ram, 555144, ram, 0x100000, 1) ||
+        memcmp(before, ram, 0x100000)) goto done;
+    ram[0x89240] ^= 1;
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_scene_light_title_apply(dm, 555144, ram, 0x100000, 1) ||
+        memcmp(before, ram, 0x100000)) goto done;
+    ram[0x89240] ^= 1;
+    if (!nexus_v1_scene_light_title_apply(dm, 555144, ram, 0x100000, 1) ||
+        memcmp(ram + 0x97040, captured + 0x97040, 12) ||
+        memcmp(ram + 0x9705c, captured + 0x9705c, 20) ||
+        memcmp(ram + 0x96a04, captured + 0x96a04, 48)) goto done;
+    {
+        uint32_t slot = longword(captured + 0x64568);
+        if (slot < 0x06000000u || slot > 0x060fffeeu || (slot & 1u)) goto done;
+        store_longword(ram + 0x64568, slot);
+        memcpy(ram + (slot - 0x06000000u) + 16,
+               captured + (slot - 0x06000000u) + 16, 2);
+        memcpy(ram + 0x494e4, captured + 0x494e4, 2);
+        ram[0x4be32] = ram[0x4be33] = 0;
+        if (!nexus_v1_scene_light_title_update(dm, 555144, ram, 0x100000, 1) ||
+            memcmp(ram + 0x4be32, captured + 0x4be32, 2) ||
+            memcmp(ram + 0x9705c, captured + 0x9705c, 20) ||
+            memcmp(ram + 0x96a04, captured + 0x96a04, 48)) goto done;
+        ram[0x494e4] = 0x80;
+        ram[0x494e5] = 1;
+        if (!nexus_v1_scene_light_title_update(dm, 555144, ram, 0x100000, 1) ||
+            (((unsigned)ram[0x4be32] << 8) | ram[0x4be33]) != 1) goto done;
+        store_longword(ram + 0x64568, 0x060fffffu);
+        memcpy(before, ram, 0x100000);
+        if (nexus_v1_scene_light_title_update(dm, 555144, ram, 0x100000, 1) ||
+            memcmp(before, ram, 0x100000)) goto done;
+    }
+    ok = 1;
+done:
+    free(before);
+    free(ram);
+    return ok;
 }
 
 static int verify_boot_program(uint8_t *dm, const uint8_t *captured)
@@ -450,6 +504,7 @@ int main(int argc, char **argv)
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
     if (!verify_boot_program(dm, ram)) return 111;
+    if (!verify_title_light(dm, ram)) return 113;
     if (!verify_title_pool(dm, ram)) return 113;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);

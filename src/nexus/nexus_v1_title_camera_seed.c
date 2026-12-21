@@ -3,6 +3,7 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_light.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -185,6 +186,7 @@ int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
     camera_store_long(staged + 0x6460c, 0);
     if (nexus_v1_title_pose_apply(staged, size, verified) &&
         nexus_v1_title_camera_apply(staged, size, verified) &&
+        nexus_v1_scene_light_title_update(dm, dm_size, staged, size, verified) &&
         nexus_v1_scene_camera_decode(staged + 0x9707c, size - 0x9707c, &actual) &&
         !memcmp(actual.first_translation, expected.first_translation, sizeof(actual.first_translation)) &&
         !memcmp(actual.origin_translation, expected.origin_translation, sizeof(actual.origin_translation)) &&
