@@ -1,3 +1,10 @@
+## Atari native wall mirroring
+
+F1000 now flips complete 32-pixel groups and shifts partial groups using
+the source width remainder. ReDMCSB DUNVIEW.C:2063–2117 specifies this
+behavior. Focused trv2 A/B checks distinguish the former D3/D2 offsets
+from the corrected 128/144-pixel projections.
+
 ## Atari native center wall composition
 
 The native center-wall path now copies all planar colors, including index
