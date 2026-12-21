@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Bind the CSB Amiga front-wall portrait pass to native C696 geometry.
+- Draw DM2 inventory eye and mouth pictures using Amiga, Towns and Mac resources.
+- Correct DM2 Macintosh C8 image metadata and direct color indices.
+
 - Verify CSB F31 distance volume through the PCM handoff.
 - Share DM2 source formatting for item-weight substitutions.
 

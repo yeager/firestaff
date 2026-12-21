@@ -3364,3 +3364,12 @@ still need their live source owners.
 The DOS item survey now shares the SKSTR formatter for the source-owned
 weight substitutions 10 and 11. The focused test covers the original
 weight template, zero, invalid inputs and capacity. The trv2 test passed.
+
+## Native inventory eye and mouth glyphs
+
+The inventory panel now draws the edition-owned CHARSHEET eye and mouth
+pictures on Amiga, FM Towns and Mac as well as DOS, following SKProject's
+shared sheet pass. Macintosh C8 metadata now retains direct color indices.
+Original-media probes of the source glyph compositor passed on Mac EN/FR,
+Amiga EN, Towns EN/JA and DOS EN. Full M11 Amiga and Mac pixel regressions
+are present but remain unverified in a complete original-media run.

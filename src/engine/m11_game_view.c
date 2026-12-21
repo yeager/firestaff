@@ -15097,6 +15097,42 @@ static void m11_csb_amiga_front_inscription(
  * receipt is intentionally not involved: A31/A35 have their own DMCSB2
  * GRAPHICS.DAT owner.  Render into a candidate page so an unsupported source
  * record cannot leak a partial host frame. */
+/* F0107 draws C026 into C737 after the front wall ornament. A31/A35
+ * use the native big-endian C696, rather than the F31 layout. */
+static void m11_csb_amiga_front_wall_portrait(
+    void *user_data, uint8_t *pixels, int stride, int width, int height)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const M11_AssetSlot *atlas;
+    const M11_AssetLoader *loader;
+    CSB_V1_AmigaGraphicsItem layout;
+    CSB_V1_VisibleInscriptionReceipt inscription;
+    int index;
+    if (!profile || !pixels || width != DM1_VIEWPORT_WIDTH ||
+        height != DM1_VIEWPORT_HEIGHT || stride < width ||
+        csb_v1_visible_front_inscription_receipt(&profile->runtime, &inscription))
+        return;
+    index = csb_v1_front_wall_portrait_index(&profile->runtime);
+    loader = &state->assetLoader;
+    if (index < 0 || index >= 24 || !loader->csbAmigaData ||
+        loader->csbAmigaDataSize <= 0 ||
+        !csb_v1_amiga_graphics_item(loader->csbAmigaData,
+            (size_t)loader->csbAmigaDataSize, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > (size_t)loader->csbAmigaDataSize ||
+        (size_t)layout.decompressedByteCount >
+            (size_t)loader->csbAmigaDataSize - layout.dataOffset ||
+        !m11_csb_install_runtime_source_graphic(state, 26u)) return;
+    atlas = M11_AssetLoader_Load((M11_AssetLoader *)loader, 26u);
+    if (!atlas || !atlas->loaded || !atlas->pixels) return;
+    (void)csb_v1_amiga_f0107_wall_portrait_blit(
+        loader->csbAmigaData + layout.dataOffset, layout.decompressedByteCount,
+        index, atlas->pixels, atlas->width, atlas->height, atlas->width,
+        pixels, width, height, stride);
+}
+
 static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
                                                   unsigned char *framebuffer,
                                                   int framebuffer_width,
@@ -15165,6 +15201,8 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.graphic_provider_user_data = (void *)state;
     binding.front_inscription_callback = m11_csb_amiga_front_inscription;
     binding.front_inscription_user_data = state;
+    binding.front_wall_portrait_callback = m11_csb_amiga_front_wall_portrait;
+    binding.front_wall_portrait_user_data = state;
     binding.floor_pit_geometry_callback =
         m11_csb_amiga_floor_pit_geometry;
     binding.floor_pit_geometry_user_data = (void *)state;
@@ -101518,7 +101556,11 @@ static int m11_draw_dm2_source_inventory_panel(
                 state, framebuffer, framebuffer_width, framebuffer_height,
                 loader, &survey);
         }
-        if (is_dos)
+        /* SKWINSPX/src/v5/skguidrw.cpp:4685-4689 draws the opaque mouth
+         * and eye pictures after the selected hero status pass. DOS, Amiga
+         * and Towns use local palettes. Macintosh C8 pictures use direct
+         * indices, as established by the GDAT metadata query. */
+        if (is_dos || is_amiga || is_fmtowns || is_mac)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);
         m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
