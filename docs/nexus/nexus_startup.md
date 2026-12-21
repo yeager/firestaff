@@ -5942,12 +5942,21 @@ register snapshots and no dropped rows. The [operator evidence](
 contains the separate receipts, register traces and final high-RAM images.
 
 The 244 entry reads and 244 pointer reads agree in CPU/frame order on the
-node and projection pointers. The 648 gate reads admit source-ordered
+node and projection pointers. Paired write captures contain 244 node
+initializations. Their face and visibility pointers match the pointer reads
+in order for each node and frame. The recorded face counts bound the gate
+indices. The write trace also contains 320 command-count increments, each
+advancing its node's count by one. The 648 gate reads admit source-ordered
 correspondences using the 12-byte face and 4-byte visibility strides. Of
 these, 580 have one candidate entry under the ordering constraint, 64 have
 three and four have five. The runs have different final RAM hashes and
 cannot establish a unique live association for the ambiguous entries or
 cross-CPU order. These traces do not establish frame parity.
+
+The paired captures trace writes to 06096924..06096983 with a row limit of
+100000 while reading 0608F080 or 0608F0C2. Their register and write CSV hashes
+match the corresponding separate captures. The analyzer checks these hashes
+and the complete, zero-drop write receipts.
 
 ```sh
 python3 -B scripts/analyze_nexus_live_node_trace.py <evidence-directory>
