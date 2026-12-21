@@ -6985,6 +6985,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-JP direct bitmap keeps the additional $48FE frame.
+         * The qualified call owner validates it before pushing $B95A. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master && h->cpu.pc==0xb959u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (theron_v1_startup_b959_call(&h->bus,&h->cpu,&cycles) && cycles) {
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         /* Low-bank JP row pixel writer and its clipping continuation. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_c100_sprite_active &&

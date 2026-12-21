@@ -1127,6 +1127,8 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
                  (uint16_t)(lo|((unsigned)hi<<8))==f.target && call(b,&c,f.target)); n=7;
             if (f.startup) {
                 NEED(f.target==0xdd99u && b->mpr[6]==0x6eu);
+            } else if(!f.inner && f.target==0xc141u && b->mpr[6]==0x6eu) {
+                /* The scene initializer owns the banked $C141 body. */
             } else if(f.inner && f.target==0xd0eau && b->mpr[6]==0x6cu) {
                 /* The selected display call remains under main init. */
             } else if(f.inner && f.target==0xc14au && b->mpr[6]==0x69u) {

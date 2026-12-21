@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C141 and $B8C3/$B985 handoffs.
+Strict replay stops at JP $44FB frame 3378 and US $A319 frame 3143
+with zero position changes.
+
 Original-media tests cover JP $48FC/$48A8/$B920 and US glyph
 continuations. Strict replay stops at JP $44FB frame 3378 and US $A319
 frame 3143 with zero position changes.

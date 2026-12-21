@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP pixel and initialization handoffs. Strict gameplay remains partial.
+
 - Extend native Theron regional startup continuations. Strict gameplay remains partial.
 
 - Extend native Theron JP live caller and US glyph return coverage.

@@ -1244,8 +1244,17 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                 bytes(b,0xc761u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x16,0x86},5);
             bool direction=lo==0x3du && hi==0xd7u &&
                 bytes(b,0xd73bu,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x02,0x5a},5);
-            if (!draw_scan && !draw_nested && !slot && !cf91 && !visibility && !direction && (lo!=0x43u || hi!=0xc1u ||
-                !bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5)))
+            bool main_init=c.sp==0xf4u && lo==0x43u && hi==0xc1u &&
+                word(b,0x21f7u,jp?0x4621u:0x4627u) &&
+                rd(b,0x21f9u,&v) && v==0x69u &&
+                word(b,0x21fau,jp?0x5d89u:0x5d8bu) &&
+                word(b,0x21fcu,jp?0x4209u:0x420cu) &&
+                word(b,0x21feu,0x403fu) &&
+                bytes(b,jp?0x5d85u:0x5d87u,
+                      (const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0x41,0xc1},5) &&
+                bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5);
+            if (!draw_scan && !draw_nested && !slot && !cf91 && !visibility && !direction &&
+                !main_init)
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
         W(0x20d8,c.a); c.pc+=2; n=4; break;
