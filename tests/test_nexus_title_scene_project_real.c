@@ -1845,6 +1845,19 @@ int main(int argc, char **argv)
                                 nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) || queue.count)
                                 return 233;
                             scene.live_scene_root = scene.live_scene_directory = 0;
+                            {
+                                static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                Nexus_V1_SceneCamera live_camera;
+                                Nexus_V1_SceneWindow live_window;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                        512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_live_title_scene_render(&pipeline_frame, &scene, &work,
+                                        &camera, camera.origin_translation, camera.angles, 0, 0,
+                                        dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                        &live_camera, &live_window, &rendered) ||
+                                    !rendered.live_nodes_bound ||
+                                    memcmp(&pipeline_frame, &live_reference, sizeof(live_reference))) return 234;
+                            }
                             scene.work_ram_high = NULL;
                             scene.work_ram_size = 0;
                             scene.work_ram_scene_verified = 0;

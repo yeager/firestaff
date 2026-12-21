@@ -167,6 +167,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 in->work_ram_size, 1, in->live_scene_root, in->live_scene_directory,
                 in->level, in->dgn, in->dgn_size, live_addresses, 256)) return 0;
         live_nodes_bound = 1;
+        result.live_nodes_bound = 1;
     }
     if (in->floor_textures) {
         const Nexus_V1_FloorTextureRenderInput *f = in->floor_textures;
@@ -689,6 +690,18 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
         return 0;
     scene.nodes = transforms;
     scene.node_count = count;
+    if (!scene.live_scene_root && !scene.live_scene_directory && scene.work_ram_scene_verified &&
+        scene.work_ram_high && count <= 256) {
+        Nexus_V1_TitleSceneNode nodes[256];
+        uint32_t root, directory;
+        for (size_t i = 0; i < count; ++i) nodes[i] = transforms[i].node;
+        if (nexus_v1_title_scene_resolve_live_nodes(nodes, count, scene.work_ram_high,
+                scene.work_ram_size, scene.work_ram_scene_verified, dm, dm_size,
+                scene.level, scene.dgn, scene.dgn_size, &root, &directory)) {
+            scene.live_scene_root = root;
+            scene.live_scene_directory = directory;
+        }
+    }
     scene.window = &next_window;
     if (menu) {
         if (menu->source_display_only && !menu->layout && !menu->publication) {

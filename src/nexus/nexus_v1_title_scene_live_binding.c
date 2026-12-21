@@ -50,3 +50,24 @@ int nexus_v1_title_scene_bind_live_nodes(const Nexus_V1_TitleSceneNode *nodes, s
     memcpy(addresses, traversal + 1, count * sizeof(*addresses));
     return 1;
 }
+
+int nexus_v1_title_scene_resolve_live_nodes(const Nexus_V1_TitleSceneNode *nodes, size_t count,
+    const uint8_t *ram, size_t size, int verified, const uint8_t *dm, size_t dm_size,
+    const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
+    uint32_t *root, uint32_t *directory)
+{
+    const uint32_t root_address = UINT32_C(0x06049b10);
+    uint32_t directory_address, addresses[256];
+    uint8_t root_template[36];
+    if (!verified || !ram || size != 0x100000u || !root || !directory || root == directory ||
+        !dgn || dgn_size <= 0 ||
+        !nexus_v1_title_scene_link_root(dm, dm_size, 4, root_template, sizeof(root_template)) ||
+        memcmp(ram + 0x49b10u, root_template, 32) ||
+        !nexus_v1_title_scene_directory_base(dgn, (size_t)dgn_size,
+            binding_long(ram + 0x6457cu), &directory_address) ||
+        !nexus_v1_title_scene_bind_live_nodes(nodes, count, ram, size, verified,
+            root_address, directory_address, level, dgn, dgn_size, addresses, 256)) return 0;
+    *root = root_address;
+    *directory = directory_address;
+    return 1;
+}

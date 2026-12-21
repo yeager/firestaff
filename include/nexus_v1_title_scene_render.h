@@ -84,6 +84,7 @@ typedef struct {
     size_t nodes, queued;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneReceipt composition;
+    int live_nodes_bound;
 } Nexus_V1_TitleSceneRenderReceipt;
 
 /* Render a supported source title graph with explicitly bound scene state.

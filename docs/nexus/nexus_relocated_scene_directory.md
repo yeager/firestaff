@@ -787,3 +787,20 @@ The same test runs the native texture loader after resetting its pool from
 the captured layout. It checks all 122 descriptors and 119 palettes and
 repeats the release/reload cycle. The reserved VRAM and pool layout still
 come from the capture.
+
+## Live title rendering
+
+The live title renderer resolves the static root from the authenticated
+Japanese program and the directory from the loaded level address and DGN
+header. It enables live mesh binding when the complete generated title graph
+matches the live traversal. The renderer then projects each retail mesh through
+its relocated header. The title receipt reports whether binding was used.
+An explicitly supplied root and directory must both validate. When automatic
+resolution cannot match a graph, the existing source projection remains
+available and the receipt leaves live binding clear.
+
+The real title scene regression verifies automatic binding and compares the
+resulting frame against source projection. It also checks that a mismatched
+explicit directory is rejected before queueing faces. This covers the captured
+title graph. Moving gameplay graphs still require independently verified
+traversal ownership.
