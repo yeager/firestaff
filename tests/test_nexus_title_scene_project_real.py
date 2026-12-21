@@ -2,6 +2,7 @@
 """Authenticate the evidence before comparing title graph projections."""
 import csv
 import hashlib
+import json
 import struct
 import os
 from pathlib import Path
@@ -156,6 +157,15 @@ def main():
             path = Path(procedural_capture) / name
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected procedural capture SHA-256: {path}")
+        finder = Path(__file__).resolve().parents[1] / "scripts" / "find_nexus_floor_texture_frames.py"
+        report = subprocess.run([sys.executable, "-B", str(finder), "--dgn", level01,
+                                 str(Path(procedural_capture) / "wram-hi.bin")],
+                                check=True, capture_output=True, text=True)
+        placement = json.loads(report.stdout)
+        inside = [slot for slot in placement["procedural"] if slot["in_window"]]
+        if inside != [{"record": 1, "x": 24, "z": 40, "kind": 0,
+                       "selector": 255, "in_window": True}]:
+            raise ValueError("Unexpected procedural placement in the retail capture")
     if moved_capture:
         if not new_game:
             raise ValueError("Moved capture requires the New Game capture")
