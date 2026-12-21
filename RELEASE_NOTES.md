@@ -43,6 +43,8 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Allow CSB FM Towns English and Japanese DSA messages to contain line feeds.
+
 - Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.
 
 - Preserve DM2 HUD pane pixels outside the source-scaled stat fill and its shadow.

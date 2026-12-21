@@ -1,3 +1,10 @@
+## CSB FM Towns multiline DSA text (2026-12-21)
+
+TEXT.C F0047/F0646 handles embedded line feeds on F31E/J. The DSA text
+adapter now accepts them for both editions, allowing TEXTSAY to complete
+and publish the existing message rows. The focused data-free runtime test
+passes on trv2. This does not establish full original-font raster parity.
+
 ## CSB F31J held champion bones (2026-12-20)
 
 OBJECT.C F0034 selects ESC followed by the referenced champion's name for held bones on F31J. The live M11 name accessor now uses the bones' source charge index and the CSB party name. A data-free M11 regression passes on trv2 and covers the F31E and ordinary-name routes. The original-media handoff test also checks the name receipt. Original Japanese font pixel comparison remains dependent on the local ROM.

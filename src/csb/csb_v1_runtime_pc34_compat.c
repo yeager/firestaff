@@ -5837,12 +5837,14 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
     length = strlen(text);
     if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS)
         return 0;
-    /* CSBWin PrintWithSubstitution passes embedded line feeds to the
-     * scrolling text owner. S20/S21 F0047 already handles these in the
-     * Atari row formatter. Other presentation routes remain bounded. */
+    /* TEXT.C F0047:1750-1768 and F0646:321-356 handle line feeds
+     * on F31E/J. CSBWin PrintWithSubstitution passes them through.
+     * Other unverified presentation routes remain bounded. */
     if (strchr(text, '\n') != NULL &&
         profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-        profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
     {
         CSB_V1_RuntimeTextMessageReceipt message;
         memset(&message, 0, sizeof(message));
