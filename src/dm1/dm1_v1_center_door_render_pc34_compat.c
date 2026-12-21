@@ -296,6 +296,32 @@ int dm1_v1_f0111_animated_door_flip_mask_pc34(
     return random4;
 }
 
+/* F0111: F1006/F1030 flip G0074 after the ordinary ornament and
+ * before F0109 adds the Thieves Eye and destroyed masks. */
+int dm1_v1_f0111_flip_composite_pc34(
+    unsigned char* pixels, size_t capacity, int width, int height, int flipMask)
+{
+    if (!pixels || width <= 0 || height <= 0 || flipMask < 0 || flipMask > 3 ||
+        (size_t)width > capacity / (size_t)height) return 0;
+    if (!flipMask) return 1;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int sx, sy;
+            size_t a, b;
+            unsigned char tmp;
+            if (!dm1_v1_f0111_composed_source_xy_pc34(
+                    width, height, x, y, flipMask, &sx, &sy)) return 0;
+            a = (size_t)y * (size_t)width + (size_t)x;
+            b = (size_t)sy * (size_t)width + (size_t)sx;
+            if (a >= b) continue;
+            tmp = pixels[a];
+            pixels[a] = pixels[b];
+            pixels[b] = tmp;
+        }
+    }
+    return 1;
+}
+
 int dm1_v1_f0111_composed_source_xy_pc34(
     int bitmapWidth, int bitmapHeight,
     int clippedSourceX, int clippedSourceY, int flipMask,

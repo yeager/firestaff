@@ -1,3 +1,20 @@
+The F31 startup resume dialog now uses the native screen-space hit boxes.
+A focused trv2 test passed and failed against the previous coordinates.
+Full interactive original-dialog comparison remains open.
+
+The F31 graphics test now verifies C435/C436 blits against original C011
+pixels and C696 coordinates in both languages. All 393 isolated graphics
+checks pass with local original media. The live M11 wait-frame comparison
+remains pending.
+
+## CSB FM Towns floor pressure-plate coordinates
+
+ReDMCSB DUNVIEW.C G0195 selects coordinate set 2 for floor ornaments
+04 and 07 under MEDIA720. Original F31E/J binaries contain the nine-zero
+C1500–1508 prefix immediately before the unique G0196 signature, matching
+the F31 source and current runtime set 0. Verify the executed selection and
+clipping against original frames before closing this item.
+
 ## CSB F31J held-bones raster verification
 
 Compare the F0034 held champion name against a matching F31J original capture with the Japanese font ROM. The data-free name-selection test passes, and the original-media handoff test checks the name receipt when media is available. Full raster parity remains unverified.

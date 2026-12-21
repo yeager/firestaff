@@ -63,6 +63,8 @@ def replay_receipt(log):
         r"WORLD bridge boundary phase=(\d+) startup=(\d+) pc=([0-9a-fA-F]{4}) "
         r"sp=([0-9a-fA-F]{2}) p=([0-9a-fA-F]{2}) mpr3=([0-9a-fA-F]{2}) "
         r"mpr6=([0-9a-fA-F]{2}) irq=(\d+) ram-graphics=(\d+) vector=([0-9a-fA-F]{4})")
+    bridge_site = re.compile(
+        r"WORLD bridge boundary-site line=(\d+) clip-phase=(\d+) scene-phase=(\d+)")
     bridge_registers = re.compile(
         r"WORLD bridge registers a=([0-9a-fA-F]{2}) x=([0-9a-fA-F]{2}) "
         r"y=([0-9a-fA-F]{2}) mpr=((?:[0-9a-fA-F]{2} ){7}[0-9a-fA-F]{2})")
@@ -137,6 +139,10 @@ def replay_receipt(log):
                     "mpr6": match[7].upper(), "irq": int(match[8]),
                     "ram_graphics": int(match[9]), "vector": match[10].upper(),
                 }
+            match = bridge_site.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["site"] = dict(zip(
+                    ("line", "clip_phase", "scene_phase"), map(int, match.groups())))
             match = bridge_registers.search(line)
             if match and "bridge" in receipt:
                 receipt["bridge"]["registers"] = dict(zip(("a", "x", "y"),

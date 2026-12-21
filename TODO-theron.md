@@ -1,11 +1,14 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $DB31 and US $A319.
-- Continue strict cold replay at JP $4578 and US $A319.
-- Continue strict cold replay at JP $5E52 and US $A319.
-- Continue strict cold replay at JP $D1A2 and US $A319.
-- Verify native dungeon movement with keyboard and mouse using original media.
-- Verify automatic stage-completion saves and cold reload using original media.
+- Continue the strict native cold replay from the latest verified JP and US
+  boundaries. Record the program counter, frame and position changes in each
+  verification cycle.
+- Verify native dungeon scanout and keyboard and mouse movement through the
+  complete startup path using original media.
+- Verify game-driven stage-completion saves and cold reload using original
+  media.
+- Resolve any remaining timing and device ownership differences before
+  declaring gameplay parity.
 
 The dated entries below preserve earlier investigation history.
 

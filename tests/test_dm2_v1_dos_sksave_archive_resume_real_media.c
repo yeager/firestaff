@@ -2,6 +2,7 @@
 
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 
@@ -79,6 +80,7 @@ int main(void)
         int mirrored_after_turn;
         int restored;
         int turned;
+        int names_match = 1;
 
         if (snprintf(save_path, sizeof(save_path), "%s::%s", archive,
                      saves[index].member) >= (int)sizeof(save_path)) {
@@ -90,12 +92,23 @@ int main(void)
             launch.profile != NULL;
         prepared = launched &&
             dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path);
+        if (prepared && index == 2u) {
+            static const char *const expected[4] = {
+                "TORHAM", "BANE", "SERI", "EQUUS" };
+            const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+                (const DM2_V1_GameLoadRuntimeSessionCandidate *)
+                    launch.profile->game_load_runtime_session_candidate;
+            names_match = candidate && candidate->party.heros_in_party == 4;
+            for (int hero = 0; names_match && hero < 4; ++hero)
+                names_match = strncmp(candidate->party.hero[hero].name1,
+                    expected[hero], DM2_HERO_SIZE_1STNAME) == 0;
+        }
         committed = prepared &&
             dm2_v1_boot_commit_sksave_resume_session(launch.profile);
         mirrored = committed && saved_records_match_runtime(launch.profile);
         memset(&before_turn, 0, sizeof(before_turn));
         memset(&after_turn, 0, sizeof(after_turn));
-        restored = mirrored &&
+        restored = mirrored && names_match &&
             dm2_v1_boot_runtime_capture(launch.profile, &before_turn) &&
             before_turn.current_level == saves[index].level &&
             before_turn.party_x == saves[index].party_x &&
@@ -109,9 +122,10 @@ int main(void)
             saved_records_match_runtime(launch.profile);
         dm2_v1_boot_startup_launch_cleanup(&launch);
         if (!mirrored_after_turn) {
-            printf("FAIL: archive %s launch=%d prepare=%d commit=%d mirror=%d restore=%d turn=%d postmirror=%d\n",
-                   saves[index].member, launched, prepared, committed,
-                   mirrored, restored, turned, mirrored_after_turn);
+            printf("FAIL: archive %s launch=%d prepare=%d names=%d commit=%d mirror=%d restore=%d turn=%d postmirror=%d\n",
+                   saves[index].member, launched, prepared, names_match,
+                   committed, mirrored, restored, turned,
+                   mirrored_after_turn);
             return 1;
         }
     }

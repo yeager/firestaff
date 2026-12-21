@@ -14045,6 +14045,19 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip"
         LABELS "dm1;fmtowns;real-media;objects;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_entrance_c255
+        tests/test_m11_dm1_pc34_entrance_c255.c)
+    target_link_libraries(test_m11_dm1_pc34_entrance_c255 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+        firestaff_v2 firestaff_m10 SDL3::SDL3)
+    add_test(NAME m11_dm1_pc34_entrance_c255
+        COMMAND test_m11_dm1_pc34_entrance_c255)
+    set_tests_properties(m11_dm1_pc34_entrance_c255 PROPERTIES
+        SKIP_RETURN_CODE 77
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;in-memory;skip-safe")
+
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_real_object_names.c")
         add_executable(test_m11_dm1_real_object_names
             tests/test_m11_dm1_real_object_names.c)
@@ -14224,6 +14237,22 @@ if(BUILD_TESTING)
         COMMAND test_m11_dm1_damage_facing_candidate_gate_pc34_compat)
     set_tests_properties(m11_dm1_damage_facing_candidate_gate_pc34_compat PROPERTIES
         TIMEOUT 30 LABELS "dm1;source-unit;damage-facing;mirror")
+
+    add_executable(test_m11_dm1_post_step_load_timing
+        tests/test_m11_dm1_post_step_load_timing.c)
+    target_link_libraries(test_m11_dm1_post_step_load_timing PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_post_step_load_timing
+        COMMAND test_m11_dm1_post_step_load_timing)
+    set_tests_properties(m11_dm1_post_step_load_timing PROPERTIES
+        TIMEOUT 30 LABELS "dm1;source-unit;movement;timing")
+
+    add_executable(test_m11_dm1_movement_stamina_pending
+        tests/test_m11_dm1_movement_stamina_pending.c)
+    target_link_libraries(test_m11_dm1_movement_stamina_pending PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_movement_stamina_pending
+        COMMAND test_m11_dm1_movement_stamina_pending)
+    set_tests_properties(m11_dm1_movement_stamina_pending PROPERTIES
+        TIMEOUT 30 LABELS "dm1;source-unit;movement;stamina")
 
     add_executable(test_m11_dm1_pc34_projectile_impact_real
         tests/test_m11_dm1_pc34_projectile_impact_real.c)
@@ -59868,6 +59897,15 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         "$<TARGET_FILE:test_theron_v1_dungeon_scanout>")
     set_tests_properties(theron_v1_dungeon_scanout_reference PROPERTIES
         LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_native_dungeon_reference
+        tests/test_theron_v1_native_dungeon_reference.c)
+    target_link_libraries(test_theron_v1_native_dungeon_reference PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_dungeon_reference COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_dungeon_reference.py"
+        "$<TARGET_FILE:test_theron_v1_native_dungeon_reference>")
+    set_tests_properties(theron_v1_native_dungeon_reference PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
 endif()
 
 # HuC6270 sprite attribute table DMA.
@@ -63991,6 +64029,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_graphics_lzw_pc34_compa
     add_test(NAME csb_v1_graphics_lzw_pc34_compat COMMAND test_csb_v1_graphics_lzw_pc34_compat)
 endif()
 
+if(BUILD_TESTING)
+    add_executable(test_memory_graphics_dat_portable_buffer
+        tests/test_memory_graphics_dat_portable_buffer.c
+        src/memory/memory_graphics_dat_header_pc34_compat.c
+        src/memory/memory_graphics_dat_pc34_compat.c
+        src/memory/memory_graphics_dat_metadata_pc34_compat.c)
+    target_include_directories(test_memory_graphics_dat_portable_buffer PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME memory_graphics_dat_portable_buffer
+        COMMAND test_memory_graphics_dat_portable_buffer)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_memory_graphics_dat_header_pc34_compat_integration.c")
     add_executable(test_memory_graphics_dat_header_pc34_compat_integration
         tests/test_memory_graphics_dat_header_pc34_compat_integration.c
@@ -67571,8 +67621,8 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media P
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;retail-stats-fixture")
 
-add_executable(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
-    tests/test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media.c)
+add_executable(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media
+    tests/test_dm2_v1_dos_saved_fireball_hit_fixture_real_media.c)
 add_executable(test_dm2_v1_dos_sksave1_moverec_caii_real_media
     tests/test_dm2_v1_dos_sksave1_moverec_caii_real_media.c)
 target_include_directories(test_dm2_v1_dos_sksave1_moverec_caii_real_media PRIVATE
@@ -67590,20 +67640,20 @@ set_tests_properties(test_dm2_v1_dos_sksave1_moverec_caii_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;creature;real-media;in-memory")
-target_include_directories(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+target_include_directories(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+target_link_libraries(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
     firestaff_dm2)
 if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+    target_compile_options(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
         -Wall -Wextra -Werror -O2)
 endif()
-add_test(NAME test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
-    COMMAND test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media)
-set_tests_properties(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PROPERTIES
+add_test(NAME test_dm2_v1_dos_saved_fireball_hit_fixture_real_media
+    COMMAND test_dm2_v1_dos_saved_fireball_hit_fixture_real_media)
+set_tests_properties(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     ENVIRONMENT
-        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
     LABELS "tier2;dm2;dos;resume;spell;fireball;creature;real-media;in-memory;strengthened-fixture")
 
 add_executable(test_dm2_v1_dos_sksave_archive_resume_real_media
@@ -67624,6 +67674,15 @@ set_tests_properties(test_dm2_v1_dos_sksave_archive_resume_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
 )
+add_test(NAME dm2_v1_dos_resume_inventory_portrait_real_media
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dos_resume_inventory_portrait_real_media.sh"
+        "$<TARGET_FILE:firestaff>")
+set_tests_properties(dm2_v1_dos_resume_inventory_portrait_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    LABELS "tier2;dm2;dos;resume;hud;real-media;native;cli;skip-safe"
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/dm2-dos-resume-hud"
+    TIMEOUT 30)
 
 add_executable(test_dm2_v1_mac_boot_real_media
     tests/test_dm2_v1_mac_boot_real_media.c)
@@ -78219,7 +78278,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_scene_texture_bank.c
         src/nexus/nexus_v1_scene_texture_upload.c
         src/nexus/nexus_v1_scene_vram_pool.c
-        src/nexus/nexus_v1_scene_vram_init.c)
+        src/nexus/nexus_v1_scene_vram_init.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_bank_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_bank_real
@@ -78252,7 +78313,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         SKIP_RETURN_CODE 77)
     add_executable(test_nexus_scene_texture_upload_real
         tests/test_nexus_scene_texture_upload_real.c
-        src/nexus/nexus_v1_scene_texture_upload.c)
+        src/nexus/nexus_v1_scene_texture_upload.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_upload_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_upload_real
@@ -78265,7 +78328,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_scene_texture_corpus_real
         tests/test_nexus_scene_texture_corpus_real.c
         src/nexus/nexus_v1_scene_texture_upload.c
-        src/nexus/nexus_v1_dgn_texture_decode.c)
+        src/nexus/nexus_v1_dgn_texture_decode.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_corpus_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_corpus_real
@@ -78298,6 +78363,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_sh2_trig.c
         src/nexus/nexus_v1_scene_mesh_bind.c
         src/nexus/nexus_v1_relocated_scene_directory.c
+        src/nexus/nexus_v1_scene_material_binding.c
         src/nexus/nexus_v1_flat_scene_placement.c
         src/nexus/nexus_v1_floor_decoration_placement.c
         src/nexus/nexus_v1_structure1e_placement.c

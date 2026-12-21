@@ -1178,6 +1178,10 @@ typedef struct DM1IigsWallBumpResult_Compat {
     int totalDamage;
     int damagePositive;
 } DM1IigsWallBumpResult_Compat;
+/* F0325 queues normal underflow damage without a separate hurt sound. */
+int F0325G_WORLD_StageMovementStaminaDamage_Compat(
+    struct GameWorld_Compat* world, const int damage[CHAMPION_MAX_PARTY]);
+
 int F0321G_WORLD_StageIigsWallBump_Compat(
     struct GameWorld_Compat* world, int targetMapX, int targetMapY,
     unsigned firstCell, unsigned secondCell,
@@ -1215,6 +1219,10 @@ int F0890b_ORCH_AdmitF0231ReactionSource_Compat(
     int mapIndex,
     int mapX,
     int mapY);
+
+void F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
 
 void F0890_ORCH_ApplyPeriodicEffects_Compat(
     struct GameWorld_Compat* world,

@@ -34,6 +34,11 @@ static inline bool lus_display_glyph_host_frame(const TheronV1HostCpuIrqBus *b)
  uint16_t list_pc=nested?0xa32eu:b->peek(b->context,0x21d7)==0x2b?0xa328u:0xa33cu;
  for(unsigned i=0;i<sizeof outer;i++) {
   if(i>=2 && i<=7) continue; /* saved values */
+  /* The selected display can retain either later local BSR return. */
+  if((i==12 || i==13) &&
+     b->peek(b->context,0x21e7)==0xd1 &&
+     (b->peek(b->context,0x21e6)==0x84 || b->peek(b->context,0x21e6)==0x9e))
+   continue;
   if(b->peek(b->context,(uint16_t)(0x21dau+i))!=outer[i]) return false;
  }
  for(unsigned i=0;i<sizeof mapper;i++)

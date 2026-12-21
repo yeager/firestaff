@@ -4,8 +4,8 @@
  * This corpus does not contain an original input-to-CD/RAM combat trace.
  * The bounded diagnostic probe may establish that a real calculation was
  * reached, but it must never promote its generated command search into a
- * retail creature-drop claim.  The expected result for the supplied media is
- * therefore the authenticated miss and an untouched drop path.
+ * retail creature-drop claim.  The corrected DOS hero mask gives a computed
+ * hit without a live CAII HP owner; the drop path must remain untouched.
  */
 
 #include "dm2_v1_boot.h"
@@ -33,9 +33,11 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
     {
         DM2_V1_BootRuntimeInventoryReceipt swap;
         DM2_V1_RuntimeSourceHeroStateReceipt before;
+        uint16_t leader_hand_before;
         memset(&swap, 0, sizeof(swap));
         memset(&before, 0, sizeof(before));
         if (!dm2_v1_runtime_get_source_hero_state(0, &before)) return 0;
+        leader_hand_before = dm2_v1_runtime_get_leader_hand_object();
         if (!dm2_v1_boot_runtime_swap_inventory_slot(
                 profile, 2, 7, &swap) || !swap.status) {
             puts("Resume inventory swap did not commit");
@@ -46,9 +48,16 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
             memset(&after, 0, sizeof(after));
             if (!dm2_v1_runtime_get_source_hero_state(0, &after) ||
                 after.first_item != before.first_item ||
-                dm2_v1_runtime_get_leader_hand_object() != 0x1407u ||
+                swap.slot_object_after != leader_hand_before ||
+                dm2_v1_runtime_get_leader_hand_object() !=
+                    swap.leader_hand_after ||
                 dm2_v1_runtime_get_champion_inventory_object(2, 7) != swap.slot_object_after) {
-                puts("Inventory swap changed unrelated action hand");
+                printf("Inventory swap changed unrelated action hand first=%04x/%04x leader=%04x/%04x slot=%04x/%04x\n",
+                    (uint16_t)before.first_item, (uint16_t)after.first_item,
+                    swap.leader_hand_after,
+                    dm2_v1_runtime_get_leader_hand_object(),
+                    swap.slot_object_after,
+                    dm2_v1_runtime_get_champion_inventory_object(2, 7));
                 return 0;
             }
         }
@@ -70,7 +79,8 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
                     profile, 0, 0, &restore) || !restore.status ||
                 dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
                     (uint16_t)before.first_item ||
-                dm2_v1_runtime_get_leader_hand_object() != 0x1407u) {
+                dm2_v1_runtime_get_leader_hand_object() !=
+                    swap.leader_hand_after) {
                 puts("Active action-hand swap did not round-trip");
                 return 0;
             }
@@ -158,7 +168,7 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
         }
     }
     if (saw_wield_calculation) {
-        printf("SKSave1 WIELD source miss item=%04x creature=%04x power=%d "
+        printf("SKSave1 WIELD source calculation item=%04x creature=%04x power=%d "
                "dex=%d strength=%d skill=%d defense=%d armor=%d mapdiff=%d "
                "partypower=%d "
                "calculation=%d hit=%d miss=%d closed=%d raw=%d final=%d hp=%d\n",
@@ -173,15 +183,15 @@ static int exercise_wield_trace_gate(DM2_V1_BootProfile *profile)
                last_wield.raw_damage,
                last_wield.final_damage, last_wield.hp_applied);
     }
-    /* The source search reached a calculation, but the supplied first
-     * encounter is a miss.  Without an original input/RNG trace, a later
-     * synthetic hit or possession drop would be false parity. */
+    /* This generated search reaches a calculation hit without CAII damage.
+     * Without an original input/RNG trace or a live HP owner, treating it as
+     * a creature wound or possession drop would be false parity. */
     return saw_wield_calculation &&
            last_wield.calculation_valid &&
-           !last_wield.calculation_hit &&
-           last_wield.calculation_miss &&
+           last_wield.calculation_hit &&
+           !last_wield.calculation_miss &&
            !last_wield.calculation_fail_closed &&
-           last_wield.final_damage == 0 &&
+           last_wield.final_damage > 0 &&
            last_wield.hp_applied == 0 &&
            !dm2_v1_runtime_last_wield_death_deallocated() &&
            dm2_v1_runtime_last_wield_death_drop_count() == 0;
@@ -217,6 +227,6 @@ int main(void)
                launch_ok, prepare_ok, commit_ok, trace_gate_ok);
         return 1;
     }
-    puts("PASS: authentic SKSave1 WIELD source miss keeps creature drop fail-closed");
+    puts("PASS: authentic SKSave1 WIELD calculation hit keeps unowned HP/drop fail-closed");
     return 0;
 }

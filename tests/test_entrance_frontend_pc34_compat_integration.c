@@ -65,6 +65,8 @@ int main(void) {
              step.width != 232u || step.height != 161u)) {
             ok = 0;
         }
+        /* F0797 is drawn under F0439's curtain, never presented alone. */
+        if (ENTRANCE_Compat_SourceStepPresentsPc34(&step) != (i != 1u)) ok = 0;
         if (i == 5u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 0u) ok = 0;
         if (i == 6u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 400u) ok = 0;
         if (i == 7u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 20u) ok = 0;

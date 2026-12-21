@@ -1,6 +1,7 @@
 #ifndef COMPILE_H
 #include "COMPILE.H"
 #endif
+#include <limits.h>
 #include <string.h>
 #include "memory_graphics_dat_pc34_compat.h"
 
@@ -41,7 +42,14 @@ struct MemoryGraphicsDatState_Compat*  state FINAL_SEPARATOR
                 state->referenceCount = 0;
                 return 0;
         }
+        state->memoryData = 0;
         state->fileSize = F0534_FLOPPY_GetFileSize_HostCompat(state->file);
+        if (state->fileSize < 0) {
+                fclose(state->file);
+                state->file = 0;
+                state->referenceCount = 0;
+                return 0;
+        }
         state->cachedChunkIndex = -1;
         state->cacheContainsGraphicData = 0;
         return state->fileSize >= 0;
@@ -55,6 +63,9 @@ struct MemoryGraphicsDatState_Compat* state FINAL_SEPARATOR
 
         if (state == 0) {
                 return -1;
+        }
+        if (state->referenceCount > 0 && state->memoryData != 0) {
+                return state->fileSize;
         }
         if (state->referenceCount > 0 && state->file != 0) {
                 return F0534_FLOPPY_GetFileSize_HostCompat(state->file);
@@ -82,19 +93,12 @@ struct MemoryGraphicsDatState_Compat* state FINAL_SEPARATOR
         if (state->referenceCount++) {
                 return 1;
         }
-#if defined(_WIN32)
-        return 0;
-#else
-        state->file = fmemopen((void *)data, (size_t)size, "rb");
-        if (state->file == 0) {
-                state->referenceCount = 0;
-                return 0;
-        }
+        state->file = 0;
+        state->memoryData = data;
         state->fileSize = size;
         state->cachedChunkIndex = -1;
         state->cacheContainsGraphicData = 0;
         return 1;
-#endif
 }
 
 int F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(
@@ -110,6 +114,7 @@ struct MemoryGraphicsDatState_Compat* state FINAL_SEPARATOR
                 fclose(state->file);
                 state->file = 0;
         }
+        state->memoryData = 0;
         state->fileSize = 0;
         state->cachedChunkIndex = -1;
         state->cacheContainsGraphicData = 0;
@@ -131,16 +136,23 @@ unsigned char*                      destination         FINAL_SEPARATOR
         long freadByteCount;
 
 
-        if (state->file == 0) {
+        if (!state || (!state->file && !state->memoryData) ||
+            graphicOffset < 0 || compressedByteCount < 0 ||
+            graphicOffset > state->fileSize ||
+            compressedByteCount > state->fileSize - graphicOffset ||
+            (!destination && compressedByteCount != 0) ||
+            (compressedByteCount > 0 &&
+             (graphicOffset + compressedByteCount - 1) / 1024 > INT_MAX)) {
                 return 0;
         }
+        if (compressedByteCount == 0) return 1;
         offset = graphicOffset;
         remainingByteCount = compressedByteCount;
         chunkIndex = (int)(offset / 1024);
         readFromOffset = (long)chunkIndex << 10;
         while (remainingByteCount > 0) {
                 if ((chunkIndex != state->cachedChunkIndex) || !state->cacheContainsGraphicData) {
-                        state->cachedChunkIndex = chunkIndex;
+                        state->cacheContainsGraphicData = 0;
                         freadByteCount = state->fileSize - readFromOffset;
                         if (freadByteCount > 1024) {
                                 freadByteCount = 1024;
@@ -148,12 +160,17 @@ unsigned char*                      destination         FINAL_SEPARATOR
                         if (freadByteCount < 0) {
                                 return 0;
                         }
-                        if (fseek(state->file, readFromOffset, SEEK_SET) != 0) {
-                                return 0;
+                        if (state->memoryData) {
+                                memcpy(state->chunkBuffer, state->memoryData + readFromOffset,
+                                       (size_t)freadByteCount);
+                        } else {
+                                if (fseek(state->file, readFromOffset, SEEK_SET) != 0 ||
+                                    (long)fread(state->chunkBuffer, 1, (size_t)freadByteCount,
+                                                state->file) != freadByteCount) {
+                                        return 0;
+                                }
                         }
-                        if ((long)fread(state->chunkBuffer, 1, (size_t)freadByteCount, state->file) != freadByteCount) {
-                                return 0;
-                        }
+                        state->cachedChunkIndex = chunkIndex;
                         state->cacheContainsGraphicData = 1;
                 }
                 startOffsetInBuffer = (int)(offset - readFromOffset);
@@ -165,8 +182,10 @@ unsigned char*                      destination         FINAL_SEPARATOR
                 remainingByteCount -= bufferByteCount;
                 offset += bufferByteCount;
                 destination += bufferByteCount;
-                chunkIndex++;
-                readFromOffset += 1024;
+                if (remainingByteCount > 0) {
+                        chunkIndex++;
+                        readFromOffset += 1024;
+                }
         }
         return 1;
 }

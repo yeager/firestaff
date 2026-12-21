@@ -3660,6 +3660,11 @@ int dm2_v1_skproject_locate_other_level(
     uint16_t resume_offset,
     uint16_t *out_resume_offset,
     DM2_V1_SkprojectLocateOtherLevelReceipt *out_receipt);
+/* DRAW_PIT_ROOF first resolves level -1, then tests that selected tile.
+ * It never searches a second overlapping map after a non-pit result. */
+int dm2_v1_skproject_locate_pit_roof(
+    const DM2_V1_SkprojectMapDescriptor *maps, uint16_t map_count,
+    int16_t source_map, int16_t *x, int16_t *y);
 int dm2_v1_skproject_map_3bf83(
     int16_t x,
     int16_t y,

@@ -5244,6 +5244,18 @@ static int m11_play_redmcsb_entrance_transition_impl(
     }
 
     M11_GameView_Draw(gameView, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0) {
+        /* F0439/F0438 snapshot F0797's C255 viewport, not the loaded
+         * campaign's current square. Preserve the surrounding screen. */
+        if (!M11_GameView_RenderDm1Pc34EntranceC255(
+                gameView, framebuffer + 33u * M11_FB_WIDTH,
+                (size_t)M11_FB_BYTES - 33u * M11_FB_WIDTH, M11_FB_WIDTH)) {
+            free(dungeonFrame);
+            return 0;
+        }
+    }
     if (gameView->dm1FmtownsStartupReceiptValid) {
         DM1_V1_FmtownsEntranceViewportReceipt c255Receipt;
         int row;
@@ -5321,6 +5333,15 @@ static int m11_play_redmcsb_entrance_transition_impl(
         DM1_V1_StartupEntranceRenderAudioCommand_PC34 command;
         Uint64 presentationStartedMs = 0U;
         if (!ENTRANCE_Compat_GetSourceAnimationStep(sourceStep, &step)) break;
+        /* F0439's F0797 viewport is already in dungeonFrame. The source
+         * keeps it behind the black curtain until C004 and the doors have
+         * been composed. Do not present the campaign HUD or a bare C255
+         * frame at the synthetic preparation step. */
+        if (!amigaReceiptValid &&
+            mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+            strcmp(gameView->sourceId, "dm1") == 0 &&
+            !ENTRANCE_Compat_SourceStepPresentsPc34(&step))
+            continue;
         memset(&command, 0, sizeof(command));
         if (amigaReceiptValid) {
             command.handled = 1;
@@ -12207,6 +12228,9 @@ static void m11_write_autotest_runtime_probe(const char* path,
     int drawableWidth = 0;
     DM2_V1_RuntimeFrameOwnershipReceipt dm2FrameOwnership = { 0 };
     DM2_V1_ViewportM11FrameReceipt dm2M11FrameReceipt = { 0 };
+    TheronV1NativeSnapshot theronSnapshot = { 0 };
+    TheronV1NativeFrontend *theronNative = NULL;
+    bool theronSnapshotValid = false;
     int drawableHeight = 0;
     if (!path || path[0] == '\0') {
         return;
@@ -12234,6 +12258,11 @@ static void m11_write_autotest_runtime_probe(const char* path,
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
             csbAmigaLanguageIndex = (int)profile->amiga_language_index;
         }
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        theronNative = M11_GameView_TheronNative(gameView);
+        theronSnapshotValid = theron_v1_native_frontend_snapshot(theronNative,
+                                                                 &theronSnapshot);
     }
     if (gameView && gameView->dm1FmtownsStartupReceiptValid &&
         dm1_v1_fmtowns_startup_receipt_is_native(
@@ -12296,6 +12325,7 @@ static void m11_write_autotest_runtime_probe(const char* path,
             "  \"sourceId\": \"%s\",\n"
             "  \"csbAmigaLanguageIndex\": %d,\n"
             "  \"bootAssetMd5\": \"%s\",\n"
+            "  \"theronNative\": {\"session\": %d, \"gameStarted\": %d, \"gameplayReady\": %d, \"snapshotValid\": %d, \"cpuValid\": %d, \"phaseValid\": %d, \"phase\": %u, \"pc\": %u, \"sp\": %u, \"irqActive\": %d, \"boundary\": %d, \"failed\": %d},\n"
             "  \"dm1FmtownsStartup\": {\"program\": \"%s\", \"programMd5\": \"%s\", \"menuSelectsProgram\": %d},\n"
             "  \"dm2Startup\": {\"platform\": %d, \"movieActive\": %d, \"movieComplete\": %d, \"movieRejected\": %d, \"movieFrame\": %u},\n"
             "  \"dm2RuntimeFrame\": {\"accepted\": %d, \"realAssets\": %d, \"noCoreFallbacks\": %d, \"fallbackDraws\": %d},\n"
@@ -12322,6 +12352,18 @@ static void m11_write_autotest_runtime_probe(const char* path,
             gameView ? gameView->sourceId : "",
             csbAmigaLanguageIndex,
             startupReceipt.bootAssetMd5,
+            theronNative != NULL,
+            theron_v1_native_frontend_game_started(theronNative),
+            theron_v1_native_frontend_gameplay_ready(theronNative),
+            theronSnapshotValid,
+            theronSnapshot.cpu_valid,
+            theronSnapshot.phase_valid,
+            (unsigned)theronSnapshot.phase,
+            (unsigned)theronSnapshot.cpu.pc,
+            (unsigned)theronSnapshot.cpu.sp,
+            theronSnapshot.irq_active,
+            theronSnapshot.boundary,
+            theronSnapshot.failed,
             dm1FmtownsProgram,
             dm1FmtownsProgramMd5,
             dm1FmtownsMenuSelectsProgram,
@@ -18267,8 +18309,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         } else if (scriptWaitForRuntime) {
             M11_BootProbeReceipt runtimeReceipt;
+            TheronV1NativeFrontend *theronNative =
+                M11_GameView_TheronNative(&gameView);
             memset(&runtimeReceipt, 0, sizeof(runtimeReceipt));
-            if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
+            if (theronNative) {
+                if (theron_v1_native_frontend_gameplay_ready(theronNative))
+                    scriptWaitForRuntime = 0;
+            } else if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
                 m11_boot_probe_runtime_receipt_ready(&runtimeReceipt) &&
                 (gameView.sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
                  (!gameView.csbState.startup_title_active &&

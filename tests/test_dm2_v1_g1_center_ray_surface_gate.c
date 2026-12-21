@@ -2,6 +2,7 @@
  * Source: skproject/SKWIN/DME.h::tileTypeIndex -> c_gui_vp.cpp DRAW_WALL. */
 
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_boot.h"
 #include "dm2_v1_world_model.h"
 
 #include <stdio.h>
@@ -41,10 +42,64 @@ static int fetch_palette(void *user, int index, uint8_t palette[16],
     return *hash != 0u ? 0 : -1;
 }
 
+static int test_megacd_stair_source_gate(void)
+{
+    static uint8_t map_bytes[4 + 0x3093 + 2] = { 0, 0, 0x30, 0x93 };
+    DM2_V1_AssetLoader loader = { 0 };
+    DM2_V1_DungeonData dungeon = { 0 };
+    loader.data = map_bytes;
+    loader.loaded = 1;
+    loader.big_endian = 1;
+    loader.gdat_version = 5;
+    dungeon.raw_data = map_bytes;
+    dungeon.raw_size = sizeof(map_bytes);
+    dungeon.raw_map_data_base = 4;
+    dungeon.raw_map_data_byte_count = 0x3093;
+    dungeon.raw_map_data_source_bound = 1;
+    dungeon.square_bytes = 1;
+    dungeon.words_big_endian = dungeon.source_words_big_endian = 1;
+#define MEGACD_GATE() dm2_v1_viewport_g1_stair_source_platform( \
+    DM2_PLATFORM_MEGACD_JA, &loader, &dungeon)
+    if (!MEGACD_GATE() ||
+        dm2_v1_viewport_g1_stair_source_platform(DM2_PLATFORM_MEGACD_JA, NULL, &dungeon) ||
+        dm2_v1_viewport_g1_stair_source_platform(DM2_PLATFORM_MEGACD_JA, &loader, NULL))
+        return 0;
+    loader.gdat_version = 4;
+    if (MEGACD_GATE()) return 0;
+    loader.gdat_version = 5;
+    loader.big_endian = 0;
+    if (MEGACD_GATE()) return 0;
+    loader.big_endian = 1;
+    loader.loaded = 0;
+    if (MEGACD_GATE()) return 0;
+    loader.loaded = 1;
+    dungeon.raw_map_data_source_bound = 0;
+    if (MEGACD_GATE()) return 0;
+    dungeon.raw_map_data_source_bound = 1;
+    dungeon.source_words_big_endian = 0;
+    if (MEGACD_GATE()) return 0;
+    dungeon.source_words_big_endian = 1;
+    dungeon.square_bytes = 2;
+    if (MEGACD_GATE()) return 0;
+    dungeon.square_bytes = 1;
+    map_bytes[3] = 0x94;
+    if (MEGACD_GATE()) return 0;
+    map_bytes[3] = 0x93;
+    --dungeon.raw_size;
+    if (MEGACD_GATE()) return 0;
+#undef MEGACD_GATE
+    return 1;
+}
+
 int main(void)
 {
     DM2_V1_ViewportState viewport;
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+
+    if (!test_megacd_stair_source_gate()) {
+        fputs("FAIL: Mega CD stair source gate\n", stderr);
+        return 1;
+    }
 
     if (dm2_v1_viewport_g1_tile_class_to_square_type(0u) != DM2_SQUARE_WALL ||
         dm2_v1_viewport_g1_tile_class_to_square_type(1u) != DM2_SQUARE_FLOOR ||
@@ -53,6 +108,33 @@ int main(void)
         dm2_v1_viewport_g1_tile_class_to_square_type(7u) != DM2_SQUARE_WALL ||
         dm2_v1_viewport_g1_tile_class_to_square_type(2u) >= 0) {
         fputs("FAIL: G1 tileTypeIndex mapping widened or inverted\n", stderr);
+        return 1;
+    }
+
+    for (int platform = 0; platform < DM2_PLATFORM_COUNT; ++platform) {
+        if (dm2_v1_viewport_g1_stair_direct_platform(platform) !=
+            (platform != DM2_PLATFORM_MEGACD_JA)) {
+            fputs("FAIL: direct stair edition gate\n", stderr);
+            return 1;
+        }
+    }
+    if (dm2_v1_viewport_g1_stair_direct_platform(-1) ||
+        dm2_v1_viewport_g1_stair_direct_platform(DM2_PLATFORM_COUNT)) {
+        fputs("FAIL: invalid stair edition\n", stderr);
+        return 1;
+    }
+
+    /* SKWINSPX SUMMARIZE_STONE_ROOM case 3 uses bit 2 for the
+     * direction and retains bit 3 for the later axis selection. */
+    if (dm2_v1_viewport_g1_stair_tile_type(1, 0x60) != DM2_SQUARE_STAIRS_UP ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x64) != DM2_SQUARE_STAIRS_DOWN ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x68) != DM2_SQUARE_STAIRS_UP ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x6c) != DM2_SQUARE_STAIRS_DOWN ||
+        dm2_v1_viewport_g1_stair_tile_type(2, 0x68) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, -1) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x100) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x48) >= 0) {
+        fputs("FAIL: source byte stair classification\n", stderr);
         return 1;
     }
 

@@ -1357,27 +1357,35 @@ static int pc_ornament_oracle(M11_GameViewState* state,
 
 static int check_original_pc34_wall_ornaments(M11_GameViewState* state, const char* path)
 {
-    /* G0194 source coordinate sets; no production geometry/table getter. */
-    static const int ornaments[][2] = {{32,0},{1,1},{11,2},{40,4},{43,5},{56,6},{0,7},{7,8}};
+    /* ReDMCSB DUNVIEW.C G0194, MEDIA720 I34E. Keep this independent
+     * of the production coordinate-set lookup so all 60 selectors are checked.
+     * C696 and every bitmap are read from the authenticated local media. */
+    static const unsigned char coordinateSets[60] = {
+        7, 1, 1, 1, 0, 0, 0, 8, 0, 8, 0, 2,
+        2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 1,
+        1, 1, 1, 1, 4, 4, 4, 5, 0, 0, 1, 0,
+        0, 0, 2, 0, 0, 0, 0, 2, 6, 6, 6, 6
+    };
     unsigned char actual[64000], expected[64000];
     unsigned char* original = NULL;
     size_t size = 0;
     int result = 0, cases = 0;
     if (!asset_read_path_alloc(path, &original, &size)) return 0;
-    for (size_t i = 0; i < sizeof(ornaments) / sizeof(ornaments[0]); ++i)
+    for (size_t i = 0; i < sizeof(coordinateSets) / sizeof(coordinateSets[0]); ++i)
     for (int view = 0; view < 15; ++view) {
         M11_Dm1WallOrnamentHostPresentationReceipt receipt;
         int graphic, x, y, width, height;
         memset(actual, 0x55, sizeof(actual));
         memset(expected, 0x55, sizeof(expected));
         int drawn;
-        if (!pc_ornament_oracle(state, original, size, ornaments[i][0], ornaments[i][1], view,
+        if (!pc_ornament_oracle(state, original, size, (int)i, coordinateSets[i], view,
                 expected, &graphic, &x, &y, &width, &height)) {
-            fprintf(stderr, "PC34 original oracle unavailable global%d view%d\n", ornaments[i][0], view);
+            fprintf(stderr, "PC34 original oracle unavailable global%d view%d\n", (int)i, view);
             goto done;
         }
         drawn = M11_GameView_ProbeDrawDm1WallOrnamentAt(state, actual, 320, 200,
-            ornaments[i][0], view);
+            (int)i, view);
         M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&receipt);
         if (!width || !height) {
             if (drawn || receipt.valid || memcmp(actual, expected, sizeof(actual))) goto done;
@@ -1388,13 +1396,13 @@ static int check_original_pc34_wall_ornaments(M11_GameViewState* state, const ch
             receipt.destinationX != x || receipt.destinationY != y ||
             receipt.width != width || receipt.height != height) {
             fprintf(stderr, "PC34 original F0107 geometry global%d view%d got%d (%d,%d,%d,%d) expected%d (%d,%d,%d,%d)\n",
-                ornaments[i][0], view, receipt.graphicIndex, receipt.destinationX, receipt.destinationY,
+                (int)i, view, receipt.graphicIndex, receipt.destinationX, receipt.destinationY,
                 receipt.width, receipt.height, graphic, x, y, width, height);
             goto done;
         }
         for (size_t pixel = 0; pixel < sizeof(actual); ++pixel) if (actual[pixel] != expected[pixel]) {
             fprintf(stderr, "PC34 original F0107 global%d view%d pixel%zu,%zu got%u expected%u\n",
-                ornaments[i][0], view, pixel % 320, pixel / 320, actual[pixel], expected[pixel]);
+                (int)i, view, pixel % 320, pixel / 320, actual[pixel], expected[pixel]);
             goto done;
         }
         ++cases;
@@ -1697,6 +1705,49 @@ done:
     return result;
 }
 
+/* Original I34E map 2 (29,23) is a closed fake wall with bit 3 set.
+ * F0172 passes that bit to every F0171 face, and F0170 selects ordinal 1
+ * for the east-facing view. The open and unflagged controls are also native. */
+static int check_original_pc34_fake_wall_random_ornament(const M11_GameLaunchSpec* spec)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static const struct { int map, x, y, square; } cases[] = {
+        {2, 29, 23, 0xc8}, {1, 14, 27, 0xc0}, {11, 24, 7, 0xc4}
+    };
+    M11_GameViewState* state = calloc(1, sizeof(*state));
+    int ok = 0;
+    if (!state) return 0;
+    M11_GameView_Init(state);
+    if (!M11_GameView_Start(state, spec) || !state->world.dungeon) goto done;
+    state->camera_offset_x = state->camera_offset_y = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const int map = cases[i].map;
+        const struct DungeonMapDesc_Compat* desc = &state->world.dungeon->maps[map];
+        const unsigned char* squares = state->world.dungeon->tiles[map].squareData;
+        if (!squares || squares[cases[i].x * desc->height + cases[i].y] != cases[i].square)
+            goto done;
+        for (int dir = 0; dir < 4; ++dir) {
+            int x = -1, y = -1, squareType = -1, ordinal = -1;
+            state->world.party.mapIndex = map;
+            state->world.party.mapX = cases[i].x - dx[dir];
+            state->world.party.mapY = cases[i].y - dy[dir];
+            state->world.party.direction = dir;
+            if (!M11_GameView_ProbeViewportRenderMetadata(state, 1, 0, &x, &y,
+                    &squareType, &ordinal, NULL, NULL, NULL) ||
+                x != cases[i].x || y != cases[i].y || squareType != 6 ||
+                (ordinal > 0 ? ordinal : 0) != (i == 0 && dir == 1 ? 1 : 0)) {
+                fprintf(stderr, "PC34 fake wall map%d dir%d got ordinal%d\n", map, dir, ordinal);
+                goto done;
+            }
+        }
+    }
+    ok = 1;
+done:
+    M11_GameView_Shutdown(state);
+    free(state);
+    return ok;
+}
+
 int main(void)
 {
     const char* graphicsPath = pc34_graphics_path();
@@ -1731,7 +1782,8 @@ int main(void)
         spec.dataDir=getenv("FIRESTAFF_DM1_DATA_DIR");
         spec.verifiedAssetPath=graphicsPath;
         spec.verifiedAssetMd5="fa6b1aa29e191418713bf2cda93d962e";
-        if(!check_original_pc34_front_mirror(&spec) ||
+        if(!check_original_pc34_fake_wall_random_ornament(&spec) ||
+           !check_original_pc34_front_mirror(&spec) ||
            !check_original_pc34_live_wall_ornament(&spec) ||
            !check_original_door_orientation(&spec,"PC34") ||
            !check_original_pc34_d0_walls(&spec))return 1;

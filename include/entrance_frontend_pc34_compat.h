@@ -104,6 +104,8 @@ int ENTRANCE_Compat_GetClosedDoorBlit(unsigned int ordinal,
 unsigned int ENTRANCE_Compat_GetSourceAnimationStepCount(void);
 int ENTRANCE_Compat_GetSourceAnimationStep(unsigned int sourceStepOrdinal,
                                            EntranceCompatSourceAnimationStep* outStep);
+int ENTRANCE_Compat_SourceStepPresentsPc34(
+    const EntranceCompatSourceAnimationStep* step);
 unsigned int ENTRANCE_Compat_GetRuntimeDelayMs(const EntranceCompatSourceAnimationStep* step);
 /* F0438 has a documented fast-host timing defect: its one-VBlank door loop
  * can finish too quickly.  Keep the source's one-step geometry while pacing

@@ -1,3 +1,23 @@
+## Post-step movement timing
+
+After a successful F0267 step, the DM1 runtime now refreshes F0309
+maximum load before F0310 computes the movement cooldown. The public
+M11 test covers both F0306 operand orders at a stamina boundary.
+A/B verification passed on trv2 after reproducing the old timing error.
+
+## PC 3.4 D0 side-square dispatch
+
+F0125/F0126 now skip C19 and F0108 for D0L/R, following the source
+branches to F0112/F0115. F0127 retains both D0C stair halves.
+The trv2 scheduler and M11 wiring checks passed, with one media skip.
+
+## PC 3.4 wall-face rotation coverage
+
+The public F0107 raster fixture now rotates the map and party through all
+four directions. The focused test passed on trv2 against the current M11
+object. This synthetic check covers sensor-face selection, while original
+interactive frame comparison remains open.
+
 ## PC 3.4 wall face selection
 
 F0107 now samples the actual front or side face for each panel, using
@@ -84,7 +104,20 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
-## Normal-resource PC34 map 7 arrival (2026-12-21)
+## Normal-resource PC34 pre-stair storage and map 7 arrival (2026-12-21)
+
+At map 6 `(25,25,N)`, T33362, public inventory and floor input store the
+three original Rockpile Boulders `0x6816`, `0x680a` and `0x281c` on that
+landing, each with one retained physical owner. Public inventory input moves
+the original chest `0x6401` from CHANI to IAIDO without advancing time.
+Loads become 171/163/37; all three remain alive. The continuous original-media
+replay follows the native map 6 stair to map 7 `(12,20,E)` at T33391 with
+HP24/29/7 and 17 live groups. It then uses ordinary movement to `(17,15,E)`
+at T33421, HP13/10/5. The live-group-aware planner has no route from there
+to the original Solid Key at `(20,2)`. No key pickup or map 8 arrival is
+claimed by this normal-resource continuation.
+
+## Earlier normal-resource PC34 map 7 arrival (2026-12-21)
 
 At native map 6 entry `(25,25,N)`, T33361, IAIDO has HP 16, mana 6,
 stamina 0 and food -533. A public power-two Lo Vi cast spends his six mana
@@ -9930,3 +9963,26 @@ F0133 now samples the continuous packed destination rows and overlays the
 reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
 checks, including all 16 planes and four phases. Matching original-frame
 pixel comparison remains open.
+
+## PC 3.4 wall ornament raster coverage
+
+The opt-in original-media test covers all 60 selectors across 15 views
+against an independent ReDMCSB coordinate oracle. All 900 raster cases
+passed in a focused native probe. The probe used current M11 code with
+older support libraries and abort stubs for unrelated symbols. Full
+integrated original-media testing remains open.
+
+## PC 3.4 closed fake-wall ornaments
+
+I34E/I34M closed fake walls now honor the source's shared random-ornament
+flag on all faces. Original dungeon data contains 25 flagged closed
+fake walls. A focused synthetic M11 probe passed 16 direction and wall
+cases on trv2 using an incremental link. The original-media regression
+is registered for local execution.
+
+## Fake-wall scheduler aspects
+
+The DM1 scheduler now receives the F0172 wall or corridor aspect for
+closed or open fake walls. The focused M11 test passed 35 checks on trv2.
+An isolated local I34E probe checked 84 closed and three open fake walls.
+The incremental link and isolated probe do not establish full frame parity.

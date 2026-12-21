@@ -67,6 +67,16 @@ int main(void)
     CHECK(state.weather_seed == next_seed);
     CHECK(state.weather == next_weather);
 
+    /* The native weather timer is global. Indoor presentation must not
+     * suppress its ownership, and an absent timer must not authorize it. */
+    CHECK(dm2_v1_weather_source_frame_owner_receipt(0, 1, 182u, &timer));
+    CHECK(!timer.outdoor && timer.scheduled && timer.valid);
+    CHECK(!timer.due_now && timer.next_tick == 0u);
+    CHECK(dm2_v1_weather_source_frame_owner_receipt(0, 0, 182u, &timer));
+    CHECK(!timer.outdoor && !timer.scheduled);
+    CHECK(dm2_v1_weather_source_frame_owner_receipt(1, 1, 182u, &timer));
+    CHECK(timer.outdoor && timer.scheduled);
+    CHECK(!dm2_v1_weather_source_frame_owner_receipt(1, 1, 182u, NULL));
     CHECK(!dm2_v1_weather_set_timer_weather_receipt(1, 182u, NULL));
     CHECK(!dm2_v1_weather_3df7_0037_receipt(NULL, &timer, &weather));
     CHECK(!dm2_v1_weather_3df7_0037_receipt(&state, NULL, &weather));

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check validation of native replay receipts without game data."""
 import importlib.util
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import sys
 import unittest
@@ -96,6 +98,7 @@ class ReceiptTests(unittest.TestCase):
             log.write_text(
                 "WORLD bridge boundary phase=6 startup=0 pc=ba56 sp=e7 p=10 "
                 "mpr3=6b mpr6=69 irq=0 ram-graphics=0 vector=0000\n"
+                "WORLD bridge boundary-site line=1234 clip-phase=27 scene-phase=6\n"
                 "WORLD bridge registers a=14 x=02 y=14 mpr=ff f8 68 6b 69 70 69 00\n"
                 "WORLD bridge zero-page 01..04=59 4e 56 ba sprite-far=0 "
                 "c7-sprite=0 scene=0 low-jp=0\n"
@@ -103,6 +106,7 @@ class ReceiptTests(unittest.TestCase):
                 "transfer=1 src=2f2c dst=20a7 index=3 len=21\n", encoding="utf-8")
             bridge = replay.replay_receipt(log)["bridge"]
         self.assertEqual(bridge["pc"], "BA56")
+        self.assertEqual(bridge["site"], {"line": 1234, "clip_phase": 27, "scene_phase": 6})
         self.assertEqual(bridge["registers"], {"a": "14", "x": "02", "y": "14"})
         self.assertEqual(bridge["mpr"], ["FF", "F8", "68", "6B", "69", "70", "69", "00"])
         self.assertEqual(bridge["zero_page_01_04"], ["59", "4E", "56", "BA"])
@@ -245,6 +249,23 @@ class ReceiptTests(unittest.TestCase):
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["us_motion"],
                          {"copies": 2, "bad": False, "matched": True})
+
+
+class NativeDebugMediaTests(unittest.TestCase):
+    def test_configured_missing_media_fails_instead_of_skipping(self):
+        script = ROOT / "tests/test_theron_v1_native_debug_runtime.py"
+        missing = ROOT / "tests/__missing_theron_original__.zip"
+        self.assertFalse(missing.exists())
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("FIRESTAFF_THERON_")}
+        for region in ("JP", "US"):
+            with self.subTest(region=region):
+                selected = dict(env, **{f"FIRESTAFF_THERON_{region}_ZIP": str(missing)})
+                result = subprocess.run([sys.executable, str(script), "unused"],
+                                        env=selected, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"configured {region.lower()} native media is unavailable",
+                              result.stderr)
 
 
 if __name__ == "__main__":

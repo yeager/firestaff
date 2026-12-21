@@ -8130,6 +8130,39 @@ static void test_orch_periodic_effects_decrement_torches_f0338(void) {
     assert(F0890b_ORCH_ComputeDungeonViewLight_Compat(&world, &light) == 1);
     assert(light.totalLightAmount == 0);
     assert(light.paletteIndex == 5);
+
+    /* REVIVE.C:272-276 appends the preview candidate. PANEL.C:452-455
+     * excludes that last champion from F0338 until confirmation. */
+    {
+        DM1RuntimeContext_Compat context;
+        memset(&context, 0, sizeof(context));
+        world.party.championCount = 2;
+        world.party.champions[1].present = 1;
+        champion->inventory[CHAMPION_SLOT_HAND_LEFT] = THING_NONE;
+        world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND] =
+            make_thing(THING_TYPE_WEAPON, 1);
+        world.party.champions[1].inventory[CHAMPION_SLOT_HAND_LEFT] = THING_NONE;
+        for (int i = 0; i < 2; ++i) {
+            weapons[i].chargeCount = 2;
+            weapons[i].doNotDiscard = 1;
+            write_u16_le_for_test(rawWeaponData + i * 4 + 2,
+                (unsigned short)(2u | (1u << 7) | (2u << 10) |
+                                 (i == 0 ? (1u << 15) : 0u)));
+        }
+        context.candidateChampionOrdinal = 2;
+        world.gameTick = 4095;
+        F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(&world, &result, &context);
+        assert(weapons[0].chargeCount == 2 && weapons[1].chargeCount == 2);
+        world.gameTick = 4096;
+        F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(&world, &result, &context);
+        assert(weapons[0].chargeCount == 1 && weapons[1].chargeCount == 2);
+        assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 15u) == 2);
+        context.candidateChampionOrdinal = 0;
+        world.gameTick = 4608;
+        F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(&world, &result, &context);
+        assert(weapons[0].chargeCount == 0 && weapons[1].chargeCount == 1);
+        assert(((read_u16_le_for_test(rawWeaponData + 6) >> 10) & 15u) == 1);
+    }
 }
 
 static void test_orch_closing_door_party_hazard_applies_f0324(void) {

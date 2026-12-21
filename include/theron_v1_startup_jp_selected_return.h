@@ -5,10 +5,35 @@ static inline bool gr_jp_selected_caller_outer(TheronV1SceneColdMappedBus *b);
 static inline bool gr_jp_selected_live_caller(TheronV1SceneColdMappedBus *b);
 /* The selected display uses the same restore code with a distinct
  * enclosing far frame and inline descriptor. */
+/* The glyph code remains in bank $71 after the wrapper restores MPR5. */
+static inline bool gr_jp_selected_live_extra_code(TheronV1SceneColdMappedBus *b)
+{
+ if(!b) return false;
+ TheronV1SceneColdMappedBus view=*b;
+ view.mpr[5]=0x71u;
+ return gr_code(&view,0xa4a7,(const uint8_t[]){0x5a,0x20,0x20,0xa1},4) &&
+        gr_code(&view,0xa12c,(const uint8_t[]){0x20,0x15,0xa4},3);
+}
+static inline bool gr_jp_selected_live_extra_return(TheronV1SceneColdMappedBus *b)
+{
+ if(!b || (b->mpr[5]!=0x70u && b->mpr[5]!=0x71u)) return false;
+ static const uint8_t outer[]={0x77,0x45,0x5c,0xd1,0x77,0x45,0x21,0x46,
+  0x6a,0x30,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,
+  0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ return b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
+  b->mpr[6]==0x6c && b->mpr[7]==0 && gr_eq(b,0x4036,0x4a) &&
+  gr_code(b,0x21e4,outer,sizeof outer) && gr_return_code(b,true) &&
+  gr_jp_selected_live_extra_code(b);
+}
+static inline bool gr_jp_selected_return_pointer(TheronV1SceneColdMappedBus *b)
+{
+ return gr_word(b,0x2003,0x5e3du) ||
+  (gr_jp_selected_live_extra_return(b) && gr_word(b,0x2003,0xda48u));
+}
 static inline bool gr_jp_selected_return_outer(TheronV1SceneColdMappedBus *b)
 {
- return (gr_nested_glyph_outer(b,true,0xd9u) || gr_jp_selected_caller_outer(b) ||
-         gr_jp_selected_live_caller(b)) &&
+ return (gr_nested_glyph_outer(b,true,0xd9u) || gr_jp_selected_live_extra_return(b) ||
+         gr_jp_selected_caller_outer(b) || gr_jp_selected_live_caller(b)) &&
   (b->mpr[5]==0x71u || b->mpr[5]==0x70u) && gr_return_code(b,true) &&
   gr_glyph_hash(b,0x59a3,22,0xf736c13bu);
 }
@@ -18,7 +43,7 @@ static inline bool gr_jp_selected_return_tii(TheronV1NativeLoadedTia *t,
  if(!t || t->active || !c || (c->p&0x28u) || c->pc!=0x5e5eu ||
     (c->sp!=0xddu && c->sp!=0xdfu) || (ratio!=3u && ratio!=12u) || !gr_jp_selected_return_outer(b) ||
     b->mpr[5]!=0x71u || (!gr_word(b,0x2001,0xd1eau) && !gr_word(b,0x2001,0xd1d0u)) ||
-    !gr_word(b,0x2003,0x5e3du) ||
+    !gr_jp_selected_return_pointer(b) ||
     !gr_code(b,0x5e5e,(const uint8_t[]){0x73,0x2c,0x2f,0x8e,0x20,0x18,0x00},7)) return false;
  *t=(TheronV1NativeLoadedTia){.src=0x2f2c,.dst=0x208e,.mode=3,
   .len=24,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
@@ -34,7 +59,7 @@ static inline bool gr_jp_selected_return_step(TheronV1SceneColdMappedBus *b,
   unsigned d=c.pc-0x5e3au;
   uint8_t sp=d==27?0xdbu:d<=30?0xdcu:d<=43?0xddu:d<=46?0xdeu:0xdfu;
   if((c.sp!=sp && c.sp!=(uint8_t)(sp+2u)) || b->mpr[5]!=(d<=47?0x71u:0x70u) ||
-     (!gr_word(b,0x2001,0xd1eau) && !gr_word(b,0x2001,0xd1d0u)) || !gr_word(b,0x2003,0x5e3du)) return false;
+     (!gr_word(b,0x2001,0xd1eau) && !gr_word(b,0x2001,0xd1d0u)) || !gr_jp_selected_return_pointer(b)) return false;
   switch(d) {
   case 27: case 30: case 43: case 46:
    if(!gr_pop(b,&c,&c.a)) return false;

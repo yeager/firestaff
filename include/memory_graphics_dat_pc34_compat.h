@@ -5,6 +5,7 @@
 
 struct MemoryGraphicsDatState_Compat {
     FILE* file;
+    const unsigned char* memoryData; /* borrowed immutable GRAPHICS.DAT */
     int referenceCount;
     long fileSize;
     int cachedChunkIndex;

@@ -1,3 +1,13 @@
+## FM Towns original media checks
+
+The F31 English and Japanese executables contain the same 10,240-byte
+game music table as ReDMCSB (SHA-256
+63e34c17d85288f77a0f42c2d3bc40f43c7cf3f905623958dbb4968cbb65da27).
+The original ZIP range probe matched independent SHA-256 values for CDDA
+tracks 2 and 31. The graphics probe passed 387 checks and decoded 673
+entries per language. These checks cover media access and decoding;
+full live handoff and music timing remain unverified.
+
 ## FM Towns side stairs
 
 C826–C833 now resolve their native C14–C17 origins through F0635.
@@ -6203,3 +6213,31 @@ remains open.
 F0172 now skips relative rear cell zero before updating the text selection
 on ST20/ST21. A focused regression fails on the previous implementation
 and passes with the fix. Original-frame comparison remains open.
+
+## F31 pressure-plate coordinate evidence (2026-12-21)
+
+The original F31E/J executables contain the nine-zero C1500–1508 prefix
+immediately before the unique G0196 signature. This matches the ReDMCSB
+F31 table and the runtime's existing set 0. The byte match establishes table
+identity only. Executed selection, clipping and raster parity remain open.
+
+## FM Towns wall portrait raster coverage
+
+The original-media graphics test now compares all 24 C026 portraits at
+the C737 origin, with full and clipped destinations, for English and
+Japanese F31 media. The focused run passed 493 checks. Interactive frame
+comparison remains open.
+
+## Atari status-bar right-click coverage
+
+CSB Atari status strips now use the full C007–C010 command rectangles.
+The focused M11 test passed 184 checks with eight media skips on trv2.
+The previous 42-pixel boundary failed 14 checks. The test used an
+incremental link with existing support archives.
+
+## Amiga inventory spell-area input
+
+The primary C100 command remains available with C017 open on Amiga and
+FM Towns. A focused trv2 test passed 196 checks with eight media skips.
+The prior Amiga guard failed four checks. Original C696 rectangles were
+checked for A33 and F31E/J.

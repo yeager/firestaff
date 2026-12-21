@@ -50,6 +50,20 @@ static inline bool lusd1a2_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The second selected rectangle keeps its own BSR return below the
+ * reverse gateway. The consumed $D1A8 word is not part of this frame. */
+static inline bool lus_ninth_post_frame(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,
+  0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ return b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+  b->mpr[2]==0x68u && b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
+  b->mpr[5]==0x70u && b->mpr[6]==0x6cu && b->mpr[7]==0 &&
+  lub_eq(b,0x4036,0x50) && lub_word(b,0x21e4,0x457du) &&
+  (lub_word(b,0x21e6,0xd184u) || lub_word(b,0x21e6,0xd19eu)) &&
+  lusdt_code(b,0x21e8,outer,sizeof outer) &&
+  lusdt_code(b,0xd1a6,(const uint8_t[]){0x20,0x40,0x45,0x02,0x0a,0x0a},6);
+}
 /* The inline helper leaves the BSR frame underneath its synthetic return. */
 static inline bool lusd1aa_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -58,8 +72,9 @@ static inline bool lusd1aa_step(TheronV1SceneColdMappedBus *b,
   0x8c,0xec,0xd1,0x8c,0xd2,0xd1,0x8a,0x8d,0xeb,0xd1,0x18,0x69,
   0x12,0x8d,0xd1,0xd1};
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe3u ||
-    cpu->pc<0xd1aau || cpu->pc>=0xd1c2u || !lusdt_frame(b,false) ||
-    !lub_word(b,0x21e4,0x457du) || !lub_word(b,0x21e6,0xd15cu) ||
+    cpu->pc<0xd1aau || cpu->pc>=0xd1c2u ||
+    !(lus_ninth_post_frame(b) || (lusdt_frame(b,false) &&
+      lub_word(b,0x21e4,0x457du) && lub_word(b,0x21e6,0xd15cu))) ||
     !lusdt_code(b,0xd1aa,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0;
  switch(c.pc) {
@@ -95,8 +110,9 @@ static inline bool lusd1c9_step(TheronV1SceneColdMappedBus *b,
  static const uint8_t call[]={0x20,0xc2,0x43,0x44,0x17,0x20,0x60,0x5e};
  static const uint8_t mapper[]={0xad,0xa1,0x27,0x85,0x07,0x60};
  static const uint8_t child[]={0x20,0xea,0xd0,0x20,0x60,0x5e};
- if(!cpu || !cycles || (cpu->p&0x28u) || !lusdt_frame(b,false) ||
-    !lub_word(b,0x21e4,0x457du) || !lub_word(b,0x21e6,0xd15cu) ||
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    !(lus_ninth_post_frame(b) || (lusdt_frame(b,false) &&
+      lub_word(b,0x21e4,0x457du) && lub_word(b,0x21e6,0xd15cu))) ||
     !lusdt_code(b,0xd1c9,call,sizeof call) ||
     !lusdt_code(b,0x43c2,mapper,sizeof mapper) ||
     !lusdt_code(b,0xd1e5,child,sizeof child)) return false;

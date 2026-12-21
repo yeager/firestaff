@@ -7794,6 +7794,119 @@ int main(int argc, char **argv)
      * primary-mouse command (COMMAND.C:342; layout-696 (244,45) 55x14).
      * Exercise the real F31E/F31J Game handoff through that visible box,
      * rather than using a host-only keyboard shortcut. */
+    /* F0441 C436 is selected before F0022(20). C000 skips F0438,
+     * so missing or damaged saves reach F0435 with the doors still shut. */
+    {
+        char directory[] = "firestaff-csb-resume-XXXXXX";
+        char path[sizeof(directory) + sizeof("/CSBGAME.DAT")];
+        int ready = 0, rx = -1, ry = -1;
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)view.csbBootProfile;
+#ifdef _WIN32
+        if (_mktemp_s(directory, sizeof(directory)) == 0 &&
+            _mkdir(directory) == 0) ready = 1;
+#else
+        if (mkdtemp(directory)) ready = 1;
+#endif
+        if (ready) {
+            int n = snprintf(path, sizeof(path), "%s/CSBGAME.DAT", directory);
+            ready = n > 0 && (size_t)n < sizeof(path) &&
+                test_set_env("FIRESTAFF_QUICKSAVE_PATH", path);
+        }
+        if (profile) {
+            for (int y = 0; y < 200 && rx < 0; ++y)
+                for (int x = 0; x < 320; ++x)
+                    if (csb_v1_fmtowns_entrance_primary_command_at_point(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, x, y) == 202) {
+                        rx = x; ry = y; break;
+                    }
+        }
+        CHECK(ready && rx >= 0, "F31 resume fixture has an isolated slot and native C409");
+        if (ready && rx >= 0) {
+            for (int damaged = 0; damaged < 2; ++damaged) {
+                int ticks = 0, closed = 1;
+                if (damaged) {
+                    int written = write_damaged_file(path);
+                    CHECK(written, "F31 resume fixture creates a damaged private slot");
+                    if (!written) break;
+                }
+                result = M11_GameView_HandlePointerButton(
+                    &view, rx, ry, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsResumePending &&
+                          view.csbState.startup_entrance_opening_delay_ticks == 20 &&
+                          !view.csbFmtownsResumeDialogActive,
+                      "F31 resume selects C436 before the load");
+                /* F0441:885-903 selects C436 (the second C011 row).
+                 * Compare the actual live page before and midway through
+                 * F0022's wait with the source-owned button pixels. */
+                {
+                    const M11_AssetSlot *buttons =
+                        M11_AssetLoader_Load(&view.assetLoader, 11u);
+                    uint8_t expected[320 * 200], enter[320 * 200];
+                    int valid;
+                    memset(expected, 0xff, sizeof(expected));
+                    memset(enter, 0xff, sizeof(enter));
+                    valid = buttons && buttons->loaded && buttons->pixels &&
+                        csb_v1_fmtowns_entrance_button_blit(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, buttons->pixels,
+                            buttons->width, buttons->height, 1, expected, sizeof(expected)) &&
+                        csb_v1_fmtowns_entrance_button_blit(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, buttons->pixels,
+                            buttons->width, buttons->height, 0, enter, sizeof(enter));
+                    int distinct = 0;
+                    for (size_t i = 0; valid && i < sizeof(expected); ++i)
+                        if (expected[i] != 0xff && expected[i] != enter[i]) distinct = 1;
+                    CHECK(valid && distinct, "F31 C436 and C435 have distinct native pixels");
+                    while (view.csbFmtownsResumePending && ticks < 32) {
+                        if (ticks == 0 || ticks == 10) {
+                            int matches = valid && distinct;
+                            memset(framebuffer, 0, sizeof(framebuffer));
+                            f31_draw_source_frame(&view, framebuffer, 320, 200);
+                            for (size_t i = 0; matches && i < sizeof(expected); ++i)
+                                if (expected[i] != 0xff && framebuffer[i] != expected[i])
+                                    matches = 0;
+                            CHECK(matches, "F31 live resume retains C436 throughout the delay");
+                        }
+                        if (view.csbState.startup_entrance_opening_step != 0 ||
+                            view.csbFmtownsEntranceFinalFrame) closed = 0;
+                        (void)M11_GameView_AdvanceIdleTick(&view);
+                        ++ticks;
+                        if (view.csbFmtownsResumePending &&
+                            view.csbFmtownsResumeDialogActive) closed = 0;
+                    }
+                }
+                CHECK(ticks == 21 && closed && !view.csbFmtownsResumePending &&
+                          !view.csbState.startup_entrance_opening_active &&
+                          view.csbState.startup_entrance_active &&
+                          view.csbFmtownsResumeDialogActive ==
+                              (damaged ? 3 : (language == CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1)),
+                      "F31 resume waits 20 VBlanks without opening doors before F0435 failure");
+                if (!damaged && view.csbFmtownsResumeDialogActive) {
+                    if (view.csbFmtownsResumeDialogActive == 2)
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 100, 145, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 100, 145, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                }
+                /* The damaged-save acknowledgement exits to SWITCHTW. The
+                 * fixture only needs to retire this modal before testing C200. */
+                if (damaged) view.csbFmtownsResumeDialogActive = 0;
+            }
+        }
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+        if (ready) {
+            (void)remove(path);
+#ifdef _WIN32
+            (void)_rmdir(directory);
+#else
+            (void)rmdir(directory);
+#endif
+        }
+    }
     /* F0814 arms the fade after the switch sound without resetting the
      * source CDDA volume, even if a previous fade was interrupted. */
     view.csbFmtownsCddaFadeInitialized = 1;
@@ -9457,17 +9570,27 @@ int main(int argc, char **argv)
                     M11_GameView_ToggleInventoryPanel(&view);
                 }
             }
-            /* G0447 has no right-button formation-icon entry.
-             * G0448 C083 opens the leader's inventory anywhere on
-             * screen; G0449 C011 closes it on the next right click. */
+            /* G0447 owns the status boxes. F31 G0448 has no C083;
+             * G0449 C011 closes inventory anywhere on screen. */
             if (live_profile && !view.inventoryPanelActive) {
                 int leader = live_profile->runtime.leader_index;
-                M11_GameInputResult opened = M11_GameView_HandlePointerButton(
+                M11_GameInputResult miss = M11_GameView_HandlePointerButton(
                     &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                CHECK(miss == M11_GAME_INPUT_IGNORED && !view.inventoryPanelActive,
+                      "F31 movement right-click on the icon grid is ignored");
+                if (leader >= 0 && leader < 4) {
+                    miss = M11_GameView_HandlePointerButton(
+                        &view, 69 * leader + 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(miss == M11_GAME_INPUT_IGNORED && !view.inventoryPanelActive,
+                          "F31 movement right-click in the status seam is ignored");
+                }
+                M11_GameInputResult opened = M11_GameView_HandlePointerButton(
+                    &view, leader >= 0 && leader < 4 ? 69 * leader + 66 : 10,
+                    12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
                 CHECK(leader >= 0 && opened == M11_GAME_INPUT_REDRAW &&
                           view.inventoryPanelActive &&
                           view.dm1InventoryChampionOrdinal == leader + 1,
-                      "F31 right-click on the icon grid opens the leader inventory");
+                      "F31 right-click on the status box opens its inventory");
                 if (view.inventoryPanelActive) {
                     M11_GameInputResult closed = M11_GameView_HandlePointerButton(
                         &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);

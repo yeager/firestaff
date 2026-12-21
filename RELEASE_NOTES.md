@@ -1,5 +1,174 @@
 # Unreleased development notes
 
+- Draw each enchanted DM2 FM Towns hero’s aura in the formation pass.
+
+- Correct DM1 fake-wall scene scheduling and CSB Amiga inventory spell-area input.
+
+- Correct CSB Atari status-bar inventory clicks and DM1 PC closed fake-wall ornaments.
+
+- Apply native DM2 PC scene lighting across the full indexed floor and ceiling palette.
+
+- Extend native Theron far-entry checks and use captured US copy operands. Strict gameplay remains partial.
+
+- Extend native Theron row-return and US reverse-copy coverage. Strict gameplay remains partial.
+
+- Validate native Theron VDC and cursor continuation against the private JP dungeon state.
+
+- Extend native Theron regional startup frame ownership. Strict gameplay remains partial.
+
+- Extend native Theron regional startup continuation checks. Strict gameplay remains partial.
+
+- Extend native Theron tile-address and regional return checks against original media. Strict gameplay remains partial.
+
+- Extend native Theron JP tile and US glyph return coverage. Strict gameplay remains partial.
+
+- Add a native tile-helper check against the private JP dungeon state. Strict gameplay remains partial.
+
+- Extend native Theron repeated JP tile frame coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP slot and US nested glyph coverage. Strict gameplay remains partial.
+
+- Extend native Theron US glyph continuation and report the rejecting debug boundary. Strict gameplay remains partial.
+
+- Extend native Theron JP inline and far return coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP slot and far resume coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP copy and US far return coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP render entry and US far glyph return. Strict gameplay remains partial.
+
+- Extend native Theron JP tile setup and US glyph returns. Strict gameplay remains partial.
+
+- Extend native Theron JP tile and US address frame coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP clipping and US pixel frame coverage. Strict gameplay remains partial.
+
+- Fail the native Theron debug check when configured media is unavailable.
+
+- Extend native Theron US drawing-tail coverage. Strict gameplay remains partial.
+
+- Extend native Theron regional drawing handoffs. Strict gameplay remains partial.
+
+- Extend native Theron regional drawing setup. Strict gameplay remains partial.
+
+- Extend native Theron JP clipping and US return handling. Strict gameplay remains partial.
+
+- Extend native Theron nested regional returns and correct the JP return test. Strict gameplay remains partial.
+
+- Extend native Theron nested drawing and regional return paths. Strict gameplay remains partial.
+
+- Extend native Theron JP visibility selection. Strict gameplay remains partial.
+
+- Route the live native Theron JP mapper through its source-qualified wrapper. Strict gameplay remains partial.
+
+- Extend native Theron regional pixel and glyph returns. Strict gameplay remains partial.
+
+- Extend native Theron nested JP and US caller paths. Strict gameplay remains partial.
+
+- Extend native Theron regional glyph caller coverage. Strict gameplay remains partial.
+
+- Extend native Theron JP pixel and initialization handoffs. Strict gameplay remains partial.
+
+- Extend native Theron regional startup continuations. Strict gameplay remains partial.
+
+- Extend native Theron JP live caller and US glyph return coverage.
+
+- Extend native Theron JP mapper and US glyph return coverage.
+
+- Use native Theron gameplay readiness for scripted runtime waits and extend live handoffs.
+
+- Expose native Theron runtime snapshots in the diagnostic probe and extend live glyph coverage.
+
+- Extend native Theron selected far-gateway coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
+
+- Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
+- Preserve source lighting for opaque DM2 floor and ceiling palettes.
+
+- Hide the synthetic DM1 PC34 micro-dungeon preparation frame behind the native entrance curtain.
+
+- Read archived PC graphics through a portable, bounded memory reader on all host platforms.
+
+- Correct CSB FM Towns startup resume dialog hit boxes to the native screen coordinates.
+
+- Correct DM2 IMG3 overlay row padding and forward-copy overlap, and draw native Amiga squad auras.
+
+- Render the isolated native C255 dungeon behind DM1 PC34 entrance doors.
+
+- Restore the DM1 PC34 champion name prefix when holding champion bones.
+
+- Apply the native DM2 Amiga sleeping-squad overlay after drawing the figures.
+
+- Apply the native DM2 FM Towns sleeping-squad overlay to the source panel rectangle.
+
+- Delay CSB FM Towns resume loading by the native 20 VBlanks without opening the entrance doors.
+
+- Limit DM1 and CSB chained movement to the source's 99 processed squares.
+
+- Apply the native DOS squad gray overlay while sleeping, using the source rectangle and palette.
+
+- Flip DM1 PC door composites before applying the native special masks.
+
+- Draw DM2 DOS spell and leader icons from the original GDAT at source
+  rectangles, with live selection and cooldown state. A complete retail HUD
+  frame and the photographed later dungeon artifacts remain open.
+
+- Bind Mega CD stairs only for the verified big-endian GDAT and map layout. Full launch remains unverified.
+
+- Place DM1 PC destroyed-door and Thieves Eye masks using the native ornament scale, palette and anchors.
+
+- Draw living DM2 DOS formation figures from each champion's original GDAT
+  strip at the source rectangles in New Game and Resume. The photographed
+  later dungeon artifacts remain open.
+
+- Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
+
+- Restore native DM1 PC door-ornament placement from the I34E coordinate zones.
+- Match CSB Amiga and FM Towns floor click-zone ordering to MEDIA720.
+- Read the DM2 Mega CD map block from its declared position after the record pools.
+- Select and mirror the native DM2 front-stair fallback when the direct graphic is unavailable.
+- Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
+
+- Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.
+
+- Restore the PC34 D3R2 floor-ornament flip required by the I34E source branch.
+
+- Draw the native DM2 DOS inventory mouth glyph before the eye glyph.
+
+- Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
+- Keep DM1 side-door buttons visible when the door panel is open or destroyed.
+
+- Add the separately gated DM2 rain raster pass with source weather, GDAT material and random-stream ownership.
+
+- Match CSB scent direction lookup across map transitions while retaining bounds checks for missing entries.
+
+- Preserve individual DM1 message colors when source text is appended on the same row.
+
+- Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
+- Advance the restored DM2 weather chain on indoor maps as well as outdoor maps, while retaining timer and material ownership gates.
+
+- Preserve the native six-pixel DM1 message glyph advance and continuation indentation, with viewport clipping.
+
+- Render the native DM2 Towns stair beneath the party using the source axis and two-part graphics dispatch.
+
+- Exclude the unconfirmed DM1/CSB champion candidate from periodic torch decay.
+
+- Defer DM1 and CSB movement stamina underflow damage to the source pending-damage boundary, including blocked movement.
+
+- Draw the native DM2 open pit beneath the player before its roof and static objects, using the source flip rule.
+
+- Render DM2 pit roofs using the source level lookup and native roof rectangles.
+
+- Recompute DM1 movement cooldown from post-step stamina.
+
+- Correct native DM2 pit transparency and horizontal mirroring.
+
+- Correct DM1 PC 3.4 D0 side-square stair and ornament dispatch.
+
+- Correct native DM2 pit image selection and distant-cell visibility.
+
 - Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.
 
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.

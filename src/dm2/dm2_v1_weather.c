@@ -286,6 +286,25 @@ int dm2_v1_weather_set_timer_weather_receipt(
     return out->valid;
 }
 
+int dm2_v1_weather_source_frame_owner_receipt(
+    int is_outdoor, int source_timer_pending, uint32_t current_tick,
+    DM2_V1_SetTimerWeatherReceipt *out)
+{
+    uint32_t hash = 2166136261u;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    out->outdoor = is_outdoor ? 1 : 0;
+    out->current_tick = current_tick;
+    out->scheduled = source_timer_pending ? 1 : 0;
+    hash = dm2_weather_state_hash_step(hash, 0x5746524du);
+    hash = dm2_weather_state_hash_step(hash, (uint32_t)out->outdoor);
+    hash = dm2_weather_state_hash_step(hash, (uint32_t)out->scheduled);
+    hash = dm2_weather_state_hash_step(hash, current_tick);
+    out->receipt_hash = hash;
+    out->valid = hash != 0u;
+    return out->valid;
+}
+
 int dm2_v1_weather_3df7_0037_receipt(
     DM2_V1_WeatherState *state,
     const DM2_V1_SetTimerWeatherReceipt *timer,

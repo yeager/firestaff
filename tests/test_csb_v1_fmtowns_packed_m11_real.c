@@ -65,9 +65,10 @@ static uint16_t f31_le16(const uint8_t *bytes)
     return (uint16_t)bytes[0] | ((uint16_t)bytes[1] << 8);
 }
 
-/* Independent C696 zone decoder for the F0108 raster oracle. */
-static int expected_f31_d2c_ornament_origin(
-    const CSB_V1_BootProfile *profile, int width, int height,
+/* Independent C696 zone decoder for the F0108 raster oracle. ReDMCSB
+ * COORD.C F0635 uses the record alignment, then clips to the viewport. */
+static int expected_f31_ornament_origin(
+    const CSB_V1_BootProfile *profile, int zone, int width, int height,
     int *out_x, int *out_y)
 {
     uint8_t layout[10000];
@@ -93,13 +94,13 @@ static int expected_f31_d2c_ornament_origin(
             const int type = f31_le16(record);
             const int parent = f31_le16(record + 2u);
             int anchor_x, anchor_y;
-            if (index != 1506u) continue;
-            if (parent != 4 || (type != 0 && type != 7)) return 0;
+            if ((int)index != zone) continue;
+            if (parent != 4 || (type != 0 && type != 6 && type != 8)) return 0;
             anchor_x = (int)(int16_t)f31_le16(record + 4u);
             anchor_y = (int)(int16_t)f31_le16(record + 6u);
-            *out_x = anchor_x - ((width + 1) >> 1);
-            *out_y = type == 0 ? anchor_y - ((height + 1) >> 1)
-                               : anchor_y - (height - 1);
+            *out_x = type == 0 ? anchor_x - ((width + 1) >> 1)
+                   : type == 6 ? anchor_x - (width - 1) : anchor_x;
+            *out_y = anchor_y - ((height + 1) >> 1);
             return 1;
         }
     }
@@ -119,6 +120,8 @@ static int check_fmtowns_f0108_all_lane_geometry(
             const int graphic = 385 + selector * 6 + increments[view];
             const int zone = 1500 + view;
             int cached_x = 0, cached_y = 0;
+            int expected_x = 0, expected_y = 0;
+            int expected_ok;
             const int raw_ok = csb_v1_fmtowns_media720_floor_ornament_origin(
                     profile->fmtowns_graphics_bytes,
                     profile->fmtowns_graphics_size, graphic, zone,
@@ -127,7 +130,16 @@ static int check_fmtowns_f0108_all_lane_geometry(
                     profile->fmtowns_layout696_bytes,
                     profile->fmtowns_layout696_size, graphic, zone,
                     16, 7, &cached_x, &cached_y);
-            if (raw_ok != cached_ok ||
+            if (!expected_f31_ornament_origin(profile, zone, 16, 7,
+                                              &expected_x, &expected_y)) {
+                fprintf(stderr, "FAIL: F31 C696 source record C%d\n", zone);
+                return 0;
+            }
+            expected_ok = expected_x < 224 && expected_y < 136 &&
+                          expected_x + 16 > 0 && expected_y + 7 > 0;
+            if (raw_ok != expected_ok ||
+                (raw_ok && (x != expected_x || y != expected_y)) ||
+                raw_ok != cached_ok ||
                 (raw_ok && (x != cached_x || y != cached_y))) {
                 fprintf(stderr, "FAIL: F31 C696 cached F0108 G%d/C%d\n",
                         graphic, zone);
@@ -626,8 +638,8 @@ static int check_fmtowns_d2c_floor_ornament_render(
     graphic = 385 + (int)dungeon->map_floor_ornament_indices[0][ordinal - 1] * 6 + 3;
     bitmap = M11_AssetLoader_Load(&view->assetLoader, (unsigned int)graphic);
     if (!bitmap || !bitmap->loaded || !bitmap->pixels ||
-        !expected_f31_d2c_ornament_origin(
-            profile, (int)bitmap->width, (int)bitmap->height,
+        !expected_f31_ornament_origin(
+            profile, 1506, (int)bitmap->width, (int)bitmap->height,
             &local_x, &local_y)) {
         fprintf(stderr, "FAIL: authentic F31 D2C F0108 G%03d/C1506 source\n",
                 graphic);

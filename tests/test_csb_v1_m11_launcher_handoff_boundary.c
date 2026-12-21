@@ -3880,15 +3880,19 @@ static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
             profile->runtime = *saved_runtime;
         }
     }
-    /* MEDIA720 G0448 C083 and G0449 C011 use C002_SCREEN.
-     * The primary C151..C154 boxes still take precedence. */
+    /* MEDIA720 G0448 has no C083. G0447 owns the status boxes;
+     * G0449 C011 closes inventory anywhere on C002_SCREEN. */
     view->inventoryPanelActive = 0;
     view->candidateMirrorPanelActive = 0;
     view->candidateMirrorRenameActive = 0;
     expect_true(M11_GameView_HandlePointerButton(
                     view, 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive,
+                "Amiga movement right-click in the status seam is ignored");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 10, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view->inventoryPanelActive,
-                "Amiga movement right-click in the status seam opens leader inventory");
+                "Amiga right-click in the status box opens inventory");
     expect_true(M11_GameView_HandlePointerButton(
                     view, 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
@@ -4921,16 +4925,13 @@ static void expect_native_live_mirror_and_command_handoff(
         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        /* The A31/A35-specific G0448 is zone-resolved and publishes C083
-         * for a right click anywhere in C002_SCREEN. Once the native leader
-         * is live, C013 opens C017; with C017 live, G0449's right C011
-         * closes it again. ReDMCSB COMMAND.C G0448 lines 396-404 and G0449
-         * lines 407-411. */
+        /* G0447's right C007..C010 opens the clicked status owner.
+         * MEDIA720 omits G0448 C083; G0449 C011 closes C017 globally. */
         expect_true(M11_GameView_HandlePointerButton(
-                        view, 117, 114, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        view, 10, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
                         view->inventoryPanelActive,
-                    "Amiga C013 right-click dispatch opens C017 for the native leader");
+                    "Amiga status right-click opens C017 for the native champion");
         expect_true(M11_GameView_HandlePointerButton(
                         view, 117, 114, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
@@ -11800,9 +11801,56 @@ static void test_csb_atari_ctrl_s_without_media(void)
 
 /* COMMAND.C G0447 right status boxes precede G0448 C083 and
  * G0449 C011. Exercise the public pointer path for both ST editions. */
+/* COMMAND.C:390-392,2302-2306 keeps C100 in G0447 while PANEL.C
+ * switches only G0449. Native C696 C013 is 233,42..319,74 on
+ * Amiga/F31E and 233,50..319,82 on F31J. */
+static void test_csb_native_spell_area_with_inventory_without_media(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate native spell inventory fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        int y = variants[i] == CSB_V1_VARIANT_FMTOWNS_JA ? 50 : 42;
+        profile->variant_id = variants[i];
+        profile->runtime.magic_caster_index = 0;
+        profile->runtime.party_state.MagicCasterIndex = 0;
+        view->inventoryPanelActive = 1;
+        view->dm1InventoryChampionOrdinal = 1;
+        view->spellPanelOpen = 0;
+        expect_true(M11_GameView_HandlePointerButton(view, 234, y + 1,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                    view->spellPanelOpen && view->inventoryPanelActive &&
+                    profile->runtime.magic_caster_index == 0,
+                    "native C100 opens alongside C017 without changing caster");
+        view->spellPanelOpen = 0;
+        profile->runtime.magic_caster_index = -1;
+        profile->runtime.party_state.MagicCasterIndex = -1;
+        (void)M11_GameView_HandlePointerButton(view, 234, y + 1,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        expect_true(!view->spellPanelOpen && profile->runtime.magic_caster_index == -1,
+                    "native C100 cannot select a missing caster");
+    }
+    free(profile); free(view);
+}
+
 static void test_csb_atari_right_inventory_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    static const int status_right[] = {66, 135, 204, 273};
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     if (!view || !profile) {
@@ -11813,9 +11861,9 @@ static void test_csb_atari_right_inventory_without_media(void)
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = profile;
     profile->runtime.party_state_valid = 1;
-    profile->runtime.party_state.ChampionCount = 2;
-    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
-    profile->runtime.party_state.Champions[1].CurrentHealth = 100;
+    profile->runtime.party_state.ChampionCount = 4;
+    for (int slot = 0; slot < 4; ++slot)
+        profile->runtime.party_state.Champions[slot].CurrentHealth = 100;
     profile->runtime.leader_index = 0;
     for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
         profile->variant_id = variants[i];
@@ -11829,6 +11877,28 @@ static void test_csb_atari_right_inventory_without_media(void)
                     "Atari right status C008 switches inventory");
         (void)M11_GameView_HandlePointerButton(view, 100, 100, DM1_V1_MOUSE_MASK_RIGHT_PC34);
         expect_true(!view->inventoryPanelActive, "Atari C011 closes inventory");
+        /* COMMAND.C:97-100 includes the status bar's rightmost pixel in
+         * each C007..C010 box. The two-pixel seams belong to C011 instead. */
+        for (int slot = 0; slot < 4; ++slot) {
+            (void)M11_GameView_HandlePointerButton(view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                        "Atari C007 opens first inventory");
+            (void)M11_GameView_HandlePointerButton(view, status_right[slot], 28,
+                                                   DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            if (slot == 0) {
+                expect_true(!view->inventoryPanelActive, "Atari C007 bar closes same inventory");
+            } else {
+                expect_true(view->inventoryPanelActive &&
+                            view->dm1InventoryChampionOrdinal == slot + 1,
+                            "Atari C008..010 bar switches inventory owner");
+                (void)M11_GameView_HandlePointerButton(view, status_right[slot], 28,
+                                                       DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                expect_true(!view->inventoryPanelActive, "Atari bar closes same inventory");
+            }
+        }
+        (void)M11_GameView_HandlePointerButton(view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        (void)M11_GameView_HandlePointerButton(view, 67, 28, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        expect_true(!view->inventoryPanelActive, "Atari status seam uses C011");
     }
     free(profile); free(view);
 }
@@ -12138,6 +12208,52 @@ static void run_real_fmtowns_dead_status_if_available(void)
         M11_GameView_Shutdown(view);
         free(frame); free(view);
     }
+}
+
+/* COMMAND.C G0447/G0448/G0449: F31 and Amiga have no movement-page
+ * C083. The right button belongs to the status boxes or the open inventory.
+ * Check the inclusive edges and two-pixel seams through public M11 input. */
+static void test_csb_native_status_right_pointer_without_media(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate native status pointer fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 2;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[1].CurrentHealth = 100;
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        profile->variant_id = variants[i];
+        expect_true(M11_GameView_HandlePointerButton(view, 67, 12,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34) == M11_GAME_INPUT_IGNORED &&
+                    !view->inventoryPanelActive, "native status seam is inert");
+        expect_true(M11_GameView_HandlePointerButton(view, 310, 12,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34) == M11_GAME_INPUT_IGNORED &&
+                    !view->inventoryPanelActive, "native icon grid has no right command");
+        expect_true(M11_GameView_HandlePointerButton(view, 66, 12,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34) == M11_GAME_INPUT_REDRAW &&
+                    view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                    "native first status right edge opens champion zero");
+        expect_true(M11_GameView_HandlePointerButton(view, 69, 12,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34) == M11_GAME_INPUT_REDRAW &&
+                    view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 2,
+                    "native second status left edge switches inventory owner");
+        expect_true(M11_GameView_HandlePointerButton(view, 68, 12,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34) == M11_GAME_INPUT_REDRAW &&
+                    !view->inventoryPanelActive, "native open inventory closes on the seam");
+    }
+    free(profile); free(view);
 }
 
 /* Exercise the public M11 F0389 selection and G0713 readback without media.
@@ -12466,6 +12582,7 @@ int main(void) {
     test_csb_inventory_source_guards_without_media();
     test_csb_atari_rest_closes_inventory_without_media();
     test_csb_atari_freeze_chest_without_media();
+    test_csb_native_spell_area_with_inventory_without_media();
     test_csb_atari_right_inventory_without_media();
     test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();
@@ -12479,6 +12596,7 @@ int main(void) {
         getenv("FIRESTAFF_CSB_AMIGA35_EN_ONLY");
     const char *amiga31_english_only =
         getenv("FIRESTAFF_CSB_AMIGA31_EN_ONLY");
+    test_csb_native_status_right_pointer_without_media();
     test_fmtowns_action_snapshot_without_media();
     printf("=== CSB V1 M12/M11 launcher handoff boundary ===\n");
     expect_true(csb_v1_startup_sequence_source_order_valid_pc34(),

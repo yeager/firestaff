@@ -1,3 +1,40 @@
+## DOS normal HUD champion portrait gate (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
+draws `DRAW_CHAMPION_PICTURE` only for the selected inventory hero. The DOS
+source-native command plan and renderer now use the live V1E0976 selection;
+normal gameplay with no inventory hero selected does not paint generic
+CHAMPIONS fallback faces. The authentic DOS-English SKSAVE1 M12 Quick Resume
+capture changed from 1,092 bright-green pixels to zero in the other-hero
+top HUD region. The focused real-media presented-frame test, SKSAVE1
+runtime state test, source HUD plan test, and DOS M11 New Game test passed
+locally. The original executable capture confirms
+the no-portrait condition, but full top HUD/right-panel pixel parity and
+the reported New Game dungeon artifacts remain open.
+
+## Native pit roofs
+
+The runtime now locates the preceding level at each source coordinate,
+checks its open-pit bit and binds the source roof raster pass. The focused
+trv2 tests cover overlapping levels, active teleporter rejection and all
+nine roof rectangles. A DOS original-data census found 18 qualifying
+positions across seven maps. Original executable pixel comparison and
+full live door replay remain unverified.
+
+## Native pit blit mode
+
+The pit renderer now uses the scene colorkey for transparency and the
+source BLITMODE for horizontal mirroring. An asymmetric trv2 painter
+fixture passed after the correction and failed against the previous code.
+Original-pixel parity remains open.
+
+## Native pit state selection
+
+DRAW_PIT_TILE now selects ca0 or cb0 from the source tile's bit 2 and
+applies the distant-cell cutoff only for the ca0 branch. A focused trv2
+painter test covers both states, occlusion and material failure. Original
+Amiga GRAPHICSSET fields were checked in memory. Pixel parity remains open.
+
 ## Native open pit rendering
 
 Towns and Amiga G1 terrain now binds open pits and renders source-table
@@ -1776,28 +1813,24 @@ establish natural spell availability or other immediate movement branches.
 
 ## DM2 DOS WIELD positive-hit fixture (2026-12-19)
 
-A separate SKSAVE1 test keeps the original archive and baseline miss test
-unchanged. It activates an authentic map-25 DB4 through the source moverec
-candidate owner and strengthens hero 3 only in memory. The retail WIELD
-command then applies two damage to the CAII accumulator; a source-scheduled
-think tick transfers it to DB4 HP (1000 to 998). Two live hero skill entries
-gain 18 XP each (aggregate index 0 and learned index 5), matching the source
-combat-window and map-scale rules. This verifies the bound positive-hit,
-pending-damage, HP and XP paths for the fixture. It does not verify natural
-CAII activation, unchanged retail RNG,
-level-up behavior, or the combat UI.
+A corrected-mask SKSAVE1 test keeps the original archive unchanged. It uses
+already-active DB4 `0x1000` at map 3 `(8,11)` and moves only the party to the
+adjacent floor in memory. The strengthened variant raises hero 0's combat
+statistics. WIELD applies two damage to CAII; a source-scheduled think tick
+transfers it to DB4 HP (10261 to 10259). Aggregate skill 0 and learned skill
+5 gain 20 XP each. This verifies bounded pending damage, HP and XP for the
+fixture. It does not verify natural campaign input, level-up behavior or
+the combat UI.
 
 ## DM2 DOS WIELD retail-stat positive hit (2026-12-20)
 
-The SKSAVE1 WIELD fixture also runs with hero 3's saved abilities, skills,
-stamina and the saved RNG seed unchanged. The source moverec candidate owner
-still activates the authentic map-25 DB4, and the fixture selects hero 3,
-swaps its hand item and sets the adjacent party pose in memory. The WIELD
-calculation hits for two damage, which becomes DB4 HP 1000 to 998 on the
-scheduled think tick. Aggregate skill 0 and learned skill 5 each gain 18 XP.
-The baseline miss and strengthened hit tests also pass. This proves one
-retail-stat hit under the stated fixture conditions, not natural CAII
-activation, continuous campaign input or complete combat parity.
+The same SKSAVE1 target also yields a hit with hero 0's saved abilities,
+skills, stamina, equipment and RNG seed unchanged. Only the adjacent party
+pose changes in memory. The WIELD calculation hits for two damage, which
+becomes DB4 HP 10261 to 10259 on the scheduled think tick. Aggregate skill 0
+and learned skill 5 each gain 20 XP. This proves one retail-stat hit under
+the stated fixture conditions, not continuous campaign input or complete
+combat parity.
 
 ## DM2 DOS wall creature generator (2026-12-19)
 
@@ -2498,10 +2531,11 @@ chest hitbox or save/reload parity is claimed.
 
 The inventory-slot swap now writes the selected hero slot and the cursor as
 separate owners. Its rollback also restores the cursor without rewriting the
-active action hand. An original DOS SKSAVE1 test exchanges hero 2 slot 7 while
-hero 0's hand stays unchanged, then exchanges and reverses hero 0's active
-hand slot. The WIELD miss fixture equips its test weapon explicitly; the
-separate positive WIELD hit fixture still passes its HP/XP postconditions.
+active action hand. An original DOS SKSAVE1 test exchanges a saved slot and
+the cursor while preserving an unrelated hand, then reverses the exchange.
+The corrected-save WIELD calculation fixture proves a hit calculation without
+applied HP; separate retail-stat and strengthened fixtures prove HP/XP on an
+already-active saved creature after moving only the party pose in memory.
 These tests establish the bounded slot transactions, not full inventory UI
 or save/reload parity.
 
@@ -2708,23 +2742,26 @@ head and open state unchanged, then places the potion on the chest tile
 `(6,13)`. The test checks the cursor/snapshot and pooled/raw chest and potion
 records. Other chest subtypes and save/reload behavior remain unverified.
 
-## DOS SKSAVE1 Fireball impact fixture, 2026-12-20
+## DOS saved Fireball impact fixture, 2026-12-21
 
-A separate original-media DOS SKSAVE1 fixture strengthens only hero 3's spell
-skill and mana in memory, activates authentic DB4 `0x1106` at map2 `(15,7)`,
-and casts YA-FUL-IR from `(15,8,dir0)`. The runtime queues a type-`0x1e`
-DB14 missile, records its destination hit and consumption, and puts four
-damage into the creature's CAII pending accumulator. Following source ticks,
-the wound owner clears that amount and reduces original DB4 HP from 30 to 26;
-the test checks the wound receipt. The original save and retail
-spell-rejection test remain unchanged. This proves the DOS cast-to-impact-to-HP
-path for this strengthened fixture, not a successful unmodified retail cast.
+Correcting the DOS hero save mask invalidated the earlier SKSAVE1 target
+`0x1106`: that creature is absent from the decoded map. The replacement
+original-media fixture uses SKSAVE3.bak's nonabsorbing DB4 `0x1003` at map 34
+`(5,4)`. It moves the party to the adjacent floor in memory and strengthens
+hero 3's spell skill and mana. YA-FUL-IR creates a DB14 missile; its timer
+hits the creature, queues five CAII damage and consumes the missile. A later
+creature tick reduces HP from 16 to 11. The source save remains read-only.
+This verifies the strengthened cast-to-impact-to-HP path, not an unmodified
+retail cast or a presented missile frame.
 
-The viewport-plan extension of this fixture now confirms that its live DB14
-also reaches the center-tile source current-slot draw call at pass 20. Two
-other visible DB4 roots in the loaded save have `0xffff` next links, so the
-viewport marks their source-chain scans partial while retaining the valid
-Fireball event. This does not yet prove any projectile pixels were drawn.
+The saved runtime has separate decoded and raw DB14 records. Spell creation
+now mirrors the new pool payload to the raw record, so STEP_MISSILE sees the
+same source timer backlink in both views. The previous stale raw backlink
+caused a timer-handler rejection before collision.
+
+The former SKSAVE1 viewport-plan extension used the invalidated save decode;
+its center-tile current-slot and presented-pixel claims need a new
+original-media fixture.
 
 ## Amiga original potion healing and clamp fixture, 2026-12-20
 
@@ -2906,15 +2943,10 @@ It loads and verifies the selected GDAT image and palette, scales and flips
 the indexed pixels, and records the source material separately from legacy
 map-chip projectiles. Frame class 3 and 1 core receipts are now valid.
 
-The original DOS SKSAVE1 in-memory Fireball fixture verifies field 10,
-flip 1, scale 8/64 and destination (65,34,4,3) for its source DB14. Its
-rendered 320x200 frame reports one source-material blit and changed pixels
-inside that rectangle after RAW4 rect 7 presentation. Every opaque output
-pixel in the 4x3 rectangle matches the selected GDAT image after sampled
-scale, flip and local-palette mapping. The source core, Fireball fixture and
-DOS M11 new-game test pass locally. This establishes that this missile's selected
-pixels reach the screen; it does not establish exact pixel parity with an
-original executable capture or coverage for other source cells.
+The former SKSAVE1 in-memory Fireball pixel fixture was based on the
+incorrectly decoded save and is no longer a valid verification of field 10,
+flip, placement or presented pixels. The PICST implementation still has
+focused plan coverage; a new saved-game frame comparison is needed.
 
 ## DOS non-center live Fireball pixels, 2026-12-20
 
@@ -2922,12 +2954,9 @@ SKProject `DM2_DRAW_STATIC_OBJECT` (`SKWINSPX/src/v5/skguivwp.cpp:4365-4418`)
 draws the current DB14 missile at its source 5x5 slot. Firestaff now merges
 authenticated current-slot live missile draws with indoor item and creature
 events by source pass and display index, before that pass's teleporter field.
-The original DOS SKSAVE1 in-memory Fireball fixture shifts the party one tile
-after the cast: the same live DB14 resolves to source cell 3, pass 17, slot 7.
-It verifies an accepted frame, one source GDAT blit and every opaque pixel
-in the selected PICST destination after presentation. The original center
-pose, DOS new game and indoor order tests also pass locally. Creature-triggered
-seven-slot replays and original-executable pixel parity remain open.
+The former SKSAVE1 non-center pixel fixture also used the invalid save
+decode and has been retired. The implementation and indoor order tests remain;
+new original-media coverage must establish the non-center presented pixels.
 
 ## DOS visible teleporter D1C effect, 2026-12-20
 
@@ -3060,18 +3089,19 @@ linked-floor-pickup test passes, as do the wall ornament receipt/material
 gate and DOS M11 new-game real-media tests. This is frame and interaction
 evidence, not a Macintosh pixel comparison or full dungeon parity.
 
-## DOS inactive creature moverec activation (2026-12-21)
+## DOS saved creature moverec timer (2026-12-21)
 
 SKProject `SKULLWIN/c_moverec.cpp:965-984` permits an inactive DB4 with CAII
 byte `0xff` to move, then allocates CAII if its AI flags permit it. Firestaff's
 `0x3c` timer handler rejected that sentinel before calling `MOVE_RECORD_TO`.
 The handler now admits the record and leaves the subsequent source move and
-activation gates in place. A separate original-media SKSAVE1 test injects one
-source `0x3c` timer in memory for DB4 `0x1106`, moves it from map 2 `(15,7)`
-to empty floor `(15,8)`, and verifies the committed movement receipt, empty
-source cell, unchanged HP and session RNG seed, and an allocated CAII slot.
-Both WIELD hit variants and the Fireball fixture pass.
-This verifies the timer consumer, not a naturally queued campaign timer.
+activation gates in place. The former SKSAVE1 `0x1106` allocation fixture
+was invalidated by the corrected DOS save mask. The revised original-media
+test injects one source `0x3c` timer in memory for already-active DB4 `0x1000`
+on map 3, moves it from `(8,11)` to empty floor `(8,10)`, and verifies the
+movement receipt, empty source cell, unchanged HP and session RNG seed, and
+retained CAII slot. This verifies the active-creature timer consumer, not
+new CAII allocation or a naturally queued campaign timer.
 
 ## FM Towns command-slot name
 
@@ -3113,3 +3143,91 @@ tests pass. The DOS M11 New Game regression also passes after asserting
 that mouth consumption clears the cursor while preserving an unrelated
 action-hand slot. This proves these in-memory paths, not full saved-game
 or DOS pixel parity.
+
+## DOS hero save mask (2026-12-21)
+
+SKProject `SKWINDOS/src/dm2data.cpp:201` supplies the 263-byte DOS hero
+suppression mask. Four Firestaff bytes at offsets 171–174 were zero instead
+of `E0 FF FF 1F`. The corrected bytes make the local authentic SKSAVE1
+candidate decode TORHAM, BANE, SERI and EQUUS, while preserving the map-11
+`(15,10,dir2)` party pose. A focused mask test compares those bytes, and
+the original-media archive test checks all four names. The revised DOS M11
+New Game/Resume, WIELD, moverec and Fireball tests pass. This does not
+establish full saved-game parity or fix the photographed New Game artifacts.
+
+## DOS squad-position backdrop (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:7816-7845` draws
+`GRAPHICSSET/<glbSquadInterfaceMapGfxSet>/F5` at RECT_47 before dynamic
+formation icons. The DOS source-native HUD now draws that local asset at the
+authenticated 43×43 rectangle, accepting the original IMG9 and IMG3 forms.
+The original-media M11 test compares nonzero pixels against the GDAT image
+and local palette: all 1,818 match in map-0 New Game (style 2), and all 1,833
+match in map-11 SKSAVE0 Resume (style 3). The DOS M11 regression, SKSAVE1 CLI
+portrait check and Amiga M12 runtime test pass. This proves the unoccluded
+backdrop material and placement; the separately verified formation figures
+are recorded below. It does not prove an aligned DOS-executable full frame
+or resolve the photographed later dungeon scene.
+
+## DOS squad formation figures (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:7820-7899,38434-38461` selects each living
+hero's `INTERFACE_GENERAL/6/hero` strip frame from party-relative facing,
+adds four frames for invisibility, and blits at `RECT_53+relative` with
+transparent index 12. The DOS runtime now binds source formation position,
+facing and invisibility, and the renderer draws those original GDAT pixels
+at the source rectangles. The local DOS-English original-media M11 test
+matches all 194 nontransparent pixels for the one-hero New Game view and all
+776 for the four-hero SKSAVE0 Resume view. The Amiga boot test also passes.
+The New Game formation-click regression verifies that the held figure leaves
+its source rectangle during a drag, using the source's one-based drag slot.
+This verifies the source assets and these two runtime frames; the separately
+sampled spell/leader icons are recorded below. An aligned full-frame retail
+comparison, other DOS editions, and the
+photographed New Game dungeon scene remain unverified.
+
+## DOS squad spell and leader icons (2026-12-21)
+
+SKWINDOS `dm2byh.cpp:1048-1109` clears `RECT_4F–52`, then draws
+`INTERFACE_GENERAL/4` fields 6–9 for spell state at `RECT_57–5A` and fields
+10–13 for leader state at `RECT_53–56`, mirroring the right-hand positions.
+The DOS runtime now binds source spell selection, sleeping and spell cooldown
+and draws these original local-palette IMG3 assets before the F5/figure pass.
+A scratch-only original-media probe confirmed all eight fields, the four
+24×19 well rectangles, and their blit rectangles. The DOS-English M11
+regression matches unoccluded GDAT pixels in New Game (54 spell, 3 leader),
+SKSAVE0 Resume (216 spell, 12 leader), and a selected-spell New Game state
+(54 spell, 3 leader). The New Game/Resume regression passes. These sampled
+pixels do not establish full HUD frame parity; a live cooldown/sleeping gray
+overlay and complete original-executable frame remain unverified.
+
+## DOS New Game empty-hand icons (2026-12-21)
+
+SKWINDOS `dm2byf.cpp::SKW_REVIVE_PLAYER` clears Torham's inventory, while
+`dm2byh.cpp::SKW_DRAW_ITEM_ON_WOOD_PANEL` uses `INTERFACE_GENERAL/2` fields
+7 and 8 for activable empty hands. Firestaff's packed item asset lookup
+previously admitted only item categories 0x10 and above, so both source
+interface images were omitted. The lookup now admits the interface category
+through the same cached image and local-palette path. The authentic DOS New
+Game test checks Torham's empty, activable hands and matches every visible
+GDAT icon pixel in the presented frame: 117/117 and 116/116. A fresh local
+CLI capture now shows the right-hand icon visible in the original executable
+capture. This verifies the two empty-hand images in the tested New Game
+state; complete right-panel parity and the photographed cave artifacts remain
+open.
+
+## PC scene palette lighting
+
+Opaque floor and ceiling planes now apply the source lighting transform to
+all 256 indices for IMG9/U8 and directly to the local C4 palette. The
+direct dungeon-graphic path bypasses the temporary-picture dt07 translation.
+Original DOS media verified the source oracle over light levels 0–50, and
+the focused renderer probe verified scene-map consumption. A full integrated
+build and matched original-frame comparison remain open.
+
+## FM Towns formation auras
+
+The formation pass now draws each enchanted hero's aura after its figure,
+separately from the selected-hero aura. A focused original-media probe
+compared the source frame, transparency and background pixels. The probe
+used an incremental link. Full interactive comparison remains open.

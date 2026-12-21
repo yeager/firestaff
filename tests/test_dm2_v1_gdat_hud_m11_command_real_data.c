@@ -122,6 +122,37 @@ static int check_boot_portrait(DM2_V1_BootProfile *boot)
                 "local palette %d\n", matching, mismatching,
                 viewport.asset_hud_portrait_drawn_count,
                 viewport.gdat_local_palette_consumed_count);
+    if (ok && (boot->platform == DM2_PLATFORM_PC_EN ||
+               boot->platform == DM2_PLATFORM_PC_FR)) {
+        /* In the same source party, close the inventory. Normal DOS play
+         * must not paint the generic CHAMPIONS fallback over the HUD. */
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+        party.status_hero_index = -1;
+        if (!dm2_v1_boot_gdat_hud_m11_command_plan(boot, &party, &plan))
+            ok = 0;
+        for (int i = 0; ok && i < plan.command_count; ++i)
+            if (plan.commands[i].kind ==
+                    DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT)
+                ok = 0;
+        if (ok) {
+            memset(framebuffer, 0, sizeof(framebuffer));
+            dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+            viewport.asset_profile = boot;
+            dm2_v1_viewport_set_asset_loader(&viewport,
+                dm2_v1_boot_asset_loader(boot));
+            dm2_v1_viewport_set_hud_party(&viewport, &party);
+            dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+            dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+            dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+            dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1,
+                palette.hash, palette.palette16);
+            dm2_v1_viewport_set_gdat_interface_font(
+                &viewport, font, font_hash);
+            dm2_v1_render_ui_chrome(&viewport);
+            ok = viewport.asset_hud_portrait_drawn_count == 0;
+        }
+        if (!ok) fputs("FAIL: closed DOS inventory drew a portrait\n", stderr);
+    }
 done:
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
     return ok;
@@ -534,6 +565,9 @@ int main(void)
             }
             memset(framebuffer, 0, sizeof(framebuffer));
             dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+            /* The source checker overlay queries the authenticated RAW4
+             * button group through the boot profile. */
+            viewport.asset_profile = &boot;
             dm2_v1_viewport_set_hud_party(&viewport, &party);
             dm2_v1_viewport_set_asset_provider(
                 &viewport, dm2_v1_boot_viewport_asset_fetch, &boot);
@@ -573,10 +607,28 @@ int main(void)
                 source_placement.source_x, source_placement.source_y,
                 source_placement.destination.w, source_placement.destination.h };
             source.destination_rect = source_placement.destination;
+            source.gray_overlay_required = 0u;
             dm2_v1_viewport_set_hud_hand_action_source(&viewport, &source);
             dm2_v1_render_ui_chrome(&viewport);
-            if (framebuffer[source.destination_rect.y * DM2_VP_WIDTH +
-                            source.destination_rect.x] != interface_palette.palette16[0]) {
+            uint8_t before_overlay[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+            int overlay_changes = 0;
+            memcpy(before_overlay, framebuffer, sizeof(before_overlay));
+            source.gray_overlay_required = 1u;
+            dm2_v1_viewport_set_hud_hand_action_source(&viewport, &source);
+            dm2_v1_render_ui_chrome(&viewport);
+            for (int y = source.destination_rect.y;
+                 y < source.destination_rect.y + source.destination_rect.h; ++y) {
+                for (int x = source.destination_rect.x;
+                     x < source.destination_rect.x + source.destination_rect.w; ++x) {
+                    int at = y * DM2_VP_WIDTH + x;
+                    if (framebuffer[at] != before_overlay[at]) {
+                        if (framebuffer[at] != interface_palette.palette16[0])
+                            overlay_changes = -DM2_VP_WIDTH * DM2_VP_HEIGHT;
+                        ++overlay_changes;
+                    }
+                }
+            }
+            if (overlay_changes <= 0) {
                 fputs("FAIL: source cooldown did not apply the authentic checker overlay\n",
                       stderr);
                 ++failures;

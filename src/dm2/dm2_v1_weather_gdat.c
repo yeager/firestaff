@@ -1314,7 +1314,7 @@ int dm2_v1_weather_gdat_outdoor_m11_receipt(
         !renderer || !renderer->valid || renderer->renderer_hash == 0u ||
         renderer->command_count == 0u ||
         renderer->command_count > DM2_V1_WEATHER_MAX_SLOTS ||
-        !timer_owner || !timer_owner->valid || !timer_owner->outdoor ||
+        !timer_owner || !timer_owner->valid ||
         !timer_owner->scheduled || timer_owner->receipt_hash == 0u) {
         return 0;
     }
