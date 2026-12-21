@@ -1,6 +1,7 @@
 #include "nexus_v1_floor_texture_project.h"
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_placement_list.h"
+#include "nexus_v1_fixed_projection.h"
 
 static uint16_t word(const uint8_t *p)
 {
@@ -130,10 +131,10 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     uint8_t temporary[24] = {0};
     Nexus_V1_FloorTexturePlacement placement;
     Nexus_V1_FloorTexturePosition position;
-    int32_t view[12];
+    int32_t world[12], view[12];
     uint16_t resource_base;
     if (!in || !in->verified || !in->ram || in->ram_size != 0x100000u ||
-        !in->parent_view || !in->direction || !projection || !bank || !queue ||
+        !in->parent_world || !in->camera_view || !in->direction || !projection || !bank || !queue ||
         !nexus_v1_scene_slot_layout(in->dgn, in->dgn_size, &first, &total)) return 0;
     context = longword(in->ram + 0x6457c);
     if ((context & 3u) || context < base || context - base > in->ram_size - 0x2cu ||
@@ -150,7 +151,7 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
             in->ram, in->ram_size, 1, in->parent_address, temporary,
             placement.grid_x, placement.grid_z, &position) ||
         !nexus_v1_floor_texture_transform(temporary, &position, in->dm, in->dm_size,
-            in->parent_view, view) ||
+            in->parent_world, world) || !nexus_v1_fixed_compose(in->camera_view, world, view) ||
         !nexus_v1_floor_texture_project(temporary, view, in->direction,
             in->depth_min, in->depth_max, in->scale_x, in->scale_y,
             in->dividend_x, in->dividend_y, projection)) return 0;

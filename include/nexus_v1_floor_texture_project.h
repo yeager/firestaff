@@ -6,7 +6,7 @@
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_depth_bucket.h"
 
-/* Compose the type-two node's view matrix with its owning scene parent.
+/* Compose the type-two node's matrix with its owning scene parent.
  * The position must have been resolved for this temporary record. */
 int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
@@ -51,7 +51,7 @@ typedef struct {
     size_t dgn_size, dm_size, ram_size;
     int verified;
     uint32_t parent_address, record_index, node_index;
-    const int32_t *parent_view, *direction;
+    const int32_t *parent_world, *camera_view, *direction;
     int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
     int backfaces_enabled;
     uint32_t depth_mode;

@@ -171,6 +171,7 @@ int main(void)
             Nexus_V1_FloorTexturePosition position;
             Nexus_V1_FloorTextureLiveInput input = {0};
             int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+            const int32_t camera_view[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
             int16_t heads[8], tails[8], links[4];
             Nexus_V1_SceneQueuedFace queued[4];
             Nexus_V1_SceneDrawQueue queue;
@@ -202,7 +203,8 @@ int main(void)
                         input.dm = dm; input.dm_size = 555144;
                         input.ram = controlled; input.ram_size = 0x100000; input.verified = 1;
                         input.parent_address = 0x060fd000; input.record_index = slot - 19u;
-                        input.node_index = 3; input.parent_view = parent; input.direction = direction;
+                        input.node_index = 3; input.parent_world = parent;
+                        input.camera_view = camera_view; input.direction = direction;
                         input.depth_min = -0x100000; input.depth_max = 0x200000;
                         input.dividend_x = 160; input.dividend_y = 112;
                         input.backfaces_enabled = 1; input.near_depth = -0x60000; input.shift = 16;
