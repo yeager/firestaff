@@ -5135,3 +5135,10 @@ must service the interrupt flags before resuming. A sequencing test
 uses the retail program tables and compares the resulting state with
 the individual projections. PRS3 loading and command-buffer setup
 follow the palette boundary and remain separate.
+
+The mode-zero platform framebuffer interrupt projection services pending
+requests and reports any VDP1 framebuffer control write. Three SH-2
+comparisons cover the control-register and EDSR branches. The platform
+sequence test uses this projection to resume each pending wait. Runtime
+integration still needs to deliver the emulated VBlank event and apply
+the reported hardware write.

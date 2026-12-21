@@ -522,6 +522,27 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_platform_framebuffer_interrupt(uint8_t *ram, size_t size,
+    int verified, uint16_t edsr, Nexus_V1_PlatformFramebufferResult *result)
+{
+    Nexus_V1_PlatformFramebufferResult r = {0};
+    if (!ram || size != 0x100000U || !verified || !result ||
+        bus_word(ram + 0x97424U) != 0 || !bus_long(ram + 0x97434U)) return 0;
+    /* 0608700C selects operation 4 in mode zero. The pending operation
+     * completes at 0608707E..060870F0. */
+    memset(ram + 0x967fcU, 0, 4);
+    if (bus_word(ram + 0x972c0U)) {
+        r.control_written = 1;
+        r.control_word = (uint16_t)(bus_word(ram + 0x972beU) |
+            ((edsr & 2U) ? 0x0cU : 0x08U));
+    } else {
+        memset(ram + 0x97438U, 0, 4);
+    }
+    memset(ram + 0x97434U, 0, 4);
+    *result = r;
+    return 1;
+}
+
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *ram, size_t size, int verified, uint8_t *vram, size_t vram_size,
     uint16_t *system_control, uint8_t *aperture, size_t aperture_size)

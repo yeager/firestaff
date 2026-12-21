@@ -114,6 +114,17 @@ int nexus_v1_scene_request_framebuffer(uint8_t *work_ram_high,
 int nexus_v1_scene_poll_framebuffer(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Service a pending platform request in system mode zero at VBlank.
+ * A written control word belongs to VDP1 register 25D00002. */
+typedef struct {
+    int control_written;
+    uint16_t control_word;
+} Nexus_V1_PlatformFramebufferResult;
+
+int nexus_v1_scene_platform_framebuffer_interrupt(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint16_t edsr,
+    Nexus_V1_PlatformFramebufferResult *result);
+
 /* Apply the second background and its VRAM initialization through
  * 06037DE4. The following framebuffer request is separate. */
 int nexus_v1_scene_init_platform_second_background(uint8_t *work_ram_high,

@@ -35,7 +35,9 @@ static int test_platform_advance(const uint8_t *input)
         if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
                 vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 2)
             return 0;
-        memset(ram + 0x97434, 0, 8);
+        Nexus_V1_PlatformFramebufferResult result;
+        if (!nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0, &result))
+            return 0;
     }
     if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
             vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 1 ||
@@ -70,6 +72,16 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-framebuffer-interrupt-probe")) {
+        Nexus_V1_PlatformFramebufferResult result;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1,
+                (uint16_t)(((unsigned)ram[0xfe000] << 8) | ram[0xfe001]), &result) ||
+            fwrite(ram, 1, sizeof(ram), stdout) != sizeof(ram)) return 1;
+        return fputc(result.control_written, stdout) == EOF ||
+            fputc(result.control_word >> 8, stdout) == EOF ||
+            fputc(result.control_word & 255, stdout) == EOF;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-advance-test")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF)
             return 1;
