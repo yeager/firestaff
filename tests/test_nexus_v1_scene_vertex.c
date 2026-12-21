@@ -23,6 +23,14 @@ int main(void)
         assert(point[0] == 11 && point[1] == -18 && point[2] == 33);
         assert(!nexus_v1_scene_transform_point(NULL, point, point));
         assert(point[0] == 11 && point[1] == -18 && point[2] == 33);
+        {
+            int32_t points[3][3] = {{1,2,3}, {4,5,6}, {7,8,9}};
+            assert(!nexus_v1_scene_transform_points(translated, points, 0, points));
+            assert(!nexus_v1_scene_transform_points(translated, points, 2, points + 1));
+            assert(points[0][0] == 1 && points[1][0] == 4 && points[2][0] == 7);
+            assert(nexus_v1_scene_transform_points(translated, points, 3, points));
+            assert(points[0][0] == 11 && points[1][1] == -15 && points[2][2] == 39);
+        }
     }
     assert(nexus_v1_scene_vertex_transform(m, inside, -1000000, -1000, -65536, -65536, &r));
     assert(r.written == 7 && r.xyz[2] == -65536);

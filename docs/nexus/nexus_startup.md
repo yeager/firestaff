@@ -5327,3 +5327,8 @@ translation with Saturn word wrapping and supports in-place output.
 `verify_nexus_scene_transform_point_sh2.py` compares the native result
 with the retail instructions using captured matrix and point words.
 The traversal must still populate the bounds records before selection.
+
+The point transform also accepts consecutive XYZ records through
+`nexus_v1_scene_transform_points`. The SH-2 regression checks the
+three-record in-place path against captured work RAM. The native API
+rejects partial overlaps before changing the destination.

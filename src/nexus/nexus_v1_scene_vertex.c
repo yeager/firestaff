@@ -31,6 +31,29 @@ int nexus_v1_scene_transform_point(const int32_t matrix[12],
     return 1;
 }
 
+static int point_ranges_overlap(const void *a, size_t an, const void *b, size_t bn)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < an : x - y < bn;
+}
+
+int nexus_v1_scene_transform_points(const int32_t matrix[12],
+    const int32_t (*points)[3], size_t count, int32_t (*output)[3])
+{
+    size_t bytes;
+    if (!matrix || !points || !output || !count || count > INT32_MAX ||
+        count > SIZE_MAX / sizeof(*points)) return 0;
+    bytes = count * sizeof(*points);
+    if ((points != (const int32_t (*)[3])output &&
+         point_ranges_overlap(points, bytes, output, bytes)) ||
+        point_ranges_overlap(matrix, 12 * sizeof(*matrix), output, bytes)) return 0;
+    /* After validation each point transform is infallible. The SH-2
+     * advances the source and destination by one XYZ record per iteration. */
+    for (size_t i = 0; i < count; ++i)
+        nexus_v1_scene_transform_point(matrix, points[i], output[i]);
+    return 1;
+}
+
 int nexus_v1_scene_vertex_transform(const int32_t matrix[12],
                                       const int32_t vertex[3],
                                       int32_t depth_min, int32_t depth_max,

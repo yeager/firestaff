@@ -52,6 +52,9 @@ def main():
     pointer = ctypes.POINTER(ctypes.c_int32)
     transform.argtypes = [pointer, pointer, pointer]
     transform.restype = ctypes.c_int
+    batch = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_transform_points
+    batch.argtypes = [pointer, pointer, ctypes.c_size_t, pointer]
+    batch.restype = ctypes.c_int
     for matrix, point in ((0x060968cc, 0x06096924), (0x060968f8, 0x06096954),
                           (0x06096924, 0x06096954)):
         machine = PointMachine(ram)
@@ -67,6 +70,18 @@ def main():
         expected = [machine.read(0x060ff000+i*4, 4) for i in range(3)]
         if [v & 0xffffffff for v in p] != expected:
             raise ValueError("Native point transform differs from SH-2")
+    # Read consecutive records from the same captured work RAM.
+    machine = PointMachine(ram)
+    machine.r[4], machine.r[5], machine.r[6], machine.r[7] = (
+        0x060968cc, 0x06096924, 3, 0x060ff000)
+    machine.run(start, {stop})
+    matrix = words(0x060968cc, 12)
+    points = words(0x06096924, 9)
+    if not batch(matrix, points, 3, points):
+        raise ValueError("Native in-place batch was rejected")
+    expected = [machine.read(0x060ff000+i*4, 4) for i in range(9)]
+    if [v & 0xffffffff for v in points] != expected:
+        raise ValueError("Native point batch differs from SH-2")
     print("PASS: native point transforms match retail SH-2, including in-place output")
 
 
