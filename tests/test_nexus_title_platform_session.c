@@ -5,6 +5,8 @@
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_capture_source.h"
+#include "nexus_v1_dungeon.h"
+#include "nexus_v1_saturn_position.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +14,66 @@
 typedef struct {
     int calls, accept, valid;
 } TitleSoundProbe;
+
+static int title_movement_test(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    const Nexus_V1_TitleSceneRenderInput *scene = title->scene_binding->scene;
+    const Nexus_V1_TitleHostBinding *host = title->scene_binding;
+    const uint16_t retained[5] = {0xffff,0xffff,0xffff,0xffff,0xffff};
+    uint8_t *expected = malloc(0x100000u);
+    uint32_t slot = 0, address = 0, response;
+    int moved = 0, ok = 0;
+    if (!expected) return 0;
+    memcpy(expected, scene->work_ram_high, 0x100000u);
+    for (unsigned i = 0; i < 4; ++i) {
+        slot = (slot << 8) | expected[0x64568 + i];
+        address = (address << 8) | expected[0x64564 + i];
+    }
+    if (slot < 0x06000000u || slot > 0x060fffc4u || address != slot + 40u)
+        goto done;
+    response = 0x12345678u;
+    if (nexus_v1_title_session_move(title, state, 0, -1, 0, retained, 0, &response) != -1 ||
+        response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
+        goto done;
+    for (unsigned i = 0; i < 4; ++i) {
+        uint16_t angle = (uint16_t)(i * 0x4000u);
+        const uint8_t *origin = expected + (address - 0x06000000u);
+        Nexus_V1_SaturnLevelProbes probes;
+        Nexus_V1_SaturnProbeResolution resolution;
+        uint8_t placement[16];
+        if (!nexus_v1_level_saturn_collision_probes(scene->level, origin, 16,
+                host->dm, host->dm_size, angle, 0x10000, 0x10000, &probes) ||
+            !nexus_v1_saturn_resolve_level_probes(&probes, retained, angle, 0, &resolution))
+            goto done;
+        response = 0x12345678u;
+        if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5)) {
+            if (nexus_v1_title_session_move(title, state, angle, 0x10000, 0x10000,
+                    retained, 0, &response) != 0 || response != resolution.response ||
+                memcmp(expected, scene->work_ram_high, 0x100000u)) goto done;
+            continue;
+        }
+        if (nexus_v1_saturn_move_scaled_placement(origin, 16, 64, 64, host->dm,
+                host->dm_size, angle, 0x10000, placement, sizeof(placement)) < 0)
+            goto done;
+        memcpy(expected + (address - 0x06000000u), placement, sizeof(placement));
+        if (!nexus_v1_title_slot_resolve_height(host->dm, host->dm_size,
+                scene->dgn, (size_t)scene->dgn_size, expected, 0x100000u, 1, slot) ||
+            !nexus_v1_title_placement_xz_apply(host->dm, host->dm_size, expected, 0x100000u, 1) ||
+            !nexus_v1_title_pose_apply(expected, 0x100000u, 1) ||
+            !nexus_v1_title_camera_apply(expected, 0x100000u, 1) ||
+            nexus_v1_title_session_move(title, state, angle, 0x10000, 0x10000,
+                retained, 0, &response) != 1 || response != resolution.response ||
+            memcmp(expected, title->scene_binding->scene->work_ram_high, 0x100000u))
+            goto done;
+        moved = 1;
+        break;
+    }
+    ok = moved;
+done:
+    free(expected);
+    return ok;
+}
 
 static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *event,
     uint8_t *ram, size_t size)
@@ -250,6 +312,12 @@ int main(int argc, char **argv)
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
         memcpy(bootstrap_high, high, sizeof(bootstrap_high));
+        if (!title_movement_test(&title, &state) ||
+            !nexus_v1_title_session_update_from_work_ram(&title, bootstrap_high,
+                sizeof(bootstrap_high), 1, &state)) {
+            fprintf(stderr, "Title movement publication differs\n");
+            goto done;
+        }
         {
             uint8_t *pose_test = malloc(sizeof(bootstrap_high));
             uint32_t pose = ((uint32_t)high[0x6455c] << 24) |

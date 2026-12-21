@@ -12,6 +12,8 @@
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_memory_arenas.h"
+#include "nexus_v1_dungeon.h"
+#include "nexus_v1_saturn_position.h"
 #include <limits.h>
 
 #include <stdlib.h>
@@ -1232,6 +1234,60 @@ static uint32_t title_session_read_long(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
+}
+
+int nexus_v1_title_session_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle, int32_t scale,
+    int32_t probe_scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_SaturnLevelProbes probes;
+    Nexus_V1_SaturnProbeResolution resolution;
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    uint8_t placement[16], *staged;
+    uint32_t slot, address;
+    int ok = -1;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !state || !response ||
+        !retained_secondary || scale < 0 || probe_scale < 0 ||
+        !session->owned_level || !session->owned_dgn || !session->owned_dm ||
+        !session->ram || !(scene = session->host.scene) ||
+        scene->level != session->owned_level || scene->dgn != session->owned_dgn ||
+        scene->dgn_size <= 0 || scene->level->width != 64 || scene->level->height != 64)
+        return -1;
+    slot = title_session_read_long(session->ram + 0x64568);
+    address = title_session_read_long(session->ram + 0x64564);
+    if (slot < 0x06000000u || slot > 0x060fffc4u || (slot & 3u) ||
+        address != slot + 40u) return -1;
+    const uint8_t *origin = session->ram + (address - 0x06000000u);
+    if (!nexus_v1_level_saturn_collision_probes(scene->level, origin, 16,
+            session->host.dm, session->host.dm_size, angle, scale, probe_scale, &probes) ||
+        !nexus_v1_saturn_resolve_level_probes(&probes, retained_secondary,
+            angle, scratch, &resolution)) return -1;
+    if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5)) {
+        *response = resolution.response;
+        return 0;
+    }
+    if (nexus_v1_saturn_move_scaled_placement(origin, 16, 64, 64,
+            session->host.dm, session->host.dm_size, angle, scale,
+            placement, sizeof(placement)) < 0) return -1;
+    staged = malloc(0x100000u);
+    if (!staged) return -1;
+    memcpy(staged, session->ram, 0x100000u);
+    memcpy(staged + (address - 0x06000000u), placement, sizeof(placement));
+    if (nexus_v1_title_slot_resolve_height(session->host.dm, session->host.dm_size,
+            session->owned_dgn, (size_t)scene->dgn_size, staged, 0x100000u, 1, slot) &&
+        nexus_v1_title_placement_xz_apply(session->host.dm, session->host.dm_size,
+            staged, 0x100000u, 1) &&
+        nexus_v1_title_pose_apply(staged, 0x100000u, 1) &&
+        nexus_v1_title_camera_apply(staged, 0x100000u, 1) &&
+        nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state)) {
+        *response = resolution.response;
+        ok = 1;
+    }
+    free(staged);
+    return ok;
 }
 
 static int title_session_resource_overlap(uint32_t a, size_t an, uint32_t b, size_t bn)

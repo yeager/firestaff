@@ -300,4 +300,14 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
 /* Detach and destroy only the session owned by this title. */
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
 
+/* Apply source-scaled movement after collision probes. The caller supplies
+ * the travel and probe scales and retained probe words. Return 1 after
+ * publishing, 0 for a collision, and -1 on invalid input or failed publication.
+ * A collision leaves the session unchanged. The response is written only on
+ * success or collision. */
+int nexus_v1_title_session_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle, int32_t scale,
+    int32_t probe_scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response);
+
 #endif

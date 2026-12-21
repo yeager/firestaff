@@ -5726,3 +5726,16 @@ The platform test optionally accepts the pinned Ymir placement-up work-RAM
 capture through FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE. It poisons the two
 coordinates and compares the entire restored RAM image with that capture.
 Movement scheduling and collision resolution remain separate from this helper.
+
+The owned title session can now apply a movement step through
+`nexus_v1_title_session_move`. It probes the loaded level, resolves the
+retained collision words, and publishes the placement, terrain height,
+pose and camera together when movement is allowed. A collision returns its
+response without changing the session. Invalid inputs and failed publication
+leave the response and session unchanged.
+
+The caller still supplies the travel and probe scales and schedules input
+and collision retries. The platform integration test compares the staged
+result with the individual source-backed operations using retail level data.
+This test establishes the movement publication path and does not establish
+frame-by-frame visual parity.
