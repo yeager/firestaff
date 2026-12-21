@@ -1,3 +1,11 @@
+## Atari native center wall composition
+
+The native center-wall path now copies all planar colors, including index
+10, following ReDMCSB DUNVIEW.C F0118/F0121/F0124 and F0765.
+Side walls retain their transparent color key. A focused trv2 test
+passed and reproduced the old failure. A full integration test remains
+pending because the available build archive was stale.
+
 ## Atari shared viewport stair family
 
 The shared ST20/ST21 fallback now selects the global M645 stair family

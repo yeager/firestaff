@@ -10786,10 +10786,19 @@ static int m11_csb_present_atari_st_runtime_viewport(
         packed_wall.width = wall->width;
         packed_wall.height = wall->height;
         packed_wall.byte_stride = (uint16_t)(((unsigned)wall->width + 15u) / 16u * 8u);
+        /* ReDMCSB DUNVIEW.C F0118/F0121/F0124: center stone
+         * walls use F0765, which copies every color, including index 10.
+         * The side-wall F0104/F0105 paths retain their flesh color key. */
         if (packed_size != (size_t)packed_wall.byte_stride * packed_wall.height ||
-            !csb_v1_csbwin_planar_bitmap_blit_wall_projection(
-                &packed_wall, &draw->projection, wall_mirrored, viewport,
-                VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH)) {
+            !((draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F3 ||
+               draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F2 ||
+               draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1)
+              ? csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+                    &packed_wall, &draw->projection, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH)
+              : csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+                    &packed_wall, &draw->projection, wall_mirrored, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH))) {
             free(packed);
             return 0;
         }

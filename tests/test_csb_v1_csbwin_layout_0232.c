@@ -1574,10 +1574,22 @@ static void check_wall_projection_blit(
           source_pixels[(size_t)projection->source_y * 48u +
                         projection->source_x +
                         (projection->x2 - projection->x1)]);
+    /* F0118/F0121/F0124 center stone walls use F0765 without a
+     * transparency key. The side-wall copy above still preserves the
+     * destination at color 10. */
+    memset(destination, 0xa5, sizeof(destination));
+    CHECK(csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+        &source, projection, destination, 224, 136, 224));
+    CHECK(destination[(size_t)projection->y1 * 224u + projection->x1] == 10u);
+    CHECK(destination[(size_t)projection->y1 * 224u + projection->x1 + 1u] ==
+          source_pixels[(size_t)projection->source_y * 48u +
+                        projection->source_x + 1u]);
     f0 = layout->rectangles[9];
     f0.source_stride = f0.source_height = f0.source_x = f0.source_y = 0u;
     CHECK(!csb_v1_csbwin_planar_bitmap_blit_wall_projection(
         &source, &f0, 0, destination, 224, 136, 224));
+    CHECK(!csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+        &source, &f0, destination, 224, 136, 224));
     free(packed);
 }
 

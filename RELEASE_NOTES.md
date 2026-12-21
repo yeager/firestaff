@@ -47,6 +47,8 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Copy all colors in native CSB Atari center-wall projections.
+
 - Restore PC 3.4 inscription escape 30 symbol cells.
 
 - Correct shared Atari CSB stair graphics across wall sets.
