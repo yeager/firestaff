@@ -219,3 +219,34 @@ int nexus_v1_title_scene_initialize_from_start(const uint8_t *dm, size_t dm_size
     free(staged);
     return ok;
 }
+
+static int camera_source_separate(const uint8_t *source, size_t length,
+    const uint8_t *destination, size_t capacity)
+{
+    uintptr_t a = (uintptr_t)source, b = (uintptr_t)destination;
+    return source && destination &&
+        !((a <= b && b - a < length) || (b < a && a - b < capacity));
+}
+
+int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *ram, size_t ram_size, uint32_t level_address,
+    uint32_t position_address)
+{
+    uint8_t *staged;
+    int ok;
+    if (ram_size != 0x100000u ||
+        !camera_source_separate(dm, dm_size, ram, ram_size) ||
+        !camera_source_separate(dgn, dgn_size, ram, ram_size)) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_initial_boot_program(dm, dm_size, staged, ram_size) &&
+        nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, level_address) &&
+        nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
+            entry_state, staged, ram_size, 1, position_address);
+    if (ok) memcpy(ram, staged, ram_size);
+    free(staged);
+    return ok;
+}

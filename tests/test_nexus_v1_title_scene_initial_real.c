@@ -67,11 +67,20 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         longword(ram + 0x6457c) != 0x060c8000 ||
         !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,
                                            1, 0x060ff200)) goto done;
-    ok = longword(ram + 0x64568) == longword(captured + 0x64568) &&
+    if (!(longword(ram + 0x64568) == longword(captured + 0x64568) &&
         !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
                 ram + 0xff200, 4) &&
         nexus_v1_title_scene_initialize(dm, 555144, 0, ram, 0x100000, 1) &&
-        nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1);
+        nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1)))
+        goto done;
+    memset(before, 0, 0x100000);
+    if (nexus_v1_title_scene_bootstrap(dm, 555144, level, 147456, 2, before,
+            0x100000, 0x060c8000, 0x060ff200) ||
+        nexus_v1_title_scene_bootstrap(before, 555144, level, 147456, 0, before,
+            0x100000, 0x060c8000, 0x060ff200)) goto done;
+    for (size_t i = 0; i < 0x100000; ++i) if (before[i]) goto done;
+    ok = nexus_v1_title_scene_bootstrap(dm, 555144, level, 147456, 0, before,
+            0x100000, 0x060c8000, 0x060ff200) && !memcmp(before, ram, 0x100000);
 done:
     free(before);
     free(ram);
