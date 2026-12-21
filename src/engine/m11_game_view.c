@@ -67150,7 +67150,17 @@ static int m11_draw_dm1_media009_stairs(
     down = !dm1_v1_stairs_square_is_up_pc34(square);
     if (dm1_v1_stairs_front_facing_pc34(square,state->world.party.direction)) {
         if (!forward) {
-            if (!side) return 0;
+            if (!side) {
+                /* F0127:8244-8258 draws the current square's front stairs
+                 * as a left native bitmap and its mirrored right half. */
+                unsigned int graphic = 90u + (unsigned)wallSet * 18u +
+                    6u + (unsigned)down * 7u;
+                int left = m11_dm1_media009_blit(state, graphic,
+                    front[down][9](), 0, framebuffer, fbW, fbH);
+                int right = m11_dm1_media009_blit(state, graphic,
+                    front[down][10](), 1, framebuffer, fbW, fbH);
+                return left && right;
+            }
             index = side < 0 ? 9 : 10;
             member = 6;
         } else {
@@ -71300,6 +71310,33 @@ static void m11_draw_dm1_stairs(const M11_GameViewState* state,
                 (void)m11_draw_dm1_media009_stairs(state,framebuffer,fbW,fbH,
                                                    forward,side,cell.square);
             }
+        }
+        return;
+    }
+    if (onlyRelForward == 0 && onlyRelSide == 0 &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        M11_ViewportCell cell;
+        if (!m11_sample_viewport_cell(state, 0, 0, &cell) || !cell.valid ||
+            cell.elementType != DUNGEON_ELEMENT_STAIRS ||
+            !dm1_v1_stairs_front_facing_pc34(cell.square,
+                state->world.party.direction)) return;
+        /* F0127:8244-8258 draws both halves of a front stair under the
+         * party. The D0L/R plans supply its zones, not neighboring cells. */
+        for (int side = -1; side <= 1; side += 2) {
+            DM1_StairsRenderPlanPc34 plan;
+            M11_DM1ZoneBlit blit;
+            const DM1_StairsBlitPc34* source;
+            if (!dm1_v1_stairs_render_plan_for_facing_pc34(0, side, 1, &plan))
+                continue;
+            source = dm1_v1_stairs_square_is_up_pc34(cell.square)
+                ? &plan.upBlit : &plan.downBlit;
+            blit.graphicIndex = source->graphicIndex;
+            blit.srcX = source->srcX; blit.srcY = source->srcY;
+            blit.dstX = source->dstX; blit.dstY = source->dstY;
+            blit.width = source->width; blit.height = source->height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW,
+                fbH, &blit, DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34,
+                side > 0 ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
         }
         return;
     }

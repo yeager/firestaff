@@ -9540,3 +9540,7 @@ Couatl retirement passed. The party carried the original Bow, Blue Gem,
 Mirror and Gold Coin to map 5 `(6,20,E)` at tick 31255. This is an assisted
 checkpoint; the continuous normal-resource campaign still stops after the
 map 3 prisoner release, and the map 5 Riddle Room is not verified here.
+
+## Front stairs under the party (2026-12-21)
+
+The D0C front-stair path now draws both source halves on PC34 and MEDIA009. Focused source-path tests cover both directions and side exceptions. Matched original-image comparison remains open.

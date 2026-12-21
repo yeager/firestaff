@@ -54,6 +54,8 @@
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
 
+- Draw both native halves of DM1 front stairs under the party.
+
 - Allow the DM2 HUD plan to retain all four champions and active arrow commands.
 
 - Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
