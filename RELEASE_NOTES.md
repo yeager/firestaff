@@ -49,6 +49,16 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
+
+- Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.
+
+- Align DM2 FM Towns disabled HUD overlay phase to the source button group.
+
+- Render DM1 MEDIA009 magic footprints from the active scent window.
+
+- Use native MEDIA009 ceiling-pit frames for DM1 Atari and Amiga.
+
 - Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.
 
 - Preserve the DM2 FM Towns normal name color during champion selection.

@@ -2022,6 +2022,132 @@ int main(void)
                                   figure_underlay_expected,
                     "FM Towns squad renderer draws the living figure after icons and preserves source index-2 transparency");
                     {
+                        DM2_V1_GdatHudM11CommandPlan active_plan;
+                        static uint8_t normal_arrow[M11_FB_BYTES];
+                        int fields_match = 1, changed = 0;
+                        memset(&active_plan, 0, sizeof(active_plan));
+                        memcpy(normal_arrow, framebuffer, sizeof(normal_arrow));
+                        int ready = dm2_v1_boot_gdat_hud_m11_command_plan(
+                            (DM2_V1_BootProfile *)profile, &squad, &active_plan) &&
+                            dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                                dm2_v1_boot_asset_loader(profile), &active_plan, 1, 2);
+                        int arrows = 0;
+                        for (int i = 0; ready && i < active_plan.command_count; ++i) {
+                            const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
+                            if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW) continue;
+                            int arrow = (int)c->destination_rect_id - 40;
+                            if (arrow < 0 || arrow >= 6 ||
+                                c->gdat_field != 14 + 2 * arrow + (arrow == 2)) {
+                                fields_match = 0;
+                                continue;
+                            }
+                            ++arrows;
+                        }
+                        if (ready && fields_match && arrows == 6) {
+                            dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &active_plan);
+                            memset(framebuffer, 0xfe, sizeof(framebuffer));
+                            dm2_v1_render_ui_chrome(&chrome);
+                            for (int i = 0; i < active_plan.command_count; ++i) {
+                                const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
+                                if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
+                                    c->destination_rect_id != 42u) continue;
+                                for (int y = 0; y < c->destination.h; ++y)
+                                    for (int x = 0; x < c->destination.w; ++x) {
+                                        int p = (c->destination.y + y) * M11_FB_WIDTH +
+                                                c->destination.x + x;
+                                        if (framebuffer[p] != normal_arrow[p]) ++changed;
+                                    }
+                            }
+                        }
+                        check(ready && fields_match && arrows == 6 && changed > 0 &&
+                                  !(chrome.blocked_material_mask &
+                                    DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE),
+                              "FM Towns active arrow panel retains squad HUD and highlights the selected source image");
+                        dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
+                        memset(framebuffer, 0xfe, sizeof(framebuffer));
+                        dm2_v1_render_ui_chrome(&chrome);
+                        dm2_v1_gdat_hud_m11_command_plan_free(&active_plan);
+                    }
+                    {
+                        DM2_V1_HudPartyState sleeping = squad;
+                        DM2_V1_GdatHudM11CommandPlan sleep_plan;
+                        DM2_V1_InterfaceRect group;
+                        const DM2_V1_ViewportRect icon =
+                            plan.commands[1].destination;
+                        uint8_t expected[18 * 13];
+                        uint8_t sampled[18 * 13] = {0};
+                        int black_changes = 0, transparent_samples = 0;
+                        int matches = 0, samples = 0;
+                        int group_ready = dm2_v1_boot_query_scale_rect(
+                            profile, 11u, 10000, 10000, &group);
+                        int bounded = group_ready && plan.commands[1].pixels &&
+                            plan.commands[1].width == 18 &&
+                            plan.commands[1].height == 13 &&
+                            icon.w == 18 && icon.h == 13 &&
+                            icon.x >= 0 && icon.y >= 0 &&
+                            icon.x + icon.w <= M11_FB_WIDTH &&
+                            icon.y + icon.h <= M11_FB_HEIGHT;
+                        if (bounded) {
+                            int lx = icon.x - group.x;
+                            int ly = icon.y - group.y;
+                            int phase = (ly ^ (ly * group.w + lx)) & 1;
+                            for (int y = 0; y < icon.h; ++y) {
+                                for (int x = 0; x < icon.w; ++x) {
+                                    int fx = icon.x + x, fy = icon.y + y;
+                                    int covered = 0, index = y * 18 + x;
+                                    /* Keyed pixels can reveal the earlier
+                                     * icon pass, which also changes asleep. */
+                                    if (plan.commands[1].pixels[index] == 4u)
+                                        continue;
+                                    for (int i = 2; i < plan.command_count; ++i) {
+                                        const DM2_V1_ViewportRect *r =
+                                            &plan.commands[i].destination;
+                                        if (fx >= r->x && fx < r->x + r->w &&
+                                            fy >= r->y && fy < r->y + r->h)
+                                            covered = 1;
+                                    }
+                                    if (covered) continue;
+                                    uint8_t awake = framebuffer[
+                                        fy * M11_FB_WIDTH + fx];
+                                    int black = ((phase + x + y) & 1) == 0;
+                                    expected[index] = black
+                                        ? interface_palette.palette16[0] : awake;
+                                    sampled[index] = 1;
+                                    if (black && awake != expected[index])
+                                        ++black_changes;
+                                    if (!black) ++transparent_samples;
+                                }
+                            }
+                        }
+                        memset(&sleep_plan, 0, sizeof(sleep_plan));
+                        sleeping.towns_sleeping = 1;
+                        int sleep_ready = dm2_v1_boot_gdat_hud_m11_command_plan(
+                            (DM2_V1_BootProfile *)profile, &sleeping, &sleep_plan);
+                        if (bounded && sleep_ready) {
+                            dm2_v1_viewport_set_hud_party(&chrome, &sleeping);
+                            dm2_v1_viewport_set_gdat_hud_material_plan(
+                                &chrome, &sleep_plan);
+                            memset(framebuffer, 0xfe, sizeof(framebuffer));
+                            dm2_v1_render_ui_chrome(&chrome);
+                            for (int y = 0; y < icon.h; ++y) {
+                                for (int x = 0; x < icon.w; ++x) {
+                                    int index = y * 18 + x;
+                                    if (!sampled[index]) continue;
+                                    ++samples;
+                                    if (framebuffer[(icon.y + y) * M11_FB_WIDTH +
+                                                    icon.x + x] == expected[index])
+                                        ++matches;
+                                }
+                            }
+                        }
+                        check(bounded && sleep_ready && black_changes > 0 &&
+                                  transparent_samples > 0 && matches == samples,
+                              "FM Towns disabled icon checker follows the button-group bitmap phase");
+                        dm2_v1_viewport_set_hud_party(&chrome, &squad);
+                        dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
+                        dm2_v1_gdat_hud_m11_command_plan_free(&sleep_plan);
+                    }
+                    {
                         DM2_V1_HudPartyState selecting = squad;
                         DM2_V1_InterfaceRect name_rect;
                         int samples = 0, matches = 0;

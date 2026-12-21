@@ -1111,6 +1111,10 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
         dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
         return 0;
     }
+    /* SKProject skguidr5.cpp::DM2_guidraw_29ee_000f:4880-4902 uses
+     * native arrow fields in both modes. The boot caller appends the six
+     * arrow commands before publishing this plan to M11. */
+    out_plan->source_native_layout = 1;
     out_plan->command_hash = dm2_v1_gdat_hud_command_hash(out_plan);
     out_plan->valid = out_plan->command_hash != 0u;
     if (!out_plan->valid) {

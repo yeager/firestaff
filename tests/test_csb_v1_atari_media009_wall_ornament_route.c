@@ -2,7 +2,8 @@
 #include "csb_v1_atari_st_wall_ornament_data.h"
 int main(void)
 {
-    /* Original ST20/ST21 C558 G0205, including the native source byte widths. */
+    /* Original ST20/ST21 C558 G0205, including native source byte widths.
+     * Set 5 D2R starts at 147 in the binary, despite 148 in DUNVIEW.C. */
     {
         static const unsigned char expected[][8] = {
             { 5, 6, 147, 157, 34, 56, 8, 23 },
@@ -22,6 +23,14 @@ int main(void)
         };
         for (unsigned i = 0; i < 16; ++i)
             if (csb_atari_st_g0198_d3[i] != expected[i]) return 9;
+    }
+    /* DUNVIEW.C G0199, Atari MEDIA379, including the final implicit zero. */
+    {
+        static const unsigned char expected[16] = {
+            0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
+        };
+        for (unsigned i = 0; i < 16; ++i)
+            if (csb_atari_st_g0199_d2[i] != expected[i]) return 10;
     }
     /* F0172: all physical walls and only closed fake walls accept
      * explicit wall ornaments. Other square types must remain excluded. */

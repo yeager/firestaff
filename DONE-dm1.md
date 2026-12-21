@@ -9507,3 +9507,18 @@ frames and M754–M767 graphics for open floor pits. The later PC34 C-zone
 layout is unchanged. The focused test covers visible and invisible pits at
 all supported depths and sides, including the absent invisible D3 bitmap.
 Matched original viewport pixels remain unverified.
+
+## MEDIA009 ceiling pits (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now use the native G0152–G0160
+frames for F0112 ceiling pits, including the mirrored right lanes. The
+focused test checks all nine source frames. The later C-zone paths remain
+unchanged. Matched original viewport pixels remain unverified.
+
+## MEDIA009 visible footprints (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now retain the F0172/F0315
+scent window through movement and decay and render the F0108 C15 overlay
+with the native G0206/G0191 material route. The existing original-media
+ornament test covers C15 raster material separately. A matched live movement
+capture is still needed to establish complete pixel parity.

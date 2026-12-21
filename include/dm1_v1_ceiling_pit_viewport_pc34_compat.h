@@ -51,6 +51,9 @@ extern "C" {
 #define DM1_V1_ZONE_CEILING_PIT_D0C_I34E 871
 #define DM1_V1_ZONE_CEILING_PIT_D0R_I34E 872
 
+/* MEDIA009 uses native Graphic558 frames rather than the later C zones. */
+const int *dm1_v1_ceiling_pit_media009_frame_pc34(int relForward, int relSide);
+
 typedef struct DM1V1CeilingPitViewportRectPc34 {
     int x;
     int y;

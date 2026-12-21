@@ -539,20 +539,28 @@ static void check_real_floor_decorations(const char *graphics_path,
             if (draw.valid) check_real_floor_decoration_pixels(
                 &asset_loader, &draw, &resolved_count, &opaque_count);
         }
-        /* ReDMCSB DEFS.H's dedicated Atari footprint bank is graphics
-         * 241-246, with G0206 coordinate set 2. */
+        /* STARTUP2.C prepares the dedicated Atari footprint bank 241-246
+         * with G0206 set 1. Its source dimensions must match the decoded
+         * native graphics, including the mirrored right-hand views. */
         {
             uint8_t relative_cell;
             for (relative_cell = 0u; relative_cell < 9u; ++relative_cell) {
                 CSB_V1_CSBWinFloorDecorationDraw draw;
+                const M11_AssetSlot *asset;
                 CHECK(csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
                     &layout, relative_cell, 0, &draw));
                 CHECK(draw.valid && draw.graphic_index ==
                       241u + layout.relative_cell_graphic_increment[
                           relative_cell] &&
                       draw.mirrored == (relative_cell % 3u == 2u));
-                if (draw.valid) check_real_floor_decoration_pixels(
-                    &asset_loader, &draw, &resolved_count, &opaque_count);
+                if (draw.valid) {
+                    asset = M11_AssetLoader_Load(&asset_loader, draw.graphic_index);
+                    CHECK(asset && asset->loaded &&
+                          asset->width == draw.projection.source_stride * 2u &&
+                          asset->height == draw.projection.source_height);
+                    check_real_floor_decoration_pixels(
+                        &asset_loader, &draw, &resolved_count, &opaque_count);
+                }
             }
         }
         dungeon.map_floor_ornament_count[0] = saved_count;
@@ -1804,6 +1812,25 @@ static void check_atari_floor_coordinate_sets(void)
             CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
                 &layout, &dungeon, 0, 1, (uint8_t)cell, &draw));
             CHECK(draw.valid && draw.projection.y1 == sets[toc]);
+        }
+    }
+    /* STARTUP2.C prepares C15 footprints with MEDIA009 G0206 set 1.
+     * The six native graphics are 96x9, 80x15, 112x15, 64x29 and
+     * 160x29 (the first two share the 96x9 dimensions). */
+    {
+        static const CSB_V1_CSBWinFloorDecorationDescriptor footprints[9] = {
+            {0,95,66,74,48,9}, {64,159,66,74,48,9},
+            {128,223,66,74,48,9}, {0,79,75,89,40,15},
+            {56,167,75,89,56,15}, {144,223,75,89,40,15},
+            {0,63,90,118,32,29}, {32,191,90,118,80,29},
+            {160,223,90,118,32,29}
+        };
+        for (unsigned cell = 0; cell < 9; ++cell) {
+            layout.floor_decoration_descriptors[1][cell] = footprints[cell];
+            CHECK(csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+                &layout, (uint8_t)cell, 1, &draw));
+            CHECK(draw.valid && memcmp(&draw.projection, &footprints[cell],
+                sizeof(draw.projection)) == 0 && draw.mirrored == (cell % 3u != 0u));
         }
     }
 }
