@@ -1,3 +1,7 @@
+The F31 resume original-media test now checks the C436 button raster
+before and during the wait. Syntax checks pass. The live original-media
+execution remains pending.
+
 ## CSB FM Towns floor pressure-plate coordinates
 
 ReDMCSB DUNVIEW.C G0195 selects coordinate set 2 for floor ornaments

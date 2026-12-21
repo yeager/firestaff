@@ -23993,7 +23993,8 @@ static int m11_csb_compose_fmtowns_entrance(
             M11_AssetLoader_Load(&state->assetLoader, 11u);
         if (!buttons || !buttons->loaded ||
             !csb_v1_fmtowns_entrance_button_blit(layout, size, buttons->pixels,
-                buttons->width, buttons->height, 0, pixels, 320u * 200u))
+                buttons->width, buttons->height, state->csbFmtownsResumePending != 0,
+                pixels, 320u * 200u))
             return 0;
     }
     if (final_frame) return 1;
@@ -46200,6 +46201,32 @@ static int m11_csb_fmtowns_resume_attempt(M11_GameViewState *state)
     return 1;
 }
 
+/* F0441 draws C436, plays C01 and waits 20 VBlanks. C000 skips
+ * F0438 entirely and then calls F0435. Keep the entrance intact on failure. */
+static M11_GameInputResult m11_csb_fmtowns_finish_resume_request(
+    M11_GameViewState *state)
+{
+    int result;
+    state->csbFmtownsResumePending = 0;
+    state->csbState.startup_entrance_opening_active = 0;
+    state->csbState.startup_entrance_opening_delay_ticks = 0;
+    state->csbState.startup_entrance_opening_step = 0;
+    state->csbState.startup_entrance_pending_command = 0;
+    result = m11_csb_fmtowns_resume_attempt(state);
+    if (result > 0) return M11_GAME_INPUT_REDRAW;
+    if (result == -1 || result == 0) {
+        state->csbFmtownsResumeDialogActive = result == -1 ? 3 :
+            (state->csbFmtownsGameHandoffReceipt.language ==
+                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1);
+        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+            state->csbFmtownsResumeDialogActive = 0;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 int M11_GameView_QuickLoad(M11_GameViewState* state) {
     char path[M11_GAME_VIEW_PATH_CAPACITY];
 
@@ -47725,6 +47752,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                         state->csbState.startup_entrance_opening_delay_ticks;
                     if (csb_v1_fmtowns_switch_advance_vblanks(
                             &state->csbFmtownsCreditsVblankPhase, &remaining, 16000u)) {
+                        if (state->csbFmtownsResumePending)
+                            return m11_csb_fmtowns_finish_resume_request(state);
                         state->csbState.startup_entrance_opening_step = 1;
                         /* C03 is started at the first F0438 composite. */
                         m11_audio_emit_source_sound_with_volume(
@@ -58332,27 +58361,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
                 if (command == 202) {
-                    int result = m11_csb_fmtowns_resume_attempt(state);
-                    if (result > 0) return M11_GAME_INPUT_REDRAW;
-                    if (result == -1) {
-                        state->csbFmtownsResumeDialogActive = 3;
-                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
-                            state->csbFmtownsResumeDialogActive = 0;
-                            return M11_GAME_INPUT_IGNORED;
-                        }
-                        return M11_GAME_INPUT_REDRAW;
-                    }
-                    if (result == 0) {
-                        state->csbFmtownsResumeDialogActive =
-                            state->csbFmtownsGameHandoffReceipt.language ==
-                                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1;
-                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
-                            state->csbFmtownsResumeDialogActive = 0;
-                            return M11_GAME_INPUT_IGNORED;
-                        }
-                        return M11_GAME_INPUT_REDRAW;
-                    }
-                    return M11_GAME_INPUT_IGNORED;
+                    M11_GameInputResult result =
+                        m11_csb_handle_fmtowns_game_entrance_input(
+                            state, M12_MENU_INPUT_ACCEPT);
+                    if (result == M11_GAME_INPUT_REDRAW &&
+                        state->csbState.startup_entrance_opening_active)
+                        state->csbFmtownsResumePending = 1;
+                    return result;
                 }
                 if (command == 216)
                     return m11_csb_quit_fmtowns_game_entrance(state);
@@ -72231,6 +72246,9 @@ static int m11_draw_dm1_center_door_composite(
             }
         }
     }
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, receipt->panelFlipMask)) return 0;
     if (depthIndex == 0 && state->world.lifecycle.status.thievesEyeCount > 0) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_THIEVES_EYE);
@@ -72264,7 +72282,7 @@ static int m11_draw_dm1_center_door_composite(
                 if (dx < 0 || dx >= fbW) continue;
                 if (!dm1_v1_f0111_composed_source_xy_pc34(
                         panelSlot->width, panelSlot->height,
-                        b->srcX + x, b->srcY + y, receipt->panelFlipMask,
+                        b->srcX + x, b->srcY + y, 0,
                         &sx, &sy)) continue;
                 pixel = compositeSlot.pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
@@ -72765,6 +72783,9 @@ static int m11_draw_dm1_side_door_composite(
         return 0;
     }
     flipMask = composition.flipMask;
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, flipMask)) return 0;
     bitmapOriginX = composition.bitmapOriginX;
     bitmapOriginY = composition.bitmapOriginY;
     if (composition.destroyedMaskBeforeClip) {
@@ -72793,7 +72814,7 @@ static int m11_draw_dm1_side_door_composite(
                 if (dx < 0 || dx >= fbW ||
                     !dm1_v1_f0111_composed_source_xy_pc34(
                         (int)panelSlot->width, (int)panelSlot->height,
-                        b->srcX + x, b->srcY + y, flipMask, &sx, &sy)) continue;
+                        b->srcX + x, b->srcY + y, 0, &sx, &sy)) continue;
                 pixel = pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
             }
@@ -85718,6 +85739,33 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
             out[length] = '\0';
         }
         return out[0] != '\0';
+    }
+    if (m11_dm1_english_input_identity(state) &&
+        dm1_v1_dungeon_get_object_icon_index_pc34(
+            state->world.things, thing, state->world.party.direction) == 147) {
+        const unsigned char *record = dm1_v1_dungeon_get_thing_data_pc34(
+            state->world.things, thing);
+        char iconName[sizeof(state->dm1ObjectNames[0])];
+        char fullName[CHAMPION_NAME_LENGTH + sizeof(iconName)];
+        size_t length;
+        if (!record) return 0;
+        m11_get_source_item_name(state, state->world.things, thing,
+                                 iconName, sizeof(iconName));
+        if (!iconName[0]) return 0;
+        /* OBJECT.C F0034: I34E prefixes M516_CHAMPIONS[ChargeCount].Name
+         * to M564's C147 name without inserting a space (BUG7_00).
+         * DEFS.H stores the junk charge in the high two bits. */
+        (void)snprintf(fullName, sizeof(fullName), "%.*s%s", CHAMPION_NAME_LENGTH,
+            (const char *)state->world.party.champions[record[3] >> 6].name, iconName);
+        length = strlen(fullName);
+        if (length >= (size_t)outSize) {
+            length = (size_t)outSize - 1u;
+            while (length && ((unsigned char)fullName[length] & 0xc0u) == 0x80u)
+                --length;
+        }
+        memcpy(out, fullName, length);
+        out[length] = '\0';
+        return length != 0u;
     }
     m11_get_source_item_name(state, state ? state->world.things : NULL, thing, out, (size_t)outSize);
     return out[0] != '\0';

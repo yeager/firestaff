@@ -92,6 +92,53 @@ int main(void)
         "legacy caller retains fixed fall receipt");
 
     {
+        /* F0267's for (count=100; --count;) processes 99 squares.
+         * Two audible, rotating teleporters make the odd boundary observable. */
+        struct DungeonDatState_Compat chain = {0};
+        struct DungeonMapDesc_Compat map = {0};
+        struct DungeonMapTiles_Compat tile = {0};
+        struct DungeonThings_Compat things = {0};
+        struct DungeonTeleporter_Compat teleporters[2] = {{0}};
+        struct PartyState_Compat traveler = {0};
+        unsigned char squares[2] = {
+            (DUNGEON_ELEMENT_TELEPORTER << 5) | 0x18,
+            (DUNGEON_ELEMENT_TELEPORTER << 5) | 0x18
+        };
+        unsigned short heads[2] = {THING_TYPE_TELEPORTER << 10,
+                                  (THING_TYPE_TELEPORTER << 10) | 1};
+        map.width = 2;
+        map.height = 1;
+        tile.squareData = squares;
+        tile.squareCount = 2;
+        chain.header.mapCount = 1;
+        chain.maps = &map;
+        chain.tiles = &tile;
+        chain.tilesLoaded = 1;
+        things.squareFirstThings = heads;
+        things.squareFirstThingCount = 2;
+        things.teleporters = teleporters;
+        things.teleporterCount = 2;
+        teleporters[0].targetMapX = 1;
+        teleporters[0].rotation = 1;
+        teleporters[1].rotation = 2;
+        for (int i = 0; i < 2; ++i) {
+            teleporters[i].scope = 2;
+            teleporters[i].audible = 1;
+        }
+        ok &= check(F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+            &chain, &things, &traveler, 0, &result), "resolve cyclic teleporters");
+        ok &= check(result.teleporterCount == 99 && result.chainCount == 99 &&
+                    result.teleporterAudibleCount == 99,
+                    "native chain admits 99 hops and sound requests");
+        ok &= check(result.finalMapIndex == 0 && result.finalMapX == 1 &&
+                    result.finalMapY == 0 && result.finalDirection == 0,
+                    "odd chain preserves native final position and rotation");
+        ok &= check(result.teleporterAudibleHops[0].mapX == 1 &&
+                    result.teleporterAudibleHops[98].mapX == 1,
+                    "sound receipts retain first and final destinations");
+    }
+
+    {
         static struct GameWorld_Compat world;
         DM1PitHopSourceContext_Compat source = {0};
         struct TickResult_Compat tick = {0};

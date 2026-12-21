@@ -808,7 +808,9 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
     struct PostMoveResolution_Compat* outResolution)
 {
     struct PartyState_Compat cursor;
-    int remaining = MOVEMENT_POST_MOVE_CHAIN_LIMIT;
+    /* MOVESENS.C F0267:466-470 initializes the counter to 100 and
+     * predecrements before each iteration, admitting at most 99 squares. */
+    int remaining = MOVEMENT_POST_MOVE_CHAIN_LIMIT - 1;
 
     if (!dungeon || !party || !outResolution) {
         return 0;

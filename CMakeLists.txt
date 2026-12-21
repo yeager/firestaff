@@ -78246,7 +78246,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_scene_texture_bank.c
         src/nexus/nexus_v1_scene_texture_upload.c
         src/nexus/nexus_v1_scene_vram_pool.c
-        src/nexus/nexus_v1_scene_vram_init.c)
+        src/nexus/nexus_v1_scene_vram_init.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_bank_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_bank_real
@@ -78279,7 +78281,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         SKIP_RETURN_CODE 77)
     add_executable(test_nexus_scene_texture_upload_real
         tests/test_nexus_scene_texture_upload_real.c
-        src/nexus/nexus_v1_scene_texture_upload.c)
+        src/nexus/nexus_v1_scene_texture_upload.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_upload_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_upload_real
@@ -78292,7 +78296,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_scene_texture_corpus_real
         tests/test_nexus_scene_texture_corpus_real.c
         src/nexus/nexus_v1_scene_texture_upload.c
-        src/nexus/nexus_v1_dgn_texture_decode.c)
+        src/nexus/nexus_v1_dgn_texture_decode.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_corpus_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_corpus_real

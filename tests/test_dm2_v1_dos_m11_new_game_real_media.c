@@ -23,6 +23,49 @@ static int dos_squad_icons_match_source(
     DM2_V1_BootProfile *profile,
     const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT]);
 
+static int dos_sleep_squad_overlay_matches_source(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    static uint8_t awake[M11_FB_WIDTH * M11_FB_HEIGHT];
+    DM2_V1_BootProfile *boot = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_BootExpandedRectReceipt panel;
+    DM2_V1_InterfaceRect group;
+    DM2_V1_InterfacePalette palette;
+    int masked_changed = 0, unmasked_preserved = 0, ok = 1;
+    if (!boot || dm2_v1_runtime_is_sleeping() ||
+        !dm2_v1_boot_query_expanded_rect_receipt(boot, 47u, &panel) ||
+        !panel.valid || !dm2_v1_boot_query_scale_rect(
+            boot, 11u, 10000, 10000, &group) ||
+        !dm2_v1_boot_interface_palette(boot, &palette)) return 0;
+    int x0 = panel.rect.x / 2, y0 = panel.rect.y / 2;
+    if (x0 < 0 || y0 < 0 || panel.rect.w <= 0 || panel.rect.h <= 0 ||
+        x0 + panel.rect.w > M11_FB_WIDTH ||
+        y0 + panel.rect.h > M11_FB_HEIGHT) return 0;
+    memcpy(awake, framebuffer, sizeof(awake));
+    dm2_v1_runtime_set_sleeping(1);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_is_sleeping() || !view->dm2LastRuntimeFrameAccepted)
+        ok = 0;
+    for (int y = y0; y < y0 + panel.rect.h; ++y) {
+        for (int x = x0; x < x0 + panel.rect.w; ++x) {
+            int initial_phase = ((y0 - group.y) ^
+                ((y0 - group.y) * group.w + x0 - group.x)) & 1;
+            int offset = y * M11_FB_WIDTH + x;
+            if (((initial_phase + x - x0 + y - y0) & 1) == 0) {
+                if (framebuffer[offset] != palette.palette16[0]) ok = 0;
+                if (awake[offset] != palette.palette16[0]) ++masked_changed;
+            } else if (framebuffer[offset] == awake[offset] &&
+                       awake[offset] != palette.palette16[0]) {
+                ++unmasked_preserved;
+            }
+        }
+    }
+    dm2_v1_runtime_set_sleeping(0);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    return ok && masked_changed > 20 && unmasked_preserved > 20 &&
+        !dm2_v1_runtime_is_sleeping();
+}
+
 static int file_readable(const char *path)
 {
     FILE *file;
@@ -5473,6 +5516,11 @@ int main(int argc, char **argv)
             (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
         fputs("FAIL: DOS New Game empty-hand icons differ from source GDAT\n",
               stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_sleep_squad_overlay_matches_source(&view, framebuffer)) {
+        fputs("FAIL: DOS sleeping squad overlay differs from source\n", stderr);
         M11_GameView_Shutdown(&view);
         return 1;
     }

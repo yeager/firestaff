@@ -93,6 +93,57 @@ static int test_towns_live_event_hero(void)
         !party.champions[1].leader;
 }
 
+static int test_source_gray_overlay(void)
+{
+    static DM2_V1_ViewportState viewport;
+    static uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_ViewportRect rect = { 12, 9, 7, 5 };
+    DM2_V1_InterfaceRect group = { 5, 7, 9, 9 };
+    memset(framebuffer, 0x7e, sizeof(framebuffer));
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    if (dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    viewport.gdat_interface_palette_ready = 1;
+    viewport.gdat_interface_palette16[0] = 0x21;
+    if (!dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    /* Group-relative starting phase is 1 for this rectangle. */
+    for (int y = 0; y < DM2_VP_HEIGHT; ++y)
+        for (int x = 0; x < DM2_VP_WIDTH; ++x) {
+            int in_rect = x >= 12 && x < 19 && y >= 9 && y < 14;
+            uint8_t expected = in_rect && ((1 + x - 12 + y - 9) & 1) == 0
+                ? 0x21 : 0x7e;
+            if (framebuffer[y * DM2_VP_WIDTH + x] != expected) return 0;
+        }
+    memset(framebuffer, 0x7e, sizeof(framebuffer));
+    rect = (DM2_V1_ViewportRect){ -2, 8, 5, 3 };
+    if (!dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    for (int y = 8; y < 11; ++y)
+        for (int x = 0; x < 3; ++x)
+            if (framebuffer[y * DM2_VP_WIDTH + x] !=
+                (((1 + (x + 2) + (y - 8)) & 1) == 0 ? 0x21 : 0x7e))
+                return 0;
+    group.w = 0;
+    if (dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    /* Towns RECT_47 has a doubled anchor but a native 43x43 bitmap.
+     * The resolved group and panel below use viewport coordinates. */
+    group = (DM2_V1_InterfaceRect){ 228, 40, 92, 87 };
+    rect = (DM2_V1_ViewportRect){ 253, 62, 43, 43 };
+    memset(framebuffer, 0x7e, sizeof(framebuffer));
+    if (!dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    for (int y = 0; y < DM2_VP_HEIGHT; ++y)
+        for (int x = 0; x < DM2_VP_WIDTH; ++x) {
+            int in_rect = x >= 253 && x < 296 && y >= 62 && y < 105;
+            uint8_t expected = in_rect && ((1 + x - 253 + y - 62) & 1) == 0
+                ? 0x21 : 0x7e;
+            if (framebuffer[y * DM2_VP_WIDTH + x] != expected) return 0;
+        }
+    return 1;
+}
+
 int main(void)
 {
     int unselected = selected_status_block_count(0, 0);
@@ -100,6 +151,10 @@ int main(void)
         selected_status_block_count(1, 1) != unselected + 1 ||
         !test_towns_status_strips() || !test_towns_live_event_hero()) {
         fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
+        return 1;
+    }
+    if (!test_source_gray_overlay()) {
+        fputs("FAIL: source gray overlay pixels\n", stderr);
         return 1;
     }
     puts("DM2 selected champion status: ok");

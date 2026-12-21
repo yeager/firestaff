@@ -65,6 +65,20 @@
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
+- Restore the DM1 PC34 champion name prefix when holding champion bones.
+
+- Apply the native DM2 Amiga sleeping-squad overlay after drawing the figures.
+
+- Apply the native DM2 FM Towns sleeping-squad overlay to the source panel rectangle.
+
+- Delay CSB FM Towns resume loading by the native 20 VBlanks without opening the entrance doors.
+
+- Limit DM1 and CSB chained movement to the source's 99 processed squares.
+
+- Apply the native DOS squad gray overlay while sleeping, using the source rectangle and palette.
+
+- Flip DM1 PC door composites before applying the native special masks.
+
 - Draw DM2 DOS spell and leader icons from the original GDAT at source
   rectangles, with live selection and cooldown state. A complete retail HUD
   frame and the photographed later dungeon artifacts remain open.

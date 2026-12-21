@@ -1775,10 +1775,10 @@ static void dm2_v1_fill_rect(DM2_V1_ViewportState *s,
  * transparent, alternating the row phase.  The indexed Towns framebuffer
  * uses the mounted interface palette, so the equivalent source colour is
  * palette entry COLOR_BLACK; this is not a host opacity or flat fill. */
-static void dm2_v1_apply_source_gray_overlay(
-    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
+int dm2_v1_viewport_apply_gray_overlay_pixels(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
+    const DM2_V1_InterfaceRect *group)
 {
-    DM2_V1_InterfaceRect group;
     uint8_t black;
     int local_x;
     int local_y;
@@ -1788,20 +1788,13 @@ static void dm2_v1_apply_source_gray_overlay(
     int x1;
     int y1;
 
-    if (!s || !s->framebuffer || !s->asset_profile || !rect ||
-        !s->gdat_interface_palette_ready ||
-        rect->w <= 0 || rect->h <= 0) {
-        return;
-    }
-    /* DRAW_GRAY_OVERLAY offsets the rectangle into button group 2 before
-     * _44c8_1aca computes its initial phase from the group bitmap stride.
-     * QUERY_EXPANDED_RECT(11) follows the scaled RAW4 anchor chain. */
-    if (!dm2_v1_boot_query_scale_rect(
-            (const DM2_V1_BootProfile *)s->asset_profile,
-            11u, 10000, 10000, &group) || group.w <= 0) return;
-    local_x = rect->x - group.x;
-    local_y = rect->y - group.y;
-    phase = (local_y ^ (local_y * group.w + local_x)) & 1;
+    if (!s || !s->framebuffer || !rect || !group ||
+        !s->gdat_interface_palette_ready || rect->w <= 0 ||
+        rect->h <= 0 || group->w <= 0) return 0;
+    /* DRAW_GRAY_OVERLAY computes its initial phase in the source group. */
+    local_x = rect->x - group->x;
+    local_y = rect->y - group->y;
+    phase = (local_y ^ (local_y * group->w + local_x)) & 1;
     black = s->gdat_interface_palette16[0];
     x0 = rect->x < 0 ? 0 : rect->x;
     y0 = rect->y < 0 ? 0 : rect->y;
@@ -1820,6 +1813,41 @@ static void dm2_v1_apply_source_gray_overlay(
         }
     }
     ++s->gdat_interface_palette_consumed_count;
+    return 1;
+}
+
+static void dm2_v1_apply_source_gray_overlay(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
+{
+    DM2_V1_InterfaceRect group;
+    if (!s || !s->asset_profile ||
+        !dm2_v1_boot_query_scale_rect(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            11u, 10000, 10000, &group)) return;
+    (void)dm2_v1_viewport_apply_gray_overlay_pixels(s, rect, &group);
+}
+
+static int dm2_v1_render_source_sleeping_squad_overlay(DM2_V1_ViewportState *s)
+{
+    DM2_V1_BootExpandedRectReceipt panel;
+    DM2_V1_InterfaceRect group;
+    DM2_V1_ViewportRect rect;
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    /* DRAW_SQUAD_POS_INTERFACE uses expanded RECT_47 in button group 2.
+     * The viewport stores the source anchor in doubled coordinates but
+     * retains the native bitmap dimensions, as in the squad backdrop. */
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &panel) ||
+        !panel.valid || !panel.receipt_hash ||
+        panel.rect.x < 0 || panel.rect.y < 0 ||
+        (panel.rect.x & 1) || (panel.rect.y & 1) ||
+        !dm2_v1_boot_query_scale_rect(profile, 11u, 10000, 10000, &group))
+        return 0;
+    rect = (DM2_V1_ViewportRect){
+        panel.rect.x / 2, panel.rect.y / 2, panel.rect.w, panel.rect.h
+    };
+    return dm2_v1_viewport_apply_gray_overlay_pixels(s, &rect, &group);
 }
 
 /* ── Initialization ───────────────────────────────────────────────── */
@@ -13132,6 +13160,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
         }
+        /* SKWINSPX src/v5/skguidrw.cpp:5035-5075 applies the gray
+         * overlay to expanded RECT_47 after the squad figures. */
+        if (s->hud_party.towns_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14674,
          * 14775-14875 draws the first name in RECT_165+player after the
          * status pane. The inventory-selected living hero's name belongs
@@ -13580,6 +13616,16 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
         }
+        /* SKWINSPX src/v4/skguidrw.cpp:578-583 applies the sleeping
+         * overlay to RECT_47 after DRAW_SQUAD_POS_INTERFACE's figures. */
+        if (amiga_move_arrow_hud && s->hud_party_valid &&
+            s->hud_party.amiga_squad_route_valid &&
+            s->hud_party.dos_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             if (plan.champion_slots[slot].occupied) {
                 if (!dm2_v1_viewport_hud_dynamic_overlay_ready(
@@ -13755,6 +13801,20 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->source_materials_required) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        }
+        /* SKWINDOS/dm2bya.cpp:2458-2512, SKW_29ee_0396:
+         * DRAW_SQUAD_POS_INTERFACE applies DRAW_GRAY_OVERLAY to expanded
+         * RECT_47 after the figures when the player is sleeping. */
+        if (source_native_hud && s->asset_loader &&
+            s->asset_loader->gdat_version == 5u &&
+            !s->asset_loader->big_endian && s->hud_party_valid &&
+            s->hud_party.dos_squad_route_valid &&
+            s->hud_party.dos_sleeping_source_bound &&
+            s->hud_party.dos_sleeping) {
+            if (!dm2_v1_render_source_sleeping_squad_overlay(s)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            }
         }
     }
 }

@@ -178,6 +178,32 @@ int main(void)
                    dm1_v1_f0111_composed_source_xy_pc34(
                        96, 88, 96, 0, 0, &sx, &sy), 0);
     }
+    {
+        /* F1006/F1030 precede F0109's special masks. The mask remains
+         * anchored in the flipped temporary bitmap. */
+        static const unsigned char expected[4][6] = {
+            {0, 1, 2, 3, 4, 5}, {2, 1, 0, 5, 4, 3},
+            {3, 4, 5, 0, 1, 2}, {5, 4, 3, 2, 1, 0}
+        };
+        for (int flip = 0; flip < 4; ++flip) {
+            unsigned char pixels[6] = {0, 1, 2, 3, 4, 5};
+            expect_int("compose.flip", dm1_v1_f0111_flip_composite_pc34(
+                pixels, sizeof(pixels), 3, 2, flip), 1);
+            for (int i = 0; i < 6; ++i)
+                expect_int("compose.flip.pixel", pixels[i], expected[flip][i]);
+            pixels[0] = 9;
+            expect_int("compose.mask.anchored", pixels[0], 9);
+            expect_int("compose.mask.other", pixels[5], expected[flip][5]);
+        }
+        {
+            unsigned char pixels[6] = {0, 1, 2, 3, 4, 5};
+            expect_int("compose.capacity", dm1_v1_f0111_flip_composite_pc34(
+                pixels, 5, 3, 2, 1), 0);
+            expect_int("compose.invalid.flip", dm1_v1_f0111_flip_composite_pc34(
+                pixels, sizeof(pixels), 3, 2, 4), 0);
+            expect_int("compose.unchanged", pixels[0], 0);
+        }
+    }
 
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
