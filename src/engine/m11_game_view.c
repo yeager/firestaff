@@ -9688,6 +9688,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
     const uint8_t *coordinate;
     uint16_t graphic;
     uint16_t thing;
+    uint16_t inscription_thing = CSB_THING_ENDOFLIST;
     unsigned local_ordinal = 0u;
     unsigned global_ordinal;
     unsigned coordinate_set;
@@ -9699,6 +9700,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
     unsigned sample_height;
     unsigned target_width;
     unsigned target_height;
+    unsigned draw_height;
     unsigned blit_bitmap_width;
     int16_t blit_source_x;
     CSB_V1_AtariF0132VisibleSpan visible_span;
@@ -9781,6 +9783,15 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const uint8_t *record;
         int size = 0;
         if (type > CSB_THING_TYPE_SENSOR) break;
+        /* ReDMCSB DUNGEON.C F0172:2573-2593 publishes the last visible
+         * C02 on a non-back face to square-wide G0290. */
+        if (type == CSB_THING_TYPE_TEXTSTRING &&
+            (((thing >> 14) - runtime->party_dir) & 3) != 0u) {
+            record = csb_v1_dungeon_get_thing_record(
+                dungeon, thing, NULL, NULL, &size);
+            if (record && size >= 4 && (record[2] & 1u))
+                inscription_thing = thing;
+        }
         if ((((thing >> 14) - runtime->party_dir) & 3) ==
                 (int)side_for_view[view_index]) {
             uint16_t flags;
@@ -9939,7 +9950,22 @@ static int m11_csb_atari_st_draw_wall_ornament(
         }
         return 0;
     }
-    for (y = 0u; y < target_height; ++y) {
+    draw_height = target_height;
+    if (local_ordinal == (unsigned)dungeon->map_wall_ornament_count[
+            runtime->current_level] && view_index < 12u) {
+        uint8_t glyphs[256];
+        size_t count = 0u;
+        if (inscription_thing != CSB_THING_ENDOFLIST &&
+            csb_v1_m648_decode_glyphs(runtime, inscription_thing, glyphs,
+                                    sizeof(glyphs), &count)) {
+            unsigned lines = 1u;
+            for (size_t i = 0u; i < count; ++i)
+                if (glyphs[i] == 0x80u) ++lines;
+            draw_height = csb_v1_atari_f0107_inscription_height(
+                view_index, lines, source_y, target_height);
+        }
+    }
+    for (y = 0u; y < draw_height; ++y) {
         const int sy = route.presentation == 1u ? (int)y :
             csb_v1_atari_f0115_scaled_pixel(sample_height, target_height, y);
         if (sy < 0) continue;

@@ -1,3 +1,10 @@
+## Atari inscription plaque clipping
+
+ST20/ST21 use MEDIA009. F0107 now clips plaque output at the
+source G0204 inclusive bottom coordinate for the visible line count,
+preserving the source scaling. A focused trv2 test covers 12 views and
+one to three lines. Full compositor image comparison remains pending.
+
 ## Atari native wall mirroring
 
 F1000 now flips complete 32-pixel groups and shifts partial groups using
