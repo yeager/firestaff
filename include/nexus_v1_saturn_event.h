@@ -70,6 +70,12 @@ int nexus_v1_saturn_magic_window_apply(
 int nexus_v1_saturn_magic_window_apply_ram(uint8_t *high, size_t size, int verified,
     const Nexus_V1_SaturnEvent *event, uint32_t entry_object);
 
+/* Apply the dispatcher case including its context flag byte at R8 + 3.
+ * context_address is the verified Saturn address of R8. Handler callbacks
+ * remain caller-owned. Invalid or ignored events leave memory unchanged. */
+int nexus_v1_saturn_magic_dispatch_ram(uint8_t *high, size_t size, int verified,
+    const Nexus_V1_SaturnEvent *event, uint32_t context_address, uint32_t entry_object);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

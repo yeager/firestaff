@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int probe_window_ram(uint32_t object) {
+static int probe_window_ram(uint32_t object, uint32_t context) {
     const size_t size = 0x100000U;
     Nexus_V1_SaturnEvent event = {NEXUS_EV_GO_SPELL, 0, 0};
     uint8_t *ram = malloc(size), *before = malloc(size);
@@ -17,9 +17,12 @@ static int probe_window_ram(uint32_t object) {
         memcmp(before, ram, size) ||
         nexus_v1_saturn_magic_window_apply_ram(ram, size, 1, &event, 0) != -1 ||
         memcmp(before, ram, size) ||
-        nexus_v1_saturn_magic_window_apply_ram(ram, size, 1, &event, object) != 1 ||
+        nexus_v1_saturn_magic_dispatch_ram(ram, size, 1, &event, 0x06100000U, object) != -1 ||
+        nexus_v1_saturn_magic_dispatch_ram(ram, size, 1, &event, 0x060798d9U, object) != -1 ||
+        memcmp(before, ram, size) ||
+        nexus_v1_saturn_magic_dispatch_ram(ram, size, 1, &event, context, object) != 1 ||
         fwrite(ram, 1, size, stdout) != size ||
-        nexus_v1_saturn_magic_window_apply_ram(ram, size, 1, &event, object) != 1 ||
+        nexus_v1_saturn_magic_dispatch_ram(ram, size, 1, &event, context, object) != 1 ||
         fwrite(ram, 1, size, stdout) != size) goto done;
     ok = 1;
 done:
@@ -38,8 +41,9 @@ int main(int argc, char **argv) {
     FILE *file;
     long size;
     int result;
-    if (argc == 3 && !strcmp(argv[1], "--ram"))
-        return probe_window_ram((uint32_t)strtoul(argv[2], NULL, 0));
+    if (argc == 4 && !strcmp(argv[1], "--ram"))
+        return probe_window_ram((uint32_t)strtoul(argv[2], NULL, 0),
+            (uint32_t)strtoul(argv[3], NULL, 0));
     if (argc != 13) return 1;
     previous = (unsigned)strtoul(argv[2], NULL, 0);
     current = (unsigned)strtoul(argv[3], NULL, 0);

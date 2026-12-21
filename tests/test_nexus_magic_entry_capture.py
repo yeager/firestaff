@@ -86,13 +86,22 @@ def main():
         [sys.argv[1], dm, str(previous), str(current), str(enable), str(active),
          *map(str, initial), str(entry_object), str(auxiliary)], text=True).splitlines()
     assert result[2] == "21 0 0 1886", result
-    projected = subprocess.check_output([sys.argv[1], "--ram", str(entry_object)], input=before)
+    # The dispatcher reads/writes @(3,R8), after the handler returns.
+    assert image[0x778:0x78a] == bytes.fromhex(
+        "8483a005c97fd263420b00098483cb80a1fa")
+    assert image[0x78a:0x78c] == bytes.fromhex("8083")
+    context = int(regs[0]["r8"], 0)
+    assert 0x06000000 <= context <= 0x060ffffc
+    projected = subprocess.check_output(
+        [sys.argv[1], "--ram", str(entry_object), str(context)], input=before)
     assert len(projected) == 2 * len(before)
     for index, line in enumerate(result[:2]):
         expected = bytearray(before)
         values = list(map(int, line.split()[1:]))
         for address, value in zip(addresses, values):
             struct.pack_into(">I", expected, address, value)
+        flag = context - 0x06000000 + 3
+        expected[flag] = (expected[flag] | 0x80) if index == 0 else (expected[flag] & 0x7f)
         assert projected[index * len(before):(index + 1) * len(before)] == expected
     for line, label, trace in ((result[0], "enter", entry), (result[1], "exit", exit_)):
         words = line.split()

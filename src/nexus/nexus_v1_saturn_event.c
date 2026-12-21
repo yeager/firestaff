@@ -109,6 +109,26 @@ int nexus_v1_saturn_magic_window_apply_ram(uint8_t *high, size_t size, int verif
     return 1;
 }
 
+int nexus_v1_saturn_magic_dispatch_ram(uint8_t *high, size_t size, int verified,
+    const Nexus_V1_SaturnEvent *event, uint32_t context_address, uint32_t entry_object) {
+    static const size_t globals[] = {0x798dc, 0x798e0, 0x79b18, 0x79afc, 0x79ae8, 0x7985c};
+    size_t flag, i;
+    uint32_t active;
+    int result;
+    if (!high || size != 0x100000U || verified != 1 || !event ||
+        context_address < 0x06000000U || context_address > 0x060ffffcU) return -1;
+    flag = (size_t)(context_address - 0x06000000U) + 3U;
+    for (i = 0; i < sizeof(globals) / sizeof(globals[0]); ++i)
+        if (flag >= globals[i] && flag < globals[i] + 4U) return -1;
+    if (flag == 0x80090U || flag == 0x80091U) return -1;
+    active = magic_ram_long(high + 0x79ae8);
+    result = nexus_v1_saturn_magic_window_apply_ram(high, size, verified, event, entry_object);
+    if (result != 1) return result;
+    if (active) high[flag] &= 0x7fU;
+    else high[flag] |= 0x80U;
+    return 1;
+}
+
 static uint16_t read_be16(const uint8_t *data) {
     return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
 }

@@ -207,6 +207,12 @@ The capture test compares both transitions with the SH-2 trace and checks
 that every other byte in the image remains unchanged. This bridge does not
 open the desktop window or execute the entry handler.
 
+`nexus_v1_saturn_magic_dispatch_ram` additionally applies the dispatcher’s
+bit-7 update at the verified R8 context address plus three. The retail
+instructions set the bit after entry and clear it after exit. The capture
+test checks those instructions and obtains R8 from the Ymir register trace.
+The caller still owns the entry object and handler callbacks.
+
 ## Host ring input
 
 `nexus_v1_magic_composer_input` resolves a direction edge or pointer click
