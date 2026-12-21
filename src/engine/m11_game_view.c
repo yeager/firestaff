@@ -101332,6 +101332,45 @@ static void m11_draw_dm2_inventory_name(
                 }
 }
 
+/* SKWINSPX v5 skguidr5.cpp:4460-4489 redraws the CHARSHEET option
+ * pictures after the background. Opening the sheet invalidates all five
+ * options. v1e0288 suppresses name, disk and sleep during recruitment.
+ * The normal mouse modes v1d26a0/2 default to 7/5, clearing bit 0x10.
+ * Other option bits are set by uiinput.cpp case 13; their modal owners
+ * and v1d26a0/2 settings are not yet bound. Eye hold is v1e0228 and
+ * does not set any of these bits. */
+static void m11_draw_dm2_inventory_options(
+    const M11_GameViewState *state, const DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer, int width, int height)
+{
+    static const struct {
+        uint8_t entry;
+        uint16_t rect, mask;
+    } options[] = {
+        {0x11u, 0x238u, 0x10u}, {0x13u, 0x267u, 0x01u},
+        {0x0fu, 0x232u, 0x08u}, {0x0du, 0x234u, 0x04u},
+        {0x0bu, 0x236u, 0x02u}
+    };
+    int event_hero, next_champion;
+    if (!state || !profile || !loader || !framebuffer ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() < 0 ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion)) return;
+    (void)event_hero;
+    for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
+        DM2_V1_SkprojectCharsheetOptionIconReceipt icon;
+        const uint16_t active = 0u;
+        if (next_champion != 0 && i >= 1u && i <= 3u) continue;
+        if (!dm2_v1_skproject_draw_charsheet_option_icon(
+                options[i].entry, options[i].rect, options[i].mask,
+                active, &icon) || !icon.valid) continue;
+        m11_draw_dm2_inventory_glyph(framebuffer, width, height, loader,
+                                     icon.cls4_drawn, icon.rect_no);
+    }
+}
+
 static int m11_draw_dm2_source_inventory_panel(
     const M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -101474,6 +101513,8 @@ static int m11_draw_dm2_source_inventory_panel(
         if (is_dos)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);
+        m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
+                                      framebuffer_width, framebuffer_height);
         m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
                                    framebuffer_height);
         return 1;
@@ -101490,6 +101531,8 @@ static int m11_draw_dm2_source_inventory_panel(
     m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                         framebuffer_width,
                                         framebuffer_height, loader);
+    m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
+                                  framebuffer_width, framebuffer_height);
     m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
                                framebuffer_height);
     return 1;

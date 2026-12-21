@@ -1,3 +1,10 @@
+## DOS character-sheet option pictures
+
+The inventory panel now draws the five source GDAT option pictures in
+their normal state and suppresses the three source-hidden options while
+a recruit is pending. Original DOS image and rectangle checks passed.
+The full M11 original-media frame test remains open.
+
 ## DOS inventory champion name
 
 The selected champion's full name is drawn after the inventory panel

@@ -1,3 +1,10 @@
+## DOS character-sheet option state
+
+The normal option pictures are drawn, but source UI mode variables
+v1d26a0/2 and option flags v1e100c are not yet owned by the runtime.
+Bind the event-table case 13 transitions and redraw tracking before
+claiming pressed-state and modal parity for the five options.
+
 ## Native damage indicator ownership
 
 SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
