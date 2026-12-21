@@ -55,6 +55,7 @@ bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 /* US $4E31 direct-bank callee, through its mapper return and branch. */
 /* US selected bitmap call prefix, through the MPR5 mapper. */
+unsigned theron_v1_startup_4e44_outline_shift(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_4e44_outline_pixel_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_4e44_pixel_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_4e44_pixel_call(TheronV1SceneColdMappedBus *,

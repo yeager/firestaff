@@ -16811,3 +16811,10 @@ Strict replay reached JP $DB02 and US $4F0B with zero position changes.
 Original-media tests cover the JP $BA4A bitmap prefix and the regional
 BRAM renderer preflight. Strict replay reached JP $B8DF and US $4F0B
 with zero position changes.
+
+## 2026-12-21 — regional return and BRAM service
+
+Original-media tests cover the US outline return and its bounded inline
+context through $457E. The BRAM renderer tests cover regional preflight and
+System Card handoffs. Strict replay reached JP $B8DF and US $BACD with
+zero position changes.

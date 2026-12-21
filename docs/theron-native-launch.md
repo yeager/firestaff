@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $B8DF at frame 3379 and US $4F0B at
+Strict native replay reaches JP $B8DF at frame 3379 and US $BACD at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.

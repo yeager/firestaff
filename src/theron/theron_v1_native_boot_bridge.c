@@ -3530,7 +3530,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (!step_startup_scene(b,&q)) return boundary(b,0);
                 return q;
             }
-            if (h->cpu.pc>=0xdafcu && h->cpu.pc<=0xdb13u) {
+            if ((h->cpu.pc>=0xdafcu && h->cpu.pc<=0xdb13u) ||
+                (h->cpu.pc>=0xdb68u && h->cpu.pc<=0xdb9cu)) {
                 if (!lub_dispatch_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -5233,6 +5234,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             uint8_t prior=h->cpu.p;
             if (!theron_v1_startup_4f30_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            if (h->cpu.pc==0x4628u && h->cpu.sp==0xe7u) {
+                /* The combined outline returns through the same low-US
+                 * far wrapper as the initial bitmap call. */
+                b->startup_low_us_restore=true;
+                b->startup_phase=START_RESTORE;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

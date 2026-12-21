@@ -4240,3 +4240,6 @@ native movement and game-driven persistent save and reload from a cold launch.
 
 Continue the JP $B8DF and US $4F0B boundaries. Verify interactive native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $B8DF and US $BACD strict boundaries. Verify native
+movement and game-driven persistent save and reload from a cold launch.

@@ -8,7 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t ram[8192],cd[262144],bram[2048];
+static uint8_t ram[8192],cd[262144],bram[2048],card[262144];
+static bool card_loaded;
 static bool rd_io(void *p,uint32_t a,uint8_t *v) { (void)p;(void)a;*v=0;return true; }
 static unsigned vdc_writes;
 static uint8_t vdc_reg[540],vdc_value[540];
@@ -33,6 +34,7 @@ static void region(const char *track,bool jp)
  assert(hash==(jp ? 0x199afaa7u : 0xb0358083u));
  TheronV1SceneColdBusStorage st={.main_ram=ram,.main_size=sizeof ram,
   .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram,
+  .system_rom=card_loaded ? card : NULL,.rom_size=card_loaded ? sizeof card : 0,
   .read_other=rd_io,.write_other=wr_io};
  uint8_t mpr[]={0xff,0xf8,0x80,0x81,0xf7,0x83,0x84,0};
  TheronV1SceneColdHost h={.bound=true,.waiting=true,.cpu={.pc=0xe057,.sp=0xfd},
@@ -280,6 +282,36 @@ static void region(const char *track,bool jp)
   assert(h.cpu.pc==0x4a37 && read_at(&h.bus,0x2600)==0xaa &&
          read_at(&h.bus,0x20fa)==0 && read_at(&h.bus,0x20fb)==0x26);
  }
+ /* The regional call preserves its real nested frame. The JP
+  * System Card trampoline reaches $F1E3; US draws the source tile. */
+ if(jp) {
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+         cycles==7 && h.cpu.pc==0xe060 && h.cpu.sp==0xc3);
+  if(card_loaded) {
+   card[0x60]^=1;
+   assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+   card[0x60]^=1;
+  }
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+         cycles==4 && h.cpu.pc==0xf124);
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+         cycles==7 && h.cpu.pc==0xf1e3 && h.cpu.sp==0xc1);
+  assert(read_at(&h.bus,0x21c2)==0x26 && read_at(&h.bus,0x21c3)==0xf1);
+ } else {
+  uint8_t glyph[8];
+  write_at(&h.bus,0x20f8,0x35);
+  for(unsigned i=0;i<8;i++) glyph[i]=read_at(&h.bus,(uint16_t)(0x4e51+i));
+  for(unsigned i=0;i<16;i++) write_at(&h.bus,(uint16_t)(0x2600+i),0xaa);
+  h.cpu.x=0x63;h.cpu.y=0x87;
+  n=0;
+  while(h.cpu.pc!=0x49de && n++<1000)
+   assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+  assert(h.cpu.pc==0x49de && h.cpu.sp==0xc5 && h.cpu.x==0x63 && h.cpu.y==0x87);
+  for(unsigned i=0;i<8;i++) {
+   assert(read_at(&h.bus,(uint16_t)(0x2600+2*i))==glyph[i]);
+   assert(read_at(&h.bus,(uint16_t)(0x2601+2*i))==0xaa);
+  }
+ }
  /* At the exact upper limit the renderer returns carry set without
   * entering the service. The point wrapper restores all four bytes. */
  h.cpu=(TheronV1ColdCpu){.pc=0x4800,.sp=0xd1};
@@ -379,6 +411,16 @@ int main(void)
  FILE *f=fopen(bp,"rb");assert(f && fread(bram,1,2048,f)==2048 && fgetc(f)==EOF);fclose(f);
  uint32_t hash=2166136261u;for(unsigned i=0;i<2048;i++) hash=(hash^bram[i])*16777619u;
  assert(hash==0xbc90dd08u);
+ const char *cp=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+ if(cp) {
+  f=fopen(cp,"rb");uint8_t header[512];
+  assert(f && fread(header,1,sizeof header,f)==sizeof header &&
+         fread(card,1,sizeof card,f)==sizeof card && fgetc(f)==EOF);
+  fclose(f);
+  hash=2166136261u;
+  for(unsigned i=0;i<sizeof card;i++) hash=(hash^card[i])*16777619u;
+  assert(hash==0xc145fdafu);card_loaded=true;
+ }
  region(jp,true);region(us,false);
  puts("Original JP/US startup directory list and regional BM prefix passed");return 0;
 }

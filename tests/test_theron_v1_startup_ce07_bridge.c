@@ -4309,6 +4309,8 @@ static void check_region(const char *path,const char *md5,bool jp)
         TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
         probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
         probe->phase=BOOT_LOADED; probe->startup_ready=true;
+        assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,
+            &probe->startup_far_source));
         probe->startup_far_source.jp=false; probe->speed=THERON_CPU_CLOCK_HIGH;
         ph->bus.mpr[2]=0x68; ph->bus.mpr[3]=0x6f;
         ph->bus.mpr[4]=0x70; ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x69;
@@ -4318,27 +4320,38 @@ static void check_region(const char *path,const char *md5,bool jp)
         memcpy(ram+0x1e6,outer,sizeof outer);
         ram[0x1e4]=0xc7; ram[0x1e5]=0x4e;
         ram[0]=0x68; ram[0x8b]=0; ram[0xba]=0; ram[0xbb]=0;
+        /* Saved one-byte inline context from $D974's $01 descriptor. */
+        ram[0xd6]=1; ram[0x300]=1;
+        /* Saved one-byte inline context from $D974's $01 descriptor. */
+        ram[0xd6]=1; ram[0x300]=1;
         ph->cpu=(TheronV1ColdCpu){.pc=0x4f40,.sp=0xe3,.p=0,.a=1};
         assert(theron_v1_selected_pixel_read(raw,(size_t)len,md5,&probe->startup_pixel_source));
         assert(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&probe->startup_bitmap_source));
         assert(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&probe->startup_rect_source));
         assert(theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
         ram[0x1e6]^=1; assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
-        unsigned n=0,returns=0,bsr=0,second=0;
-        while(ph->cpu.pc!=0x4f0bu && n++<4000000u) {
+        unsigned n=0,returns=0,bsr=0,second=0,combined=0,fall=0;
+        while(ph->cpu.pc!=0xdafcu && n++<4000000u) {
             returns+=ph->cpu.pc==0x4f40;
-            bsr+=ph->cpu.pc==0x4ee0;
+            bsr+=ph->cpu.pc==0x4ee0 || ph->cpu.pc==0x4eec;
             second+=ph->cpu.pc==0x4f38;
+            combined+=ph->cpu.pc==0x4f0b;
+            fall+=ph->cpu.pc==0x4f0b && ph->cpu.sp==0xe5;
+            if(ph->cpu.pc==0x4f0b) {
+                assert(theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+                ram[0x1e6]^=1; assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+                ram[0x1e6]^=1;
+            }
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
             if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
-                "US regional outline stopped %04x sp %02x rr %d n %u\n",
+                "US combined outline stopped %04x sp %02x rr %d n %u\n",
                 ph->cpu.pc,ph->cpu.sp,rr,n);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
-        assert(n<4000000u && returns==3 && bsr==1 && second==2 &&
-            ph->cpu.sp==0xe3 && !probe->tia.active);
-        assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+        assert(n<4000000u && returns==3 && bsr==2 && second==2 &&
+            combined==3 && fall==1 && ph->cpu.sp==0xee && ph->bus.mpr[6]==0x6a &&
+            !probe->startup_low_us_restore && !probe->tia.active);
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);

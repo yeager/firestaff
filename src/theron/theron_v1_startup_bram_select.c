@@ -352,6 +352,8 @@ static const uint8_t check_clear_jp[]={0xad,0x6a,0x47,0x85,0xfa,0xad,0x6b,0x47,0
 static const uint16_t check_clear_pc_jp[]={0x4a14,0x4a17,0x4a19,0x4a1c,0x4a1e,0x4a20,0x4a22,0x4a24,0x4a25,0x4a26,0x4a28,0x4a29,0x4a2a,0x4a2c,0x4a2d,0x4a2f,0x4a31,0x4a33,0x4a35};
 static const uint8_t check_clear_us[]={0xad,0x6a,0x47,0x85,0xfa,0xad,0x6b,0x47,0x85,0xfb};
 static const uint16_t check_clear_pc_us[]={0x49d1,0x49d4,0x49d6,0x49d9};
+static const uint8_t check_tile_us[]={0xda,0x5a,0xa5,0xf8,0x64,0xf8,0x64,0xf9,0x38,0xe9,0x20,0x0a,0x26,0xf9,0x0a,0x26,0xf9,0x0a,0x26,0xf9,0x18,0x69,0xa9,0x85,0xf8,0xa5,0xf9,0x69,0x4d,0x85,0xf9,0xa0,0x07,0xa2,0x0e,0xb1,0xf8,0x02,0x91,0xfa,0x02,0xca,0xca,0x88,0x10,0xf5,0x7a,0xfa,0x60};
+static const uint16_t check_tile_pc_us[]={0x4bae,0x4baf,0x4bb0,0x4bb2,0x4bb4,0x4bb6,0x4bb7,0x4bb9,0x4bba,0x4bbc,0x4bbd,0x4bbf,0x4bc0,0x4bc2,0x4bc3,0x4bc5,0x4bc7,0x4bc9,0x4bcb,0x4bcd,0x4bcf,0x4bd1,0x4bd3,0x4bd4,0x4bd6,0x4bd7,0x4bd8,0x4bd9,0x4bda,0x4bdc,0x4bdd,0x4bde};
 static bool check_contains(uint16_t pc,const uint16_t *list,unsigned n)
 {
     for(unsigned i=0;i<n;i++) if(pc==list[i]) return true;
@@ -384,6 +386,9 @@ static int check_kind(uint16_t pc,bool jp)
     if(CHECK_IN(point)) return 13;
     if(CHECK_IN(pre)) return 14;
     if(CHECK_IN(clear)) return 15;
+    if(!jp && check_contains(pc,check_tile_pc_us,sizeof check_tile_pc_us/sizeof(uint16_t))) return 16;
+    if(jp && (pc==0xe060 || pc==0xf124)) return 17;
+    if(pc==(jp ? 0x4a37 : 0x49db)) return 18;
 #undef CHECK_IN
     return -1;
 }
@@ -415,7 +420,19 @@ static bool check_owns(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,bo
             off<=21 ? 2u : off<=24 ? 1u : 0u;
         return frame(b,c->sp,depth,0x4802) && check_frame(b,c->sp,depth+2u);
     }
-    if(kind==15)
+    if(kind==16) {
+        unsigned off=(unsigned)(c->pc-0x4bae);
+        unsigned depth=off==0 || off==48 ? 0u : off==1 || off==47 ? 1u : 2u;
+        return frame(b,c->sp,depth,0x49dd) &&
+            frame(b,c->sp,depth+2u,0x4991) &&
+            frame(b,c->sp,depth+6u,0x4881) &&
+            frame(b,c->sp,depth+12u,0x4802) && check_frame(b,c->sp,depth+14u);
+    }
+    if(kind==17)
+        return frame(b,c->sp,0,0x4a39) && frame(b,c->sp,2,0x49b9) &&
+            frame(b,c->sp,6,0x48a5) && frame(b,c->sp,12,0x4802) &&
+            check_frame(b,c->sp,14);
+    if(kind==15 || kind==18)
         return frame(b,c->sp,0,jp ? 0x49b9 : 0x4991) &&
             frame(b,c->sp,4,jp ? 0x48a5 : 0x4881) &&
             frame(b,c->sp,10,0x4802) && check_frame(b,c->sp,12);
@@ -439,6 +456,18 @@ static bool check_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
     unsigned *cycles,bool jp)
 {
     int kind=check_kind(cpu->pc,jp);
+    if(kind==17) {
+        const uint8_t *rom=b->storage.system_rom;
+        if(rom && (rom[0x60]!=0x4c || rom[0x61]!=0x24 || rom[0x62]!=0xf1 ||
+            rom[0x1124]!=0x20 || rom[0x1125]!=0xe3 || rom[0x1126]!=0xf1)) return false;
+        TheronV1ColdCpu c=*cpu;
+        if(c.pc==0xe060) { c.pc=0xf124;*cycles=4; }
+        else {
+            if(!select_push(b,&c,0xf1) || !select_push(b,&c,0x26)) return false;
+            c.pc=0xf1e3;*cycles=7;
+        }
+        *cpu=c;return true;
+    }
     if(kind==14 && cpu->pc==(jp ? 0x49d5 : 0x499f)) {
         uint8_t op,lo,hi;
         TheronV1ColdCpu c=*cpu;
@@ -483,6 +512,11 @@ static bool check_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
         len=jp ? sizeof check_pre_jp : sizeof check_pre_us;break;
     case 15: code=jp ? check_clear_jp : check_clear_us; base=jp ? 0x4a14 : 0x49d1;
         len=jp ? sizeof check_clear_jp : sizeof check_clear_us;break;
+    case 16: code=check_tile_us; base=0x4bae;len=sizeof check_tile_us;break;
+    case 18: {
+        static const uint8_t call_jp[]={0x20,0x60,0xe0},call_us[]={0x20,0xae,0x4b};
+        code=jp ? call_jp : call_us; base=jp ? 0x4a37 : 0x49db;len=3;break;
+    }
     default: return false;
     }
     if(kind<0 || !message_bytes(b,base,code,len)) return false;
@@ -528,6 +562,44 @@ static bool check_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
         else if(ins[0]==0xfa) c.x=lo;
         else c.y=lo;
         select_nz(&c,lo);++c.pc;n=4;break;
+    case 0x64:
+        if(!wr(b,(uint16_t)(0x2000u|ins[1]),0)) return false;
+        c.pc+=2;n=4;break;
+    case 0xe9: {
+        uint8_t v=ins[1],old=c.a;
+        unsigned sum=(unsigned)old+(uint8_t)~v+(c.p&1u);
+        uint8_t r=(uint8_t)sum;
+        c.p=(uint8_t)((c.p&~0x41u)|(sum>255u ? 1u : 0u)|
+            (((old^v)&(old^r)&0x80u) ? 0x40u : 0u));
+        c.a=r;select_nz(&c,r);c.pc+=2;n=2;break;
+    }
+    case 0x0a:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7));c.a<<=1;
+        select_nz(&c,c.a);++c.pc;n=2;break;
+    case 0x26: {
+        uint8_t v;
+        if(!rd(b,(uint16_t)(0x2000u|ins[1]),&v)) return false;
+        unsigned r=(unsigned)v*2u+(c.p&1u);
+        c.p=(uint8_t)((c.p&~1u)|(r>255u ? 1u : 0u));v=(uint8_t)r;
+        if(!wr(b,(uint16_t)(0x2000u|ins[1]),v)) return false;
+        select_nz(&c,v);c.pc+=2;n=6;break;
+    }
+    case 0xa0: c.y=ins[1];select_nz(&c,c.y);c.pc+=2;n=2;break;
+    case 0xb1: {
+        uint8_t lo,hi;
+        if(!rd(b,(uint16_t)(0x2000u|ins[1]),&lo) ||
+           !rd(b,(uint16_t)(0x2000u|(uint8_t)(ins[1]+1u)),&hi) ||
+           !rd(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a)) return false;
+        select_nz(&c,c.a);c.pc+=2;n=7;break;
+    }
+    case 0x02: {
+        uint8_t v=c.x;c.x=c.y;c.y=v;++c.pc;n=3;break;
+    }
+    case 0x10: {
+        bool take=!(c.p&0x80u);
+        c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)ins[1] : 0));
+        n=take ? 4 : 2;break;
+    }
     case 0xa2: c.x=ins[1];select_nz(&c,c.x);c.pc+=2;n=2;break;
     case 0x62: c.a=0;++c.pc;n=2;break;
     case 0x91: {
