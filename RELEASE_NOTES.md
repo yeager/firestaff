@@ -2,6 +2,7 @@
 
 - Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
+- Allow CSB footprints on open fake walls without the random ornament bit.
 
 - Correct DM1 PC 3.4 teleporter field packing and mask composition.
 - Correct CSB Atari inscription selection for rear-cell sensors.
