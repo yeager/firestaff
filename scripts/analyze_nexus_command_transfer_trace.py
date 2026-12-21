@@ -66,7 +66,8 @@ def main():
         raise ValueError('Write count differs from receipt')
     commands = source_commands(writes)
     target_rows = rows(args.capture, 'vdp1-command-trace.csv')
-    for frame, expected_delta in (('0', 0x1870), ('1', -0x1870)):
+    sources, targets = {}, {}
+    for frame in ('0', '1'):
         source, target = collections.defaultdict(list), collections.defaultdict(list)
         for f, (_, data, written) in commands:
             if f != frame:
@@ -83,18 +84,24 @@ def main():
                 continue
             words = [0 if i in (1, 15) else value(row, 'word'+str(i)) for i in range(16)]
             target[command_key(words)].append(words[14])
-        counts = collections.Counter()
-        for key, gourauds in source.items():
-            if len(gourauds) != 1 or len(target.get(key, ())) != 1:
-                raise ValueError('Face command has no unique VDP1 match')
-            kind = key[0] & 15
-            delta = expected_delta if kind in (2, 3) else 0
-            if (target[key][0] - gourauds[0]) & 0xffff != delta & 0xffff:
-                raise ValueError('Gouraud address relocation differs')
-            counts[kind] += 1
-        if counts != {2: 132, 4: 28}:
-            raise ValueError(f'Unexpected face counts for frame {frame}: {counts}')
-        print('Frame', frame, 'matched command types', dict(counts), 'texture Gouraud delta', hex(expected_delta))
+        sources[frame], targets[frame] = source, target
+    for frame in ('0', '1'):
+        for target_frame in ('0', '1'):
+            source, target = sources[frame], targets[target_frame]
+            expected_delta = 0 if frame != target_frame else (0x1870 if frame == '0' else -0x1870)
+            counts = collections.Counter()
+            for key, gourauds in source.items():
+                if len(gourauds) != 1 or len(target.get(key, ())) != 1:
+                    raise ValueError('Face command has no unique VDP1 match')
+                kind = key[0] & 15
+                delta = expected_delta if kind in (2, 3) else 0
+                if (target[key][0] - gourauds[0]) & 0xffff != delta & 0xffff:
+                    raise ValueError('Gouraud address difference changed')
+                counts[kind] += 1
+            if counts != {2: 132, 4: 28}:
+                raise ValueError(f'Unexpected face counts for frame {frame}: {counts}')
+            print('SH-2 frame', frame, 'VDP1 frame', target_frame, 'matched', dict(counts),
+                  'texture Gouraud difference', hex(expected_delta))
 
 
 if __name__ == '__main__':

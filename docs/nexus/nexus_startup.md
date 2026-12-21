@@ -5971,10 +5971,13 @@ same Ymir run. The SH-2 trace has 8,866 rows and no dropped rows. For each
 of frames 0 and 1, all 132 textured and 28 flat face commands have a unique
 VDP1 match on their control, colour, drawing mode, corners and applicable
 texture fields. Link and reserved words are excluded because the transfer
-can rewrite them. The textured Gouraud word differs by +0x1870 in frame 0
-and -0x1870 in frame 1. The flat word matches. These observations establish
-field correspondence for the captured commands. They do not prove complete
-command ordering, texture ownership or final pixel composition.
+can rewrite them. Within the same numbered frame the textured Gouraud word
+differs by +0x1870 in frame 0 and -0x1870 in frame 1. Comparing the SH-2
+stores with the other frame's VDP1 records gives an exact Gouraud match for
+all 160 commands in each direction. This is consistent with alternating
+command buffers and a display consuming an earlier submission. The sample
+does not establish the full scheduling or buffer ownership. Command ordering,
+texture ownership and final pixel composition remain open.
 
 ```sh
 python3 -B scripts/analyze_nexus_command_transfer_trace.py <packet-writes-directory>
