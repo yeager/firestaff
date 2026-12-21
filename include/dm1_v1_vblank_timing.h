@@ -45,6 +45,11 @@ extern "C" {
  * instead of emitting catch-up frames. */
 uint64_t DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(uint64_t elapsedMs);
 
+/* A host present may itself wait for a display refresh. Count that time
+ * toward the source retrace rather than waiting for another one afterward. */
+uint64_t DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(
+    uint64_t presentStartedMs, uint64_t presentEndedMs);
+
 /* PAL vertical blank frequency: 50 Hz */
 #define DM1_V1_PAL_VBLANK_HZ                50
 

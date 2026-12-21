@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Bind the DM2 HUD highlight to the source event hero.
+
+- Hide floor objects on diagonal closed DM1 fake walls as in F0172.
+
+- Avoid an extra retrace wait after blocking DM1 PC selector presents.
+
 - Omit the dragged DM2 FM Towns formation figure and aura as in the source.
 
 - Follow DM1 PC source ordering for closed fake-wall ornaments and out-of-map alcoves.

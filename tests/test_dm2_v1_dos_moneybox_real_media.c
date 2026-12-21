@@ -1460,6 +1460,34 @@ done:
     return ok;
 }
 
+static int test_event_hero_hud_owner(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_BootRuntimeRenderReceipt render = {0};
+    DM2_V1_HudPartyState hud;
+    static uint8_t framebuffer[320 * 200];
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2) goto done;
+    /* curactevhero is the last drawn hero, distinct from the event owner
+     * consumed by DRAW_SQUAD_SPELL_AND_LEADER_ICON. */
+    candidate->party.curactevhero = 0;
+    candidate->source_event_hero_index = 1;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    (void)dm2_v1_boot_runtime_render_frame(
+        launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+    if (!render.v1_succeeded || !dm2_v1_runtime_last_hud_party_state(&hud))
+        goto done;
+    ok = hud.leader_index == 1 && !hud.champions[0].leader &&
+        hud.champions[1].leader;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 static int test_pending_leader_flags(const char *archive, const char *path, int pending)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -1665,7 +1693,8 @@ done:
         fprintf(stderr, "FAIL: DM2 spell selection leaves physical hand mode active\n");
         return 1;
     }
-    if (!test_pending_leader_flags(archive, path, 1) ||
+    if (!test_event_hero_hud_owner(archive, path) ||
+        !test_pending_leader_flags(archive, path, 1) ||
         !test_pending_leader_flags(archive, path, 0)) {
         fprintf(stderr, "FAIL: DM2 pending leader flags\n");
         return 1;

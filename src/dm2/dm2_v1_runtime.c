@@ -16968,7 +16968,12 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     if (hud.champion_count > DM2_V1_HUD_CHAMPION_SLOT_COUNT) {
         hud.champion_count = DM2_V1_HUD_CHAMPION_SLOT_COUNT;
     }
-    hud.leader_index = rt->session_snapshot.leader_index;
+    /* SKWINSPX v5 skguidrw.cpp:1085-1088 highlights the hero owned by
+     * eventqueue.event_heroidx. party.curactevhero is the last drawn hero
+     * and may still differ at a resumed or newly selected frame. */
+    hud.leader_index = rt->source_event_hero_index >= 0 &&
+        rt->source_event_hero_index < hud.champion_count
+        ? rt->source_event_hero_index : rt->session_snapshot.leader_index;
     if (hud.leader_index < 0 || hud.leader_index >= hud.champion_count) {
         hud.leader_index = 0;
     }
