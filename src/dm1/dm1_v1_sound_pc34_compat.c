@@ -175,7 +175,9 @@ void DM1_Sound_RequestPlay(DM1_SoundSystem* sys,
     sys->totalSoundRequests++;
     snd = &sys->soundData[soundIndex];
 
-    /* Distance-based volume (simplified Atari ST model) */
+    /* ReDMCSB SOUND.C F0064:1561-1580, MEDIA480/I34E.
+     * The signed volume participates in pending-sound arbitration even
+     * when the outermost audible distance produces a negative value. */
     distance = (mapX - sys->partyMapX);
     if (distance < 0) distance = -distance;
     distance += (mapY - sys->partyMapY < 0) ?
@@ -187,7 +189,6 @@ void DM1_Sound_RequestPlay(DM1_SoundSystem* sys,
         volume = 3; /* loud */
     } else {
         volume = 3 - (distance - snd->loudDistance);
-        if (volume < 0) volume = 0;
     }
 
     if (mode == DM1_MODE_PLAY_IMMEDIATELY) {

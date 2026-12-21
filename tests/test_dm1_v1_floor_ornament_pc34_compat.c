@@ -112,6 +112,17 @@ int main(void)
     expect_int("source.null",
                dm1_v1_floor_ornament_source_zone_pc34(1, 0, 0), 0);
 
+    /* A 48-pixel native image clipped to a 32-pixel zone must
+     * retain columns 47..16 when F0108 requests a horizontal flip. */
+    expect_int("clip.flipped.first",
+               dm1_v1_floor_ornament_source_x_pc34(48, 0, 1), 47);
+    expect_int("clip.flipped.last",
+               dm1_v1_floor_ornament_source_x_pc34(48, 31, 1), 16);
+    expect_int("clip.normal.last",
+               dm1_v1_floor_ornament_source_x_pc34(48, 31, 0), 31);
+    expect_int("clip.invalid",
+               dm1_v1_floor_ornament_source_x_pc34(48, 48, 1), -1);
+
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

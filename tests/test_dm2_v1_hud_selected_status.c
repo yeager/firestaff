@@ -53,7 +53,7 @@ static int test_towns_status_strips(void)
     party.champions[0].stat_bar_color_source_bound = 1;
     party.champions[0].stat_bar_color = 7;
     party.champions[0].towns_current_hp_source_bound = 1;
-    party.champions[0].stamina_pct = 100;
+    party.champions[0].stamina_pct = 50;
     party.champions[0].mana_pct = 100;
     memset(framebuffer, 0x7e, sizeof(framebuffer));
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
@@ -66,7 +66,9 @@ static int test_towns_status_strips(void)
         framebuffer[14 * DM2_VP_WIDTH + 10] != 0x7eu) return 0;
     viewport.hud_party.champions[0].towns_current_hp = 1;
     return dm2_v1_render_fmtowns_status_bars(&viewport) &&
-        framebuffer[14 * DM2_VP_WIDTH + 10] == 7u;
+        framebuffer[14 * DM2_VP_WIDTH + 10] == 7u &&
+        framebuffer[16 * DM2_VP_WIDTH + 15] == 0u &&
+        framebuffer[14 * DM2_VP_WIDTH + 19] == 0x7eu;
 }
 
 int main(void)

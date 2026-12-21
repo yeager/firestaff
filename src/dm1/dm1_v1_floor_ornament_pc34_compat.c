@@ -74,6 +74,13 @@ dm1_v1_floor_ornament_fill_source_plan_pc34(
     return outPlan->blit.width > 0 && outPlan->blit.height > 0;
 }
 
+int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
+                                        int flipHorizontal)
+{
+    if (nativeWidth <= 0 || offset < 0 || offset >= nativeWidth) return -1;
+    return flipHorizontal ? nativeWidth - 1 - offset : offset;
+}
+
 int dm1_v1_floor_ornament_source_zone_pc34(
     int relForward,
     int relSide,

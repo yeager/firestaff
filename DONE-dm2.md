@@ -2777,3 +2777,10 @@ DB4 `0x1030`. Across all four party facings, its item material trace follows
 the source 15-slot center-cell orientation gate: absent north/east, present
 south/west. The creature blocks center-cell pickup in every facing. This
 verifies record retention and draw eligibility, not original-frame pixels.
+
+## HUD stat-fill shadow (2026-12-21)
+
+The PC and FM Towns HUD draws the scaled stat rectangle's black offset shadow
+and colored fill, leaving the remaining source pane visible as in SKProject
+skguidrw.cpp:218-228. A focused raster test covers partial fill and shadow.
+Full original-frame parity remains open.
