@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron row-return and US reverse-copy coverage. Strict gameplay remains partial.
+
 - Validate native Theron VDC and cursor continuation against the private JP dungeon state.
 
 - Extend native Theron regional startup frame ownership. Strict gameplay remains partial.

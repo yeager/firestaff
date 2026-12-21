@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate captured row return and US reverse copy
+
+The authenticated JP dungeon snapshot now follows a complete native tile
+row through $C1F4, including 500 VDC writes across eight subsequent tiles.
+Strict cold replay reaches JP $53EF frame 3381 and US $D185 frame 3143
+with zero position changes.
+
 ## 2026-12-21 — validate captured VDC and cursor continuation
 
 The private JP dungeon snapshot now exercises the native tile address, VDC

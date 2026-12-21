@@ -319,6 +319,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         bool slot_project=(at==(jp_slot?0x5bd9u:0x5bdbu) ||
             at==(jp_slot?0x5b83u:0x5b85u)) && target==(jp_slot?0x5434u:0x5436u);
         bool project_map=at==(jp_slot?0x5437u:0x5439u) && target==s->map3_pc;
+        bool slot_tail_map=at==(jp_slot?0x5c0eu:0x5c10u) && target==s->map3_pc;
         bool slot_tail=(at==(jp_slot?0x5c00u:0x5c02u) && target==(jp_slot?0x52bbu:0x52c0u)) ||
             (at==(jp_slot?0x5c08u:0x5c0au) && target==(jp_slot?0x52a1u:0x52a6u)) ||
             (at==(jp_slot?0x5c23u:0x5c25u) && target==(jp_slot?0x5287u:0x528cu)) ||
@@ -328,7 +329,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
             at<(jp_slot?0x5287u:0x528cu) && target==s->reader_inner_pc;
         bool actor_bit_read=at>=(jp_slot?0x5287u:0x528cu) &&
             at<(jp_slot?0x5309u:0x530eu) && target==s->reader_inner_pc;
-        REQ(actor_far || actor_invoke || actor_map || actor_bit_read || actor_extract_read || slot_tail || project_map || decode_type || decode_split || slot_project || slot_scan || slot_type || slot_map || slot_work || (at==0xc1e8u && target==(s->trampoline_pc==0x453au?0x5b60u:0x5b62u) && b->mpr[6]==0x6a) ||
+        REQ(slot_tail_map || actor_far || actor_invoke || actor_map || actor_bit_read || actor_extract_read || slot_tail || project_map || decode_type || decode_split || slot_project || slot_scan || slot_type || slot_map || slot_work || (at==0xc1e8u && target==(s->trampoline_pc==0x453au?0x5b60u:0x5b62u) && b->mpr[6]==0x6a) ||
             (at==0xc1d4u && target==s->map3_pc && b->mpr[6]==0x6a) ||
             (sprite_far && (target==0x45ddu || target==0x45e3u)) ||
             (sprite_nested && (target==0x5dd3u || target==0x5dd5u)) ||
@@ -362,7 +363,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
             r=THERON_NATIVE_TILE_HELPER_DIRECTION_CALL;
         if (!builder && target==s->next_pc) r=THERON_NATIVE_TILE_HELPER_CALL;
         if (!builder && target==s->gate_pc) r=THERON_NATIVE_TILE_HELPER_GATE;
-        if (actor_far || actor_invoke || actor_map || slot_tail || project_map || decode_type || decode_split || slot_project ||
+        if (slot_tail_map || actor_far || actor_invoke || actor_map || slot_tail || project_map || decode_type || decode_split || slot_project ||
             slot_scan || slot_type || slot_map || slot_work ||
             (at==0xc1e8u && target==(jp?0x5b60u:0x5b62u)) ||
             (at==0xc1d4u && target==s->map3_pc && b->mpr[6]==0x6a) ||
@@ -412,7 +413,11 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     }
     case 0x08: REQ(push(b,&c,(uint8_t)(c.p|0x10u))); n=3; break;
     case 0x28: REQ(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; n=4; break;
-    case 0x43: F(l); REQ(l==0x40u); c.a=b->mpr[6]; n=4; break;
+    case 0x43: F(l);
+        if(l==0x40u) c.a=b->mpr[6];
+        else { REQ(l==0x08u && at==(s->trampoline_pc==0x453au?0x5c05u:0x5c07u));
+            c.a=b->mpr[3]; }
+        n=4; break;
     case 0x53: F(l); REQ((l==8u && theron_v1_scene_cold_bus_set_mpr(b,3,c.a)) ||
         (l==0x10u && at==s->map4_pc+5u && theron_v1_scene_cold_bus_set_mpr(b,4,c.a)) ||
         (l==0x40u && theron_v1_scene_cold_bus_set_mpr(b,6,c.a))); n=5; break;

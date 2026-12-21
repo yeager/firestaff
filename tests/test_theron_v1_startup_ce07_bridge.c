@@ -1284,7 +1284,42 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                     }
                                     assert(steps<24u && rh->cpu.pc==ends[k]);
                                     assert(rh->cpu.sp==(k==2u?0xe5u:k==1u?0xe7u:0xe9u));
-                                    assert(route->startup_low_jp_resume==(k!=2u));
+                                    assert(route->startup_low_jp_resume);
+                                    if(k==2u) {
+                                        assert(rh->cpu.sp==0xe5u &&
+                                            gr_word(&rh->bus,0x21e6u,0x5c02u));
+                                        TheronV1ColdCpu mask=rh->cpu;
+                                        uint8_t mask_ram[8192],mask_mpr[8];
+                                        memcpy(mask_ram,ram,sizeof mask_ram);
+                                        memcpy(mask_mpr,rh->bus.mpr,sizeof mask_mpr);
+                                        for(unsigned bit=0;bit<2u;bit++) {
+                                            rh->cpu=mask; memcpy(ram,mask_ram,sizeof mask_ram);
+                                            memcpy(rh->bus.mpr,mask_mpr,sizeof mask_mpr);
+                                            route->startup_reference_item_active=false;
+                                            ram[0x3a]=0x80u; ram[0x3b]=0x20u;
+                                            ram[0x80]=bit?0x80u:0u;
+                                            unsigned tail=0; bool mapped=false;
+                                            while(rh->cpu.pc!=0x5b7fu && tail++<1000u) {
+                                                /* Exercise both return branches independently
+                                                 * of the bitmap builder's pointer data. */
+                                                if(rh->cpu.pc==0x5c03u) {
+                                                    rh->cpu.a=bit?0x80u:0u;
+                                                    gr_nz(&rh->cpu,rh->cpu.a);
+                                                }
+                                                if(rh->cpu.pc==0x44e7u && gr_word(&rh->bus,
+                                                    (uint16_t)(0x2100u|(uint8_t)(rh->cpu.sp+1u)),0x5c10u))
+                                                    mapped=true;
+                                                route->remaining=0;
+                                                assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                    THERON_BOOT_BRIDGE_STEP && route->remaining);
+                                            }
+                                            assert(tail<1000u && mapped==(bit!=0u) &&
+                                                rh->cpu.sp==0xe9u &&
+                                                !route->startup_reference_item_active &&
+                                                route->startup_low_jp_resume &&
+                                                rh->bus.mpr[3]==mask_mpr[3]);
+                                        }
+                                    }
                                     if(k==1u) {
                                         unsigned tail=0;
                                         while(rh->cpu.pc!=0x5b7fu && tail++<200u) {
@@ -3346,6 +3381,40 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             lub_word(&rh->bus,0x21d9,0xa331u) &&
             lub_word(&rh->bus,0x21dc,0x5e7au) &&
             lus_third_glyph_frame(&rh->bus));
+        /* Continue the authentic third glyph through its inline RTS and
+         * reverse mapper copy, retaining the selected local BSR. */
+        n=0; bool third_rts=false,third_restore=false;
+        while(rh->cpu.pc!=0xd185u && rh->cpu.pc!=0xd19fu && n++<100000u) {
+            if(rh->cpu.pc==0xd1efu && rh->cpu.sp==0xe3u) {
+                third_rts=true;
+                assert(theron_v1_native_game_command_us_third_restore_frame(&rh->bus));
+                ram[0x1e6]^=1u;
+                assert(!theron_v1_native_game_command_us_third_restore_frame(&rh->bus));
+                ram[0x1e6]^=1u;
+            }
+            if(rh->cpu.pc==0x457eu && rh->cpu.sp==0xe5u) third_restore=true;
+            if(rh->cpu.pc==0x4584u) {
+                /* The composed fixture supplies synthetic coordinates. Supply
+                 * a nonzero bounded reverse-copy length in its scratch page. */
+                uint16_t at=(uint16_t)(0x22ffu+rh->cpu.y); uint8_t v=0;
+                assert(theron_v1_scene_cold_bus_read(&rh->bus,at,&v));
+                if(!v) assert(theron_v1_scene_cold_bus_write(&rh->bus,at,1));
+            }
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"third restore stop %04x sp %02x n %u\n",rh->cpu.pc,rh->cpu.sp,n);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+            if(audio.pending>512u) {
+                int16_t mix[THERON_V1_ADPCM_MIX_MAX*2u]={0};
+                assert(theron_v1_adpcm_schedule_mix(&audio,mix,THERON_V1_ADPCM_MIX_MAX)>0u);
+            }
+        }
+        assert(n<100000u && third_rts && third_restore && rh->cpu.sp==0xe7u);
+
+
+
 
 
 

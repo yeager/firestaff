@@ -1,34 +1,14 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $C522 and US $59A5.
-- Continue strict cold replay at JP $C64D and US $59A5.
-- Continue strict cold replay at JP $C597 and US $A110.
-- Continue strict cold replay at JP $C1E5 and US $A110.
-- Continue strict cold replay at JP $C247 and US $D0EA.
-- Continue strict cold replay at JP $C247 and US $D1AA.
-- Continue strict cold replay at JP $C247 and US $4540.
-- Continue strict cold replay at JP $C247 and US $D15D.
-- Continue strict cold replay at JP $C200 and US $D15D.
-- Continue strict cold replay at JP $C200 and US $457E.
-- Continue strict cold replay at JP $C1DF and US $5A76.
-- Continue strict cold replay at JP $C1DF and US $5A76.
-- Continue strict cold replay at JP $44FB and US $5A76.
-- Continue strict cold replay at JP $44FB and US $5E7B.
-- Continue strict cold replay at JP $44FB and US $5E7B.
-- Continue strict cold replay at JP $44FB and US $A319.
-- Continue strict cold replay at JP $44FB and US $A319.
-- Continue strict cold replay at JP $48A8 and US $A319.
-- Continue strict cold replay at JP $4505 and US $A319.
-- Continue strict cold replay at JP $48B5 and US $A319.
-- Continue strict cold replay at JP $45DD and US $A319.
-- Resolve the SDL keyboard route diagnostic reporting no loaded dungeon.
-- Continue strict cold replay at JP $DB80 and US $A319.
-- Continue strict cold replay at JP $DB31 and US $A319.
-- Continue strict cold replay at JP $4578 and US $A319.
-- Continue strict cold replay at JP $5E52 and US $A319.
-- Continue strict cold replay at JP $D1A2 and US $A319.
-- Verify native dungeon movement with keyboard and mouse using original media.
-- Verify automatic stage-completion saves and cold reload using original media.
+- Continue the strict native cold replay from the latest verified JP and US
+  boundaries. Record the program counter, frame and position changes in each
+  verification cycle.
+- Verify native dungeon scanout and keyboard and mouse movement through the
+  complete startup path using original media.
+- Verify game-driven stage-completion saves and cold reload using original
+  media.
+- Resolve any remaining timing and device ownership differences before
+  declaring gameplay parity.
 
 The dated entries below preserve earlier investigation history.
 
