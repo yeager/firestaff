@@ -4,6 +4,7 @@ import argparse
 import csv
 import ctypes
 import hashlib
+import struct
 from pathlib import Path
 
 from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, Machine, signed
@@ -228,6 +229,16 @@ def main():
         begin_live = library.nexus_v1_scene_bounds_begin_from_work_ram
         begin_live.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                ctypes.POINTER(Traversal)]
+        class SceneTransform(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_uint32) for name in
+                        ("address", "mesh_address", "parent_address")] + [
+                            ("matrix", ctypes.c_int32 * 12)]
+        publish = library.nexus_v1_scene_node_publish_bounds
+        publish.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                            ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32)]
+        begin_node = library.nexus_v1_scene_bounds_begin_node
+        begin_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                               ctypes.POINTER(SceneTransform), ctypes.POINTER(Traversal)]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -296,6 +307,35 @@ def main():
                 explicit, len(ram), 1, node, context, 0x06096880, a, b, ctypes.byref(explicit_state)
             ) or live.raw != explicit.raw or bytes(live_state) != bytes(explicit_state):
                 raise ValueError("Live call differs from captured call arguments")
+            # Use the captured matrix and mesh to check the atomic handoff.
+            # The traversal node's mesh pointer is patched as in the live test above.
+            actual = ctypes.create_string_buffer(ram, len(ram))
+            ctypes.memmove(ctypes.addressof(actual) + traversal_node + 24, node.to_bytes(4, "big"), 4)
+            slot = 0 if a == 0x06097114 else 1
+            ctypes.memmove(ctypes.addressof(actual) + 0x971d4, slot.to_bytes(4, "big"), 4)
+            transform = SceneTransform(traversal_node + BASE, node, 0)
+            transform.matrix[:] = struct.unpack_from(">12i", ram, b - BASE)
+            expected = ctypes.create_string_buffer(actual.raw, len(ram))
+            state, expected_state = Traversal(), Traversal()
+            if not publish(expected, len(ram), 1, transform.address, transform.matrix) or not begin_live(
+                expected, len(ram), 1, ctypes.byref(expected_state)
+            ) or not begin_node(actual, len(ram), 1, ctypes.byref(transform), ctypes.byref(state)) or (
+                actual.raw != expected.raw or bytes(state) != bytes(expected_state)
+            ):
+                raise ValueError("Node handoff differs from publication and live preparation")
+            before, state_before = actual.raw, bytes(state)
+            transform.mesh_address ^= 4
+            if begin_node(actual, len(ram), 1, ctypes.byref(transform), ctypes.byref(state)) or (
+                actual.raw != before or bytes(state) != state_before
+            ):
+                raise ValueError("Stale mesh binding changed traversal")
+            transform.mesh_address ^= 4
+            ctypes.memmove(ctypes.addressof(actual) + 0x971d4, (2).to_bytes(4, "big"), 4)
+            before = actual.raw
+            if begin_node(actual, len(ram), 1, ctypes.byref(transform), ctypes.byref(state)) or (
+                actual.raw != before or bytes(state) != state_before
+            ):
+                raise ValueError("Invalid matrix slot changed traversal")
     print("PASS: retail bounds call setup and callback registration")
 
 

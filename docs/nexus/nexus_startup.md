@@ -5435,6 +5435,15 @@ passes with the individual operations on all 61 pinned Ymir nodes in both
 callback orders. The
 test does not establish interrupt timing or the enclosing traversal.
 
+`nexus_v1_scene_bounds_begin_node` publishes a world transform and begins
+the live bounds operation as one transaction. It checks that the traversal
+node still owns the expected mesh. Failed publication or preparation leaves
+the RAM image and traversal unchanged. The Ymir trace regression compares
+the handoff with the separate operations using captured matrices and mesh
+data. Its diagnostic setup redirects the traversal node's mesh pointer to
+each traced bounds input. The title scheduler still needs to supply the
+corresponding hardware events.
+
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the
 three-record in-place path against captured work RAM. The native API

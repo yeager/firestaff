@@ -1,0 +1,32 @@
+#include "nexus_v1_scene_bounds_walk.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+int nexus_v1_scene_bounds_begin_node(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsTraversal *traversal)
+{
+    Nexus_V1_SceneBoundsTraversal result;
+    uint8_t *staged;
+    size_t offset;
+    uint32_t mesh;
+    int ok;
+    if (!ram || size != 0x100000u || !verified || !node || !traversal ||
+        (node->address & 3u) || node->address < UINT32_C(0x06000000) ||
+        node->address > UINT32_C(0x060ffffc) - 48u) return 0;
+    offset = node->address - UINT32_C(0x06000000) + 24u;
+    mesh = ((uint32_t)ram[offset] << 24) | ((uint32_t)ram[offset + 1] << 16) |
+        ((uint32_t)ram[offset + 2] << 8) | ram[offset + 3];
+    if (!mesh || mesh != node->mesh_address) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    ok = nexus_v1_scene_node_publish_bounds(staged, size, 1, node->address, node->matrix) &&
+        nexus_v1_scene_bounds_begin_from_work_ram(staged, size, 1, &result);
+    if (ok) {
+        memcpy(ram, staged, size);
+        *traversal = result;
+    }
+    free(staged);
+    return ok;
+}
