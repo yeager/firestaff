@@ -3341,3 +3341,12 @@ color across special panels. A source-tick refresh models the formation cache,
 dirty latch and redraw countdown. Focused transaction tests and original-media
 HUD tests passed for DOS EN, FR and JewelCase. Full dirty-source coverage and
 matched interactive frames remain open.
+
+## Scroll text source selection
+
+The live scroll path now resolves DB7 direct GDAT messages or the referenced
+DB2 text record using the SKProject mode and index fields. Focused selector
+tests cover direct and indirect boundaries and invalid modes. A DOS English
+original-media probe checked nine direct scroll records and exposed the GDAT
+argument order; five resolved successfully and four had no decodable GDAT
+text. Full M11 presentation verification remains open.

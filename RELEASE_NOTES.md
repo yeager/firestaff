@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Match DM1 PC English front ornament hit zones to native placement.
+- Correct CSB FM Towns English message wrapping at LF and NUL boundaries.
+- Resolve DM2 scroll text through the native DB7 and DB2 selectors.
+
 - Match the PC 3.4 English front fountain click area to its native graphic placement.
 
 - Preserve the DM2 DOS command-slot name across special panels and model source-tick refresh timing.

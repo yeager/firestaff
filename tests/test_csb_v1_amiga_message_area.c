@@ -112,6 +112,24 @@ int main(void)
             CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), "B", 5, 10));
             CHECK(a.column == 18 && a.row == 1 && a.screen[7][13] == 5);
         }
+        /* F0646 consumes the boundary space. F0047 then sees LF or NUL
+         * at the returned index, with different row and cursor effects. */
+        {
+            char full[56];
+            memset(full, 'A', 53);
+            full[53] = ' '; full[54] = '\n'; full[55] = '\0';
+            csb_amiga_message_init(&a);
+            csb_amiga_message_move(&a, 0, 0);
+            CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), full, 5, 10));
+            CHECK(a.row == 1 && a.column == 0 && a.screen[7][0] == 5 &&
+                  a.screen[0][0] == 0 && a.screen[7][312] == 5);
+            full[54] = '\0';
+            csb_amiga_message_init(&a);
+            csb_amiga_message_move(&a, 0, 0);
+            CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), full, 5, 10));
+            CHECK(a.row == 0 && a.column == 318 && a.screen[0][0] == 5 &&
+                  a.screen[7][0] == 0);
+        }
     }
     csb_amiga_message_init(&a);
     CHECK(a.row == 3 && a.scrolling_lines == -1 && !a.scroll_pending);

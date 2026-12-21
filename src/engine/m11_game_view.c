@@ -64028,12 +64028,18 @@ static const int g_objectPileBoxes[4][4] = {
 /* ReDMCSB CLIKVIEW.C C05 door button / wall ornament clickable zone. */
 static const int g_wallOrnamentBox[4] = { 96, 127, 35, 63 };
 
-/* The PC 3.4 English fountain owns the full F0791/C05 bitmap zone.
- * Other editions retain their existing handling until their own native
- * layout records are resolved. */
+static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
+    const M11_ViewportCell* front, int x, int y);
+
+/* DUNVIEW.C F0107:3922-24 copies the F0791 destination to C05.
+ * CLIKVIEW.C F0377 uses F0798's inclusive bounds for the click. */
 static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
     const M11_ViewportCell *front, int x, int y)
 {
+    if (m11_dm1_english_input_identity(state)) {
+        int hit = m11_dm1_pc_front_wall_zone_hit(state, front, x, y);
+        if (hit >= 0) return hit;
+    }
     if (m11_dm1_english_input_identity(state) &&
         m11_dm1_front_wall_is_fountain(state, front))
         return DM1V1_Fountain_PointInFrontWallZonePc34Compat(x, y);
@@ -70984,6 +70990,15 @@ static int m11_pc_ornament_zone(void* user, const void* bitmap, int16_t xyz[4],
     width = *source_x ? *source_x : raster->width;
     height = *source_y ? *source_y : raster->height;
     if (width <= 0 || height <= 0 || width > raster->width || height > raster->height) return 0;
+    if (m11_dm1_english_input_identity(raster->state) &&
+        m11_dm1_pc_wall_ornaments(raster->state)) {
+        DM1_WallOrnamentZoneBlitPc34 zoneBlit;
+        if (!dm1_v1_wall_ornament_layout_zone_pc34(record, width, height, &zoneBlit)) return 0;
+        xyz[0] = (int16_t)zoneBlit.dstX; xyz[1] = (int16_t)zoneBlit.dstY;
+        xyz[2] = (int16_t)zoneBlit.width; xyz[3] = (int16_t)zoneBlit.height;
+        *source_x = (int16_t)zoneBlit.srcX; *source_y = (int16_t)zoneBlit.srcY;
+        return 1;
+    }
     if (type == 2 || type == 3 || type == 6) x -= width-1;
     else if (type == 0 || type == 5 || type == 7) x -= (width+1)>>1;
     if (type == 3 || type == 4 || type == 7) y -= height-1;
@@ -70999,6 +71014,37 @@ static int m11_pc_ornament_zone(void* user, const void* bitmap, int16_t xyz[4],
     xyz[2] = (int16_t)width; xyz[3] = (int16_t)height;
     *source_x = (int16_t)sx; *source_y = (int16_t)sy;
     return 1;
+}
+
+/* Only ordinary, map-owned PC34 front ornaments have this C05 owner.
+ * A synthetic inscription slot or unavailable source retains the prior route. */
+static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
+    const M11_ViewportCell* front, int x, int y)
+{
+    DM1_WallOrnamentHostMaterialReceiptPc34 material;
+    DM1_WallOrnamentZoneBlitPc34 zone;
+    const M11_AssetSlot* slot;
+    int map, local, global, set;
+    if (!m11_dm1_pc_wall_ornaments(state) || !front || !front->valid ||
+        front->elementType != DUNGEON_ELEMENT_WALL || front->wallOrnamentOrdinal <= 0 ||
+        !state->world.dungeon || !state->world.dungeon->maps) return -1;
+    map = state->world.party.mapIndex;
+    local = front->wallOrnamentOrdinal - 1;
+    if (map < 0 || map >= 32 || map >= state->world.dungeon->header.mapCount ||
+        local < 0 || local >= 16 ||
+        local >= state->world.dungeon->maps[map].wallOrnamentCount) return -1;
+    m11_ensure_ornament_cache(state, map);
+    if (!dm1_v1_ornament_cache_global_index_pc34(state->ornamentCacheLoaded[map],
+            state->wallOrnamentIndices[map], 16, front->wallOrnamentOrdinal, &global) ||
+        !dm1_v1_wall_ornament_native_material_pc34(global, 12, &material)) return -1;
+    set = dm1_v1_wall_ornament_coord_set_index_pc34(global);
+    if (set < 0 || set > 8 || !m11_dm1_pc_ornament_layout(state)) return 0;
+    slot = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)material.plan.graphicIndex);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        !dm1_v1_wall_ornament_layout_zone_pc34(state->dm1PcWallOrnamentLayout[set*15+14],
+            slot->width, slot->height, &zone)) return 0;
+    return x >= zone.dstX && x < zone.dstX + zone.width &&
+           y >= zone.dstY && y < zone.dstY + zone.height;
 }
 
 static int16_t m11_pc_ornament_width(void* user, const void* bitmap)

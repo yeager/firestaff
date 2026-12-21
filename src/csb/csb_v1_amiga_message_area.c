@@ -284,28 +284,30 @@ int csb_fmtowns_en_message_print(CSB_AmigaMessageArea *a,
             width += 6;
             ++end;
         }
+        size_t resume = end;
         if (end < len && text[end] != '\n') {
-            size_t resume = end;
             if (space != (size_t)-1) {
                 end = space;
                 resume = space + 1u;
             }
-            /* F0646 may return an empty fragment at the right edge.
-             * F0047 still creates a row and resets the column before
-             * retrying the same character. */
+            width = (int)(end - pos) * 6;
+        }
+        /* TEXT.C F0047:1746–1768 examines the returned source index.
+         * F0646 can consume a boundary space immediately before LF or NUL. */
+        if (resume < len && text[resume] == '\n') {
+            fmtowns_en_new_row(&next);
+            fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
+            next.column = 0;
+            pos = resume + 1u;
+        } else if (resume < len) {
             fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
             fmtowns_en_new_row(&next);
             next.column = 12;
             pos = resume;
-        } else if (end < len) {
-            fmtowns_en_new_row(&next);
-            fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
-            next.column = 0;
-            pos = end + 1u;
         } else {
             fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
             next.column += width;
-            pos = end;
+            pos = resume;
         }
     }
     if (next.scroll_pending) {

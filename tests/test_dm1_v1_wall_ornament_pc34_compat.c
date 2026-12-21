@@ -48,6 +48,46 @@ int main(void)
     DM1_FrontMirrorRenderPlanPc34 mirrorPlan;
     DM1_V1_WallOrnamentDefPc34 defaultDef;
 
+    /* I34E GRAPHICS.DAT item 696, D1C records for sets 0,1,2,4,5,6,7,8.
+     * F0107 copies F0791's F0635 result to C05; F0798 includes the last
+     * pixel. Bitmap sizes are the corresponding native front graphics. */
+    {
+        static const struct {
+            int16_t record[4];
+            int width, height, x, y, w, h;
+        } cases[] = {
+            {{0,4,112,50}, 28,28, 98,36,28,28},
+            {{0,4,112,64}, 96,56, 64,36,96,56},
+            {{7,4,112,119},22,28,101,92,22,28},
+            {{0,4,111,46}, 88, 4, 67,44,88, 4},
+            {{0,4,112,51}, 48,43, 88,29,48,43},
+            {{7,4,112,119},96,111,64,9,96,111},
+            {{5,4,112,36}, 90,56, 67,36,90,56},
+            {{0,4,111,77}, 12,28,105,63,12,28}
+        };
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            int ok = dm1_v1_wall_ornament_layout_zone_pc34(
+                cases[i].record, cases[i].width, cases[i].height, &blit);
+            expect_int("layout.valid", ok, 1);
+            if (!ok) continue;
+            expect_int("layout.x", blit.dstX, cases[i].x);
+            expect_int("layout.y", blit.dstY, cases[i].y);
+            expect_int("layout.width", blit.width, cases[i].w);
+            expect_int("layout.height", blit.height, cases[i].h);
+        }
+        {
+            static const int16_t clipped[4] = {0,4,2,2};
+            static const int16_t bad_parent[4] = {0,5,112,64};
+            expect_int("layout.clip", dm1_v1_wall_ornament_layout_zone_pc34(clipped, 8, 8, &blit), 1);
+            expect_int("layout.clip.srcX", blit.srcX, 2);
+            expect_int("layout.clip.srcY", blit.srcY, 2);
+            expect_int("layout.clip.width", blit.width, 6);
+            expect_int("layout.clip.height", blit.height, 6);
+            expect_int("layout.parent", dm1_v1_wall_ornament_layout_zone_pc34(bad_parent, 8, 8, &blit), 0);
+            expect_int("layout.empty", dm1_v1_wall_ornament_layout_zone_pc34(clipped, 0, 8, &blit), 0);
+        }
+    }
+
     /* ReDMCSB DUNVIEW.C G0194: wall ornament global index to G0205
      * coordinate-set index. */
     expect_int("coord_set.out_of_range.low",

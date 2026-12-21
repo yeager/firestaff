@@ -10113,3 +10113,9 @@ The front fountain click zone now uses the native 96 by 56 graphic's
 placement from the I34E C696 records and ReDMCSB's F0635/F0791 path.
 Focused tests cover the inclusive edges and points outside the zone.
 Other editions retain their existing hit areas pending their own checks.
+
+## PC 3.4 English front ornament interaction
+
+Front ornament hit zones now share the checked C696/F0635 placement used by
+the raster path. The focused ornament tests passed on trv2, including clipping
+and source-derived anchors. Interactive click parity remains unverified.
