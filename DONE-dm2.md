@@ -1,10 +1,10 @@
-## FM Towns D1C stair rendering
+## FM Towns stair rendering
 
-The Towns Japanese runtime now binds the raw stair tile at D1C and
-renders its source-selected image at the corresponding painter pass.
+The Towns Japanese runtime now binds the raw stair tile in visible source cells 1–15 and
+renders source-selected images at the corresponding painter passes.
 SKProject skguivwp.cpp provides the tile bits and image selection.
 A focused synthetic test passed on trv2. Original-media pixel parity,
-other cells and fallback materials remain unverified. Nearby doors block
+fallback materials remain unverified. Nearby doors block
 this path until their source-pass replay is available.
 
 ## Amiga P41A resource ownership

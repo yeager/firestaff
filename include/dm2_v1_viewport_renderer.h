@@ -1390,7 +1390,7 @@ typedef struct {
     int16_t  source_map_x; /* source tile coordinate used to build this view square */
     int16_t  source_map_y;
     uint8_t  floor_gfx_index; /* GDAT floor graphic index */
-    /* Native Towns G1 stair summary for the D1 center source pass. */
+    /* Native Towns G1 stair summary for the source cell. */
     uint8_t  towns_stair_source_bound;
     uint8_t  towns_stair_source_tile;
     uint8_t  door_gfx_index;  /* GDAT door graphic index */
@@ -2423,8 +2423,8 @@ typedef struct {
     int render_dungeon_backbuffer_only;
 } DM2_V1_ViewportState;
 
-/* Render the source-bound FM Towns D1 center stair at its painter pass. */
-int dm2_v1_render_towns_d1c_stair(DM2_V1_ViewportState *s);
+/* Render a source-bound FM Towns stair at its painter pass. */
+int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell);
 
 /* ── Initialization ────────────────────────────────────────────── */
 void dm2_v1_viewport_init(DM2_V1_ViewportState *s, uint8_t *framebuffer, int stride);

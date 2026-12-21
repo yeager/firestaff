@@ -5275,7 +5275,23 @@ static void dm2_v1_blit_scaled_material_bitmap_region_ex(
     int src_y, int src_w, int src_h, int src_stride, int transparent_color,
     int flip_mirror, int *consumed_count);
 
-int dm2_v1_render_towns_d1c_stair(DM2_V1_ViewportState *s)
+static const DM2_ViewSquare *dm2_v1_towns_stair_square(
+    const DM2_V1_ViewportState *s, int source_cell)
+{
+    static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
+        9, 10, 14, 14, 15, 15
+    };
+    if (!s || source_cell <= 0 || source_cell > 15) return NULL;
+    for (int i = 0; i < DM2_SQ_COUNT; ++i)
+        if (dm2_v1_viewport_skproject_cell_for_square(i) == source_cell)
+            return &s->squares[i];
+    for (int i = 0; i < DM2_V1_OUTER_WALL_ORNAMENT_COUNT; ++i)
+        if (outer_cells[i] == source_cell)
+            return &s->outer_wall_ornament_squares[i];
+    return NULL;
+}
+
+int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell)
 {
     const DM2_ViewSquare *square;
     DM2_V1_InterfaceRect rect;
@@ -5288,30 +5304,39 @@ int dm2_v1_render_towns_d1c_stair(DM2_V1_ViewportState *s)
     int width = 0, height = 0, saved_ready, side;
     int16_t source_x = 0, source_y = 0;
     if (!s || !s->framebuffer || !s->source_materials_required) return 0;
-    square = &s->squares[DM2_SQ_D1C];
-    if (!square->towns_stair_source_bound) return 0;
+    square = dm2_v1_towns_stair_square(s, source_cell);
+    if (!square || !square->towns_stair_source_bound) return 0;
     /* SKWINSPX skguivwp.cpp:2660-2679,468-573. The tile's
      * axis selects side versus front and bit 2 selects the detail row.
      * Only the direct, loadable GRAPHICSSET route is admitted here. */
     side = ((square->towns_stair_source_tile >> 3) & 1u) ==
            (unsigned)(s->party_dir & 1);
     if (side) {
-        unsigned index = 6u + ((square->towns_stair_source_tile & 4u) != 0u);
+        unsigned index = 2u * (unsigned)source_cell +
+                         ((square->towns_stair_source_tile & 4u) != 0u);
+        /* DRAW_STAIRS_SIDE admits only source cells 0..8. */
+        if (source_cell > 8) return 0;
         rect_id = dm2_v1_table_1d6fee[index];
         field = dm2_v1_table_1d6fdc[index];
     } else {
-        unsigned index = 6u + ((square->towns_stair_source_tile & 4u) != 0u);
+        unsigned index = 2u * (unsigned)source_cell +
+                         ((square->towns_stair_source_tile & 4u) != 0u);
         rect_id = dm2_v1_table_1d6f9c[index];
         field = dm2_v1_table_1d6f5c[index];
     }
-    /* DRAW_STAIRS_SIDE and DRAW_STAIRS_FRONT both skip absent table rows.
-     * D1C has no side graphic in table1d6fdc. */
+    /* DRAW_STAIRS_SIDE and DRAW_STAIRS_FRONT both skip absent table rows. */
     if (rect_id == 0xffffu || field == 0xffu) return 0;
     /* A nearer door requires its own source-pass replay. Until that route
      * is available, do not paint a stair over the door's pixels. */
-    if ((s->squares[DM2_SQ_D0L].flags & DM2_SQF_HAS_DOOR) ||
-        (s->squares[DM2_SQ_D0R].flags & DM2_SQF_HAS_DOOR) ||
-        !s->gdat_scene_control_ready || !s->asset_loader ||
+    for (int i = 0; i < DM2_SQ_COUNT; ++i) {
+        int cell = dm2_v1_viewport_skproject_cell_for_square(i);
+        int door_pass = cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+        if ((s->squares[i].flags & DM2_SQF_HAS_DOOR) &&
+            door_pass > dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(source_cell))
+            goto blocked;
+    }
+    if (!s->gdat_scene_control_ready || !s->asset_loader ||
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,
             DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
             field, palette, &palette_hash) || !palette_hash) goto blocked;
@@ -9967,13 +9992,16 @@ static void dm2_v1_render_current_missiles_through(
 }
 
 static void dm2_v1_render_towns_stair_at_pass(
-    DM2_V1_ViewportState *s, int pass, int *done,
+    DM2_V1_ViewportState *s, int pass, uint32_t *done,
     const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects)
 {
-    if (*done || pass != dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(3))
-        return;
-    *done = 1;
-    if (dm2_v1_render_towns_d1c_stair(s) > 0)
+    int cell;
+    if (pass < 0 || pass >= (int)sizeof(s_dm2_draw_dungeon_tiles_cells) ||
+        (*done & (UINT32_C(1) << pass))) return;
+    cell = s_dm2_draw_dungeon_tiles_cells[pass];
+    if (cell > 15) return;
+    *done |= UINT32_C(1) << pass;
+    if (dm2_v1_render_towns_stair(s, cell) > 0)
         dm2_v1_replay_nearer_walls(s, replay, pre_objects, pass, 0);
 }
 
@@ -10039,7 +10067,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     }
 
     int next_teleporter_pass = 0;
-    int towns_stair_pass_done = 0;
+    uint32_t towns_stair_pass_done = 0u;
     for (int i = 0; i < receipt.event_count; ++i) {
         const DM2_V1_IndoorDrawOrderEvent *event = &receipt.events[i];
         /* DRAW_TELEPORTER_TILE follows the cell's static objects, including

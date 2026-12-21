@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+- Extend FM Towns DM2 stair rendering to the visible source cells.
+
 - Correct native CSB Atari wall mirroring for full and partial planar groups.
 
 - Preserve PC 3.4 inscription escape 29 source bytes and reject out-of-atlas raster cells.

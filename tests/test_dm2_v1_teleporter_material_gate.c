@@ -109,13 +109,19 @@ static int test_source_dispatch(void)
         framebuffer[10 * DM2_VP_WIDTH + 10] == 0x5a;
 }
 
-/* Native Towns D1C stair rows use the front/side GRAPHICSSET tables.
+/* Native Towns stair rows use the front/side GRAPHICSSET tables.
  * Synthetic IMG6 and RAW4 data exercise the production raster function. */
 static int test_towns_stair_rows(void)
 {
-    static const struct { uint8_t tile, direction, field; uint16_t rect; } cases[] = {
-        { 0x60, 1, 0x4f, 0x336 }, { 0x64, 1, 0x3b, 0x329 },
-        { 0x68, 0, 0x4f, 0x336 }, { 0x6c, 0, 0x3b, 0x329 }
+    /* skguivwp.cpp:468-570, dm2data.cpp table1d6f5c/9c/fdc/fee. */
+    static const struct { uint8_t cell, tile, field; uint16_t rect; } cases[] = {
+        { 3, 0x60, 0x4f, 0x336 }, { 3, 0x64, 0x3b, 0x329 },
+        { 4, 0x60, 0x50, 0x335 }, { 6, 0x64, 0x3e, 0x326 },
+        { 11, 0x60, 0x55, 0x330 }, { 14, 0x60, 0x58, 0x320 },
+        { 15, 0x64, 0x45, 0x321 },
+        { 1, 0x68, 0xcd, 0x340 }, { 2, 0x68, 0xce, 0x341 },
+        { 4, 0x68, 0xcf, 0x33e }, { 5, 0x68, 0xd0, 0x33f },
+        { 7, 0x68, 0xd1, 0x33a }, { 8, 0x6c, 0xcc, 0x33b }
     };
     uint8_t bytes[544] = {0};
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
@@ -151,10 +157,17 @@ static int test_towns_stair_rows(void)
         dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
             2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
         dm2_v1_viewport_set_asset_loader(&viewport, &loader);
-        viewport.party_dir = cases[i].direction;
-        viewport.squares[DM2_SQ_D1C].towns_stair_source_bound = 1;
-        viewport.squares[DM2_SQ_D1C].towns_stair_source_tile = cases[i].tile;
-        if (dm2_v1_render_towns_d1c_stair(&viewport) != 1 ||
+        viewport.party_dir = 1;
+        DM2_ViewSquare *square = NULL;
+        for (int j = 0; j < DM2_SQ_COUNT; ++j)
+            if (dm2_v1_viewport_skproject_cell_for_square(j) == cases[i].cell)
+                square = &viewport.squares[j];
+        if (cases[i].cell == 14) square = &viewport.outer_wall_ornament_squares[2];
+        if (cases[i].cell == 15) square = &viewport.outer_wall_ornament_squares[4];
+        if (!square) return 0;
+        square->towns_stair_source_bound = 1;
+        square->towns_stair_source_tile = cases[i].tile;
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != 1 ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
             return 0;
@@ -164,14 +177,14 @@ static int test_towns_stair_rows(void)
         if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
             return 0;
+        viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != -1) return 0;
+        viewport.squares[DM2_SQ_D0C].flags = 0;
+        viewport.blocked_material_mask = 0;
         entries[1].cls4 = 0xff;
-        if (dm2_v1_render_towns_d1c_stair(&viewport) != -1 ||
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != -1 ||
             !(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS))
             return 0;
-        viewport.party_dir ^= 1;
-        viewport.blocked_material_mask = 0;
-        if (dm2_v1_render_towns_d1c_stair(&viewport) != 0 ||
-            viewport.blocked_material_mask != 0) return 0;
     }
     return 1;
 }
@@ -265,7 +278,7 @@ int main(void)
         return 1;
     }
     if (!test_towns_stair_rows()) {
-        fputs("FAIL: Towns D1C stair source rows or material gate\n", stderr);
+        fputs("FAIL: Towns stair source rows or material gate\n", stderr);
         return 1;
     }
     puts("PASS: teleporter source geometry, masking and material gate");
