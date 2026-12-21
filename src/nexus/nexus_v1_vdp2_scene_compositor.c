@@ -291,6 +291,32 @@ int nexus_v1_scene_init_platform(uint8_t *ram, size_t size, int verified,
         nexus_v1_vdp2_scene_init_platform_startup(ram, size, verified);
 }
 
+int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *ram, size_t size,
+    int verified)
+{
+    uint16_t color;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06037C76 selects the color mode and marks the shadow dirty. */
+    color = (uint16_t)((bus_word(ram + 0x96164U) & 0x00ffU) | 0x1400U);
+    ram[0x96164] = (uint8_t)(color >> 8);
+    ram[0x96165] = (uint8_t)color;
+    ram[0x961a4] |= 0x80U;
+    /* 060846B4 clears four records while retaining byte 9. */
+    for (unsigned i = 0; i < 4; ++i) {
+        uint8_t *config = ram + 0x80af8U + i * 0x4cU;
+        memset(config, 0, 9);
+        memset(config + 10, 0, 0x4cU - 10);
+    }
+    uint8_t *config = ram + 0x80af8U;
+    config[0] = config[1] = config[5] = config[6] = 1;
+    config[2] = config[3] = config[4] = 0;
+    for (unsigned i = 12; i < 28U; i += 4) {
+        config[i] = 0x25; config[i + 1] = 0xe0;
+        config[i + 2] = config[i + 3] = 0;
+    }
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

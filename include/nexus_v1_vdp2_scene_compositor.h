@@ -90,6 +90,11 @@ int nexus_v1_scene_init_platform(uint8_t *work_ram_high, size_t work_ram_size,
     int scene_verified, uint8_t *vdp1_vram, size_t vdp1_vram_size,
     uint16_t *system_control);
 
+/* Prepare the four normal-background configuration records at
+ * 06037C76..06037D06, before the first format call. */
+int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

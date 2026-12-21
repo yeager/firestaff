@@ -5080,3 +5080,9 @@ order. Four SH-2 comparisons check work RAM, the full VDP1 VRAM image
 and the hardware control word. The caller must supply the state at
 the entry boundary. The preceding 06037BD8 prologue and subsequent
 hardware transfers remain separate.
+
+The next block, 06037C76..06037D06, prepares four normal-background
+configuration records and updates the color mode shadow. Four SH-2
+comparisons cover the complete work-RAM effects, including preservation
+of byte 9 in each record. The format calls and subsequent hardware
+transfers remain to be joined.
