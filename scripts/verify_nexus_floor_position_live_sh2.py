@@ -27,10 +27,14 @@ def main():
     for start, end in ((0x0601aba2, 0x0601abc0), (0x0601adda, 0x0601ae14)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError("Retail grid lookup differs")
-    native = C.CDLL(str(args.native_library.resolve())).nexus_v1_floor_texture_position_from_work_ram
+    library = C.CDLL(str(args.native_library.resolve()))
+    native = library.nexus_v1_floor_texture_position_from_work_ram
     native.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t, C.c_int,
                        C.c_uint32, C.c_void_p, C.c_uint, C.c_uint, C.POINTER(Position)]
     native.restype = C.c_int
+    encode = library.nexus_v1_floor_texture_scene_node
+    encode.argtypes = [C.c_void_p, C.POINTER(Position), C.c_uint16, C.c_uint32, C.c_void_p]
+    encode.restype = C.c_int
     source = C.create_string_buffer(dm)
     rng = random.Random(13888)
     context, parent, directory, camera = 0x060f0100, 0x060f0200, 0x060f0300, 0x060f0400
@@ -69,11 +73,15 @@ def main():
         node = bytearray(24)
         node[:4] = rng.randrange(1 << 32).to_bytes(4, "big")
         node[5] = 2
+        node[10:12] = rng.randrange(65536).to_bytes(2, "big")
         put(stack+20, 4, parent)
         put(stack+32, 4, int.from_bytes(node[:4], "big"))
+        put(stack+42, 2, int.from_bytes(node[10:12], "big"))
         put(stack+8, 4, x)
         put(stack+12, 4, z)
         put(stack+52, 2, 0)
+        for j in range(28):
+            put(dest+j, 1, 0)
         machine = BuilderMachine(bytes(memory))
         machine.r[4], machine.r[5], machine.r[15], machine.pr = x, z, stack, sentinel
         machine.build(0x0601adda, sentinel)
@@ -99,7 +107,7 @@ def main():
             machine.run(0x0608845e, {0x06088504})
             rotation = machine.r[0] & 65535
         machine.r[15], machine.r[14], machine.r[10] = stack, dest, 0
-        machine.run(0x060139f8, {0x06013a18})
+        machine.run(0x060139f8, {0x06013a24})
         machine.r[8], machine.r[9], machine.r[11] = cell, rotation, bound
         machine.build(0x06013a24, 0x06013ac0)
         machine.run(0x06013ac0, {0x06013afa})
@@ -112,6 +120,15 @@ def main():
                 list(result.xyz) != expected or result.rotation != rotation or
                 result.rotation_offset != offset):
             raise ValueError(f"Live position differs in case {i}: {list(result.xyz)} vs {expected}")
+        encoded = C.create_string_buffer(28)
+        if (not encode(C.create_string_buffer(bytes(node)), C.byref(result), 0x0307,
+                       0x06012340, encoded) or
+                encoded.raw[4:24] != bytes(machine.read(dest+j, 1) for j in range(4, 24)) or
+                encoded.raw[:4] != bytes.fromhex("03070000") or
+                encoded.raw[24:] != bytes.fromhex("06012340")):
+            raise ValueError(f"Scene node differs in case {i}: {encoded.raw.hex()} vs "
+                             f"{bytes(machine.read(dest+j, 1) for j in range(28)).hex()} "
+                             f"stack rotation {machine.read(stack+42, 2):04x}")
     print("PASS: 120 assembled floor positions match retail SH-2")
 
 

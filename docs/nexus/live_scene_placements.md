@@ -132,3 +132,10 @@ against the retail grid and scene-index routines and the node builder using
 120 controlled terrain configurations. It covers both slopes and both outcomes
 of the special height gate. The position is ready for subsequent scene
 projection. Allocation and draw submission still require their own evidence.
+
+`nexus_v1_floor_texture_scene_node` encodes the 28-byte traversal prefix
+from the initialized texture record and resolved position. It preserves the
+texture rotation at offset 6 and stores a slope rotation at offset 4 or 8.
+The caller supplies the scene header and texture address and can append the
+prefix with `nexus_v1_scene_node_append`. The combined SH-2 witness compares
+the position and rotation fields with the builder for all 120 configurations.
