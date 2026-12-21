@@ -69,7 +69,9 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
                                            1, 0x060ff200)) goto done;
     ok = longword(ram + 0x64568) == longword(captured + 0x64568) &&
         !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
-                ram + 0xff200, 4);
+                ram + 0xff200, 4) &&
+        nexus_v1_title_scene_initialize(dm, 555144, 0, ram, 0x100000, 1) &&
+        nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1);
 done:
     free(before);
     free(ram);

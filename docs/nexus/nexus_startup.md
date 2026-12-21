@@ -3823,8 +3823,9 @@ the Continue call path.
 24 bytes and the original LEV00 grid at a caller-owned address. It binds
 the current-level pointer for the existing pose initializer. The remaining
 level sections and runtime state still require initialization. The real-data
-test checks the header against the Ymir capture and runs the pose initializer
-from the reconstructed program and terrain.
+test checks the header against the Ymir capture and runs the pose and scene
+initializers from the reconstructed program and terrain. It also checks the
+resulting projection state.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates
