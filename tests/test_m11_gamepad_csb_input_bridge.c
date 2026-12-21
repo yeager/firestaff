@@ -53,6 +53,41 @@ static void check_csb_keyboard_cadence(void) {
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_D) == M11_ACTION_STRAFE_RIGHT);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_Q) == M11_ACTION_TURN_LEFT);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_E) == M11_ACTION_TURN_RIGHT);
+    {
+        M12_MenuInput input = M12_MENU_INPUT_NONE;
+        const SDL_Scancode keys[] = { SDL_SCANCODE_W, SDL_SCANCODE_A,
+            SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_Q, SDL_SCANCODE_E };
+        const M12_MenuInput expected[] = { M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN,
+            M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_TURN_LEFT,
+            M12_MENU_INPUT_TURN_RIGHT };
+        for (int i = 0; i < 6; ++i) {
+            CHECK(M11_CsbMotionInputForScancode(keys[i], 0, &input));
+            CHECK(input == expected[i]);
+        }
+        /* CSB's native Clr/Home turns right with the default binding. */
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_HOME, 0, &input));
+        CHECK(input == M12_MENU_INPUT_TURN_RIGHT);
+        M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD, 0, SDL_SCANCODE_J);
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_J, 0, &input));
+        CHECK(input == M12_MENU_INPUT_UP);
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_UP, 0, &input));
+        CHECK(input == M12_MENU_INPUT_NONE);
+        M11_Input_SetBinding(M11_ACTION_STRAFE_RIGHT, 0, SDL_SCANCODE_UP);
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_UP, 0, &input));
+        CHECK(input == M12_MENU_INPUT_STRAFE_RIGHT);
+        M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD, 0, SDL_SCANCODE_INSERT);
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_INSERT, 0, &input));
+        CHECK(input == M12_MENU_INPUT_UP);
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_DELETE, 1, &input));
+        CHECK(input == M12_MENU_INPUT_TURN_LEFT);
+        CHECK(!M11_CsbMotionInputForScancode(SDL_SCANCODE_DELETE, 0, &input));
+        CHECK(M11_CsbMotionInputForScancode(SDL_SCANCODE_KP_4, 0, &input));
+        CHECK(input == M12_MENU_INPUT_TURN_LEFT);
+        M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD, 0, SDL_SCANCODE_F1);
+        CHECK(!M11_CsbMotionInputForScancode(SDL_SCANCODE_F1, 0, &input));
+        M11_Input_SetDefaults();
+    }
 }
 
 int main(int argc, char **argv) {

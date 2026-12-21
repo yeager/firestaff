@@ -10678,7 +10678,9 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     if (!s || !s->source_materials_required || !s->asset_profile) return 1;
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
-        profile->platform != DM2_PLATFORM_PC_FR) return 1;
+        profile->platform != DM2_PLATFORM_PC_FR &&
+        !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
+          s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
         s->hud_party.status_hero_index < 0) return 1;
     if (s->hud_party.status_hero_index >= s->hud_party.champion_count ||
@@ -12310,6 +12312,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 return;
             }
+        }
+        /* skguidr5.cpp:4534-4559 draws the selected living hero's three
+         * local stat strings after the character-sheet background. The
+         * Towns early return must retain that source-owned text pass. */
+        if (!dm2_v1_render_hud_selected_status_text(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
         }
         /* skguidr5.cpp:282-287 draws the active hero's name at RECT_61
          * after the squad pass, with the live event hero controlling color. */

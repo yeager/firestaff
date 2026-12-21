@@ -23,7 +23,7 @@
 
 /* Exercise the native F31 squad dispatch with the authentic font and RECT_61.
  * The two passes differ only in the source-owned command-slot name request. */
-static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
+static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
 {
     static DM2_V1_ViewportState viewport;
     static DM2_V1_GdatHudM11CommandPlan plan;
@@ -116,7 +116,54 @@ static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
             if (in_name) ++changed;
         }
     }
-    ok = changed > 0 && button_checks > 0;
+    if (!changed || !button_checks) goto done;
+    /* A selected living status pane also draws the three local stat strings.
+     * The authentic RECT_550..552 anchors and font own their pixels. */
+    party.towns_command_slot_name_source_bound = 0;
+    party.towns_status_hero_index = 0;
+    party.status_hero_source_bound = 1;
+    party.status_hero_index = 0;
+    party.champions[0].current_hp_source_bound = 1;
+    party.champions[0].stats_text_source_bound = 1;
+    party.champions[0].current_hp = 100;
+    party.champions[0].max_hp = 120;
+    party.champions[0].current_stamina = 500;
+    party.champions[0].max_stamina = 600;
+    party.champions[0].current_mana = 30;
+    party.champions[0].max_mana = 50;
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    memset(&plan, 0, sizeof(plan));
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+        goto done;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    {
+        static const char *const texts[3] = { "100/120", " 50/ 60", " 30/ 50" };
+        const uint8_t foreground = viewport.gdat_interface_text_palette_ready
+            ? viewport.gdat_interface_text_palette16[13] : palette.palette16[13];
+        int foreground_pixels = 0;
+        for (int stat = 0; stat < 3; ++stat) {
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(0x226 + stat), 41, 5, &rect)) goto done;
+            for (int glyph = 0; glyph < 7; ++glyph) {
+                for (int row = 0; row < 5; ++row) {
+                    uint8_t bits = font[row * 128 + (unsigned char)texts[stat][glyph]];
+                    for (int col = 0; col < 5; ++col) {
+                        if (!(bits & (0x10u >> col))) continue;
+                        int x = rect.x + glyph * 6 + col;
+                        int y = rect.y + 1 + row;
+                        if (x < 0 || x >= DM2_VP_WIDTH || y < 0 ||
+                            y >= DM2_VP_HEIGHT ||
+                            after[y * DM2_VP_WIDTH + x] != foreground) goto done;
+                        ++foreground_pixels;
+                    }
+                }
+            }
+        }
+        ok = foreground_pixels > 0;
+    }
 done:
     dm2_v1_asset_free_pixels(button_pixels);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
@@ -958,8 +1005,9 @@ int main(void)
                   (DM2_V1_BootProfile *)view.dm2BootProfile,
                   &runtime_receipt) && runtime_receipt.runtime_ready,
               "FM Towns M11 publishes the complete source GAME_LOAD session");
-    check(test_towns_command_slot_name((DM2_V1_BootProfile *)view.dm2BootProfile),
-          "FM Towns native command-slot name and button use source font and pixels");
+    check(test_towns_command_slot_and_status_text(
+              (DM2_V1_BootProfile *)view.dm2BootProfile),
+          "FM Towns native command-slot and selected status use source pixels");
     /* FM Towns IMG2/IMG6 pixels are physical 16-colour indices.  The runtime
      * scene must therefore install its active GRAPHICSSET palette before the
      * M11 frame is presented; INTERFACE_GENERAL's menu palette produces the

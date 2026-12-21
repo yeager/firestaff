@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Honor configured CSB movement keys during keydown and held movement.
+
+- Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.
+- Restore selected hero statistics on the DM2 Japanese FM Towns character sheet.
+
 - Preserve visible empty CSB wall inscriptions when selecting text.
 
 - Restore the DM2 FM Towns command-slot button behind the selected champion name.

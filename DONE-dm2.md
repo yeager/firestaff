@@ -1,3 +1,12 @@
+## FM Towns selected hero statistics (2026-12-21)
+
+SKProject skguidr5.cpp:4534–4559 draws the selected living hero's local
+statistics after the character-sheet background. The Japanese Towns path
+now retains that pass. An original-media test checks the source font
+foreground pixels at RECT_550–552. The baseline failed the glyph check,
+and the corrected probe passed. The focused HUD test passed on trv2.
+Full HUD pixel parity remains open.
+
 ## FM Towns command-slot button (2026-12-21)
 
 SKProject skguidr5.cpp:282–287 draws INTERFACE_GENERAL/4/14 before the

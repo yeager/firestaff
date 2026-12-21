@@ -1,3 +1,11 @@
+## PC 3.4 multilingual scent window (2026-12-21)
+
+ReDMCSB F0267, F0331 and F0108 share the native scent window for I34E
+and I34M. The runtime now synchronizes this window and draws its C15
+footprints for both authenticated PC profiles. A focused M11 test covers
+I34M transport and decay on trv2. Complete original-frame footprint
+parity remains unverified.
+
 ## Modern DM1 Pain Rat study (2026-12-19)
 
 The [Pain Rat](assets-v2/creatures/modern3d/pain-rat-blender/README.md)
