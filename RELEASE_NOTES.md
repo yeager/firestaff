@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw the native DM2 DOS inventory mouth glyph before the eye glyph.
+
 - Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
 - Keep DM1 side-door buttons visible when the door panel is open or destroyed.
 

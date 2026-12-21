@@ -100161,22 +100161,18 @@ static void m11_draw_dm2_eye_held_chest_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
-/* SKW_DRAW_PLAYER_STAT_DISP (SKWINDOS/dm2bye.cpp:1106):
- * the eye uses CHARSHEET/0 field 0x20 or 0x21 while held, at RAW4
- * rectangle 0x222. Draw it after the inventory background. */
-static void m11_draw_dm2_inventory_eye(
-    const M11_GameViewState *state, uint8_t *framebuffer,
-    int framebuffer_width, int framebuffer_height,
-    const DM2_V1_AssetLoader *loader)
+/* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
+ * before the eye at 0x222. Both are opaque CHARSHEET images. */
+static void m11_draw_dm2_inventory_glyph(
+    uint8_t *framebuffer, int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader, int entry, uint16_t rect_id)
 {
     DM2_V1_QueryGdatSummaryImageReceipt summary;
     DM2_V1_GdatRaw4BlitPlacement placement;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     int width = 0, height = 0;
     uint8_t *pixels;
-    int entry;
-    if (!state || !framebuffer || !loader) return;
-    entry = state->dm2State.inventoryEyeHeld ? 0x21 : 0x20;
+    if (!framebuffer || !loader) return;
     memset(&summary, 0, sizeof(summary));
     memset(&placement, 0, sizeof(placement));
     if (!dm2_v1_query_gdat_summary_image_receipt(loader,
@@ -100191,7 +100187,7 @@ static void m11_draw_dm2_inventory_eye(
     if ((format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4 ||
          format == DM2_IMG_FMT_IMG9) &&
         dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
-            loader, 0x222, width, height, &placement) &&
+            loader, rect_id, width, height, &placement) &&
         placement.source_x >= 0 && placement.source_y >= 0 &&
         placement.destination.x >= 0 && placement.destination.y >= 0 &&
         placement.destination.w > 0 && placement.destination.h > 0 &&
@@ -100213,6 +100209,20 @@ static void m11_draw_dm2_inventory_eye(
         }
     }
     dm2_v1_asset_free_pixels(pixels);
+}
+
+static void m11_draw_dm2_inventory_eye(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    if (!state) return;
+    m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
+                                 framebuffer_height, loader, 0x25, 0x221);
+    m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
+                                 framebuffer_height, loader,
+                                 state->dm2State.inventoryEyeHeld ? 0x21 : 0x20,
+                                 0x222);
 }
 
 /* SKW_24a5_1532 (SKWINDOS/dm2bya.cpp:1995) uses the source
