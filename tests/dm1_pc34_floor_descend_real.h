@@ -967,17 +967,40 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
            s->world.party.mapIndex==9&&dm1iron_party_alive(s)&&
            dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
            "ordinary second stair retreat avoids the retired Vexirk's still airborne missiles");
+          if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_EARLY")){
+           for(int wait=0;wait<10&&dm1iron_party_alive(s);wait++)
+            (void)M11_GameView_AdvanceIdleTick(s);
+           FD_REQUIRE(dm1iron_party_alive(s)&&dm1cavern_face(s,0)&&
+            dm1cavern_wait_step_gate(s)&&
+            M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+            pose(s,map,10,4,0)&&dm1iron_party_alive(s),
+            "ordinary waiting and reciprocal stair input return after Vexirk73 retires");
+           int gx=-1,gy=-1;
+           int group71Map=locate_group(s,71,&gx,&gy,NULL);
+           fprintf(stderr,"Map8 CHEST_RETURN_EARLY reentry GT%u HP%u/%u/%u group71map%d at%d,%d liveDoor%d\n",
+            s->world.gameTick,s->world.party.champions[0].hp.current,
+            s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+            group71Map,gx,gy,
+            dm1fd_plan_square(s,map,9,9,NULL,0));
+           liveToDoor=dm1fd_plan_square(s,map,9,9,NULL,0);
+          }else return 1;
          }
-         return 1;
+         else return 1;
         }
-        return 1;
+        else return 1;
        }
        int reachedDoor=liveToDoor&&dm1fd_walk_to_square(s,map,9,9);
        fprintf(stderr,"Map8 CHEST_RETURN Door98 route live%d terrain%d walked%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
         liveToDoor,terrainToDoor,reachedDoor,s->world.party.mapX,s->world.party.mapY,
         s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,
         s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
-       FD_REQUIRE(reachedDoor&&(*door98&7)==0&&dm1gem_store(s,fb)&&
+       int carriedGem=0;
+       for(int hero=0;hero<s->world.party.championCount;hero++)
+        for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)
+         carriedGem+=(s->world.party.champions[hero].inventory[slot]&0x3fffu)==0x2848u;
+       FD_REQUIRE(reachedDoor&&(*door98&7)==0&&
+        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE?
+         carriedGem==1:dm1gem_store(s,fb))&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         (s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x2405u&&
         dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
