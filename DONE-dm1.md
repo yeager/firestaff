@@ -9603,12 +9603,6 @@ because the chest is carried in CHANI's action hand. This run uses the
 earlier HP, mana and stamina assists and does not establish a continuous
 normal-resource chest route or later map9 completion.
 
-## PC 3.4 teleporter field packing
-
-F0133 now samples the continuous packed destination rows and overlays the
-reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
-checks, including all 16 planes and four phases. Matching original-frame
-pixel comparison remains open.
 A separate opt-in replay continued from that native map9 arrival. One
 ordinary north input returned through the reciprocal stair to map8
 `(10,4,N)` in one game tick. Live public movement crossed the already
@@ -9644,3 +9638,10 @@ An immediate ordinary north strafe reached `(17,3,E)` at tick32621;
 a native lower-row fireball launched while HP stayed `35/45/8`.
 The chest, Gem and both plate weights each retained one owner. No pose
 or resource write was used in this new segment. Four plates remain.
+
+## PC 3.4 teleporter field packing
+
+F0133 now samples the continuous packed destination rows and overlays the
+reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
+checks, including all 16 planes and four phases. Matching original-frame
+pixel comparison remains open.
