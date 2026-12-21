@@ -140,3 +140,11 @@ The type-two flag at offset 10 follows `06013b2e`.
 The allocator owns the header and auxiliary resource binding. The combined
 SH-2 witness compares the position and rotation fields with the builder for
 all 120 configurations.
+
+`nexus_v1_floor_texture_geometry` reconstructs the four local vertices and
+six face words built at `0601aec6..0601afe8`. The width is scaled by 512 and
+the height by 1024. The lower edge remains at the local origin. The face
+retains the texture flags and resource index from the temporary record.
+Run `scripts/verify_nexus_floor_geometry_sh2.py` with the same three paths
+as the position witness to compare 260 controlled inputs with the retail code.
+The geometry still requires scene transformation and rendering admission.

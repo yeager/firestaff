@@ -102,6 +102,16 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
 
+typedef struct {
+    int32_t vertices[4][3];
+    uint16_t face[6];
+} Nexus_V1_FloorTextureGeometry;
+
+/* Build the local four vertices and face words for a type-two texture.
+ * The scene transform and resource allocation remain the caller's responsibility. */
+int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureGeometry *geometry);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

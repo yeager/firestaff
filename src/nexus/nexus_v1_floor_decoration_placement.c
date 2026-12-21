@@ -479,6 +479,28 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     return 1;
 }
 
+int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureGeometry *geometry)
+{
+    Nexus_V1_FloorTextureGeometry result = {0};
+    int32_t width, height;
+    if (!temporary || !geometry || read16(temporary + 4) != 2u) return 0;
+    /* SH-2 0601aeda..0601afe8 scales width by 512 and height by
+     * 1024. The lower edge is at the local origin. */
+    width = (int32_t)signed_word(temporary + 12) * 512;
+    height = (int32_t)signed_word(temporary + 14) * 1024;
+    result.vertices[0][0] = -width;
+    result.vertices[1][0] = width;
+    result.vertices[2][0] = width;
+    result.vertices[3][0] = -width;
+    result.vertices[0][1] = result.vertices[1][1] = height;
+    for (unsigned i = 0; i < 4u; ++i) result.face[i] = (uint16_t)i;
+    result.face[4] = (uint16_t)read16(temporary + 8);
+    result.face[5] = (uint16_t)read16(temporary + 6);
+    *geometry = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],
