@@ -2263,6 +2263,46 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; *cycles=n; return true;
     }
+    /* $51C5 saves A and X before calling the builder. The packed-field
+     * reader and decoder returns remain below the saved registers. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au &&
+        (cpu->pc==0x51c5u || cpu->pc==0x51c6u || cpu->pc==0x51c7u)) {
+        unsigned depth=cpu->pc-0x51c5u;
+        uint8_t anchor=(uint8_t)(cpu->sp+depth),lo,hi,bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || anchor!=0xe1u ||
+            !bytes(b,0x51c5u,(const uint8_t[]){0x48,0xda,0x20,0x42,0x51,
+                0xfa,0x7a,0xb1,0x3a,0x60},10) ||
+            !rd(b,pose_stack(anchor,1),&lo) || !rd(b,pose_stack(anchor,2),&hi))
+            return false;
+        uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
+        bool field9=raw==0x525du, field3=raw==0x526eu, field2=raw==0x5266u;
+        if ((!field9 && !field3 && !field2) ||
+            !bytes(b,(uint16_t)(raw-2u),(const uint8_t[]){0x20,0xc5,0x51},3) ||
+            !rd(b,pose_stack(anchor,3),&lo) || !rd(b,pose_stack(anchor,4),&hi))
+            return false;
+        uint16_t caller=(uint16_t)(lo|((unsigned)hi<<8));
+        if ((field9 && caller!=0x5400u) || (field3 && caller!=0x542cu) ||
+            (field2 && caller!=0x540bu && caller!=0x5416u && caller!=0x5421u) ||
+            !word(b,pose_stack(anchor,5),0x5bd4u) ||
+            !word(b,pose_stack(anchor,7),0xc26eu) ||
+            !word(b,pose_stack(anchor,9),0x4577u) ||
+            !word(b,pose_stack(anchor,11),0x4621u) ||
+            !rd(b,pose_stack(anchor,13),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(anchor,14),0x5d4eu) ||
+            !word(b,pose_stack(anchor,16),0xc5e2u)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        if (depth<2u) {
+            if (!push(b,&c,depth?c.x:c.a)) return false;
+            ++c.pc; n=3;
+        } else {
+            if (!push(b,&c,0x51u) || !push(b,&c,0xc9u)) return false;
+            c.pc=0x5142u; n=7;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The direct slot's type decoder calls these three packed-field
      * readers. The reader's JSR retains the decoder and slot frames. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&

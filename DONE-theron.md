@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend regional startup continuations
+
+Original-media tests cover the JP startup continuation and US display return.
+Strict cold replay reaches JP $5BE9 frame 3381 and US $5E78 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate captured tile address and regional returns
 
 The authenticated JP dungeon capture reaches $C70D in 564 native cycles

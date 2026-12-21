@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP startup continuation and US display return.
+Strict cold replay reaches JP $5BE9 frame 3381 and US $5E78 frame 3143 with
+zero position changes.
+
 The authenticated JP dungeon capture reaches $C70D in 564 native cycles
 with seven verified VDC writes. Strict cold replay reaches JP $53EF and
 US $D1E8 with zero position changes.

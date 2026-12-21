@@ -694,16 +694,37 @@ static inline bool gr_low_jp_5be4_step(TheronV1SceneColdMappedBus *b,
    if(c.p&2u) { c.pc=0x5be1u; n=4; }
    else { c.pc+=2; n=2; } break;
   case 0x5bd9: if(!gr_jsr(b,&c,0x5434u)) return false; n=7; break;
-  case 0x5be1: c.a=0xff; gr_nz(&c,c.a); c.pc+=2; n=2; break;
-  case 0x5be3: {
+  case 0x5bdc: c.y=0; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+  case 0x5bde: {
+   uint8_t lo,hi;
+   if(!lus_r(b,0x2014u,&lo) || !lus_r(b,0x2015u,&hi) ||
+      !lus_r(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=2; n=7; break;
+  }
+  case 0x5be0: case 0x5be3: {
    uint8_t lo,hi;
    if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0x5be6u)
     return false;
    c.pc=0x5be7u; n=7; break;
   }
+  case 0x5be1: c.a=0xff; gr_nz(&c,c.a); c.pc+=2; n=2; break;
   default: return false;
   }
  }
  *cpu=c; *cycles=n; return true;
+}
+/* The low bitmap's type/project calls retain the saved X and the
+ * $5B60 caller below the wrapper return. */
+static inline bool gr_low_jp_5bd2_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ bool decode=c && c->pc==0x53efu, project=c && c->pc==0x5434u;
+ return (decode || project) && c->sp==0xe3u && b && b->mpr[5]==0x70u &&
+  gr_low_jp_return_outer(b) && gr_word(b,0x21e4u,decode?0x5bd4u:0x5bdbu) &&
+  gr_word(b,0x21e6u,0x5be6u) && gr_word(b,0x21e8u,0x5b7eu) &&
+  gr_word(b,0x21ebu,0xc66cu) && gr_word(b,0x21edu,0xdbacu) &&
+  gr_code(b,0x5bd2u,(const uint8_t[]){0x20,0xef,0x53,0xc9,0xff,0xf0,0x08,0x20,0x34,0x54},10) &&
+  gr_code(b,0x5be4u,(const uint8_t[]){0x20,0xc6,0x5b},3) &&
+  gr_code(b,0x5b7cu,(const uint8_t[]){0x20,0xe4,0x5b},3);
 }
 #endif

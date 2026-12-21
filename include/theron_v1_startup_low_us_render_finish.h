@@ -329,6 +329,10 @@ static inline bool lus_live_caller_step(TheronV1SceneColdMappedBus *b,
  case 0xd1e5:
   if(!lus_push(b,&c,0xd1) || !lus_push(b,&c,0xe7)) return false;
   c.pc=0xd0ea; n=7; break;
+ case 0xd1e8:
+  if(!lus_third_finish_outer(b) || !lus_push(b,&c,0xd1) ||
+     !lus_push(b,&c,0xea)) return false;
+  c.pc=0x5e60; n=7; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

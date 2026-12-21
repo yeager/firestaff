@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup continuation checks. Strict gameplay remains partial.
+
 - Extend native Theron tile-address and regional return checks against original media. Strict gameplay remains partial.
 
 - Extend native Theron JP tile and US glyph return coverage. Strict gameplay remains partial.
