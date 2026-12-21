@@ -258,18 +258,19 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     int16_t camera_word, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch one frame of the admitted source states 2, 3, 4, 9, 11 and 12.
- * Effects in the result must be delivered before the next frame. The source
- * checks these states in reverse order, so a transition to a higher state is
- * handled on the next frame. Zoom and menu input are scheduled separately.
+/* Dispatch one frame of the admitted source states 0 through 7 and 9 through
+ * 12. State one resolves its camera word from owned work RAM. Effects in the
+ * result must be delivered before the next frame. The source checks states
+ * in reverse order, so a transition to a higher state runs on the next frame.
+ * Menu input is scheduled separately.
  * Unsupported states and failed validation leave the result unchanged. */
 int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch a frame with resource and hardware callbacks for state zero
- * and the state-eleven renderer call. The callback follows the staged-RAM
- * contract of step_state0. */
+/* Dispatch a frame with resource and hardware callbacks, including sound
+ * reached immediately after the state-one zoom transition. The callback
+ * follows the staged-RAM contract of step_state0. */
 int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,

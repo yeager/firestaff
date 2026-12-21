@@ -8,6 +8,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    int calls, accept, valid;
+} TitleSoundProbe;
+
+static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    TitleSoundProbe *probe = context;
+    ++probe->calls;
+    probe->valid = size == 0x100000u && event->call == NEXUS_V1_TITLE_STATE2_SOUND &&
+        event->r4 == 0 && ram[0x82d28] == 0 && ram[0x82d29] == 0 &&
+        ram[0x82d2a] == 0 && ram[0x82d2b] == 0 &&
+        ram[0x82d64] == 0xff && ram[0x82d65] == 0xff &&
+        ram[0x82d66] == 0xff && ram[0x82d67] == 0xff;
+    return probe->accept && probe->valid;
+}
+
 /* Supply hardware responses to the owned platform bootstrap. */
 static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
     const uint8_t *rlow, uint8_t *ram, uint8_t *vram, uint8_t *low,
@@ -238,6 +255,7 @@ int main(int argc, char **argv)
             memcpy(before, title.scene_binding->scene->work_ram_high, 0x100000u);
             before[0x82d18] = before[0x82d19] = before[0x82d1a] = 0;
             before[0x82d1b] = 1;
+            memset(before + 0x64634, 0, 4);
             before[0x82d38] = 0; before[0x82d39] = 1;
             before[0x82d3a] = 0x82; before[0x82d3b] = 0;
             memset(before + 0x80af0, 0, 8);
@@ -258,6 +276,39 @@ int main(int argc, char **argv)
                 owned_result.source_state == explicit_result.source_state &&
                 owned_result.zoom_processed == explicit_result.zoom_processed &&
                 !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        if (good) {
+            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame(&title, &state, 1, 0, 0, 0, &owned_result) &&
+                owned_result.source_state == explicit_result.source_state &&
+                owned_result.zoom_processed == explicit_result.zoom_processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        if (good) {
+            TitleSoundProbe probe = {0, 0, 0};
+            /* Supply the two retail normal-layer descriptors used by state two. */
+            static const uint8_t configs[2][32] = {
+                {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
+                 [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
+                {[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
+                 [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0}
+            };
+            for (unsigned layer = 0; layer < 2; ++layer) {
+                memcpy(before + 0x80af8 + layer * 0x4c, configs[layer], 32);
+                memset(before + 0x4b94c + layer * 4, 0, 4);
+                before[0x4b94f + layer * 4] = 4;
+            }
+            before[0x96148] = before[0x96149] = 0;
+            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                !nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
+                    0, 0, title_sound_probe, &probe, &owned_result) &&
+                probe.calls == 1 && probe.valid &&
+                !memcmp(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+            probe.accept = 1;
+            if (good) good = nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
+                    0, 0, title_sound_probe, &probe, &owned_result) &&
+                probe.calls == 2 && probe.valid && !owned_result.state2.sound_pending;
+            if (!good) fprintf(stderr, "Zoom sound probe calls=%d valid=%d\n", probe.calls, probe.valid);
         }
         free(before); free(after);
         if (!good) { fprintf(stderr, "Owned title camera dispatch differs\n"); goto done; }

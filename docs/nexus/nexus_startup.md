@@ -5687,3 +5687,10 @@ and bootstrap to be destroyed afterward. Set
 when running the platform-session regression to exercise this handoff.
 The caller still supplies traversal bounds and independently verified
 hardware state.
+
+The general title frame dispatcher now resolves the state-one camera word
+from owned work RAM. When zoom enters state two in the same frame, its
+sound callback runs at the same staged boundary as a direct state-two
+dispatch. A rejected callback preserves the previous session. The platform
+regression checks both the general zoom path and callback acceptance using
+the retail normal-layer descriptors.

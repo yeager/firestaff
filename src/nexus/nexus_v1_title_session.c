@@ -493,6 +493,37 @@ static int title_session_apply_state2(const uint8_t *dm, size_t dm_size,
         ticks, mask, output);
 }
 
+static int title_session_apply_state2_with_calls(struct Nexus_V1_TitleSession *session,
+    uint8_t *staged, uint32_t ticks, uint32_t mask, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleState2Result *output)
+{
+    uint8_t counter[4], timer[4], next_counter[4], next_timer[4];
+    memcpy(counter, staged + 0x82d28, sizeof(counter));
+    memcpy(timer, staged + 0x82d64, sizeof(timer));
+    if (!title_session_apply_state2(session->host.dm, session->host.dm_size,
+            staged, ticks, mask, output)) return 0;
+    if (output->sound_pending && call) {
+        Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_SOUND,
+            (uint32_t)output->sound_command, 0, 0, 1};
+        uint32_t remaining = (((uint32_t)timer[0] << 24) | ((uint32_t)timer[1] << 16) |
+            ((uint32_t)timer[2] << 8) | timer[3]) - ticks;
+        memcpy(next_counter, staged + 0x82d28, sizeof(next_counter));
+        memcpy(next_timer, staged + 0x82d64, sizeof(next_timer));
+        /* The subtraction precedes the sound call. The replacement timer
+         * and selection are stored after it. */
+        memcpy(staged + 0x82d28, counter, sizeof(counter));
+        staged[0x82d64] = (uint8_t)(remaining >> 24);
+        staged[0x82d65] = (uint8_t)(remaining >> 16);
+        staged[0x82d66] = (uint8_t)(remaining >> 8);
+        staged[0x82d67] = (uint8_t)remaining;
+        if (!call(context, &event, staged, 0x100000u)) return 0;
+        memcpy(staged + 0x82d28, next_counter, sizeof(next_counter));
+        memcpy(staged + 0x82d64, next_timer, sizeof(next_timer));
+        output->sound_pending = 0;
+    }
+    return 1;
+}
+
 typedef struct {
     const uint8_t *dm;
     size_t dm_size;
@@ -632,31 +663,8 @@ static int title_session_step_state2_with_calls(Nexus_TitleScreen *title,
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
     /* A newly initialized fade starts on the next frame. */
-    if (!title_session_apply_state2(session->host.dm, session->host.dm_size,
-            staged, ticks, mask, &output)) goto done;
-    /* The sound transfer is the final external call in the state-two path.
-     * Keep its RAM effects private until the caller accepts the transfer. */
-    if (output.sound_pending && call) {
-        Nexus_V1_TitleState0Event event = {NEXUS_V1_TITLE_STATE2_SOUND,
-            (uint32_t)output.sound_command, 0, 0, 1};
-        uint8_t next_counter[4], next_timer[4];
-        /* The subtraction is stored before the sound call. The replacement
-         * timer and selection are stored after it. */
-        const uint8_t *timer = session->ram + 0x82d64;
-        uint32_t remaining = (((uint32_t)timer[0] << 24) | ((uint32_t)timer[1] << 16) |
-            ((uint32_t)timer[2] << 8) | timer[3]) - ticks;
-        memcpy(next_counter, staged + 0x82d28, 4);
-        memcpy(next_timer, staged + 0x82d64, 4);
-        memcpy(staged + 0x82d28, session->ram + 0x82d28, 4);
-        staged[0x82d64] = (uint8_t)(remaining >> 24);
-        staged[0x82d65] = (uint8_t)(remaining >> 16);
-        staged[0x82d66] = (uint8_t)(remaining >> 8);
-        staged[0x82d67] = (uint8_t)remaining;
-        if (!call(context, &event, staged, 0x100000u)) goto done;
-        memcpy(staged + 0x82d28, next_counter, 4);
-        memcpy(staged + 0x82d64, next_timer, 4);
-        output.sound_pending = 0;
-    }
+    if (!title_session_apply_state2_with_calls(session, staged, ticks, mask,
+            call, context, &output)) goto done;
     if (output.processed &&
         !nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state))
         goto done;
@@ -979,9 +987,10 @@ static int title_session_outer_handoff(const uint8_t *ram, Nexus_V1_TitleFrameRe
     return result->outer_handoff;
 }
 
-int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
+static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t camera_word, Nexus_V1_TitleFrameResult *result)
+    int16_t camera_word, Nexus_V1_TitleState0ApplyCall call, void *context,
+    Nexus_V1_TitleFrameResult *result)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleFrameResult output = {0};
@@ -1010,8 +1019,8 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
         output.zoom_processed = 1;
     }
     /* The source falls through to the state-two test even if zoom was skipped. */
-    if (!title_session_apply_state2(session->host.dm, session->host.dm_size,
-            ram, ticks, mask, &output.state2)) goto done;
+    if (!title_session_apply_state2_with_calls(session, ram, ticks, mask,
+            call, context, &output.state2)) goto done;
     output.processed = output.zoom_processed || output.state2.processed;
     if (output.processed &&
         !nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state))
@@ -1022,6 +1031,14 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
 done:
     free(ram);
     return ok;
+}
+
+int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    int16_t camera_word, Nexus_V1_TitleFrameResult *result)
+{
+    return title_session_step_zoom_frame_with_calls(title, state, ticks, mask,
+        camera_word, NULL, NULL, result);
 }
 
 int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
@@ -1063,6 +1080,13 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         ok = nexus_v1_title_session_step_state0(title, state, call, context,
             &output.processed);
         break;
+    case 1: {
+        int16_t camera_word;
+        if (!nexus_v1_title_zoom_camera_word_from_work_ram(session->ram, 0x100000u,
+                &camera_word)) return 0;
+        return title_session_step_zoom_frame_with_calls(title, state, ticks, mask,
+            camera_word, call, context, result);
+    }
     case 2:
         ok = title_session_step_state2_with_calls(title, state, ticks, mask, call, context,
             &output.state2);
@@ -1155,8 +1179,8 @@ int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
         title->scene_binding != &session->host || !session->ram || !state || !result) return 0;
     p = session->ram + 0x82d18;
     if (!p[0] && !p[1] && !p[2] && p[3] == 1)
-        return nexus_v1_title_session_step_zoom_frame(title, state, ticks, mask,
-            camera_word, result);
+        return title_session_step_zoom_frame_with_calls(title, state, ticks, mask,
+            camera_word, call, context, result);
     return nexus_v1_title_session_step_frame_with_calls(title, state, ticks, mask,
         buttons, probe_result, call, context, result);
 }
