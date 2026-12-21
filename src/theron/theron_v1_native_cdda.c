@@ -499,18 +499,17 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             }
             unsigned i=0;
             while (i<2 && c->start[i]!=lba) ++i;
-            uint32_t end=0;
-            if (i<2) end=c->end[i];
-            else {
+            if (i==2u) {
                 unsigned t=0;
                 while (t<toc->count && toc->tracks[t].start_lba!=lba) ++t;
                 if (t>=18u || (toc->tracks[t].control&4u)) return false;
                 if (!c->extra[t] && !load_jp_extra(c,toc,t+1u) &&
                     !load_loose_extra(c,toc,t+1u)) return false;
-                end=c->extra_end[t];
             }
+            /* SAPSP resets read_sec_end to the disc leadout. Only
+             * SAPEP supplies an earlier endpoint. */
             c->cd_active=true;
-            if (!seek(c,tick,lba,end,cmd[1] ?
+            if (!seek(c,tick,lba,toc->leadout,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
             /* SAPSP also selects NORMAL or SILENT, overriding any
              * preceding SAPEP loop/interrupt mode on a real restart. */
@@ -723,8 +722,15 @@ bool theron_v1_native_cdda_stop(TheronV1NativeCdda *c,uint64_t tick)
 {
     if (!c || !c->bound) return false;
     TheronV1CddaEvent e=c->live;
-    e.tick=tick; e.mode=THERON_CDDA_STOPPED;
     c->cd_active=false;
+    /* READ takes ownership of the drive even when CDDA is already
+     * stopped. Do not enqueue an inaudible STOP for every data read:
+     * the bounded mixer queue would otherwise fill while audio is idle. */
+    if (e.mode==THERON_CDDA_STOPPED && tick>=e.tick) {
+        c->subcode_active=false;
+        return true;
+    }
+    e.tick=tick; e.mode=THERON_CDDA_STOPPED;
     return event(c,e);
 }
 void theron_v1_native_cdda_data_head(TheronV1NativeCdda *c,uint32_t lba)

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+
 - Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.
 
 - Preserve held native Theron input across mode changes and extend regional display continuation. Strict gameplay remains partial.

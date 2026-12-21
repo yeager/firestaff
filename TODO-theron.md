@@ -4243,3 +4243,6 @@ movement and game-driven persistent save and reload from a cold launch.
 
 Continue the JP $B8DF and US $BACD strict boundaries. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue JP $D1C9 and US $5983 source-owned display handoffs. Verify native
+movement and game-driven persistent save and reload from a cold launch.

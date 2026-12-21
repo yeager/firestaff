@@ -16838,3 +16838,11 @@ The composed original-media suite covers the JP dispatch through $D13F and the U
 ## 2026-12-21 — native CD audio boundaries
 
 Original-media tests verify the final CDDA sector and completion interrupt, and preserve the playback position after SILENT. Regional display tests cover JP through $D1A6 and the US alternate bitmap entry. Strict replay remains partial at JP $D1A6 (frame 3379) and US $BACD (frame 3142), with no position changes.
+
+## 2026-12-21 — regional display handoffs and CDDA completion
+
+The 57 focused original-media tests, targeted input and stage tests, and native
+debug startup pass. JP drawing reaches $D1C9 in strict replay at frame 3379.
+US strict replay remains at $BACD at frame 3142. Neither replay moves the party.
+Original-media tests cover the US $B9A3 transfer, JP $D1B2 transfer, repeated
+CDDA STOP and the SAPSP leadout boundary.
