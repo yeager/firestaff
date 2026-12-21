@@ -5369,3 +5369,12 @@ after the DGN work-RAM section. The section length is the longword at
 DGN header offset 0x10. The retail capture places the level at 060C8000
 and the directory at 060D0564. The graph regression checks the resolved
 address and every relocated directory entry against that capture.
+
+The Continue position argument copy is also checked against the bounded
+SH-2 instruction sequence at 06021076..06021090. The regression uses
+the authenticated Continue work-RAM capture and verifies the active
+instructions and vertical literal against DM.BIN. It compares all 20
+destination bytes with the native implementation for the captured stack
+and three additional stack seeds. Bytes 5 through 7 remain owned by
+the caller. This check establishes the copy semantics, while the live
+producer of the control tail still needs to be identified.
