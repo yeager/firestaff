@@ -2144,8 +2144,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
 
         bool pose_target=(postwait && (cpu->pc==0xd156u || cpu->pc==0xd15au || cpu->pc==0xd15cu || (cpu->pc>=0xd165u && cpu->pc<=0xd1b7u))) || (slot_next && (cpu->pc==0xc23eu ||
             (cpu->pc>=0xc242u && cpu->pc<=0xc27du) ||
-            (g->pose_far.entry_sp==0xe7u && ((cpu->pc>=0xc282u && cpu->pc<=0xc28au) ||
-             cpu->pc==0x50f1u || cpu->pc==0x50f4u || cpu->pc==0x50f6u || cpu->pc==0x50f9u || cpu->pc==0x50fbu ||
+            (g->pose_far.entry_sp==0xe7u && ((cpu->pc>=0xc282u && cpu->pc<=0xc2a6u) ||
+             cpu->pc==0x50f1u || cpu->pc==0x50f4u || cpu->pc==0x50f6u || cpu->pc==0x50f9u || cpu->pc==0x50fbu || (cpu->pc>=0x50fdu && cpu->pc<=0x5100u) ||
+             cpu->pc==0x5034u || cpu->pc==0x503bu ||
              (cpu->pc>=0x50c7u && cpu->pc<=0x50f0u) ||
              (cpu->pc>=0x4fa7u && cpu->pc<=0x4fb1u) ||
              (cpu->pc>=0x4fb2u && cpu->pc<=0x4fc1u))) ||

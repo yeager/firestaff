@@ -2797,3 +2797,7 @@ The selected JP slot now follows $50FB through its nested mapper and
 lookup calls to $50FD against the authentic trace. The US wait continuation
 retains its caller through the shared clip finish; strict replay reaches
 $C515. Interactive movement and persistent save and reload remain open.
+
+The JP slot now enters $5034 with the authentic return frame. The US wait
+path follows the tile entry to $C612 or $C64D. Native movement and persistent
+save and reload remain unverified.

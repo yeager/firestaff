@@ -9788,6 +9788,11 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 !memcmp(ram+0x897,ram+0x90,4) && ram[0x1e4]==0xf3 && ram[0x1e5]==0xc1);
             memcpy(ram,saved_ram,sizeof saved_ram);
             memcpy(ph->bus.mpr,saved_mpr,sizeof saved_mpr); ph->cpu=saved_cpu;
+            /* Restore ownership along with the saved CPU and memory. */
+            probe->startup_low_us_wait_bitmap_active=false;
+            probe->startup_low_us_wait_tile_active=false;
+            probe->startup_low_us_wait_planes_active=false;
+            probe->startup_low_us_wait_finish_active=false;
             probe->startup_low_us_wait_nested_active=true;
             steps=0;
             while(probe->startup_low_us_wait_nested_active && steps++<100u) {

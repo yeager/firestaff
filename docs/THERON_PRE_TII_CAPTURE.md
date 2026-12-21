@@ -252,6 +252,16 @@ and mapper calls. The 611-record $50FD capture has SHA-256
 `fb0a635c7b6736c604da850d422cb28c91a74166ba2316c97c89a428b9f7c4bb`.
 The $50FB relative call retains its return frame through both $44E7
 mapper calls and the $4FA7 lookup.
+Set `FIRESTAFF_THERON_POSTC28D_CAPTURE_DIR`,
+`FIRESTAFF_THERON_POSTC2A6_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POST5034_CAPTURE_DIR` for the slot return and setup.
+The 625-record $5034 capture has SHA-256
+`8a7f60a39815ee3ef87b24ff8732f4025c9a4a98f626acdd3497677b358111b4`.
+The comparison checks the JSR and its live return frame.
+Set `FIRESTAFF_THERON_POST4FC2_CAPTURE_DIR` for the nested builder call.
+The 627-record capture has SHA-256
+`8a606da0d0304b6d1452c8dfb04b85cb16ba323b27241c03ca0d6952821d3b2a`.
+The BSR and JSR retain both return words at the $4FC2 entry.
 The 558-record JP capture has SHA-256
 `2c9b8bd498b70ca1bd09b8bc027712e4a30503125ed7e64eef87064b99a16ef2`.
 The native comparison follows the $C28A call, the $4FB2 comparison
