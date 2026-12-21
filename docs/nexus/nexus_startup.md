@@ -5869,3 +5869,11 @@ workspace operation. It places the derived Gouraud word at offset 28 and
 retains the caller's link and final reserved word. It restores the palette
 stores if command resolution fails. The caller still supplies the live bucket,
 lighting index and link state and owns command allocation and submission.
+
+`nexus_v1_scene_face_flat_fields` resolves flat polygon fields for renderer
+modes zero and 0x100. The unlit path uses the material colour directly.
+The lit path follows the indexed colour path for material mode 2 and the
+RGB lighting calculation for the other flat modes. The renderer's high mode
+bits select the control word. The replay compares 96 controlled combinations
+with the retail SH-2 instructions. This helper leaves corner handling and
+command allocation to the caller. Renderer mode 0x200 remains separate.

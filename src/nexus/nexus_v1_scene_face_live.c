@@ -275,3 +275,46 @@ int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
     *output = result;
     return 1;
 }
+
+int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneFaceMaterial *material, uint32_t shade_index,
+    Nexus_V1_LiveFlatFields *output)
+{
+    Nexus_V1_LiveFlatFields result = {0};
+    uint32_t colour, context_mode;
+    if (!verified || !ram || size != 0x100000u || !material || !output ||
+        material->projection_mode == 1) return 0;
+    context_mode = live_long(ram + 0x96880 + 48);
+    if ((context_mode & 0x300u) == 0) {
+        colour = material->material_control;
+        if (material->palette_mode == 8u)
+            colour = (colour << 2) + live_long(ram + 0x96880 + 60);
+        result.control = (context_mode & 0xc000u) ? 0x1005u : 0x1004u;
+        result.pmod = (uint16_t)(material->state_pmod | live_long(ram + 0x96880 + 16));
+        result.colour = (uint16_t)colour;
+        *output = result;
+        return 1;
+    }
+    if ((context_mode & 0x300u) != 0x100u) return 0;
+    if (material->projection_mode == 2) {
+        size_t pointer, entry;
+        uint32_t table = live_long(ram + 0x96880 + 52), colours;
+        if (!live_span(table, (uint64_t)material->material_control * 4u, 4, 4, &pointer)) return 0;
+        colours = live_long(ram + pointer);
+        if (!live_span(colours, (uint64_t)shade_index * 2u, 2, 2, &entry)) return 0;
+        colour = live_word(ram + entry);
+    } else {
+        uint32_t rgb = material->material_control;
+        uint32_t red = ((rgb & 31u) * shade_index) >> 5;
+        uint32_t green = (((rgb & 0x3e0u) >> 5) * shade_index) & 0x3e0u;
+        uint32_t blue = (((rgb & 0x7c00u) >> 10) * shade_index) & 0x3e0u;
+        colour = 0x8000u + red + green + (blue << 5);
+    }
+    if (material->palette_mode == 8u)
+        colour = (colour << 2) + live_long(ram + 0x96880 + 60);
+    result.control = (context_mode & 0xc000u) ? 0x1005u : 0x1004u;
+    result.pmod = (uint16_t)(material->state_pmod | live_long(ram + 0x96880 + 16));
+    result.colour = (uint16_t)colour;
+    *output = result;
+    return 1;
+}

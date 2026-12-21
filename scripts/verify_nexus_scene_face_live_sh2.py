@@ -53,6 +53,11 @@ class GateMachine(MaterialMachine):
             r[n] = self.mach
         elif op & 0xf00f == 0x200d:
             r[n] = ((r[m] << 16) | (r[n] >> 16)) & 0xffffffff
+        elif op & 0xf00f == 0x0007:
+            self.macl = (r[n] * r[m]) & 0xffffffff
+        elif op & 0xf0ff == 0x4001:
+            self.t = bool(r[n] & 1)
+            r[n] >>= 1
         else:
             super().plain(pc)
 
@@ -93,6 +98,10 @@ class Bounds(ctypes.Structure):
 
 class Palette(ctypes.Structure):
     _fields_ = [("gouraud", ctypes.c_uint16), ("palette_written", ctypes.c_int)]
+
+
+class Flat(ctypes.Structure):
+    _fields_ = [(k, ctypes.c_uint16) for k in ("control", "pmod", "colour", "gouraud")]
 
 
 class PacketState(ctypes.Structure):
@@ -146,6 +155,9 @@ def main():
     packet.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                         ctypes.POINTER(Bucket), ctypes.c_uint32, ctypes.POINTER(PacketState),
                         ctypes.POINTER(Packet)]
+    flat = library.nexus_v1_scene_face_flat_fields
+    flat.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(Material),
+                     ctypes.c_uint32, ctypes.POINTER(Flat)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -237,6 +249,7 @@ def main():
         raise ValueError("Derived remapped material did not reach material")
     check_texture(image, node, vis_end, bucket, texture, clip, packet)
     check_palette(image, node, palette)
+    check_flat(image, flat)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -250,6 +263,39 @@ def main():
             raise ValueError("Invalid input changed state")
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)),
           "unavailable final-RAM operands", skipped)
+
+
+def check_flat(image, flat):
+    for mode in (0, 0x100, 0x4000, 0x4100):
+        for projection in (0, 2, 3):
+            for palette in (0, 8):
+                for shade in (0, 1, 16, 31):
+                    changed = bytearray(image)
+                    def put(offset, value):
+                        changed[offset:offset+4] = value.to_bytes(4, "big")
+                    put(0x96880+48, mode)
+                    put(0x96880+52, BASE+0xff200)
+                    put(0xff204, BASE+0x747a8)
+                    material = Material(1 if projection == 2 else 0x5b6d, projection,
+                                        0x456, palette, 0, 0, 0, 1)
+                    machine = GateMachine(bytes(changed))
+                    stack, packet = BASE+0xff000, BASE+0xff100
+                    machine.r[0], machine.r[5], machine.r[11], machine.r[12], machine.r[13], machine.r[14] = (
+                        projection, BASE+0x96880, shade, packet, material.control, stack)
+                    machine.write(stack+36, 4, mode & 0xc000)
+                    machine.write(stack+48, 4, material.pmod)
+                    machine.write(stack+52, 4, palette)
+                    machine.write(packet+28, 2, 0)
+                    machine.run(0x608f58c if mode & 0x100 else 0x608f87c, {0x608f8ce})
+                    buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+                    result = Flat()
+                    if not flat(buf, len(changed), 1, ctypes.byref(material), shade, ctypes.byref(result)):
+                        raise ValueError("Flat fields rejected")
+                    actual = (result.control, result.pmod, result.colour, result.gouraud)
+                    expected = tuple(machine.read(packet+offset, 2) for offset in (0, 4, 6, 28))
+                    if actual != expected:
+                        raise ValueError(f"Flat fields differ {mode:x}/{projection}/{palette}/{shade}: "
+                                         f"{actual} != {expected}; stores {machine.stores[-5:]}")
 
 
 def check_palette(image, node, palette):

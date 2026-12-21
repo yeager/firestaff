@@ -40,6 +40,10 @@ typedef struct {
     uint8_t bytes[NEXUS_V1_VDP1_PACKET_BYTES];
 } Nexus_V1_LiveFacePacket;
 
+typedef struct {
+    uint16_t control, pmod, colour, gouraud;
+} Nexus_V1_LiveFlatFields;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -82,4 +86,11 @@ int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket,
     uint32_t shade_index, const Nexus_V1_SceneVdp1PacketState *state,
     Nexus_V1_LiveFacePacket *output);
+
+/* Resolve flat polygon fields for renderer modes zero and 0x100 at
+ * 0608F87C and 0608F58C. The material and R11 index must belong to this face.
+ * Corners, command allocation and linking are handled separately. */
+int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneFaceMaterial *material, uint32_t shade_index,
+    Nexus_V1_LiveFlatFields *output);
 #endif
