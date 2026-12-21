@@ -539,20 +539,28 @@ static void check_real_floor_decorations(const char *graphics_path,
             if (draw.valid) check_real_floor_decoration_pixels(
                 &asset_loader, &draw, &resolved_count, &opaque_count);
         }
-        /* ReDMCSB DEFS.H's dedicated Atari footprint bank is graphics
-         * 241-246, with G0206 coordinate set 2. */
+        /* STARTUP2.C prepares the dedicated Atari footprint bank 241-246
+         * with G0206 set 1. Its source dimensions must match the decoded
+         * native graphics, including the mirrored right-hand views. */
         {
             uint8_t relative_cell;
             for (relative_cell = 0u; relative_cell < 9u; ++relative_cell) {
                 CSB_V1_CSBWinFloorDecorationDraw draw;
+                const M11_AssetSlot *asset;
                 CHECK(csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
                     &layout, relative_cell, 0, &draw));
                 CHECK(draw.valid && draw.graphic_index ==
                       241u + layout.relative_cell_graphic_increment[
                           relative_cell] &&
                       draw.mirrored == (relative_cell % 3u == 2u));
-                if (draw.valid) check_real_floor_decoration_pixels(
-                    &asset_loader, &draw, &resolved_count, &opaque_count);
+                if (draw.valid) {
+                    asset = M11_AssetLoader_Load(&asset_loader, draw.graphic_index);
+                    CHECK(asset && asset->loaded &&
+                          asset->width == draw.projection.source_stride * 2u &&
+                          asset->height == draw.projection.source_height);
+                    check_real_floor_decoration_pixels(
+                        &asset_loader, &draw, &resolved_count, &opaque_count);
+                }
             }
         }
         dungeon.map_floor_ornament_count[0] = saved_count;
