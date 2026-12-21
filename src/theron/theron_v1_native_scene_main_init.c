@@ -1057,6 +1057,15 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 0xc3f9: c.pc=0xc446u; n=4; break;
         default: return THERON_MAIN_INIT_INVALID;
         }
+    } else if(c.pc==0xc446u || c.pc==0xc448u || c.pc==0xc44au ||
+        c.pc==0xc48bu) {
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[2]==0x68u &&
+            b->mpr[6]==0x6eu &&
+            theron_v1_native_game_command_step(b,&c,s->wrapper_pc==0x45ddu,&n));
+        if(c.pc==0xc14eu) {
+            /* The $C48B JSR leaves the $C48D return above the scene frame. */
+            f.external_resume_pc=0xc48eu;
+        }
     } else if(c.pc>=0xc242u && c.pc<=0xc256u) {
         NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu &&
             theron_v1_native_game_command_step(b,&c,s->wrapper_pc==0x45ddu,&n));

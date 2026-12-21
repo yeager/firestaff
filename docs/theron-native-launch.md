@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C1DF through the nested transfer and US
+second-frame returns. Strict replay reaches JP $C200 frame 3380 and US
+$457E frame 3143 with zero position changes.
+
 Original-media tests cover JP $C1DF routing and visibility selection through
 $C446. Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143
 with zero position changes.

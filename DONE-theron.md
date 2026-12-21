@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP nested drawing and US return paths
+
+Original-media tests cover JP $C1DF through the nested transfer and US
+second-frame returns. Strict replay reaches JP $C200 frame 3380 and US
+$457E frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate JP visibility selection
 
 Original-media tests cover JP $C1DF routing and visibility selection through
