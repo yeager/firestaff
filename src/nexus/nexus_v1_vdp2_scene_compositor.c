@@ -898,12 +898,16 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
 
 int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t size, const uint8_t *dm, size_t dm_size,
-    uint8_t *vdp1, size_t vdp1_size)
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size)
 {
     uint64_t hash = UINT64_C(1469598103934665603);
     if (!phase || *phase != NEXUS_PLATFORM_WAIT_TITLE_POOL || !high ||
         size != 0x100000U || !dm || dm_size != 555144U || !vdp1 ||
-        vdp1_size != 0x80000U || !separate_ranges(dm, dm_size, high, size) ||
+        vdp1_size != 0x80000U || !registers || registers_size < 12U ||
+        !separate_ranges(high, size, registers, 12) ||
+        !separate_ranges(vdp1, vdp1_size, registers, 12) ||
+        !separate_ranges(dm, dm_size, registers, 12) ||
+        !separate_ranges(dm, dm_size, high, size) ||
         !separate_ranges(dm, dm_size, vdp1, vdp1_size) ||
         !separate_ranges(high, size, vdp1, vdp1_size)) return 0;
     for (size_t i = 0; i < dm_size; ++i) {
@@ -920,7 +924,9 @@ int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
         memcpy(high + 0x95200, previous, sizeof(previous));
         return 0;
     }
-    if (!nexus_v1_scene_title_pool_prepare_tables(high, size, vdp1, vdp1_size, 1))
+    if (!nexus_v1_scene_title_pool_prepare_tables(high, size, vdp1, vdp1_size, 1) ||
+        !nexus_v1_scene_title_pool_video_initialize(high, size, vdp1, vdp1_size,
+            registers, registers_size))
         return 0;
     /* 06011676 clears the counter and waits for the interrupt handler. */
     memset(high + 0x4b984U, 0, 4);
@@ -942,6 +948,44 @@ int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
     return 1;
 }
 
+static void title_framebuffer_bounds(uint8_t *high, uint8_t *registers, uint16_t erase)
+{
+    uint16_t last = (uint16_t)(bus_word(high + 0x972b6U) - 1U);
+    uint16_t tail = (uint16_t)(bus_word(high + 0x972baU) - 1U);
+    uint16_t width = (uint16_t)(((uint32_t)((uint16_t)(last + 1U) >> 3U) << 9U) + tail);
+    memset(high + 0x97480U, 0, 14);
+    high[0x97482] = registers[10] = (uint8_t)(width >> 8);
+    high[0x97483] = registers[11] = (uint8_t)width;
+    high[0x97484] = registers[6] = (uint8_t)(erase >> 8);
+    high[0x97485] = registers[7] = (uint8_t)erase;
+    registers[8] = registers[9] = 0;
+    high[0x9748a] = (uint8_t)(last >> 8); high[0x9748b] = (uint8_t)last;
+    high[0x9748c] = (uint8_t)(tail >> 8); high[0x9748d] = (uint8_t)tail;
+}
+
+int nexus_v1_scene_title_pool_video_initialize(uint8_t *high, size_t size,
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size)
+{
+    uint16_t tvmr;
+    if (!high || size != 0x100000U || !vdp1 || vdp1_size != 0x80000U ||
+        !registers || registers_size < 12U || !separate_ranges(high, size, vdp1, vdp1_size) ||
+        !separate_ranges(high, size, registers, 12) ||
+        !separate_ranges(vdp1, vdp1_size, registers, 12)) return 0;
+    /* 060830A8 invokes 0608D388 and later 0608329C(8000). */
+    high[0x972be] = high[0x972bf] = 0;
+    if (!nexus_v1_scene_platform_tvmr(high, size, 1, 0, 0, 0, &tvmr)) return 0;
+    registers[0] = 0; registers[1] = (uint8_t)tvmr;
+    registers[2] = registers[3] = 0;
+    registers[4] = 0; registers[5] = 2;
+    title_framebuffer_bounds(high, registers, 0x8000U);
+    vdp1[0] = 0x80; vdp1[1] = 0;
+    memcpy(high + 0x951c0U, high + 0x951d4U, 4);
+    high[0x9524c] = 0x80; high[0x9524d] = 0;
+    high[0x9747c] = high[0x9747d] = high[0x9747e] = 0;
+    high[0x9747f] = 1;
+    return 1;
+}
+
 int nexus_v1_scene_bootstrap_title_video(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t size, uint8_t *registers, size_t registers_size)
 {
@@ -952,15 +996,7 @@ int nexus_v1_scene_bootstrap_title_video(Nexus_V1_PlatformPhase *phase,
     /* 06011682 calls 06083282, 0608329C(0), then 06083288(-1). */
     if (!nexus_v1_scene_platform_tvmr(high, size, 1, 0, 0, 0, &tvmr)) return 0;
     registers[0] = 0; registers[1] = (uint8_t)tvmr;
-    uint16_t last = (uint16_t)(bus_word(high + 0x972b6U) - 1U);
-    uint16_t tail = (uint16_t)(bus_word(high + 0x972baU) - 1U);
-    uint16_t width = (uint16_t)(((uint32_t)((uint16_t)(last + 1U) >> 3U) << 9U) + tail);
-    memset(high + 0x97484U, 0, 10);
-    high[0x9748a] = (uint8_t)(last >> 8); high[0x9748b] = (uint8_t)last;
-    high[0x9748c] = (uint8_t)(tail >> 8); high[0x9748d] = (uint8_t)tail;
-    high[0x97482] = (uint8_t)(width >> 8); high[0x97483] = (uint8_t)width;
-    registers[6] = registers[7] = registers[8] = registers[9] = 0;
-    registers[10] = (uint8_t)(width >> 8); registers[11] = (uint8_t)width;
+    title_framebuffer_bounds(high, registers, 0);
     high[0x9524c] = high[0x9524d] = 0;
     high[0x9524e] = high[0x9524f] = 0xff;
     high[0x97424] = 0; high[0x97425] = 2;

@@ -84,6 +84,17 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--pool-video-probe")) {
+        static uint8_t vdp1[0x80000], registers[12];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vdp1, 1, sizeof(vdp1), stdin) != sizeof(vdp1) ||
+            fread(registers, 1, sizeof(registers), stdin) != sizeof(registers) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_title_pool_video_initialize(ram, sizeof(ram),
+                vdp1, sizeof(vdp1), registers, sizeof(registers))) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vdp1, 1, sizeof(vdp1), stdout) == sizeof(vdp1) &&
+            fwrite(registers, 1, sizeof(registers), stdout) == sizeof(registers) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--pool-layout-probe")) {
         static uint8_t dm[555144];
         if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) || fgetc(stdin) != EOF) return 1;
@@ -166,7 +177,7 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "--bootstrap-probe")) {
         static uint8_t low[0x100000], dm[555144], rhi[5448], rlow[72332];
-        static uint8_t vram[0x80000], vdp1[0x80000], aperture[0x3000];
+        static uint8_t vram[0x80000], vdp1[0x80000], aperture[0x3000], registers[12];
         uint16_t control = 0;
         Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_START;
         if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
@@ -180,7 +191,6 @@ int main(int argc, char **argv)
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
             if (result == 6) {
-                uint8_t registers[12] = {0};
                 result = nexus_v1_scene_bootstrap_title_video(&phase, ram, sizeof(ram),
                     registers, sizeof(registers));
             }
@@ -191,10 +201,10 @@ int main(int argc, char **argv)
             }
             if (result == 4) {
                 dm[sizeof(dm) - 1] ^= 1;
-                if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1)) ||
+                if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1), registers, sizeof(registers)) ||
                     phase != NEXUS_PLATFORM_WAIT_TITLE_POOL) return 1;
                 dm[sizeof(dm) - 1] ^= 1;
-                if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1))) return 1;
+                if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1), registers, sizeof(registers))) return 1;
                 continue;
             }
             if (result == 3) {
@@ -206,8 +216,8 @@ int main(int argc, char **argv)
             }
             Nexus_V1_PlatformFramebufferResult interrupt;
             if (result != 2 || ++waits > 10 ||
-                !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
-                    &interrupt)) return 1;
+                !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1,
+                    phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO ? 2 : 0, &interrupt)) return 1;
         }
         if (waits != 10 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&

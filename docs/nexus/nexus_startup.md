@@ -5254,8 +5254,14 @@ The bootstrap also prepares the title work records and the VDP1 free
 head. The first word of each ten-byte record is cleared and the two
 associated byte arrays are filled with FF. The caller supplies the VDP1
 VRAM image. The SH-2 regression compares the work tables and free head
-with the retail routines using poisoned initial records. VDP1 hardware
-reset and interrupt scheduling remain separate runtime responsibilities.
+with the retail routines using poisoned initial records.
+
+The pool transition also projects the VDP1 reset at 0608D388 and the
+following 0608329C(8000). It initializes the command terminator, register
+image, framebuffer bounds and end-flag wait. The SH-2 regression compares
+the resulting RAM, VDP1 VRAM and register image. Its user-mode harness
+replaces privileged interrupt-mask instructions. The runtime scheduler
+still owns interrupt delivery.
 
 The title pool is followed by the counter clear and interrupt wait at
 06011676..06011680. The bootstrap exposes this as result five. The

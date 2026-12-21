@@ -224,7 +224,8 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
 
 /* Advance startup. Service framebuffer interrupts on result 2, supply
  * CD status results on result 3, initialize the title pool on result 4,
- * and continue until result 1. Result 5 waits for the title VBlank counter. */
+ * and continue until result 1. Result 5 waits for the title VBlank counter.
+ * Result 6 applies the title video setup with the VDP1 register image. */
 int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
     uint8_t *vram, size_t vram_size, uint16_t *system_control,
@@ -255,7 +256,7 @@ int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
 /* Initialize the title pool and its work tables after result 4. */
 int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *dm, size_t dm_size,
-    uint8_t *vdp1, size_t vdp1_size);
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size);
 
 /* Supply the actual CD driver results after advance returns 3.
  * The next result follows the same convention as bootstrap_advance. */
@@ -282,6 +283,10 @@ int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
 /* Disable NBG3 and set its priority at 060388A0 before its VBlank wait. */
 int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
+
+/* Apply the title pool's VDP1 reset and framebuffer bounds. */
+int nexus_v1_scene_title_pool_video_initialize(uint8_t *high, size_t high_size,
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size);
 
 /* Project the VDP1 and framebuffer setup after the title VBlank.
  * registers is the 12-byte VDP1 register image in bus order. */
