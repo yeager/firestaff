@@ -4300,3 +4300,8 @@ game-driven persistent save and reload still require cold-launch verification.
 The selected JP slot now follows the $C28A call through the $50F1
 predicate and $4FB2 comparison to $50F4 against authentic captured state.
 Native dungeon movement and persistent save and reload remain unverified.
+
+The selected JP slot now follows $50FB through its nested mapper and
+lookup calls to $50FD against the authentic trace. The US wait continuation
+retains its caller through the shared clip finish; strict replay reaches
+$C515. Interactive movement and persistent save and reload remain open.

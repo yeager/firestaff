@@ -245,6 +245,13 @@ Set `FIRESTAFF_THERON_POSTC23E_CAPTURE_DIR` and
 Set `FIRESTAFF_THERON_POSTC282_CAPTURE_DIR` for the tile-query branch.
 Set `FIRESTAFF_THERON_POSTC28A_CAPTURE_DIR` for its selected $C282 continuation.
 Set `FIRESTAFF_THERON_POST50F4_CAPTURE_DIR` for the nested $50F1 predicate.
+Set `FIRESTAFF_THERON_POST4FBB_CAPTURE_DIR`,
+`FIRESTAFF_THERON_POST50F9_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POST50FD_CAPTURE_DIR` for the subsequent predicate
+and mapper calls. The 611-record $50FD capture has SHA-256
+`fb0a635c7b6736c604da850d422cb28c91a74166ba2316c97c89a428b9f7c4bb`.
+The $50FB relative call retains its return frame through both $44E7
+mapper calls and the $4FA7 lookup.
 The 558-record JP capture has SHA-256
 `2c9b8bd498b70ca1bd09b8bc027712e4a30503125ed7e64eef87064b99a16ef2`.
 The native comparison follows the $C28A call, the $4FB2 comparison

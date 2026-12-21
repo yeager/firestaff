@@ -186,6 +186,7 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_wait_draw_active;
     bool startup_low_us_wait_bacd_active;
     bool startup_low_us_wait_nested_active;
+    bool startup_low_us_wait_finish_active;
     bool startup_low_us_collision_far, startup_display_glyph_far, startup_us_display_caller;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
@@ -6698,6 +6699,31 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            /* The bounds continuation retains the wait caller's $C1E4
+             * return. Qualify its outer frame while the finish helper
+             * temporarily pushes its own return words. */
+            if (b->startup_low_us_wait_finish_active) {
+                TheronV1ColdCpu anchor=h->cpu;
+                anchor.pc=0xc3f6u;
+                anchor.sp=0xe4u;
+                if (!b->startup_low_us_wait_nested_active ||
+                    !lub_wait_clip_bounds_frame(&h->bus,&anchor))
+                    return boundary(b,0);
+                TheronV1NativeSceneClipFinishResult r=
+                    theron_v1_native_scene_clip_finish_step(
+                        &b->game.scene_clip_finish,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_CLIP_FINISH_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_CLIP_FINISH_REJECT ||
+                    r==THERON_NATIVE_CLIP_FINISH_DRAW) {
+                    if (h->cpu.pc!=0xc1e5u || h->cpu.sp!=0xe6u)
+                        return boundary(b,0);
+                    b->startup_low_us_wait_finish_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_wait_nested_active &&
                 ((h->cpu.pc>=0xc3a8u && h->cpu.pc<=0xc3f6u) ||
                  (h->cpu.pc>=0xc2bfu && h->cpu.pc<=0xc2d1u))) {
@@ -6714,7 +6740,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                         (h->cpu.pc!=0xc3f8u || h->cpu.sp!=0xe4u))
                         return boundary(b,0);
                     if (r==THERON_NATIVE_CLIP_BOUNDS_CONTINUE)
-                        b->startup_low_us_wait_nested_active=false;
+                        b->startup_low_us_wait_finish_active=true;
                 }
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
