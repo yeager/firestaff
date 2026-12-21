@@ -5000,3 +5000,18 @@ assets and retained VDP2 and depth inputs. The reconstructed initial pose
 differs from the retained traversal pose, so this test establishes composition
 and session ownership. Computing live traversal bounds and initializing VDP2
 from the platform startup path remain necessary for capture-independent boot.
+
+### VDP2 shadow initialization
+
+The native `nexus_v1_vdp2_scene_init_shadow` implements the work-RAM
+writes of retail SH-2 routine 06085060. It initializes the primary
+register shadow and its hardware pointer, preserves the untouched words
+and sets the dirty flag only when it was zero. The SH-2 comparison runs
+the original routine after the retail memory initializer and checks all
+256 bytes around the shadow plus the dirty word. Two diagnostic seeds
+exercise reserved bytes and dirty flag preservation.
+
+The title session still accepts the later initialized VDP2 state. The
+remaining platform initialization, secondary shadows, title configuration
+and hardware transfers must be reconstructed before this helper can
+replace that input at the title boundary.

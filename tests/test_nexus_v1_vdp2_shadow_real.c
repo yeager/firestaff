@@ -18,6 +18,14 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--shadow-init-probe")) {
+        if (fread(ram + 0x95274, 1, 0x100, stdin) != 0x100 ||
+            fread(ram + 0x97404, 1, 2, stdin) != 2 || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_init_shadow(ram, sizeof(ram), 1)) return 1;
+        if (fwrite(ram + 0x95274, 1, 0x100, stdout) != 0x100 ||
+            fwrite(ram + 0x97404, 1, 2, stdout) != 2) return 1;
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--nbg0-format-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
             fread(actual, 1, 0x120, stdin) != 0x120 || fgetc(stdin) != EOF ||

@@ -10,6 +10,29 @@ static uint16_t bus_word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
 }
 
+int nexus_v1_vdp2_scene_init_shadow(uint8_t *ram, size_t size, int verified)
+{
+    uint8_t *p;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06085060 leaves the reserved words at 9527c and 95280 intact. */
+    p = ram + 0x95274U;
+    p[0] = 0x25; p[1] = 0xf8; p[2] = 0; p[3] = 0;
+    p[4] = 0x80; p[5] = 0; p[6] = 0; p[7] = 0;
+    p[10] = 0; p[11] = 0;
+    p[16] = 0; p[17] = 0;
+    p[18] = 0x20; p[19] = 0;
+    memset(p + 0x14, 0xff, 0x10);
+    memset(p + 0x24, 0, 0xc0);
+    /* The two NBG zoom axes for each of NBG0 and NBG1 start at 1.0. */
+    p[0x7d] = 1; p[0x81] = 1;
+    p[0x8d] = 1; p[0x91] = 1;
+    if (bus_word(ram + 0x97404U) == 0) {
+        ram[0x97404U] = 0;
+        ram[0x97405U] = 1;
+    }
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

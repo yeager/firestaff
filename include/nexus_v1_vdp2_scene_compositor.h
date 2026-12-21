@@ -30,6 +30,12 @@ typedef struct {
     unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels, nbg2_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
 
+/* Execute the shadow initialization at 06085060 on the game's work RAM.
+ * The caller supplies the live, verified RAM image. Hardware registers are
+ * unchanged until the game transfers the shadows. */
+int nexus_v1_vdp2_scene_init_shadow(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the
