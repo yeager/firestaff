@@ -33,6 +33,7 @@ static int provide_modified_vram(Nexus_V1_Engine *engine, void *context,
     fixture->original_vdp2 = fixture->display.vram;
     memcpy(fixture->vdp2, fixture->original_vdp2, sizeof(fixture->vdp2));
     memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
+    memset(fixture->vdp2 + 0x7f000U, 0x5a, 224U * 2U);
     fixture->display.vram = fixture->vdp2;
     profile->display = &fixture->display;
     memcpy(fixture->vram, seed->vram, sizeof(fixture->vram));
@@ -61,6 +62,9 @@ static int check_rebuilt_shade(Nexus_V1_Engine *engine, const ShadeRebuildFixtur
     if (!engine->viewport->source_scene->scene->display || !fixture->original_vdp2 ||
         memcmp(engine->viewport->source_scene->scene->display->vram + 0x64000u,
             fixture->original_vdp2 + 0x64000u, 791U * 64U) ||
+        memcmp(engine->viewport->source_scene->scene->display->vram + 0x7f000u,
+            fixture->original_vdp2 + 0x7f000u, 224U * 2U) ||
+        fixture->vdp2[0x7f000u] != 0x5aU ||
         fixture->vdp2[0x64000u] != 0x5aU) return 0;
     for (i = 0; i < 32; ++i)
         if (bank->vram_bus[i] || fixture->vram[i] != 0xa5u) return 0;
@@ -175,10 +179,14 @@ static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size
     nexus_viewport_render(engine->viewport, engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
     memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
+    memset(fixture->vdp2 + 0x7f000U, 0x5a, 224U * 2U);
     if (!nexus_v1_gameplay_session_update_from_capture(engine, changed, size, 1,
             &fixture->display) ||
         memcmp(engine->viewport->source_scene->scene->display->vram + 0x64000U,
             fixture->original_vdp2 + 0x64000U, 791U * 64U) ||
+        memcmp(engine->viewport->source_scene->scene->display->vram + 0x7f000U,
+            fixture->original_vdp2 + 0x7f000U, 224U * 2U) ||
+        fixture->vdp2[0x7f000U] != 0x5aU ||
         fixture->vdp2[0x64040U] != 0x5aU) goto done;
     nexus_viewport_render(engine->viewport, engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;

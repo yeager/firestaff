@@ -95,6 +95,7 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     s->seed.vram = s->vdp1; s->seed.vram_size = sizeof(s->vdp1);
     s->seed.level_header = s->header; s->seed.level_header_size = sizeof(s->header);
     s->seed.allocator_head = capture_long(s->ram + 0x95248);
+    s->seed.initialize_back_table = 1;
     s->seed.palette_base = state.palette_base; s->seed.scene_state_verified = 1;
     s->seed.capacity = (Nexus_V1_GameplayWorkspaceCapacity){8192, 8192, 8192, 512, 128};
     return s;

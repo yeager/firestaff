@@ -51,6 +51,8 @@ typedef struct {
     uint32_t allocator_head, palette_base;
     int scene_state_verified;
     Nexus_V1_GameplayWorkspaceCapacity capacity;
+    /* Restore the retail initialized black back table for this profile. */
+    int initialize_back_table;
 } Nexus_V1_GameplaySessionSeed;
 
 /* Hardware and projection settings for the same verified level snapshot.

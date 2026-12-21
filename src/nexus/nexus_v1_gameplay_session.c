@@ -6,6 +6,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_stabg_nbg2.h"
+#include "nexus_v1_title_nbg0_source.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -286,6 +287,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneLight light;
     int32_t camera_parent[12], scene_parent[12];
     uint16_t palette_index_base;
+    int initialize_back_table;
     uint8_t *remap;
     uint8_t *capture_descriptors;
     uint8_t *owned_lines;
@@ -312,6 +314,12 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     free(session->owned_lines);
     free(session->magic_menu);
     free(session);
+}
+
+static int gameplay_back_table_profile(const uint8_t *registers)
+{
+    return registers && scene_word(registers + 0xacU) == 0x8003U &&
+        scene_word(registers + 0xaeU) == 0xf800U;
 }
 
 static int gameplay_magic_palette(const Nexus_V1_MagicRingOverlay *ring,
@@ -467,6 +475,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     uint8_t *owned_lines = NULL;
     const uint8_t *dm;
     const uint8_t *stabg_tiles = NULL;
+    uint8_t back_table[224U * 2U];
     size_t dm_size, offset, bytes;
     int32_t vertical_step;
     int gameplay_light = 1;
@@ -555,11 +564,19 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
             !(stabg_tiles = nexus_v1_stabg_nbg2_tiles(s->hud.ui))) {
             free(owned_lines); return 0;
         }
-        if (stabg_tiles) {
+        if (stabg_tiles || s->initialize_back_table) {
             hud_vram = malloc(sizeof(s->display_vram));
             if (!hud_vram) { free(owned_lines); return 0; }
             memcpy(hud_vram, display->vram, sizeof(s->display_vram));
-            memcpy(hud_vram + 0x64000U, stabg_tiles, 791U * 64U);
+            if (stabg_tiles) memcpy(hud_vram + 0x64000U, stabg_tiles, 791U * 64U);
+            if (s->initialize_back_table) {
+                if (!gameplay_back_table_profile(display->registers) ||
+                    !nexus_v1_title_build_back_table(s->binding.dm, s->binding.dm_size,
+                        hud_vram, sizeof(s->display_vram))) {
+                    free(hud_vram); free(owned_lines); return 0;
+                }
+                memcpy(back_table, hud_vram + 0x7f000U, sizeof(back_table));
+            }
             hud_display.vram = hud_vram;
         }
         captured_hud = s->hud;
@@ -590,6 +607,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (display) {
         memmove(s->display_vram, display->vram, sizeof(s->display_vram));
         if (stabg_tiles) memcpy(s->display_vram + 0x64000U, stabg_tiles, 791U * 64U);
+        if (s->initialize_back_table) memcpy(s->display_vram + 0x7f000U, back_table, sizeof(back_table));
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
         s->hud = captured_hud;
@@ -777,6 +795,11 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     memcpy(session->display_vram, session->display.vram, sizeof(session->display_vram));
     memcpy(session->display_cram, session->display.cram, sizeof(session->display_cram));
     memcpy(session->display_registers, session->display.registers, sizeof(session->display_registers));
+    session->initialize_back_table = seed->initialize_back_table;
+    if (session->initialize_back_table && (!verified_ram ||
+        !gameplay_back_table_profile(session->display_registers) ||
+        !nexus_v1_title_build_back_table(source->dm, source->dm_size,
+            session->display_vram, sizeof(session->display_vram)))) goto fail;
     if (hud.initialize_stabg_tiles && (!verified_ram || hud.name_page_base != 0x60000U ||
         !nexus_v1_stabg_nbg2_initialize_tiles(hud.ui, session->display_vram,
             sizeof(session->display_vram)))) goto fail;

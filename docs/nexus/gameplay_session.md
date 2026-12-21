@@ -317,3 +317,9 @@ checks that the session restores it without modifying the caller's memory.
 The HUD also regenerates occupied panel names from STABG in these profiles.
 The frame-300 regression erases the captured names and compares the resulting
 composition with the original frame.
+
+The pinned gameplay profiles also initialize the 224-word back table at
+`0x7f000` using the retail DM.BIN initialization endpoint. Installation and
+capture updates require BKTA `8003:f800`. The cold-start test poisons the table
+and verifies restoration against the capture. Profiles with a changing back
+table must leave `initialize_back_table` disabled.
