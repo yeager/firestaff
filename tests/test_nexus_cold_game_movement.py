@@ -49,7 +49,7 @@ FILES = {
 
 def main():
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
-    if len(sys.argv) not in (2, 3) or mode not in ("", "--long", "--left", "--left-long",
+    if len(sys.argv) not in (2, 3) or mode not in ("", "--long", "--down-contact", "--left", "--left-long",
                                                      "--right", "--right-long",
                                                      "--backward", "--backward-long", "--strafe-left", "--strafe-left-long",
                                                      "--strafe-right", "--strafe-right-long"):
@@ -60,13 +60,20 @@ def main():
     variable = (f"FIRESTAFF_NEXUS_COLD_GAME_{command.upper().replace('-', '_')}_{'LONG_' if long_run else ''}DUMP_DIR"
                 if command else "FIRESTAFF_NEXUS_COLD_GAME_UP_LONG_DUMP_DIR" if long_run else
                 "FIRESTAFF_NEXUS_COLD_GAME_UP_DUMP_DIR")
+    if mode == "--down-contact":
+        command = "backward"
+        variable = "FIRESTAFF_NEXUS_COLD_GAME_DOWN_CONTACT_DUMP_DIR"
     directory = os.environ.get(variable)
     if (not directory or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR")
             or not os.environ.get("FIRESTAFF_NEXUS_COLD_GAME_RETAIL_DIR")):
         print("SKIP: authenticated cold movement inputs unavailable")
         return 77
     root = Path(directory)
-    if command:
+    if mode == "--down-contact":
+        files = dict(zip(("wram-hi.bin", "smpc-input-trace.csv"), (
+            "60606dbfa428716f734b1898144b7afa9650c119d292fe5de86c285312005f24",
+            "da896665fae3ba6383debcd9e2d812a647b83a31387689cc3da77841d00bcfb0")))
+    elif command:
         files = dict(zip(("wram-hi.bin", "smpc-input-trace.csv"), INPUTS[command, long_run]))
     elif long_run:
         files = {
@@ -94,7 +101,8 @@ def main():
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_POSE_OUT"] = str(output)
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_DEPTH_OUT"] = str(depth_output)
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_SHIFT_OUT"] = str(shift_output)
-        env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = "29" if long_run else "1"
+        env["FIRESTAFF_NEXUS_COLD_LAUNCH_STEPS"] = (
+            "48" if mode == "--down-contact" else "29" if long_run else "1")
         env["FIRESTAFF_NEXUS_COLD_LAUNCH_COMMAND"] = command or "forward"
         env["FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR"] = env["FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR"]
         process = subprocess.run([sys.argv[1]], env=env, capture_output=True)

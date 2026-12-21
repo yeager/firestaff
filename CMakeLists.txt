@@ -78463,6 +78463,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     target_link_libraries(test_nexus_v1_viewport_depth_step PRIVATE firestaff_nexus)
     add_test(NAME nexus_v1_viewport_depth_step COMMAND test_nexus_v1_viewport_depth_step)
     set_tests_properties(nexus_v1_viewport_depth_step PROPERTIES LABELS "nexus;viewport")
+    add_test(NAME nexus_cold_game_down_contact
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher> --down-contact)
+    set_tests_properties(nexus_cold_game_down_contact PROPERTIES
+        LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_movement_long
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py

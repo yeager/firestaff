@@ -4782,3 +4782,18 @@ that position and direction remain unchanged.
 A pending video-depth frame is rendered on the next gameplay tick even
 when collision prevents a pose change. The long backward Ymir comparison
 covers this stationary edge and checks the resulting camera state.
+
+### Contact with the southern LEV01 cell
+
+A Japanese retail Ymir run loaded state 7 and held Down from frame 0 for
+160 frames, then captured at frame 162. The input trace and high WRAM are
+pinned by the `nexus_cold_game_down_contact` regression. The final placement
+is `001d002f00c0ffff0000000000170000`, at cell (29,47). The adjacent
+LEV01 Structure1B cell (29,48) contains `c20100008009f002` and has its
+low flag bit set. The native 48-tick comparison matches the captured
+placement, camera and depth. This observation establishes the stopping
+position for this approach. The cell flag's interaction semantics and any
+door-opening action remain unverified.
+
+Set `FIRESTAFF_NEXUS_COLD_GAME_DOWN_CONTACT_DUMP_DIR` to the capture dump
+directory to run the regression with the other cold-game data settings.
