@@ -271,3 +271,8 @@ The native comparison follows the $C28A call, the $4FB2 comparison
 and the return to $50F4 with the live mapper and stack.
 The comparison checks the $5D4A mapper gateway, the inline helper and
 the clocked $C246 copy with the live $C578 outer return frame.
+
+Set `FIRESTAFF_THERON_POST4FC6_CAPTURE_DIR` and `FIRESTAFF_THERON_POST4FD0_CAPTURE_DIR` for the nested JP predicates.
+The 660- and 673-record captures have SHA-256
+`35d1ad2a8c7b77268fa43e9984d2d84f3ae4d6987a4cec050c16136f211717ab` and
+`7e6d5425b6e4eebca98f193a344c6ec7d62cac0a6b944f9fd24110b0b167c43b`.

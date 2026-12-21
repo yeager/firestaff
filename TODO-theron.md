@@ -4313,3 +4313,8 @@ save and reload remain unverified.
 The JP slot follows the nested $4FC2 call to $453A. The US wait path
 now owns the tile planes, address calculation and VDC kernel through $C71A. Native
 movement and persistent save and reload remain unverified.
+
+The selected JP slot now follows the nested predicates to $4FD0 against
+authentic captured CPU and RAM state. The US wait continuation routes
+source-qualified mapper calls through the VDC kernel to the tile cursor.
+Native movement and persistent save and reload remain unverified.

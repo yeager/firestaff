@@ -192,6 +192,7 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_wait_planes_active;
     bool startup_low_us_wait_address_active;
     bool startup_low_us_wait_vdc_active;
+    bool startup_low_us_wait_cursor_active;
     bool startup_low_us_collision_far, startup_display_glyph_far, startup_us_display_caller;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
@@ -6542,6 +6543,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_low_us_resume && !b->startup_far_source.jp &&
             !b->startup_low_us_wait_tile_active && !b->startup_low_us_wait_planes_active &&
             !b->startup_low_us_wait_address_active && !b->startup_low_us_wait_vdc_active &&
+            !b->startup_low_us_wait_cursor_active &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
@@ -6709,7 +6711,44 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             /* The bounds continuation retains the wait caller's $C1E4
              * return. Qualify its outer frame while the finish helper
              * temporarily pushes its own return words. */
+            if (b->startup_low_us_wait_cursor_active) {
+                if (!lub_wait_zero_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTileCursorResult r=
+                    theron_v1_native_scene_tile_cursor_step(
+                        &b->game.scene_tile_cursor,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_CURSOR_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
+                    if (h->cpu.pc!=0xc525u) return boundary(b,0);
+                    b->startup_low_us_wait_cursor_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_wait_vdc_active) {
+                /* The kernel calls the source-qualified MPR5 mapper.
+                 * The mapped bank may change until its RTS. */
+                if (h->cpu.pc>=0x4501u && h->cpu.pc<=0x450au) {
+                    TheronV1SceneColdMappedBus anchor=h->bus;
+                    anchor.mpr[5]=0x70u;
+                    if (!lub_wait_zero_frame(&anchor,&h->cpu) ||
+                        !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                        !lub_eq(&h->bus,0x21e6u,0x70u))
+                        return boundary(b,0);
+                    TheronV1NativeTilePlanesResult mr=
+                        theron_v1_native_scene_tile_planes_step(
+                            &b->game.scene_tile_planes,&h->bus,&h->cpu,&cycles);
+                    if (mr==THERON_NATIVE_TILE_PLANES_INVALID || !cycles)
+                        return boundary(b,0);
+                    b->previous=prior;
+                    b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                    return THERON_BOOT_BRIDGE_STEP;
+                }
+
                 if (!lub_wait_zero_frame(&h->bus,&h->cpu) ||
                     !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
                     !lub_eq(&h->bus,0x21e6u,0x70u))
@@ -6722,6 +6761,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_VDC_KERNEL_DONE) {
                     if (h->cpu.pc!=0xc71au) return boundary(b,0);
                     b->startup_low_us_wait_vdc_active=false;
+                    b->startup_low_us_wait_cursor_active=true;
                 }
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
