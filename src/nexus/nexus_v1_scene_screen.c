@@ -116,8 +116,8 @@ int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verifi
     count = screen_read(node);
     if (!count) return 1;
     if (!screen_span(screen_read(node + 12), count, 12, 4, &spans[2]) ||
-        !screen_span(screen_read(node + 24), count, 4, 2, &spans[3]) ||
-        !screen_span(screen_read(node + 28), count, 12, 4, &spans[4]) ||
+        !screen_span(screen_read(node + 28), count, 4, 2, &spans[3]) ||
+        !screen_span(screen_read(node + 24), count, 12, 4, &spans[4]) ||
         !screen_span(screen_read(context + 20), 1, 8, 4, &spans[5]) ||
         !screen_span(screen_read(context + 24), 1, 8, 4, &spans[6]) ||
         !screen_span(screen_read(context + 28), 1, 8, 4, &spans[7])) return 0;

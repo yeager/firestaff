@@ -10,7 +10,7 @@ typedef struct {
 } Nexus_V1_SceneScreenVertex;
 
 /* Project the point batch passed by 0608A308 to 0608ED00.
- * The node supplies count and source/screen/camera pointers at +0/+12/+24/+28.
+ * The node supplies count and source/camera/screen pointers at +0/+12/+24/+28.
  * The context supplies dividend/scale/depth pointers at +20/+24/+28
  * and the matrix pointer at +68. Unwritten destination words are preserved.
  * Invalid or overlapping spans and unsupported divisions leave RAM unchanged. */

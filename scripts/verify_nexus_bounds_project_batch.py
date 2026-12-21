@@ -65,7 +65,7 @@ def main():
         # Keep each buffer disjoint even for the longest captured group.
         if len(vertices) > 32:
             raise ValueError("Batch exceeds verification workspace")
-        for off, value in ((0, len(vertices)), (12, BASE+points), (24, BASE+screen), (28, BASE+camera)):
+        for off, value in ((0, len(vertices)), (12, BASE+points), (24, BASE+camera), (28, BASE+screen)):
             word(node+off, value)
         for off, value in ((20, BASE+params+16), (24, BASE+params+8),
                            (28, BASE+params), (68, BASE+mat)):
@@ -109,7 +109,7 @@ def main():
             rejected += len(vertices)
     # Invalid ownership and overlapping outputs must be rejected atomically.
     for verified, screen_pointer in ((0, BASE+screen), (1, BASE+points), (1, BASE+camera)):
-        word(node+24, screen_pointer)
+        word(node+28, screen_pointer)
         before = ram.raw
         if batch(ram, len(ram), verified, BASE+node, BASE+context) or ram.raw != before:
             raise ValueError("Invalid batch changed RAM")
