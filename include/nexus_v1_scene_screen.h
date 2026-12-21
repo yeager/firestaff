@@ -49,6 +49,9 @@ enum {
 int nexus_v1_scene_bounds_begin(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t preparation_context, uint32_t projection_context,
     uint32_t argument5, uint32_t argument6, Nexus_V1_SceneBoundsTraversal *traversal);
+/* Begin using the live traversal globals and the retail context addresses. */
+int nexus_v1_scene_bounds_begin_from_work_ram(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsTraversal *traversal);
 /* Phase 2 means both passes and waits are complete. Invalid events leave
  * the traversal and RAM unchanged. */
 int nexus_v1_scene_bounds_service(uint8_t *ram, size_t size, int verified,

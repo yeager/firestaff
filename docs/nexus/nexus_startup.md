@@ -5412,6 +5412,11 @@ time. It must service the hardware wait before registering the next pass.
 `nexus_v1_scene_bounds_begin` and `nexus_v1_scene_bounds_service` now own
 that sequence for one source node. The scheduler reports direct calls,
 callbacks and completed waits. Phase 2 indicates both passes have finished.
+`nexus_v1_scene_bounds_begin_from_work_ram` also resolves the source node
+and matrix-stack arguments from the live traversal globals at 06097110
+and 060971D7. The two retail call sites use the same signed-byte stack
+offset calculation. The SH-2 verifier checks both sites across all byte
+values and compares the live entry against the captured call arguments.
 `verify_nexus_bounds_batch_sh2.py` checks the call setup and registration
 against retail instructions. With `--trace` it also compares both native
 passes with the individual operations on all 61 pinned Ymir nodes in both

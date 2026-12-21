@@ -272,6 +272,15 @@ int nexus_v1_scene_bounds_begin(uint8_t *ram, size_t size, int verified,
     return ok;
 }
 
+int nexus_v1_scene_bounds_begin_from_work_ram(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsTraversal *traversal)
+{
+    Nexus_V1_SceneBoundsCall call;
+    if (!nexus_v1_scene_bounds_call_from_work_ram(ram, size, verified, &call)) return 0;
+    return nexus_v1_scene_bounds_begin(ram, size, verified, call.node,
+        UINT32_C(0x060969ac), UINT32_C(0x06096880), call.argument5, call.argument6, traversal);
+}
+
 int nexus_v1_scene_bounds_service(uint8_t *ram, size_t size, int verified,
     Nexus_V1_SceneBoundsTraversal *traversal, int event)
 {

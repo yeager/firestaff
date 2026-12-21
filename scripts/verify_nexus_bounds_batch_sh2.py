@@ -6,7 +6,7 @@ import ctypes
 import hashlib
 from pathlib import Path
 
-from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, Machine
+from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, Machine, signed
 
 TRACE_HASHES = {
     "wram-hi.bin": "68a7162dc7befd35f67d9f9d7e8e929dadcd961a7e9c52fa4a9e618bbdeca702",
@@ -29,10 +29,27 @@ class RegisterMachine(Machine):
         else:
             super().write(address, size, value)
 
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        if op & 0xf00f == 0x6000:  # MOV.B @Rm,Rn
+            self.r[n] = signed(self.read(self.r[m], 1), 8) & 0xffffffff
+        elif op & 0xff00 == 0xca00:  # XOR #imm,R0
+            self.r[0] ^= op & 255
+        elif op & 0xf00f == 0x600e:  # EXTS.B Rm,Rn
+            self.r[n] = signed(self.r[m] & 255, 8) & 0xffffffff
+        else:
+            super().plain(pc)
+
 
 class Batch(ctypes.Structure):
     _fields_ = [("target", ctypes.c_uint32), ("direct_node", ctypes.c_uint32),
                 ("callback_node", ctypes.c_uint32), ("notification", ctypes.c_uint16)]
+
+
+class BoundsCall(ctypes.Structure):
+    _fields_ = [("node", ctypes.c_uint32), ("argument5", ctypes.c_uint32),
+                ("argument6", ctypes.c_uint32)]
 
 
 class Traversal(ctypes.Structure):
@@ -52,7 +69,8 @@ def main():
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")
-    for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328)):
+    for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328),
+                       (0x06089534, 0x06089558), (0x06089c42, 0x06089c66)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError("Retail instructions differ")
 
@@ -82,6 +100,22 @@ def main():
         raise ValueError(f"Unexpected call sequence {calls}")
 
     library = ctypes.CDLL(str(args.native_library.resolve()))
+    resolve = library.nexus_v1_scene_bounds_call_from_work_ram
+    resolve.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(BoundsCall)]
+    source = ctypes.create_string_buffer(ram, len(ram))
+    for flag in range(256):
+        source[0x971d7] = bytes([flag])
+        for start, stop in ((0x06089534, 0x06089554), (0x06089c42, 0x06089c62)):
+            machine = RegisterMachine(ram)
+            machine.write(0x060971d7, 1, flag)
+            machine.r[15] = 0x060ff000
+            machine.run(start, {stop})
+            machine.plain(stop + 2)
+            call = BoundsCall()
+            if not resolve(source, len(ram), 1, ctypes.byref(call)) or (
+                call.node, call.argument5, call.argument6
+            ) != tuple(machine.r[4:7]):
+                raise ValueError(f"Bounds call differs at {start:08x}, flag {flag}")
     native = library.nexus_v1_scene_bounds_register_batch
     native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                        ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(Batch)]
@@ -125,6 +159,9 @@ def main():
         service = library.nexus_v1_scene_bounds_service
         service.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                             ctypes.POINTER(Traversal), ctypes.c_int]
+        begin_live = library.nexus_v1_scene_bounds_begin_from_work_ram
+        begin_live.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                               ctypes.POINTER(Traversal)]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -177,6 +214,21 @@ def main():
                         raise ValueError("Traversal wait failed")
                 if state.phase != 2 or actual.raw != dest.raw:
                     raise ValueError("Traversal result differs from individual operations")
+            # Restore the captured call registers in the traversal globals.
+            live = ctypes.create_string_buffer(ram, len(ram))
+            ctypes.memmove(ctypes.addressof(live) + 0x97110, node.to_bytes(4, "big"), 4)
+            if (a, b) == (0x06097114, 0x06097174):
+                live[0x971d7] = b"\x01"
+            elif (a, b) == (0x06097144, 0x060971a4):
+                live[0x971d7] = b"\x00"
+            else:
+                raise ValueError("Unexpected captured stack slot")
+            explicit = ctypes.create_string_buffer(live.raw, len(ram))
+            live_state, explicit_state = Traversal(), Traversal()
+            if not begin_live(live, len(ram), 1, ctypes.byref(live_state)) or not begin(
+                explicit, len(ram), 1, node, context, 0x06096880, a, b, ctypes.byref(explicit_state)
+            ) or live.raw != explicit.raw or bytes(live_state) != bytes(explicit_state):
+                raise ValueError("Live call differs from captured call arguments")
     print("PASS: retail bounds call setup and callback registration")
 
 

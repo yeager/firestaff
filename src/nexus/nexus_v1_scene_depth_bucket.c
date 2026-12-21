@@ -56,6 +56,27 @@ static int bounds_span(uint32_t address, size_t length, size_t *offset)
     return 1;
 }
 
+int nexus_v1_scene_bounds_call_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsCall *call)
+{
+    Nexus_V1_SceneBoundsCall result;
+    size_t offset;
+    unsigned byte_offset;
+    int32_t displacement;
+    if (!ram || size != 0x100000u || !verified || !call) return 0;
+    /* MOV.B, XOR #1, multiply by 48, EXTS.B at both call sites. */
+    byte_offset = ((unsigned)(ram[0x971d7] ^ 1u) * 48u) & 255u;
+    displacement = byte_offset < 128u ? (int32_t)byte_offset : (int32_t)byte_offset - 256;
+    result.node = context_long(ram + 0x97110);
+    result.argument5 = (uint32_t)(INT32_C(0x06097114) + displacement);
+    result.argument6 = (uint32_t)(INT32_C(0x06097174) + displacement);
+    if (!bounds_span(result.node, 32, &offset) ||
+        !bounds_span(result.argument5, 48, &offset) ||
+        !bounds_span(result.argument6, 48, &offset)) return 0;
+    *call = result;
+    return 1;
+}
+
 int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
     uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch)
 {

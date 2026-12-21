@@ -30,6 +30,14 @@ typedef struct Nexus_V1_SceneBoundsBatch {
 } Nexus_V1_SceneBoundsBatch;
 int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
     uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch);
+/* Resolve the node and two matrix-stack arguments passed to 06089D4C by
+ * the call sites at 06089554 and 06089C62. The byte at 060971D7 selects
+ * the stack slot using the SH-2 signed-byte offset. */
+typedef struct {
+    uint32_t node, argument5, argument6;
+} Nexus_V1_SceneBoundsCall;
+int nexus_v1_scene_bounds_call_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsCall *call);
 /* Resolve the optional bounds callback at 06089DFE..06089E2C.
  * The frame supplies the R9 record and the word at the caller's stack
  * pointer. A skipped callback is a successful result with invoke == 0. */
