@@ -1271,6 +1271,12 @@ static bool selected_display_frame(TheronV1SceneColdMappedBus *b,bool jp,
      * Its JSR and reverse gateway remain above the selected outer frame. */
     uint16_t at=(uint16_t)(0x2100u|(uint8_t)(sp+depth+1u));
     if (jp && gr_word(b,at,0xd1e7u)) {
+        /* The second live coordinate calls directly from $D1E5
+         * after the local BSR frame has been consumed. */
+        if (gr_jp_selected_live_caller(b) && gr_word(b,at,0xd1e7u) &&
+            gr_word(b,(uint16_t)(at+2u),0x4577u) &&
+            (gr_word(b,(uint16_t)(at+4u),0xd184u) ||
+             gr_word(b,(uint16_t)(at+4u),0xd19eu))) return true;
         /* The second selected coordinate reaches $D0EA through a
          * local BSR, leaving $D1CD above the inline gateway frame.
          * The enclosing BSR can be either $D184 or $D19E. */
@@ -1740,7 +1746,7 @@ static bool startup_jp_d0ea_step(TheronV1SceneColdMappedBus *b,
         uint8_t lo,hi;
         if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
             (lo|((unsigned)hi<<8))!=(selected ?
-                (gr_jp_selected_post_reverse_frame(b) && gr_code(b,0xd1e5u,
+                ((gr_jp_selected_post_reverse_frame(b) || gr_jp_selected_live_caller(b)) && gr_code(b,0xd1e5u,
                  (const uint8_t[]){0x20,0xea,0xd0},3) ? 0xd1e7u : 0x4621u) :
                 0xd1e7u))
             return false;
@@ -4378,6 +4384,29 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The first display wrapper can revisit the shared glyph body
+         * after the optional address glyph returns. Its saved registers
+         * and enclosing inline frame remain live below $A11D. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            (((h->cpu.pc>=0xa283u && h->cpu.pc<=0xa290u) && h->cpu.sp==0xd3u) ||
+             ((h->cpu.pc>=0xa2a4u && h->cpu.pc<=0xa2fdu) && h->cpu.sp==0xd5u)) &&
+            h->bus.mpr[5]==0x71u && gr_us_display_live_outer(&h->bus) &&
+            gr_word(&h->bus,0x21d6u,0xa11du) &&
+            gr_word(&h->bus,0x21d9u,0xa331u) &&
+            gr_word(&h->bus,0x21dcu,0x5e7au) &&
+            gr_word(&h->bus,0x2001u,0xd1d0u) && gr_word(&h->bus,0x2003u,0x5e63u) &&
+            gr_return_code(&h->bus,false) &&
+            gr_glyph_hash(&h->bus,0xa2a4u,0x5au,0xa7a8cffdu) &&
+            gr_glyph_hash(&h->bus,0xa283u,14u,0x5adb6e1au)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_glyph_loop_execute(&h->bus,&h->cpu,&cycles,false,0xd5u) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Low-US list $A328/$A33C calls $A291 directly.  It retains
          * saved Y and the list return above the low renderer frame. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
@@ -4492,7 +4521,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     (uint8_t)(h->cpu.sp+depth+1u)),0xd1e7u);
             bool divide=pc>=0x5a74u && pc<=0x5abcu &&
                 selected_display_divide_frame(&h->bus,&h->cpu,true) &&
-                gr_jp_selected_post_reverse_frame(&h->bus);
+                (gr_jp_selected_post_reverse_frame(&h->bus) ||
+                 gr_jp_selected_live_caller(&h->bus));
             if(display || divide) {
                 unsigned cycles=0; uint8_t prior=h->cpu.p;
                 if(!theron_v1_native_selected_display_step(&h->bus,&h->cpu,
@@ -4643,7 +4673,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
              h->cpu.pc==0xd1e8u) &&
             ((h->cpu.pc!=0xd1e5u && h->cpu.pc!=0xd1e8u) || h->cpu.sp==0xe3u) &&
             (gr_jp_selected_caller_outer(&h->bus) ||
-             (h->cpu.pc==0xd1efu && h->cpu.sp==0xe1u &&
+             (((h->cpu.pc==0xd1efu && (h->cpu.sp==0xe1u || h->cpu.sp==0xe3u)) ||
+               (h->cpu.sp==0xe3u && (h->cpu.pc==0xd1ceu || h->cpu.pc==0xd1d5u ||
+                h->cpu.pc==0xd1d8u || h->cpu.pc==0xd1d9u || h->cpu.pc==0xd1dbu ||
+                h->cpu.pc==0xd1deu || h->cpu.pc==0xd1e5u || h->cpu.pc==0xd1e8u))) &&
               gr_jp_selected_live_caller(&h->bus)))) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if(h->cpu.pc==0xd1deu) {
@@ -4705,15 +4738,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             bool selected=gr_jp_selected_extra_frame(&h->bus);
             bool live=selected && gr_jp_selected_live_caller(&h->bus);
+            bool short_frame=selected && (!live || gr_word(&h->bus,0x21dc,0x5e51u) ||
+                gr_word(&h->bus,0x21dc,0x5e54u));
             if(h->cpu.pc==0x5e52u) {
-                if(h->cpu.sp!=(selected && !live?0xddu:0xdbu) ||
+                if(h->cpu.sp!=(short_frame?0xddu:0xdbu) ||
                    !startup_jp_stack_word(&h->bus,0x2003,0x5e3du) ||
                    !gr_return_code(&h->bus,true) ||
                    !gr_glyph_hash(&h->bus,0xa48c,47,0x51c6d0c0u) ||
                    !gr_jsr(&h->bus,&h->cpu,0xa48cu)) return boundary(b,0);
                 cycles=7;
             } else if(!gr_extra_glyph_step(&h->bus,&h->cpu,&cycles,true,
-                         selected && !live?0xdbu:0xd9u))
+                         short_frame?0xdbu:0xd9u))
                 return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
@@ -4991,7 +5026,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master &&
             gr_jp_selected_live_caller(&h->bus)) {
             TheronV1ColdCpu normalized=h->cpu;
-            normalized.sp=(uint8_t)(normalized.sp+2u);
+            if(!gr_jp_selected_wrapper_owns(&normalized))
+                normalized.sp=(uint8_t)(normalized.sp+2u);
             if(gr_jp_selected_wrapper_owns(&normalized)) {
                 unsigned cycles=0; uint8_t prior=h->cpu.p;
                 if(!gr_jp_selected_wrapper_step(&h->bus,&h->cpu,&cycles) || !cycles)

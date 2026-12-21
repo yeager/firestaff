@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the live selected regional handoffs
+
+Original-media tests cover the second JP coordinate and US glyph return
+through $5E7B. Strict replay reaches JP $4578 at frame 3380 and US $A319
+at frame 3143 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
 ## 2026-12-21 — validate regional live glyph returns
 
 Original-media tests cover the JP selected glyph continuation and the US
