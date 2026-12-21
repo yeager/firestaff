@@ -10002,3 +10002,15 @@ Explicit sensor ornaments remain eligible. The viewport also filters random
 alcoves on out-of-map walls as F0171 does. The focused trv2 test passed
 39 assertions with one opt-in skip. The out-of-map branch has source
 review only and still needs an integrated fixture.
+
+## PC entrance and virtual-wall regression coverage
+
+The entrance compositor uses the C004 snapshot taken before drawing the
+closed doors. A source-order screen-space oracle now checks every pixel of
+all 31 opening frames. The left-door bounds use signed arithmetic.
+The focused UBSan test passed on trv2. This does not establish original
+frame timing or matched-capture parity.
+
+The public viewport sampler now has a regression for virtual-wall alcove
+filtering. The focused trv2 test passed 43 assertions with one media skip.
+The prior unfiltered implementation fails the new assertion.

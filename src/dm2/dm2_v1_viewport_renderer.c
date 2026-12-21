@@ -12080,6 +12080,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party.dos_drag_position_source_bound ||
+        s->hud_party.dos_drag_position > 4u ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
         (plan->source_push_pull_active != 0 &&
          plan->source_push_pull_active != 1) ||
@@ -12101,7 +12103,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             !hero->towns_current_hp_source_bound ||
             !hero->towns_spell_cooldown_source_bound ||
             hero->towns_party_position > 3u) return 0;
-        if (hero->towns_current_hp != 0) {
+        if (hero->towns_current_hp != 0 &&
+            (((hero->towns_party_position + 4 -
+                s->hud_party.towns_party_direction) & 3) + 1 !=
+             s->hud_party.dos_drag_position)) {
             DM2_V1_GdatImageMetadata figure_metadata;
             figure_raw = dm2_v1_asset_load_typed_sized(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
@@ -12272,6 +12277,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
             const int invisible =
                 s->hud_party.towns_savegames1_b02 != 0u;
             if (hero->towns_current_hp == 0 ||
+                relative + 1 == s->hud_party.dos_drag_position ||
                 !hero->towns_absdir_source_bound ||
                 !s->hud_party.towns_savegames1_b02_source_bound ||
                 command->gdat_category !=

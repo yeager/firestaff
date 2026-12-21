@@ -6248,3 +6248,10 @@ The primary C100 command remains available with C017 open on Atari.
 The input rectangle ends at y=73, one row above the painted bitmap.
 A focused trv2 test passed 204 checks with eight media skips. The prior
 implementation failed four checks.
+
+## FM Towns pressure-pad clipping
+
+The original-media test now checks the actual IMG2 dimensions for selectors
+04 and 07 across all 11 views against the C696/F0635 placement oracle.
+Both language editions passed the local focused media probe. The trv2
+syntax check passed. Matched original final-frame comparison remains open.

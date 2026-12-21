@@ -17,6 +17,7 @@
 #include "m11_game_view.h"
 #include "menu_startup_m12.h"
 #include "dm1_v1_f0128_per_square_scheduler_pc34_compat.h"
+#include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
 
@@ -415,6 +416,52 @@ static void test_pc34_fakewall_skips_random_ornament(void)
     M11_GameView_Shutdown(&state);
 }
 
+static void test_pc34_virtual_wall_rejects_random_alcove(void)
+{
+    M11_GameViewState state;
+    TestDungeonFixture fixture;
+    unsigned short columns[TEST_MAP_W] = {0};
+    int ordinal = -1;
+
+    seed_fixture(&fixture);
+    seed_state(&state, &fixture);
+    state.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state.sourceId, "dm1");
+    strcpy(state.bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e");
+    fixture.dungeon.loaded = 1;
+    fixture.dungeon.columnsCumulativeSquareFirstThingCount = columns;
+    fixture.dungeon.dungeonColumnCount = TEST_MAP_W;
+    fixture.dungeon.header.ornamentRandomSeed = 89;
+    fixture.maps[0].randomWallOrnamentCount = 1;
+    fixture.maps[0].wallOrnamentCount = 1;
+    state.ornamentCacheLoaded[0] = 1;
+    state.ornamentCacheSourceValid[0] = 1;
+    state.world.party.mapX = 0;
+    state.world.party.mapY = 4;
+    state.world.party.direction = 3;
+    fixture.squareData[4] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 8);
+
+    /* F0171 selects local ordinal 1 at (-1,4) with seed 89. G0192
+     * identifies global 1 as an alcove and global 4 as an ordinary wall. */
+    state.wallOrnamentIndices[0][0] = 1;
+    expect_int("virtual.alcove_sample", M11_GameView_ProbeViewportRenderMetadata(
+        &state, 1, 0, NULL, NULL, NULL, &ordinal, NULL, NULL, NULL), 1,
+        "public M11 viewport samples the virtual wall");
+    expect_int("virtual.alcove_filtered", ordinal, 0,
+               "F0171 removes random alcoves outside the map");
+
+    dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+    state.wallOrnamentIndices[0][0] = 4;
+    expect_int("virtual.wall_sample", M11_GameView_ProbeViewportRenderMetadata(
+        &state, 1, 0, NULL, NULL, NULL, &ordinal, NULL, NULL, NULL), 1,
+        "public M11 viewport samples the virtual wall again");
+    expect_int("virtual.wall_retained", ordinal, 1,
+               "F0171 retains ordinary random wall ornaments outside the map");
+    dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
+    fixture.dungeon.loaded = 0;
+    M11_GameView_Shutdown(&state);
+}
+
 int main(void)
 {
     DM1_V1_F0128_PerSquareSchedulerInitPc34Compat();
@@ -426,6 +473,7 @@ int main(void)
     test_wall_scene_gates_center_content();
     test_fakewall_resolves_before_scheduling();
     test_pc34_fakewall_skips_random_ornament();
+    test_pc34_virtual_wall_rejects_random_alcove();
 
     printf("SUMMARY assertions=%d failures=%d skipped=%d\n",
            g_assertions, g_failures, g_skipped);

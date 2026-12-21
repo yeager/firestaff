@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Omit the dragged DM2 FM Towns formation figure and aura as in the source.
+
 - Follow DM1 PC source ordering for closed fake-wall ornaments and out-of-map alcoves.
 
 - Preserve the CSB Atari primary spell command while inventory is open.

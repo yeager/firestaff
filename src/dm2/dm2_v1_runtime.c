@@ -17002,7 +17002,8 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.dos_party_direction = (uint8_t)(party_direction & 3);
     hud.dos_invisibility_source_bound = hud.dos_squad_route_valid;
     hud.dos_invisibility = rt->source_savegames1[2];
-    hud.dos_drag_position_source_bound = hud.dos_squad_route_valid &&
+    hud.dos_drag_position_source_bound =
+        (hud.dos_squad_route_valid || hud.towns_squad_route_valid) &&
         (!rt->source_drag_in_progress ||
          (rt->source_drag_position >= 0 &&
           rt->source_drag_position <= 3));
