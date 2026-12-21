@@ -4523,6 +4523,10 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            /* SUMMARIZE_STONE_ROOM case 2 emits a pit only while bit 3
+             * is set. Closed pits retain the underlying floor. */
+            if (((unsigned int)raw >> 5) == 2u)
+                square_type = (raw & 8) ? DM2_SQUARE_PIT : DM2_SQUARE_FLOOR;
             /* Native Towns stairs use the source tile's axis and detail
              * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
             if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
@@ -4659,6 +4663,9 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 }
             } else if (square_type == DM2_SQUARE_FLOOR) {
                 surface->square_type = DM2_SQUARE_FLOOR;
+                surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
+            } else if (dd->square_bytes == 1 && square_type == DM2_SQUARE_PIT) {
+                surface->square_type = DM2_SQUARE_PIT;
                 surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
             } else if (square_type == DM2_SQUARE_TELEPORTER) {
                 surface->square_type = DM2_SQUARE_TELEPORTER;

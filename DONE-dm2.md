@@ -1,3 +1,10 @@
+## Native open pit rendering
+
+Towns and Amiga G1 terrain now binds open pits and renders source-table
+rectangles before static objects with nearer wall and door protection.
+A focused synthetic painter test passed on trv2. Original-pixel comparison
+and a complete fresh build remain pending.
+
 ## FM Towns stair door occlusion
 
 The Towns stair pass now replays nearer opaque door pixels captured
