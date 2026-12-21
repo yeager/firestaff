@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D1EF at frame 3379 and US $D0EA at
+Strict native replay reaches JP $A47D at frame 3379 and US $5A76 at
 frame 3142. Both remain partial with zero native position changes.
 
 JP CDDA subchannel symbols and FIFO timing are covered by original-layout

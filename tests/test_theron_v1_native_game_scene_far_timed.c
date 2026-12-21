@@ -176,10 +176,13 @@ static void run(const char *path,const char *md5,unsigned mode)
         game.scene_main_active=true;
         unsigned setters=0;
         uint8_t index=0;
-        bool entered=false,returned=false;
+        bool entered=false,returned=false,mapper=false,mapper_return=false;
         TheronV1NativeGameTimedResult r=THERON_NATIVE_GAME_TIMED_STEP;
         uint16_t vector=0;
         for (unsigned i=0;i<1200;i++) {
+            if (host.cpu.pc==init.wrapper_pc && game.scene_init.inner) break;
+            if (host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5de3u:0x5de5u)) mapper=true;
+            if (host.cpu.pc==0xd63eu) mapper_return=true;
             if (host.cpu.pc==0xd621u) {
                 entered=true; index=host.cpu.x; ram[0xba]=mode==30?0:1;
                 ram[0xb6]=0x12; ram[0xb7]=0x34;
@@ -209,9 +212,10 @@ static void run(const char *path,const char *md5,unsigned mode)
             if (r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) break;
         }
         assert(entered && returned && setters==(mode==30?1u:2u));
-        assert(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL && host.bus.mpr[6]==0x6e);
-        assert(host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5de3u:0x5de5u));
-        assert(ram[0xba]==(mode==30?0:1) && host.cpu.x==0x6c);
+        assert(r==THERON_NATIVE_GAME_TIMED_STEP && host.bus.mpr[6]==0x6e);
+        assert(mapper && mapper_return && ram[9]==0x6c);
+        assert(host.cpu.pc==init.wrapper_pc && game.scene_init.inner);
+        assert(ram[0xba]==(mode==30?0:1) && host.cpu.x==ram[0xbb]);
         bool jp=init.wrapper_pc==0x45ddu;
         assert(ram[(jp?0x977u:0x978u)+index]==0x12);
         assert(ram[(jp?0x97bu:0x97cu)+index]==0x34);
@@ -219,7 +223,7 @@ static void run(const char *path,const char *md5,unsigned mode)
         uint8_t lo,hi;
         assert(theron_v1_scene_cold_bus_read(&host.bus,0x2100u|(uint8_t)(host.cpu.sp+1u),&lo));
         assert(theron_v1_scene_cold_bus_read(&host.bus,0x2100u|(uint8_t)(host.cpu.sp+2u),&hi));
-        assert((uint16_t)(lo|((unsigned)hi<<8))==0xd63du);
+        assert((uint16_t)(lo|((unsigned)hi<<8))==0xd644u);
         free(track); free(ram); free(cd); free(vdc);
         puts("Timed native scene position: original branch and bit setter"); return;
     }

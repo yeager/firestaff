@@ -199,6 +199,34 @@ static bool run(const char *path,const char *md5,bool jp)
     }
     CHECK(a.pc==0xd1efu && a.sp==0xe1u && x.mpr[5]==0x70u &&
           rd(&x,0x2003)==0xef && rd(&x,0x2004)==0xd1);
+    /* The inline descriptor is writable CD RAM. The display has
+     * already changed its high byte before this second invocation. */
+    uint8_t prior_inline=rd(&x,0xd1d2u);
+    wr(&x,0xd1d2u,0x72u);
+    CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) &&
+          a.pc==0xd1ceu && a.sp==0xe3u && cycles==7u);
+    ar[0x1e2]^=1; /* A popped stack slot is no longer live. */
+    { TheronV1ColdCpu first={.pc=0x5e3a,.sp=0xdf};
+      CHECK(!gr_jp_selected_wrapper_owns(&first));
+      first.pc=0x5981; first.sp=0xdd;
+      CHECK(!gr_jp_selected_wrapper_owns(&first));
+      first.pc=0x44fb; first.sp=0xdc;
+      CHECK(!gr_jp_selected_wrapper_owns(&first));
+      first.pc=0x5e3d; first.sp=0xdf;
+      CHECK(!gr_jp_selected_wrapper_owns(&first)); }
+    CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) &&
+          a.pc==0x5e3au && a.sp==0xe1u && cycles==7u &&
+          rd(&x,0x21e2)==0xd0 && rd(&x,0x21e3)==0xd1);
+    CHECK(rd(&x,0xd1d2u)==0x72u);
+    ar[0]=0x68u; /* $44FB maps $09 + live $2000 to bank $71. */
+    unsigned wrapper_steps=0;
+    while(a.pc!=0xa47du && wrapper_steps++<100u)
+     CHECK(gr_jp_selected_wrapper_owns(&a) &&
+           gr_jp_selected_wrapper_step(&x,&a,&cycles) && cycles);
+    CHECK(a.pc==0xa47du && a.sp==0xdbu && x.mpr[5]==0x71u &&
+          rd(&x,0x21dc)==0x51u && rd(&x,0x21dd)==0x5eu &&
+          rd(&x,0x2003)==0x3du && rd(&x,0x2004)==0x5eu);
+    wr(&x,0xd1d2u,prior_inline);
    }
    free(vdc);
   }

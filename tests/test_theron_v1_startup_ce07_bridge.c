@@ -1298,10 +1298,58 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     probe->remaining=0;
                     assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
                 }
-                assert(m<20 && ph->cpu.sp==0xdf && !probe->startup_low_us_draw_active &&
+                assert(m<20 && ph->cpu.sp==0xdf && probe->startup_low_us_draw_active &&
                     ram[0x1e0]==0xe7 && ram[0x1e1]==0xd1 &&
                     ram[0x1e2]==0xcd && ram[0x1e3]==0xd1 &&
                     ram[0x1e4]==0x7d && ram[0x1e5]==0x45);
+                m=0;
+                while(probe->startup_low_us_draw_active && m++<1000u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<1000 && (ph->cpu.pc==0x5a76u || ph->cpu.pc==0x5e60u));
+                if(ph->cpu.pc==0x5a76u)
+                    assert(ph->cpu.sp==0xdb && ram[0x1dc]==0x2c && ram[0x1dd]==0xd1);
+                if(ph->cpu.pc==0x5a76u) {
+                    unsigned divisions=0;
+                    while(ph->cpu.pc!=0xd12du && divisions++<2000u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(divisions<2000 && ph->cpu.sp==0xdd && probe->startup_low_us_draw_active);
+                }
+                m=0;
+                while(ph->cpu.pc!=0x5e60u && m++<1000u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<1000 && ph->cpu.sp==0xdf && !probe->startup_low_us_draw_active &&
+                    ram[0x1e0]==0xea && ram[0x1e1]==0xd1 &&
+                    ram[0x1e2]==0xcd && ram[0x1e3]==0xd1 &&
+                    ram[0x1e4]==0x7d && ram[0x1e5]==0x45);
+                uint8_t old01=ram[1], old02=ram[2];
+                m=0;
+                while(ph->cpu.pc!=0x5e63u && m++<50u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<50 && ph->cpu.sp==0xdf && ram[1]==0xea && ram[2]==0xd1 &&
+                    ram[3]==0x63 && ram[4]==0x5e &&
+                    ram[0x1e0]==old01 && ram[0x1e1]==old02);
+                m=0;
+                while(ph->cpu.pc!=0xa30au && m++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<100 && ph->cpu.sp==0xd9 && ph->bus.mpr[5]==0x71 &&
+                    ram[0x1da]==0x77 && ram[0x1db]==0x5e);
+                m=0;
+                while(ph->cpu.pc!=0x5e78u && m++<100000u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<100000 && ph->cpu.sp==0xdb && ph->bus.mpr[5]==0x71);
+
             }
             else assert(ph->bus.mpr[5]==0x70 && ram[0x1e8]==0xab && ram[0x1e9]==0x4a);
             memcpy(ram,target_ram,sizeof target_ram);

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate selected wrapper dispatch
+
+Original-media tests cover the selected JP wrapper dispatch and US display
+glyph tile transfer. Strict replay reaches JP $A47D and US $5A76 with zero
+position changes. Native movement and game-driven save and reload remain open.
+
 ## 2026-12-21 — extend regional glyph and presentation returns
 
 Original-media tests cover the selected JP glyph return and the US bitmap

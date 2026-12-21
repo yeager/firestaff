@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected wrapper dispatch and US display glyph transfers. Strict gameplay remains partial.
+
 - Extend native Theron regional glyph returns, presentation dispatch and US divide handling. Strict gameplay remains partial.
 
 - Extend native Theron scene-call and bitmap continuation and correct the position carry increment. Strict gameplay remains partial.
