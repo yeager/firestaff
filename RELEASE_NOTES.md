@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Retain hash-verified DM2 Amiga P41A music resources and resolve them through CD.DAT. Playback remains pending.
+
 - Correct CSB Amiga D1 side-wall ornament bitmap selection.
 
 - Preserve the PC 3.4 dead champion status bitmap behind the HUD name.

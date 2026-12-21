@@ -1,3 +1,10 @@
+## Amiga P41A resource ownership
+
+The boot profile retains all ten original P41A modules after checking their
+individual sizes and MD5 hashes. CD.DAT resolves each map to a borrowed
+module until boot cleanup. The original-media test covers routing and
+rejects a modified module. Decoding and playback remain open.
+
 ## FM Towns selected hero statistics (2026-12-21)
 
 SKProject skguidr5.cpp:4534–4559 draws the selected living hero's local

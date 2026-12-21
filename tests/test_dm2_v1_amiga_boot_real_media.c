@@ -159,6 +159,30 @@ int main(void)
     dm2_v1_asset_loader_free(&graphics_loader);
     expect(profile.music_map_verified && profile.music_map_size == 176u,
            "boot admits the original Amiga CD.DAT map in RAM");
+    expect(profile.amiga_mods_ready, "boot retains the complete Amiga P41A set");
+    if (profile.amiga_mods_ready) {
+        size_t size = profile.amiga_mod_sizes[0];
+        uint8_t *copy = malloc(size);
+        expect(copy != NULL, "allocate MOD corruption fixture");
+        if (copy) {
+            memcpy(copy, profile.amiga_mod_bytes[0], size);
+            copy[size - 1u] ^= 1u;
+            expect(!dm2_v1_boot_amiga_mod_matches(0, copy, size),
+                   "reject altered MOD despite an intact P41A header");
+            free(copy);
+        }
+    }
+    for (int map = 0; map < 44; ++map) {
+        int track = -1;
+        size_t size = 0u;
+        const uint8_t *mod = dm2_v1_boot_amiga_mod_for_level(&profile, map, &size);
+        int mapped = dm2_v1_boot_music_track_for_level(&profile, map, 0, 0, &track);
+        expect(mapped ? (track >= 0 && track < 10 &&
+                          mod == profile.amiga_mod_bytes[track] && size >= 16u &&
+                          memcmp(mod, "P41A", 4u) == 0)
+                      : (mod == NULL && size == 0u),
+               "Amiga CD.DAT resolves to an owned packed MOD or no track");
+    }
     expect(profile.amiga_animation_media_verified &&
                profile.amiga_swsh_bytes && profile.amiga_swsh_byte_count == 28364u &&
                profile.amiga_titl_bytes && profile.amiga_titl_byte_count == 590134u &&
