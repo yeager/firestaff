@@ -54,6 +54,8 @@
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
 
+- Preserve the CSB front inscription when selecting its viewport presentation.
+
 - Draw both native halves of DM1 front stairs under the party.
 
 - Allow the DM2 HUD plan to retain all four champions and active arrow commands.

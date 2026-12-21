@@ -6101,3 +6101,7 @@ ST21 original C558 data confirms the existing set 5 D2R coordinate of 147. The f
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.
+
+## Front inscription presentation (2026-12-21)
+
+F0107 dispatch now bypasses the plaque for a valid D1C inscription, as in DUNVIEW.C. A focused source-plan regression fails on the previous path and passes after the change. Full image comparison remains open.

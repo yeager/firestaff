@@ -2359,13 +2359,18 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
             if (local_ordinal == 0) return 0;
             if (local_ordinal == map_count + 1) {
                 /* F0107 clips by the decoded text whenever the final local
-                 * index is the inscription slot, including a C03 override. */
-                if (out_inscription_line_count &&
-                    (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
-                     view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) &&
-                    csb_v1_wall_aspect_inscription_receipt(
-                        runtime, map_x, map_y, view_wall_index, &receipt))
-                    *out_inscription_line_count = receipt.line_count;
+                 * index is the inscription slot, including a C03 override.
+                 * DUNVIEW.C:3610-3611, 3718-3720 jumps past the plaque
+                 * after drawing the readable D1C inscription. */
+                if (csb_v1_wall_aspect_inscription_receipt(
+                        runtime, map_x, map_y, view_wall_index, &receipt)) {
+                    if (out_inscription_line_count &&
+                        (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+                         view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34))
+                        *out_inscription_line_count = receipt.line_count;
+                    if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34)
+                        return -1;
+                }
                 return 1;
             }
             if (local_ordinal <= map_count &&

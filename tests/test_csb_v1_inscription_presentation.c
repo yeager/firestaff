@@ -1108,6 +1108,13 @@ int main(void)
         check(csb_v1_visible_front_inscription_receipt(&runtime, &front_receipt) &&
               front_receipt.selected_text_thing == ((2u << 14) | (2u << 10)),
               "front sensor selecting the inscription retains M648 text");
+        {
+            int lines = 0;
+            check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                      &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34,
+                      &lines) == -1 && lines == 1,
+                  "F0107 front sensor inscription dispatches text without a plaque");
+        }
     }
     /* ReDMCSB F0171 random ornaments require the raw wall-side permission
      * bit. F0170 returns a map-local ordinal, which must then resolve through
