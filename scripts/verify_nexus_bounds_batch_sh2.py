@@ -70,7 +70,8 @@ def main():
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")
     for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328),
-                       (0x06089534, 0x06089558), (0x06089c42, 0x06089c66)):
+                       (0x06089534, 0x06089558), (0x06089c42, 0x06089c66),
+                       (0x06089d66, 0x06089d6e), (0x06089d7a, 0x06089d7c)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError("Retail instructions differ")
 
@@ -116,6 +117,13 @@ def main():
                 call.node, call.argument5, call.argument6
             ) != tuple(machine.r[4:7]):
                 raise ValueError(f"Bounds call differs at {start:08x}, flag {flag}")
+    machine = Machine(ram)
+    machine.r[14] = int.from_bytes(ram[0x97110:0x97114], "big")
+    machine.plain(0x06089d66)
+    machine.plain(0x06089d7a)
+    if machine.r[4] != int.from_bytes(ram[machine.r[14] - BASE + 24:
+                                              machine.r[14] - BASE + 28], "big"):
+        raise ValueError("Bounds preparation mesh pointer differs")
     native = library.nexus_v1_scene_bounds_register_batch
     native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                        ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(Batch)]
@@ -216,7 +224,8 @@ def main():
                     raise ValueError("Traversal result differs from individual operations")
             # Restore the captured call registers in the traversal globals.
             live = ctypes.create_string_buffer(ram, len(ram))
-            ctypes.memmove(ctypes.addressof(live) + 0x97110, node.to_bytes(4, "big"), 4)
+            traversal_node = int.from_bytes(ram[0x97110:0x97114], "big") - BASE
+            ctypes.memmove(ctypes.addressof(live) + traversal_node + 24, node.to_bytes(4, "big"), 4)
             if (a, b) == (0x06097114, 0x06097174):
                 live[0x971d7] = b"\x01"
             elif (a, b) == (0x06097144, 0x060971a4):
