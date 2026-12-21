@@ -30,6 +30,16 @@ static bool low_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
  return eq(b,0xc66a,0x20) && eq(b,0xc66b,0x60) && eq(b,0xc66c,0x5b) &&
   eq(b,0xdbaa,0x20) && eq(b,0xdbab,0x4e) && eq(b,0xdbac,0xc6);
 }
+/* $C67D calls $5B62 directly on the US low-bank path. */
+static bool us_low_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(!sw(b,sp,d+1,0xc67f) || !sw(b,sp,d+3,0xdbbf)) return false;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!eq(b,st(sp,d+5+i),outer[i])) return false;
+ return eq(b,0xc67d,0x20) && eq(b,0xc67e,0x62) && eq(b,0xc67f,0x5b);
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
@@ -54,9 +64,10 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
  bool low=b && jp && b->mpr[6]==0x6au;
+ bool us_low=b && !jp && b->mpr[6]==0x6au;
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
   b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
-  (low ? (b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70) :
+  ((low || us_low) ? (b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70) :
    (b->mpr[3]!=0x6b || b->mpr[6]!=0x6b)) || b->mpr[7]!=0) return false;
  uint16_t base=jp?0x5b60:0x5b62, caller=jp?0xccb3:0xccc1;
  const uint8_t code[]={
@@ -67,7 +78,7 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
   0x20,jp?0x34:0x36,0x54,0x68,0x80,2,0xa9,0xff,0xfa,0x60,
   0x0a,0x0a,0x85,0x8a,0x8a,0x18,0x65,0x8a,0xa8,0x60
  };
- if(!low && (!eq(b,caller,0x20) || !eq(b,(uint16_t)(caller+1),(uint8_t)base) ||
+ if(!low && !us_low && (!eq(b,caller,0x20) || !eq(b,(uint16_t)(caller+1),(uint8_t)base) ||
     !eq(b,(uint16_t)(caller+2),0x5b))) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(base+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned off=(uint16_t)(c.pc-base),d,n=0; uint8_t v;
@@ -75,7 +86,8 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
  if(off>=45) {
   /* $5B8D helper's JSR and saved X sit above the startup frame. */
   d=3;
-  if(c.sp!=(low?0xe7:0xea) || !(low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp)) ||
+  if(c.sp!=((low || us_low)?0xe7:0xea) ||
+    !(us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp)) ||
     !sw(b,c.sp,1,(uint16_t)(base+5))) return false;
   switch(off) {
   case 45: case 46: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
@@ -98,8 +110,8 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
   d=off<=2?0u:off>=32 && off<=38?2u:off==44?0u:1u;
   /* PHA at +31 adds a byte until PLA at +38 executes. */
   if(off==31) d=1;
-  if(c.sp!=(uint8_t)((low?0xeau:0xedu)-d) ||
-     !(low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp))) return false;
+  if(c.sp!=(uint8_t)(((low || us_low)?0xeau:0xedu)-d) ||
+     !(us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp))) return false;
   switch(off) {
   case 0: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
   case 2: if(!push(b,&c,c.x)) return false; ++c.pc; n=3; break;

@@ -4331,3 +4331,8 @@ frames. Native movement and persistent save and reload remain unverified.
 The JP startup path now owns the $4B8B mapper setup through the $BA4A call.
 The US wait return restores the saved MPR5 bank after the row callback.
 Native movement and persistent save and reload remain unverified.
+
+The JP bitmap continuation reacquires its owner from the authenticated
+$4B1C BSR frame. The US $5B62 path validates its distinct low-bank caller
+frame. Native movement and persistent save and reload still require a
+complete strict replay and interactive verification.
