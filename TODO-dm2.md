@@ -5265,6 +5265,14 @@ New Game state. Each frame was admitted, but each had zero live DB5/DB9
 static-object delivery plans. Neither direct pose can explain the foreground
 objects in the photos; progression-dependent records remain possible. The
 diagnostic and output remain under `.codex-scratch/`.
+An additional scratch diagnostic replayed the 132 map-0 square-type-1
+direct poses in the DOS New Game state. It initially found seven east-facing
+frames blocked by an empty alcove wall chain. After the source-backed
+end-marker fix in DONE-dm2.md, all 132 frames are admitted and none reports
+a fallback item or creature draw. This excludes those fallback draws only
+in the direct-pose New Game state; it does not identify the photographed
+pose or exclude progression-dependent record and draw-order errors. The
+probe is `.codex-scratch/dm2-map0-fallback-scan.c`.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.

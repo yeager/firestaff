@@ -4411,7 +4411,10 @@ static int dm2_runtime_wall_rendered_record_root(
             thing = dm2_v1_dungeon_get_next_thing(dungeon, handle);
         }
     }
-    return 0;
+    /* SUMMARIZE_STONE_ROOM stores OBJECT_END_MARKER in xsrd.id4 when an
+     * otherwise valid wall chain has no post-actuator records. An empty
+     * alcove is complete and DRAW_ALCOVE_ITEMS returns without drawing. */
+    return thing < 0 || thing == DM2_THING_END_MARKER;
 }
 
 /* SKWINSPX skguivwp.cpp:158-230 DRAW_PIT_ROOF locates the tile on

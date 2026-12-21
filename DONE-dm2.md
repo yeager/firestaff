@@ -3215,3 +3215,18 @@ CLI capture now shows the right-hand icon visible in the original executable
 capture. This verifies the two empty-hand images in the tested New Game
 state; complete right-panel parity and the photographed cave artifacts remain
 open.
+
+## DOS empty alcove wall chain (2026-12-21)
+
+The authentic map-0 wall at `(6,4)` has DB2 `0xc863` followed by the record
+end marker. SKProject `SkWinCore.cpp::SUMMARIZE_STONE_ROOM` stores that marker
+as the post-actuator root, and `DRAW_ALCOVE_ITEMS` returns without drawing.
+Firestaff's root query previously marked this valid empty chain as a failed
+lookup. The wall-ornament renderer then blocked seven east-facing cave
+frames, including party pose `(3,4,1)`. It now admits the end marker as a
+complete root while preserving rejection of malformed chains. The authentic
+DOS alcove regression checks the DB2 chain, a fully admitted frame at that
+pose, and zero blocked materials or fallbacks. A scratch scan of all 132
+map-0 square-type-1 direct poses now admits all 132 with zero fallback item
+and creature draws. This fixes those direct poses; it does not identify the
+machine or floor objects in the user's later photos.
