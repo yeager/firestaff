@@ -48,6 +48,16 @@ uint64_t DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(uint64_t elapsedMs)
     return (nextTick * 1000u + hz - 1u) / hz;
 }
 
+uint64_t DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(
+    uint64_t presentStartedMs, uint64_t presentEndedMs)
+{
+    const uint64_t deadline =
+        DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(presentStartedMs);
+    if (presentEndedMs >= deadline) return 0u;
+    return deadline - (presentEndedMs < presentStartedMs
+        ? presentStartedMs : presentEndedMs);
+}
+
 void DM1_V1_VBlankTiming_Init(DM1_V1_VBlankTimingState* state)
 {
     if (!state) return;

@@ -61508,6 +61508,19 @@ static int m11_admit_live_object_projectile(const void* owner,
     return slot && slot->loaded && slot->pixels && slot->width > 0 && slot->height > 0;
 }
 
+/* F0172 clears M550 for diagonal closed fake walls after processing
+ * wall sensors. All F0115 consumers, including live-effect discovery, must
+ * respect that same boundary. */
+static int m11_dm1_viewport_clears_fakewall_things(
+    const M11_GameViewState* state, const M11_ViewportCell* cell)
+{
+    return state && cell && m11_is_dm1_source_kind(state->sourceKind) &&
+           cell->elementType == DUNGEON_ELEMENT_FAKEWALL &&
+           !(cell->square & 0x04) &&
+           state->world.party.mapX != cell->mapX &&
+           state->world.party.mapY != cell->mapY;
+}
+
 static int m11_build_dm1_viewport_materialization_decision(
     const M11_GameViewState* state,
     M11_ViewportCell* cell,
@@ -61535,6 +61548,11 @@ static int m11_build_dm1_viewport_materialization_decision(
     input.liveObjectMaterialOwner = state;
     input.admitLiveObjectProjectile = m11_admit_live_object_projectile;
     input.liveExplosions = &state->world.explosions;
+    if (m11_dm1_viewport_clears_fakewall_things(state, cell)) {
+        input.projectileCount = 0;
+        input.liveProjectiles = NULL;
+        input.liveExplosions = NULL;
+    }
     input.hasVisibleChampionMirrorPayload =
         cell->relForward == 1 && cell->relSide == 0 &&
         cell->championPortraitOrdinal >= 0;
@@ -63471,9 +63489,23 @@ static int m11_sample_viewport_cell_for_wall_face(
                                 mapY,
                                 &cell.summary);
     memset(&f0115Candidates, 0, sizeof(f0115Candidates));
-    f0115CandidatesReady = dm1_v1_f0115_world_candidates_pc34(
-        &state->world, state->world.party.mapIndex, mapX, mapY,
-        m11_f0115_mirror_ordinal_lookup, (void*)state, &f0115Candidates);
+    /* ReDMCSB DUNGEON.C F0172:2623-2625 clears M550_FIRST_THING
+     * for a closed fake wall diagonal to the party, after its wall
+     * sensors have been processed. Keep the wall aspect but do not
+     * admit its objects to the subsequent F0115 presentation pass. */
+    if (!m11_dm1_viewport_clears_fakewall_things(state, &cell)) {
+        f0115CandidatesReady = dm1_v1_f0115_world_candidates_pc34(
+            &state->world, state->world.party.mapIndex, mapX, mapY,
+            m11_f0115_mirror_ordinal_lookup, (void*)state, &f0115Candidates);
+    } else {
+        cell.summary.total -= cell.summary.items + cell.summary.groups +
+                              cell.summary.projectiles + cell.summary.explosions;
+        if (cell.summary.total < 0) cell.summary.total = 0;
+        cell.summary.items = 0;
+        cell.summary.groups = 0;
+        cell.summary.projectiles = 0;
+        cell.summary.explosions = 0;
+    }
     if (cell.elementType == DUNGEON_ELEMENT_DOOR) {
         cell.doorState = square & 0x07;
         cell.doorVertical = (square & 0x08) != 0;

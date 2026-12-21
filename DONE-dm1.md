@@ -10014,3 +10014,18 @@ frame timing or matched-capture parity.
 The public viewport sampler now has a regression for virtual-wall alcove
 filtering. The focused trv2 test passed 43 assertions with one media skip.
 The prior unfiltered implementation fails the new assertion.
+
+## PC selector presentation pacing
+
+The I34E selector counts a blocking host present toward the next 70 Hz
+source retrace. The focused timing test covers nonblocking, 60 Hz and stalled
+presentations. The current main loop passed a trv2 syntax check. Physical
+display cadence and original-hardware timing still need measurement.
+
+## Diagonal closed fake walls
+
+F0172 clears the object-chain head for closed fake walls diagonal to the
+party after processing wall sensors. M11 now preserves the wall and sensors
+while excluding that chain from floor and live-effect presentation. The
+focused trv2 test passed 97 checks with one original-media skip. The previous
+static path failed four checks. Matched original frames remain to be compared.

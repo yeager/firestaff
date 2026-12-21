@@ -22815,6 +22815,58 @@ static void test_f31j_level_message(void)
     }
 }
 
+/* SOUND.C F0064:1536-1581 schedules C20 before measuring distance.
+ * F31 measures against the party's position when the event is dispatched.
+ * For sound 0 the source loud/soft limits are 3/6 and the integer gain
+ * step is 127 / (6 + 2 - 3) = 25. */
+static void test_csb_fmtowns_delayed_distance_volume(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    static const int party_x[] = {9, 6, 5};
+    static const int expected_volume[] = {100, 25, 0};
+
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (unsigned d = 0; d < sizeof(party_x) / sizeof(party_x[0]); ++d) {
+            CSB_V1_RuntimeProfile p;
+            CsbV1AudioRequest request;
+            int16_t played = -1, volume = -1;
+
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.current_level = 0;
+            p.party_x = p.party_y = 0;
+            p.game_time = 100;
+            memset(&request, 0, sizeof(request));
+            request.soundIndex = 0;
+            request.mapX = 10;
+            request.mapY = 2;
+            request.mode = CSB_V1_MODE_PLAY_ONE_TICK_LATER;
+            CHECK(csb_v1_runtime_request_source_sound(&p, &request) &&
+                  p.audio_runtime.totalCompletedPlays == 0,
+                  "F31 C20 schedules before evaluating distance");
+            p.party_x = party_x[d];
+            CHECK(csb_v1_runtime_tick_v1(&p) &&
+                  p.audio_runtime.totalCompletedPlays == 0,
+                  "F31 C20 does not play before its due tick");
+            CHECK(csb_v1_runtime_tick_v1(&p),
+                  "F31 C20 dispatches on the due tick");
+            if (expected_volume[d]) {
+                CHECK(p.audio_runtime.totalCompletedPlays == 1 &&
+                      csb_v1_audio_runtime_completed_play_details_at(
+                          &p.audio_runtime, 1, &played, &volume) &&
+                      played == 0 && volume == expected_volume[d],
+                      "F31 C20 uses the party's dispatch-time distance");
+            } else {
+                CHECK(p.audio_runtime.totalCompletedPlays == 0,
+                      "F31 C20 outside soft distance is inaudible");
+            }
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+}
+
 /* CSBWin QueueSound uses <= loudDistance and starts TT_20 directly.
  * A runtime-generated C20 must preserve that policy in a CSBWin body. */
 static void test_csbwin_st_delayed_sound_boundary(void)
@@ -23027,6 +23079,7 @@ int main(void)
     test_f0267_public_skips_transit_sensor();
     test_f0286_target_random_stream();
     test_st_f20_alias_psg_queue();
+    test_csb_fmtowns_delayed_distance_volume();
     test_f0261_zero_delay_remote_sensor();
     test_f0261_dispatch_limit();
     test_f0165_arrow_generator_reclaims_weapon();

@@ -6255,3 +6255,9 @@ The original-media test now checks the actual IMG2 dimensions for selectors
 04 and 07 across all 11 views against the C696/F0635 placement oracle.
 Both language editions passed the local focused media probe. The trv2
 syntax check passed. Matched original final-frame comparison remains open.
+
+## FM Towns delayed sound distance
+
+The F31E/J C20 dispatch test now checks the party position at playback time
+against SOUND.C F0064. All 24 new checks passed in an incremental trv2 link.
+Eight existing F31 G0407 scent checks also failed in the unchanged baseline.

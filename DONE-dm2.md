@@ -3244,3 +3244,10 @@ incremental link. Full interactive comparison remains open.
 The Towns squad pass now omits the dragged relative position's figure and
 aura as in SKWINSPX v5. An original-media probe passed for all four positions.
 The trv2 syntax checks passed. Full interactive comparison remains open.
+
+## Event-hero HUD ownership
+
+The HUD highlight now follows the source event hero rather than the last
+drawn hero, as in SKWINSPX v5. An original DOS save probe passed with the
+change and failed against the previous behavior. The probe used incremental
+local linking. Full platform and interactive comparisons remain open.
