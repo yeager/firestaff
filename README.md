@@ -6,9 +6,10 @@ that data separate from the program.
 Native English DM1 tests cover Luck during monster attacks, Giggler theft,
 inventory effects, projectile-pool reclamation and source hand/payment order.
 The reclamation tests cover constructed native and paid-caller cases. A
-continuous original-media DOS 3.4 replay with normal resources now reaches
-map 5 through the original prisoner and Treasure Stores routes, then solves
-the four-alcove Riddle Room. The full normal-resource campaign remains open.
+continuous original-media DOS 3.4 replay with normal resources now crosses
+the Riddle Room, the timed Solid Key route and the native map 6 stair. Public
+storage of three original Boulders preserves a live map 7 arrival. The full
+normal-resource campaign remains open.
 In a separate resource-assisted replay, ordinary input now carries the same
 recruited party through the map 8 west doors and original stair into map 9.
 
@@ -41,7 +42,7 @@ verified native handoff. Full campaign, save and visual parity remain active wor
 Start with the edition-specific status below before choosing a campaign.
 A current local DOS PC34 DM1 replay reaches authenticated END from Hall of
 Champions with explicit HP/mana/stamina test assists. The normal-resource
-replay reaches the map 5 Riddle Room. Full parity remains open. Other
+replay reaches map 7 alive. Full parity remains open. Other
 campaigns remain bounded routes. Original game files are required; a BIOS or
 emulator is not.
 
@@ -77,13 +78,13 @@ Original English DM1 input preserves accepted commands in one queue, with
 focused raw keyboard and mouse-hold controls. The assisted original-media
 DOS 3.4 campaign reaches native Chaos FUSE and authenticated END phase 4;
 its resource assists and dummy SDL drivers are recorded separately. The
-normal-resource replay solves the map 5 Riddle Room with all three champions
-alive. The later southern grave and unassisted ending remain open, as do physical
+normal-resource replay reaches map 7 through the original stair with all three
+champions alive. Its Solid Key and unassisted ending remain open, as do physical
 presentation, audio and broader edition parity.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | DOS PC34 normal-resource replay passes the original map 3 Door55/Door54 route, prisoner release, resident Worm corridor, map 4 Treasure Stores and map 5 Riddle Room. A separate assisted Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4. Startup and selected source behavior have focused coverage on other editions. | The later southern grave, full unassisted campaign, physical presentation/audio and edition-wide parity remain open. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | DOS PC34 normal-resource replay crosses the original prisoner and resident Worm routes, map 5 Riddle Room, timed Solid Key and map 6 stair to reach map 7 alive. A separate assisted Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4. Startup and selected source behavior have focused coverage on other editions. | The normal-resource map 7 Solid Key, full unassisted campaign, physical presentation/audio and edition-wide parity remain open. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and source-traced bounded title, Continue, saved-state and VDP scene projections. | Playable New Game/Continue dungeon handoff and full scene/gameplay rendering remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -243,12 +244,13 @@ The public and experimental routes have different verification boundaries:
 A local DOS PC34 replay of the current source reaches native Chaos FUSE and
 authenticated END from Hall of Champions. It uses explicit HP/mana/stamina
 assistance and dummy SDL video/audio. A separate normal-resource replay
-passes the prisoner release. Both use unchanged local original media.
+reaches map 7 alive after source-paid healing and public floor storage.
+Both use unchanged local original media.
 See [the test, evidence and limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Current normal-resource PC34 checkpoint (2026-12-21) | Continuous original-media replay solves the Riddle Room, collects third Iron282E, crosses both Timed Solid pads after public load sharing, consumes original Solid288F, feeds Corn2890 to WUUF, enters map 6 at T33361, then pays a native IAIDO Vi (HP16→38, mana6→0) and reaches map 7 `(12,20,E)` T33404. No resource or dungeon-state writes are used. | Map 7 Solid-key approach stops at `(15,19,E)` T33421 with HP0/3/3; its key and full unassisted completion remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
+| Current normal-resource PC34 checkpoint (2026-12-21) | Continuous original-media replay enters map 6 at T33361, pays IAIDO's native Vi (HP16→38, mana6→0), then stores three original 81-weight Boulders on the map 6 landing through public floor input and transfers the retained chest through public inventory input. All four items keep unique owners; party loads become 171/163/37. Ordinary movement reaches map 7 `(12,20,E)` at T33391 with HP24/29/7 and 17 live groups. No resource or dungeon-state writes are used. | The subsequent Solid-key approach reaches `(17,15,E)` T33421 with HP13/10/5 but has no live-group-aware route to the key at `(20,2)`. The key and full unassisted completion remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
 | Earlier normal-resource PC34 checkpoint (2026-12-20) | Continuous original-media replay passes map 2 and map 3 west food, kills both generated Door55 Worms by native button input, cures poison with paid potions, and releases the prisoner with an actual Throwing Star. Four resident Worms retain their original HP, possessions, AI owners and source history at map3 `(7,3,S)`, T29049. | The later map 4 handoff is documented in the current checkpoint above. |
 | Assisted PC34 map 9 stair (2026-12-21) | Original-media replay reads the map 8 Lightning Bolt scroll through native inventory eye input, waits for the original Pain Rats to vacate Door122's corridor, opens Doors122 and 132 by rendered clicks, then reaches map 9 through the original stair at T32455. | Earlier HP, mana and stamina assists apply. The chest at map8 `(9,7)` remains on the floor; this does not verify its pickup or a normal-resource map 9 route. |
 | Assisted PC34 chest route (2026-12-21) | A later original-media replay takes the upper stair and original pit onto the map8 chest, extracts its Green Gem, opens Door98 through its source sensor, activates all six pressure plates, covers the vacated upper plate with an original waterskin, and crosses the fireball corridor. It opens the northwest fake wall and enters its chamber `(1,1,E)` at T32806, with the original Skeleton Key uniquely held by live group74. | Earlier resource assists apply. This is a bounded probe; key acquisition, Door74 and RA Key continuation remain open. |

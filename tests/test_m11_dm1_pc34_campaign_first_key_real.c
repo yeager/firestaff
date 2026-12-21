@@ -728,6 +728,7 @@ static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group,
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
+#include "dm1_pc34_map6_pre_stair_storage_real.h"
 static int dm1fd_report_square_route_blockers(M11_GameViewState *s,
                                                 int map, int goalX, int goalY)
 {
@@ -5454,8 +5455,30 @@ int main(void)
     REQUIRE(dm1_pc34_map5_solid_corn_real(&state, frame), "original Solid key stops the clock and original Corn feeds IAIDO");
     REQUIRE(dm1_pc34_map5_descend_real(&state, frame), "natural western teleporter route and original down stairs reach map6");
     puts("PASS natural PC34 campaign through original map6 stair handoff");
+    REQUIRE(dm1m6_store_surplus_boulders_real(&state, frame),
+        "normal-resource public Boulder storage and chest transfer keep unique original owners");
     REQUIRE(dm1_pc34_floor_descend_real(&state, 6), "natural original map6 staircase reaches map7");
     puts("PASS natural PC34 campaign through original map7 stair handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY")) {
+        int stored = state.world.party.mapIndex == 7 &&
+            state.world.party.mapX == 12 && state.world.party.mapY == 20 &&
+            dm1wt_poison(&state) &&
+            state.world.party.champions[0].load == 171 &&
+            state.world.party.champions[1].load == 163 &&
+            state.world.party.champions[2].load == 37 &&
+            chain_has(&state, 6, 25, 25, 0x281c) &&
+            chain_has(&state, 6, 25, 25, 0x280a) &&
+            chain_has(&state, 6, 25, 25, 0x2816) &&
+            dm1cavern_owners(&state, 0x281c) == 1 &&
+            dm1cavern_owners(&state, 0x280a) == 1 &&
+            dm1cavern_owners(&state, 0x2816) == 1 &&
+            (state.world.party.champions[1].inventory[15] & 0x3fff) == 0x2401 &&
+            dm1cavern_owners(&state, 0x2401) == 1;
+        printf("%s normal-resource PC34 stored Boulders and live map7 arrival\n",
+            stored ? "PASS" : "FAIL");
+        M11_GameView_Shutdown(&state);
+        return stored ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
     REQUIRE(dm1fd_open_arena_exit(&state, frame),
