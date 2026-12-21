@@ -5794,3 +5794,25 @@ python3 -B scripts/verify_nexus_scene_face_material_sh2.py <capture-directory> <
 The directory must contain DM.BIN, wram-hi.bin and the pinned
 sh2-memory-read-register-snapshots.csv. The library must include
 `nexus_v1_scene_face_material.c`.
+
+`nexus_v1_scene_face_prepare_live` reads the node's face and visibility
+arrays and the renderer's projected screen and camera records. It applies
+the visibility, screen and depth gates before invoking the material step.
+A culled face returns its stopping stage. Invalid inputs leave RAM and the
+result unchanged. The caller supplies the vertex array length and remains
+responsible for command construction and bucket insertion.
+
+The gate replay compares 256 operand sets from the pinned Ymir register
+trace and final RAM with the retail SH-2 instructions. The sample covers
+screen rejection, depth rejection and admission. Additional controlled
+changes to an admitted sample exercise visibility rejection and both other
+rejection paths. The trace and final RAM are separate captures of state,
+so this replay does not establish frame-by-frame rendering parity.
+
+```sh
+python3 -B scripts/verify_nexus_scene_face_live_sh2.py <capture-directory> <native-library>
+```
+
+The library must include `nexus_v1_scene_face_live.c` and
+`nexus_v1_scene_face_material.c`. The capture directory uses the same
+three files as the material replay above.

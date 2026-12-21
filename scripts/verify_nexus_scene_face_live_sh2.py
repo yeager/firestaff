@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Replay the live face gates with Ymir pointer snapshots and retail SH-2."""
+import argparse
+import csv
+import ctypes
+import hashlib
+from pathlib import Path
+
+from verify_nexus_scene_face_material_sh2 import MaterialMachine
+from verify_nexus_title_camera_sh2 import BASE, DM_HASH, signed
+
+
+class GateMachine(MaterialMachine):
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        r = self.r
+        if op & 0xff00 == 0xc900:
+            r[0] &= op & 255
+        elif op & 0xf0ff == 0x4011:
+            self.t = r[n] < 0x80000000
+        elif op & 0xf00f in (0x3003, 0x3007):
+            a, b = signed(r[n], 32), signed(r[m], 32)
+            self.t = a >= b if op & 15 == 3 else a > b
+        elif op & 0xf00f == 0x600f:
+            r[n] = signed(r[m] & 65535, 16) & 0xffffffff
+        elif op & 0xf00f == 0x600b:
+            r[n] = -r[m] & 0xffffffff
+        elif op & 0xf00f == 0x6005:
+            value = signed(self.read(r[m], 2), 16) & 0xffffffff
+            if n != m:
+                r[m] += 2
+            r[n] = value
+        elif op & 0xf00f == 0x000e:
+            r[n] = self.read((r[0] + r[m]) & 0xffffffff, 4)
+        elif op & 0xf00f == 0x200e:
+            self.macl = ((r[n] & 65535) * (r[m] & 65535)) & 0xffffffff
+        elif op & 0xf0ff == 0x001a:
+            r[n] = self.macl
+        else:
+            super().plain(pc)
+
+
+class Material(ctypes.Structure):
+    _fields_ = [("control", ctypes.c_uint32)] + [
+        (name, ctypes.c_uint16) for name in
+        ("mode", "pmod", "palette", "flags", "material")] + [
+        ("write_back", ctypes.c_int), ("continuing", ctypes.c_int)]
+
+
+class Face(ctypes.Structure):
+    _fields_ = [("stage", ctypes.c_int), ("address", ctypes.c_uint32),
+                ("visibility", ctypes.c_uint32), ("corners", ctypes.c_uint32 * 4),
+                ("depths", ctypes.c_int32 * 4), ("material", Material)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture", type=Path)
+    parser.add_argument("library", type=Path)
+    args = parser.parse_args()
+    ram = (args.capture / "wram-hi.bin").read_bytes()
+    dm = (args.capture / "DM.BIN").read_bytes()
+    trace = args.capture / "sh2-memory-read-register-snapshots.csv"
+    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != (
+        "a7a2de3b5eb22fae665faba46190ad5932fa4678a2956e7a3424042352632cc3"
+    ):
+        raise ValueError("Retail image identity differs")
+    digest = hashlib.sha256()
+    with trace.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != "eb73bbb1069c12bc407aee72f5e93c98cc0cf8ceba1e25e0f804cc2305db9b1c":
+        raise ValueError("Trace identity differs")
+    if ram[0x8f098:0x8f1e4] != dm[0x7f098:0x7f1e4]:
+        raise ValueError("Retail gate instructions differ")
+    fn = ctypes.CDLL(str(args.library.resolve())).nexus_v1_scene_face_prepare_live
+    fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                   ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(Face)]
+    seen, counts = set(), [0] * 4
+    derived_seed = None
+    with trace.open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["instruction_pc"] != "0x608f0c2":
+                continue
+            node, face, vis_end, screen, camera, flags = (
+                int(row[k], 0) for k in ("r4", "r9", "r8", "r3", "r6", "r1"))
+            key = (node, face, vis_end, screen, camera, flags)
+            if key in seen or not (
+                BASE <= node <= BASE + len(ram) - 48 and node % 4 == 0 and
+                BASE <= face <= BASE + len(ram) - 12 and face % 2 == 0 and
+                BASE + 4 <= vis_end <= BASE + len(ram) and vis_end % 4 == 0 and
+                BASE <= screen <= BASE + len(ram) - 4 and screen % 4 == 0 and
+                BASE <= camera <= BASE + len(ram) - 12 and camera % 4 == 0
+            ):
+                continue
+            seen.add(key)
+            # Reconstruct the entry operands from the captured registers.
+            image = bytearray(ram)
+            def put(address, value):
+                image[address-BASE:address-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+            put(node, 1)
+            put(node + 4, face)
+            put(node + 8, vis_end - 4)
+            put(vis_end - 4, flags)
+            put(BASE + 0x96880 + 40, camera)
+            put(BASE + 0x96880 + 44, screen)
+            indices = [int.from_bytes(image[face-BASE+i*2:face-BASE+i*2+2], "big") for i in range(4)]
+            if max(indices) > 4096 or screen-BASE+max(indices)*4+4 > len(ram) or (
+                camera-BASE+max(indices)*12+12 > len(ram)
+            ):
+                continue
+            stage = check(image, node, face, vis_end, screen, camera, fn)
+            if stage == 3 and not derived_seed:
+                derived_seed = (image, node, face, vis_end, screen, camera)
+            counts[stage] += 1
+            if sum(counts) >= 256:
+                break
+    if not sum(counts):
+        raise ValueError("No matching face operands")
+    if not derived_seed:
+        raise ValueError("No admitted face for derived gate checks")
+    image, node, face, vis_end, screen, camera = derived_seed
+    # Change only gate operands derived from the admitted captured face.
+    # These cases exercise branches absent from the captured sample.
+    for expected in (0, 1, 2):
+        changed = bytearray(image)
+        def put(address, value):
+            changed[address-BASE:address-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+        if expected == 0:
+            put(BASE + 0x96880 + 48, 0)
+            put(vis_end - 4, 0x80000000)
+        else:
+            for i in range(4):
+                index = int.from_bytes(changed[face-BASE+i*2:face-BASE+i*2+2], "big")
+                if expected == 1:
+                    put(screen + index*4, 0x80000000)
+                else:
+                    put(camera + index*12 + 8, 0)
+        actual = check(changed, node, face, vis_end, screen, camera, fn)
+        if actual != expected:
+            raise ValueError(f"Derived gate {actual} != {expected}")
+    # Invalid calls must preserve both the image and the caller's result.
+    for verified, address, index, vertices in ((0, node, 0, 65536),
+            (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
+        buf = ctypes.create_string_buffer(bytes(image), len(image))
+        result = Face()
+        ctypes.memset(ctypes.byref(result), 0x5a, ctypes.sizeof(result))
+        before = bytes(result)
+        if fn(buf, len(image), verified, address, index, vertices, ctypes.byref(result)):
+            raise ValueError("Invalid input accepted")
+        if buf.raw != image or bytes(result) != before:
+            raise ValueError("Invalid input changed state")
+    print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)))
+
+
+def check(image, node, face, vis_end, screen, camera, fn):
+    indices = [int.from_bytes(image[face-BASE+i*2:face-BASE+i*2+2], "big") for i in range(4)]
+    machine = GateMachine(bytes(image))
+    stack = BASE + 0xff000
+    machine.r[4], machine.r[6], machine.r[8], machine.r[9], machine.r[14] = (
+        node, camera, vis_end - 4, face, stack)
+    machine.write(stack + 20, 4, screen)
+    mode = int.from_bytes(image[0x96880+48:0x96880+52], "big")
+    machine.write(stack + 32, 4, mode & 0x1000)
+    stop = machine.run(0x608f098, {0x608f8ce, 0x608f16c, 0x608f1d6})
+    if stop == 0x608f16c:
+        stop = machine.run(stop, {0x608f1d6, 0x608f1e4})
+        stage = 2 if stop == 0x608f1d6 else 3
+    else:
+        stage = 0 if stop == 0x608f8ce else 1
+    buf = ctypes.create_string_buffer(bytes(image), len(image))
+    result = Face()
+    if not fn(buf, len(image), 1, node, 0, 65536, ctypes.byref(result)):
+        raise ValueError(f"Native rejected {node:x}/{face:x}")
+    if result.stage != stage or result.address != face:
+        raise ValueError(f"Gate differs {node:x}/{face:x}: {result.stage} != {stage}")
+    if stage >= 1:
+        corners = [machine.read(stack + i*4, 4) for i in range(4)]
+        if list(result.corners) != corners:
+            raise ValueError("Screen corners differ")
+    if stage >= 2:
+        depths = [signed(machine.read(camera + i*12 + 8, 4), 32) for i in indices]
+        if list(result.depths) != depths:
+            raise ValueError("Camera depths differ")
+    return stage
+
+
+if __name__ == "__main__":
+    main()
