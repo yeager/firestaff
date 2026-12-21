@@ -38,6 +38,13 @@ int nexus_v1_bkr_continue_apply_vitals(
 int nexus_v1_bkr_continue_apply_portraits(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool);
 
+/* Apply the current values of the seven retail statistic triples to an
+ * already bound party. The source record order must match the party order.
+ * The native champion model does not retain the other two bytes per triple.
+ * Failure leaves the pool unchanged. */
+int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool);
+
 /* Validate the card payload and apply its verified party fields and pose
  * together. The caller binds the authenticated level and roster in retail
  * record order. This does not restore the remaining world state. Failure

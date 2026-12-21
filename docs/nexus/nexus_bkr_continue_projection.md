@@ -377,6 +377,15 @@ inputs. Indirect allocator effects are outside the check. The captured actor
 word and runtime write context are documented in
 `nexus_bkr_continue_initializer_state.md`.
 
+The importer copies the seven statistic triples from record `+0x0c` to
+runtime `+0x5a`. The New Game initializer fills those runtime triples
+from the PLRD statistics. The native party projection uses the current
+byte of each triple for luck, strength, dexterity, wisdom, vitality,
+antimagic and antifire. The ordering follows PLRD and the
+[ReDMCSB statistic definitions](https://github.com/gondur/ReDMCSB_Release2/blob/master/SOURCE/ENGINE/DEFS.H).
+The native model currently retains one value per statistic. Maximum and
+minimum values remain available in the projected Saturn row.
+
 ## Saved level section layout
 
 `FUN_06021844` reads nine offset/count pairs from a saved level

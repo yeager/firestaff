@@ -39,6 +39,34 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
     for (unsigned i = 0; i < receipt->champion_count; ++i)
         pool.party[i] = (int)(receipt->champion_count - 1U - i);
     original = expected = pool;
+    {
+        Nexus_V1_ChampionPool projected = pool, wanted;
+        Nexus_V1_Champion *ch;
+        unsigned checksum = 0;
+        if (!nexus_v1_bkr_continue_apply_statistics(entry, bytes, entry->payload_bytes,
+                &projected)) return 0;
+        wanted = projected;
+        ch = &wanted.champions[wanted.party[0]];
+        memcpy(damaged, bytes, sizeof(damaged));
+        /* Distinguish current values from maximum and minimum in the
+         * authenticated record layout. Repair the checksum for this probe. */
+        for (unsigned j = 0; j < 7; ++j) {
+            damaged[receipt->champion_records_offset + 0x0dU + j * 3U] = (uint8_t)(70U + j);
+            damaged[receipt->champion_records_offset + 0x0cU + j * 3U] = (uint8_t)(90U + j);
+        }
+        for (unsigned j = 4; j < be16(damaged + 0x0a); ++j) checksum += damaged[j];
+        damaged[2] = (uint8_t)(checksum >> 8);
+        damaged[3] = (uint8_t)checksum;
+        ch->luck = 70; ch->strength = 71; ch->dexterity = 72;
+        ch->wisdom = 73; ch->vitality = 74; ch->anti_magic = 75; ch->anti_fire = 76;
+        if (!nexus_v1_bkr_continue_apply_statistics(entry, damaged, sizeof(damaged), &projected) ||
+            memcmp(&projected, &wanted, sizeof(wanted))) return 0;
+        projected = pool;
+        projected.party[1] = projected.party[0];
+        wanted = projected;
+        if (nexus_v1_bkr_continue_apply_statistics(entry, damaged, sizeof(damaged), &projected) ||
+            memcmp(&projected, &wanted, sizeof(wanted))) return 0;
+    }
     if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
             level, 2, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
         memcmp(&pose, &sentinel, sizeof(pose))) return 0;
@@ -57,6 +85,13 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
     for (unsigned i = 0; i < receipt->champion_count; ++i) {
         Nexus_V1_Champion *ch = &expected.champions[expected.party[i]];
         const uint8_t *r = bytes + receipt->champion_records_offset + i * receipt->champion_record_stride;
+        ch->luck = r[0x0d];
+        ch->strength = r[0x10];
+        ch->dexterity = r[0x13];
+        ch->wisdom = r[0x16];
+        ch->vitality = r[0x19];
+        ch->anti_magic = r[0x1c];
+        ch->anti_fire = r[0x1f];
         ch->portrait_index = r[6];
         ch->health = receipt->champion_health_current[i];
         ch->max_health = receipt->champion_max_health[i];
@@ -584,6 +619,7 @@ preflight_done:
             !nexus_v1_bkr_continue_project_row(&entries[0], bytes, entries[0].payload_bytes,
                 i, row, sizeof(row)) ||
             memcmp(row + 0x3c, source + 0x30, 8) ||
+            memcmp(row + 0x5a, source + 0x0c, 0x15) ||
             memcmp(row + 0x12c, source + 0xd1, 6) ||
             memcmp(row + 0x2c, source, 6) || row[0x1e] != before[0x1e] ||
             row[0x1f] != before[0x1f] ||

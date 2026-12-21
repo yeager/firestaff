@@ -430,7 +430,7 @@ int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
 {
     static const struct { unsigned source, target, size; } copies[] = {
         {0x00,0x2c,6}, {0x06,0x32,1}, {0x07,0x1c,1}, {0x08,0x1d,1},
-        {0x09,0x35,1}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
+        {0x09,0x35,1}, {0x0c,0x5a,0x15}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
         {0xd0,0x34,1}, {0xd1,0x12c,6}
     };
     static const unsigned signed_words[][2] = {
@@ -564,6 +564,36 @@ int nexus_v1_bkr_continue_apply_vitals(
     return 1;
 }
 
+int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t values[NEXUS_V1_SATURN_BKR_MAX_PARTY][7];
+    if (!nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    /* The importer copies 21 bytes from record +0x0c to runtime +0x5a.
+     * The New Game initializer writes the PLRD statistics to the same
+     * seven triples, in PLRD order. The current value is byte 1 of
+     * each triple, following the Dungeon Master statistic layout. */
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *record = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride;
+        for (unsigned j = 0; j < 7; ++j) values[i][j] = record[0x0dU + j * 3U];
+    }
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &pool->champions[pool->party[i]];
+        c->luck = values[i][0];
+        c->strength = values[i][1];
+        c->dexterity = values[i][2];
+        c->wisdom = values[i][3];
+        c->vitality = values[i][4];
+        c->anti_magic = values[i][5];
+        c->anti_fire = values[i][6];
+    }
+    return 1;
+}
+
 int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
     int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose)
@@ -576,7 +606,8 @@ int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
         !nexus_v1_bkr_continue_resolve_pose(&receipt, loaded_level, loaded_level_index, &next_pose))
         return 0;
     next_pool = *pool;
-    if (!nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
+    if (!nexus_v1_bkr_continue_apply_statistics(entry, payload, payload_size, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
         !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
     *pool = next_pool;
     *pose = next_pose;
