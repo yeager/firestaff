@@ -163,6 +163,23 @@ static int test_real_decode(void) {
            result.items_decoded, result.images_decoded,
            result.floor_images_decoded);
 
+    for (unsigned pal = 0; pal < result.header.palette_count &&
+         pal < NEXUS_ITEM_IBS_MAX_PALETTES; ++pal) {
+        for (unsigned color = 0; color < NEXUS_ITEM_IBS_PALETTE_COLORS; ++color) {
+            const uint8_t *p = data + result.header.images_section_offset +
+                pal * 32U + color * 2U;
+            uint16_t word = (uint16_t)((p[0] << 8U) | p[1]);
+            uint32_t expected = UINT32_C(0xff000000) |
+                ((uint32_t)(word & 0x001fU) << 19U) |
+                ((uint32_t)(word & 0x03e0U) << 6U) |
+                ((uint32_t)(word & 0x7c00U) >> 7U);
+            if (result.palettes[pal][color] != expected) {
+                printf("  FAIL Saturn CLUT %u color %u\n", pal, color);
+                free(data); return 1;
+            }
+        }
+    }
+
     if (result.items_decoded != 243) {
         printf("  FAIL expected 243 items, got %d\n", result.items_decoded);
         free(data);
