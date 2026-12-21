@@ -441,19 +441,39 @@ Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
     return result;
 }
 
+static uint8_t *gameplay_magic_owned_row(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_GameplaySession *s;
+    if (!engine || !(s = engine->gameplay_session) || !s->scene_ram ||
+        !engine->viewport || engine->viewport->source_scene != &s->binding ||
+        !s->scene.magic_ring ||
+        s->scene.work_ram_high != s->scene_ram ||
+        s->scene.work_ram_size != 0x100000u || !s->scene.work_ram_scene_verified) return NULL;
+    return nexus_v1_magic_active_row(s->scene_ram, s->scene.work_ram_size, 1);
+}
+
 Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_owned_input(
     Nexus_V1_Engine *engine, const Nexus_V1_MagicRingInput *input,
     int resource_bypass, int32_t *cost)
 {
+    uint8_t *row = gameplay_magic_owned_row(engine);
     Nexus_V1_GameplaySession *s;
-    uint8_t *row;
-    if (!engine || !(s = engine->gameplay_session) || !s->scene_ram ||
-        s->scene.work_ram_high != s->scene_ram ||
-        s->scene.work_ram_size != 0x100000u || !s->scene.work_ram_scene_verified ||
-        !(row = nexus_v1_magic_active_row(s->scene_ram, s->scene.work_ram_size, 1)))
-        return NEXUS_MAGIC_COMPOSER_INVALID;
+    if (!row) return NEXUS_MAGIC_COMPOSER_INVALID;
+    s = engine->gameplay_session;
     return nexus_v1_gameplay_session_magic_input(engine, row, 0x13cu, 1, input,
         scene_word(s->scene_ram + 0x800f2u), resource_bypass, cost);
+}
+
+int nexus_v1_gameplay_session_magic_owned_submit(Nexus_V1_Engine *engine,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad)
+{
+    uint8_t *row = gameplay_magic_owned_row(engine);
+    int result;
+    if (!row) return -1;
+    result = nexus_v1_magic_composer_row_submit(row, 0x13cu, queue, previous_pad, current_pad);
+    if (result >= 0 && (previous_pad & 0x0200u) && !(current_pad & 0x0200u))
+        (void)nexus_viewport_request_gameplay_frame(engine->viewport);
+    return result;
 }
 
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)

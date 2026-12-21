@@ -149,6 +149,11 @@ Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
 Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_owned_input(
     Nexus_V1_Engine *engine, const Nexus_V1_MagicRingInput *input,
     int resource_bypass, int32_t *cost);
+/* Submit the owned leader's composer on a C press edge. The caller owns
+ * the event queue and its subsequent dispatch. Return values follow
+ * nexus_v1_magic_composer_row_submit. */
+int nexus_v1_gameplay_session_magic_owned_submit(Nexus_V1_Engine *engine,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

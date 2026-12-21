@@ -3264,9 +3264,20 @@ int main(int argc, char **argv)
                                                                                             nexus_v1_gameplay_session_magic_owned_input(engine, &input, 0, &owned_cost) != result ||
                                                                                             owned_cost != expected_cost) return 287;
                                                                                         published = viewport.source_scene->scene->work_ram_high;
-                                                                                        if (!published || memcmp(published + (active - staged), expected, sizeof(expected)) ||
-                                                                                            !nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1))
+                                                                                        if (!published || memcmp(published + (active - staged), expected, sizeof(expected)))
                                                                                             return 288;
+                                                                                        {
+                                                                                            Nexus_V1_SaturnEventQueue actual_queue = {0}, expected_queue = {0};
+                                                                                            int submitted = nexus_v1_magic_composer_row_submit(expected,
+                                                                                                sizeof(expected), &expected_queue, 0xffffu, 0xfdffu);
+                                                                                            if (nexus_v1_gameplay_session_magic_owned_submit(engine, &actual_queue,
+                                                                                                    0xffffu, 0xfdffu) != submitted ||
+                                                                                                memcmp(&actual_queue, &expected_queue, sizeof(actual_queue)) ||
+                                                                                                memcmp(published + (active - staged), expected, sizeof(expected)))
+                                                                                                return 289;
+                                                                                        }
+                                                                                        if (!nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1))
+                                                                                            return 290;
                                                                                         free(staged);
                                                                                     }
                                                                                     free(ram);

@@ -458,6 +458,12 @@ count at 06080090, and reads the mode word at 060800f2. The caller
 supplies the resource bypass state. A subsequent capture refresh replaces
 the owned image. The desktop input dispatcher is still unbound.
 
+`nexus_v1_gameplay_session_magic_owned_submit` applies the C press edge
+to the same owned row and the caller's event queue. A successful press
+requests a viewport redraw. The caller still owns event dispatch.
+The scene regression compares its row and queue writes with the direct
+row helper.
+
 The active-row probe checks the leader projection against the MAGIC
 window capture. The gameplay scene regression compares owned input with
 the direct row operation using the captured row and a staged scene image.
