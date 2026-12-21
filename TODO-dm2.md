@@ -4628,8 +4628,8 @@ background and first-child pixels. PC DOS source slot indices 38..45 now
 reach the open chest through the screen hitboxes; the authentic runtime test
 withdraws and replaces its child through slot 38. The M11 original-media
 fixture now uses the authenticated input zones for events 58..65, transfers
-the saved child through each of the eight DOS-English slots in memory, and checks the
-closed chain. The earlier M11 test used RAW4 drawing rectangles as click
+the saved child through each of the eight DOS-English slots in memory,
+and checks the closed chain. The earlier M11 test used RAW4 drawing rectangles as click
 areas; its slot-38 point was an inventory pouch, and the temporary
 chest-priority workaround was removed. The same fixture now verifies that
 this pouch point cannot withdraw the chest child.
@@ -4637,7 +4637,10 @@ The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory
 fixture. Complete panel composition, save/reload and non-DOS behavior remain
-open. The original DOS and French-fixture tests compare the emptied slot-0
+open. The French M11 pointer route still reuses the English-decoded input
+matrix; the French executable and GDAT differ, and its chest hitboxes have
+not been independently source-verified. The original DOS and French-fixture
+tests compare the emptied slot-0
 pixels with an independent composite of GDAT background and overlay, then
 confirm the icon returns pixel-identically after replacement. Chest gameplay
 stays PARTIAL. The DOS EN and French-fixture tests also switch to an alternate
