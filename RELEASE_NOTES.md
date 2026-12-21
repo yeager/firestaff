@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
 - Preserve CSB inscription dispatch when a wall sensor selects text from another face.
 

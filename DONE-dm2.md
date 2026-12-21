@@ -2921,3 +2921,15 @@ ornament without its exact image and palette. The authentic Macintosh
 linked-floor-pickup test passes, as do the wall ornament receipt/material
 gate and DOS M11 new-game real-media tests. This is frame and interaction
 evidence, not a Macintosh pixel comparison or full dungeon parity.
+
+## DOS inactive creature moverec activation (2026-12-21)
+
+SKProject `SKULLWIN/c_moverec.cpp:965-984` permits an inactive DB4 with CAII
+byte `0xff` to move, then allocates CAII if its AI flags permit it. Firestaff's
+`0x3c` timer handler rejected that sentinel before calling `MOVE_RECORD_TO`.
+The handler now admits the record and leaves the subsequent source move and
+activation gates in place. A separate original-media SKSAVE1 test injects one
+source `0x3c` timer in memory for DB4 `0x1106`, moves it from map 2 `(15,7)`
+to empty floor `(15,8)`, and verifies an empty source cell, unchanged HP and
+an allocated CAII slot. Both WIELD hit variants and the Fireball fixture pass.
+This verifies the timer consumer, not a naturally queued campaign timer.

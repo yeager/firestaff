@@ -1269,12 +1269,13 @@ witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
 after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
 The positive-hit fixture explicitly invokes the source moverec activation on
 the authentic map-25 DB4 record in the retained in-memory candidate. Separate
-tests use strengthened and unchanged saved hero stats. The timer-driven
-production `MOVE_RECORD_TO` path already invokes the CAII activation helper
-after relocation (`dm2_v1_runtime.c:10710-10734`); find an authentic moving
-DB4 with AI flags bit 0 clear and no initial slot, then verify allocation,
-timer and RNG postconditions through that path. Natural campaign activation,
-level-up and UI postconditions remain open.
+tests use strengthened and unchanged saved hero stats. An injected source
+`0x3c` timer now moves original SKSAVE1 DB4 `0x1106` from map 2 `(15,7)` to
+`(15,8)` through production `MOVE_RECORD_TO` and allocates its first CAII
+slot. The focused test proves the move, source-cell cut, unchanged HP and
+CAII admission; it does not prove that a campaign event naturally queues
+this timer. Find that producer and verify its RNG postconditions. Natural
+campaign activation, level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
