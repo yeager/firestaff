@@ -850,6 +850,37 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     return 0;
 }
 
+int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int verified)
+{
+    uint32_t text[5], table;
+    if (!verified || !high || !low || high_size != 0x100000U || low_size != 0x100000U ||
+        !separate_ranges(high, high_size, low, low_size)) return 0;
+    for (unsigned i = 0; i < 5; ++i)
+        if (!nexus_v1_scene_resource_lookup(high, high_size, low, low_size, 1,
+                UINT32_C(0x54455854), i, &text[i])) return 0;
+    if (!nexus_v1_scene_resource_lookup(high, high_size, low, low_size, 1,
+            UINT32_C(0x5441424c), 0, &table)) return 0;
+    for (unsigned i = 0; i < 5; ++i) {
+        uint8_t *p = high + 0x80c98U + i * 4U;
+        p[0] = (uint8_t)(text[i] >> 24); p[1] = (uint8_t)(text[i] >> 16);
+        p[2] = (uint8_t)(text[i] >> 8); p[3] = (uint8_t)text[i];
+    }
+    uint8_t *p = high + 0x80cc0U;
+    p[0] = (uint8_t)(table >> 24); p[1] = (uint8_t)(table >> 16);
+    p[2] = (uint8_t)(table >> 8); p[3] = (uint8_t)table;
+    high[0x80cbc] = 0x06; high[0x80cbd] = 0x08;
+    high[0x80cbe] = 0x0c; high[0x80cbf] = 0xac;
+    /* 06039738 initializes the text display descriptor. Preserve its
+     * unrelated word at offset six. */
+    memset(high + 0x80cacU, 0, 6);
+    memset(high + 0x80cb4U, 0, 4);
+    high[0x80cb1] = 12;
+    high[0x80cb8] = 1; high[0x80cb9] = 0x3f;
+    high[0x80cba] = 0; high[0x80cbb] = 0xdf;
+    return 1;
+}
+
 int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int verified)
 {

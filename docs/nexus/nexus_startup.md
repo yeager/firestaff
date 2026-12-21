@@ -5221,3 +5221,10 @@ NBG0 bitmap control writes. Twelve SH-2 comparisons cover the three
 layers with different initial register shadows. Each call requests a
 framebuffer wait. The calls remain separate from bootstrap advancement
 while the intervening resource initialization is being integrated.
+
+The text initialization at 06039378 resolves TEXT records zero through
+four and TABL zero from category one. The binding projection initializes
+the display descriptor and preserves its unused word. Four SH-2
+comparisons use the authenticated RLOWFIX directory relocated into
+work RAM. The binding is available independently of the CD status
+check and subsequent background transitions.

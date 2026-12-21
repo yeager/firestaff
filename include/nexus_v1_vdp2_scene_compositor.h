@@ -236,6 +236,11 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
 
 /* Bind both platform PALT records and clear their work area.
  * No state changes occur if either record is unavailable. */
+/* Resolve the five TEXT records and TABL, then initialize the display
+ * descriptor used by the retail startup at 06039378. */
+int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int scene_verified);
+
 int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int scene_verified);
 
