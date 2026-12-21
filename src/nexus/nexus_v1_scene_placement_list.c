@@ -115,7 +115,8 @@ static int placement_list(const uint8_t *d, size_t size,
                 if ((i < floor_offset ? slot[0] != 0x10 :
                      i < floor_offset + floor_count ? slot[0] != 0x11 :
                      slot[0] != 0x12) ||
-                    (i >= floor_offset && i < floor_offset + floor_count && slot[1] != 3) ||
+                    (i >= floor_offset && i < floor_offset + floor_count &&
+                        slot[1] != 3 && slot[1] != 0x82) ||
                     x >= 64u || slot[3] != z ||
                     prev != (previous == UINT32_MAX ? 0xffffu : previous) ||
                     (previous != UINT32_MAX && slots[previous * 20u + 2u] > x)) goto done;

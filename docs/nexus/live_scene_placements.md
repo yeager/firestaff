@@ -12,6 +12,9 @@ linked slot range and the floor-decoration group within it. Row links can
 include other placement types and multiple slots at the same cell.
 The source-only entry point remains available for callers
 without a live scene. Both use the same fixed-point transform pipeline.
+The floor group also permits texture-backed records with type `0x82`.
+These remain outside the model graph. LEV08 contains two such source records
+whose texture draw path still needs binding.
 
 The retail title regression checks the captured graph and mutates real
 placement cells to verify that heights follow work RAM. The platform handoff

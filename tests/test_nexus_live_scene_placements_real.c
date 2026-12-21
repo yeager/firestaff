@@ -77,6 +77,12 @@ int main(void)
                 32, 31, 5, after, 128, &next_count) || next_count != count ||
             before[i].placement.angles[1] == after[i].placement.angles[1]) goto done;
         ram[slots + (offset + index) * 20u + 7u] ^= 0x80u;
+        /* A texture-backed floor decoration is a valid slot type. It remains
+         * outside the model-placement graph until its draw path is bound. */
+        ram[slots + (offset + index) * 20u + 1u] = 0x82;
+        if (!nexus_v1_title_scene_graph_from_work_ram(dgn, 280576, ram, 0x100000, 1,
+                32, 31, 5, after, 128, &next_count) || next_count != count - 1) goto done;
+        ram[slots + (offset + index) * 20u + 1u] = 3;
         ram[rows] = ram[rows + 1] = 0;
         if (nexus_v1_title_scene_graph_from_work_ram(dgn, 280576, ram, 0x100000, 1,
                 32, 31, 5, after, 128, &next_count)) goto done;
