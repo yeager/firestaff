@@ -606,7 +606,9 @@ int csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
     if (!out_draw) return 0;
     memset(out_draw, 0, sizeof(*out_draw));
     if (!layout || !layout->valid || relative_cell >= 9u) return 0;
-    descriptor = &layout->floor_decoration_descriptors[2][relative_cell];
+    /* STARTUP2.C prepares C15 footprints with G0206 coordinate set 1
+     * for MEDIA009. Set 2 belongs to the round/tiny pressure pads. */
+    descriptor = &layout->floor_decoration_descriptors[1][relative_cell];
     if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
         descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
         descriptor->source_height == 0u ||

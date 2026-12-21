@@ -6097,3 +6097,7 @@ nonmatching owners and the Atari ST 2.1 source branch.
 ## Atari wall ornament source audit (2026-12-21)
 
 ST21 original C558 data confirms the existing set 5 D2R coordinate of 147. The focused test also checks the G0199 D2 palette table. ST20 original media was unavailable for this check.
+
+## Atari footprint coordinate set (2026-12-21)
+
+The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.

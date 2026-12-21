@@ -1806,6 +1806,25 @@ static void check_atari_floor_coordinate_sets(void)
             CHECK(draw.valid && draw.projection.y1 == sets[toc]);
         }
     }
+    /* STARTUP2.C prepares C15 footprints with MEDIA009 G0206 set 1.
+     * The six native graphics are 96x9, 80x15, 112x15, 64x29 and
+     * 160x29 (the first two share the 96x9 dimensions). */
+    {
+        static const CSB_V1_CSBWinFloorDecorationDescriptor footprints[9] = {
+            {0,95,66,74,48,9}, {64,159,66,74,48,9},
+            {128,223,66,74,48,9}, {0,79,75,89,40,15},
+            {56,167,75,89,56,15}, {144,223,75,89,40,15},
+            {0,63,90,118,32,29}, {32,191,90,118,80,29},
+            {160,223,90,118,32,29}
+        };
+        for (unsigned cell = 0; cell < 9; ++cell) {
+            layout.floor_decoration_descriptors[1][cell] = footprints[cell];
+            CHECK(csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+                &layout, (uint8_t)cell, 1, &draw));
+            CHECK(draw.valid && memcmp(&draw.projection, &footprints[cell],
+                sizeof(draw.projection)) == 0 && draw.mirrored == (cell % 3u != 0u));
+        }
+    }
 }
 
 /* F0110 MEDIA009 shrinks D1C's 16x9 button before palette conversion. */

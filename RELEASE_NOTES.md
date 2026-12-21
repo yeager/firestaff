@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.
+
 - Align DM2 FM Towns disabled HUD overlay phase to the source button group.
 
 - Render DM1 MEDIA009 magic footprints from the active scent window.
