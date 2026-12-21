@@ -9,6 +9,52 @@ static int dm1fd_eye_current_mouse(void *user,struct M11_Dm1CurrentMouseState *o
 static int dm1fd_eye_host_clock(void *user,uint64_t *out)
 {if(!user||!out)return 0;*out=SDL_GetTicks();return 1;}
 #define FD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Floor descent: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1fd_fireball_power(M11_GameViewState *s,unsigned char *fb,int power)
+{
+ struct RuneSequence_Compat runes={3,{0x60+power,0x69,0x6f,0}};
+ int cost=0,spellIndex=-1;
+ unsigned packed=0;
+ struct SpellDefinition_Compat spell;
+ unsigned mana=s->world.party.champions[0].mana.current;
+ FD_REQUIRE(F0753_MAGIC_ComputeManaCost_Compat(&runes,&cost)&&
+  power>=1&&power<=4&&
+  F0750_MAGIC_EncodeRuneSequence_Compat(&runes,&packed)&&
+  packed==((unsigned)(0x60+power)<<24|0x00696f00u)&&
+  F0752_MAGIC_LookupSpellInTable_Compat(packed,&spellIndex,&spell)&&
+  spell.skillIndex==16&&mana>=(unsigned)cost&&!s->actionDisabledTicks[0],
+  "original higher-power Ful Ir has source rune cost and a practiced real caster");
+ if(!s->spellPanelOpen)
+  FD_REQUIRE(dm1heal_click(s,fb,319,74),"ordinary UI opens the original rune panel");
+ if(s->dm1SpellCasting.magicCasterIndex!=0)
+  FD_REQUIRE(dm1heal_click(s,fb,235,43)&&
+   s->dm1SpellCasting.magicCasterIndex==0,"ordinary rune UI selects CHANI");
+ FD_REQUIRE(s->spellBuffer.runeCount==0&&
+  dm1heal_click(s,fb,236+14*power,52)&&dm1heal_click(s,fb,278,52)&&
+  dm1heal_click(s,fb,278,52)&&
+  s->world.party.champions[0].mana.current==mana-(unsigned)cost&&
+  s->spellBuffer.runeCount==3,
+  "ordinary higher-power Ful Ir rune clicks pay the exact source cost");
+ M11_GameView_Draw(s,fb,320,200);
+ uint32_t castTick=s->world.gameTick;
+ FD_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=
+  M11_GAME_INPUT_IGNORED,"ordinary CAST dispatches the paid higher-power Ful Ir");
+ (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
+ int owned=0;
+ for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++){
+  const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[i];
+  if(p->reserved3&&p->projectileSubtype==PROJECTILE_SUBTYPE_FIREBALL&&
+   p->ownerKind==PROJECTILE_OWNER_CHAMPION&&p->ownerIndex==0&&
+   p->launchedAtTick==(int)castTick)owned++;
+ }
+ fprintf(stderr,"Map8 PowerFulIr power%d sourceCost%d mana%u->%u C14owned%d GT%u->%u\n",
+  power,cost,mana,s->world.party.champions[0].mana.current,owned,
+  castTick,s->world.gameTick);
+ FD_REQUIRE(owned==1&&s->world.gameTick==castTick+1&&
+  s->spellBuffer.runeCount==0&&dm1iron_party_alive(s),
+  "accepted higher-power Ful Ir creates exactly one native caster-owned Fireball");
+ idle(s,5);
+ return 1;
+}
 static int dm1fd_events(const M11_GameViewState *s,int map,int x,int y,uint32_t when,int effect)
 {int n=0;for(int i=0;i<dm1wt_event_rows(s);i++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,i,&e)&&e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==map&&e.mapX==x&&e.mapY==y&&e.fireAtTick==when&&e.aux1==effect)n++;}return n;}
 static int dm1fd_same_timeline_event(const struct TimelineEvent_Compat *a,const struct TimelineEvent_Compat *b)
@@ -790,6 +836,141 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         "ordinary north input crosses the map edge beside the reciprocal stair without a pose override");
        int liveToDoor=dm1fd_plan_square(s,map,9,9,NULL,0);
        int terrainToDoor=dm1fd_plan_square(s,map,9,9,NULL,1);
+       if(!liveToDoor&&terrainToDoor&&
+          getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73")){
+        int vx=-1,vy=-1;
+        unsigned mana=s->world.party.champions[0].mana.current;
+        unsigned hp=s->world.things->groups[73].health[0];
+        FD_REQUIRE(pose(s,map,10,4,0)&&
+         locate_group(s,73,&vx,&vy,NULL)==map&&vx==7&&vy==4&&
+         mana>=13&&dm1gem_store(s,fb)&&dm1gem_formation(s,fb)&&
+         dm1cavern_face(s,3)&&dm1stairs_swap_champions(s,fb,0,1)&&
+         s->world.party.champions[0].cell==0,
+         "ordinary inventory and formation place the real caster in the Vexirk's cell lane");
+        fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 aim groupCells%02x count%d heroCells%u/%u/%u heroDirs%u/%u/%u partyDir%d GT%u\n",
+         s->world.things->groups[73].cells,s->world.things->groups[73].count,
+         s->world.party.champions[0].cell,s->world.party.champions[1].cell,
+         s->world.party.champions[2].cell,s->world.party.champions[0].direction,
+         s->world.party.champions[1].direction,s->world.party.champions[2].direction,
+         s->world.party.direction,s->world.gameTick);
+        int power=getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73_PAL")?4:
+         getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73_ON")?2:
+         getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73_UM")?1:0;
+        FD_REQUIRE(power?dm1fd_fireball_power(s,fb,power):dm1stairs_fireball(s,fb,0),
+         "ordinary west-facing paid Fireball targets the live Door98 Vexirk");
+        for(int x=7;x<=10;x++){
+         unsigned char tile=s->world.dungeon->tiles[map].squareData[
+          x*s->world.dungeon->maps[map].height+4];
+         fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 lane%d,4 tile%02x element%d\n",
+          x,tile,(tile>>5)&7);
+        }
+        for(int wait=0;wait<8&&dm1iron_party_alive(s)&&
+            s->world.things->groups[73].health[0]==hp;wait++){
+         int groupMap=locate_group(s,73,&vx,&vy,NULL);
+         for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++){
+          const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[slot];
+          if(p->reserved3&&p->mapIndex==map)
+           fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 wait%d C14slot%d subtype%d owner%d/%d at%d,%d cell%d dir%d KE%d GT%u\n",
+            wait,slot,p->projectileSubtype,p->ownerKind,p->ownerIndex,
+            p->mapX,p->mapY,p->cell,p->direction,p->kineticEnergy,s->world.gameTick);
+         }
+         fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 wait%d groupMap%d at%d,%d HP%u partyHP%u/%u/%u GT%u\n",
+          wait,groupMap,vx,vy,s->world.things->groups[73].health[0],
+          s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+          s->world.party.champions[2].hp.current,s->world.gameTick);
+         (void)M11_GameView_AdvanceIdleTick(s);
+        }
+        fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 fire HP%u->%u mana%u->%u pose%d,%d,d%d GT%u partyHP%u/%u/%u\n",
+         hp,s->world.things->groups[73].health[0],mana,
+         s->world.party.champions[0].mana.current,
+         s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+         s->world.gameTick,s->world.party.champions[0].hp.current,
+         s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+        FD_REQUIRE(s->world.things->groups[73].health[0]<hp&&
+         dm1iron_party_alive(s)&&dm1cavern_owners(s,0x2405u)==1&&
+         dm1cavern_owners(s,0x2848u)==1,
+         "source-paid Fireball hits the actual Door98 Vexirk with party and originals alive");
+        if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73_STAIRS")){
+         for(int drain=0;drain<8&&
+             s->dm1V1MovementPipeline.commandQueue.count;drain++)
+          (void)M11_GameView_PollDm1SourceCommands(s);
+         uint32_t retreatTick=s->world.gameTick;
+         int retreat=M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT);
+         fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 stairRetreat input%d pose%d:%d,%d,d%d GT%u->%u HP%u/%u/%u group73HP%u queue%d\n",
+          retreat,s->world.party.mapIndex,s->world.party.mapX,
+          s->world.party.mapY,s->world.party.direction,
+          retreatTick,s->world.gameTick,
+          s->world.party.champions[0].hp.current,
+          s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+          s->world.things->groups[73].health[0],
+          s->dm1V1MovementPipeline.commandQueue.count);
+         FD_REQUIRE(retreat!=M11_GAME_INPUT_IGNORED&&
+          s->world.party.mapIndex==9&&dm1iron_party_alive(s)&&
+          s->world.things->groups[73].health[0]>0&&
+          dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+          "ordinary stair input leaves the damaged Vexirk's missile lane before its next cast");
+         if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN_VEXIRK73_STAIRS_FINISH")){
+          unsigned hp0=s->world.party.champions[0].hp.current;
+          unsigned hp1=s->world.party.champions[1].hp.current;
+          unsigned hp2=s->world.party.champions[2].hp.current;
+          int waited=0;
+          for(;waited<64&&s->actionDisabledTicks[0]&&dm1iron_party_alive(s);waited++)
+           (void)M11_GameView_AdvanceIdleTick(s);
+          fprintf(stderr,"Map9 CHEST_RETURN_VEXIRK73 refuge waited%d cooldown%d GT%u HP%u/%u/%u mana%u carrierHP%u\n",
+           waited,s->actionDisabledTicks[0],s->world.gameTick,
+           s->world.party.champions[0].hp.current,
+           s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+           s->world.party.champions[0].mana.current,s->world.things->groups[73].health[0]);
+          FD_REQUIRE(!s->actionDisabledTicks[0]&&pose(s,9,12,0,2)&&
+           s->world.party.champions[0].hp.current>=hp0&&
+           s->world.party.champions[1].hp.current>=hp1&&
+           s->world.party.champions[2].hp.current>=hp2&&
+           s->world.things->groups[73].health[0]==29,
+           "ordinary time in original map9 stair refuge clears the real caster cooldown");
+          FD_REQUIRE(dm1cavern_face(s,0)&&dm1cavern_wait_step_gate(s)&&
+           M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+           pose(s,map,10,4,0)&&dm1iron_party_alive(s),
+           "ordinary reciprocal stair input returns to the original Door98 side");
+          FD_REQUIRE(dm1gem_formation(s,fb)&&dm1cavern_face(s,3)&&
+           (s->world.party.champions[0].cell==0||
+            dm1stairs_swap_champions(s,fb,0,1))&&
+           s->world.party.champions[0].cell==0&&
+           locate_group(s,73,&vx,&vy,NULL)==map&&vx==7&&vy==4&&
+           s->world.party.champions[0].mana.current>=13,
+           "ordinary formation aligns a paid Lo Ful Ir with the wounded original Vexirk");
+          unsigned lastHp=s->world.things->groups[73].health[0];
+          FD_REQUIRE(dm1stairs_fireball(s,fb,0),
+           "ordinary Lo Ful Ir fires from the source-aligned cell after stair refuge");
+          for(int wait=0;wait<8&&dm1iron_party_alive(s)&&
+              s->world.things->groups[73].health[0]==lastHp;wait++)
+           (void)M11_GameView_AdvanceIdleTick(s);
+          fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 finishFire HP%u->%u GT%u partyHP%u/%u/%u queue%d\n",
+           lastHp,s->world.things->groups[73].health[0],s->world.gameTick,
+           s->world.party.champions[0].hp.current,
+           s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+           s->dm1V1MovementPipeline.commandQueue.count);
+          FD_REQUIRE(lastHp==29&&s->world.things->groups[73].health[0]==0&&
+           dm1iron_party_alive(s)&&locate_group(s,73,NULL,NULL,NULL)<0,
+           "second source-paid ranged hit retires the original Door98 Vexirk");
+          for(int drain=0;drain<8&&
+              s->dm1V1MovementPipeline.commandQueue.count;drain++)
+           (void)M11_GameView_PollDm1SourceCommands(s);
+          uint32_t finishTick=s->world.gameTick;
+          int finishRetreat=M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT);
+          fprintf(stderr,"Map8 CHEST_RETURN_VEXIRK73 finishRetreat input%d pose%d:%d,%d,d%d GT%u->%u HP%u/%u/%u\n",
+           finishRetreat,s->world.party.mapIndex,s->world.party.mapX,
+           s->world.party.mapY,s->world.party.direction,finishTick,s->world.gameTick,
+           s->world.party.champions[0].hp.current,
+           s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+          FD_REQUIRE(finishRetreat!=M11_GAME_INPUT_IGNORED&&
+           s->world.party.mapIndex==9&&dm1iron_party_alive(s)&&
+           dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+           "ordinary second stair retreat avoids the retired Vexirk's still airborne missiles");
+         }
+         return 1;
+        }
+        return 1;
+       }
        int reachedDoor=liveToDoor&&dm1fd_walk_to_square(s,map,9,9);
        fprintf(stderr,"Map8 CHEST_RETURN Door98 route live%d terrain%d walked%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
         liveToDoor,terrainToDoor,reachedDoor,s->world.party.mapX,s->world.party.mapY,
