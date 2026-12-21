@@ -517,3 +517,13 @@ those spans. On the frame-300 capture, slots 0 and 1 match portraits 2 and
 staged span. Slots 2 and 3 do not match a complete staged portrait.
 A reference alone does not establish visibility. Layer enable, scroll,
 priority and window state still need to be checked for the same frame.
+
+The optional `--viewport` check follows the native NBG2 plane, page, scroll,
+flip and character addressing for the supported two-word 8bpp profile. It
+reports the screen bounds and nonzero pixel count of references into the
+staged portrait spans. On the retained frame-300 capture and the cold-game
+capture, NBG2 is enabled with zero scroll and neither viewport references
+those spans. This rules out that specific placement in these snapshots.
+Layer priority, windows, scanline changes and VDP1 composition remain outside
+the check, so it cannot establish final visibility. The focused Python tests
+exercise a flipped, partially scrolled tile and rejection of a disabled layer.
