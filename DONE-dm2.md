@@ -2970,5 +2970,26 @@ up the whole chest through the ordinary floor-item route. New DOS EN/FR
 original-media tests verify the click target, image admission failure,
 cursor and session snapshot, source tile-chain cut, unchanged closed/empty
 chest fields and raw/pool record mirror. The map-22 loadable chest tests
-still pass. This does not verify opening a loadable empty chest or DOS
+still pass. That test did not verify opening a loadable empty chest or DOS
 executable pixel parity.
+
+## DOS saved dungeon record mirror (2026-12-21)
+
+SKProject `SKWINSPX/src/v5/sksvgame.cpp:1476-1528` restores the saved
+`File_header`, map roots and DB records together. Firestaff now rebuilds
+the DOS saved dungeon after post-load CAII from the authenticated SKSAVE
+prefix and mutable map/record owners, including expanded record counts,
+then validates it before publishing the runtime candidate. Commit binds
+that dungeon to the live profile. Static creature map-chip animation cursor
+writes keep its raw and pooled DB4 records aligned.
+
+The original DOS EN archive's eight SKSAVE slots each resume and turn with
+every declared DB record matching between the live pool and raw dungeon,
+both before and after the turn. A separate `SKSAVE2.BAK` M11 test verifies
+that saved DB9 `0x2403` at map 15 `(20,6)` is a visible, loadable empty floor
+chest: the first click opens it, and the next click leaves its child list,
+tile root and cursor unchanged. Existing DOS chest and saved consumable
+tests pass. The DOS M11 New Game regression also passes after asserting
+that mouth consumption clears the cursor while preserving an unrelated
+action-hand slot. This proves these in-memory paths, not full saved-game
+or DOS pixel parity.

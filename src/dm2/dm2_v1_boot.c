@@ -16045,6 +16045,10 @@ int dm2_v1_boot_prepare_sksave_resume_path(
             source, dm2_v1_boot_asset_loader(profile))) goto done;
     if (!dm2_v1_sksave_game_load_owner_materialize_timer_owner(source)) goto done;
     if (!dm2_v1_sksave_game_load_owner_materialize_runtime_caii(source, NULL)) goto done;
+    if ((profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR) &&
+        !dm2_v1_sksave_game_load_owner_materialize_dungeon_mirror(source))
+        goto done;
     if (!dm2_v1_boot_retain_sksave_resume_candidate(profile, source)) goto done;
     profile->sksave_game_load_source = source;
     profile->sksave_game_load_source_owned = 1;

@@ -1316,6 +1316,9 @@ static int dos_resume_food_consume_input(
         int expected_food = before.food + (int16_t)food.value;
         M11_GameInputResult input_result;
         const uint32_t candidate_hand = dm2_v1_runtime_get_leader_hand_object();
+        const uint32_t active_slot_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)hero, (uint8_t)hand);
         const uint32_t candidate_slot_before =
             dm2_v1_runtime_get_champion_inventory_object(
                 candidate.champion, candidate.slot);
@@ -1327,8 +1330,10 @@ static int dos_resume_food_consume_input(
             (uint8_t)hero, &after);
         if (input_result == M11_GAME_INPUT_REDRAW &&
             dm2_v1_runtime_get_leader_hand_object() == 0xffffu &&
+            /* The mouth consumes the cursor object; an unrelated action
+             * hand slot remains owned by the hero (dm2byf.cpp:7240). */
             dm2_v1_runtime_get_champion_inventory_object(
-                (uint8_t)hero, (uint8_t)hand) == 0u &&
+                (uint8_t)hero, (uint8_t)hand) == active_slot_before &&
             (!candidate_was_swapped ||
              dm2_v1_runtime_get_champion_inventory_object(
                  candidate.champion, candidate.slot) ==
@@ -1338,9 +1343,10 @@ static int dos_resume_food_consume_input(
             puts("PASS: authentic DM2 DOS mouth event consumes the leader's GDAT food item");
             return 1;
         }
-        fprintf(stderr, "DM2 mouth verification: input=%d candidate=%04x leaderHandBefore=%04x leaderHandAfter=%04x activeSlotAfter=%04x sourceSlotBefore=%04x sourceSlotAfter=%04x food=%d expected=%d delta=%d\n",
+        fprintf(stderr, "DM2 mouth verification: input=%d candidate=%04x leaderHandBefore=%04x leaderHandAfter=%04x activeSlotBefore=%04x activeSlotAfter=%04x sourceSlotBefore=%04x sourceSlotAfter=%04x food=%d expected=%d delta=%d\n",
                 input_result, candidate.object, (unsigned)candidate_hand,
                 (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                (unsigned)active_slot_before,
                 (unsigned)dm2_v1_runtime_get_champion_inventory_object(
                     (uint8_t)hero, (uint8_t)hand),
                 (unsigned)candidate_slot_before,

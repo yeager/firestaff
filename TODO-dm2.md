@@ -5276,21 +5276,15 @@ Original DOS map-18 DB9 `0x240f` is a chest by container type, but its
 GDAT class 3 has no loadable `0x14/1/0x48` overlay. An authentic EN/FR
 click picks up the whole record, preserving the remaining tile chain and
 leaving the chest closed. This is the source fallback, not an empty-chest
-opening test. A loadable empty chest, full-capacity rejection, rollback
-failures, save/reload and original-executable pixel parity remain open.
-An attempted original DOS EN `SKSAVE2.BAK` empty-chest regression found
-DB9 `0x240f` at map 18 `(3,5)` with an empty child list, CLS2 1 and a
-loadable `0x14/1/0x48` image. The visible M11 click target was accepted,
-but `dm2_v1_runtime_click_floor_chest` rejected it: the saved tile chain
-failed `dm2_runtime_record_chain_mirrors_complete`, and the eight-byte
-record-pool/raw chest mirror differed. This does not establish a valid
-empty-chest transaction. `dm2_v1_boot_prepare_sksave_resume_path` binds
-the saved owner to a clone of the mounted dungeon and validates tile types;
-`dm2_v1_runtime_commit_source_game_load` then transfers the saved record
-pools but leaves `profile->dungeon_data` pointing at mounted raw records.
-Materialize and validate a saved dungeon mirror from the saved map tiles,
-ground-stack heads and record pools before admitting saved-world clicks;
-retain the mirror guard.
+opening test. A DOS EN `SKSAVE2.BAK` regression now opens a different,
+genuinely saved empty chest (DB9 `0x2403`, map 15 `(20,6)`) and verifies an
+unchanged second click. An earlier probe mistook mounted map-18 DB9 `0x240f`
+for a saved floor chest; the saved tile chains do not contain that handle.
+The saved-world mirror now uses post-load map roots, tiles and records; see
+DONE-dm2.md. Other saved chests, DOS FR saved-chest behavior, full-capacity
+rejection, rollback failures, save/reload and original-executable pixel
+parity remain open. The photographed later DOS dungeon artifact still lacks
+an aligned saved pose and original-executable comparison.
 The Macintosh adjacent-table bytes remain unverified; its existing
 narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
 wall-ornament entries without F9 through the frame plan. Visible ornaments

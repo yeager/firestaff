@@ -2875,6 +2875,36 @@ static void dm2_runtime_refresh_g1_runtime_materials(DM2_V1_RuntimeState *rt)
         rt->boot, rt->dungeon_level, &rt->g1_actuator_wall_gfx_runtime);
     (void)dm2_v1_boot_g1_creature_map_chip_materials(
         rt->boot, rt->dungeon_level, &rt->g1_creature_map_chip_runtime);
+    if (rt->boot->sksave_game_load_source && rt->record_pools_valid &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR) &&
+        rt->g1_creature_map_chip_runtime.valid) {
+        /* SK1C9A.cpp:5377-5400 advances the static DB4 animation cursor
+         * during the 0958 map-chip query above. It writes the raw dungeon
+         * record; keep the saved c_record pool's matching cursor current. */
+        for (int i = 0;
+             i < rt->g1_creature_map_chip_runtime.material_count; ++i) {
+            const DM2_V1_G1CreatureMapChipMaterial *material =
+                &rt->g1_creature_map_chip_runtime.materials[i];
+            const DM2_AIDefinition *ai =
+                dm2_v1_creature_ai_spec(material->creature_type);
+            const uint8_t *raw;
+            uint8_t *pool;
+            int raw_size = 0;
+            if (!ai || !(ai->w0AIFlags & DM2_AIFLAG_STATIC) ||
+                !material->animation_0958_valid) continue;
+            raw = dm2_v1_dungeon_get_thing_record(dungeon,
+                material->object_id, NULL, NULL, &raw_size);
+            pool = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                (int16_t)material->object_id);
+            if (!raw || !pool || raw_size != 16 ||
+                rt->record_pools.pools[4].record_size != 16 ||
+                memcmp(raw, pool, 10u) != 0 ||
+                memcmp(raw + 12, pool + 12, 4u) != 0) continue;
+            pool[10] = raw[10];
+            pool[11] = raw[11];
+        }
+    }
     (void)dm2_v1_boot_g1_weapon_map_chip_materials(
         rt->boot, rt->dungeon_level, &rt->g1_weapon_map_chip_runtime);
     (void)dm2_v1_boot_g1_container_map_chip_materials(
@@ -6650,6 +6680,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     DM2_V1_TimerQueue *source_timers;
     DM2_V1_SourceTimerQueue timer_preflight;
     DM2_V1_SoundQueueState sound_preflight;
+    DM2_V1_DungeonData saved_dungeon;
+    int dos_sksave;
     int active_timers = 0;
     int source_weather_timer_pending = 0;
     int i;
@@ -6668,6 +6700,9 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         boot_profile->game_load_world_owner;
     sksave_source = (const DM2_V1_SksaveGameLoadOwner *)
         boot_profile->sksave_game_load_source;
+    dos_sksave = sksave_source &&
+        (boot_profile->platform == DM2_PLATFORM_PC_EN ||
+         boot_profile->platform == DM2_PLATFORM_PC_FR);
     /* GAME_LOAD stages the candidate from this exact private world owner.
      * Do not publish a candidate merely because its local fields look
      * complete: a stale or cross-transaction clone must fail before any
@@ -6758,9 +6793,29 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         return 0;
     }
 
+    memset(&saved_dungeon, 0, sizeof(saved_dungeon));
+    if (dos_sksave) {
+        /* SKWINSPX/src/v5/sksvgame.cpp:1476-1528 restores c_map and
+         * c_record together. The candidate owns their validated saved raw
+         * mirror; the mounted File_header graph is no longer the live world. */
+        if (!boot_profile->dungeon_data ||
+            dm2_v1_dungeon_load(&saved_dungeon, candidate->dungeon.raw_data,
+                                candidate->dungeon.raw_size) != 0 ||
+            !saved_dungeon.record_graph_complete) {
+            dm2_v1_dungeon_free(&saved_dungeon);
+            return 0;
+        }
+    }
+
     /* All validation above is read-only.  From this point the candidate's
      * owned allocations are transferred into the singleton and zeroed in the
      * staging object so boot cleanup cannot free them twice. */
+    if (dos_sksave) {
+        DM2_V1_DungeonData *live_dungeon =
+            (DM2_V1_DungeonData *)boot_profile->dungeon_data;
+        dm2_v1_dungeon_free(live_dungeon);
+        *live_dungeon = saved_dungeon;
+    }
     if (rt->record_pools_valid) {
         dm2_v1_record_pool_set_free(&rt->record_pools);
         rt->record_pools_valid = 0;

@@ -4,6 +4,7 @@
 
 - Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.
 - Restore selected hero statistics on the DM2 Japanese FM Towns character sheet.
+- Restore DOS saved dungeon records and floor interactions from the saved world. An original-save regression covers opening an empty chest; broader saved-game and pixel parity remain open.
 
 - Preserve visible empty CSB wall inscriptions when selecting text.
 
