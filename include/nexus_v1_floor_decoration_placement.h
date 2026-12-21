@@ -73,6 +73,15 @@ int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
 int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
     const uint8_t node[24], unsigned grid_x, unsigned grid_z,
     const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle);
+/* Resolve the special terrain height tested before the ordinary builder
+ * path. A successful lookup reports whether the cell has such a height.
+ * The caller supplies the cell address in the authenticated RAM snapshot. */
+int nexus_v1_floor_cell_special_height(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *present, int32_t *height);
+/* Apply the builder's camera-height proximity gate to the special height.
+ * The returned height is meaningful when active is set. */
+int nexus_v1_floor_height_override(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *active, int32_t *height);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */

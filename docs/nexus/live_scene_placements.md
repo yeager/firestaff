@@ -114,3 +114,10 @@ NATIVE_LIBRARY` with the floor placement and SH-2 trig sources linked into the
 library. The witness executes the retail trigonometry, division and multiply
 instructions for both slope axes and compares the final node positions.
 This covers the ordinary height path and does not establish draw submission.
+
+The special terrain height lookup at `06019898` follows the live terrain
+context and its height table. The camera proximity gate at `060138c4` selects
+this height when the wrapped signed difference is below `0x3333`.
+When active, the builder skips the ordinary slope height and rotation stores.
+The witness `scripts/verify_nexus_floor_special_height_sh2.py` accepts the
+same three paths as the slope witness and executes both retail routines.

@@ -302,6 +302,78 @@ static int32_t signed_longword(uint32_t value)
         -1 - (int32_t)(UINT32_MAX - value);
 }
 
+static const uint8_t *ram_offset(const uint8_t *ram, uint32_t base,
+                                 uint32_t offset, size_t length)
+{
+    uint64_t address = (uint64_t)base + offset;
+    return address <= UINT32_MAX ? ram_span(ram, (uint32_t)address, length) : NULL;
+}
+
+int nexus_v1_floor_cell_special_height(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *present, int32_t *height)
+{
+    const uint8_t *cell, *context, *entry;
+    uint32_t index, value;
+    int32_t result;
+    if (!verified || size != 0x100000u || !present || !height ||
+        !(cell = ram_span(ram, cell_address, 8))) return 0;
+    if (!(cell[4] & 0x40u) || ((cell[4] >> 4) & 3u) != 2u) {
+        *present = 0;
+        *height = 0;
+        return 1;
+    }
+    context = ram_span(ram, read32(ram + 0x6457cu), 24);
+    if (!context) return 0;
+    if (!(cell[4] & 0x80u)) {
+        index = (read32(cell + 4) >> 12) & 0xfffu;
+        entry = ram_offset(ram, read32(context + 20), index * 8u, 8);
+        if (!entry) return 0;
+        cell = entry;
+    }
+    index = (read32(cell + 4) >> 12) & 0xfffu;
+    entry = ram_offset(ram, read32(context + 16), index * 24u, 12);
+    if (!entry) return 0;
+    value = read16(cell + 2) & 0x3ffu;
+    result = (value & 0x200u) ? (int32_t)value - 0x400 : (int32_t)value;
+    /* SH-2 06019898..0601991c adds the signed ten-bit cell height
+     * to the selected table's height, with eleven fractional shifts. */
+    result = signed_longword(read32(entry + 8) + (uint32_t)(result * 2048));
+    *present = 1;
+    *height = result;
+    return 1;
+}
+
+int nexus_v1_floor_height_override(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *active, int32_t *height)
+{
+    const uint8_t *camera;
+    int present;
+    int32_t special;
+    uint32_t difference;
+    if (!active || !height ||
+        !nexus_v1_floor_cell_special_height(ram, size, verified, cell_address,
+                                            &present, &special)) return 0;
+    if (!present) {
+        *active = 0;
+        *height = 0;
+        return 1;
+    }
+    camera = ram_span(ram, read32(ram + 0x64564u), 20);
+    if (!camera) return 0;
+    difference = read32(camera + 16) - (uint32_t)special;
+    if (difference & UINT32_C(0x80000000)) difference = 0u - difference;
+    /* SH-2 060138c4..060138ea compares the wrapped signed difference
+     * with 0x3333. The minimum signed word remains negative on negation. */
+    if (signed_longword(difference) < 0x3333) {
+        *active = 1;
+        *height = special;
+    } else {
+        *active = 0;
+        *height = 0;
+    }
+    return 1;
+}
+
 int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
     const uint8_t node[24], unsigned grid_x, unsigned grid_z,
     const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle)
