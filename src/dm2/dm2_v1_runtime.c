@@ -4442,6 +4442,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         { DM2_SQ_COUNT + 3, 3, -2, 14, -2 },
         { DM2_SQ_COUNT + 4, 3,  2, 15,  0 },
         { DM2_SQ_COUNT + 5, 3,  2, 15,  2 },
+        /* SKWIN/SkWinCore.cpp:47489-47502 draws type-3 fronts before sides. */
+        { DM2_SQ_COUNT + 6, 2,  1,  8,  0 },
+        { DM2_SQ_COUNT + 7, 1, -1,  4,  0 },
+        { DM2_SQ_COUNT + 8, 1,  1,  5,  0 },
+        { DM2_SQ_COUNT + 9, 2, -1,  7,  0 },
+        { DM2_SQ_COUNT + 10, 3, -1, 12, 0 },
+        { DM2_SQ_COUNT + 11, 3,  1, 13, 0 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -18270,6 +18277,12 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_COUNT + 3: distance = 3; lateral = -2; break;
         case DM2_SQ_COUNT + 4: distance = 3; lateral = 0; break;
         case DM2_SQ_COUNT + 5: distance = 3; lateral = 2; break;
+        case DM2_SQ_COUNT + 6: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 7: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 8: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 9: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 10: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 11: distance = 3; lateral = 0; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;

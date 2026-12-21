@@ -2842,6 +2842,26 @@ same failure when outer drawing is isolated; it does not verify this change.
 Original-executable pixels at these exact poses and other platform views
 remain unverified.
 
+## DOS New Game right-wall machine (2026-12-21)
+
+A local DOSBox-X capture of the original executable and a walked M11 New Game
+capture agree on map-0 poses `(1,8)` through `(1,1)` facing north. At `(1,5)`
+and `(1,4)`, the original shows a blue machine on the right wall while
+Firestaff omitted it. SKProject `SKWIN/SkWinCore.cpp:47482-47503` and
+`SKWIN/skval1.h:78` show that type-3 source cells 4, 5, 7, 8, 12 and 13
+draw their front ornament before their side ornament. Firestaff previously
+queried only the latter; the wall's DB3 root `0x8c01` selects its front
+face at cells 13 and 8 along this walk. Six separate front-face calls now
+supply source rectangles and materials before their side calls. At `(1,5)`,
+the original capture has 69 blue pixels in the right-wall crop and the
+corrected Firestaff capture has 123; at `(1,4)`, the counts are 242 and 202.
+Both Firestaff crops had zero such pixels before this correction. The walked
+authentic-media corridor regression verifies accepted frames, zero fallback
+draws, and the blue graphic at both poses. The four focused corridor, M11
+New Game and wall-ornament tests pass. The captures support this specific
+machine's presence and pose; they do not prove full-frame pixel parity,
+every type-3 face, or the larger objects in the user's separate photos.
+
 ## DOS live Fireball source pixels, 2026-12-20
 
 SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the

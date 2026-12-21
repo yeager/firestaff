@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+
 - Extend native Theron live regional bank and glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected regional handoff coverage. Strict gameplay remains partial.

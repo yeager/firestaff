@@ -517,9 +517,9 @@ typedef struct DM2_V1_DoorRenderPlan {
     int door_count;
 } DM2_V1_DoorRenderPlan;
 
-/* SKProject DRAW_WALL_TILE makes six additional ornament calls for the four
- * outer wall cells. These are source calls, not ordinary view squares. */
-#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 6
+/* SKProject DRAW_WALL_TILE has six outer-wall calls plus six front-face
+ * calls for two-face side walls. These are source calls, not view squares. */
+#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 12
 #define DM2_V1_WALL_ORNAMENT_RENDER_MAX \
     (DM2_SQ_COUNT + DM2_V1_OUTER_WALL_ORNAMENT_COUNT)
 

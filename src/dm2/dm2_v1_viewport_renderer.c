@@ -8093,7 +8093,7 @@ static int dm2_v1_draw_shop_coin_row(
 static int dm2_v1_wall_ornament_source_pass(int view_square)
 {
     static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
-        9, 10, 14, 14, 15, 15
+        9, 10, 14, 14, 15, 15, 8, 4, 5, 7, 12, 13
     };
     int cell = view_square < DM2_SQ_COUNT
         ? dm2_v1_viewport_skproject_cell_for_square(view_square)
@@ -8136,15 +8136,18 @@ static void dm2_v1_render_wall_ornaments_with_replay(
     for (int i = 0; i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i)
         ordered_squares[i] = i;
     /* table1d7029 has one pass per source cell. The duplicate outer entries
-     * for cells 14/15 stay in insertion order, matching DRAW_WALL_TILE's
-     * front call followed by its side call. */
+     * for cells 14/15 stay in insertion order. SKWIN/SkWinCore.cpp:47489-47502
+     * draws each type-3 front face before its ordinary side face. */
     for (int i = 1; replay && pre_ornaments &&
          i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i) {
         int square = ordered_squares[i];
         int pass = dm2_v1_wall_ornament_source_pass(square);
         int j = i;
-        while (j > 0 && pass <
-               dm2_v1_wall_ornament_source_pass(ordered_squares[j - 1])) {
+        while (j > 0 &&
+               (pass < dm2_v1_wall_ornament_source_pass(ordered_squares[j - 1]) ||
+                (pass == dm2_v1_wall_ornament_source_pass(ordered_squares[j - 1]) &&
+                 square >= DM2_SQ_COUNT + 6 &&
+                 ordered_squares[j - 1] < DM2_SQ_COUNT))) {
             ordered_squares[j] = ordered_squares[j - 1];
             --j;
         }
