@@ -831,8 +831,8 @@ static void check_amiga_object_description(void)
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     CSB_V1_DungeonData dungeon;
-    unsigned char raw[128], frame[320*200], panel[144*73], circle[26*26];
-    unsigned char font[M11_FONT_BITMAP_BYTES] = {0}, layout[16+6*8] = {0};
+    unsigned char raw[128], frame[320*200], panel[144*73], circle[26*26], eye[16*9];
+    unsigned char font[M11_FONT_BITMAP_BYTES] = {0}, layout[16+7*8] = {0};
     unsigned short thing = THING_TYPE_JUNK << 10;
     int icon = -1;
     if (!view || !profile || !m11_csb_draw_amiga_object_description) {
@@ -864,13 +864,13 @@ static void check_amiga_object_description(void)
     view->v1ObjectDescriptionThing = thing;
     scroll_be16(layout, 0xfc0d); scroll_be16(layout+2, 3);
     scroll_be16(layout+4, 100); scroll_be16(layout+6, 101);
-    scroll_be16(layout+8, 504); scroll_be16(layout+10, 506);
+    scroll_be16(layout+8, 503); scroll_be16(layout+10, 506);
     scroll_be16(layout+12, 556); scroll_be16(layout+14, 556);
     {
-        const unsigned rec[6][4] = {
-            {9,4,144,73},{0,100,152,89},{0,101,39,15},
+        const unsigned rec[7][4] = {
+            {9,4,144,73},{0,100,152,89},{0,101,11,10},{0,101,39,15},
             {1,101,31,7},{8,101,54,16},{4,101,28,7}};
-        for (int i=0;i<6;++i) for (int j=0;j<4;++j)
+        for (int i=0;i<7;++i) for (int j=0;j<4;++j)
             scroll_be16(layout+16+i*8+j*2, rec[i][j]);
     }
     view->csbAmigaLayout696 = layout;
@@ -885,9 +885,11 @@ static void check_amiga_object_description(void)
           "initialize description graphics");
     memset(panel, 8, sizeof(panel)); panel[0] = 3;
     memset(circle, 12, sizeof(circle)); circle[0] = 4;
+    memset(eye, 8, sizeof(eye)); eye[0] = 7; eye[17] = 9;
     check(M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 20, panel, 144, 73) &&
-          M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 29, circle, 26, 26),
-          "install C020/C029");
+          M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 29, circle, 26, 26) &&
+          M11_AssetLoader_InstallDecodedPixels(&view->assetLoader, 19, eye, 16, 9),
+          "install C020/C029/C019");
     {
         DM1_V1_ObjectIconSourceZonePc34 zone;
         check(dm1_v1_object_icon_source_zone_pc34(icon, &zone), "resolve icon atlas");
@@ -910,6 +912,8 @@ static void check_amiga_object_description(void)
           frame[85*320+80] == 3 && frame[87*320+106] == 4 &&
           frame[94*320+111] == 6 && frame[98*320+134] == 13 && frame[116*320+108] == 13,
           "F0342 native panel, circle, name and F0335 weight");
+    check(frame[90*320+83] == 7 && frame[91*320+84] == 9 &&
+          frame[90*320+84] == 0xee, "F0339 C019 uses C503 and preserves transparent pixels");
     /* F0033 selects compass icon 0..3 from the party direction.
      * F0342 prints facing before weight, each at the C556 cursor. */
     write_u16(raw+34, 0);
