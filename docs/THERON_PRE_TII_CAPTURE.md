@@ -189,3 +189,11 @@ Each contains `probe1.bin` and `probe2.bin`. The comparisons execute
 the native TII owner with a bound clock and check the captured CPU, mapper,
 main RAM, live instruction windows and final physical CD RAM. The scan
 comparison ends before the next branch body.
+
+## Collision scan return
+
+Apply the post-$D1B7 diagnostic after the post-$D17E diagnostic.
+Set `FIRESTAFF_THERON_POSTD1B7_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The post-$D17E test also discovers the
+collision scan return comparison when this directory is configured.
+The comparison covers 256 transitions through $D1B7 to $4578.

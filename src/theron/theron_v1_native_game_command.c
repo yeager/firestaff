@@ -2220,6 +2220,75 @@ static uint16_t pose_stack(uint8_t sp,unsigned off)
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
+    /* The selected collision scan retains the inline helper's return
+     * frame. Its loop and alternate bit branches use the live mapped data. */
+    if (jp && cpu && far && cycles && far->phase==2u && far->caller==0xc51au &&
+        cpu->pc>=0xd17eu && cpu->pc<=0xd1b7u) {
+        static const uint8_t code[]={
+          0xe8,0xa5,0xbb,0xdd,0x92,0x2d,0xd0,0xf5,0xa5,0xba,
+          0xdd,0xaa,0x2d,0xd0,0xee,0xa5,0x29,0xdd,0xc2,0x2d,
+          0xd0,0xe7,0x8f,0xb8,0x19,0x87,0xb8,0xb9,0xda,0x2d,
+          0x7f,0xb9,0x06,0xc5,0xb6,0x90,0x0d,0x80,0x09,0x18,
+          0x65,0xb6,0xc9,0x50,0xb0,0x02,0xa9,0x50,0x85,0xb6,
+          0xa5,0xb6,0x99,0xda,0x2d,0x80,0xc4,0x60,
+        };
+        if ((cpu->p&0x28u) || cpu->sp!=0xe3u || !postwait_helper_frame(b,jp) ||
+            !word(b,pose_stack(cpu->sp,1),0x4577u) ||
+            !bytes(b,0xd17eu,code,sizeof code)) return false;
+        TheronV1ColdCpu c=*cpu;
+        uint8_t v,lo,hi; unsigned n;
+        switch(c.pc) {
+        case 0xd17e: ++c.x; nz(&c,c.x); ++c.pc; n=2; break;
+        case 0xd17f: case 0xd186: case 0xd18d:
+            if (!rd(b,c.pc==0xd17fu?0x20bbu:c.pc==0xd186u?0x20bau:0x2029u,&c.a))
+                return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xd181: case 0xd188: case 0xd18f:
+            if (!rd(b,(uint16_t)((c.pc==0xd181u?0x2d92u:
+                c.pc==0xd188u?0x2daau:0x2dc2u)+c.x),&v)) return false;
+            cmp(&c,c.a,v); c.pc+=3; n=5; break;
+        case 0xd184: case 0xd18b: case 0xd192:
+            if (!(c.p&2u)) { c.pc=0xd17bu; n=4; }
+            else { c.pc+=2; n=2; } break;
+        case 0xd194:
+            if (!rd(b,0x20b8,&v)) return false;
+            if (v&1u) {c.pc=0xd1b0u; n=8;}
+            else {c.pc+=3; n=6;} break;
+        case 0xd197: if (!rd(b,0x20b8,&v) || !wr(b,0x20b8,v|1u)) return false;
+            c.pc+=2; n=7; break;
+        case 0xd199: if (!rd(b,(uint16_t)(0x2ddau+c.y),&c.a)) return false;
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0xd19c:
+            if (!rd(b,0x20b9,&v)) return false;
+            if (!(v&0x80u)) {c.pc=0xd1a5u; n=8;}
+            else {c.pc+=3; n=6;} break;
+        case 0xd19f: if (!rd(b,0x20b6,&v)) return false;
+            cmp(&c,c.a,v); c.pc+=2; n=4; break;
+        case 0xd1a1: if (!(c.p&1u)) {c.pc=0xd1b0u; n=4;}
+            else {c.pc+=2; n=2;} break;
+        case 0xd1a3: c.pc=0xd1aeu; n=4; break;
+        case 0xd1a5: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0xd1a6: if (!rd(b,0x20b6,&v)) return false;
+            adc(&c,v); c.pc+=2; n=4; break;
+        case 0xd1a8: cmp(&c,c.a,0x50); c.pc+=2; n=2; break;
+        case 0xd1aa: if (c.p&1u) {c.pc=0xd1aeu; n=4;}
+            else {c.pc+=2; n=2;} break;
+        case 0xd1ac: c.a=0x50; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xd1ae: if (!wr(b,0x20b6,c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0xd1b0: if (!rd(b,0x20b6,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xd1b2: if (!wr(b,(uint16_t)(0x2ddau+c.y),c.a)) return false;
+            c.pc+=3; n=5; break;
+        case 0xd1b5: c.pc=0xd17bu; n=4; break;
+        case 0xd1b7:
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi) || lo!=0x77u || hi!=0x45u)
+                return false;
+            c.pc=0x4578u; n=7; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     if (jp && cpu && far && cycles && far->phase==2u && far->caller==0xc51au &&
         cpu->pc>=0xd165u && cpu->pc<=0xd17cu) {
         static const uint8_t code[]={0xad,0x8e,0x2d,0xf0,0x4d,0xa8,0xa5,0xb7,
@@ -2229,7 +2298,7 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
             !word(b,pose_stack(cpu->sp,1),0x4577u) ||
             !bytes(b,0xd165u,code,sizeof code)) return false;
         TheronV1ColdCpu c=*cpu;
-        uint8_t v; unsigned n;
+        unsigned n;
         switch(c.pc) {
         case 0xd165: if (!rd(b,0x2d8e,&c.a)) return false;
             nz(&c,c.a); c.pc+=3; n=5; break;
@@ -6878,7 +6947,8 @@ bool theron_v1_native_main_calc_step(TheronV1SceneColdMappedBus *b,
         if (!rd(b,0x208a,&v)) return false;
         adc(&c,v); c.pc+=2; n=4; break;
     case 24: case 42:
-        if (!wr(b,0x20bd,c.a)) return false; c.pc+=2; n=4; break;
+        if (!wr(b,0x20bd,c.a)) return false;
+        c.pc+=2; n=4; break;
     case 26: if (!pop(b,&c,&c.a)) return false;
         nz(&c,c.a); ++c.pc; n=4; break;
     case 34: if (!rd(b,0x20bc,&v)) return false;

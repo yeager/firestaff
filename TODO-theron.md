@@ -4266,3 +4266,7 @@ Continue the JP scan body after $D17E and the alternate $D1B7 branch.
 Continue the US $DBB6/$DBC6 and JP $B95B startup handoffs using original
 regional bytes and live frames. Verify cold native dungeon movement with
 keyboard and mouse and the resulting position changes.
+
+Continue the JP $4578 helper return and the alternate scan branches.
+Verify the remaining regional startup handoffs and native movement from
+a cold launch with keyboard and mouse.

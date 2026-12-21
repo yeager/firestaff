@@ -51,6 +51,8 @@ class NativePostD17EComparison(unittest.TestCase):
                     self.assertIn(b'native state mismatch', bad.stderr)
                     self.assertIn(b'c156 -> c157', bad.stdout)
 
+from test_theron_v1_native_postd1b7 import NativePostD1B7Comparison
+
 if __name__ == '__main__':
     if not all(os.environ.get(key) for key in ('THERON_POSTLOOKUP_COMPARE',
             'FIRESTAFF_THERON_TRACK02_JP_ISO', 'FIRESTAFF_THERON_POSTD17E_CAPTURE_DIR')):

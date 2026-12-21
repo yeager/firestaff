@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify the native Theron collision scan return against original JP data.
+
 - Extend native Theron timed scene and regional startup handoff coverage. Full native movement remains unverified.
 
 - Verify native Theron facing selection and collision gate against authentic JP captures.

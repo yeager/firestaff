@@ -2774,3 +2774,6 @@ The US startup branch and subcall retain the dynamic mapper frame. The JP
 startup pixel and mask bridges cover the nested and direct $B9CD paths
 through $B95B. Strict cold replay and interactive movement still require
 verification beyond these handoffs.
+
+The selected JP collision scan now reaches the $4578 helper return.
+Native cold startup and interactive movement still require further work.

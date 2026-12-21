@@ -49,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -116,12 +116,12 @@ int main(int argc,char **argv)
     if(result!=THERON_NATIVE_TIA_DONE) return fail("timed TII rejected");
     cycles=29; boundary=cpu.pc==0xd165u && final_pc==0xd165u;
    } else {
-    bool ok=(pc==0xd156u || pc==0xd15au || pc==0xd15cu || (pc>=0xd165u && pc<=0xd17cu)) ?
+    bool ok=(pc==0xd156u || pc==0xd15au || pc==0xd15cu || (pc>=0xd165u && pc<=0xd1b7u)) ?
      theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles) :
      theron_v1_native_game_command_helper_step(&bus,&cpu,true,&cycles);
     if(!ok || !cycles) return fail("postwait helper rejected");
     boundary=cpu.pc==0xd15au && final_pc==0xd15au;
-    if(cpu.pc==final_pc && (final_pc==0xd17eu || final_pc==0xd1b7u)) boundary=1;
+    if(cpu.pc==final_pc && (final_pc==0xd17eu || final_pc==0xd1b7u || final_pc==0x4578u)) boundary=1;
    }
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)

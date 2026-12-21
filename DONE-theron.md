@@ -17380,3 +17380,10 @@ comparisons through $D17E. The transfer uses the native clocked owner.
 Regional startup tests cover the US $DB98 branch and subcall, and the JP
 nested and direct pixel paths through the $B95B mask handoff. Full native
 movement and the remaining scan branches still need verification.
+
+## 2026-12-21 — native collision scan return
+
+The selected JP scan uses the live position arrays and collision flags.
+The authentic trace compares 256 transitions through the $D1B7 return
+to $4578, including CPU, mapper, main RAM and final physical CD RAM.
+The strict cold replay remains partial and has no position changes.
