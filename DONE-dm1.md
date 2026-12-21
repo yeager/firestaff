@@ -10029,3 +10029,9 @@ party after processing wall sensors. M11 now preserves the wall and sensors
 while excluding that chain from floor and live-effect presentation. The
 focused trv2 test passed 97 checks with one original-media skip. The previous
 static path failed four checks. Matched original frames remain to be compared.
+
+## PC message line feeds
+
+Explicit F0047 line feeds now create a row even at the origin and reset the
+cursor to column zero. The 12-pixel indent remains reserved for implicit
+wrapping. The focused trv2 test passed 185 checks, including empty lines.

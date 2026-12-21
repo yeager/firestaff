@@ -6260,4 +6260,15 @@ syntax check passed. Matched original final-frame comparison remains open.
 
 The F31E/J C20 dispatch test now checks the party position at playback time
 against SOUND.C F0064. All 24 new checks passed in an incremental trv2 link.
-Eight existing F31 G0407 scent checks also failed in the unchanged baseline.
+The incremental archive initially failed eight F31 G0407 scent checks.
+Recompiling the current runtime object resolved them without source changes.
+The full focused test then passed 4,065 checks on trv2.
+
+## FM Towns English message scrolling
+
+F0045 now flushes a pending row and clears staging before starting another
+scroll. A focused trv2 test passed with multiple line feeds in one message.
+The previous implementation lost an earlier row. A local probe checked 216
+pixels per original CDATA/CJDATA font using the F31E routine. This does not
+verify F31J rendering. Full original-media handoff and matched raster
+comparison remain open.

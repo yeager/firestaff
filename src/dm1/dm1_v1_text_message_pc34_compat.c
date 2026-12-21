@@ -228,10 +228,11 @@ void dm1_v1_text_print_message(DM1_V1_TextMessageState* state,
     while (*text) {
         if (*text == '\n') {
             text++;
-            if (state->cursorColumn != 0 || state->cursorRow != 0) {
-                state->cursorColumn = 0;
-                dm1_v1_text_create_new_row(state);
-            }
+            /* ReDMCSB TEXT.C F0047:1752-1762 creates a row even at
+             * (0,0) and resets the column. The 12-pixel indent below
+             * applies only to implicit wrapping. F0051 uses F0047. */
+            dm1_v1_text_create_new_row(state);
+            state->cursorColumn = 0;
         } else if (*text == ' ') {
             text++;
             if (state->cursorColumn / DM1_V1_TEXT_CHARACTER_WIDTH < maxCol) {
