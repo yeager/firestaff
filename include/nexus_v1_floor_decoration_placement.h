@@ -97,12 +97,10 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
     const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
     const uint8_t node[24], unsigned grid_x, unsigned grid_z,
     Nexus_V1_FloorTexturePosition *output);
-/* Encode the traversal prefix for a positioned floor texture. The caller
- * supplies the resolved scene header and texture record address. The result
- * can be passed to nexus_v1_scene_node_append. */
-int nexus_v1_floor_texture_scene_node(const uint8_t temporary[24],
-    const Nexus_V1_FloorTexturePosition *position, uint16_t header,
-    uint32_t texture_address, uint8_t node[28]);
+/* Encode bytes 4 through 23 of the scene node. The scene allocator owns
+ * the header, auxiliary record and resource binding. */
+int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */

@@ -32,8 +32,8 @@ def main():
     native.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t, C.c_int,
                        C.c_uint32, C.c_void_p, C.c_uint, C.c_uint, C.POINTER(Position)]
     native.restype = C.c_int
-    encode = library.nexus_v1_floor_texture_scene_node
-    encode.argtypes = [C.c_void_p, C.POINTER(Position), C.c_uint16, C.c_uint32, C.c_void_p]
+    encode = library.nexus_v1_floor_texture_scene_node_fields
+    encode.argtypes = [C.c_void_p, C.POINTER(Position), C.c_void_p]
     encode.restype = C.c_int
     source = C.create_string_buffer(dm)
     rng = random.Random(13888)
@@ -120,12 +120,9 @@ def main():
                 list(result.xyz) != expected or result.rotation != rotation or
                 result.rotation_offset != offset):
             raise ValueError(f"Live position differs in case {i}: {list(result.xyz)} vs {expected}")
-        encoded = C.create_string_buffer(28)
-        if (not encode(C.create_string_buffer(bytes(node)), C.byref(result), 0x0307,
-                       0x06012340, encoded) or
-                encoded.raw[4:24] != bytes(machine.read(dest+j, 1) for j in range(4, 24)) or
-                encoded.raw[:4] != bytes.fromhex("03070000") or
-                encoded.raw[24:] != bytes.fromhex("06012340")):
+        encoded = C.create_string_buffer(20)
+        if (not encode(C.create_string_buffer(bytes(node)), C.byref(result), encoded) or
+                encoded.raw != bytes(machine.read(dest+j, 1) for j in range(4, 24))):
             raise ValueError(f"Scene node differs in case {i}: {encoded.raw.hex()} vs "
                              f"{bytes(machine.read(dest+j, 1) for j in range(28)).hex()} "
                              f"stack rotation {machine.read(stack+42, 2):04x}")

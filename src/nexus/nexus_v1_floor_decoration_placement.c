@@ -453,29 +453,27 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
     return 1;
 }
 
-int nexus_v1_floor_texture_scene_node(const uint8_t temporary[24],
-    const Nexus_V1_FloorTexturePosition *position, uint16_t header,
-    uint32_t texture_address, uint8_t node[28])
+int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
 {
-    uint8_t result[28] = {0};
+    uint8_t result[20] = {0};
     unsigned i;
-    if (!temporary || !position || !node || read16(temporary + 4) != 2u ||
-        (header & 0xff00u) != 0x0300u || !texture_address ||
+    if (!temporary || !position || !fields || read16(temporary + 4) != 2u ||
         (position->rotation_offset != 0u && position->rotation_offset != 4u &&
          position->rotation_offset != 8u) ||
         (!position->rotation_offset && position->rotation)) return 0;
-    store16(result, header);
     /* 06013a18..06013a70 retains the texture rotation at +6 and
      * writes the slope rotation at +4 or +8 when the ordinary path is used. */
-    store16(result + 6, (uint16_t)read16(temporary + 10));
-    if (position->rotation_offset) store16(result + position->rotation_offset, position->rotation);
-    for (i = 0; i < 4u; ++i) {
-        uint32_t value = i < 3u ? (uint32_t)position->xyz[i] : texture_address;
-        uint8_t *dest = result + (i < 3u ? 12u + i * 4u : 24u);
+    store16(result + 2, (uint16_t)read16(temporary + 10));
+    if (position->rotation_offset)
+        store16(result + position->rotation_offset - 4u, position->rotation);
+    for (i = 0; i < 3u; ++i) {
+        uint32_t value = (uint32_t)position->xyz[i];
+        uint8_t *dest = result + 8u + i * 4u;
         store16(dest, (uint16_t)(value >> 16));
         store16(dest + 2, (uint16_t)value);
     }
-    memcpy(node, result, sizeof(result));
+    memcpy(fields, result, sizeof(result));
     return 1;
 }
 
