@@ -97,7 +97,8 @@ int main(void)
               DM1_V1_INSCRIPTION_MAX_LINES);
 
     textWords[0] = (unsigned short)((0 << 10) | (1 << 5) | 28);
-    textWords[1] = (unsigned short)((29 << 10) | (2 << 5) | 31);
+    /* F0168 uses escape 30, G0257 entry 2, for THE in inscriptions. */
+    textWords[1] = (unsigned short)((30 << 10) | (2 << 5) | 31);
     decodedLen = DM1_V1_InscriptionDecodeRawGlyphsFromWordsPc34(
         textWords, 2, 0, glyphs, (int)sizeof(glyphs));
     check_int("decode.len", decodedLen, 8);

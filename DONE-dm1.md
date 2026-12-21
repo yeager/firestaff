@@ -1,3 +1,10 @@
+## PC 3.4 cross-map position lookup
+
+F0154 now converts viewport coordinates to global space before searching
+target maps, including coordinates outside the source map. Focused trv2
+tests cover both axes with UBSan. M11's separate viewport validity guard
+still needs review. The inscription fixture now uses escape 30 for THE.
+
 ## PC 3.4 inscription escape 29
 
 F0168 uses G0256 for escape 29. The raw decoder now preserves its

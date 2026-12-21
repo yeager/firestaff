@@ -92,6 +92,29 @@ static void test_first_matching_target_wins(void)
     assert(y == 3);
 }
 
+static void test_viewport_coordinates_outside_source_map(void)
+{
+    /* F0112 passes relative viewport coordinates to F0154. The global
+     * position can lie outside the current map but inside the target map. */
+    const DM1_V1_DungeonMapDescriptorF0154Pc34 maps[] = {
+        { 0, 10, 10, 2, 2 },
+        { 1, 8, 8, 6, 6 }
+    };
+    DM1_V1_DungeonLocationAfterLevelChangeF0154Pc34 result;
+    int x = -1;
+    int y = 2;
+    int target = -1;
+
+    assert(F0154_DUNGEON_GetLocationAfterLevelChange(
+        maps, 2, 0, 1, &x, &y, &target) == 1);
+    assert(target == 1 && x == 1 && y == 4);
+    assert(DM1_V1_Dungeon_GetLocationAfterLevelChangeF0154Pc34Compat(
+        maps, 2, 0, 1, 2, -1, &result) == 1);
+    assert(result.valid && result.targetMapIndex == 1);
+    assert(result.globalX == 12 && result.globalY == 9);
+    assert(result.mapX == 4 && result.mapY == 1);
+}
+
 static void test_fail_closed_inputs(void)
 {
     const DM1_V1_DungeonMapDescriptorF0154Pc34 maps[] = {
@@ -144,6 +167,7 @@ int main(void)
     test_offset_target_map_selection();
     test_up_and_down_level_delta();
     test_first_matching_target_wins();
+    test_viewport_coordinates_outside_source_map();
     test_fail_closed_inputs();
     return 0;
 }
