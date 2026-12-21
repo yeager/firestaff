@@ -820,3 +820,22 @@ projections against the source-entry projector. Run
 `ctest -R nexus_live_game_graph` with `FIRESTAFF_NEXUS_DATA_DIR` and
 `FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` set. Moving scene ownership and
 complete pixel parity remain separate verification tasks.
+
+## References outside the scene window
+
+The SH-2 path at `0x06012f7a` follows a Structure1B reference when bit 6
+is set and bit 7 is clear. The 12-bit index selects a canonical grid cell.
+If that cell is outside the scene window, the routine can emit its placement
+once and marks the cell with bit 2. References to cells within the window are
+handled by the normal traversal. The referenced path reads the model index
+without requiring bit 7 on the canonical cell.
+
+An authentic Ymir capture after moving north from the New Game position has
+center `(29,46)` and radius 5. The reference at `(25,41)` resolves to `(24,40)`.
+The resulting graph has 18 nodes, and its retail mesh projections match the
+relocated live traversal. The capture SHA-256 is
+`13af92b1433b8755a2a571fe15d5b4a4f3e0aa94262696faf100655a114db9e0`.
+Set `FIRESTAFF_NEXUS_MOVED_GAME_RAM` to the captured `wram-hi.bin` to include
+this regression in `nexus_live_game_graph`. The test also checks the two LEV08
+references to a cell without bit 7. Other moving positions and pixel parity
+still require independent capture verification.

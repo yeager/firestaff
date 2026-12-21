@@ -2,6 +2,7 @@
 #include "nexus_v1_title_scene_live_binding.h"
 #include "nexus_v1_scene_node.h"
 #include "nexus_v1_scene_project_bound_node.h"
+#include "nexus_v1_flat_scene_placement.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,7 +50,7 @@ static int check_projections(const uint32_t *addresses, size_t count, uint32_t d
             memcmp(flags, saved_flags, nf * sizeof(*flags))) return 0;
         ++accepted;
     }
-    return accepted == 15;
+    return accepted == count - 2;
 }
 
 static int read_exact(const char *path, uint8_t *data, size_t size)
@@ -66,6 +67,8 @@ int main(int argc, char **argv)
 {
     uint32_t root = 0, directory = 0, addresses[256], walk[257];
     size_t count = 0, walked = 0;
+    int moved = argc == 5 && !strcmp(argv[1], "--moved");
+    int first = moved ? 2 : 1;
     Nexus_V1_TitleSceneRenderInput scene = {0};
     if (argc == 3 && !strcmp(argv[1], "--directory")) {
         FILE *f = fopen(argv[2], "rb");
@@ -80,21 +83,36 @@ int main(int argc, char **argv)
             level_data[0x13];
         if (!nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
             directory != expected) return 7;
+        /* LEV08 contains two references to a canonical cell without bit 7. */
+        if (size == 303104u) {
+            size_t start = (((size_t)level_data[12] << 8) | level_data[13]) * 2048u;
+            size_t offset = ((size_t)level_data[start + 20] << 24) |
+                ((size_t)level_data[start + 21] << 16) |
+                ((size_t)level_data[start + 22] << 8) | level_data[start + 23];
+            const uint8_t *grid = level_data + start + offset;
+            Nexus_V1_FlatScenePlacement placement;
+            uint16_t key;
+            if (start + offset + 32768u > size || (grid[253u * 8u + 4u] & 0x80u) ||
+                nexus_v1_flat_scene_placement_live(level_data, size, grid, 32768,
+                    61, 3, &placement, &key) ||
+                !nexus_v1_flat_scene_referenced_live(level_data, size, grid, 32768,
+                    61, 3, &placement, &key) || placement.structure1a_index != 0) return 10;
+        }
         level_data[0] ^= 1;
         if (nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
             directory != expected) return 8;
         return 0;
     }
-    if (argc != 4 || !read_exact(argv[1], ram, sizeof(ram)) ||
-        !read_exact(argv[2], dm, sizeof(dm)) || !read_exact(argv[3], dgn, sizeof(dgn)) ||
+    if ((!moved && argc != 4) || !read_exact(argv[first], ram, sizeof(ram)) ||
+        !read_exact(argv[first + 1], dm, sizeof(dm)) || !read_exact(argv[first + 2], dgn, sizeof(dgn)) ||
         nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||
         !nexus_v1_title_scene_graph_from_work_ram(dgn, sizeof(dgn), ram, sizeof(ram),
-            1, 29, 47, 5, nodes, 256, &count) || count != 17 ||
+            1, 29, moved ? 46 : 47, 5, nodes, 256, &count) || count != (moved ? 18u : 17u) ||
         !nexus_v1_scene_node_walk(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
             walk, 257, &walked) || walked != count + 1 ||
         !nexus_v1_title_scene_resolve_live_nodes(nodes, count, ram, sizeof(ram), 1,
             dm, sizeof(dm), &level, dgn, sizeof(dgn), &root, &directory) ||
-        root != 0x06049b10u || directory != 0x060d2288u ||
+        root != 0x06049b10u || (!moved && directory != 0x060d2288u) ||
         !nexus_v1_title_scene_bind_live_nodes(nodes, count, ram, sizeof(ram), 1,
             root, directory, &level, dgn, sizeof(dgn), addresses, 256)) return 1;
     for (size_t i = 0; i < count; ++i) {
@@ -120,6 +138,6 @@ int main(int argc, char **argv)
     ram[directory - 0x06000000u + 4] ^= 1;
     nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
     if (scene.live_scene_root || scene.live_scene_directory) return 5;
-    puts("17 live gameplay nodes and relocated LEV01 directory verified");
+    printf("%zu live gameplay nodes and relocated LEV01 directory verified\n", count);
     return 0;
 }

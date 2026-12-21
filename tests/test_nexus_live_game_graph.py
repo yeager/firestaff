@@ -32,6 +32,16 @@ def main():
     for name, _, _ in levels:
         subprocess.run([sys.argv[1], "--directory", str(data / name)], check=True)
     subprocess.run([sys.argv[1], str(ram), str(dm), str(data / "LEV01.DGN")], check=True)
+    moved = os.environ.get("FIRESTAFF_NEXUS_MOVED_GAME_RAM")
+    if moved:
+        moved = Path(moved)
+        if not moved.is_file():
+            return 77
+        if hashlib.sha256(moved.read_bytes()).hexdigest() != (
+                "13af92b1433b8755a2a571fe15d5b4a4f3e0aa94262696faf100655a114db9e0"):
+            raise ValueError(f"Unexpected SHA-256: {moved}")
+        subprocess.run([sys.argv[1], "--moved", str(moved), str(dm),
+                        str(data / "LEV01.DGN")], check=True)
     print("All 16 retail level directories verified")
     return 0
 

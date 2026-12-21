@@ -93,6 +93,7 @@ static int placement_list(const uint8_t *d, size_t size,
     const uint8_t *floor;
     uint32_t floor_count, i, floor_offset = 0, slot_count = 0;
     uint32_t floor_heads[64 * 64], *floor_next = NULL;
+    uint8_t referenced[64 * 64] = {0};
     uint8_t *seen = NULL;
     size_t n = 0;
     unsigned pass, x, z;
@@ -150,6 +151,7 @@ static int placement_list(const uint8_t *d, size_t size,
     }
     for (pass = 0; pass < (out ? 2u : 1u); ++pass) {
         Nexus_V1_ScenePlacement *dst = pass ? out : NULL;
+        memset(referenced, 0, sizeof(referenced));
         n = 0;
         for (z = z0; z <= z1; ++z) {
             for (x = x0; x <= x1; ++x) {
@@ -163,6 +165,27 @@ static int placement_list(const uint8_t *d, size_t size,
                         flat.structure3_index,
                         x, z, flat.grid_rotation, flat.position, flat.angles);
                     if (dst) dst[n - 1].resource_key = key;
+                }
+                /* SH-2 06012f7a..06012fb4 follows a Structure1B reference
+                 * when its canonical cell lies outside the scene window.
+                 * The canonical cell is emitted once per rebuild. */
+                if (grid) {
+                    const uint8_t *cell = grid + (z * 64u + x) * 8u;
+                    if (!(cell[4] & 0x80u) && (cell[4] & 0x40u)) {
+                        unsigned index = ((unsigned)cell[5] << 4) | (cell[6] >> 4);
+                        unsigned rx = index % 64u, rz = index / 64u;
+                        const uint8_t *target = grid + index * 8u;
+                        if ((rx < x0 || rx > x1 || rz < z0 || rz > z1) &&
+                            !referenced[index] && !(target[4] & 4u)) {
+                            if (!nexus_v1_flat_scene_referenced_live(d, size, grid, 32768,
+                                    rx, rz, &flat, &key)) goto done;
+                            referenced[index] = 1;
+                            append(dst, &n, NEXUS_V1_PLACEMENT_FLAT, flat.structure1a_index,
+                                flat.structure3_index, rx, rz, flat.grid_rotation,
+                                flat.position, flat.angles);
+                            if (dst) dst[n - 1].resource_key = key;
+                        }
+                    }
                 }
                 if (grid ? nexus_v1_structure1e_placement_live(d, size, grid, 32768,
                         x, z, pair) : nexus_v1_structure1e_placement(d, size, x, z, pair))
