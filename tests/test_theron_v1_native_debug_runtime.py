@@ -16,6 +16,9 @@ def main():
     for region, descriptor in (("jp", "FIRESTAFF_THERON_JP_CUE"),
                                ("us", "FIRESTAFF_THERON_US_CCD")):
         path = os.environ.get(f"FIRESTAFF_THERON_{region.upper()}_ZIP") or os.environ.get(descriptor)
+        if path and not Path(path).is_file():
+            print(f"FAIL: configured {region} native media is unavailable: {path}", file=sys.stderr)
+            return 1
         if path and Path(path).is_file():
             root = Path(path).absolute()
             roots.append((region, root if region == "us" and root.suffix.lower() == ".ccd"

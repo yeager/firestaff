@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check validation of native replay receipts without game data."""
 import importlib.util
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import sys
 import unittest
@@ -245,6 +247,23 @@ class ReceiptTests(unittest.TestCase):
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["us_motion"],
                          {"copies": 2, "bad": False, "matched": True})
+
+
+class NativeDebugMediaTests(unittest.TestCase):
+    def test_configured_missing_media_fails_instead_of_skipping(self):
+        script = ROOT / "tests/test_theron_v1_native_debug_runtime.py"
+        missing = ROOT / "tests/__missing_theron_original__.zip"
+        self.assertFalse(missing.exists())
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("FIRESTAFF_THERON_")}
+        for region in ("JP", "US"):
+            with self.subTest(region=region):
+                selected = dict(env, **{f"FIRESTAFF_THERON_{region}_ZIP": str(missing)})
+                result = subprocess.run([sys.executable, str(script), "unused"],
+                                        env=selected, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"configured {region.lower()} native media is unavailable",
+                              result.stderr)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Fail the native Theron debug check when configured media is unavailable.
+
 - Extend native Theron US drawing-tail coverage. Strict gameplay remains partial.
 
 - Extend native Theron regional drawing handoffs. Strict gameplay remains partial.

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate configured native debug media
+
+The debug runtime check now fails when a configured original archive is
+missing. Receipt tooling tests and JP/US native debug launches pass.
+Strict replay remains at JP $C247 and US $D0EA with zero position changes.
+
 ## 2026-12-21 — validate the US drawing tail
 
 Original-media tests cover the US $D1AA drawing tail. Strict replay reaches
