@@ -1272,9 +1272,9 @@ the authentic map-25 DB4 record in the retained in-memory candidate. Separate
 tests use strengthened and unchanged saved hero stats. An injected source
 `0x3c` timer now moves original SKSAVE1 DB4 `0x1106` from map 2 `(15,7)` to
 `(15,8)` through production `MOVE_RECORD_TO` and allocates its first CAII
-slot. The focused test proves the move, source-cell cut, unchanged HP and
-CAII admission; it does not prove that a campaign event naturally queues
-this timer. Find that producer and verify its RNG postconditions. Natural
+slot. The focused test proves the movement receipt, source-cell cut,
+unchanged HP and RNG seed, and CAII admission; it does not prove that a
+campaign event naturally queues this timer. Find that producer. Natural
 campaign activation, level-up and UI postconditions remain open.
 
 Source anchors:

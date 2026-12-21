@@ -2930,6 +2930,7 @@ byte `0xff` to move, then allocates CAII if its AI flags permit it. Firestaff's
 The handler now admits the record and leaves the subsequent source move and
 activation gates in place. A separate original-media SKSAVE1 test injects one
 source `0x3c` timer in memory for DB4 `0x1106`, moves it from map 2 `(15,7)`
-to empty floor `(15,8)`, and verifies an empty source cell, unchanged HP and
-an allocated CAII slot. Both WIELD hit variants and the Fireball fixture pass.
+to empty floor `(15,8)`, and verifies the committed movement receipt, empty
+source cell, unchanged HP and session RNG seed, and an allocated CAII slot.
+Both WIELD hit variants and the Fireball fixture pass.
 This verifies the timer consumer, not a naturally queued campaign timer.
