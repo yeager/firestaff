@@ -1,3 +1,10 @@
+## PC 3.4 wall-face rotation coverage
+
+The public F0107 raster fixture now rotates the map and party through all
+four directions. The focused test passed on trv2 against the current M11
+object. This synthetic check covers sensor-face selection, while original
+interactive frame comparison remains open.
+
 ## PC 3.4 wall face selection
 
 F0107 now samples the actual front or side face for each panel, using
