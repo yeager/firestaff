@@ -17390,7 +17390,10 @@ The strict cold replay remains partial and has no position changes.
 
 The JP $4578 restore and timed transfer now have a source owner through
 $4622. The US $DBB6/$DBC6 far route and JP $B95B bitmap tail have
-source-qualified startup handoffs. Integrated verification is pending.
+source-qualified startup handoffs. The composed startup tests cover both regional paths.
 
 The JP far helper now returns from $4622 through $C554 with a timed
 memory transfer. The US $D1F2 inline helper returns to $D1F6.
+
+The JP collision helper continues through the second far call to $C559.
+The US startup path remains at the $D1F2 inline helper return.

@@ -2785,3 +2785,6 @@ movement and persistent save and reload remain to be verified.
 
 The selected JP timed far helper continues through $C554. The US
 startup path now executes the $D1F2 inline helper through $D1F6.
+
+The JP collision helper also covers the second far call to $C559.
+The US startup path reaches the $D1F6 far-call handoff. Cold native movement and persistent saves remain unverified.

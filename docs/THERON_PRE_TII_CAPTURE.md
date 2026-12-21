@@ -212,3 +212,10 @@ Apply the post-$4622 diagnostic after the post-$4578 diagnostic.
 Set `FIRESTAFF_THERON_POST4622_CAPTURE_DIR` to the private directory
 containing `probe3.bin`. The post-$D17E test discovers the comparison.
 It checks 296 transitions through the timed transfer and far return to $C554.
+
+## Second far call
+
+Apply the post-$C554 diagnostic after the post-$4622 diagnostic.
+Set `FIRESTAFF_THERON_POSTC554_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The post-$D17E test discovers the comparison.
+It checks 433 transitions through the second far call to $C559.

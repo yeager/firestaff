@@ -2158,8 +2158,20 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                                     }
                                                 }
                                                 assert(tail<500000u && !route->tia.active &&
-                                                    !route->startup_low_jp_resume &&
+                                                    route->startup_low_jp_resume &&
                                                     rh->cpu.sp==(branch?0xe2u:0xe0u));
+                                                unsigned mapper=0;
+                                                while(rh->cpu.pc!=0x4b1cu && rh->cpu.pc!=0x4b5eu &&
+                                                      mapper++<20u) {
+                                                    route->remaining=0;
+                                                    int result=theron_v1_native_boot_bridge_step(route,1000);
+                                                    assert(result==THERON_BOOT_BRIDGE_STEP ||
+                                                        result==THERON_BOOT_BRIDGE_FRAME);
+                                                }
+                                                assert(mapper<20u && !route->startup_low_jp_resume &&
+                                                    rh->cpu.pc==(branch?0x4b5eu:0x4b1cu) &&
+                                                    rh->cpu.sp==(branch?0xe4u:0xe2u));
+                                                assert(gr_word(&rh->bus,0x2003u,rh->cpu.pc));
 
 
                                             }

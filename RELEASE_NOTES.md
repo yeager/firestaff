@@ -9189,3 +9189,6 @@ source state. Cold native movement remains under verification.
 
 Extend the JP collision helper through the far return to $C554 and the
 US startup inline helper through $D1F6. Cold movement remains unverified.
+
+Continue the selected JP far helper to $C559 and the US startup helper
+through $D1F6. Interactive native movement remains under verification.

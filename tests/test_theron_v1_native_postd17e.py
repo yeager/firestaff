@@ -54,6 +54,7 @@ class NativePostD17EComparison(unittest.TestCase):
 from test_theron_v1_native_postd1b7 import NativePostD1B7Comparison
 from test_theron_v1_native_post4578 import NativePost4578Comparison
 from test_theron_v1_native_post4622 import NativePost4622Comparison
+from test_theron_v1_native_postc554 import NativePostC554Comparison
 
 if __name__ == '__main__':
     if not all(os.environ.get(key) for key in ('THERON_POSTLOOKUP_COMPARE',

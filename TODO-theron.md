@@ -4277,3 +4277,6 @@ with keyboard and mouse.
 
 Continue from JP $C554 and US $D1F6. Verify native movement and
 game-driven save and reload after the remaining source handoffs.
+
+Continue JP from $C559 and the US far call at $D1F6. Verify native
+movement and game-driven persistent save and reload from a cold launch.

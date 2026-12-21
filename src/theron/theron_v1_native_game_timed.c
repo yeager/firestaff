@@ -951,7 +951,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                g->scene_tii.mode==3u && g->scene_tii.src==0x2036u &&
                g->scene_tii.dst==0x20a8u && g->scene_tii.len==2u) &&
              !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
-             g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc51au &&
+             g->save_boot_phase!=8u && !(g->pose_far.phase==2u && (g->pose_far.caller==0xc51au || g->pose_far.caller==0xc554u) &&
                cpu->pc==0xd15eu && t->host->bus.mpr[6]==0x6eu &&
                g->scene_tii.mode==3u && g->scene_tii.src==0x208au &&
                g->scene_tii.dst==0x20b6u && g->scene_tii.len==2u) &&
@@ -1975,7 +1975,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
     if (g->direction_source.jp && !g->pose_far.phase && g->pose_far.caller==0xc51au &&
-        cpu->pc>=0xc51fu && cpu->pc<=0xc552u) {
+        cpu->pc>=0xc51fu && cpu->pc<=0xc554u) {
         TheronV1SceneColdMappedBus *b=&t->host->bus;
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
         if (cpu->pc==0xc51fu) {
@@ -2002,6 +2002,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         unsigned cycles=0;
         if (!theron_v1_native_game_command_postwait_return_step(b,cpu,&cycles) ||
             !cycles || cycles>7u) goto fault;
+        if (cpu->pc==0x45ddu &&
+            !theron_v1_native_pose_far_begin(b,cpu,true,&g->pose_far)) goto fault;
         g->previous_p=previous;
         t->pending_master=cycles*ratio;
         TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
@@ -2058,7 +2060,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             memcpy(g->scene_tii.mpr,b->mpr,sizeof g->scene_tii.mpr);
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
-        bool postwait=jp && g->pose_far.phase==2u && g->pose_far.caller==0xc51au;
+        bool postwait=jp && g->pose_far.phase==2u && (g->pose_far.caller==0xc51au || g->pose_far.caller==0xc554u);
         if (postwait && cpu->pc==0xd15eu) {
             TheronV1SceneColdMappedBus *b=&t->host->bus;
             static const uint8_t code[]={0x73,0x8a,0x20,0xb6,0x20,0x02,0x00};

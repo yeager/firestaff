@@ -49,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -153,11 +153,15 @@ int main(int argc,char **argv)
     cycles=35;
    } else if(!theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) || !cycles)
     return fail("postwait return rejected");
+   if(pc==0xc554u) {
+    if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("repeat far begin rejected");
+    phase=9;
+   }
    boundary=cpu.pc==final_pc && final_pc==0xc554u;
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");
-   boundary=cpu.pc==final_pc && far.phase==2;
+   boundary=cpu.pc==final_pc && (far.phase==2 || (final_pc==0xc559u && !far.phase));
   } else if(phase==5 || phase==6 || phase==7 || phase==8) {
    if(!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) || !cycles)
     return fail("native facing handoff rejected step");
