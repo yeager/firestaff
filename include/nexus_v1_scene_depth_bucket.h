@@ -9,6 +9,9 @@ int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *selected);
 int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift);
+/* Initialize the scene depth accumulator and bucket shift from the pool
+ * count at 060951bc, as SH-2 06089078..060890da does. */
+int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 /* Reproduce the renderer context stores at 060899BC..06089A40.
  * The caller supplies live SH-2 working values in the RAM image.
  * Unwritten context fields are preserved. Failure leaves RAM unchanged. */

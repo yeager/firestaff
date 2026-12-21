@@ -26,6 +26,28 @@ static void context_store(uint8_t *p, uint32_t value)
     p[3] = (uint8_t)value;
 }
 
+int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
+{
+    uint16_t count, shifted;
+    uint32_t shift = 0;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    count = (uint16_t)context_long(ram + 0x951bc);
+    shifted = count;
+    /* The source tests the sign bit after shifting the word. */
+    for (unsigned i = 0; i < 16; ++i) {
+        shifted = (uint16_t)(shifted << 1);
+        if (shifted & 0x8000u) break;
+        ++shift;
+    }
+    ram[0x970d0] = (uint8_t)(count >> 8);
+    ram[0x970d1] = (uint8_t)count;
+    context_store(ram + 0x970c0, UINT32_C(0xfff60000));
+    context_store(ram + 0x970c4, 0);
+    context_store(ram + 0x970d4, 0);
+    context_store(ram + 0x970d8, shift);
+    return 1;
+}
+
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
 {
     static const unsigned copied[][2] = {

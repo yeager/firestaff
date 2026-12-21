@@ -3677,6 +3677,12 @@ The initializer also restores the header pointer globals and the four table
 indices at `0609522c`, `06095234`, `0609523c` and `06095244`. These indices
 are checked against the title snapshot in the real-data test.
 
+The bootstrap also initializes the depth accumulator and derives the bucket
+shift from the pool count at `060951bc`. `nexus_v1_scene_depth_begin` follows
+the word shifts at `060890ac..060890da`. The title test checks the resulting
+count and shift against the Ymir snapshot. Traversal must subsequently update
+the depth bounds before the renderer context is initialized.
+
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
   <DM.BIN> <title-work-ram-high> <native-library> \

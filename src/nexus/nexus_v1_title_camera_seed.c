@@ -2,6 +2,7 @@
 #include "nexus_v1_title_initial_angle.h"
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_scene_depth_bucket.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -252,7 +253,8 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
         nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,
             staged, ram_size, level_address) &&
         nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
-            entry_state, staged, ram_size, 1, position_address);
+            entry_state, staged, ram_size, 1, position_address) &&
+        nexus_v1_scene_depth_begin(staged, ram_size, 1);
     if (ok) memcpy(ram, staged, ram_size);
     free(staged);
     return ok;

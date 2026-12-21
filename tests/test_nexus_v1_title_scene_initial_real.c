@@ -3,6 +3,7 @@
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_scene_depth_bucket.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -117,6 +118,9 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
                 ram + 0xff200, 4) &&
         nexus_v1_title_scene_initialize(dm, 555144, 0, ram, 0x100000, 1) &&
+        nexus_v1_scene_depth_begin(ram, 0x100000, 1) &&
+        ram[0x970d0] == captured[0x970d0] && ram[0x970d1] == captured[0x970d1] &&
+        longword(ram + 0x970d8) == longword(captured + 0x970d8) &&
         nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1)))
         goto done;
     memset(before, 0, 0x100000);

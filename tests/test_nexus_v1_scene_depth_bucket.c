@@ -47,6 +47,21 @@ static void verify_context_capture(void)
 int main(void)
 {
     verify_context_capture();
+    {
+        uint8_t *ram = calloc(1, 0x100000);
+        assert(ram);
+        ram[0x951be] = 2;
+        ram[0x970d2] = 0x5a;
+        assert(!nexus_v1_scene_depth_begin(ram, 0x100000, 0));
+        assert(!nexus_v1_scene_depth_begin(ram, 0xfffff, 1));
+        assert(nexus_v1_scene_depth_begin(ram, 0x100000, 1));
+        assert(ram[0x970c0] == 0xff && ram[0x970c1] == 0xf6);
+        assert(ram[0x970d0] == 2 && !ram[0x970d1] && ram[0x970d2] == 0x5a);
+        assert(!ram[0x970d8] && !ram[0x970d9] && !ram[0x970da] && ram[0x970db] == 5);
+        ram[0x951be] = 0;
+        assert(nexus_v1_scene_depth_begin(ram, 0x100000, 1) && ram[0x970db] == 16);
+        free(ram);
+    }
     const int32_t d[4] = {-700, -500, -300, -100};
     const int32_t behind[4] = {-4, -3, -2, 1};
     int16_t heads[4] = {-1,-1,-1,-1}, tails[4] = {-1,-1,-1,-1};
