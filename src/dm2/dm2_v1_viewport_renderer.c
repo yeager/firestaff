@@ -13616,6 +13616,16 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
         }
+        /* SKWINSPX src/v4/skguidrw.cpp:578-583 applies the sleeping
+         * overlay to RECT_47 after DRAW_SQUAD_POS_INTERFACE's figures. */
+        if (amiga_move_arrow_hud && s->hud_party_valid &&
+            s->hud_party.amiga_squad_route_valid &&
+            s->hud_party.dos_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             if (plan.champion_slots[slot].occupied) {
                 if (!dm2_v1_viewport_hud_dynamic_overlay_ready(

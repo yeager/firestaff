@@ -1145,6 +1145,7 @@ typedef struct DM2_V1_HudPartyState {
     int dos_spell_selection_source_bound;
     int dos_spell_selected_hero_index;
     int dos_sleeping_source_bound;
+    /* Global source sleep state; legacy name retained for native squad routes. */
     int dos_sleeping;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;

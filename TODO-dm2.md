@@ -1,3 +1,7 @@
+DM2 Amiga sleeping-squad overlay now follows the SKProject source pass.
+Original GDAT geometry and palette were checked and the focused raster
+test passed on trv2. Full live frame comparison remains open.
+
 DM2 FM Towns sleeping-squad overlay: source geometry and palette were
 checked against original GDAT, and the focused raster test passed on trv2.
 The new live M11 original-media frame comparison still needs to run.
