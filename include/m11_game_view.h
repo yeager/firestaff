@@ -2766,6 +2766,9 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
                                           int framebufferHeight);
 /* Render ReDMCSB ENTRANCE.C F0439's transient south-facing C255 map into a
  * 224x136 viewport buffer without mutating the loaded campaign map. */
+int M11_GameView_RenderDm1Pc34EntranceC255(
+    const M11_GameViewState* state, uint8_t* viewport_pixels,
+    size_t viewport_pixel_count, int viewport_stride);
 int M11_GameView_RenderDm1IigsEntranceC255(
     M11_GameViewState* state, uint8_t* viewport_pixels,
     size_t viewport_pixel_count, int viewport_stride);

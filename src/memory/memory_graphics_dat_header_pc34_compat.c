@@ -9,36 +9,81 @@
 #define GRAPHICS_DAT_NEW_FORMAT_MASK 0x8000u
 #define GRAPHICS_DAT_NEW_FORMAT_ID_MASK 0x7FFFu
 
-static int read_u16_le(FILE* file, unsigned short* outValue) {
+/* F0479 uses the same bounded cursor for file and immutable archive data.
+ * The file cursor is private to this header transaction. */
+typedef struct GraphicsDatHeaderReader {
+        struct MemoryGraphicsDatState_Compat *state;
+        long position;
+} GraphicsDatHeaderReader;
+
+static int graphics_header_seek(GraphicsDatHeaderReader *reader,
+                                long offset, int origin) {
+        long position;
+        if (!reader || !reader->state) return -1;
+        if (origin == SEEK_END) {
+                if (offset > 0 || offset < -reader->state->fileSize) return -1;
+                position = reader->state->fileSize + offset;
+        } else if (origin == SEEK_SET) {
+                position = offset;
+        } else {
+                return -1;
+        }
+        if (position < 0 || position > reader->state->fileSize) return -1;
+        if (!reader->state->memoryData &&
+            (!reader->state->file ||
+             fseek(reader->state->file, position, SEEK_SET) != 0)) return -1;
+        reader->position = position;
+        return 0;
+}
+
+static size_t graphics_header_read(GraphicsDatHeaderReader *reader,
+                                   void *destination, size_t count) {
+        size_t actual;
+        if (!reader || !reader->state || reader->position < 0 ||
+            reader->position > reader->state->fileSize ||
+            count > (size_t)(reader->state->fileSize - reader->position)) return 0;
+        if (reader->state->memoryData) {
+                memcpy(destination, reader->state->memoryData + reader->position, count);
+                actual = count;
+        } else if (reader->state->file) {
+                actual = fread(destination, 1, count, reader->state->file);
+        } else {
+                return 0;
+        }
+        reader->position += (long)actual;
+        return actual;
+}
+
+static int read_u16_le(GraphicsDatHeaderReader* file, unsigned short* outValue) {
         unsigned char bytes[2];
 
 
-        if (fread(bytes, 1, 2, file) != 2) {
+        if (graphics_header_read(file, bytes, 2) != 2) {
                 return 0;
         }
         *outValue = (unsigned short)(bytes[0] | ((unsigned short)bytes[1] << 8));
         return 1;
 }
 
-static int read_u16_be(FILE* file, unsigned short* outValue) {
+static int read_u16_be(GraphicsDatHeaderReader* file, unsigned short* outValue) {
         unsigned char bytes[2];
 
 
-        if (fread(bytes, 1, 2, file) != 2) {
+        if (graphics_header_read(file, bytes, 2) != 2) {
                 return 0;
         }
         *outValue = (unsigned short)(((unsigned short)bytes[0] << 8) | bytes[1]);
         return 1;
 }
 
-static int read_u16_ordered(FILE* file,
+static int read_u16_ordered(GraphicsDatHeaderReader* file,
                             unsigned short* outValue,
                             int bigEndian) {
         return bigEndian ? read_u16_be(file, outValue)
                          : read_u16_le(file, outValue);
 }
 
-static int read_u16_array(FILE* file,
+static int read_u16_array(GraphicsDatHeaderReader* file,
                           unsigned short* outValues,
                           unsigned short count,
                           int bigEndian) {
@@ -53,7 +98,7 @@ static int read_u16_array(FILE* file,
         return 1;
 }
 
-static int read_width_height_array(FILE* file,
+static int read_width_height_array(GraphicsDatHeaderReader* file,
                                    struct GraphicWidthHeight_Compat* outValues,
                                    unsigned short count,
                                    int bigEndian) {
@@ -69,7 +114,7 @@ static int read_width_height_array(FILE* file,
         return 1;
 }
 
-static int legacy_graphics_dat_extent_matches(FILE* file,
+static int legacy_graphics_dat_extent_matches(GraphicsDatHeaderReader* file,
                                               unsigned short graphicCount,
                                               int bigEndian,
                                               long actualFileSize) {
@@ -83,7 +128,7 @@ static int legacy_graphics_dat_extent_matches(FILE* file,
         expectedFileSize = (long)sizeof(short) +
             (long)graphicCount * (long)(sizeof(short) * 2);
         if (expectedFileSize > actualFileSize ||
-            fseek(file, (long)sizeof(short), SEEK_SET) != 0) {
+            graphics_header_seek(file, (long)sizeof(short), SEEK_SET) != 0) {
                 return 0;
         }
         for (i = 0; i < graphicCount; ++i) {
@@ -109,6 +154,7 @@ static int parse_graphics_dat_header_from_open_state(
 struct MemoryGraphicsDatState_Compat* state SEPARATOR
 struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
 {
+        GraphicsDatHeaderReader reader = { state, 0 };
         unsigned short signatureOrCount;
         unsigned short littleEndianCount;
         unsigned short bigEndianCount;
@@ -117,11 +163,11 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
         int littleEndianExtentMatches;
         int bigEndianExtentMatches;
         long actualFileSize;
-        if (fseek(state->file, 0, SEEK_SET) != 0) {
+        if (graphics_header_seek(&reader, 0, SEEK_SET) != 0) {
                 F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                 return 0;
         }
-        if (!read_u16_le(state->file, &signatureOrCount)) {
+        if (!read_u16_le(&reader, &signatureOrCount)) {
                 F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                 return 0;
         }
@@ -137,7 +183,7 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
         if ((signatureOrCount & GRAPHICS_DAT_NEW_FORMAT_MASK) != 0) {
                 header->format = (int)(signatureOrCount & GRAPHICS_DAT_NEW_FORMAT_ID_MASK);
                 if ((header->format != 1) ||
-                    !read_u16_ordered(state->file,
+                    !read_u16_ordered(&reader,
                                       &header->graphicCount,
                                       bigEndian)) {
                         F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
@@ -146,8 +192,8 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
         } else {
                 /* Legacy CSB archives have no 0x8001 marker. Select the byte
                  * order only when its size table reaches the real file end. */
-                if (fseek(state->file, 0, SEEK_END) != 0 ||
-                    (actualFileSize = ftell(state->file)) < (long)sizeof(short)) {
+                if (graphics_header_seek(&reader, 0, SEEK_END) != 0 ||
+                    (actualFileSize = reader.position) < (long)sizeof(short)) {
                         F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                         return 0;
                 }
@@ -155,9 +201,9 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
                 bigEndianCount = (unsigned short)(((signatureOrCount & 0x00ffu) << 8) |
                                                    ((signatureOrCount & 0xff00u) >> 8));
                 littleEndianExtentMatches = legacy_graphics_dat_extent_matches(
-                    state->file, littleEndianCount, 0, actualFileSize);
+                    &reader, littleEndianCount, 0, actualFileSize);
                 bigEndianExtentMatches = legacy_graphics_dat_extent_matches(
-                    state->file, bigEndianCount, 1, actualFileSize);
+                    &reader, bigEndianCount, 1, actualFileSize);
                 if (littleEndianExtentMatches == bigEndianExtentMatches) {
                         F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                         return 0;
@@ -165,7 +211,7 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
                 bigEndian = bigEndianExtentMatches;
                 header->format = 0;
                 header->graphicCount = bigEndian ? bigEndianCount : littleEndianCount;
-                if (fseek(state->file, (long)sizeof(short), SEEK_SET) != 0) {
+                if (graphics_header_seek(&reader, (long)sizeof(short), SEEK_SET) != 0) {
                         F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                         return 0;
                 }
@@ -189,11 +235,11 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
                 F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(state);
                 return 0;
         }
-        if (!read_u16_array(state->file,
+        if (!read_u16_array(&reader,
                             header->compressedByteCounts,
                             header->graphicCount,
                             bigEndian)
-         || !read_u16_array(state->file,
+         || !read_u16_array(&reader,
                             header->decompressedByteCounts,
                             header->graphicCount,
                             bigEndian)) {
@@ -202,7 +248,7 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
                 return 0;
         }
         if (header->format == 1) {
-                if (!read_width_height_array(state->file,
+                if (!read_width_height_array(&reader,
                                              header->widthHeight,
                                              header->graphicCount,
                                              bigEndian)) {
@@ -217,11 +263,11 @@ struct MemoryGraphicsDatHeader_Compat* header FINAL_SEPARATOR
                             header->graphicCount,
                             header->compressedByteCounts,
                             i);
-                        if ((fseek(state->file, offset, SEEK_SET) != 0)
-                         || !read_u16_ordered(state->file,
+                        if ((graphics_header_seek(&reader, offset, SEEK_SET) != 0)
+                         || !read_u16_ordered(&reader,
                                               &header->widthHeight[i].Width,
                                               bigEndian)
-                         || !read_u16_ordered(state->file,
+                         || !read_u16_ordered(&reader,
                                               &header->widthHeight[i].Height,
                                               bigEndian)) {
                                 F0479_MEMORY_FreeGraphicsDatHeader_Compat(header);
