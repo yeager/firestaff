@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected JP glyph and tile ownership and verify the regional main palette handoff. Strict gameplay remains partial.
+
 - Extend native Theron regional display and main-path ownership, and support JP CD subchannels. Strict gameplay remains partial.
 
 - Extend native Theron display continuation and support JP CD subchannel symbols. Strict gameplay remains partial.

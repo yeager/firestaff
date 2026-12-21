@@ -1453,6 +1453,20 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                     goto fault;
                 g->scene_init_subphase=0;
             }
+        } else if (g->scene_init_subphase==9u) {
+            uint16_t pc=cpu->pc;
+            TheronV1NativeMainInitResult r=theron_v1_native_main_init_step(
+                &g->scene_init_source,&g->scene_init,bus,cpu,&cycles);
+            if (r==THERON_MAIN_INIT_INVALID) goto fault;
+            if (cpu->pc==g->scene_init_outer_pc && cpu->sp==g->scene_init_outer_sp) {
+                uint16_t base=g->scene_init_source.palette_pc;
+                if (pc!=base+0x38u && pc!=base+0x43u) goto fault;
+                g->scene_init_active=false;
+                g->scene_init_subphase=0;
+                if (!theron_v1_native_scene_main_owns(&g->scene_main_source,bus,cpu->pc))
+                    goto fault;
+                g->scene_main_active=true;
+            }
         } else if (g->scene_init_subphase==8u) {
             if (!theron_v1_native_game_command_helper_step(bus,cpu,
                     g->scene_init_source.wrapper_pc==0x45ddu,&cycles)) goto fault;
@@ -1615,6 +1629,17 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             g->scene_init_subphase=0;
             g->scene_init=(TheronV1NativeMainInit){.active=true,.saved_mpr=t->host->bus.mpr[6]};
             g->scene_init_outer_pc=(uint16_t)(pc+5u);
+            g->scene_init_outer_sp=sp;
+        } else if (r==THERON_NATIVE_MAIN_CALL && g->scene_init_enabled &&
+            pc==(g->scene_main_source.display_pc==0x4222u ? 0x4837u : 0x483du) &&
+            cpu->pc==g->scene_init_source.palette_pc) {
+            /* The main loop calls the same palette selector as initialization.
+             * Keep the live JSR frame while the selector owns the CPU. */
+            g->scene_main_active=false;
+            g->scene_init_active=true;
+            g->scene_init_subphase=9;
+            g->scene_init=(TheronV1NativeMainInit){0};
+            g->scene_init_outer_pc=(uint16_t)(pc+3u);
             g->scene_init_outer_sp=sp;
         } else if (r==THERON_NATIVE_MAIN_CALL) {
             g->scene_main_waiting=true;

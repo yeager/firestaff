@@ -4212,6 +4212,24 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The selected $A190 glyph calls System Card $E060. Its
+         * $6C caller frame is distinct from the ordinary $6B glyphs.
+         * Stop at $A19A after the firmware restores the caller windows. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0xe060u || h->cpu.pc==0xf124u ||
+             h->cpu.pc==0xf127u || h->cpu.pc==0xf129u || h->cpu.pc==0xf12bu ||
+             (h->cpu.pc>=0xf12cu && h->cpu.pc<=0xf27du) ||
+             (h->cpu.pc>=0xf2ccu && h->cpu.pc<=0xf308u)) &&
+            h->bus.mpr[2]==0x68u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(theron_v1_native_loaded_entry_step(&h->bus,&h->cpu,&cycles)!=
+                    THERON_LOADED_ENTRY_STEP || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* $A144 selects the glyph output path. The BIOS path uses
          * an interrupt-atomic alternating-source transfer before its JSR. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
@@ -4254,6 +4272,62 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if(!ok || !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* Resume the selected first tile at $A239. The address
+         * helper uses the JSR return and the second tile has a new frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa239u && h->cpu.pc<=0xa23fu) ||
+             (h->cpu.pc>=0xa3fbu && h->cpu.pc<=0xa406u)) &&
+            gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            bool ok=h->cpu.pc>=0xa3fbu ?
+                gr_jp_tile_caller_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                gr_jp_pose_caller_step(&h->bus,&h->cpu,&cycles,0xd9u);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The first tile of the selected glyph retains the JSR $A236
+         * return. Clock the VDC transfers before resuming the caller. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xa357u && h->cpu.pc<=0xa3fau &&
+            h->cpu.sp==0xd4u && gr_jp_tile_call_frame(&h->bus,0xd9u)) {
+            unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            if(h->cpu.pc==0xa37du || h->cpu.pc==0xa386u ||
+               h->cpu.pc==0xa3e9u || h->cpu.pc==0xa3f2u) {
+                if(!gr_jp_tile_vdc_transfer(&b->tia,&h->bus,&h->cpu,0xd9u,ratio))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!gr_jp_compact_tile_setup_step(&h->bus,&h->cpu,&cycles,0xd9u) &&
+               !gr_jp_tile_vdc_step(&h->bus,&h->cpu,&cycles,0xd9u))
+                return boundary(b,0);
+            if(!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* After System Card returns, the selected $6C glyph frame
+         * normalizes and expands its bitmap before calling $A357. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xa19au && h->cpu.pc<=0xa236u &&
+            gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            bool ok=h->cpu.pc<=0xa208u ?
+                gr_jp_normalize_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                gr_jp_glyph_copy_step(&h->bus,&h->cpu,&cycles,0xd9u);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         /* The selected display wrapper uses the same glyph code as the

@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — verify selected JP glyph continuation
+
+Original-media bridge tests now cover the selected JP display through the
+System Card glyph, normalization and clocked tile transfer. Timed JP and US
+tests cover the native main far return and palette selector. Strict replay
+still stops at JP $A120 and US $BACD with zero position changes.
+
 ## 2026-12-21 — extend regional display and native main ownership
 
 Original-media tests cover JP selected glyph dispatch, the live US pointer

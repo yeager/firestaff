@@ -1,3 +1,4 @@
+#include "theron_v1_scene_jp_bios_glyph.h"
 #include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_host_physical_pad.h"
 #include "theron_v1_host_pad_adapter.h"
@@ -3237,6 +3238,101 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 (uint16_t)(0x2f54u+j))==pair[j&1u]);
                         assert(startup_read(&(StartupBus){&ph->bus,false},0x2f53)==before &&
                             startup_read(&(StartupBus){&ph->bus,false},0x2f74)==after);
+                        /* Firmware is optional for this original-disc test.
+                         * The font binder authenticates the extracted bitmap. */
+                        const char *cardpath=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+                        if(cardpath) {
+                            FILE *cardfile=fopen(cardpath,"rb");
+                            assert(cardfile && !fseek(cardfile,0,SEEK_END));
+                            long size=ftell(cardfile);
+                            assert(size==THERON_V1_JP_SYSTEM_CARD_SIZE &&
+                                !fseek(cardfile,0,SEEK_SET));
+                            uint8_t *card=malloc((size_t)size);
+                            assert(card && fread(card,1,(size_t)size,cardfile)==(size_t)size);
+                            fclose(cardfile);
+                            TheronV1JpFontAsset font={0};
+                            assert(theron_v1_jp_font_asset_bind(&font,card+512u+0x10000u,
+                                THERON_V1_JP_FONT_BYTES));
+                            ph->bus.jp_font=&font;
+                            unsigned cycles=0;
+                            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21d5,0));
+                            assert(theron_v1_native_loaded_entry_step(&ph->bus,&ph->cpu,
+                                &cycles)==THERON_LOADED_ENTRY_INVALID);
+                            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21d5,0x99));
+                            n=0;
+                            while(ph->cpu.pc!=0xa19au && n++<30000u) {
+                                probe->remaining=0;
+                                TheronV1BootBridgeResult rr=
+                                    theron_v1_native_boot_bridge_step(probe,1000);
+                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                                    "JP BIOS stop pc=%04x sp=%02x n=%u rr=%d\n",
+                                    ph->cpu.pc,ph->cpu.sp,n,rr);
+                                assert(rr==THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(n<30000u && ph->cpu.sp==0xd6u &&
+                                ph->bus.mpr[5]==0x71u && ph->bus.mpr[6]==0x6cu);
+                            /* The selected caller resumes at $A19A and
+                             * expands the bitmap before its $A357 JSR. */
+                            uint8_t count=startup_read(&(StartupBus){&ph->bus,false},0x2008);
+                            n=0;
+                            while(ph->cpu.pc!=0xa357u && n++<30000u) {
+                                probe->remaining=0;
+                                TheronV1BootBridgeResult rr=
+                                    theron_v1_native_boot_bridge_step(probe,1000);
+                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                                    "JP normalize stop pc=%04x sp=%02x n=%u rr=%d\n",
+                                    ph->cpu.pc,ph->cpu.sp,n,rr);
+                                assert(rr==THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(n<30000u && ph->cpu.sp==0xd4u &&
+                                startup_jp_stack_word(&ph->bus,0x21d5,0xa238u) &&
+                                startup_read(&(StartupBus){&ph->bus,false},0x2008)==
+                                    (uint8_t)(count-1u));
+                            /* The selected first tile calls the VDC setup
+                             * with its own live $A238 return word. */
+                            assert(gr_jp_tile_call_frame(&ph->bus,0xd9u));
+                            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21d5,0));
+                            assert(!gr_jp_tile_call_frame(&ph->bus,0xd9u));
+                            assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21d5,0x38));
+                            unsigned transfers=0;
+                            n=0;
+                            while(ph->cpu.pc!=0xa239u && n++<30000u) {
+                                if(ph->cpu.pc==0xa37du || ph->cpu.pc==0xa386u ||
+                                   ph->cpu.pc==0xa3e9u || ph->cpu.pc==0xa3f2u)
+                                    ++transfers;
+                                probe->remaining=0;
+                                TheronV1BootBridgeResult rr=
+                                    theron_v1_native_boot_bridge_step(probe,1000);
+                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                                    "JP tile stop pc=%04x sp=%02x n=%u rr=%d\n",
+                                    ph->cpu.pc,ph->cpu.sp,n,rr);
+                                assert(rr==THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(n<30000u && transfers>=3u && ph->cpu.sp==0xd6u &&
+                                !probe->tia.active);
+                            /* The first tile returns to $A239. Its
+                             * address helper precedes a second tile call. */
+                            unsigned helpers=0, tiles=0;
+                            n=0;
+                            while(ph->cpu.pc!=0xa242u && n++<30000u) {
+                                if(ph->cpu.pc==0xa3fbu) ++helpers;
+                                if(ph->cpu.pc==0xa357u) {
+                                    ++tiles;
+                                    assert(startup_jp_stack_word(&ph->bus,0x21d5,0xa241u));
+                                }
+                                probe->remaining=0;
+                                TheronV1BootBridgeResult rr=
+                                    theron_v1_native_boot_bridge_step(probe,1000);
+                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                                    "JP A239 stop pc=%04x sp=%02x n=%u rr=%d\n",
+                                    ph->cpu.pc,ph->cpu.sp,n,rr);
+                                assert(rr==THERON_BOOT_BRIDGE_STEP);
+                            }
+                            assert(n<30000u && helpers==1u && tiles==1u &&
+                                ph->cpu.sp==0xd6u && !probe->tia.active);
+                            ph->bus.jp_font=NULL;
+                            free(card);
+                        }
                     }
                     for(unsigned j=0;j<sizeof selected_outer;j++)
                         assert(theron_v1_scene_cold_bus_write(&ph->bus,
