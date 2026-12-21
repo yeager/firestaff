@@ -5128,3 +5128,10 @@ The configured 224-word buffer is cleared and uploaded to VDP2 VRAM
 when the configured width matches. The address shadow stores the
 word-addressed offset with its dirty bit. Three SH-2 comparisons cover
 matching and mismatching widths and pre-existing dirty state.
+
+The platform advance helper sequences the verified setup through palette
+uploads and exposes each framebuffer wait to its caller. The caller
+must service the interrupt flags before resuming. A sequencing test
+uses the retail program tables and compares the resulting state with
+the individual projections. PRS3 loading and command-buffer setup
+follow the palette boundary and remain separate.

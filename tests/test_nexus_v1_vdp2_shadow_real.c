@@ -13,11 +13,68 @@ static int read_exact(const char *path, uint8_t *out, size_t size)
     return ok;
 }
 
+static int test_platform_advance(const uint8_t *input)
+{
+    static uint8_t ram[0x100000], expected[0x100000];
+    static uint8_t vram[0x80000], expected_vram[0x80000];
+    static uint8_t aperture[0x3000], expected_aperture[0x3000];
+    Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_START;
+    uint16_t control = 0, expected_control = 0;
+    memcpy(ram, input, sizeof(ram));
+    memcpy(expected, input, sizeof(expected));
+    memset(vram, 0xa5, sizeof(vram));
+    memset(expected_vram, 0xa5, sizeof(expected_vram));
+    memset(aperture, 0x5a, sizeof(aperture));
+    memset(expected_aperture, 0x5a, sizeof(expected_aperture));
+    for (unsigned i = 0; i < 3; ++i) {
+        if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
+                vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 2 ||
+            phase != (Nexus_V1_PlatformPhase)(NEXUS_PLATFORM_WAIT_FIRST + i))
+            return 0;
+        /* A pending request must not advance until the interrupt clears it. */
+        if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
+                vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 2)
+            return 0;
+        memset(ram + 0x97434, 0, 8);
+    }
+    if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
+            vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 1 ||
+        phase != NEXUS_PLATFORM_PALETTE_READY) return 0;
+    if (!nexus_v1_scene_init_platform(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram), &expected_control) ||
+        !nexus_v1_vdp2_scene_init_platform_configs(expected, sizeof(expected), 1) ||
+        !nexus_v1_scene_init_platform_first_background(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram))) return 0;
+    memset(expected + 0x97434, 0, 8);
+    if (!nexus_v1_scene_init_platform_second_background(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram))) return 0;
+    memset(expected + 0x97434, 0, 8);
+    if (!nexus_v1_scene_init_platform_third_background(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram)) ||
+        !nexus_v1_scene_init_platform_fourth_background(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram)) ||
+        !nexus_v1_vdp2_scene_init_platform_color_selections(expected, sizeof(expected), 1) ||
+        !nexus_v1_scene_init_platform_interrupts(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram)) ||
+        !nexus_v1_scene_begin_platform_palette(expected, sizeof(expected), 1)) return 0;
+    memset(expected + 0x97434, 0, 8);
+    if (!nexus_v1_scene_upload_platform_palette(expected, sizeof(expected), 1,
+            expected_aperture, sizeof(expected_aperture))) return 0;
+    return control == expected_control && !memcmp(ram, expected, sizeof(ram)) &&
+        !memcmp(vram, expected_vram, sizeof(vram)) &&
+        !memcmp(aperture, expected_aperture, sizeof(aperture));
+}
+
 int main(int argc, char **argv)
 {
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-advance-test")) {
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF)
+            return 1;
+        return test_platform_advance(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-command-buffer-probe")) {
         static uint8_t vram[0x80000];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||

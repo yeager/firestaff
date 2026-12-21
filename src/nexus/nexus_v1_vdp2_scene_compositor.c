@@ -522,6 +522,66 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
+    uint8_t *ram, size_t size, int verified, uint8_t *vram, size_t vram_size,
+    uint16_t *system_control, uint8_t *aperture, size_t aperture_size)
+{
+    int wait;
+    if (!phase || !ram || size != 0x100000U || !verified || !vram ||
+        vram_size != 0x80000U || !system_control || !aperture ||
+        aperture_size != 0x3000U) return 0;
+    for (;;) {
+        switch (*phase) {
+        case NEXUS_PLATFORM_START:
+            /* Check all source priorities before changing the platform state. */
+            for (unsigned i = 0; i < 4; ++i)
+                if (bus_long(ram + 0x4b94cU + i * 4U) > 7U) return 0;
+            if (!nexus_v1_scene_init_platform(ram, size, verified, vram, vram_size,
+                    system_control) ||
+                !nexus_v1_vdp2_scene_init_platform_configs(ram, size, verified) ||
+                !nexus_v1_scene_init_platform_first_background(ram, size, verified,
+                    vram, vram_size)) return 0;
+            *phase = NEXUS_PLATFORM_WAIT_FIRST;
+            wait = nexus_v1_scene_request_framebuffer(ram, size, verified);
+            break;
+        case NEXUS_PLATFORM_WAIT_FIRST:
+            wait = nexus_v1_scene_poll_framebuffer(ram, size, verified);
+            if (wait != 1) return wait;
+            if (!nexus_v1_scene_init_platform_second_background(ram, size, verified,
+                    vram, vram_size)) return 0;
+            *phase = NEXUS_PLATFORM_WAIT_SECOND;
+            wait = nexus_v1_scene_request_framebuffer(ram, size, verified);
+            break;
+        case NEXUS_PLATFORM_WAIT_SECOND:
+            wait = nexus_v1_scene_poll_framebuffer(ram, size, verified);
+            if (wait != 1) return wait;
+            if (!nexus_v1_scene_init_platform_third_background(ram, size, verified,
+                    vram, vram_size) ||
+                !nexus_v1_scene_init_platform_fourth_background(ram, size, verified,
+                    vram, vram_size) ||
+                !nexus_v1_vdp2_scene_init_platform_color_selections(ram, size, verified) ||
+                !nexus_v1_scene_init_platform_interrupts(ram, size, verified,
+                    vram, vram_size) ||
+                !nexus_v1_scene_begin_platform_palette(ram, size, verified)) return 0;
+            *phase = NEXUS_PLATFORM_WAIT_PALETTE;
+            wait = nexus_v1_scene_request_framebuffer(ram, size, verified);
+            break;
+        case NEXUS_PLATFORM_WAIT_PALETTE:
+            wait = nexus_v1_scene_poll_framebuffer(ram, size, verified);
+            if (wait != 1) return wait;
+            if (!nexus_v1_scene_upload_platform_palette(ram, size, verified,
+                    aperture, aperture_size)) return 0;
+            *phase = NEXUS_PLATFORM_PALETTE_READY;
+            return 1;
+        case NEXUS_PLATFORM_PALETTE_READY:
+            return 1;
+        default:
+            return 0;
+        }
+        if (wait != 1) return wait;
+    }
+}
+
 int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
     int verified, uint8_t *vram, size_t vram_size)
 {
