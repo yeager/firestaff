@@ -304,6 +304,8 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
 void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
 /* Detach owned storage while keeping the source route closed until rebind. */
 void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp);
+/* Request a new video frame for a live binding without retiring its level. */
+int nexus_viewport_request_gameplay_frame(Nexus_Viewport *vp);
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
 /* True when the live party display differs from the last rendered HUD. */
 int nexus_viewport_hud_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *engine);

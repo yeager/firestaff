@@ -3119,7 +3119,8 @@ int main(int argc, char **argv)
                                                                             engine->source = NEXUS_SRC_EXTRACTED;
                                                                             if (nexus_v1_gameplay_session_set_magic_ring(engine, 0, 0) ||
                                                                                 nexus_v1_gameplay_session_set_magic_ring(engine, 6, 1) ||
-                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 0, 1))
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, 0, 1) ||
+                                                                                viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_WAITING)
                                                                                 return 192;
                                                                             nexus_viewport_render(&viewport, engine);
                                                                             if (!nexus_viewport_source_scene_ready(&viewport) ||
@@ -3221,7 +3222,8 @@ int main(int argc, char **argv)
                                                                             }
                                                                             nexus_viewport_render(&viewport, engine);
                                                                             if (!nexus_viewport_source_scene_ready(&viewport) ||
-                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, -1, 0))
+                                                                                !nexus_v1_gameplay_session_set_magic_ring(engine, -1, 0) ||
+                                                                                viewport.source_scene_status != NEXUS_VIEWPORT_SCENE_WAITING)
                                                                                 return 194;
                                                                             engine->source = saved_source;
                                                                             memcpy(engine->data_dir, saved_dir, sizeof(saved_dir));
@@ -3262,6 +3264,15 @@ int main(int argc, char **argv)
                                                                                 if (!nexus_viewport_source_scene_ready(native->viewport) ||
                                                                                     !memcmp(&native_camera, &native_scene->camera, sizeof(native_camera)))
                                                                                     return 254;
+                                                                                if (!nexus_v1_gameplay_session_set_magic_ring(native, 0, 1) ||
+                                                                                    native->viewport->source_scene_status != NEXUS_VIEWPORT_SCENE_WAITING)
+                                                                                    return 284;
+                                                                                nexus_v1_tick(native);
+                                                                                if (!nexus_viewport_source_scene_ready(native->viewport) ||
+                                                                                    !nexus_v1_gameplay_session_set_magic_ring(native, -1, 0))
+                                                                                    return 285;
+                                                                                nexus_v1_tick(native);
+                                                                                if (!nexus_viewport_source_scene_ready(native->viewport)) return 286;
                                                                                 nexus_v1_launcher_shutdown();
                                                                                 {
                                                                                     LauncherCaptureProvider provider = {0};
@@ -3361,7 +3372,10 @@ int main(int argc, char **argv)
                                                                         viewport.source_scene->scene->shading->table_base != state.shading.table_base ||
                                                                         viewport.source_scene->scene->shading->depth_bias != state.shading.depth_bias)
                                                                         return 213;
-                                                                    if (viewport.source_scene->scene->work_ram_high ||
+                                                                    if (!viewport.source_scene->scene->work_ram_high ||
+                                                                        viewport.source_scene->scene->work_ram_high == work_ram ||
+                                                                        memcmp(viewport.source_scene->scene->work_ram_high,
+                                                                            work_ram, (size_t)bytes) ||
                                                                         viewport.source_scene->scene->display == binding.scene->display ||
                                                                         viewport.source_scene->scene->display->display == binding.scene->display->display ||
                                                                         viewport.source_scene->scene->display->vram == binding.scene->display->vram ||

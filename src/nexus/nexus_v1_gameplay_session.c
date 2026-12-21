@@ -376,7 +376,7 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
         return 0;
     if (selection < 0) {
         s->scene.magic_ring = NULL;
-        engine->viewport->source_scene_frame_valid = 0;
+        (void)nexus_viewport_request_gameplay_frame(engine->viewport);
         return 1;
     }
     if (after_scene_verified != 1) return 0;
@@ -404,7 +404,7 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
     if (loaded) s->magic_menu = loaded;
     s->magic_ring = ring;
     s->scene.magic_ring = &s->magic_ring;
-    engine->viewport->source_scene_frame_valid = 0;
+    (void)nexus_viewport_request_gameplay_frame(engine->viewport);
     return 1;
 }
 

@@ -3499,6 +3499,9 @@ The viewport accepts an explicit gameplay scene binding through
 `nexus_viewport_bind_gameplay_scene`. The binding references caller-owned
 scene resources, render workspace, camera state and HUD state. The viewport
 checks the active level bytes and their source receipt before rendering.
+Changing or closing the magic ring requests a new gameplay frame even when
+the player pose and party statistics are unchanged. The request preserves
+depth history and cannot reactivate a retired level binding.
 The host presentation path retains the full 320 by 224 RGBA frame and the
 HUD composed by the scene renderer. A failed bound render is unavailable
 for presentation. The RGBA composition API leaves its output unchanged in

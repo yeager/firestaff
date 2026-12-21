@@ -54,7 +54,15 @@ int main(void)
     viewport.depth_history.next = -400;
     CHECK(nexus_viewport_advance_scene_depth(&viewport) == 1);
     CHECK(!nexus_viewport_source_scene_ready(&viewport));
+    viewport.source_scene_frame_valid = 1;
+    viewport.source_scene_status = NEXUS_VIEWPORT_SCENE_READY;
+    CHECK(nexus_viewport_request_gameplay_frame(&viewport) == 1);
+    CHECK(viewport.source_scene_status == NEXUS_VIEWPORT_SCENE_WAITING);
+    CHECK(!nexus_viewport_source_scene_ready(&viewport));
+    CHECK(viewport.depth_history.current == -400);
     viewport.source_scene_frame_valid = -1;
+    CHECK(nexus_viewport_request_gameplay_frame(&viewport) == 0);
+    CHECK(nexus_viewport_request_gameplay_frame(NULL) == 0);
     viewport.depth_history.next = -500;
     CHECK(nexus_viewport_advance_scene_depth(&viewport) == 0);
     CHECK(nexus_viewport_step_gameplay_view(&viewport, 1) == -1);
