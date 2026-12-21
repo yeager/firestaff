@@ -3744,6 +3744,14 @@ saved override pair at `060970B8/BC` into the renderer bounds. The verifier
 compares both paths against the retail instructions. Invalid depth bounds
 or a shift base outside the supported range leave RAM unchanged.
 
+A separate Ymir `--debug` capture from the Japanese retail save state
+records 61 lower and upper endpoint stores. Run
+`python3 scripts/verify_nexus_ymir_depth_endpoints.py CAPTURE_DUMPS` to
+check the pinned trace files. The read snapshots establish the lower
+selection and the first upper candidate. The second upper candidate is
+covered by the bounded SH-2 verifier. The capture is retained on trv2 at
+`/home/trv2/.codex-scratch/nexus-bound-read-20261221/dumps`.
+
 The bootstrap also executes the bounded viewport stores at
 `06010FB8..06010FF6`. The right and bottom bounds are reduced by six
 before the signed center calculation. The real-data test compares the
