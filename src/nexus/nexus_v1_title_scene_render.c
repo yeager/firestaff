@@ -30,6 +30,23 @@ static uint32_t render_long(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
+void nexus_v1_scene_resolve_render_binding(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size)
+{
+    Nexus_V1_TitleSceneNode nodes[256];
+    uint32_t root, directory;
+    if (!scene || scene->live_scene_root || scene->live_scene_directory ||
+        !scene->work_ram_scene_verified || !scene->work_ram_high || !scene->nodes ||
+        scene->node_count < 2 || scene->node_count > 256) return;
+    for (size_t i = 0; i < scene->node_count; ++i) nodes[i] = scene->nodes[i].node;
+    if (nexus_v1_title_scene_resolve_live_nodes(nodes, scene->node_count, scene->work_ram_high,
+            scene->work_ram_size, scene->work_ram_scene_verified, dm, dm_size,
+            scene->level, scene->dgn, scene->dgn_size, &root, &directory)) {
+        scene->live_scene_root = root;
+        scene->live_scene_directory = directory;
+    }
+}
+
 static int render_live_grid(const Nexus_V1_TitleSceneRenderInput *in,
     const uint8_t **grid, const uint8_t **ids)
 {
@@ -438,6 +455,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         gameplay.grid_far_depth = grid_far_depth;
         gameplay.grid_near_valid = grid_near_valid;
         gameplay.draws = result.draws;
+        gameplay.live_nodes_bound = result.live_nodes_bound;
         *gameplay_receipt = gameplay;
     } else {
         if (display.registers && display.registers_size >= 0x22U &&
@@ -690,18 +708,7 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
         return 0;
     scene.nodes = transforms;
     scene.node_count = count;
-    if (!scene.live_scene_root && !scene.live_scene_directory && scene.work_ram_scene_verified &&
-        scene.work_ram_high && count <= 256) {
-        Nexus_V1_TitleSceneNode nodes[256];
-        uint32_t root, directory;
-        for (size_t i = 0; i < count; ++i) nodes[i] = transforms[i].node;
-        if (nexus_v1_title_scene_resolve_live_nodes(nodes, count, scene.work_ram_high,
-                scene.work_ram_size, scene.work_ram_scene_verified, dm, dm_size,
-                scene.level, scene.dgn, scene.dgn_size, &root, &directory)) {
-            scene.live_scene_root = root;
-            scene.live_scene_directory = directory;
-        }
-    }
+    nexus_v1_scene_resolve_render_binding(&scene, dm, dm_size);
     scene.window = &next_window;
     if (menu) {
         if (menu->source_display_only && !menu->layout && !menu->publication) {
@@ -794,6 +801,7 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    nexus_v1_scene_resolve_render_binding(&scene, dm, dm_size);
     if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
             camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
             &floor_binding)) return 0;

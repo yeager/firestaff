@@ -1,0 +1,125 @@
+#include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_scene_live_binding.h"
+#include "nexus_v1_scene_node.h"
+#include "nexus_v1_scene_project_bound_node.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t ram[0x100000], dm[555144], dgn[280576];
+static uint8_t level_data[321536];
+static Nexus_V1_Level level;
+static Nexus_V1_TitleSceneNode nodes[256];
+static Nexus_V1_TitleSceneTransform transforms[256];
+static Nexus_V1_SceneTransform live[257];
+static Nexus_V1_DgnStructure3Vector vertices[4096], normals[4096], camera[4096], saved_camera[4096];
+static Nexus_V1_DgnStructure3Face faces[4096];
+static uint16_t screen[4096][2], saved_screen[4096][2];
+static unsigned masks[4096], saved_masks[4096];
+static uint32_t flags[4096], saved_flags[4096];
+
+static int check_projections(const uint32_t *addresses, size_t count, uint32_t directory)
+{
+    const int32_t identity[12] = {65536,0,0,0,0,65536,0,0,0,0,65536,0};
+    const int32_t direction[3] = {0,0,0};
+    Nexus_V1_SceneNodeProjectionBuffers b = {
+        vertices, normals, faces, 4096, 4096, 4096, camera, screen, masks, 4096, flags, 4096
+    };
+    size_t walked = 0, accepted = 0;
+    if (!nexus_v1_scene_node_transforms(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
+            dm, sizeof(dm), identity, live, 257, &walked) || walked != count + 1) return 0;
+    for (size_t i = 1; i + 1 < count; ++i) {
+        Nexus_V1_DgnStructure3MeshEntryReceipt bound, direct;
+        size_t nv, nf;
+        if (live[i + 1].address != addresses[i]) return 0;
+        memset(camera, 0, sizeof(camera)); memset(screen, 0, sizeof(screen));
+        if (!nexus_v1_scene_project_bound_node(&live[i + 1], ram, sizeof(ram), 0x06000000u,
+                directory, &level, dgn, sizeof(dgn), direction, -0x140000, -0x1999,
+                -0x3e800, -0x3e800, 256, 256, &b, &bound)) return 0;
+        nv = (size_t)bound.vertex_count; nf = (size_t)bound.face_count;
+        memcpy(saved_camera, camera, sizeof(camera)); memcpy(saved_screen, screen, sizeof(screen));
+        memcpy(saved_masks, masks, sizeof(masks)); memcpy(saved_flags, flags, sizeof(flags));
+        memset(camera, 0, sizeof(camera)); memset(screen, 0, sizeof(screen));
+        if (!nexus_v1_scene_project_entry((int)bound.entry_index, live[i + 1].matrix, &level,
+                dgn, sizeof(dgn), direction, -0x140000, -0x1999, -0x3e800, -0x3e800,
+                256, 256, &b, &direct) || direct.vertex_count != bound.vertex_count ||
+            direct.face_count != bound.face_count || memcmp(camera, saved_camera, nv * sizeof(*camera)) ||
+            memcmp(screen, saved_screen, nv * sizeof(*screen)) ||
+            memcmp(masks, saved_masks, nv * sizeof(*masks)) ||
+            memcmp(flags, saved_flags, nf * sizeof(*flags))) return 0;
+        ++accepted;
+    }
+    return accepted == 15;
+}
+
+static int read_exact(const char *path, uint8_t *data, size_t size)
+{
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fread(data, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    uint32_t root = 0, directory = 0, addresses[256], walk[257];
+    size_t count = 0, walked = 0;
+    Nexus_V1_TitleSceneRenderInput scene = {0};
+    if (argc == 3 && !strcmp(argv[1], "--directory")) {
+        FILE *f = fopen(argv[2], "rb");
+        size_t size;
+        uint32_t expected;
+        if (!f) return 6;
+        size = fread(level_data, 1, sizeof(level_data), f);
+        if (ferror(f) || fgetc(f) != EOF) { fclose(f); return 6; }
+        fclose(f);
+        expected = 0x06010000u + ((uint32_t)level_data[0x10] << 24) +
+            ((uint32_t)level_data[0x11] << 16) + ((uint32_t)level_data[0x12] << 8) +
+            level_data[0x13];
+        if (!nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
+            directory != expected) return 7;
+        level_data[0] ^= 1;
+        if (nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
+            directory != expected) return 8;
+        return 0;
+    }
+    if (argc != 4 || !read_exact(argv[1], ram, sizeof(ram)) ||
+        !read_exact(argv[2], dm, sizeof(dm)) || !read_exact(argv[3], dgn, sizeof(dgn)) ||
+        nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||
+        !nexus_v1_title_scene_graph_from_work_ram(dgn, sizeof(dgn), ram, sizeof(ram),
+            1, 29, 47, 5, nodes, 256, &count) || count != 17 ||
+        !nexus_v1_scene_node_walk(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
+            walk, 257, &walked) || walked != count + 1 ||
+        !nexus_v1_title_scene_resolve_live_nodes(nodes, count, ram, sizeof(ram), 1,
+            dm, sizeof(dm), &level, dgn, sizeof(dgn), &root, &directory) ||
+        root != 0x06049b10u || directory != 0x060d2288u ||
+        !nexus_v1_title_scene_bind_live_nodes(nodes, count, ram, sizeof(ram), 1,
+            root, directory, &level, dgn, sizeof(dgn), addresses, 256)) return 1;
+    for (size_t i = 0; i < count; ++i) {
+        if (addresses[i] != walk[i + 1]) return 2;
+        transforms[i].node = nodes[i];
+    }
+    if (!check_projections(addresses, count, directory)) return 9;
+    scene.nodes = transforms;
+    scene.node_count = count;
+    scene.work_ram_high = ram;
+    scene.work_ram_size = sizeof(ram);
+    scene.work_ram_scene_verified = 1;
+    scene.level = &level;
+    scene.dgn = dgn;
+    scene.dgn_size = sizeof(dgn);
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root != root || scene.live_scene_directory != directory) return 3;
+    scene.live_scene_root = scene.live_scene_directory = 0;
+    transforms[1].node.placement.position[0] ^= 1;
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root || scene.live_scene_directory) return 4;
+    transforms[1].node.placement.position[0] ^= 1;
+    ram[directory - 0x06000000u + 4] ^= 1;
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root || scene.live_scene_directory) return 5;
+    puts("17 live gameplay nodes and relocated LEV01 directory verified");
+    return 0;
+}

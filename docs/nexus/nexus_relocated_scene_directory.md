@@ -804,3 +804,19 @@ resulting frame against source projection. It also checks that a mismatched
 explicit directory is rejected before queueing faces. This covers the captured
 title graph. Moving gameplay graphs still require independently verified
 traversal ownership.
+
+## Live gameplay directories
+
+The same directory layout is resolved for the 16 authenticated Japanese
+levels. The live gameplay renderer enables relocated mesh projection when the
+generated graph matches the actual traversal. The gameplay receipt reports
+whether live binding was used. A graph mismatch leaves the source projection
+active. Explicit bindings are still validated before rendering.
+
+The cold New Game capture contains 17 graph nodes and a relocated LEV01
+directory at `0x060d2288`. The real-data test checks all 16 level directory
+addresses, rejects modified level files and compares the 15 retail mesh
+projections against the source-entry projector. Run
+`ctest -R nexus_live_game_graph` with `FIRESTAFF_NEXUS_DATA_DIR` and
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` set. Moving scene ownership and
+complete pixel parity remain separate verification tasks.

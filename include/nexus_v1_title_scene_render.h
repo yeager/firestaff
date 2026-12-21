@@ -54,6 +54,12 @@ typedef struct {
     uint32_t live_scene_root, live_scene_directory;
 } Nexus_V1_TitleSceneRenderInput;
 
+/* Enable live mesh projection when the generated graph matches the
+ * authenticated program root and loaded level directory. Leave explicit
+ * bindings and unmatched graphs unchanged. */
+void nexus_v1_scene_resolve_render_binding(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size);
+
 #define NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY 256u
 
 /* Prepare an automatic binding after constructing the live graph. The scene
@@ -160,6 +166,7 @@ typedef struct {
     int grid_near_valid;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;
+    int live_nodes_bound;
 } Nexus_V1_GameplaySceneRenderReceipt;
 
 /* Render a source-bound scene using the gameplay VDP2 profile. The caller
