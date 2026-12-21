@@ -176,6 +176,19 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
         memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
         memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12) ||
         memcmp(ram + 0x700b4, captured + 0x700b4, 121 * 12)) goto done;
+    memcpy(ram, before, 0x100000);
+    invalid = layout;
+    invalid.normals = 0x06067634;
+    if (nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+            0x06067634, 0x060d0564, &invalid, ram, 0x100000) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+            0x06067634, 0x060d0564, &layout, ram, 0x100000) ||
+        memcmp(ram + 0x49b10, captured + 0x49b10, 36) ||
+        memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
+        memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12)) goto done;
+    for (size_t i = 0; i < 61; ++i)
+        if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
     ok = 1;
 done:
     free(before);

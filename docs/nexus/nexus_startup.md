@@ -3656,6 +3656,11 @@ and loaded material flags. The supported title window has no ceiling faces.
 The caller supplies the allocations. The real-data test compares both headers,
 484 vertices, 121 faces and 121 normals against Ymir.
 
+`nexus_v1_title_scene_publish_live_graph` combines the mesh and traversal
+publication in one transaction. It derives the radius-five window from the
+live position at `06097088` and checks the supplied allocation ranges for
+overlap. The material state and allocation addresses must already be present.
+
 `nexus_v1_scene_load_work_ram` loads the verified DGN texture bank using the
 live header, palette base and initialized VDP1 free list. It publishes the
 descriptors, the first 32 grid flags, the source counts and the allocator head

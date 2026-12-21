@@ -71,4 +71,12 @@ typedef struct {
 int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size,
     int verified, int32_t center_x, int32_t center_z,
     const Nexus_V1_TitleGridMeshLayout *layout, uint8_t *ram, size_t ram_size);
+
+/* Publish the grid meshes, relocated directory and traversal graph together.
+ * The center is derived from the live title position at 06097088. The caller
+ * owns the allocation addresses and has loaded the scene material state. */
+int nexus_v1_title_scene_publish_live_graph(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, int verified, uint32_t pool_base,
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout,
+    uint8_t *ram, size_t ram_size);
 #endif
