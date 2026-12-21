@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve the native DM1 PC selector switch and door sounds, including the Quit sound wait.
+
+- Enable source-native DM2 JewelCase HUD presentation.
+
 - Use the original Sound Blaster gain for DM1 PC entrance door rattles.
 
 - Include JewelCase in the DM2 DOS selected-status presentation gates.

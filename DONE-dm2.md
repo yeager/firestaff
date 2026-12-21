@@ -3296,3 +3296,17 @@ JewelCase now uses the DOS selected-hero text, indicator and inventory
 portrait gates shared with the English and French PC editions. A focused
 test passed on trv2. Native HUD plan activation and matched-frame raster
 parity remain unverified for JewelCase.
+
+## DOS formation aura raster probe
+
+An isolated production-renderer probe compared all seven original DOS EN
+and FR aura sheets across four positions, directions and tick frames.
+All 448 cases per edition matched the source crop, palette and transparent
+pixels. The probe does not establish full live-frame composition parity.
+
+## JewelCase native HUD plan
+
+JewelCase now uses the DOS source-native HUD plan. The original-media HUD
+command test passed for DOS EN, FR and German JewelCase using an incremental
+local link. The test now binds the source scene-control receipt required by
+the live backdrop. Full interactive JewelCase frame parity remains open.

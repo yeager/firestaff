@@ -10071,3 +10071,10 @@ The PC selector's door rattle now uses Sound Blaster volume 3 through the
 resident sample bank. The focused production probe covered 11 audible and
 20 silent steps, with separate Atari volume ownership. Physical playback
 timing remains unmeasured.
+
+## I34E selector sound ownership
+
+The authenticated PC selector submits switch and door samples through its
+resident Sound Blaster bank at volume 3. Quit now plays and drains the switch
+before leaving, as SELECTOR.C:1026–1038 requires. Focused branch tests and
+the main-loop syntax check passed. Full SDL integration remains unverified.

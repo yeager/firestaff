@@ -5474,7 +5474,7 @@ valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
 and an unmodified retail WIELD/Fireball hit. The photographed New Game
 artifacts remain unresolved.
 
-- Compare the active DOS squad aura raster against a matched original frame;
-  the current original-media checks cover resources and clipping only.
+- Compare the complete active DOS squad composition against a matched original
+  frame. The isolated aura raster passes original EN/FR resource comparisons.
 
-- Verify the JewelCase native HUD plan and compare selected-status pixels against an original frame.
+- Compare complete JewelCase HUD frames against a matched original capture.
