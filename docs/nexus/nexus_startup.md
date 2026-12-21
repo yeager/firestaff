@@ -3751,6 +3751,11 @@ pointer. The SH-2 verifier compares the stores against three snapshot nodes
 and exercises the null-base branch. It relocates output buffers into test
 workspace and preserves the source node bytes. Face-group processing and the
 subsequent transforms remain separate traversal steps.
+`verify_nexus_ymir_bounds_prepare.py` additionally replays all 61 live
+source addresses from a hash-pinned Ymir read trace. It compares native and
+SH-2 stores using the captured RAM image and register values. The capture
+provides source addresses and arguments, while the RAM image is the final
+snapshot of the run.
 
 The face flag path applies the matrix rotation without its translation
 before calculating the normal code. The selected vertex depth markers zero
@@ -5482,3 +5487,10 @@ The launcher can create the owned platform bootstrap with
 program and both fixed resources from the engine's active source.
 The real-resource regression checks that creation reaches the first
 framebuffer boundary without loading a level into the active engine.
+
+The separate `verify_nexus_ymir_node_endpoints.py` compares 61 lower
+selections against register snapshots and writes from two pinned Ymir runs.
+It checks that the upper result includes the first upper candidate. The
+second upper candidate is absent from these register snapshots, so this
+capture does not independently establish the full upper selection. The
+retail instruction replay checks both candidates.
