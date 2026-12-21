@@ -171,3 +171,9 @@ face. The caller supplies the matching resource base and loaded bank.
 `nexus_floor_texture_candidate_real` exercises both captured LEV08 slots with
 a controlled front-facing matrix and a descriptor uploaded from the retail
 DGN. It also checks rejection of an inconsistent resource base.
+
+`nexus_v1_floor_texture_transform` assembles the type-two scene node and
+composes its matrix with the owning parent. The node's traversal order is
+initialized to zero at `060169d4`. The transform witness checks this header
+against the retail instructions and compares 96 controlled node compositions
+with the shared scene transform.

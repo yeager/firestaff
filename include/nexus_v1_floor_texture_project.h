@@ -5,6 +5,12 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_floor_decoration_placement.h"
 
+/* Compose the type-two node's view matrix with its owning scene parent.
+ * The position must have been resolved for this temporary record. */
+int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12], int32_t output[12]);
+
 /* Project the type-two texture cache using its owning scene matrix. The
  * caller supplies the authenticated temporary record and matching projection
  * state. Scratch buffers may change on failure. Material and draw admission

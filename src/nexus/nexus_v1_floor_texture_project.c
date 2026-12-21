@@ -6,6 +6,19 @@ static uint16_t word(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
 
+int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12], int32_t output[12])
+{
+    uint8_t bytes[36] = {0};
+    Nexus_V1_SceneNode node;
+    /* 060169d4..060169d6 initializes the traversal order to zero.
+     * The builder then fills bytes 4..23 and marks the texture at +10. */
+    if (!nexus_v1_floor_texture_scene_node_fields(temporary, position, bytes + 4) ||
+        !nexus_v1_scene_node_decode(bytes, sizeof(bytes), &node)) return 0;
+    return nexus_v1_scene_node_transform(&node, dm, dm_size, parent, output);
+}
+
 int nexus_v1_floor_texture_project(const uint8_t temporary[24],
     const int32_t matrix[12], const int32_t direction[3],
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
