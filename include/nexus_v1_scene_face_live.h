@@ -87,10 +87,19 @@ int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
     uint32_t shade_index, const Nexus_V1_SceneVdp1PacketState *state,
     Nexus_V1_LiveFacePacket *output);
 
-/* Resolve flat polygon fields for renderer modes zero and 0x100 at
- * 0608F87C and 0608F58C. The material and R11 index must belong to this face.
- * Corners, command allocation and linking are handled separately. */
+/* Resolve flat polygon fields for renderer modes zero, 0x100 and 0x200.
+ * The material and R11 index must belong to this face. Mode 0x200 obtains
+ * Gouraud data through the separate per-vertex operation. Corners, command
+ * allocation and linking are handled separately. */
 int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneFaceMaterial *material, uint32_t shade_index,
     Nexus_V1_LiveFlatFields *output);
+
+/* Apply the four per-vertex Gouraud words at 0608F658..0608F72A for
+ * renderer mode 0x200. The face and node addresses refer to live records.
+ * visibility selects the source's front or back lighting path. The returned
+ * word belongs at command offset 28. Invalid spans leave RAM unchanged. */
+int nexus_v1_scene_face_gouraud_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t face_address, uint32_t visibility,
+    uint16_t *gouraud);
 #endif

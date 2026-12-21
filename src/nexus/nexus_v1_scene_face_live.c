@@ -31,6 +31,11 @@ static void live_store_long(uint8_t *p, uint32_t v)
     p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
 }
 
+static int live_overlap(size_t a, size_t an, size_t b, size_t bn)
+{
+    return a < b + bn && b < a + an;
+}
+
 static int live_coordinate(uint16_t v)
 {
     return v < 0x8000u ? (int)v : (int)v - 65536;
@@ -159,11 +164,11 @@ int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verifi
     uint32_t control, table_address;
     size_t table;
     if (!verified || !ram || size != 0x100000u || !bucket || !output) return 0;
-    /* 0608F4DA and 0608F808 select the two textured branches. */
+    /* Renderer modes zero, 0x100 and 0x200 each have a textured path. */
     uint32_t mode = live_long(ram + 0x96880 + 48) & 0x300u;
     if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
         bucket->face.material.projection_mode != 1 ||
-        (mode != 0 && mode != 0x100u)) {
+        (mode != 0 && mode != 0x100u && mode != 0x200u)) {
         *output = result;
         return 1;
     }
@@ -246,20 +251,23 @@ int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
     uint32_t mode = live_long(ram + 0x96880 + 48) & 0x300u;
     if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
         bucket->face.material.projection_mode != 1 ||
-        (mode != 0 && mode != 0x100u)) {
+        (mode != 0 && mode != 0x100u && mode != 0x200u)) {
         *output = result;
         return 1;
     }
-    lighting = mode == 0x100u;
-    workspace = lighting && live_long(ram + 0x96880 + 52) != 0;
+    lighting = mode != 0;
+    workspace = mode == 0x200u || (lighting && live_long(ram + 0x96880 + 52) != 0);
     memcpy(node_before, ram + node + 32, sizeof(node_before));
     if (workspace) {
         if (!live_span(live_long(ram + node + 32), 0, 8, 2, &destination)) return 0;
         memcpy(destination_before, ram + destination, sizeof(destination_before));
     }
-    if (lighting && !nexus_v1_scene_face_palette_live(ram, size, 1, node_address, shade_index, &palette))
-        return 0;
-    if (!lighting) palette.gouraud = 0;
+    if (mode == 0x200u) {
+        if (!nexus_v1_scene_face_gouraud_live(ram, size, 1, node_address,
+                bucket->face.face_address, bucket->face.visibility, &palette.gouraud)) return 0;
+    } else if (lighting) {
+        if (!nexus_v1_scene_face_palette_live(ram, size, 1, node_address, shade_index, &palette)) return 0;
+    } else palette.gouraud = 0;
     packet_state = *state;
     packet_state.gouraud = palette.gouraud;
     if (!nexus_v1_scene_face_texture_live(ram, size, 1, bucket, &texture) ||
@@ -295,6 +303,16 @@ int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verifie
         *output = result;
         return 1;
     }
+    if ((context_mode & 0x300u) == 0x200u) {
+        colour = material->material_control;
+        if (material->palette_mode == 8u)
+            colour = (colour << 2) + live_long(ram + 0x96880 + 60);
+        result.control = (context_mode & 0xc000u) ? 0x1005u : 0x1004u;
+        result.pmod = (uint16_t)(material->state_pmod | live_long(ram + 0x96880 + 16) | 4u);
+        result.colour = (uint16_t)colour;
+        *output = result;
+        return 1;
+    }
     if ((context_mode & 0x300u) != 0x100u) return 0;
     if (material->projection_mode == 2) {
         size_t pointer, entry;
@@ -316,5 +334,52 @@ int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verifie
     result.pmod = (uint16_t)(material->state_pmod | live_long(ram + 0x96880 + 16));
     result.colour = (uint16_t)colour;
     *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_gouraud_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t face_address, uint32_t visibility,
+    uint16_t *gouraud)
+{
+    size_t node, face, destination, lighting, table, pointer = 0;
+    uint32_t target, count, workspace, colours, values;
+    uint16_t words[4];
+    if (!verified || !ram || size != 0x100000u || !gouraud ||
+        (live_long(ram + 0x96880 + 48) & 0x300u) != 0x200u ||
+        !live_span(node_address, 0, 40, 4, &node) ||
+        !live_span(face_address, 0, 8, 2, &face)) return 0;
+    target = live_long(ram + node + 32);
+    count = live_long(ram + node + 36);
+    workspace = live_long(ram + 0x96880 + 52);
+    values = live_long(ram + 0x96880 + 36);
+    colours = UINT32_C(0x0608f8fc);
+    if (workspace) {
+        if (!live_span(workspace, 0, 4, 4, &pointer)) return 0;
+        colours = live_long(ram + pointer);
+        if (live_overlap(pointer, 4, node + 32, 8)) return 0;
+    }
+    if (!live_span(target, 0, 8, 2, &destination) ||
+        live_overlap(destination, 8, node + 32, 8) ||
+        live_overlap(face, 8, node + 32, 8) || live_overlap(face, 8, destination, 8) ||
+        live_overlap(0x96880 + 36, 20, node + 32, 8) ||
+        live_overlap(0x96880 + 36, 20, destination, 8) ||
+        (workspace && live_overlap(pointer, 4, destination, 8))) return 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        uint32_t index = live_word(ram + face + i*2u), level;
+        if (!live_span(values, (uint64_t)index * 4u, 4, 4, &lighting) ||
+            live_overlap(lighting, 4, node + 32, 8) || live_overlap(lighting, 4, destination, 8)) return 0;
+        level = live_long(ram + lighting);
+        if (visibility & UINT32_C(0x80000000)) level = 31u - level;
+        if (!live_span(colours, (uint32_t)(level << 1), 2, 2, &table) ||
+            live_overlap(table, 2, node + 32, 8) || live_overlap(table, 2, destination, 8)) return 0;
+        words[i] = live_word(ram + table);
+    }
+    live_store_long(ram + node + 36, count + 1u);
+    live_store_long(ram + node + 32, target + 8u);
+    for (unsigned i = 0; i < 4; ++i) {
+        ram[destination + 2u*i] = (uint8_t)(words[i] >> 8);
+        ram[destination + 2u*i + 1] = (uint8_t)words[i];
+    }
+    *gouraud = (uint16_t)count;
     return 1;
 }

@@ -5871,9 +5871,19 @@ stores if command resolution fails. The caller still supplies the live bucket,
 lighting index and link state and owns command allocation and submission.
 
 `nexus_v1_scene_face_flat_fields` resolves flat polygon fields for renderer
-modes zero and 0x100. The unlit path uses the material colour directly.
+modes zero, 0x100 and 0x200. The unlit path uses the material colour directly.
 The lit path follows the indexed colour path for material mode 2 and the
-RGB lighting calculation for the other flat modes. The renderer's high mode
-bits select the control word. The replay compares 96 controlled combinations
-with the retail SH-2 instructions. This helper leaves corner handling and
-command allocation to the caller. Renderer mode 0x200 remains separate.
+RGB lighting calculation for the other flat modes in renderer mode 0x100.
+Mode 0x200 uses the material colour and a separate per-vertex Gouraud table.
+The renderer's high mode bits select the control word. The replay compares
+144 controlled combinations with the retail SH-2 instructions. This helper
+leaves corner handling and command allocation to the caller.
+
+`nexus_v1_scene_face_gouraud_live` implements the mode-0x200 per-vertex
+palette stores. It reads the live vertex lighting values and selects the
+front or back lookup from the visibility sign. It advances the node's
+destination and count and returns the command's Gouraud word. It supports
+work-RAM destinations and rejects overlapping input and output spans.
+The textured packet composer also uses this operation in mode 0x200.
+The replay checks both visibility directions with the default and supplied
+lookup tables against the SH-2 stores.

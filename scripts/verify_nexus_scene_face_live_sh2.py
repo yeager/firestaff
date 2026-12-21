@@ -158,6 +158,9 @@ def main():
     flat = library.nexus_v1_scene_face_flat_fields
     flat.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(Material),
                      ctypes.c_uint32, ctypes.POINTER(Flat)]
+    gouraud = library.nexus_v1_scene_face_gouraud_live
+    gouraud.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                        ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint16)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -250,6 +253,7 @@ def main():
     check_texture(image, node, vis_end, bucket, texture, clip, packet)
     check_palette(image, node, palette)
     check_flat(image, flat)
+    check_gouraud(image, node, face, gouraud)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -265,8 +269,41 @@ def main():
           "unavailable final-RAM operands", skipped)
 
 
+def check_gouraud(image, node, face, gouraud):
+    for workspace in (False, True):
+        for back in (False, True):
+            changed = bytearray(image)
+            def put(offset, value):
+                changed[offset:offset+4] = value.to_bytes(4, "big")
+            put(0x96880+48, 0x200)
+            put(0x96880+36, BASE+0xd0000)
+            put(0x96880+52, BASE+0xff200 if workspace else 0)
+            put(0xff200, BASE+0x747a8)
+            put(node-BASE+32, BASE+0xff300)
+            put(node-BASE+36, 0x1234)
+            for i in range(4):
+                index = int.from_bytes(changed[face-BASE+i*2:face-BASE+i*2+2], "big")
+                put(0xd0000+index*4, index % 32)
+            machine = GateMachine(bytes(changed))
+            stack, packet = BASE+0xff000, BASE+0xff100
+            machine.r[4], machine.r[5], machine.r[9], machine.r[12], machine.r[14] = (
+                node, BASE+0x96880, face, packet, stack)
+            machine.write(stack+24, 4, BASE+0xd0000)
+            machine.write(stack+40, 4, 2 if back else 1)
+            machine.run(0x608f658, {0x608f72a})
+            buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+            result = ctypes.c_uint16()
+            if not gouraud(buf, len(changed), 1, node, face, 0x80000000 if back else 0,
+                           ctypes.byref(result)) or result.value != machine.read(packet+28, 2):
+                raise ValueError("Gouraud allocation differs")
+            for address in (node+32, node+34, node+36, node+38,
+                            BASE+0xff300, BASE+0xff302, BASE+0xff304, BASE+0xff306):
+                if int.from_bytes(buf.raw[address-BASE:address-BASE+2], "big") != machine.read(address, 2):
+                    raise ValueError("Gouraud store differs")
+
+
 def check_flat(image, flat):
-    for mode in (0, 0x100, 0x4000, 0x4100):
+    for mode in (0, 0x100, 0x200, 0x4000, 0x4100, 0x4200):
         for projection in (0, 2, 3):
             for palette in (0, 8):
                 for shade in (0, 1, 16, 31):
@@ -286,7 +323,8 @@ def check_flat(image, flat):
                     machine.write(stack+48, 4, material.pmod)
                     machine.write(stack+52, 4, palette)
                     machine.write(packet+28, 2, 0)
-                    machine.run(0x608f58c if mode & 0x100 else 0x608f87c, {0x608f8ce})
+                    entry = 0x608f79c if mode & 0x200 else 0x608f58c if mode & 0x100 else 0x608f87c
+                    machine.run(entry, {0x608f8ce})
                     buf = ctypes.create_string_buffer(bytes(changed), len(changed))
                     result = Flat()
                     if not flat(buf, len(changed), 1, ctypes.byref(material), shade, ctypes.byref(result)):
@@ -333,7 +371,7 @@ def check_palette(image, node, palette):
 
 
 def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
-    for mode, material_mode in ((0x100, 1), (0x100, 0), (0, 1), (0x200, 1)):
+    for mode, material_mode in ((0x100, 1), (0x100, 0), (0, 1), (0x200, 1), (0x200, 0)):
         changed = bytearray(image)
         def put(offset, value):
             changed[offset:offset+4] = (value & 0xffffffff).to_bytes(4, "big")
@@ -344,13 +382,21 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
         put(0x96888, 1024)
         put(0x96880 + 48, mode)
         put(0x96880 + 52, 0)
+        if mode == 0x200:
+            put(0x96880 + 36, BASE+0xd0000)
+            put(node-BASE+32, BASE+0xff300)
+            put(node-BASE+36, 0x1234)
+            face = int.from_bytes(changed[node-BASE+4:node-BASE+8], "big")
+            for i in range(4):
+                index = int.from_bytes(changed[face-BASE+i*2:face-BASE+i*2+2], "big")
+                put(0xd0000+index*4, index % 32)
         native = ctypes.create_string_buffer(bytes(changed), len(changed))
         b, result = Bucket(), Texture()
         if not bucket(native, len(changed), 1, node, 0, 65536, ctypes.byref(b)) or not b.has_bucket:
             raise ValueError("Texture seed has no bucket")
         if not texture(native, len(changed), 1, ctypes.byref(b), ctypes.byref(result)):
             raise ValueError("Texture resolution failed")
-        if bool(result.textured) != (mode in (0, 0x100) and material_mode == 1):
+        if bool(result.textured) != (mode in (0, 0x100, 0x200) and material_mode == 1):
             raise ValueError("Texture branch differs")
         if not result.textured:
             continue
@@ -365,6 +411,9 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
         stack, packet = BASE + 0xff000, BASE + 0xff100
         machine.r[4], machine.r[5], machine.r[10], machine.r[12], machine.r[13], machine.r[14] = (
             node, BASE + 0x96880, b.face.material.control, packet, control.value, stack)
+        machine.r[9] = b.face.address
+        machine.write(stack + 24, 4, BASE+0xd0000)
+        machine.write(stack + 40, 4, 2 if b.face.visibility & 0x80000000 else 1)
         machine.write(stack + 28, 4, mode)
         machine.write(stack + 44, 4, b.face.material.mode)
         machine.write(stack + 48, 4, b.face.material.pmod)
@@ -400,7 +449,8 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
                         fields.source, fields.size]
             for corner in result.command.corners:
                 expected.extend((corner >> 16, corner & 65535))
-            gouraud = (0x1234 if workspace else (1 + int.from_bytes(staged[0x96880+56:0x96880+60], "big")) & 65535) if mode else 0
+            gouraud = (0x1234 if mode == 0x200 or workspace else
+                       (1 + int.from_bytes(staged[0x96880+56:0x96880+60], "big")) & 65535) if mode else 0
             if words != expected + [gouraud, state.reserved]:
                 raise ValueError("Composed packet differs")
             if workspace and mode:
