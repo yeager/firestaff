@@ -5931,3 +5931,24 @@ establish that relationship or schedule rendering.
 relocated rows from the pinned Ymir capture. Controlled changes exercise masked
 stores and rejection without modifying the image. This checks serialization,
 not the correctness of the projection or a complete frame.
+
+### Live node pointer traces
+
+Three Ymir `--debug` runs loaded the same authenticated Japanese state in
+CLI slot 3, then pressed A at capture frame 1 for two frames. Each captured
+four frames. The read filters were 0608F07C, 0608F080 and 0608F0C2, with
+register snapshots and no dropped rows. The [operator evidence](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-node-20261221/)
+contains the separate receipts, register traces and final high-RAM images.
+
+The 244 entry reads and 244 pointer reads agree in CPU/frame order on the
+node and projection pointers. The 648 gate reads admit source-ordered
+correspondences using the 12-byte face and 4-byte visibility strides. Of
+these, 580 have one candidate entry under the ordering constraint, 64 have
+three and four have five. The runs have different final RAM hashes and
+cannot establish a unique live association for the ambiguous entries or
+cross-CPU order. These traces do not establish frame parity.
+
+```sh
+python3 -B scripts/analyze_nexus_live_node_trace.py <evidence-directory>
+```
