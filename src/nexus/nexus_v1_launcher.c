@@ -9589,6 +9589,17 @@ static int nexus_v1_launcher_resume_preflight(Nexus_V1_Engine *engine,
     return result;
 }
 
+int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_BkrContinuePose candidate;
+    if (!engine || !pose || !nexus_v1_bkr_continue_pose(payload, &candidate) ||
+        nexus_v1_launcher_resume_preflight(engine, candidate.level, candidate.x, candidate.y) != 1)
+        return 0;
+    *pose = candidate;
+    return 1;
+}
+
 int nexus_v1_launcher_resume_from_save_path(
     const char *save_path,
     Nexus_V1_LightRuntime *light_runtime,

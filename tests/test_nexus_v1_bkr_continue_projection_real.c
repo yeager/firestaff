@@ -1,4 +1,5 @@
 #include "nexus_v1_bkr_continue_projection.h"
+#include "nexus_v1_launcher.h"
 #include "nexus_v1_movement.h"
 #include "firestaff_x68k_media_receipt.h"
 
@@ -407,6 +408,37 @@ static int check_card(const char *root, const Corpus *c)
             nexus_v1_bkr_continue_describe_world(&entries[0], damaged,
                 sizeof(damaged), &world) || memcmp(&world, &previous, sizeof(world)))
             return 0;
+    }
+    {
+        const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
+        if (level_dir && *level_dir) {
+            Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
+            Nexus_V1_BkrContinuePose selected, before_pose;
+            int ok = 0;
+            if (!engine || strlen(level_dir) >= sizeof(engine->data_dir)) {
+                free(engine);
+                return 0;
+            }
+            engine->source = NEXUS_SRC_EXTRACTED;
+            strcpy(engine->data_dir, level_dir);
+            if (!nexus_v1_launcher_bkr_preflight(engine, &payload, &selected) ||
+                selected.level != payload.loader_tuple.level ||
+                selected.x != payload.loader_tuple.x || selected.y != payload.loader_tuple.y ||
+                engine->level_loaded) goto preflight_done;
+            before_pose = selected;
+            invalid = payload;
+            invalid.loader_tuple.x = 0xffffU;
+            if (nexus_v1_launcher_bkr_preflight(engine, &invalid, &selected) ||
+                memcmp(&selected, &before_pose, sizeof(selected))) goto preflight_done;
+            strcpy(engine->data_dir, "/nonexistent-nexus-level-directory");
+            if (nexus_v1_launcher_bkr_preflight(engine, &payload, &selected) ||
+                memcmp(&selected, &before_pose, sizeof(selected)) || engine->level_loaded)
+                goto preflight_done;
+            ok = 1;
+preflight_done:
+            free(engine);
+            if (!ok) return 0;
+        }
     }
     if (payload.global_section.offset > payload.declared_payload_span ||
         payload.global_section.bytes > payload.declared_payload_span - payload.global_section.offset ||

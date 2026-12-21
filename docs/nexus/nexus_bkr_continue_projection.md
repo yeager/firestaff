@@ -360,6 +360,12 @@ available to the caller. The four authenticated cards each exercise one level
 section and an empty timeline. Multi-level runtime restoration still needs a
 paired retail capture. The descriptor does not modify the live game world.
 
+The menu then checks the saved pose against the canonical installed DGN with
+`nexus_v1_launcher_bkr_preflight`. It reads and parses the level without
+changing the active engine. Missing or modified level data and blocked cells
+reject the pose. The real-card test can exercise this check by setting
+`FIRESTAFF_NEXUS_BKR_LEVEL_DIR` to the authenticated retail level directory.
+
 ## Saved level section layout
 
 `FUN_06021844` reads nine offset/count pairs from a saved level
