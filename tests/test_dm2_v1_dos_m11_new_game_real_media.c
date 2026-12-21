@@ -4368,9 +4368,12 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
     DM2_V1_SessionState session;
     DM2_V1_RuntimeItemRenderReceipt last_item;
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_DosSquareOwnerCheck floor_owner;
     char save_path[1024];
     uint16_t link;
-    int saved_item_found = 0;
+    int saved_item_found = 0, click_x = -1, click_y = -1;
+    int stowed_champion = -1, stowed_slot = -1;
 
     if (!view || !archive || !framebuffer ||
         !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
@@ -4417,8 +4420,82 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
         !frame.item_material_plan_consumed || !last_item.valid ||
         last_item.source_kind != 1 || last_item.object_id != 0x1411u ||
         ownership.item_gdat_blits < 1) return 0;
-    printf("PASS: original DOS unnamed save renders %d item blits; last item=%04x\n",
-           ownership.item_gdat_blits, last_item.object_id);
+    for (int y = 0; y < M11_FB_HEIGHT; ++y)
+        for (int x = 0; x < M11_FB_WIDTH; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1 &&
+                hit.object_id == 0x1411) return 0;
+    /* On the source cell-3 side, this direction-0 item has no click zone.
+     * A same-square pose uses cell 0 and can test its pickup separately. */
+    dm2_v1_runtime_set_position(3, 19, 7, 0);
+    view->dm2State.party_x = 19;
+    view->dm2State.party_y = 7;
+    view->dm2State.party_dir = 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    for (int y = 0; y < M11_FB_HEIGHT && click_x < 0; ++y)
+        for (int x = 0; x < M11_FB_WIDTH; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1 &&
+                hit.object_id == 0x1411) {
+                click_x = x;
+                click_y = y;
+                break;
+            }
+    if (click_x < 0) {
+        fprintf(stderr, "saved item same-square click absent; hand=%04x\n",
+                dm2_v1_runtime_get_leader_hand_object());
+        return 0;
+    }
+    /* SKSAVE0 carries another item in hand. Stow it through CHARSHEET before
+     * C080 takes the floor item; this keeps the original record owned. */
+    if (dm2_v1_runtime_get_leader_hand_object() != 0x280cu ||
+        M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) return 0;
+    stowed_champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (stowed_champion < 0 || stowed_champion >=
+            dm2_v1_runtime_get_champion_count()) return 0;
+    for (int slot = 13; slot < 30; ++slot) {
+        int sx, sy;
+        uint32_t object = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)stowed_champion, (uint8_t)slot);
+        if (object != 0u && object != 0xffffu) continue;
+        if (!dos_inventory_source_rect_unique_point(
+                profile, 8 + slot, &sx, &sy)) continue;
+        if (M11_GameView_HandlePointerButton(
+                view, sx, sy, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)stowed_champion, (uint8_t)slot) != 0x280cu)
+            return 0;
+        stowed_slot = slot;
+        break;
+    }
+    if (stowed_slot < 0 ||
+        M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit) ||
+        !hit.accepted || hit.target_kind != 1 ||
+        hit.object_id != 0x1411 ||
+        M11_GameView_HandlePointerButton(
+            view, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x1411u ||
+        dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)stowed_champion, (uint8_t)stowed_slot) != 0x280cu ||
+        !dm2_v1_runtime_get_session_snapshot(&session) ||
+        session.original_leader_hand_object != 0x1411u ||
+        ((const DM2_ChampionRecord *)session.champion_data[stowed_champion])
+            ->inventory[stowed_slot] != 0x280cu) return 0;
+    memset(&floor_owner, 0, sizeof(floor_owner));
+    floor_owner.object = 0x1411u;
+    if (dm2_v1_dungeon_walk_square_things(
+            (DM2_V1_DungeonData *)profile->dungeon_data, 3, 19, 7, 256,
+            dos_count_square_owner, &floor_owner) < 0 ||
+        floor_owner.matches != 0) return 0;
+    printf("PASS: original DOS unnamed save renders and picks up item %04x through %d item blits\n",
+           last_item.object_id, ownership.item_gdat_blits);
     return 1;
 }
 

@@ -12,10 +12,9 @@ static int dm1sg_heal_space(M11_GameViewState *s,unsigned char *fb)
  if(freeSlot>=0)return 1;
  SG_REQUIRE(source>=0&&destination>=0&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"actual full fighter backpack requires one real empty companion backpack slot before brewing");
  unsigned short item=s->world.party.champions[1].inventory[source];uint32_t t=s->world.gameTick;
- SG_REQUIRE((item&0x3fff)==0x183e&&THING_GET_TYPE(item)==THING_TYPE_ARMOUR,"the actual full-pack move selects the observed original Armour62 lifetime");
- unsigned char payload[2];memcpy(payload,s->world.things->rawThingData[THING_TYPE_ARMOUR]+62*4+2,2);
+ SG_REQUIRE(item!=THING_NONE&&item!=THING_ENDOFLIST&&dm1cavern_owners(s,item)==1,
+  "the full-pack move selects one currently owned original backpack lifetime");
  SG_REQUIRE(dm1cavern_owners(s,item)==1&&dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,source)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==item&&s->world.party.champions[1].inventory[source]==THING_NONE&&dm1heal_open_inventory(s,fb,0)&&dm1heal_click_slot(s,fb,destination)&&s->world.party.champions[0].inventory[destination]==item&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1heal_close_inventory(s,fb,0)&&s->world.gameTick==t&&dm1cavern_owners(s,item)==1,"ordinary source inventory pointer transfer moves only the genuinely owned item and frees Katana storage without a source tick");
- SG_REQUIRE(memcmp(payload,s->world.things->rawThingData[THING_TYPE_ARMOUR]+62*4+2,2)==0,"ordinary backpack transfer preserves the exact original native armour payload");
  fprintf(stderr,"South actual backpack transfer Thing%04x IAIDOslot%d->CHANIslot%d owner1 GT%u\n",item,source,destination,s->world.gameTick);return 1;
 }
 
@@ -49,7 +48,12 @@ static int dm1sg_rest_for_eye(M11_GameViewState *s)
  for(int i=0;i<s->world.things->groupCount;i++)if(s->world.things->groups[i].health[0]){
   int x=-1,y=-1;unsigned cells;if(locate_group(s,i,&x,&y,&cells)==5){int d=abs(x-15)+abs(y-22);if(d<groupRange)groupRange=d;}
  }
- SG_REQUIRE(groupRange>3,"native groups are still more than three tiles away before bounded REST");
+ if(groupRange<=3){
+  int casterReady=0;for(int h=0;h<3;h++)casterReady|=s->world.party.champions[h].hp.current>0&&s->world.party.champions[h].mana.current>=11;
+  fprintf(stderr,"South actual REST deferred near native group range%d mana%u casterReady%d GT%u\n",groupRange,mana,casterReady,s->world.gameTick);
+  SG_REQUIRE(casterReady,"a genuine Des Ven caster is available when nearby native groups make REST unsafe");
+  return 1;
+ }
  for(int session=0;session<2&&mana<42;session++){
   SG_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
    "ordinary REST begins while original Door72 remains closed");

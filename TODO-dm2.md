@@ -4558,10 +4558,15 @@ The DOS unnamed-save regression now uses authentic SKSAVE0 map 3 `(19,7)`
 record `0x1411` and verifies the floor-item render receipt after Resume.
 The former hard-coded water handles `0x2835` and `0xe83e` belong to a
 separate New Game fixture; SKSAVE0 map 19 `(2,4)` has only root `0x0ea7`.
-Two saved item poses rendered their item but yielded no accepted floor-item
-click pixels in a full-frame click scan. A source-aligned click pose and
-post-click transaction remain to be verified separately. This fixture does
-not establish pixel parity or resolve the photographed dungeon artifact.
+From adjacent `(19,8,north)`, direction-0 `0x1411` renders but has no
+accepted click pixels, matching SKProject's source cell-3 direction gate.
+The same-square `(19,7,north)` pose admits a pixel. The M11 test now opens
+CHARSHEET and stows SKSAVE0's held `0x280c` in an authentic empty backpack
+slot through a pointer click, then closes the panel and picks up `0x1411`.
+It verifies both items' final owners in the saved tile, hand, inventory and
+session snapshot. Natural navigation to the test-selected pose, other saved
+items and original-executable pixel parity remain open.
+This does not resolve the photographed dungeon artifact.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:

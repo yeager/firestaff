@@ -30,6 +30,60 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 map 6 arrival (2026-12-21)
+
+At the original Corn2890 mouth decision, WUUF has HP 23, stamina 16/525
+and food -275, below IAIDO's HP and stamina. Public inventory input gives
+the same finite Corn to WUUF; native F0349 raises only his food from -275 to
+325, retires the unique Corn owner, and leaves dungeon time at T33103. The
+continuous original-media replay then traverses map 5 and enters the
+original map 6 stair at `(25,25,N)`, T33361, with all three alive and five
+initial live map 6 groups. The subsequent map 6 route stops at `(28,26,N)`,
+T33397, HP 17/0/7 when IAIDO dies. Map 7 and full normal-resource completion
+remain unverified.
+
+## Normal-resource PC34 Timed Solid and Corn (2026-12-21)
+
+At the three-Iron checkpoint, original carried food ThingE8E0 supplies WUUF
+820 nutrition through the native mouth. Five public inventory transfers move
+uniquely owned backpack items from IAIDO to CHANI/WUUF without advancing
+dungeon time: IAIDO load falls from 443 to 257 and all three heroes have a
+two-tick native movement cadence. The continuous original-media replay then
+crosses both actual four-tick pad-off windows, opens Door131, and carries the
+original Solid288F/icon178 at T33063. Its original lock consumes that unique
+key, stops the clock, clears both pads and opens Door126. The party retrieves
+and eats original Corn2890/icon169. A later source-paid recipient decision
+and map 6 stair arrival are verified above. Full normal-resource completion
+remains open.
+
+## Normal-resource PC34 southern grave and third Iron (2026-12-21)
+
+The continuous original-media replay uses source movement-gate waits and
+strictly goal-improving F0702 edges at the southern ring. When original
+group43 blocks `(17,22)`, ordinary IAIDO Katana action25 produces native
+attack receipts: 81 to 33 HP, damage48 at T32835, then 33 to 0 HP, damage40
+at T32856. Public movement reaches both original wall buttons; their
+separate bits toggle AND166, whose native output opens the key passage.
+The third original Iron282E, icon176 and raw payload0089, moves from its
+original floor stack through the cursor to inventory. All three distinct Iron
+lifetimes retain unique ownership. The southern route passes at T32905 with
+HP 68/67/35. The later Timed Solid and Corn route is verified in the newer
+checkpoint above. Full normal-resource completion remains open.
+
+## Normal-resource PC34 southern Door72 checkpoint (2026-12-21)
+
+A continuous original-media replay solves the four-alcove Riddle Room, then
+uses public inventory clicks to move uniquely owned Thing287C from IAIDO's
+full backpack to CHANI's empty slot at T32775. A paid Lo Vi raises IAIDO from
+51 to 66 HP and restores the original flask and Katana. Ordinary F0070 pointer
+input places IAIDO in front without advancing dungeon time or RNG. At
+`(15,22,E)`, T32821, a live group is three tiles away, so the party defers
+REST with native mana 7/14/12 and an available Des Ven caster. It opens the
+original Door72 through the visible button and reaches T32831 with all three
+alive, HP 68/66/36. Native group443 then occupies `(17,22)` and blocks the
+prior southern ring approach. The subsequent source-paid retirement and
+third-Iron passage are verified in the newer checkpoint above.
+
 ## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
 
 A continuous replay on the original DOS English 3.4 archive waits on the
@@ -41,8 +95,8 @@ input, opens original Door60 and descends the native stair to map 5
 Coin127 retain one original owner each across the handoff. The same normal
 run places all four original riddle icons in their native alcoves; source
 counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
-The subsequent southern grave/third-Iron route fails at T32775, so this
-does not establish the next key or a complete campaign.
+The subsequent southern grave/third-Iron route has a later verified checkpoint
+above, but does not establish the Solid key or a complete campaign.
 
 ## Normal-resource PC34 TP54 crossing (2026-12-21)
 

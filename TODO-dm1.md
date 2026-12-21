@@ -1,13 +1,39 @@
-## Normal-resource PC34 southern grave after Riddle Room (2026-12-21)
+## Normal-resource PC34 map 6 live-group survival (2026-12-21)
 
-The original-media normal-resource replay reaches map 5 `(6,20,E)` at
-T32537 with HP 68/50/36 and four uniquely owned riddle icons, then solves
-the four-alcove Riddle Room with native countdown counters at T32680. The
-southern grave/third-Iron continuation fails at map 5 `(15,17,E)`, T32775,
-HP 68/51/36. The log reaches the finite paid-Vi preparation check; identify
-which native inventory, caster or route prerequisite rejects it. Preserve
-public-input resource payment and source ownership before claiming the
-third Iron key or later maps.
+Feeding the original Corn2890 to depleted WUUF raises his native food from
+-275 to 325 at T33103. The continuous original-media run reaches the map 6
+stair at `(25,25,N)`, T33361, with all three alive and five initial live
+groups. The next route stops at `(28,26,N)`, T33397, HP 17/0/7 when IAIDO
+dies. Identify the exact native damage and a source-paid route or combat
+response before claiming map 7.
+
+## Normal-resource PC34 map 5 descent survival (2026-12-21)
+
+Original food ThingE8E0 and five ordinary inventory transfers give every
+living hero a two-tick native movement cadence. The continuous original-media
+run crosses both real Timed Solid pad windows, picks up Solid288F at T33063,
+consumes it at the original lock, and eats Corn2890 at T33103. The map 5
+descent controller originally reached `(4,29,N)` at T33215 with CHANI/
+IAIDO/WUUF HP 68/67/0. The later Corn recipient decision solves this
+frontier, as verified above.
+
+## Normal-resource PC34 Timed Solid frontier (2026-12-21)
+
+The continuous original-media replay retires southern group43 with two
+native Katana attack receipts (81 to 33 to 0 HP), toggles the two original
+AND166 inputs, and picks up the third uniquely owned Iron282E at T32905.
+The earlier four-tick movement cadence prevented the pad crossing at T33240.
+Source-paid load sharing now solves this timing frontier, as verified above.
+
+## Normal-resource PC34 southern ring obstruction (2026-12-21)
+
+The continuous original-media replay transfers an original backpack item to
+make room for paid Vi, raises IAIDO from 51 to 66 HP, applies native F0070
+formation, and opens map 5 Door72 with public input. It reaches `(15,22,E)`
+at T32831 with HP 68/66/36. Live group443 occupies `(17,22)`, cutting off
+the prior empty-ring route to the two southern wall buttons. Its native
+retirement and the third Iron are verified in the newer checkpoint above.
+No resource or dungeon-state write is part of this normal-resource route.
 
 ## Normal-resource PC34 corridor after TP54 (2026-12-21)
 
