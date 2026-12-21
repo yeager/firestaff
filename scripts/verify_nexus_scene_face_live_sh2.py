@@ -42,6 +42,8 @@ class GateMachine(MaterialMachine):
         elif op & 0xf0ff == 0x4021:
             self.t = bool(r[n] & 1)
             r[n] = (signed(r[n], 32) >> 1) & 0xffffffff
+        elif op & 0xf0ff in (0x4019, 0x4009):
+            r[n] >>= 8 if op & 255 == 0x19 else 2
         else:
             super().plain(pc)
 
@@ -61,6 +63,23 @@ class Face(ctypes.Structure):
 
 class Bucket(ctypes.Structure):
     _fields_ = [("face", Face), ("bucket", ctypes.c_uint32), ("has_bucket", ctypes.c_int)]
+
+
+class Words(ctypes.Structure):
+    _fields_ = [(k, ctypes.c_uint16) for k in ("control", "pmod", "colour", "source", "size")]
+
+
+class TextureFace(ctypes.Structure):
+    _fields_ = [("corners", ctypes.c_uint32 * 4), ("descriptor_index", ctypes.c_uint16),
+                ("words", Words)]
+
+
+class Texture(ctypes.Structure):
+    _fields_ = [("textured", ctypes.c_int), ("command", TextureFace)]
+
+
+class Bounds(ctypes.Structure):
+    _fields_ = [(k, ctypes.c_int16) for k in ("left", "right", "top", "bottom")]
 
 
 def main():
@@ -90,6 +109,12 @@ def main():
     bucket = library.nexus_v1_scene_face_bucket_live
     bucket.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                        ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(Bucket)]
+    texture = library.nexus_v1_scene_face_texture_live
+    texture.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                        ctypes.POINTER(Bucket), ctypes.POINTER(Texture)]
+    clip = library.nexus_v1_scene_clip_face
+    clip.argtypes = [ctypes.POINTER(ctypes.c_uint32), Bounds,
+                     ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
     seen, counts = set(), [0] * 4
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -171,6 +196,7 @@ def main():
     changed[0x747a8:0x747a8+16] = bytes(16)
     if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
         raise ValueError("Derived remapped material did not reach material")
+    check_texture(image, node, vis_end, bucket, texture, clip)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -183,6 +209,54 @@ def main():
         if buf.raw != image or bytes(result) != before:
             raise ValueError("Invalid input changed state")
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)))
+
+
+def check_texture(image, node, vis_end, bucket, texture, clip):
+    for mode, material_mode in ((0x100, 1), (0x100, 0), (0, 1), (0x200, 1)):
+        changed = bytearray(image)
+        def put(offset, value):
+            changed[offset:offset+4] = (value & 0xffffffff).to_bytes(4, "big")
+        put(vis_end - BASE - 4, 0)
+        put(node - BASE + 44, 0x12340001 | (material_mode << 14))
+        put(0x96880, 0x80000000)
+        put(0x96884, 8)
+        put(0x96888, 1024)
+        put(0x96880 + 48, mode)
+        put(0x96880 + 52, 0)
+        native = ctypes.create_string_buffer(bytes(changed), len(changed))
+        b, result = Bucket(), Texture()
+        if not bucket(native, len(changed), 1, node, 0, 65536, ctypes.byref(b)) or not b.has_bucket:
+            raise ValueError("Texture seed has no bucket")
+        if not texture(native, len(changed), 1, ctypes.byref(b), ctypes.byref(result)):
+            raise ValueError("Texture resolution failed")
+        if bool(result.textured) != (mode == 0x100 and material_mode == 1):
+            raise ValueError("Texture branch differs")
+        if not result.textured:
+            continue
+        edges = [signed(int.from_bytes(changed[0x97450+i*4:0x97454+i*4], "big"), 32)
+                 for i in range(4)]
+        corners, control = (ctypes.c_uint32 * 4)(), ctypes.c_uint32()
+        if not clip(b.face.corners, Bounds(*edges), corners, ctypes.byref(control)):
+            raise ValueError("Clip failed")
+        if list(corners) != list(result.command.corners):
+            raise ValueError("Texture corners differ")
+        machine = GateMachine(bytes(changed))
+        stack, packet = BASE + 0xff000, BASE + 0xff100
+        machine.r[4], machine.r[5], machine.r[10], machine.r[12], machine.r[13], machine.r[14] = (
+            node, BASE + 0x96880, b.face.material.control, packet, control.value, stack)
+        machine.write(stack + 28, 4, mode)
+        machine.write(stack + 44, 4, b.face.material.mode)
+        machine.write(stack + 48, 4, b.face.material.pmod)
+        machine.write(stack + 52, 4, b.face.material.palette)
+        if machine.run(0x608f4cc, {0x608f8ce}) != 0x608f8ce:
+            raise ValueError("Texture replay failed")
+        actual = result.command.words
+        for offset, field in ((0, "control"), (4, "pmod"), (6, "colour"),
+                              (8, "source"), (10, "size")):
+            if getattr(actual, field) != machine.read(packet + offset, 2):
+                raise ValueError(f"Texture word differs at {offset}")
+        if result.command.descriptor_index != machine.r[13] & 0x7ff:
+            raise ValueError("Texture descriptor differs")
 
 
 def check(image, node, face, vis_end, screen, camera, fn, bucket):

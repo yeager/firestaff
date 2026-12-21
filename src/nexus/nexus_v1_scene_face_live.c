@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_face_live.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_texture_context.h"
 
 #include <limits.h>
 
@@ -137,6 +138,46 @@ int nexus_v1_scene_face_bucket_live(uint8_t *ram, size_t size, int verified,
             result.face.visibility, 1, flags, mode, near_depth, shift, count,
             &result.bucket);
     }
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_LiveFaceBucket *bucket, Nexus_V1_LiveFaceTexture *output)
+{
+    Nexus_V1_LiveFaceTexture result = {0};
+    Nexus_V1_SceneTextureCommandFields fields;
+    Nexus_V1_SceneClipBounds bounds;
+    int32_t edges[4];
+    uint32_t control, table_address;
+    size_t table;
+    if (!verified || !ram || size != 0x100000u || !bucket || !output) return 0;
+    /* 0608F4DA and 0608F4EC select the textured branch. */
+    if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
+        bucket->face.material.projection_mode != 1 ||
+        (live_long(ram + 0x96880 + 48) & 0x300u) != 0x100u) {
+        *output = result;
+        return 1;
+    }
+    for (unsigned i = 0; i < 4; ++i) {
+        edges[i] = live_signed(live_long(ram + 0x97450 + i * 4u));
+        if (edges[i] < INT16_MIN || edges[i] > INT16_MAX) return 0;
+    }
+    bounds.left = (int16_t)edges[0]; bounds.right = (int16_t)edges[1];
+    bounds.top = (int16_t)edges[2]; bounds.bottom = (int16_t)edges[3];
+    if (!nexus_v1_scene_clip_face(bucket->face.corners, bounds,
+            result.command.corners, &control)) return 0;
+    if (bucket->face.material.projection_mode == 1)
+        control ^= bucket->face.material.material_control;
+    else control = bucket->face.material.material_control;
+    table_address = live_long(ram + 0x96880 + 32);
+    if (!live_span(table_address, 0, 8, 2, &table) ||
+        !nexus_v1_scene_texture_context(ram + 0x96880, size - 0x96880,
+            ram + table, size - table, table_address, control,
+            bucket->face.material.state_pmod, bucket->face.material.palette_mode, &fields) ||
+        !nexus_v1_scene_texture_command(&fields, &result.command.words)) return 0;
+    result.command.descriptor_index = (uint16_t)(control & 0x7ffu);
+    result.textured = 1;
     *output = result;
     return 1;
 }

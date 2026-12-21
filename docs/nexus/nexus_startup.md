@@ -5830,3 +5830,16 @@ the bucket with the SH-2 depth selection for admitted faces. Controlled
 variants cover the four depth modes, face flag choices and the zero-material
 remap exit. The depth range used by the bucket comparison is derived from
 each captured face.
+
+`nexus_v1_scene_face_texture_live` resolves the textured command fields
+from a live bucket result and its renderer context. The source selects this
+path when the material mode is 1 and the renderer mode bits are 0x100.
+It clips and reorders the corners, resolves the descriptor through the live
+table pointer and assembles the five texture command words. Other paths
+return `textured == 0`. The caller must handle palette and lighting side
+effects, command allocation, linking and submission separately.
+
+The gate replay also checks the texture selection and command words against
+the SH-2 instructions using controlled mode changes to a captured face.
+The clipping operation has its own Ymir store comparison. The texture replay
+uses the source path with the renderer's optional palette workspace disabled.

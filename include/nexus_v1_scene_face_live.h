@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_FACE_LIVE_H
 
 #include "nexus_v1_scene_face_material.h"
+#include "nexus_v1_scene_texture_face.h"
 
 typedef enum {
     NEXUS_V1_LIVE_FACE_VISIBILITY,
@@ -23,6 +24,11 @@ typedef struct {
     int has_bucket;
 } Nexus_V1_LiveFaceBucket;
 
+typedef struct {
+    int textured;
+    Nexus_V1_SceneTextureFace command;
+} Nexus_V1_LiveFaceTexture;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -41,4 +47,11 @@ int nexus_v1_scene_face_prepare_live(uint8_t *ram, size_t size, int verified,
 int nexus_v1_scene_face_bucket_live(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, size_t face_index, size_t vertex_count,
     Nexus_V1_LiveFaceBucket *output);
+
+/* Resolve the textured command fields after a live bucket operation.
+ * The bucket and RAM must belong to the same face and renderer state.
+ * A non-textured path succeeds with textured == 0. This does not allocate
+ * a command or link it into a bucket. Failure leaves output unchanged. */
+int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_LiveFaceBucket *bucket, Nexus_V1_LiveFaceTexture *output);
 #endif
