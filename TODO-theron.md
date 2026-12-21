@@ -4230,3 +4230,7 @@ movement and game-driven persistent save and reload from a cold launch.
 Continue the JP $4EFA and US $B9A3 boundaries. Reverify the corrected JP
 BRAM draw prefix before publication. Verify native movement and persistent
 game-driven save and reload from a cold launch.
+
+Continue the JP $DB02 and US $4ECF boundaries using region-specific
+original bytes and stack frames. Verify native movement and persistent
+game-driven save and reload from a cold launch.

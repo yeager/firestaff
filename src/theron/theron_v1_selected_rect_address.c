@@ -92,7 +92,7 @@ bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSourc
         return false;
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
-    unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?2u:theron_v1_startup_jp_shape_frame(b)?2u:sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
+    unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?2u:theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t pc=cpu->pc, q=(uint16_t)(pc-delta);

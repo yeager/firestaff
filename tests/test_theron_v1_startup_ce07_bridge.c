@@ -1129,6 +1129,46 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(n<20u && ph->cpu.sp==0xe1u &&
                 ph->bus.mpr[5]==0x70 && ram[0x1e2]==0x3a && ram[0x1e3]==0x4f);
 
+            /* The second descriptor reuses the row writer and inline
+             * trampoline with $4F3A above the saved far frame. */
+            n=0;
+            while(ph->cpu.pc!=0xb9dcu && n++<6000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<6000u && ph->cpu.sp==0xe1u && ram[1]==0x3a && ram[2]==0x4f);
+            n=0;
+            while(ph->cpu.pc!=0x4f40u && n++<200000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<200000u && ph->cpu.sp==0xe3u && !probe->tia.active);
+            /* $4F40 returns from the second descriptor to the outer
+             * outline, which loads the next coordinates and BSRs $4F16. */
+            assert(theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0x4f16u && n++<8u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n==4u && ph->cpu.sp==0xe3u && ph->cpu.x==0x3a &&
+                ram[0x1e4]==0xce && ram[0x1e5]==0x4e);
+
+            /* The second BSR retains $4ECE above the original far
+             * frame while both bitmap descriptors execute again. */
+            assert(theron_v1_startup_4f16_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            assert(!theron_v1_startup_4f16_owns(&ph->bus,&ph->cpu));
+            ram[0x1e4]^=1;
+            n=0;
+            while(ph->cpu.pc!=0x4ecfu && n++<500000u) {
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(n<500000u && ph->cpu.sp==0xe5u && !probe->tia.active);
             for(unsigned k=0;k<14;k++)
                 assert(theron_v1_scene_cold_bus_write(&ph->bus,(uint16_t)(0x4f33+k),old_desc[k]));
             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x4f3b,prior_4f3b));
@@ -2641,6 +2681,25 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(n<4000000u && final_bsr==1 && final_fall==1 &&
                     ph->cpu.sp==0xe5u && ph->bus.mpr[6]==0x69u);
+                /* The fallthrough outline enters the bitmap without a
+                 * preceding BSR. Follow its distinct stack to the gateway. */
+                unsigned direct=0,returns=0;
+                n=0;
+                while(ph->cpu.pc!=0x4622u && n++<4000000u) {
+                    if(ph->cpu.pc==0xb920u) ++direct;
+                    if(ph->cpu.pc==0x4f10u) ++returns;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "direct outline stop pc=%04x sp=%02x n=%u rr=%d ptr=%02x%02x dst=%02x%02x direct=%d shape=%d stack=%02x %02x %02x %02x %02x %02x\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr,ram[2],ram[1],ram[4],ram[3],
+                        theron_v1_startup_jp_shape_direct_frame(&ph->bus),
+                        theron_v1_startup_jp_shape_frame(&ph->bus),
+                        ram[0x1e1],ram[0x1e2],ram[0x1e3],ram[0x1e4],ram[0x1e5],ram[0x1e6]);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<4000000u && direct==1 && returns==1 &&
+                    ph->cpu.sp==0xe7u && ph->bus.mpr[6]==0x69u);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));

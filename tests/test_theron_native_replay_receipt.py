@@ -13,9 +13,39 @@ spec = importlib.util.spec_from_file_location(
 )
 replay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(replay)
+import theron_native_provenance as provenance
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_source_digest_covers_shared_zip_and_headers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"original")
+            (root / "src/theron").mkdir(parents=True)
+            source = root / "src/theron/example.c"
+            source.write_bytes(b"native")
+            initial = provenance.source_digest(root)
+            for name in ("src/shared/firestaff_zip_extract.c",
+                         "include/firestaff_zip_extract.h",
+                         "include/menu_input_m12.h", "src/theron/example.c"):
+                path = root / name
+                original = path.read_bytes()
+                path.write_bytes(original + b" changed")
+                self.assertNotEqual(provenance.source_digest(root), initial)
+                path.write_bytes(original)
+            self.assertEqual(provenance.source_digest(root), initial)
+            source.with_name("new.c").write_bytes(b"new")
+            self.assertNotEqual(provenance.source_digest(root), initial)
+
+    def test_source_digest_inputs_trigger_cmake_regeneration(self):
+        cmake = (ROOT / "cmake/TheronNativeProvenance.cmake").read_text(encoding="utf-8")
+        for name in provenance.REQUIRED:
+            with self.subTest(name=name):
+                self.assertIn(f"${{CMAKE_CURRENT_SOURCE_DIR}}/{name}", cmake)
+
     def test_executable_digest(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / "binary"

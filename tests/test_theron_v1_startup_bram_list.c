@@ -163,7 +163,8 @@ static void region(const char *track,bool jp)
  assert(theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
  uint16_t source=(uint16_t)(read_at(&h.bus,0x4768) |
                            (read_at(&h.bus,0x4769)<<8));
- uint8_t y=h.cpu.y;
+ uint8_t y=jp ? 0 : h.cpu.y;
+ uint8_t x=h.cpu.x;
  uint8_t low=read_at(&h.bus,(uint16_t)(source+(jp ? y : 0u)));
  uint8_t high=jp ? read_at(&h.bus,(uint16_t)(source+(uint8_t)(y+1u))) : 0;
  n=0;
@@ -173,7 +174,7 @@ static void region(const char *track,bool jp)
         read_at(&h.bus,0x474a)==read_at(&h.bus,0x4748) &&
         read_at(&h.bus,0x474b)==read_at(&h.bus,0x4749) &&
         read_at(&h.bus,0x20f8)==(jp ? high : low));
- if(jp) assert(read_at(&h.bus,0x20f9)==low && h.cpu.y==(uint8_t)(y+1u));
+ if(jp) assert(read_at(&h.bus,0x20f9)==low && h.cpu.y==(uint8_t)(y+1u) && h.cpu.x==x);
  assert(theron_v1_startup_bram_message_owns(&h.bus,&h.cpu));
  /* The character check returns carry to the source caller, which checks
   * the terminator before handing off to the next renderer service. */
@@ -215,6 +216,49 @@ static void region(const char *track,bool jp)
         read_at(&h.bus,jp ? 0x4896 : 0x4872)==0);
  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
         h.cpu.pc==0x47cf);
+ /* The third check either loops on a match or passes its status
+  * to the drawing caller. Both status paths retain the real draw frame. */
+ h.cpu=(TheronV1ColdCpu){.pc=0x47e6,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
+ write_at(&h.bus,0x20f8,0);write_at(&h.bus,0x20f9,0);
+ write_at(&h.bus,jp ? 0x4896 : 0x4872,0);
+ n=0;
+ while(h.cpu.pc!=0x4800 && n++<40)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x4800 && h.cpu.sp==0xd1);
+ h.cpu=(TheronV1ColdCpu){.pc=0x47e6,.sp=0xd1};
+ write_at(&h.bus,jp ? 0x4896 : 0x4872,1);
+ write_at(&h.bus,0x4757,4);
+ n=0;
+ while(h.cpu.pc!=0x47f9 && n++<40)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47f9 && h.cpu.sp==0xd0 &&
+        read_at(&h.bus,0x21d1)==4 && read_at(&h.bus,0x4757)==10);
+ /* Run the real regional delay and restore the caller's saved speed.
+  * The next call saves four zero-page bytes before the nested renderer. */
+ h.cpu.x=0x63;h.cpu.y=0x87;
+ n=0;
+ while(h.cpu.pc!=0x4800 && n++<30000)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x4800 && h.cpu.sp==0xd1 && h.cpu.a==4 &&
+        h.cpu.x==0x63 && h.cpu.y==0x87 && read_at(&h.bus,0x4757)==4);
+ write_at(&h.bus,0x2000,0x11);write_at(&h.bus,0x2001,0x22);
+ write_at(&h.bus,0x2004,0x44);write_at(&h.bus,0x2005,0x55);
+ n=0;
+ while(h.cpu.pc!=(jp ? 0x499b : 0x4973) && n++<40)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==(jp ? 0x499b : 0x4973) && h.cpu.sp==0xc9 &&
+        read_at(&h.bus,0x21cc)==0x55 && read_at(&h.bus,0x21cd)==0x44 &&
+        read_at(&h.bus,0x21ce)==0x22 && read_at(&h.bus,0x21cf)==0x11);
+ h.cpu=(TheronV1ColdCpu){.pc=0x47e6,.sp=0xd1};
+ write_at(&h.bus,0x20f8,jp ? 0x50 : 0x03);write_at(&h.bus,0x20f9,0x81);
+ write_at(&h.bus,0x2000,0x12);write_at(&h.bus,0x2001,0x34);
+ n=0;
+ while(h.cpu.pc!=0x47cf && n++<50)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x47cf && h.cpu.sp==0xd1 &&
+        read_at(&h.bus,0x2000)==(jp ? 0x14 : 0x13) &&
+        read_at(&h.bus,jp ? 0x4896 : 0x4872)==0xff);
  /* The second character check takes its distinct regional render call. */
  h.cpu=(TheronV1ColdCpu){.pc=0x47dc,.sp=0xd1};
  stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);

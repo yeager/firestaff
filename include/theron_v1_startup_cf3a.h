@@ -16,6 +16,7 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp
 bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_jp_shape_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_startup_jp_shape_direct_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_jp_c100_bitmap_frame(TheronV1SceneColdMappedBus *);
 uint16_t theron_v1_startup_jp_c100_bitmap_caller(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_b920_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
