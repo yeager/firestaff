@@ -7,12 +7,15 @@
  * The BSR replaces the previous glyph's return in the stack. */
 static inline bool gr_us_extra_tail_parent(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
- return (sp==0xdfu || sp==0xddu || sp==0xe6u) &&
-  (sp==0xe6u?lus_copy_outer(b):sp==0xdfu?gr_outer(b,false):gr_cont_outer(b,false)) &&
+ return (sp==0xdfu || sp==0xddu || sp==0xe6u || sp==0xd9u || sp==0xdbu) &&
+  ((sp==0xd9u || sp==0xdbu)?gr_nested_glyph_outer(b,false,sp):sp==0xe6u?lus_copy_outer(b):sp==0xdfu?(gr_outer(b,false) || gr_second_renderer_outer(b,false)):gr_cont_outer(b,false)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e7au) &&
-  (gr_word(b,0x2001u,sp==0xddu?0xc855u:sp==0xe6u?0xdab5u:0xc77bu) ||
-   (sp==0xe6u && gr_word(b,0x2001u,0xdabcu))) && gr_word(b,0x2003u,0x5e63u) &&
+  (sp==0xdbu ? gr_word(b,0x2001u,0xd1d0u) :
+   sp==0xd9u ? gr_word(b,0x2001u,0xd1eau) :
+   sp==0xdfu && gr_second_renderer_outer(b,false) ? gr_word(b,0x2001u,0xc8a1u) :
+   (gr_word(b,0x2001u,sp==0xddu?0xc855u:sp==0xe6u?0xdab5u:0xc77bu) ||
+    (sp==0xe6u && gr_word(b,0x2001u,0xdabcu)))) && gr_word(b,0x2003u,0x5e63u) &&
   gr_return_code(b,false) &&
   gr_glyph_hash(b,0xa319u,39u,0xb896d208u) &&
   gr_glyph_hash(b,0xa342u,32u,0x3d7af153u) &&

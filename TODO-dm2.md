@@ -1272,9 +1272,9 @@ the authentic map-25 DB4 record in the retained in-memory candidate. Separate
 tests use strengthened and unchanged saved hero stats. An injected source
 `0x3c` timer now moves original SKSAVE1 DB4 `0x1106` from map 2 `(15,7)` to
 `(15,8)` through production `MOVE_RECORD_TO` and allocates its first CAII
-slot. The focused test proves the move, source-cell cut, unchanged HP and
-CAII admission; it does not prove that a campaign event naturally queues
-this timer. Find that producer and verify its RNG postconditions. Natural
+slot. The focused test proves the movement receipt, source-cell cut,
+unchanged HP and RNG seed, and CAII admission; it does not prove that a
+campaign event naturally queues this timer. Find that producer. Natural
 campaign activation, level-up and UI postconditions remain open.
 
 Source anchors:
@@ -1401,6 +1401,12 @@ frame had passed its RGB digest before this fix, so that gate did not cover
 held frames. Dungeon artwork artifacts reported on the same DOS path remain
 open pending a same-pose screenshot and source comparison.
 
+2026-12-21 original DOS moving-film comparison supersedes the earlier lack
+of same-frame evidence: presentation indices 34, 60, 86 and 112 match
+Firestaff's M11 RGB output byte for byte (see DONE-dm2.md and the native CLI
+digest regression). Complete intro timing, audio, every frame and other
+editions are still unverified. The later dungeon photos are a separate gap.
+
 2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
 and a local map-0 `(1,7,north)` capture exposed distant source objects over a
 nearer cave wall. The renderer now restores the pre-object composited frame
@@ -1419,6 +1425,11 @@ still run in separate whole-frame passes; source teleporter fields and current
 live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
+At `93220c5221`, fresh local DOS-English 320x200 captures at map 0
+`(1,8,north)` and `(1,7,north)` showed none of the large blue foreground
+objects in the user photos; the original-media full-viewport regression passed.
+The photographed save, map position, direction and build are unknown, so
+these captures do not establish that the exact reported scene is fixed.
 
 2026-12-21 wall-tile item follow-up: the remaining small blue/brown corridor
 objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
@@ -4526,9 +4537,12 @@ installed Towns media and authentic RAW4 rectangle IDs DD-E2. These checks
 verify source input admission. The authentic DOS archive also contains a real
 moneybox fixture in `data/sksave2.bak`: hero record 3's second hand owns DB9
 `0x2401`, whose chain contains DB10 currency `0x2805` (class2 112). The corpus
-test now asserts that source record chain. A complete deposit/withdrawal has
-not yet been run through the live M11 runtime against this saved state, so
-end-to-end transaction behavior remains unverified. Macintosh and Amiga native
+test now asserts that source record chain. A DOS-English M11 pointer fixture
+changes the saved DB10 child to a one-coin denomination-5 stack only in
+memory, then uses the source event-233 rectangle to withdraw and redeposit
+it. The cursor and coin-count postconditions pass. The unmodified retail
+transaction, DB9/DB10 byte postconditions, hero weight and other denominations
+remain unverified. Macintosh and Amiga native
 moneybox event owners are authenticated from their retail binaries, but their
 six RAW4 zones resolve at y=220 below M11's 320x200 surface, so those routes
 remain disabled. M11 currently checks Mac/Amiga hand actions, six arrow
@@ -4538,6 +4552,27 @@ and Towns M11 input routes are closed at the routing level.
 Keep gameplay parity partial for DOS and SPX v4/v5, and keep Macintosh, Amiga
 and Mega CD partial, until their distinct input owners and original-media
 transaction state are verified.
+The broader DOS moneybox real-media regression now passes its corrected HUD
+pane comparison and its in-memory magic-map panel and overlay fixtures with
+the English original archive. The saved dungeon marks map 0 outdoor even
+though the mounted File_header marks it indoor, so fixture pose selection now
+uses the saved metadata. A saved graph can also have more visible records
+than the original File_header declared; the local scan uses the mutable pool
+capacity as its bound. These synthetic save mutations do not establish an
+unmodified original-executable moneybox or magic-map pixel comparison.
+The DOS unnamed-save regression now uses authentic SKSAVE0 map 3 `(19,7)`
+record `0x1411` and verifies the floor-item render receipt after Resume.
+The former hard-coded water handles `0x2835` and `0xe83e` belong to a
+separate New Game fixture; SKSAVE0 map 19 `(2,4)` has only root `0x0ea7`.
+From adjacent `(19,8,north)`, direction-0 `0x1411` renders but has no
+accepted click pixels, matching SKProject's source cell-3 direction gate.
+The same-square `(19,7,north)` pose admits a pixel. The M11 test now opens
+CHARSHEET and stows SKSAVE0's held `0x280c` in an authentic empty backpack
+slot through a pointer click, then closes the panel and picks up `0x1411`.
+It verifies both items' final owners in the saved tile, hand, inventory and
+session snapshot. Natural navigation to the test-selected pose, other saved
+items and original-executable pixel parity remain open.
+This does not resolve the photographed dungeon artifact.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:
@@ -4589,13 +4624,24 @@ hero hand slot; the original DOS backup tests one occupied pickup. A further
 DOS SKSAVE2 private-candidate runtime test verifies that original empty
 flask `0x2000` fails the source fit gate for body slot 2 with no cursor,
 slot, hero, snapshot or DB8 mutation; original GDAT admits backpack slot 13.
-The corresponding M11 body-slot pointer route remains unverified. A further
+The M11 body-slot pointer regression now confirms the same rejected placement
+leaves the cursor, equipment, hero snapshot and DB8 bytes unchanged. The
+fixture moves the original saved flask into the cursor in memory; natural
+acquisition of that flask, other body-slot fit cases and a full DOS inventory
+pixel comparison remain unverified. The DOS inventory tree's selected-owner
+predicate now routes tested other-hero hand clicks through source input zones
+and selected-owner hand clicks through the return header. A saved-media
+fixture also switches between two living hero portraits while the inventory
+stays open. Other portrait states, status bars, and complete source-tree
+priority remain open.
+A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;
 the eye-held cursor chest survey is only a preview. The previous eye-selected
-DB9 owner approximation is removed. Action-hand panel ownership, detach and
-reattach, slot clicks 38..45, save/reload and full composition remain open.
+DB9 owner approximation is removed. The action-hand ownership, detach and
+reattach, and all eight DOS-English M11 chest slot clicks are verified below;
+save/reload, other chest state transitions, and full composition remain open.
 
 2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
 from the selected hero's equipped action hand, independently of the cursor
@@ -4609,15 +4655,25 @@ the equipped chest for its accepted HUD frame and closes it when that panel
 is no longer selected. The viewport draws source GDAT category 0x14 field
 0x10 at RAW4 0x5c and child icons at 0xe5..0xec; the authentic test compares
 background and first-child pixels. PC DOS source slot indices 38..45 now
-reach the open chest through the screen hitboxes; the authentic test withdraws
-and replaces its child through slot 38. A separate M11 test clicks the RAW4
-0xe5 screen rectangle twice and checks the same transfer and closed chain.
+reach the open chest through the screen hitboxes; the authentic runtime test
+withdraws and replaces its child through slot 38. The M11 original-media
+fixture now uses the authenticated input zones for events 58..65, transfers
+the saved child through each of the eight DOS-English slots in memory,
+and checks the closed chain. The earlier M11 test used RAW4 drawing
+rectangles as click areas; its slot-38 point was an inventory pouch, and the temporary
+chest-priority workaround was removed. The same fixture now verifies that
+this pouch point cannot withdraw the chest child.
 The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory
 fixture. Complete panel composition, save/reload and non-DOS behavior remain
-open. The original DOS and French-fixture tests compare the emptied slot-0
-pixels with an independent composite of GDAT background and overlay, then
+open. A French-DOS M11 fixture now verifies Firestaff transfers through all
+eight slots with French GDAT and the original English save imported only in
+memory. Both archives' authenticated GDAT rectangle-pool payloads have the
+same 17,588-byte hash, but the French executable's input event tree remains
+unverified; the route still uses the English-decoded matrix. The original DOS
+and French-fixture tests compare the emptied slot-0 pixels with an independent
+composite of GDAT background and overlay, then
 confirm the icon returns pixel-identically after replacement. Chest gameplay
 stays PARTIAL. The DOS EN and French-fixture tests also switch to an alternate
 activable hand, render the next frame and verify that the old chest closes
@@ -5169,10 +5225,34 @@ The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
 The user supplied two DOS dungeon photos with a large blue and grey graphic
 on the left in one view. The palette appears correct. Local New Game captures
-at map 0 `(1,8,north)` through `(1,1,north)` do not reproduce that scene;
-the photographed save or coordinates are needed to identify its tile pass and
-compare an aligned original frame. The start-corridor occlusion regression
-therefore does not prove this later artifact is fixed.
+at map 0 `(1,8)` through `(1,1)` in all four facings (32 presented frames)
+do not reproduce that scene. A scratch-only direct-pose scan then captured
+all 33 map-0 square-type-1 cells in four facings (132 frames); none resembles
+the photographed objects. One direct-pose frame at `(3,4,dir1)` was black,
+so this is a visual search, not proof of navigable-world or map-wide parity.
+The scratch contact sheets and pose index are in
+`.codex-scratch/dm2-map0-scan/`. A further scratch scan captured 3,956
+frames across maps 1–8 and 552 across maps 16–18, covering each
+square-type-1 cell in four directions. None matched the photos. Maps 1–8
+and 18 show rock walls, map 16 is outdoors, and the photographed root-wall
+style occurs on map 0. Direct pose scans can omit progression-dependent
+objects; the ranked sheets in `.codex-scratch/dm2-maps1-8-scan/` and
+`.codex-scratch/dm2-maps16-18-scan/` are search aids, not parity proof.
+A fresh `--game dm2` auto-discovery launch chose
+the same local DOS English archive as an explicit `--platform pc --data-dir`
+launch, and their first four New Game RGB frames matched byte for byte.
+The photographed save or coordinates are still needed to identify its tile
+pass and compare an aligned original frame. The start-corridor occlusion
+regression therefore does not prove this later artifact is fixed.
+
+A separate walked New Game comparison with the original DOS executable now
+locates a missing right-wall machine at map 0 `(1,5)` and `(1,4,north)`.
+Its source-cell-13 and cell-8 front-face calls are restored and covered by an
+authentic-media regression (see DONE-dm2.md). The photographed large left
+machine and floor objects remain unmatched to an original executable pose;
+the corrected corridor machine does not establish their cause or fix.
+The other four SKProject type-3 front-face calls have also been restored
+from source, but need reachable original-executable pixel comparisons.
 
 The former DOS `test_dm2_v1_dos_door_button_real_media` failed at its alcove
 viewport-pixel assertion on the earlier main baseline. Its first DB3
@@ -5257,9 +5337,20 @@ pool/raw record links. The missing click target came from the bounded
 `DM2_query_1c9a_03cf` creature scan: DOS direction 3 reads two rows in
 the following data-segment table after `table1d62b0`, and each step is
 relative to the input tile. The core helper now models that layout safely.
-Other chest records, an empty-chest click, full-capacity rejection,
-rollback failures, save/reload and original-executable pixel parity remain
-open. The Macintosh adjacent-table bytes remain unverified; its existing
+Original DOS map-18 DB9 `0x240f` is a chest by container type, but its
+GDAT class 3 has no loadable `0x14/1/0x48` overlay. An authentic EN/FR
+click picks up the whole record, preserving the remaining tile chain and
+leaving the chest closed. This is the source fallback, not an empty-chest
+opening test. A DOS EN `SKSAVE2.BAK` regression now opens a different,
+genuinely saved empty chest (DB9 `0x2403`, map 15 `(20,6)`) and verifies an
+unchanged second click. An earlier probe mistook mounted map-18 DB9 `0x240f`
+for a saved floor chest; the saved tile chains do not contain that handle.
+The saved-world mirror now uses post-load map roots, tiles and records; see
+DONE-dm2.md. Other saved chests, DOS FR saved-chest behavior, full-capacity
+rejection, rollback failures, save/reload and original-executable pixel
+parity remain open. The photographed later DOS dungeon artifact still lacks
+an aligned saved pose and original-executable comparison.
+The Macintosh adjacent-table bytes remain unverified; its existing
 narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
 wall-ornament entries without F9 through the frame plan. Visible ornaments
 still require their exact source F9 material. Other Macintosh maps and

@@ -56,6 +56,18 @@ int main(int argc,char **argv)
     uint8_t once[10]={0xd9,3,0x14,0,0,0,0,0,0,0x80};
     uint8_t pause[10]={0xda};
     command(&d,pause,1); /* No preceding CD-DA command. */
+    /* SAPSP alone sets the endpoint to leadout, not the end of
+     * the selected track. SAPEP below supplies the normal endpoint. */
+    TheronV1NativeCdda standalone=cd;
+    uint8_t standalone_start[10]={0xd8,1,0x13,0,0,0,0,0,0,0x80};
+    uint8_t standalone_status=255; bool standalone_done=false;
+    assert(theron_v1_native_cdda_command(&standalone,&toc,d.now,
+        standalone_start,&standalone_status,&standalone_done));
+    assert(!standalone_status && standalone_done && standalone.live.end==toc.leadout);
+    uint64_t across=sector_tick(standalone.live.sector+
+        toc.tracks[13].start_lba-standalone.live.start+1u);
+    assert(theron_v1_native_cdda_advance(&standalone,across,&standalone_done));
+    assert(standalone.live.mode==THERON_CDDA_PLAYING);
     command(&d,pause_start,0);
     assert(cd.live.mode==THERON_CDDA_SEEK_PAUSE && !(d.irq_flags&0x20u));
     command(&d,once,0);
@@ -318,6 +330,14 @@ int main(int argc,char **argv)
     int16_t reset_l,reset_r;
     theron_v1_native_cdda_sample(&cd,d.now,&reset_l,&reset_r);
     assert(!reset_l && !reset_r);
+    /* Each READ(6) calls cdda_stop to acquire the drive. A long
+     * sequence of reads while CDDA is idle must not exhaust the
+     * mixer event queue even when no audio samples are consumed. */
+    TheronV1NativeCdda idle=cd;
+    unsigned idle_count=idle.count;
+    for (unsigned i=0;i<THERON_CDDA_EVENTS+1u;i++)
+        assert(theron_v1_native_cdda_stop(&idle,d.now+i));
+    assert(idle.count==idle_count && idle.live.mode==THERON_CDDA_STOPPED);
     wr(&d,4,0);
     uint8_t read_cmd[6]={8,0,0,0,1,0};
     uint32_t data_lba=toc.tracks[1].start_lba;

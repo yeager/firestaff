@@ -1,7 +1,126 @@
 # Unreleased development notes
 
+- Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.
+
+- Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+- Bind and render native DM2 Towns and Amiga open pits.
+
+- Restrict CSB Atari wall click-zone updates to non-inscription D1C views.
+
+- Correct shared DM1 and CSB door ornament mask lookups.
+
+- Exclude invisible PC 3.4 D3 pits from the material receipt.
+
+- Clip CSB Atari inscription plaques to the source line-height bounds.
+
+- Preserve nearer DM2 Towns door pixels over stair rendering.
+
+- Respect escape indices when finding PC 3.4 packed inscription boundaries.
+
+- Permit source-relative coordinates outside the map in PC 3.4 F0154 lookup.
+
+- Extend FM Towns DM2 stair rendering to the visible source cells.
+
+- Correct native CSB Atari wall mirroring for full and partial planar groups.
+
+- Preserve PC 3.4 inscription escape 29 source bytes and reject out-of-atlas raster cells.
+
+- Add source-bound FM Towns DM2 D1C stair rendering, with unsupported cases blocked.
+
+- Extend native Theron live regional bank and glyph return coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected regional handoff coverage. Strict gameplay remains partial.
+
+- Extend native Theron regional live glyph return coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected JP tile return and live US glyph gateway coverage. Strict gameplay remains partial.
+
+- Extend native Theron live JP selected tile-wrapper coverage. Strict gameplay remains partial.
+
+- Extend native Theron live JP far-gateway and US glyph-tail return coverage. Strict gameplay remains partial.
+
+- Dispatch native Theron live JP display and US glyph-tail frames. Strict gameplay remains partial.
+
+- Extend native Theron regional glyph caller continuations. Strict gameplay remains partial.
+
+- Extend native Theron display frame and US glyph gateway coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected glyph parser and return coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected display and direct US glyph execution. Strict gameplay remains partial.
+
+- Extend native Theron nested glyph, presentation and direct US gateway coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected tile and US second-wrapper return coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected wrapper dispatch and US display glyph transfers. Strict gameplay remains partial.
+
+- Extend native Theron regional glyph returns, presentation dispatch and US divide handling. Strict gameplay remains partial.
+
+- Extend native Theron scene-call and bitmap continuation and correct the position carry increment. Strict gameplay remains partial.
+
+- Correct native Theron US bitmap dispatch and extend regional scene-call coverage. Strict gameplay remains partial.
+
+- Extend native Theron selected JP glyph and tile ownership and verify the regional main palette handoff. Strict gameplay remains partial.
+
+- Extend native Theron regional display and main-path ownership, and support JP CD subchannels. Strict gameplay remains partial.
+
+- Extend native Theron display continuation and support JP CD subchannel symbols. Strict gameplay remains partial.
+
+- Preserve native Theron dungeon pointer chord ownership and extend the JP display continuation. Strict gameplay remains partial.
+
+- Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
+
+- Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Copy all colors in native CSB Atari center-wall projections.
+
+- Restore PC 3.4 inscription escape 30 symbol cells.
+
+- Correct shared Atari CSB stair graphics across wall sets.
+
+- Align PC 3.4 champion status names to the native left anchor.
+
+- Restore native Atari CSB stair bitmap selection, placement and clipping.
+
+- Play DM2 Amiga CD.DAT-selected P41A modules through the SDL music stream using statically linked libxmp-lite.
+
+- Correct CSB Amiga D1 side-wall ornament bitmap selection.
+
+- Preserve the PC 3.4 dead champion status bitmap behind the HUD name.
+
+- Keep DM2 saved-map rendering active when a valid saved record graph grows beyond the original dungeon record count; original-media tests cover the in-memory magic-map and moneybox paths.
+
+- Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
+
+- Restore saved host key bindings on Windows installations without a HOME environment variable.
+
+- Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
+- Route other heroes' DOS DM2 hand clicks through source input zones and return from the selected hero's hand header.
+- Allow DOS DM2 inventory portraits to switch between living heroes while the panel stays open.
+- Route all eight DOS English DM2 chest clicks through the original input rectangles; drawing rectangles no longer turn pouch clicks into chest actions.
+
+- Restore PC 3.4 outer floor ornaments and footprints at D3L2/D3R2.
+
+- Load saved M11 movement bindings at startup for CSB and other host-mapped movement.
+
+- Honor configured CSB movement keys during keydown and held movement.
+
+- Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.
+- Restore selected hero statistics on the DM2 Japanese FM Towns character sheet.
+- Restore DOS saved dungeon records and floor interactions from the saved world. An original-save regression covers opening an empty chest; broader saved-game and pixel parity remain open.
+
+- Preserve visible empty CSB wall inscriptions when selecting text.
+
+- Restore the DM2 FM Towns command-slot button behind the selected champion name.
+
 - Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
+- Allow CSB footprints on open fake walls without the random ornament bit.
+
+- Correct DM1 PC 3.4 teleporter field packing and mask composition.
+- Correct CSB Atari inscription selection for rear-cell sensors.
+- Restore the DM2 FM Towns command-slot champion name.
+- Reject ambiguous JSON state evidence in paired capture comparisons.
 - Preserve CSB inscription dispatch when a wall sensor selects text from another face.
 
 - Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.

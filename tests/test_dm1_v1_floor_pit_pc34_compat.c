@@ -4,6 +4,43 @@
 
 static int g_passed;
 static int g_failed;
+static void expect_int(const char *name, int got, int want);
+
+static void check_pit_material_visibility(void)
+{
+    static unsigned char pixels[224 * 136];
+    DM1_V1_FloorFeatureSourceMaterialPc34 material = {
+        1, 0, 224, 136, pixels, (int)sizeof(pixels), 0
+    };
+    DM1_V1_FloorFeatureMaterialReceiptPc34 receipt;
+    int i;
+
+    material.pixelsFNV1a = DM1_V1_FloorFeatureFNV1aPc34(
+        pixels, (int)sizeof(pixels));
+    for (i = 0; i < dm1_v1_floor_pit_plan_count_pc34(); ++i) {
+        DM1_FloorPitRenderPlanPc34 plan;
+        if (!dm1_v1_floor_pit_render_plan_at_pc34(i, &plan)) {
+            ++g_failed;
+            continue;
+        }
+        material.graphicIndex = plan.visibleBlit.graphicIndex;
+        expect_int("pit.material.visible",
+            dm1_v1_floor_pit_original_material_receipt_pc34(
+                plan.relForward, plan.relSide, 0x08, &material, 1, &receipt), 1);
+        material.graphicIndex = plan.hasInvisibleBlit ?
+            plan.invisibleBlit.graphicIndex : plan.visibleBlit.graphicIndex;
+        expect_int("pit.material.invisible",
+            dm1_v1_floor_pit_original_material_receipt_pc34(
+                plan.relForward, plan.relSide, 0x0c, &material, 1, &receipt),
+            plan.hasInvisibleBlit);
+        if (plan.hasInvisibleBlit) {
+            expect_int("pit.material.invisible.graphic",
+                receipt.graphicIndex, plan.invisibleBlit.graphicIndex);
+        } else {
+            expect_int("pit.material.invisible.empty", receipt.valid, 0);
+        }
+    }
+}
 
 static void expect_int(const char *name, int got, int want)
 {
@@ -49,6 +86,8 @@ static void expect_plan(const char *name,
 int main(void)
 {
     DM1_FloorPitRenderPlanPc34 plan;
+
+    check_pit_material_visibility();
 
     expect_int("plan.count", dm1_v1_floor_pit_plan_count_pc34(), 14);
 

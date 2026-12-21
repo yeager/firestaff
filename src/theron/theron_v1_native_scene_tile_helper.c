@@ -176,6 +176,37 @@ static void adc(TheronV1ColdCpu *c,uint8_t v)
 }
 /* $44F1/$44F7 is the selected direction's MPR4 mapper. Its
  * PHP/PHA temporaries may change, but the caller frames must survive. */
+/* $D5C7 inline $06 retains the far wrapper and its $407A caller. */
+static bool selected_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
+{
+    uint8_t v;
+    const uint8_t frame[]={0xca,0xd5,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
+    const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x06,0x64,0xbb};
+    for (unsigned i=0;i<sizeof call;i++)
+        if (!rd(b,(uint16_t)(0xd5c7u+i),&v) || v!=call[i]) return false;
+    return true;
+}
+/* The nested $C14A inline $02 copy retains the $D642 far frame. */
+static bool nested_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
+{
+    const uint8_t frame[]={0x4d,0xc1,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6e,
+        0x46,0xd6,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
+    return rd(b,0xc14a,&v) && v==0x20 && rd(b,0xc14d,&v) && v==2;
+}
+static bool nested_present_restore_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
+{
+    const uint8_t frame[]={jp?0x21:0x27,0x46,0x6e,0x46,0xd6,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
+    return true;
+}
 static bool selected_map4_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t sp,unsigned off)
 {
@@ -452,7 +483,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     case 0x6d: F(l); F(h); REQ(rd(b,(uint16_t)(l|((unsigned)h<<8)),&v)); adc(&c,v); n=5; break;
     case 0xee: F(l); F(h); {
         uint16_t a=(uint16_t)(l|((unsigned)h<<8));
-        REQ(rd(b,a,&v)); --v; REQ(wr(b,a,v)); nz(&c,v); n=7; break;
+        REQ(rd(b,a,&v)); ++v; REQ(wr(b,a,v)); nz(&c,v); n=7; break;
     }
     case 0x8d: F(l); F(h); REQ(wr(b,(uint16_t)(l|((unsigned)h<<8)),c.a)); n=5; break;
     case 0x99: F(l); F(h); REQ(wr(b,(uint16_t)((l|((unsigned)h<<8))+c.y),c.a)); n=5; break;
@@ -482,6 +513,12 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
             (at==(s->trampoline_pc==0x453au?0xda15u:0xda50u) && len==32u && b->mpr[6]==0x6d)) : (len==3u || len==6u ||
             (at==s->trampoline_pc+0x32u && len==11u) ||
             (at==s->trampoline_pc+0x59u && len==11u) ||
+            (at==s->trampoline_pc+0x59u && len==2u && b->mpr[6]==0x69u &&
+             nested_present_restore_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
+            (at==s->trampoline_pc+0x32u && len==2u && b->mpr[6]==0x69u &&
+             nested_present_copy_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
+            (at==s->trampoline_pc+0x32u && len>0u && len<=32u && b->mpr[6]==0x6eu &&
+             selected_present_copy_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
             (at==s->trampoline_pc+0x32u && len==4u) ||
             (at==s->trampoline_pc+0x59u && len==4u)));
         REQ(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));

@@ -335,10 +335,13 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);
+    bool glyph_display=glyph_far && !s->jp &&
+        (state->active ? state->saved_mpr6==0x6cu : (c->core.sp==0xd1u || c->core.sp==0xd4u)) &&
+        lus_display_glyph_host_frame(b);
     bool glyph_low=glyph_far && !s->jp &&
         (state->active ? state->saved_mpr6==0x6au : c->core.sp==0xe1u) &&
         lus_collision_host_frame(b);
-    bool glyph_direct=glyph_far && !glyph_low && (state->active ?
+    bool glyph_direct=glyph_far && !glyph_display && !glyph_low && (state->active ?
         state->saved_mpr6==0x6au : c->core.sp==0xf0u);
     const uint8_t glyph_call[]={0x20,s->jp?0xdd:0xe3,0x45,s->jp?0x2c:0x67,0xba};
     const uint8_t collision_call[]={0x20,0xe3,0x45,0x2f,0x71};
@@ -441,6 +444,13 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             for(unsigned i=0;i<sizeof frame;i++)
                 if(b->peek(b->context,stack(c->core.sp,i+1u))!=frame[i])
                     return THERON_START_FAR_INVALID;
+        } else if (glyph_display) {
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]<0x68 || mpr[3]>0x87 || mpr[5]!=0x71 ||
+                mpr[6]!=0x6c || mpr[7]!=0 ||
+                (c->core.sp!=0xd1u && c->core.sp!=0xd4u) ||
+                !startup_object_pair(b,c->core.sp,1u,0xa293u))
+                return THERON_START_FAR_INVALID;
         } else if (glyph_low) {
             if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
                mpr[3]!=0x6f || mpr[5]!=0x71 || mpr[6]!=0x6a || mpr[7]!=0 ||
@@ -483,6 +493,67 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                b->peek(b->context,s->jp?0x5de9u:0x5debu)!=0x20u ||
                b->peek(b->context,s->jp?0x5decu:0x5deeu)!=(s->jp?0x2cu:0x67u) ||
                b->peek(b->context,s->jp?0x5dedu:0x5defu)!=0xbau)
+                return THERON_START_FAR_INVALID;
+        } else if (glyph_far && !s->jp && c->core.sp==0xd3u) {
+            /* The live second display glyph retained $A11D and the
+             * wrapper's saved A/Y below the address-call return. */
+            static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+              0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+              0x7d,0x45,0x27,0x46,0x69,0x07};
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]<0x68 || mpr[3]>0x87 || mpr[5]!=0x71 ||
+                mpr[6]!=0x6c || mpr[7]!=0 ||
+                !startup_object_pair(b,0xd3u,1u,0xa293u) ||
+                !startup_object_pair(b,0xd3u,3u,0xa11du) ||
+                !startup_object_pair(b,0xd3u,6u,0xa331u) ||
+                !startup_object_pair(b,0xd3u,9u,0x5e7au) ||
+                b->peek(b->context,0x4036u)!=0x50u ||
+                b->peek(b->context,0x2001u)!=0xd0u ||
+                b->peek(b->context,0x2002u)!=0xd1u ||
+                b->peek(b->context,0xa11bu)!=0x20u ||
+                b->peek(b->context,0xa11cu)!=0x91u ||
+                b->peek(b->context,0xa11du)!=0xa2u ||
+                b->peek(b->context,0xa32eu)!=0x5au ||
+                b->peek(b->context,0xa32fu)!=0x20u ||
+                b->peek(b->context,0xa330u)!=0x10u ||
+                b->peek(b->context,0xa331u)!=0xa1u ||
+                b->peek(b->context,0x5debu)!=0x20u ||
+                b->peek(b->context,0x5decu)!=0xe3u ||
+                b->peek(b->context,0x5dedu)!=0x45u ||
+                b->peek(b->context,0x5deeu)!=0x67u ||
+                b->peek(b->context,0x5defu)!=0xbau)
+                return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof outer;i++)
+                if(b->peek(b->context,(uint16_t)(0x21e4u+i))!=outer[i])
+                    return THERON_START_FAR_INVALID;
+        } else if (glyph_far && !s->jp && c->core.sp==0xdau &&
+            (startup_object_pair(b,0xdau,3u,0xa32bu) ||
+             startup_object_pair(b,0xdau,3u,0xa33fu))) {
+            /* The second US wrapper calls the address body directly from
+             * its list. The saved Y separates that return from $5E7A. */
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]!=0x6b || mpr[5]!=0x71 || mpr[6]!=0x6b || mpr[7]!=0 ||
+                !startup_object_pair(b,0xdau,1u,0xa293u) ||
+                !startup_object_pair(b,0xdau,6u,0x5e7au) ||
+                b->peek(b->context,0x21e5u)!=0x70u ||
+                !startup_object_pair(b,0xe7u,1u,0x457du) ||
+                !startup_object_pair(b,0xe7u,3u,0xc82au) ||
+                !startup_object_pair(b,0xe7u,5u,0x457du) ||
+                !startup_object_pair(b,0xe7u,7u,0x4627u) ||
+                b->peek(b->context,0x21f0u)!=0x6au ||
+                b->peek(b->context,0x4036u)!=0x50u ||
+                b->peek(b->context,0xa291u)!=0x20u ||
+                b->peek(b->context,0xa292u)!=0xe8u ||
+                b->peek(b->context,0xa293u)!=0x5du ||
+                b->peek(b->context,0x5debu)!=0x20u ||
+                b->peek(b->context,0x5decu)!=0xe3u ||
+                b->peek(b->context,0x5dedu)!=0x45u ||
+                b->peek(b->context,0x5deeu)!=0x67u ||
+                b->peek(b->context,0x5defu)!=0xbau ||
+                b->peek(b->context,0x2001u)!=0xa1u ||
+                b->peek(b->context,0x2002u)!=0xc8u ||
+                b->peek(b->context,0x2003u)!=0x63u ||
+                b->peek(b->context,0x2004u)!=0x5eu)
                 return THERON_START_FAR_INVALID;
         } else if (glyph_far) {
             uint8_t sp=c->core.sp,lo,hi;

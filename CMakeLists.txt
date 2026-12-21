@@ -3,6 +3,35 @@ project(Firestaff VERSION 3.0.600 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+# The official, unmodified libxmp-lite release provides the ProTracker
+# renderer for authenticated DM2 Amiga modules. A local copy of the exact
+# archive may be supplied for offline builds.
+include(FetchContent)
+set(FIRESTAFF_LIBXMP_VERSION 4.7.3)
+set(FIRESTAFF_LIBXMP_ARCHIVE "" CACHE FILEPATH
+    "Optional local libxmp-lite 4.7.3 release archive")
+function(firestaff_configure_libxmp)
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
+    # Do not install libxmp's standalone SDK into the application bundle.
+    set(CMAKE_SKIP_INSTALL_RULES TRUE)
+    set(BUILD_STATIC ON)
+    set(BUILD_SHARED OFF)
+    set(LIBXMP_DISABLE_IT ON)
+    if(FIRESTAFF_LIBXMP_ARCHIVE)
+        set(_xmp_url "${FIRESTAFF_LIBXMP_ARCHIVE}")
+    else()
+        set(_xmp_url "https://github.com/libxmp/libxmp/releases/download/libxmp-${FIRESTAFF_LIBXMP_VERSION}/libxmp-lite-${FIRESTAFF_LIBXMP_VERSION}.tar.gz")
+    endif()
+    FetchContent_Declare(firestaff_libxmp
+        URL "${_xmp_url}"
+        URL_HASH SHA256=e199da3f7552f5ac688a091b8d28ea3c9ffd2beb845d15aac17d4d264f851d71)
+    FetchContent_MakeAvailable(firestaff_libxmp)
+endfunction()
+firestaff_configure_libxmp()
+
 option(FIRESTAFF_ENABLE_ASSISTED_ENDING_TEST
     "Register the long original-media assisted full-ending campaign test" OFF)
 
@@ -106,6 +135,11 @@ if(BUILD_TESTING)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_linux_runtime_package_dependencies.py)
     set_tests_properties(linux_runtime_package_dependencies PROPERTIES
         LABELS "packaging;linux;dependencies;regression")
+    add_test(NAME package_license_notices
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_package_license_notices.py)
+    set_tests_properties(package_license_notices PROPERTIES
+        LABELS "packaging;licenses;regression")
 endif()
 
 if(NOT DEFINED FIRESTAFF_WORKSPACE_DATA_DIR)
@@ -8216,7 +8250,7 @@ if(DM2_SOURCES)
     target_include_directories(firestaff_dm2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     # dm2_v1_sound_sdl_backend.c (DM2-008 cycle 16) is the concrete SDL3
     # playback backend; propagate SDL3 headers/symbols to every consumer.
-    target_link_libraries(firestaff_dm2 PUBLIC firestaff_m10 SDL3::SDL3 m firestaff_audio_device)
+    target_link_libraries(firestaff_dm2 PUBLIC firestaff_m10 SDL3::SDL3 m firestaff_audio_device libxmp-lite::xmp_lite_static)
     if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
         # dm2_v1_midi_backend.c uses the native CoreMIDI queue directly.
         # Keep the framework dependency on its owning library so the app and
@@ -39544,6 +39578,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Android")
 else()
     install(TARGETS firestaff firestaff_artpack_studio RUNTIME DESTINATION bin)
 endif()
+install(FILES third_party/libxmp-lite/LICENSE DESTINATION share/firestaff/licenses)
 install(FILES scripts/firestaff_artpack_studio.py
               scripts/firestaff_studio_preferences.py
         DESTINATION share/firestaff/scripts)
@@ -40246,6 +40281,15 @@ if(NOT TARGET test_m11_dm1_f0249_party_context_pc34_compat)
     endif()
     add_test(NAME m11_dm1_f0249_party_context_source_lock
         COMMAND test_m11_dm1_f0249_party_context_pc34_compat)
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_m11_dm1_f0108_outer_floor_pc34)
+    add_executable(test_m11_dm1_f0108_outer_floor_pc34
+        tests/test_m11_dm1_f0108_outer_floor_pc34.c)
+    target_link_libraries(test_m11_dm1_f0108_outer_floor_pc34 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11 firestaff_v2 firestaff_m10 SDL3::SDL3)
+    add_test(NAME m11_dm1_f0108_outer_floor_pc34
+        COMMAND test_m11_dm1_f0108_outer_floor_pc34)
 endif()
 
 if(NOT TARGET test_dm1_v1_savegame_section_roundtrip_pc34_compat)
@@ -67328,8 +67372,26 @@ set_tests_properties(test_dm2_v1_amiga_lzx_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
     LABELS "dm2;amiga;lzx;real-media;in-memory;skip-safe")
 
+# Data-free Amiga music transport regression.
+add_executable(test_dm2_v1_amiga_music tests/test_dm2_v1_amiga_music.c)
+target_link_libraries(test_dm2_v1_amiga_music PRIVATE firestaff_dm2)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_amiga_music PRIVATE -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_amiga_music COMMAND test_dm2_v1_amiga_music)
+
+# Data-free P41A bounds and event regression.
+add_executable(test_dm2_v1_p41a
+    tests/test_dm2_v1_p41a.c
+    src/dm2/dm2_v1_p41a.c)
+target_include_directories(test_dm2_v1_p41a PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_p41a PRIVATE -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_p41a COMMAND test_dm2_v1_p41a)
+
 # Opt-in: proves the real Amiga installer reaches the normal DM2 boot owner
-# from nested media in memory.  Copyrighted media stays user supplied and the
+# from nested media in memory. Copyrighted media stays user supplied and the
 # test cleanly skips unless FIRESTAFF_DM2_AMIGA_ROOT is configured.
 add_executable(test_dm2_v1_amiga_boot_real_media
     tests/test_dm2_v1_amiga_boot_real_media.c
@@ -67691,6 +67753,44 @@ add_executable(test_dm2_v1_dos_large_pile_real_media
     tests/test_dm2_v1_dos_large_pile_real_media.c)
 add_executable(test_dm2_v1_dos_floor_chest_real_media
     tests/test_dm2_v1_dos_floor_chest_real_media.c)
+add_executable(test_dm2_v1_dos_saved_floor_chest_real_media
+    tests/test_dm2_v1_dos_saved_floor_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_saved_floor_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_saved_floor_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_saved_floor_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_saved_floor_chest_real_media
+    COMMAND test_dm2_v1_dos_saved_floor_chest_real_media)
+set_tests_properties(dm2_v1_dos_saved_floor_chest_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+add_executable(test_dm2_v1_dos_unloadable_chest_pickup_real_media
+    tests/test_dm2_v1_dos_unloadable_chest_pickup_real_media.c)
+target_include_directories(test_dm2_v1_dos_unloadable_chest_pickup_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_unloadable_chest_pickup_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_unloadable_chest_pickup_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_unloadable_chest_pickup_real_media
+    COMMAND test_dm2_v1_dos_unloadable_chest_pickup_real_media)
+set_tests_properties(dm2_v1_dos_unloadable_chest_pickup_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+add_test(NAME dm2_v1_dos_fr_unloadable_chest_pickup_real_media
+    COMMAND test_dm2_v1_dos_unloadable_chest_pickup_real_media)
+set_tests_properties(dm2_v1_dos_fr_unloadable_chest_pickup_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+    LABELS "dm2;dos;fr;chest;real-media;in-memory;skip-safe")
 target_include_directories(test_dm2_v1_dos_floor_chest_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_floor_chest_real_media PRIVATE
@@ -68083,6 +68183,40 @@ set_tests_properties(dm2_v1_dos_m11_chest_pointer_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;chest;m11;pointer;real-media;skip-safe")
+
+add_executable(test_dm2_v1_dos_fr_m11_chest_pointer_real_media
+    tests/test_dm2_v1_dos_fr_m11_chest_pointer_real_media.c)
+target_include_directories(test_dm2_v1_dos_fr_m11_chest_pointer_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_fr_m11_chest_pointer_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_fr_m11_chest_pointer_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_fr_m11_chest_pointer_real_media
+    COMMAND test_dm2_v1_dos_fr_m11_chest_pointer_real_media)
+set_tests_properties(dm2_v1_dos_fr_m11_chest_pointer_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip;FIRESTAFF_DM2_DOS_SAVE_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;fr;chest;m11;pointer;real-media;in-memory;skip-safe")
+
+add_executable(test_dm2_v1_dos_m11_moneybox_pointer_real_media
+    tests/test_dm2_v1_dos_m11_moneybox_pointer_real_media.c)
+target_include_directories(test_dm2_v1_dos_m11_moneybox_pointer_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_m11_moneybox_pointer_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_m11_moneybox_pointer_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_m11_moneybox_pointer_real_media
+    COMMAND test_dm2_v1_dos_m11_moneybox_pointer_real_media)
+set_tests_properties(dm2_v1_dos_m11_moneybox_pointer_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;moneybox;m11;pointer;real-media;in-memory;skip-safe")
 
 add_test(NAME dm2_v1_dos_fr_action_chest_fixture
     COMMAND test_dm2_v1_dos_action_chest_real_media)
@@ -74494,6 +74628,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
         add_test(NAME theron_v1_native_zip_stage_${region}
             COMMAND test_theron_v1_native_zip_stage ${region})
         set_tests_properties(theron_v1_native_zip_stage_${region} PROPERTIES
+            SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
+    endforeach()
+    # Exercise short mouse clicks on the original ZIP-backed stage path.
+    foreach(region IN ITEMS jp us)
+        add_test(NAME theron_v1_native_zip_pointer_short_${region}
+            COMMAND test_theron_v1_native_zip_stage ${region})
+        set_tests_properties(theron_v1_native_zip_pointer_short_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE=1"
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
     # Follow the live ID $50 caller through the shared stage initializer.

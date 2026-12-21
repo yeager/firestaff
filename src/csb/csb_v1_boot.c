@@ -11030,9 +11030,10 @@ int csb_v1_boot_floor_footprints_visible_pc34(
                                  (raw_square & 0x01) != 0;
             break;
         case DUNGEON_ELEMENT_FAKEWALL:
-            /* F0172 reaches T0172049 only for an open fake wall,
-             * and enables footprints when bit 3 is set. */
-            footprints_allowed = (raw_square & 0x0c) == 0x0c;
+            /* ReDMCSB DUNGEON.C F0172:2654-2669 falls through the
+             * corridor case for an open fake wall. T0172029 overwrites
+             * the earlier bit-3 value with C1_TRUE before the scent test. */
+            footprints_allowed = (raw_square & 0x04) != 0;
             break;
         default:
             footprints_allowed = 0;

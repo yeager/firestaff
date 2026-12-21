@@ -1522,6 +1522,152 @@ int dm2_v1_sksave_game_load_owner_bind_dungeon_layout(
     return 1;
 }
 
+static int dm2_v1_sksave_mirror_append_word(uint8_t *bytes, size_t size,
+                                               size_t *position, uint16_t word)
+{
+    if (!bytes || !position || *position > size || size - *position < 2u)
+        return 0;
+    bytes[(*position)++] = (uint8_t)word;
+    bytes[(*position)++] = (uint8_t)(word >> 8);
+    return 1;
+}
+
+static int dm2_v1_sksave_mirror_append_bytes(uint8_t *bytes, size_t size,
+                                               size_t *position,
+                                               const uint8_t *source,
+                                               size_t count)
+{
+    if (!bytes || !position || (count && !source) || *position > size ||
+        count > size - *position) return 0;
+    if (count) memcpy(bytes + *position, source, count);
+    *position += count;
+    return 1;
+}
+
+int dm2_v1_sksave_game_load_owner_materialize_dungeon_mirror(
+    DM2_V1_SksaveGameLoadOwner *owner)
+{
+    DM2_V1_DungeonData saved, rebuilt;
+    uint8_t *serialized = NULL;
+    size_t prefix, columns, roots, tiles, text_bytes, size, position;
+    int ok = 0;
+
+    if (!owner || !owner->valid || !owner->source_dungeon_valid ||
+        !owner->source_dungeon.raw_data || !owner->owned_raw_file ||
+        owner->owned_raw_file_size <= 42u || !owner->state.dungeon.valid ||
+        !owner->map_owner.valid || !owner->record_pools.valid ||
+        !owner->record_pools.record_graph_complete ||
+        owner->record_pools.words_big_endian ||
+        owner->source_dungeon.words_big_endian) return 0;
+    prefix = owner->state.dungeon.suppress_state_offset;
+    if (prefix == 0u || prefix > owner->owned_raw_file_size - 42u ||
+        prefix > (size_t)INT_MAX) return 0;
+    memset(&saved, 0, sizeof(saved));
+    memset(&rebuilt, 0, sizeof(rebuilt));
+    /* SKWINSPX/src/v5/sksvgame.cpp:1476-1528 restores a DOS File_header
+     * dungeon before post-load c_map/c_record mutations. Parse that exact
+     * prefix first to authenticate its static map and text layout. */
+    if (dm2_v1_dungeon_load(&saved, owner->owned_raw_file + 42u,
+                            (int)prefix) != 0 || !saved.record_graph_complete ||
+        saved.level_count != owner->source_dungeon.level_count ||
+        saved.words_big_endian || saved.source_words_big_endian ||
+        saved.column_index_base < 44 || saved.text_data_base < 0 ||
+        saved.raw_map_data_base < 0 || saved.text_word_count < 0)
+        goto done;
+    for (int map = 0; map < saved.level_count; ++map) {
+        if (saved.level_widths[map] !=
+                owner->source_dungeon.level_widths[map] ||
+            saved.level_heights[map] !=
+                owner->source_dungeon.level_heights[map] ||
+            saved.level_offsets[map] !=
+                owner->source_dungeon.level_offsets[map]) goto done;
+        for (int x = 0; x < saved.level_widths[map]; ++x)
+            for (int y = 0; y < saved.level_heights[map]; ++y) {
+                int save_tile = dm2_v1_dungeon_get_tile_raw(&saved,map,x,y);
+                int mounted_tile = dm2_v1_dungeon_get_tile_raw(
+                    &owner->source_dungeon,map,x,y);
+                if (save_tile < 0 || mounted_tile < 0 ||
+                    (save_tile & 0xe0) != (mounted_tile & 0xe0)) goto done;
+            }
+    }
+    columns = owner->map_owner.column_index_count;
+    roots = owner->map_owner.ground_stack_count;
+    tiles = owner->map_owner.map_tiles_size;
+    text_bytes = (size_t)saved.text_word_count * 2u;
+    if (!owner->map_owner.column_indices ||
+        !owner->map_owner.ground_stack_links || !owner->map_owner.map_tiles ||
+        saved.square_first_thing_base < saved.column_index_base ||
+        columns != (size_t)(saved.square_first_thing_base -
+                            saved.column_index_base) / 2u ||
+        roots > UINT16_MAX || tiles != (size_t)saved.raw_map_data_byte_count ||
+        saved.text_data_base > saved.raw_size ||
+        text_bytes > (size_t)saved.raw_size - (size_t)saved.text_data_base)
+        goto done;
+    size = (size_t)saved.column_index_base;
+    if (columns > ((size_t)INT_MAX - size) / 2u) goto done;
+    size += columns * 2u;
+    if (roots > ((size_t)INT_MAX - size) / 2u) goto done;
+    size += roots * 2u;
+    if (text_bytes > (size_t)INT_MAX - size) goto done;
+    size += text_bytes;
+    if (tiles > (size_t)INT_MAX - size) goto done;
+    size += tiles;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db) {
+        const DM2_V1_RecordPool *pool = &owner->record_pools.pools[db];
+        size_t bytes;
+        if (pool->record_count < 0 || pool->record_count > UINT16_MAX ||
+            pool->record_size < 0 || pool->extension_count != 0 ||
+            (pool->record_count && (!pool->bytes || !pool->record_size)) ||
+            (size_t)pool->record_count > (size_t)INT_MAX /
+                (size_t)(pool->record_size ? pool->record_size : 1)) goto done;
+        bytes = (size_t)pool->record_count * (size_t)pool->record_size;
+        if (bytes > (size_t)INT_MAX - size) goto done;
+        size += bytes;
+    }
+    serialized = malloc(size);
+    if (!serialized) goto done;
+    memcpy(serialized, saved.raw_data, (size_t)saved.column_index_base);
+    serialized[10] = (uint8_t)roots;
+    serialized[11] = (uint8_t)(roots >> 8);
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db) {
+        uint16_t count = (uint16_t)owner->record_pools.pools[db].record_count;
+        serialized[12 + db * 2] = (uint8_t)count;
+        serialized[13 + db * 2] = (uint8_t)(count >> 8);
+    }
+    position = (size_t)saved.column_index_base;
+    /* SKWINSPX/src/v5/sksvgame.cpp:1476-1528 writes DOS File_header
+     * c_map words in little-endian order, independent of host endian. */
+    for (size_t i = 0; i < columns; ++i)
+        if (!dm2_v1_sksave_mirror_append_word(serialized,size,&position,
+            owner->map_owner.column_indices[i])) goto done;
+    for (size_t i = 0; i < roots; ++i)
+        if (!dm2_v1_sksave_mirror_append_word(serialized,size,&position,
+            owner->map_owner.ground_stack_links[i])) goto done;
+    if (!dm2_v1_sksave_mirror_append_bytes(serialized,size,&position,
+        saved.raw_data + saved.text_data_base,text_bytes)) goto done;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db) {
+        const DM2_V1_RecordPool *pool = &owner->record_pools.pools[db];
+        size_t bytes = (size_t)pool->record_count * (size_t)pool->record_size;
+        if (!dm2_v1_sksave_mirror_append_bytes(serialized,size,&position,
+                                               pool->bytes,bytes)) goto done;
+    }
+    if (!dm2_v1_sksave_mirror_append_bytes(serialized,size,&position,
+            owner->map_owner.map_tiles,tiles) || position != size ||
+        dm2_v1_dungeon_load(&rebuilt,serialized,(int)size) != 0 ||
+        !rebuilt.record_graph_complete ||
+        !dm2_v1_dungeon_validate_record_graph(&rebuilt)) goto done;
+    dm2_v1_dungeon_free(&owner->source_dungeon);
+    owner->source_dungeon = rebuilt;
+    owner->source_dungeon_valid = 1;
+    memset(&rebuilt,0,sizeof(rebuilt));
+    ok = 1;
+done:
+    free(serialized);
+    dm2_v1_dungeon_free(&saved);
+    dm2_v1_dungeon_free(&rebuilt);
+    return ok;
+}
+
 static uint32_t dm2_v1_sksave_selector_span_hash(
     const uint8_t *bytes, size_t size)
 {

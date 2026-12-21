@@ -1,5 +1,6 @@
 /* SKProject DRAW_MAP_CHIP teleporter source-material gate. */
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_boot.h"
 #include "dm2_v1_world_model.h"
 
 #include <stdio.h>
@@ -108,6 +109,157 @@ static int test_source_dispatch(void)
         framebuffer[10 * DM2_VP_WIDTH + 10] == 0x5a;
 }
 
+/* Native Towns stair rows use the front/side GRAPHICSSET tables.
+ * Synthetic IMG6 and RAW4 data exercise the production raster function. */
+static int test_towns_stair_rows(void)
+{
+    /* skguivwp.cpp:468-570, dm2data.cpp table1d6f5c/9c/fdc/fee. */
+    static const struct { uint8_t cell, tile, field; uint16_t rect; } cases[] = {
+        { 3, 0x60, 0x4f, 0x336 }, { 3, 0x64, 0x3b, 0x329 },
+        { 4, 0x60, 0x50, 0x335 }, { 6, 0x64, 0x3e, 0x326 },
+        { 11, 0x60, 0x55, 0x330 }, { 14, 0x60, 0x58, 0x320 },
+        { 15, 0x64, 0x45, 0x321 },
+        { 1, 0x68, 0xcd, 0x340 }, { 2, 0x68, 0xce, 0x341 },
+        { 4, 0x68, 0xcf, 0x33e }, { 5, 0x68, 0xd0, 0x33f },
+        { 7, 0x68, 0xd1, 0x33a }, { 8, 0x6c, 0xcc, 0x33b }
+    };
+    uint8_t bytes[544] = {0};
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x12, 256);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx, sy;
+        bytes[4] = bytes[6] = (uint8_t)cases[i].rect;
+        bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
+        /* RAW4 stores the rectangle ID twice, followed by mode and anchor. */
+        bytes[8] = 1;
+        entries[1].cls4 = cases[i].field;
+        if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, cases[i].rect,
+                16, 16, &rect, &sx, &sy)) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        viewport.party_dir = 1;
+        DM2_ViewSquare *square = NULL;
+        for (int j = 0; j < DM2_SQ_COUNT; ++j)
+            if (dm2_v1_viewport_skproject_cell_for_square(j) == cases[i].cell)
+                square = &viewport.squares[j];
+        if (cases[i].cell == 14) square = &viewport.outer_wall_ornament_squares[2];
+        if (cases[i].cell == 15) square = &viewport.outer_wall_ornament_squares[4];
+        if (!square) return 0;
+        square->towns_stair_source_bound = 1;
+        square->towns_stair_source_tile = cases[i].tile;
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != 1 ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
+            return 0;
+        /* The normal indoor painter must reach the same source pass. */
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
+            return 0;
+        viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != -1) return 0;
+        viewport.squares[DM2_SQ_D0C].flags = 0;
+        viewport.blocked_material_mask = 0;
+        entries[1].cls4 = 0xff;
+        if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != -1 ||
+            !(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS))
+            return 0;
+    }
+    return 1;
+}
+
+/* DRAW_PIT_TILE selects GRAPHICSSET table1d6ca0 for the summarized
+ * open pit and table1d6c90 as the alpha index. Exercise the live painter. */
+static int test_pit_source_dispatch(void)
+{
+    uint8_t bytes[544] = {0};
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    static const struct { int cell; uint16_t rect; uint8_t field; } cases[] = {
+        { 2, 0x35f, 0x83 }, { 3, 0x35b, 0x85 }, { 6, 0x358, 0x88 }
+    };
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x11, 256);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx, sy;
+        DM2_ViewSquare *square = NULL;
+        bytes[4] = bytes[6] = (uint8_t)cases[i].rect;
+        bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
+        entries[1].cls4 = cases[i].field;
+        if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, cases[i].rect,
+                16, 16, &rect, &sx, &sy)) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        for (int j = 0; j < DM2_SQ_COUNT; ++j)
+            if (dm2_v1_viewport_skproject_cell_for_square(j) == cases[i].cell)
+                square = &viewport.squares[j];
+        if (!square) return 0;
+        square->square_type = DM2_SQUARE_PIT;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT)
+            return 0;
+        /* Cell 2 has alpha 1, so a solid index-1 image is transparent. */
+        if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] !=
+            (cases[i].cell == 2 ? 0x5a : 1)) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (!(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 0x5a) return 0;
+        viewport.squares[DM2_SQ_D0C].flags = 0;
+        viewport.blocked_material_mask = 0;
+        entries[1].cls4 = 0xff;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (!(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 0x5a) return 0;
+        viewport.blocked_material_mask = 0;
+        square->square_type = DM2_SQUARE_FLOOR;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT)
+            return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
@@ -194,6 +346,14 @@ int main(void)
     }
     if (!test_source_dispatch()) {
         fputs("FAIL: source teleporter dispatch, mask or RNG ownership\n", stderr);
+        return 1;
+    }
+    if (!test_pit_source_dispatch()) {
+        fputs("FAIL: native pit source dispatch or material gate\n", stderr);
+        return 1;
+    }
+    if (!test_towns_stair_rows()) {
+        fputs("FAIL: Towns stair source rows or material gate\n", stderr);
         return 1;
     }
     puts("PASS: teleporter source geometry, masking and material gate");

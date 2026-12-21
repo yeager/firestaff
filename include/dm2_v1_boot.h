@@ -618,6 +618,10 @@ typedef struct {
     int     source_game_load_session_ready;
     int     last_hud_m11_plan_failure_stage;
     int     last_hud_m11_plan_failure_index;
+    /* Owned, CRC-checked MOD entries from the verified Amiga install. */
+    uint8_t *amiga_mod_bytes[10];
+    size_t amiga_mod_sizes[10];
+    int amiga_mods_ready;
 } DM2_V1_BootProfile;
 
 /* Retain one complete source-ordered New Game candidate in this profile.
@@ -1869,6 +1873,11 @@ int dm2_v1_boot_music_track_for_level(const DM2_V1_BootProfile *profile,
                                        int level_index,
                                        int x, int y,
                                        int *out_track);
+
+/* Borrowed MOD bytes remain valid until boot cleanup. No playback is implied. */
+const uint8_t *dm2_v1_boot_amiga_mod_for_level(
+    const DM2_V1_BootProfile *profile, int level_index, size_t *out_size);
+int dm2_v1_boot_amiga_mod_matches(int track, const uint8_t *bytes, size_t size);
 
 /* Load a CDDA track directly from the selected, hash-verified FM Towns
  * original disc image. No unpacked track directory is accepted. disc_track

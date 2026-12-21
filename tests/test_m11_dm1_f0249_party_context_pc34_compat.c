@@ -255,6 +255,32 @@ static int normal_step_turn_and_decay(void)
     M11_Audio_Shutdown(&decay.state.audioState);
     return ok;
 }
+static int multilingual_scent_window(void)
+{
+    static Fixture f;
+    int ok = 1;
+    if (!setup(&f, 0, 0, 0)) return 0;
+    /* I34M shares F0267/F0331/F0108 scent ownership with I34E. */
+    strcpy(f.state.bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611");
+    f.state.world.lifecycle.status.footprintsCount = 1;
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    ok &= expect(f.state.world.party.mapX == 4 &&
+                 f.state.championScents.count == 2 &&
+                 f.state.championScents.lastScentIndex == 2 &&
+                 f.state.world.magic.scentCount == 2 &&
+                 f.state.world.magic.lastScentIndex == 2,
+                 "I34M transport publishes the native footprint window");
+    f.state.world.gameTick = f.state.world.timeline.nowTick = 63;
+    (void)M11_GameView_AdvanceIdleTick(&f.state);
+    ok &= expect(f.state.world.gameTick == 64 &&
+                 f.state.championScents.entries[0].strength == 79 &&
+                 f.state.world.magic.lastScentIndex == 2 &&
+                 f.state.world.magic.scentCount == 2,
+                 "I34M F0331 retains the published footprint window");
+    M11_Audio_Shutdown(&f.state.audioState);
+    return ok;
+}
+
 static int normal_teleporter_hops(int returnsToSource)
 {
     static Fixture f;
@@ -583,7 +609,7 @@ static int current_load_capacity_step(void)
 int main(void)
 {
     return current_load_capacity_step() && speed_boots_step() && transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
-           normal_step_turn_and_decay() && normal_teleporter_hops(0) &&
+           normal_step_turn_and_decay() && multilingual_scent_window() && normal_teleporter_hops(0) &&
            normal_teleporter_hops(1) && map_entry_scents(1) &&
            map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() &&
            delayed_corridor_and_wall_targets() ? 0 : 1;

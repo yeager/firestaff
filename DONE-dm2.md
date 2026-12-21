@@ -1,3 +1,53 @@
+## Native open pit rendering
+
+Towns and Amiga G1 terrain now binds open pits and renders source-table
+rectangles before static objects with nearer wall and door protection.
+A focused synthetic painter test passed on trv2. Original-pixel comparison
+and a complete fresh build remain pending.
+
+## FM Towns stair door occlusion
+
+The Towns stair pass now replays nearer opaque door pixels captured
+from the actual door raster pass. Focused trv2 tests cover transparency,
+flips and overlap. Original-media pixel parity remains unverified.
+
+## FM Towns stair rendering
+
+The Towns Japanese runtime now binds the raw stair tile in visible source cells 1–15 and
+renders source-selected images at the corresponding painter passes.
+SKProject skguivwp.cpp provides the tile bits and image selection.
+A focused synthetic test passed on trv2. Original-media pixel parity,
+fallback materials remain unverified. Nearby doors block
+this path until their source-pass replay is available.
+
+## Amiga P41A resource ownership
+
+The boot profile retains all ten original P41A modules after checking their
+individual sizes and MD5 hashes. CD.DAT resolves each map to a borrowed
+module until boot cleanup. The original-media test covers routing and
+rejects a modified module. The P41A decoder matches the reference output
+for all ten tracks. The SDL transport renders the selected module through
+libxmp-lite, preserving playback across repeated map receipts and handling
+pause, volume and shutdown. Original-device listening parity remains unverified.
+
+## FM Towns selected hero statistics (2026-12-21)
+
+SKProject skguidr5.cpp:4534–4559 draws the selected living hero's local
+statistics after the character-sheet background. The Japanese Towns path
+now retains that pass. An original-media test checks the source font
+foreground pixels at RECT_550–552. The baseline failed the glyph check,
+and the corrected probe passed. The focused HUD test passed on trv2.
+Full HUD pixel parity remains open.
+
+## FM Towns command-slot button (2026-12-21)
+
+SKProject skguidr5.cpp:282–287 draws INTERFACE_GENERAL/4/14 before the
+selected champion name. The Towns renderer now places the authentic 17×9
+image at the source rectangle before drawing the name. An original-media
+test checks the button pixels and name region. The focused test passed on
+trv2 and with the local Towns media. The preceding /4/20 image was absent
+from the checked corpus. Complete HUD pixel parity remains open.
+
 ## DM2 native teleporter field presentation (2026-12-20)
 
 The source-owned viewport now resolves the SKProject per-cell RAW4 rectangle,
@@ -1518,6 +1568,22 @@ withdrawal and return, including preservation of the held coin when
 switching the HUD leader. This synthetic case does not establish an authentic
 retail coin transfer. French DOS also passes the same checks using the
 English backup as a cross-edition fixture.
+An original-media DOS-English M11 pointer fixture now uses the saved DB9
+moneybox and DB10 child with a one-coin denomination adjustment made only
+in memory. Event 233 withdraws and redeposits through the live pointer route;
+the cursor and coin counts pass both postconditions. This does not prove an
+unmodified original-executable moneybox transaction.
+The retail DOS HUD pixel assertion now checks the source status pane under
+the unfilled bar and the one-pixel black shadow. The magic-map fixtures select
+indoor locations from the saved dungeon metadata and use saved map origins for
+vertical destinations. The saved-map local scan now bounds record visits by
+the mutable pool capacity, since a saved graph may contain more records than
+the original File_header count. The full DOS moneybox real-media regression,
+including all seven magic-map panel variants and six object overlays, passes
+locally with the English original archive and in-memory fixture changes. The
+vertical destination oracle shares the source LOCATE_OTHER_LEVEL helper with
+the runtime, so this test verifies routing and saved geometry, not an
+independent implementation of that locator.
 
 ## 2026-12-15 — New-game spell controls
 
@@ -2089,6 +2155,17 @@ regression verifies that unnamed original slots are accepted while
 out-of-range coordinates remain rejected. At this stage the charged water
 deeper in the 42-item pile remained unreachable through the eight-item
 budget; the following entry records the larger-pile pickup route.
+The former map-19 assertion mixed New Game handles with SKSAVE0's mutable
+record chain and failed on the current archive. The corrected test uses the
+saved map-3 root at `(19,7)` and confirms a floor-item receipt for `0x1411`,
+one material blit, and an owned viewport session after Resume. The adjacent
+source cell-3 view correctly has no click pixels for direction-0 `0x1411`.
+The same-square view admits a click. The test stows SKSAVE0's held `0x280c`
+in an originally empty backpack slot using M11 CHARSHEET pointer input,
+closes the panel, then verifies that C080 moves `0x1411` from the saved tile
+chain into the hand and session snapshot while the stowed item remains in
+inventory. It selects the party pose in memory and does not prove a
+continuous natural-navigation route or original-executable pixel parity.
 
 ## DM2 DOS large floor pile pickup (2026-12-19)
 
@@ -2350,6 +2427,28 @@ source right-panel refresh cadence and other platforms remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+The DOS EN SKSAVE2 empty-flask regression now clicks the selected hero's
+body slot 2 through the DOS inventory input event 30. The source fit gate
+rejects the placement with ignored input; cursor, equipment, hero snapshot
+and raw/pool DB8 bytes remain unchanged. The fixture moves the original
+saved flask into the cursor in memory before the click. The same pointer
+fixture opens the modal inventory through the portrait and closes it through
+the overlapping source event-11 return rectangle; both transitions follow
+the runtime's selected hero.
+
+The DOS EN broad New Game and saved-media test now covers the SPX v4
+`skcore.cpp:2252-2258` selected-owner predicate for hand zones. Occupied
+other-hero hand items transfer out and back through authenticated input
+rectangles; a selected owner's occupied hand click returns to the viewport
+without changing the item or cursor. The fixture restores the inventory
+owner and completes the remaining saved-media interactions.
+
+The saved-media fixture now clicks another living hero's narrow portrait
+zone while the DOS inventory is modal, then clicks the original hero's zone.
+The selected inventory owner changes in both directions without closing the
+panel or changing the cursor or the two checked hand slots. This follows the
+same SPX v4 selected-owner predicate; other portrait states remain untested.
+
 Viewport floor pickup now places the detached object in the cursor for all
 editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
 cursor field follows that object. The Mac original-media floor and linked
@@ -2425,8 +2524,16 @@ frame. The existing original-media moneybox regression also passes after the
 shared blitter change. Source slot indices 38..45 now map to PC DOS chest
 hitboxes and detached slots; the original-media fixture withdraws and replaces
 its child via slot 38, and rejects index 46 without changing that slot or the
-cursor. A separate original-media M11 pointer test withdraws and replaces
-that child by clicking RAW4 0xe5 and checks the closed chain.
+cursor. A separate DOS-English original-media M11 pointer test transfers
+that child through all eight source input zones 58..65 and checks the closed chain.
+The earlier M11 test used a RAW4 drawing rectangle as a hitbox; its point
+was an inventory pouch. The corrected test also verifies that the pouch
+click does not withdraw the chest child.
+A French-DOS M11 cross-edition fixture uses original French graphics and an
+English SKSAVE2.BAK imported in memory. It verifies the matching 17,588-byte
+GDAT rectangle-pool hash and transfers the saved child through all eight
+chest input zones. This tests Firestaff's French route, not the original
+French executable's event tree or a native French save.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns
@@ -2651,6 +2758,17 @@ palette entries. A local ten-second `--game dm2` capture after the fix shows
 the expected dark film colors. This verifies the held-frame palette bug, not
 pixel parity for every film frame or the separate dungeon artwork report.
 
+## DOS moving-film sampled pixel parity (2026-12-21)
+
+Four timed 320×200 DOSBox-X captures of the original executable's moving
+INTRO film align with source MVE presentation indices 34, 60, 86 and 112.
+Each original RGB frame matches both Firestaff's direct MVE decoder and its
+M11 presented frame byte for byte. The authenticated DOS English native CLI
+regression now pins the four original-frame RGB digests using the local
+retail archive; no game art or emulator dependency is committed. This proves
+the sampled film pixels and palettes across the decoder and presentation
+path. Other frames, playback timing, audio and other editions remain open.
+
 ## DOS start-corridor wall/object occlusion, 2026-12-20
 
 At authentic map 0 `(1,7,north)`, a temporary read-only diagnostic of the
@@ -2756,6 +2874,26 @@ The DOS door-button suite also fails at the committed baseline, with the
 same failure when outer drawing is isolated; it does not verify this change.
 Original-executable pixels at these exact poses and other platform views
 remain unverified.
+
+## DOS New Game right-wall machine (2026-12-21)
+
+A local DOSBox-X capture of the original executable and a walked M11 New Game
+capture agree on map-0 poses `(1,8)` through `(1,1)` facing north. At `(1,5)`
+and `(1,4)`, the original shows a blue machine on the right wall while
+Firestaff omitted it. SKProject `SKWIN/SkWinCore.cpp:47482-47503` and
+`SKWIN/skval1.h:78` show that type-3 source cells 4, 5, 7, 8, 12 and 13
+draw their front ornament before their side ornament. Firestaff previously
+queried only the latter; the wall's DB3 root `0x8c01` selects its front
+face at cells 13 and 8 along this walk. Six separate front-face calls now
+supply source rectangles and materials before their side calls. At `(1,5)`,
+the original capture has 69 blue pixels in the right-wall crop and the
+corrected Firestaff capture has 123; at `(1,4)`, the counts are 242 and 202.
+Both Firestaff crops had zero such pixels before this correction. The walked
+authentic-media corridor regression verifies accepted frames, zero fallback
+draws, and the blue graphic at both poses. The four focused corridor, M11
+New Game and wall-ornament tests pass. The captures support this specific
+machine's presence and pose; they do not prove full-frame pixel parity,
+every type-3 face, or the larger objects in the user's separate photos.
 
 ## DOS live Fireball source pixels, 2026-12-20
 
@@ -2930,6 +3068,48 @@ byte `0xff` to move, then allocates CAII if its AI flags permit it. Firestaff's
 The handler now admits the record and leaves the subsequent source move and
 activation gates in place. A separate original-media SKSAVE1 test injects one
 source `0x3c` timer in memory for DB4 `0x1106`, moves it from map 2 `(15,7)`
-to empty floor `(15,8)`, and verifies an empty source cell, unchanged HP and
-an allocated CAII slot. Both WIELD hit variants and the Fireball fixture pass.
+to empty floor `(15,8)`, and verifies the committed movement receipt, empty
+source cell, unchanged HP and session RNG seed, and an allocated CAII slot.
+Both WIELD hit variants and the Fireball fixture pass.
 This verifies the timer consumer, not a naturally queued campaign timer.
+
+## FM Towns command-slot name
+
+The normal F31 command panel now draws the selected champion name at
+RECT_61 using the source font. A focused original-media test passes
+with the fix and fails before it. Other command-panel states and full
+pixel parity remain open.
+
+## DOS chest without loadable overlay (2026-12-21)
+
+SKProject `SKWINDOS/dm2byf.cpp:4196-4208` gives a floor chest its open
+overlay only when the class-specific GDAT image `0x14/1/0x48/CLS2` is
+loadable. Original map-18 DB9 `0x240f` is a closed type-0 chest with empty
+children, but its class 3 has no such image. The M11 click therefore picks
+up the whole chest through the ordinary floor-item route. New DOS EN/FR
+original-media tests verify the click target, image admission failure,
+cursor and session snapshot, source tile-chain cut, unchanged closed/empty
+chest fields and raw/pool record mirror. The map-22 loadable chest tests
+still pass. That test did not verify opening a loadable empty chest or DOS
+executable pixel parity.
+
+## DOS saved dungeon record mirror (2026-12-21)
+
+SKProject `SKWINSPX/src/v5/sksvgame.cpp:1476-1528` restores the saved
+`File_header`, map roots and DB records together. Firestaff now rebuilds
+the DOS saved dungeon after post-load CAII from the authenticated SKSAVE
+prefix and mutable map/record owners, including expanded record counts,
+then validates it before publishing the runtime candidate. Commit binds
+that dungeon to the live profile. Static creature map-chip animation cursor
+writes keep its raw and pooled DB4 records aligned.
+
+The original DOS EN archive's eight SKSAVE slots each resume and turn with
+every declared DB record matching between the live pool and raw dungeon,
+both before and after the turn. A separate `SKSAVE2.BAK` M11 test verifies
+that saved DB9 `0x2403` at map 15 `(20,6)` is a visible, loadable empty floor
+chest: the first click opens it, and the next click leaves its child list,
+tile root and cursor unchanged. Existing DOS chest and saved consumable
+tests pass. The DOS M11 New Game regression also passes after asserting
+that mouth consumption clears the cursor while preserving an unrelated
+action-hand slot. This proves these in-memory paths, not full saved-game
+or DOS pixel parity.

@@ -10331,9 +10331,12 @@ static int dm2_v1_game_load_local_dyn_map_scan_init(
             }
         }
     }
+    /* SKWINSPX/src/v5/sklodlvl.cpp:203 onward walks the live tile chains
+     * after SAVEGAME has restored them. A saved map can contain records
+     * allocated after File_header was built; its old count is no bound on
+     * that walk. The pool-backed scan capacity remains the hard limit. */
     if ((!candidate->sksave_map_owner_valid &&
          scan.record_count != (uint16_t)map_receipt.record_count) ||
-        scan.record_count > (uint16_t)map_receipt.record_count ||
         scan.root_count == 0u || scan.marked_tile_count == 0u || hash == 0u) {
         goto fail;
     }

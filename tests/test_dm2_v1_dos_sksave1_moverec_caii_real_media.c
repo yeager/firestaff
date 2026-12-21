@@ -18,6 +18,8 @@ int main(void)
     DM2_V1_RuntimeCreatureRecordReceipt before = {0}, after = {0};
     DM2_V1_SourceTimer timer = {0};
     DM2_V1_ProceedTimersReceipt dispatch = {0};
+    DM2_V1_RuntimeCreatureMovementReceipt movement = {0};
+    uint32_t rng_before = 0, rng_after = 0;
     uint16_t ai_flags = 0;
     int ok = 0;
 
@@ -45,7 +47,9 @@ int main(void)
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile),
             "commit original session");
     REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1106, &before) &&
-            before.caii_slot == 255, "saved DB4 starts inactive");
+            before.caii_slot == 255 &&
+            dm2_v1_runtime_get_source_rng_seed(&rng_before),
+            "saved DB4 starts inactive");
     dm2_v1_runtime_set_position(2, 1, 1, 0);
     timer.ticks_and_map = (2u << 24) |
         (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
@@ -63,6 +67,14 @@ int main(void)
             dm2_v1_runtime_dynamic_move_successes() == 1 &&
             dm2_v1_runtime_dynamic_move_last_failure() == 0,
             "production MOVE_RECORD_TO dispatch");
+    REQUIRE(dm2_v1_runtime_last_creature_movement_receipt(&movement) &&
+            movement.record_handle == 0x1106 &&
+            movement.from_map == 2 && movement.from_x == 15 &&
+            movement.from_y == 7 && movement.to_map == 2 &&
+            movement.to_x == 15 && movement.to_y == 8 &&
+            dm2_v1_runtime_get_source_rng_seed(&rng_after) &&
+            rng_after == rng_before,
+            "source move receipt or session RNG changed");
     REQUIRE(dm2_v1_runtime_query_creature_at(2, 15, 8,
                 &after.record_handle) && after.record_handle == 0x1106 &&
             dm2_v1_runtime_creature_record_receipt(0x1106, &after) &&

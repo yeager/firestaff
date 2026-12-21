@@ -1,3 +1,218 @@
+## PC 3.4 wall face selection
+
+F0107 now samples the actual front or side face for each panel, using
+F0171/F0172 direction ownership. A focused trv2 raster test failed before
+and passed after the change. Full original-frame parity remains open.
+
+## PC 3.4 door ornament lookup
+
+The shared G0103 lookup now resolves special masks 15 and 16 to
+graphics 439 and 440 and rejects unused indices. ReDMCSB STARTUP2.C
+and DUNVIEW.C establish the mapping for DM1 and CSB. The focused trv2
+UBSan test passed 95 checks.
+
+## PC 3.4 invisible pit material
+
+The F0636 material receipt now omits invisible D3 pits as required by
+ReDMCSB DUNVIEW.C:6280–6282. M11 already skips this draw. The trv2
+UBSan test passed 166 checks across the pit projections.
+
+## PC 3.4 packed inscription span
+
+The F0168 span scanner now treats 31 after escape 29 or 30 as
+an index before checking for termination. Four synthetic cases passed
+on trv2 with UBSan; original-media integration remains unverified.
+
+## PC 3.4 cross-map position lookup
+
+F0154 now converts viewport coordinates to global space before searching
+target maps, including coordinates outside the source map. Focused trv2
+tests cover both axes with UBSan. M11's separate viewport validity guard
+still needs review. The inscription fixture now uses escape 30 for THE.
+
+## PC 3.4 inscription escape 29
+
+F0168 uses G0256 for escape 29. The raw decoder now preserves its
+ASCII bytes, and the M648 raster gate rejects out-of-atlas cells.
+All 32 codes passed focused trv2 checks with UBSan. No escape 29
+occurred in the inspected original PC34 dungeon.
+
+## PC 3.4 inscription escape 30 symbols
+
+F0168 uses G0257 for escape 30. The decoder now emits the missing
+single-cell entries 0, 1 and 4–9. The focused packed-word test covers
+all 32 values and passed on trv2 with UBSan. The original PC34 data
+contains only entry 2, so the added symbols are verified with synthetic words.
+
+## PC 3.4 champion status name alignment
+
+ReDMCSB COORD.C F0635 case 18 and TEXT.C F0650 place C163–C166
+at the left edge with vertical centering. The PC 3.4 HUD now follows
+that anchor. Isolated tests passed on trv2. A local original-font raster
+comparison passed all six cases for 1, 4 and 7 characters in slots 0 and 3.
+The full M11 original-media integration test remains pending.
+
+## PC 3.4 dead champion name background
+
+F0292 leaves C008 intact behind a dead champion's name before F0650
+draws the glyphs. The presentation receipt now clears C159 only for living
+champions. A focused synthetic background test verifies the operation order
+and preserved bitmap pixels. Full glyph raster parity remains unverified.
+
+## PC 3.4 native floor ornament placement
+
+F0108 now uses the C696 C1502–C1510 anchors and F0635 bitmap centering for
+ordinary floor ornaments and footprints. The focused public raster test
+checks native placement against source anchors and distinguishes the former
+fixed rectangles. Full original-frame parity remains unverified.
+
+## PC 3.4 outer floor ornaments (2026-12-21)
+
+ReDMCSB DUNVIEW.C F0676/F0677 call F0108 for D3L2/D3R2, including
+front-door and footprint paths. The renderer now uses native bitmap sizes,
+C1500/C1501 anchors, viewport clipping and the right-side flip. A public
+M11 draw regression covers ordinary ornaments and both door orientations
+with a synthetic asymmetric bitmap. Original PC34 C696 anchors and bitmap
+dimensions were checked locally. Full original-frame pixel parity remains
+unverified.
+
+## PC 3.4 multilingual scent window (2026-12-21)
+
+ReDMCSB F0267, F0331 and F0108 share the native scent window for I34E
+and I34M. The runtime now synchronizes this window and draws its C15
+footprints for both authenticated PC profiles. A focused M11 test covers
+I34M transport and decay on trv2. Complete original-frame footprint
+parity remains unverified.
+
+## Normal-resource PC34 map 7 arrival (2026-12-21)
+
+At native map 6 entry `(25,25,N)`, T33361, IAIDO has HP 16, mana 6,
+stamina 0 and food -533. A public power-two Lo Vi cast spends his six mana
+and transforms the original empty flask; the native mouth raises IAIDO HP
+from 16 to 38 at T33362, restores the same empty flask, and preserves unique
+item ownership. The continuous original-media replay then follows ordinary
+movement into the original map 7 stair: map 7 `(12,20,E)` at T33404 with
+17 live native groups. The following Solid-key approach stops at map 7
+`(15,19,E)`, T33421, HP 0/3/3. The key and later normal-resource campaign
+remain unverified.
+
+## Normal-resource PC34 map 6 arrival (2026-12-21)
+
+At the original Corn2890 mouth decision, WUUF has HP 23, stamina 16/525
+and food -275, below IAIDO's HP and stamina. Public inventory input gives
+the same finite Corn to WUUF; native F0349 raises only his food from -275 to
+325, retires the unique Corn owner, and leaves dungeon time at T33103. The
+continuous original-media replay then traverses map 5 and enters the
+original map 6 stair at `(25,25,N)`, T33361, with all three alive and five
+initial live map 6 groups. A later source-paid Vi and map 7 arrival are
+verified in the newer checkpoint above. Full normal-resource completion
+remains unverified.
+
+## Normal-resource PC34 Timed Solid and Corn (2026-12-21)
+
+At the three-Iron checkpoint, original carried food ThingE8E0 supplies WUUF
+820 nutrition through the native mouth. Five public inventory transfers move
+uniquely owned backpack items from IAIDO to CHANI/WUUF without advancing
+dungeon time: IAIDO load falls from 443 to 257 and all three heroes have a
+two-tick native movement cadence. The continuous original-media replay then
+crosses both actual four-tick pad-off windows, opens Door131, and carries the
+original Solid288F/icon178 at T33063. Its original lock consumes that unique
+key, stops the clock, clears both pads and opens Door126. The party retrieves
+and eats original Corn2890/icon169. A later source-paid recipient decision
+and map 6 stair arrival are verified above. Full normal-resource completion
+remains open.
+
+## Normal-resource PC34 southern grave and third Iron (2026-12-21)
+
+The continuous original-media replay uses source movement-gate waits and
+strictly goal-improving F0702 edges at the southern ring. When original
+group43 blocks `(17,22)`, ordinary IAIDO Katana action25 produces native
+attack receipts: 81 to 33 HP, damage48 at T32835, then 33 to 0 HP, damage40
+at T32856. Public movement reaches both original wall buttons; their
+separate bits toggle AND166, whose native output opens the key passage.
+The third original Iron282E, icon176 and raw payload0089, moves from its
+original floor stack through the cursor to inventory. All three distinct Iron
+lifetimes retain unique ownership. The southern route passes at T32905 with
+HP 68/67/35. The later Timed Solid and Corn route is verified in the newer
+checkpoint above. Full normal-resource completion remains open.
+
+## Normal-resource PC34 southern Door72 checkpoint (2026-12-21)
+
+A continuous original-media replay solves the four-alcove Riddle Room, then
+uses public inventory clicks to move uniquely owned Thing287C from IAIDO's
+full backpack to CHANI's empty slot at T32775. A paid Lo Vi raises IAIDO from
+51 to 66 HP and restores the original flask and Katana. Ordinary F0070 pointer
+input places IAIDO in front without advancing dungeon time or RNG. At
+`(15,22,E)`, T32821, a live group is three tiles away, so the party defers
+REST with native mana 7/14/12 and an available Des Ven caster. It opens the
+original Door72 through the visible button and reaches T32831 with all three
+alive, HP 68/66/36. Native group443 then occupies `(17,22)` and blocks the
+prior southern ring approach. The subsequent source-paid retirement and
+third-Iron passage are verified in the newer checkpoint above.
+
+## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive waits on the
+safe pre-TP54 square until a read-only F0702 projection from the portal's
+actual destination has a complete return path. Native time, food, water and
+AI continue during the bounded wait. The party then crosses TP54 by public
+input, opens original Door60 and descends the native stair to map 5
+`(6,20,E)` at T32537 with HP 68/50/36. Bow49, BlueGem129, Mirror134 and
+Coin127 retain one original owner each across the handoff. The same normal
+run places all four original riddle icons in their native alcoves; source
+counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
+The subsequent southern grave/third-Iron route has a later verified checkpoint
+above, but does not establish the Solid key or a complete campaign.
+
+## Normal-resource PC34 TP54 crossing (2026-12-21)
+
+At the Treasure Stores return, original group 41 occupies TP54's map 4
+destination `(9,17)` at T32151. Seventeen native idle phases move it away.
+F0704 then projects exactly one audible hop to `(9,17,N)`, and ordinary
+forward input performs that hop at T32168–32169 with the expected BUZZ14
+receipt. All three champions remain alive with HP 68/47/35, and the original
+four riddle-item owners remain unique. Group 41 then occupies `(10,17)` and
+blocks the next source-planned corridor. This verifies TP54 crossing, not
+the Door60 or map 5 handoff.
+
+## Normal-resource PC34 Bow, Mirror and Treasure Stores (2026-12-21)
+
+After the native map 4 arrival and two paid Vi doses, the public-input Bow
+route returns through map 3 `(8,9)`. Three original Worm 33 Rounds remain
+there. The rendered pile selects their actual source identities `a837`,
+`a828` and `2821`; IAIDO eats them at T31061–31064 for exact food changes
+`-532→-182→168→518`. Each pickup, owner retirement and nutrition receipt
+passes. The same continuous original-media replay takes Bow49 and Mirror134,
+crosses six native teleporters, retires Couatl42 behind the closed grate with
+five paid Poison Bolts at T32022, takes BlueGem129 and Coin127 through public
+pickup, and toggles original plate547 twice to close the return pit. All
+three champions remain alive at the TP54 approach, map 4 `(3,20,N)` at
+T32151 with HP 68/47/35. TP54 traversal and map 5 remain open.
+
+## Normal-resource PC34 paid map 4 recovery (2026-12-21)
+
+After the verified native map 4 stair, two actual Lo Vi doses use the same
+original empty flask through public inventory and rune input. WUUF pays mana
+6 to 2 and raises IAIDO HP 27 to 42 at T30870–30871; IAIDO pays mana 4 to 0
+and raises HP 42 to 57 at T30871–30872. Native ownership and poison ledgers
+pass after both drinks. The original Bow is then picked up at map 3 `(10,9)`
+and the party returns through the upper stair to map 4 `(0,13)` at T31235.
+IAIDO reaches zero HP on that return, so this is a bounded recovery receipt,
+not a living Bow/Mirror or map 5 handoff.
+
+## Normal-resource PC34 map 4 arrival (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive reaches map 4
+`(1,8,W)` at tick 30870 through the native map 3 stair with all three
+champions alive (HP 68/27/14). The map 4 entry census finds 12 native groups,
+30 retained owners, and unique Gold, Ra, Teowand, flask and Throwing Star
+ownership. The final Worm 33 death produces its native Worm Round, which the
+party picks up and eats through public input at tick 27289. The controller
+uses finite, paid Vi casts and drinks, source movement, observed topology and
+one-tick input receipts; it writes no champion resources or dungeon state.
+The subsequent riddle route fails at tick 31040 with IAIDO at zero HP, so
+map 5 and a complete normal-resource campaign remain unverified.
+
 ## Modern DM1 Pain Rat study (2026-12-19)
 
 The [Pain Rat](assets-v2/creatures/modern3d/pain-rat-blender/README.md)
@@ -9594,3 +9809,124 @@ ordinary route inputs. The map9 floor search reports no chest square
 because the chest is carried in CHANI's action hand. This run uses the
 earlier HP, mana and stamina assists and does not establish a continuous
 normal-resource chest route or later map9 completion.
+
+A separate opt-in replay continued from that native map9 arrival. One
+ordinary north input returned through the reciprocal stair to map8
+`(10,4,N)` in one game tick. Live public movement crossed the already
+opened Door98 to `(9,9,N)` at tick32575; ordinary inventory input stowed
+the Green Gem, leaving the leader hand empty. The chest remained in
+CHANI's action hand and both original objects retained exactly one owner.
+No pose or resource write was used in this return. The RA Key route after
+this checkpoint remains unverified in the continuous assisted replay.
+
+A further opt-in original-media replay used public movement from that
+return point to the west approach of the six fireball pressure plates at
+map8 `(16,3,E)`. The live and terrain planners both found the route;
+the party arrived at tick32603 after two ordinary turns, with Door98 open
+and exactly one carried owner for the chest and Green Gem. No pose or
+resource write was used in this approach. The pressure-plate sequence
+itself and the RA Key route remain open in this continuous replay.
+
+A subsequent opt-in replay used ordinary inventory input to retrieve
+uniquely carried original item `0x2802`, stepped to `(17,3,E)`, and used
+the rendered front-floor drop to place it on the empty first plate at
+`(18,3)`. Source sensor261 SET targets launcher `(22,3)` cell3. The
+party immediately strafed south to `(17,4,E)` and observed a native
+fireball while the dropped item, chest and Green Gem each retained one
+owner. At tick32607 all three champions were alive with HP `35/45/8`.
+No pose or resource write was used in this new segment. The other five
+plates and the RA Key route remain open.
+
+The next opt-in original-media replay waited off row 3 for the first
+fireball to retire, retrieved a distinct carried original item `0x1827`,
+and dropped it onto lower plate `(18,4)` through the rendered front-floor
+input at tick32619. Source sensor258 SET targets launcher `(22,4)` cell3.
+An immediate ordinary north strafe reached `(17,3,E)` at tick32621;
+a native lower-row fireball launched while HP stayed `35/45/8`.
+The chest, Gem and both plate weights each retained one owner. No pose
+or resource write was used in this new segment. Four plates remain.
+
+A third opt-in replay selected actually carried original item `0x1810`
+after `0x287b` was unavailable. Once the first two projectiles and pending
+launcher events cleared, ordinary input stepped to `(18,3,E)`, dropped
+the item on `(19,3)` at tick32634, and immediately strafed south to
+`(18,4,E)` at tick32636. Source sensor262 SET targets launcher `(22,3)`
+cell3; its native upper-row fireball launched. HP stayed `35/45/8`, and
+the chest, Gem and all three plate weights retained one owner each.
+No pose or resource write was used in this segment. Three plates remain.
+
+At the fourth plate, the party had no spare item from the original
+candidate list. A further opt-in original-media replay used rendered
+floor input to reclaim `0x1827` from plate `(18,4)`. Source sensor258
+remained SET and queued no CLEAR on removal. Ordinary movement returned
+to `(18,4,E)`, then front-floor input dropped the same uniquely owned
+item on `(19,4)` at tick32652. Sensor259 SET targets lower launcher
+`(22,4)` cell3. An immediate north strafe reached `(18,3,E)` at
+tick32654 and a native lower-row fireball launched. HP was `36/45/8`;
+the +1 arose during ordinary ticks. The chest, Gem and reused weight
+each retained one owner. Plate `(18,4)` is now empty while its prior
+SET persists. No pose or resource write was used. Two plates remain.
+
+A fifth opt-in original-media replay reclaimed item `0x1810` from
+third plate `(19,3)` through rendered floor input. Sensor262 queued
+no CLEAR. The party then dropped the same uniquely owned item on
+fifth plate `(20,3)` at tick32668. Sensor263 SET targets upper launcher
+`(22,3)` cell3. An immediate south strafe reached `(19,4,E)` at
+tick32670 while the native upper fireball launched. HP stayed
+`36/45/8`; the chest and Green Gem retained unique owners. No pose
+or resource write was used. One plate remains.
+
+The sixth opt-in original-media replay reclaimed `0x1827` from fourth
+plate `(19,4)` through rendered floor input; sensor259 queued no CLEAR.
+It dropped that same uniquely owned weight on sixth plate `(20,4)`
+at tick32686. Sensor260 SET targets lower launcher `(22,4)` cell3.
+The party moved west and, after a bounded native movement gate, north
+to `(18,3,E)` at tick32690. The lower fireball launched and HP stayed
+`36/45/8`. All six source sensors have been activated through public
+input without a pose or resource write. Door74 and the RA Key remain
+open in this continuous replay.
+
+A further opt-in original-media replay waited for both launch rows to
+go quiet, then used ordinary inventory input to retrieve the uniquely
+carried empty waterskin `0x282a`. A rendered front-floor drop covered
+the previously vacated upper plate `(19,3)` at tick32701. The party
+escaped west and south to `(17,4)` at tick32705, waited for the new
+upper fireball to retire, and used public movement through `(17,3)`
+and the covered upper row to reach `(21,3,E)` at tick32724. HP stayed
+`36/45/8`; the chest, Green Gem and plate weights retained unique
+owners. No pose or resource write was used. Door74 and the RA Key
+remain open from this corridor exit.
+
+A later opt-in original-media replay used ordinary source movement from
+that corridor exit to the adjacent northwest waypoint `(8,0,E)` at
+tick32774. The live and terrain planners both admitted this target;
+the original group75 had occupied the initially chosen `(7,0)` goal.
+HP was `37/46/8` after ordinary regeneration, and the chest and Green
+Gem retained unique owners. No pose or resource write was used.
+The northwest secret, Skeleton Stair and Door74 remain open.
+
+A later original-media replay observed group75 move to `(6,0)` and
+used the live and terrain planners plus ordinary movement to reach the
+northwest sensor face `(3,2,E)` at tick32795. HP stayed `37/46/8`,
+sensor282 retained its source type, and the chest and Green Gem kept
+unique owners. The rendered sensor input and secret opening remain open.
+
+The next opt-in original-media replay clicked sensor282 through the
+rendered viewport at `(3,2,E)`. At tick32798 the one-shot source
+sensor changed type1 to type0 and queued one native SET event for
+fake wall `(2,1)`. At tick32799 the original tile changed `c0→c4`
+and opened. HP remained `37/46/8`; chest and Green Gem ownership
+remained unique. The northwest chamber and Skeleton Stair remain open.
+
+A stricter opt-in original-media replay walked through that open fake
+wall to the northwest chamber `(1,1,E)` at tick32806. HP remained
+`37/46/8`. Original group74 stayed alive and uniquely carried Skeleton
+Key `0x284b`; no floor copy existed. The chest and Green Gem also kept
+unique owners. Key acquisition and the Skeleton Stair remain open.
+
+## PC 3.4 teleporter field packing
+
+F0133 now samples the continuous packed destination rows and overlays the
+reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
+checks, including all 16 planes and four phases. Matching original-frame
+pixel comparison remains open.

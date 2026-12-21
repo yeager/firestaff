@@ -1,6 +1,9 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $D1A6 and US $BACD.
+- Continue strict cold replay at JP $DB31 and US $A319.
+- Continue strict cold replay at JP $4578 and US $A319.
+- Continue strict cold replay at JP $5E52 and US $A319.
+- Continue strict cold replay at JP $D1A2 and US $A319.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 
@@ -4242,4 +4245,16 @@ Continue the JP $B8DF and US $4F0B boundaries. Verify interactive native
 movement and game-driven persistent save and reload from a cold launch.
 
 Continue the JP $B8DF and US $BACD strict boundaries. Verify native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue JP $D1C9 and US $5983 source-owned display handoffs. Verify native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue JP $D0EA and US $5983 source-owned display handoffs. Verify native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue JP $5A74 and US $5983 source-owned display handoffs. Verify native
+movement and game-driven persistent save and reload from a cold launch.
+
+Resolve the live JP $5A74 and US $BACD strict replay boundaries. Verify native
 movement and game-driven persistent save and reload from a cold launch.

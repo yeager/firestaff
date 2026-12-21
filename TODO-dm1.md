@@ -1,3 +1,97 @@
+## Normal-resource PC34 map 7 Solid-key approach (2026-12-21)
+
+A source-paid IAIDO power-two Lo Vi at the actual map 6 stair raises HP
+16 to 38, spends mana 6 to 0 and restores the original flask. The continuous
+original-media route then enters map 7 `(12,20,E)` at T33404 with 17 live
+groups. The Solid-key approach fails at `(15,19,E)`, T33421, HP 0/3/3.
+Inspect native needs and nearby group timing before choosing an ordinary
+map 7 route or further paid recovery. No Solid key is claimed by this
+normal-resource run.
+
+## Normal-resource PC34 map 6 live-group survival (2026-12-21)
+
+Feeding the original Corn2890 to depleted WUUF raises his native food from
+-275 to 325 at T33103. The continuous original-media run reaches the map 6
+stair at `(25,25,N)`, T33361, with all three alive and five initial live
+groups. The next route stops at `(28,26,N)`, T33397, HP 17/0/7 when IAIDO
+dies. The later paid Vi and map 7 arrival are verified above.
+
+## Normal-resource PC34 map 5 descent survival (2026-12-21)
+
+Original food ThingE8E0 and five ordinary inventory transfers give every
+living hero a two-tick native movement cadence. The continuous original-media
+run crosses both real Timed Solid pad windows, picks up Solid288F at T33063,
+consumes it at the original lock, and eats Corn2890 at T33103. The map 5
+descent controller originally reached `(4,29,N)` at T33215 with CHANI/
+IAIDO/WUUF HP 68/67/0. The later Corn recipient decision solves this
+frontier, as verified above.
+
+## Normal-resource PC34 Timed Solid frontier (2026-12-21)
+
+The continuous original-media replay retires southern group43 with two
+native Katana attack receipts (81 to 33 to 0 HP), toggles the two original
+AND166 inputs, and picks up the third uniquely owned Iron282E at T32905.
+The earlier four-tick movement cadence prevented the pad crossing at T33240.
+Source-paid load sharing now solves this timing frontier, as verified above.
+
+## Normal-resource PC34 southern ring obstruction (2026-12-21)
+
+The continuous original-media replay transfers an original backpack item to
+make room for paid Vi, raises IAIDO from 51 to 66 HP, applies native F0070
+formation, and opens map 5 Door72 with public input. It reaches `(15,22,E)`
+at T32831 with HP 68/66/36. Live group443 occupies `(17,22)`, cutting off
+the prior empty-ring route to the two southern wall buttons. Its native
+retirement and the third Iron are verified in the newer checkpoint above.
+No resource or dungeon-state write is part of this normal-resource route.
+
+## Normal-resource PC34 corridor after TP54 (2026-12-21)
+
+The continuous original-media route now crosses TP54 at T32169 after its
+native destination occupant moves. At map 4 `(9,17,N)`, group 41 stands on
+the adjacent `(10,17)` tile and blocks every F0702 path to the planned
+`(12,15,E)` approach. A diagnostic 128-tick native idle kept the party alive
+(HP 68/48/35) but did not open a route; no stationary wait is claimed as a
+solution. Seek a source-paid lure, alternate path or real attack that opens
+the corridor while conserving the four riddle items. Door60 and map 5 remain
+unverified with normal resources.
+
+## Normal-resource PC34 TP54 frontier (2026-12-21)
+
+The continuous original-media route now carries the four original Bow,
+Mirror, Blue Gem and Coin riddle icons through the Treasure Stores, and
+closes the native return pit. Three source-owned Worm 33 Rounds pay for the
+Bow return without changing earlier resident combat. At map 4 `(3,20,N)`,
+T32151, HP 68/47/35, the TP54 preflight rejects the combined exact F0704
+projection or unoccupied-destination assertion. Determine whether native
+group occupancy at `(9,17)` or changed source portal geometry blocks that
+hop. Wait for a moving owner only if the live destination is occupied; retain
+actual portal input, sound and ownership checks. Map 5 remains unverified
+with normal resources.
+
+## Normal-resource PC34 Bow return after paid map 4 Vi (2026-12-21)
+
+Two source-paid arrival Vi doses raise IAIDO HP 27 to 57 and permit the
+original Bow pickup. The ordinary upper-shortcut return reaches map 4
+`(0,13)` at T31235, but IAIDO has zero HP. At arrival CHANI has Healing
+skill 1, IAIDO and WUUF skill 4; CHANI's 30 mana cannot fund another native
+Lo Vi at her current skill. The nearest original map 4 floor ration is at
+`(11,8)` with 990 nutrition, but the live F0702 planner cannot reach it from
+`(1,8,W)`. A lower-stair return from the Bow floor was also blocked by live
+map 3 topology at `(10,9)` before any return input. Find source-owned food
+or a shorter safe route while preserving all three living champions; the
+map 5 handoff remains unverified with normal resources.
+
+## Normal-resource PC34 after native map 4 arrival (2026-12-21)
+
+The continuous original-media normal-resource replay now reaches map 4
+`(1,8,W)` at tick 30870 with HP 68/27/14, 12 native map 4 groups, 30 retained
+owners and unique key equipment ownership. Bounded controller choices use
+real movement, paid Vi, a native Worm Round and per-tick HP/event ledgers;
+they do not write resources or dungeon state. The map 4 riddle continuation
+still fails at tick 31040: IAIDO is at zero HP, with food -524 and stamina
+zero. Preserve the map 4 arrival as a verified milestone and find a
+source-paid route that keeps the party alive through the riddle and map 5.
+
 ## DM1 wall sensor visual verification
 
 Compare multi-sensor wall ornaments against a matching original-media frame.
@@ -7401,7 +7495,22 @@ The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
 isolated replay also obtains chest `0x2405` through the map7 upper pit,
 extracts Green Gem `0x2848`, opens Door98, and reaches map9 at tick32525.
-Continue from that native arrival without controlled poses or new resource
-refills. Keep this assisted checkpoint separate from the continuous
-normal-resource route, which still needs to survive the four resident
-Worms after prisoner release.
+An opt-in replay returns from that native map9 arrival to map8 `(9,9,N)`
+through the reciprocal stair and open Door98, then stores the Green Gem
+with both original objects uniquely carried. A later assisted replay
+reaches the six-plate approach at map8 `(16,3,E)` by public movement.
+The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
+distinct carried original items and launch native fireballs while the
+party escapes to the other row. The fourth, fifth and sixth plates at
+`(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
+CLEAR on removal. A later source-paid waterskin drop covers the vacated
+upper plate and public movement crosses to `(21,3,E)` with HP intact.
+The northwest waypoint `(8,0,E)` and sensor face `(3,2,E)` are now
+reached through ordinary movement. A rendered click now activates
+sensor282 and opens original fake wall `(2,1)`. The party reaches
+northwest chamber `(1,1,E)` while live group74 uniquely carries the
+Skeleton Key. Acquire that key and continue through the Skeleton Stair
+toward Door74 and the RA Key from this live checkpoint without
+controlled poses or new resource refills. Keep this assisted checkpoint
+separate from the continuous normal-resource route, which has crossed
+TP54 and still needs the map 5 handoff.

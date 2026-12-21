@@ -33,6 +33,7 @@ fi
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR" "$ROOT/release"
+bash "$ROOT/scripts/package_license_notice.sh" "$STAGE_DIR/licenses"
 cp "$BIN_SRC" "$STAGE_DIR/firestaff.exe"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$STAGE_DIR/firestaff_artpack_studio.exe"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$STAGE_DIR/firestaff_dungeon_studio.exe"

@@ -439,12 +439,32 @@ void theron_v1_native_cdda_close(TheronV1NativeCdda *c)
 }
 static bool address(const TheronV1CdToc *toc,const uint8_t cmd[10],uint32_t *lba)
 {
-    /* The Theron BIOS source uses BCD track addresses. Reject other address
-     * modes until their caller and boundary behavior are independently bound. */
-    if ((cmd[9]>>6)!=2u || (cmd[2]>>4)>9u || (cmd[2]&15u)>9u) return false;
-    unsigned t=(cmd[2]>>4)*10u+(cmd[2]&15u);
-    if (!t || t>toc->count) return false;
-    *lba=toc->tracks[t-1u].start_lba; return true;
+    /* PCE Fast SAPSP/SAPEP select BCD track, absolute MSF, or LBA.
+     * Playback remains bounded to authenticated track starts and audio
+     * spans. Reject malformed BCD and MSF before converting. */
+    unsigned mode=cmd[9]&0xc0u;
+    if (mode==0x80u) {
+        if ((cmd[2]>>4)>9u || (cmd[2]&15u)>9u) return false;
+        unsigned t=(cmd[2]>>4)*10u+(cmd[2]&15u);
+        if (!t) t=1u;
+        if (t>toc->count) return false;
+        *lba=toc->tracks[t-1u].start_lba;
+    } else if (mode==0x40u) {
+        unsigned n[3];
+        for (unsigned i=0;i<3u;i++) {
+            uint8_t v=cmd[i+2u];
+            if ((v>>4)>9u || (v&15u)>9u) return false;
+            n[i]=(v>>4)*10u+(v&15u);
+        }
+        if (n[1]>=60u || n[2]>=75u) return false;
+        unsigned frames=(n[0]*60u+n[1])*75u+n[2];
+        if (frames<150u) return false;
+        *lba=frames-150u;
+    } else {
+        /* Unknown mode $C0 falls through to the LBA case in PCE Fast. */
+        *lba=((uint32_t)cmd[3]<<16)|((uint32_t)cmd[4]<<8)|cmd[5];
+    }
+    return true;
 }
 /* SET AUDIO STOP POSITION can extend beyond the initial track. Admit
  * only complete ranges whose audio tracks are already bound and verified.
@@ -474,7 +494,10 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
     *status=1u; *completed=false; /* Check Condition until accepted. */
     TheronV1CddaEvent e=c->live;
     if (cmd[0]==0xdau) {
-        if (!c->cd_active) return true;
+        /* PCE Fast PAUSE checks CDDAStatus, which is STOPPED after
+         * natural completion and SAPEP silent even while the command
+         * position remains available for a later SAPEP. */
+        if (!c->cd_active || e.mode==THERON_CDDA_STOPPED) return true;
         /* Repeated PAUSE must not move the start of the paused interval. */
         if (e.mode==THERON_CDDA_PAUSED || e.mode==THERON_CDDA_SEEK_PAUSE) {
             *status=0u; return true;
@@ -499,18 +522,17 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             }
             unsigned i=0;
             while (i<2 && c->start[i]!=lba) ++i;
-            uint32_t end=0;
-            if (i<2) end=c->end[i];
-            else {
+            if (i==2u) {
                 unsigned t=0;
                 while (t<toc->count && toc->tracks[t].start_lba!=lba) ++t;
                 if (t>=18u || (toc->tracks[t].control&4u)) return false;
                 if (!c->extra[t] && !load_jp_extra(c,toc,t+1u) &&
                     !load_loose_extra(c,toc,t+1u)) return false;
-                end=c->extra_end[t];
             }
+            /* SAPSP resets read_sec_end to the disc leadout. Only
+             * SAPEP supplies an earlier endpoint. */
             c->cd_active=true;
-            if (!seek(c,tick,lba,end,cmd[1] ?
+            if (!seek(c,tick,lba,toc->leadout,cmd[1] ?
                 THERON_CDDA_SEEK_PLAY : THERON_CDDA_SEEK_PAUSE)) return false;
             /* SAPSP also selects NORMAL or SILENT, overriding any
              * preceding SAPEP loop/interrupt mode on a real restart. */
@@ -520,7 +542,15 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
             /* PCE Fast switches on the complete SAPEP mode byte.
              * Unknown values select normal playback. */
             unsigned mode=cmd[1]<=3u ? cmd[1] : 3u;
-            if (!c->cd_active) return false;
+            if (!c->cd_active) {
+                /* SAPEP silent stops without starting the transport.
+                 * PCE Fast accepts it even before the first SAPSP. No
+                 * playback position or seek is created by this command.
+                 * Non-silent requests still require a bound start. */
+                if (mode) return false;
+                *status=0u;
+                return true;
+            }
             if (!mode) {
                 e.tick=tick; e.mode=THERON_CDDA_STOPPED; e.end=lba;
                 if (!event(c,e)) return false;
@@ -617,7 +647,8 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
  * A full hardware FIFO drops subsequent symbols until software reads it. */
 static bool advance_subcode(TheronV1NativeCdda *c,TheronV1CddaEvent e,uint64_t tick)
 {
-    if (!c->drive || !theron_v1_cd_subchannel_is_us_original(c->drive->subchannel)) {
+    if (!c->drive || !(theron_v1_cd_subchannel_is_us_original(c->drive->subchannel) ||
+        theron_v1_cd_subchannel_matches_jp_original(c->drive->subchannel,&c->drive->toc))) {
         c->subcode_active=false; return true;
     }
     if (e.sector>UINT64_MAX/588u) return false;
@@ -723,8 +754,15 @@ bool theron_v1_native_cdda_stop(TheronV1NativeCdda *c,uint64_t tick)
 {
     if (!c || !c->bound) return false;
     TheronV1CddaEvent e=c->live;
-    e.tick=tick; e.mode=THERON_CDDA_STOPPED;
     c->cd_active=false;
+    /* READ takes ownership of the drive even when CDDA is already
+     * stopped. Do not enqueue an inaudible STOP for every data read:
+     * the bounded mixer queue would otherwise fill while audio is idle. */
+    if (e.mode==THERON_CDDA_STOPPED && tick>=e.tick) {
+        c->subcode_active=false;
+        return true;
+    }
+    e.tick=tick; e.mode=THERON_CDDA_STOPPED;
     return event(c,e);
 }
 void theron_v1_native_cdda_data_head(TheronV1NativeCdda *c,uint32_t lba)

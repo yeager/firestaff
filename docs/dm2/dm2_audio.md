@@ -1,5 +1,25 @@
 # DM2 V1 — Audio System
 
+## Amiga module playback
+
+The original Amiga installer supplies CD.DAT and ten authenticated
+Player 4.1A modules. Firestaff resolves the current map through CD.DAT,
+depacks the selected module in memory and renders stereo PCM with
+libxmp-lite. An SDL stream owns playback and loops the module. A changed
+track replaces the stream, and session shutdown releases it. Master and
+music volume and host pause apply to the stream.
+
+CMake downloads the official libxmp-lite release identified by
+`FIRESTAFF_LIBXMP_VERSION` and verifies its SHA-256. For offline builds,
+set `FIRESTAFF_LIBXMP_ARCHIVE` to a local copy of that exact release
+archive. The MIT license is in `third_party/libxmp-lite/LICENSE`.
+The original modules and decoded PCM are never written to Git.
+
+The data-free `test_dm2_v1_amiga_music` checks PCM rendering. Set
+`FIRESTAFF_TEST_SDL_MUSIC=1` with `SDL_AUDIODRIVER=dummy` to exercise
+the stream lifecycle. The opt-in `test_dm2_v1_amiga_boot_real_media`
+checks all ten original modules using `FIRESTAFF_DM2_AMIGA_ROOT`.
+
 ## Overview
 
 DM2's audio system handles both music and sound effects through an abstracted layer (`c_sound` / `c_midi` / `c_sfx`). Original PC music is HMI HMP data embedded in `GRAPHICS.DAT`; Firestaff does not replace it with port-side WAV/OGG files. Sound effects use a GDAT-based lookup system with per-category sound IDs.

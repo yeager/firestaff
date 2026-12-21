@@ -20,6 +20,7 @@ typedef struct {
      * The physical held value remains the keyboard/gamepad input. */
     uint8_t (*sample_held)(void *,uint8_t);
     void *sample_context;
+    uint8_t mouse_host_buttons;
 } TheronV1ScenePhysicalPad;
 void theron_v1_scene_physical_pad_bind(TheronV1ScenePhysicalPad *,uint8_t held,
     TheronColdBusReadOther,TheronColdBusWriteOther,void *context);
@@ -49,6 +50,10 @@ bool theron_v1_scene_physical_pad_mouse_relative(TheronV1ScenePhysicalPad *,
  * Focus loss clears both the live level and pending makes. */
 bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *,
     uint8_t bit,bool down,bool focused);
+/* Combine keyboard/gamepad levels with accepted mouse edges. Do not
+ * reintroduce a held SDL button after focus or an overlay was lost. */
+uint8_t theron_v1_scene_physical_pad_mouse_host_buttons(
+    const TheronV1ScenePhysicalPad *,uint8_t held);
 /* Keyboard button makes have keyboard focus ownership, independent of
  * mouse focus. They are consumed by the next mouse button nibble read. */
 bool theron_v1_scene_physical_pad_mouse_key_make(TheronV1ScenePhysicalPad *,uint8_t bit);

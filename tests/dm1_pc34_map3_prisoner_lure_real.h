@@ -14,6 +14,9 @@ static const int dm1prisoner_residents[4]={33,34,36,37};
 static struct { unsigned short hp[4];int count,deaths;unsigned short possessions[64];int possessionCount; } dm1prisoner_ledger[4];
 static int dm1prisoner_ledger_active;
 static int dm1prisoner_vi_prepared,dm1prisoner_vi_drunk;
+static unsigned short dm1prisoner_last_round;
+static int dm1prisoner_last_round_x,dm1prisoner_last_round_y;
+static int dm1prisoner_pocket_vi_doses;
 /* ReDMCSB CLIKMENU.C F0366 admits an open/imaginary fake wall. The
  * prisoner release opens map3 (6,5); F0702 still validates each edge. */
 static int dm1prisoner_source_floor(unsigned char square)
@@ -373,6 +376,21 @@ static int dm1prisoner_katana_receipt(M11_GameViewState *s,unsigned char *fb,int
     unsigned short t=dm1prisoner_ledger[n].possessions[k];
     if(dm1cavern_owners(s,t)!=1||!chain_has(s,3,gx,gy,t))return 0;
    }
+   if(gi==33&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
+    dm1prisoner_last_round=THING_NONE;
+    dm1prisoner_last_round_x=gx;dm1prisoner_last_round_y=gy;
+    for(int j=0;j<s->world.things->junkCount-3;j++)if(freeBefore[j]){
+     unsigned short round=(unsigned short)(0x2800|j);
+     const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+j*4;
+     if(s->world.things->junks[j].type==34&&dm1topaz_word(raw+2)==34&&
+        chain_has(s,3,gx,gy,round)&&dm1cavern_owners(s,round)==1){
+      dm1prisoner_last_round=round;break;
+     }
+    }
+    if(dm1prisoner_last_round==THING_NONE)return 0;
+    fprintf(stderr,"PRISONER native final food birth Thing%04x floor%d,%d GT%u\n",
+     dm1prisoner_last_round,gx,gy,s->world.gameTick);
+   }
   }
  }
  dm1prisoner_ledger[n].count=after;memcpy(dm1prisoner_ledger[n].hp,g->health,sizeof(g->health));
@@ -437,6 +455,47 @@ static int dm1prisoner_escape_one(M11_GameViewState *s,int x,int y,int d,int exe
  return dm1m3_walk_one_policy(s,x,y,d,execute,
   getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL&&x==6&&y==6&&d==1);
 }
+/* A native Worm can attack on the tick after a move. Use its loaded PC34
+ * attack strength as a conservative contact threshold for the real fighter. */
+static int dm1prisoner_unsafe_resident_contact(M11_GameViewState *s,int x,int y,
+ int *threatGroup,int *threatAttack)
+{
+ if(!s||s->world.party.championCount<2)return 0;
+ unsigned hp=s->world.party.champions[1].hp.current;
+ for(int n=0;n<4;n++){
+  int gi=dm1prisoner_residents[n],gx,gy;
+  if(gi<0||gi>=s->world.things->groupCount||!s->world.things->groups[gi].health[0]||
+     locate_group(s,gi,&gx,&gy,NULL)!=3||abs(gx-x)+abs(gy-y)!=1)continue;
+  const struct CreatureBehaviorProfile_Compat *profile=
+   F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType);
+  int attack=profile?profile->baseAttack:45;
+  if(hp>(unsigned)attack)continue;
+  if(threatGroup)*threatGroup=gi;
+  if(threatAttack)*threatAttack=attack;
+  return 1;
+ }
+ return 0;
+}
+/* Check a retreat destination's currently available exit through the same
+ * source movement API used for the actual move. This is only a snapshot;
+ * every subsequent decision still reobserves native creature movement. */
+static int dm1prisoner_safe_onward_edge(M11_GameViewState *s,int x,int y,int direction)
+{
+ static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+ for(int k=0;k<4;k++){
+  struct PartyState_Compat projected=s->world.party;
+  struct MovementResult_Compat edge;
+  projected.mapX=x;projected.mapY=y;projected.direction=direction;
+  if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+     edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
+  int nx=edge.newMapX,ny=edge.newMapY;
+  if(nx<0||ny<0||nx>=32||ny>=32||dm1m3_group(s,nx,ny)>=0||
+     !dm1prisoner_source_floor(dm1m3_square(s,nx,ny))||
+     dm1prisoner_unsafe_resident_contact(s,nx,ny,NULL,NULL))continue;
+  return 1;
+ }
+ return 0;
+}
 /* Return the first real relative movement command along a current topology
  * path from the party to a free tile adjacent to one observed live target. */
 static int dm1prisoner_adjacent_path(M11_GameViewState *s,int gi,M12_MenuInput *command,
@@ -462,7 +521,8 @@ static int dm1prisoner_adjacent_path(M11_GameViewState *s,int gi,M12_MenuInput *
    if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
       edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
    int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection&3;
-   if(nx<0||ny<0||nx>=32||ny>=32||dm1m3_group(s,nx,ny)>=0)continue;
+   if(nx<0||ny<0||nx>=32||ny>=32||dm1m3_group(s,nx,ny)>=0||
+      dm1prisoner_unsafe_resident_contact(s,nx,ny,NULL,NULL))continue;
    if(!dm1prisoner_source_floor(dm1m3_square(s,nx,ny)))continue;
    int next=(nx*32+ny)*4+nd;if(parent[next]>=0)continue;
    parent[next]=node;first[next]=node==start?inputs[k]:first[node];queue[tail++]=next;
@@ -476,6 +536,109 @@ static int dm1prisoner_adjacent_path(M11_GameViewState *s,int gi,M12_MenuInput *
  struct MovementResult_Compat edge;
  if(move<0||!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,move,&edge)||edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)return 0;
  *expectedX=edge.newMapX;*expectedY=edge.newMapY;(void)firstNode;return 1;
+}
+static int dm1prisoner_eat_final_round(M11_GameViewState *s,unsigned char *fb)
+{
+ unsigned short round=dm1prisoner_last_round;
+ int x=dm1prisoner_last_round_x,y=dm1prisoner_last_round_y;
+ if(round==THING_NONE||s->world.party.mapIndex!=3||
+    abs(s->world.party.mapX-x)+abs(s->world.party.mapY-y)!=1||
+    !chain_has(s,3,x,y,round)||dm1cavern_owners(s,round)!=1||
+    s->world.things->junks[THING_GET_INDEX(round)].type!=34||
+    dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(round)*4+2)!=34||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+ if(dm1wt_nearest(s,x,y)<2||dm1prisoner_unsafe_resident_contact(s,x,y,NULL,NULL)){
+  fprintf(stderr,"PRISONER native food pickup unsafe floor%d,%d nearest%d fighterHP%u GT%u\n",
+   x,y,dm1wt_nearest(s,x,y),s->world.party.champions[1].hp.current,s->world.gameTick);
+  return 0;
+ }
+ if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)||
+    dm1wt_nearest(s,x,y)<2||dm1prisoner_unsafe_resident_contact(s,x,y,NULL,NULL))return 0;
+ static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+ static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+ int selected=-1;struct MovementResult_Compat edge;
+ for(int k=0;k<4;k++){
+  struct PartyState_Compat projected=s->world.party;struct MovementResult_Compat candidate;
+  if(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&candidate)&&
+     candidate.resultCode==MOVE_OK&&candidate.newMapIndex==3&&
+     candidate.newMapX==x&&candidate.newMapY==y){selected=k;edge=candidate;break;}
+ }
+ if(selected<0||M11_GameView_HandleInput(s,inputs[selected])==M11_GAME_INPUT_IGNORED||
+    s->world.party.mapIndex!=edge.newMapIndex||s->world.party.mapX!=x||s->world.party.mapY!=y||
+    !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+ if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED||
+    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)!=(round&0x3fff)||
+    chain_has(s,3,x,y,round)||dm1cavern_owners(s,round)!=1)return 0;
+ int recipient=s->world.party.champions[0].food<=s->world.party.champions[2].food?0:2;
+ if(!dm1west_eat_cursor(s,fb,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),recipient)||
+    !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+ fprintf(stderr,"PRISONER native final Round eaten floor%d,%d recipient%d GT%u\n",x,y,recipient,s->world.gameTick);
+ dm1prisoner_last_round=THING_NONE;
+ return 1;
+}
+/* Emergency caster1 Vi uses the same public inventory/rune path as the
+ * original checkpoint, without its pose or post-cast cooldown wait. */
+static int dm1prisoner_emergency_iaido_vi(M11_GameViewState *s,unsigned char *fb,
+ uint32_t due)
+{
+ unsigned short flask=THING_NONE,katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+ int flaskSlot=-1,weaponSlot=-1;
+ for(int i=0;i<CHAMPION_SLOT_COUNT;i++)if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015){
+  flask=s->world.party.champions[2].inventory[i];flaskSlot=i;break;
+ }
+ for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++)
+  if(i!=CHAMPION_SLOT_HAND_LEFT&&i!=CHAMPION_SLOT_HAND_RIGHT&&
+     s->world.party.champions[1].inventory[i]==THING_NONE){weaponSlot=i;break;}
+ unsigned mana=s->world.party.champions[1].mana.current;
+ int skill=M11_GameView_GetSkillLevel(s,1,13);
+ if(flaskSlot<0||weaponSlot<0||skill<2||mana<4||
+    s->world.things->potions[21].type!=20||dm1cavern_owners(s,flask)!=1||
+    dm1cavern_owners(s,katana)!=1||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    due<=s->world.gameTick+1)return 0;
+ uint32_t tick=s->world.gameTick;
+ uint64_t cursor=s->world.dm1RuntimeEventSequence;
+ if(!dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,flaskSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=flask||
+    !dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=katana||
+    !dm1heal_click_slot(s,fb,weaponSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    !dm1heal_close_inventory(s,fb,1))return 0;
+ if(!s->spellPanelOpen&&!dm1heal_click(s,fb,319,74))return 0;
+ if(s->dm1SpellCasting.magicCasterIndex!=1&&
+    (!dm1heal_click(s,fb,s->dm1SpellCasting.magicCasterIndex==0?281:248,43)||
+     s->dm1SpellCasting.magicCasterIndex!=1))return 0;
+ int power=1,cost=3;static const int multiplier[6]={8,12,16,20,24,28};
+ for(int p=1;p<=6;p++){
+  int candidate=(3*multiplier[p-1])>>3;
+  if(skill>=p+1&&p+candidate<=(int)mana){power=p;cost=candidate;}
+ }
+ if(s->spellBuffer.runeCount||!dm1heal_click(s,fb,236+(power-1)*14,52)||
+    s->world.party.champions[1].mana.current!=mana-power||
+    !dm1heal_click(s,fb,250,52)||
+    s->world.party.champions[1].mana.current!=mana-power-cost||
+    !dm1heal_click(s,fb,250,68)||
+    s->world.things->potions[21].type!=14||s->spellBuffer.runeCount||
+    s->world.things->potions[21].power<power*40||
+    s->world.things->potions[21].power>power*40+15||
+    s->world.gameTick>=due||!dm1prisoner_tail_events(s,cursor)||
+    !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+ if(!dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=flask||
+    !dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,flaskSlot)||
+    s->world.party.champions[2].inventory[flaskSlot]!=flask||
+    !dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,weaponSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=katana||
+    !dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]!=katana||
+    !dm1heal_close_inventory(s,fb,1)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    dm1cavern_owners(s,flask)!=1||dm1cavern_owners(s,katana)!=1)return 0;
+ fprintf(stderr,"PRISONER emergency IAIDO Vi caster1 mana%u->%u power%d flask%04x cooldown%u due%u T%u->%u\n",
+  mana,s->world.party.champions[1].mana.current,power,flask,
+  s->actionDisabledTicks[1],due,tick,s->world.gameTick);
+ return 1;
 }
 static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int gi,
  int goalX,int goalY,int goalDirection)
@@ -491,6 +654,11 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
  if(totalBound>(uint64_t)INT_MAX)PRISONER_COMBAT_FAIL("checked finite decision counter range");
  unsigned noProgress=0;
  uint64_t recoveryTicks=0; /* Explicit real ticks, separate from controller decisions. */
+ int safeViDoses=0; /* Finite source-paid WUUF casts during observed separation. */
+ int pocketEscapePending=0;
+ int unselectedCooldownEscapes=0;
+ int lastEscapeX=-1,lastEscapeY=-1,lastEscapeGroup=-1;
+ int lastEscapeAttackerX=-1,lastEscapeAttackerY=-1;
  fprintf(stderr,"PRISONER combat progress admission activeHP%llu noDamageLimit256 totalBound%llu T%u\n",
   (unsigned long long)initialPool,(unsigned long long)totalBound,s->world.gameTick);
  unsigned char visits[32][32]={{0}};
@@ -523,6 +691,30 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    (void)dm1prisoner_tail_events(s,gateCursor);
    PRISONER_COMBAT_FAIL("movement gate/resources/ledger");
   }
+  const struct CreatureBehaviorProfile_Compat *healingThreat=
+   F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType);
+  int threatAttack=healingThreat?healingThreat->baseAttack:45;
+  if(safeViDoses<4&&s->world.things->potions[21].type==20&&
+     s->world.party.champions[2].mana.current>=4&&M11_GameView_GetSkillLevel(s,2,13)>=2&&
+     s->world.party.champions[1].hp.current<(unsigned)(threatAttack*2)&&
+     dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=4){
+   unsigned hp=s->world.party.champions[1].hp.current;
+   uint32_t tick=s->world.gameTick;
+   uint64_t healCursor=s->world.dm1RuntimeEventSequence;
+   if(!dm1prisoner_prepare_potion(s,fb,1)||!dm1prisoner_tail_events(s,healCursor)||
+      s->world.things->potions[21].type!=14||!dm1iron_party_alive(s)||
+      !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||
+      !dm1cavern_drink_ready_vi(s,fb,1)||!dm1wt_poison(s)||
+      !dm1prisoner_resident_lifetimes(s)||
+      !dm1prisoner_active_hp_pool(s,&currentPool)||currentPool!=initialPool-acceptedDamage)
+    PRISONER_COMBAT_FAIL("finite separated WUUF Vi receipt/resources/ledger");
+   ++safeViDoses;
+   fprintf(stderr,"PRISONER combat separated paid Vi dose%d fighterHP%u->%u mana%u nearest%d T%u->%u\n",
+    safeViDoses,hp,s->world.party.champions[1].hp.current,
+    s->world.party.champions[2].mana.current,
+    dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),tick,s->world.gameTick);
+   continue; /* Native casting time may move every resident. */
+  }
   int gx,gy;if(locate_group(s,gi,&gx,&gy,NULL)!=3)PRISONER_COMBAT_FAIL("target owner/map");
   int px=s->world.party.mapX,py=s->world.party.mapY;
   int distance=abs(gx-px)+abs(gy-py);
@@ -546,7 +738,83 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    * time/food/water; moving every decision spends the recovery again.
    * Current separation is an observation, never a promise of AI safety. */
   int recoveryNearest=dm1wt_nearest(s,px,py);
-  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&!s->resting&&
+  int skipRecovery=pocketEscapePending;pocketEscapePending=0;
+  if(lastEscapeGroup>=0){
+   int axNow=-1,ayNow=-1;
+   if(ready||lastEscapeGroup>=s->world.things->groupCount||
+      !s->world.things->groups[lastEscapeGroup].health[0]||
+      locate_group(s,lastEscapeGroup,&axNow,&ayNow,NULL)!=3||
+      axNow!=lastEscapeAttackerX||ayNow!=lastEscapeAttackerY){
+    fprintf(stderr,"PRISONER cooldown escape reverse guard cleared attacker%d cooldown%u T%u\n",
+     lastEscapeGroup,s->actionDisabledTicks[1],s->world.gameTick);
+    lastEscapeGroup=-1;
+   }
+  }
+  if(!ready&&unselectedCooldownEscapes<8){
+   int attacker=-1,ax=-1,ay=-1;
+   for(int group=0;group<s->world.things->groupCount;group++)if(group!=gi&&
+      s->world.things->groups[group].health[0]&&
+      s->world.things->groups[group].creatureType==15){
+    int x,y;
+    if(locate_group(s,group,&x,&y,NULL)==3&&abs(x-px)+abs(y-py)==1){
+     attacker=group;ax=x;ay=y;break;
+    }
+   }
+   if(attacker>=0){
+    static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+    static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,
+     M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+    int chosen=-1,score=-1;struct MovementResult_Compat edgeChosen;
+    for(int k=0;k<4;k++){
+     struct PartyState_Compat projected=s->world.party;
+     struct MovementResult_Compat edge;
+     if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+        edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
+     int x=edge.newMapX,y=edge.newMapY;
+     if(x<0||y<0||x>=32||y>=32||dm1m3_group(s,x,y)>=0||
+        !dm1prisoner_source_floor(dm1m3_square(s,x,y))||
+        abs(ax-x)+abs(ay-y)<=1)continue;
+     int safe=1,nearest=64;
+     for(int group=0;group<s->world.things->groupCount;group++)if(s->world.things->groups[group].health[0]){
+      int gx2,gy2;
+      if(locate_group(s,group,&gx2,&gy2,NULL)!=3)continue;
+      int range=abs(gx2-x)+abs(gy2-y);
+      if(range<nearest)nearest=range;
+      if(range==1){
+       const struct CreatureBehaviorProfile_Compat *profile=
+        F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,
+         s->world.things->groups[group].creatureType);
+       if(s->world.party.champions[1].hp.current<=
+          (unsigned)(profile?profile->baseAttack:45))safe=0;
+      }
+     }
+     if(!safe)continue;
+     int candidate=(abs(ax-x)+abs(ay-y))*8+nearest;
+     if(candidate>score){score=candidate;chosen=k;edgeChosen=edge;}
+    }
+    if(chosen>=0){
+     uint64_t cursor=s->world.dm1RuntimeEventSequence;
+     uint32_t tick=s->world.gameTick;
+     int moved=M11_GameView_HandleInput(s,inputs[chosen]);
+     int receipts=dm1prisoner_tail_events(s,cursor);
+     fprintf(stderr,"PRISONER cooldown unselected Worm escape%d attacker%d at%d,%d party%d,%d->%d,%d selected%d fighterHP%u cooldown%u T%u->%u\n",
+      unselectedCooldownEscapes+1,attacker,ax,ay,px,py,
+      edgeChosen.newMapX,edgeChosen.newMapY,gi,
+      s->world.party.champions[1].hp.current,s->actionDisabledTicks[1],tick,s->world.gameTick);
+     if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
+        s->world.party.mapIndex!=3||s->world.party.mapX!=edgeChosen.newMapX||
+        s->world.party.mapY!=edgeChosen.newMapY||!dm1wt_poison(s)||
+        !dm1prisoner_resident_lifetimes(s)||
+        !dm1prisoner_active_hp_pool(s,&currentPool)||
+        currentPool!=initialPool-acceptedDamage)
+      PRISONER_COMBAT_FAIL("cooldown unselected Worm escape input/pose/ledger");
+     lastEscapeX=px;lastEscapeY=py;lastEscapeGroup=attacker;
+     lastEscapeAttackerX=ax;lastEscapeAttackerY=ay;
+     ++unselectedCooldownEscapes;retreat=1;continue;
+    }
+   }
+  }
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&!skipRecovery&&!s->resting&&
      !s->world.partyIsResting&&!s->world.lifecycle.rest.isResting&&
      s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/8&&
      distance>=2&&recoveryNearest>=2) {
@@ -556,7 +824,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
     * CHAMPION.C F0331:2362-2412 pays recovery from finite food/water. */
    unsigned stamina=s->world.party.champions[1].stamina.current;
    unsigned cap=64u-(s->world.gameTick&63u),elapsed=0;
-   int adjacent=0;
+   int adjacent=0,recoveryEscaped=0,recoveryHealed=0;
    fprintf(stderr,"PRISONER normal recovery phase begin decision%d nonprogress%u tickCap%u stamina%u/%u recoveryTicks%llu T%u\n",
     decision,noProgress,cap,stamina,s->world.party.champions[1].stamina.maximum,
     (unsigned long long)recoveryTicks,s->world.gameTick);
@@ -567,6 +835,119 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
        !dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool)
      PRISONER_COMBAT_FAIL("normal cadence recovery pre-tick living/ledger");
     if(nearest<2){adjacent=1;break;}
+    if(s->world.lifecycle.champions[1].poisonEventCount&&
+       s->world.party.champions[1].hp.current<=6){
+     uint32_t due=UINT32_MAX;int poisonEvents=0;
+     for(int slot=0;slot<dm1wt_event_rows(s);slot++){
+      struct TimelineEvent_Compat ev;
+      if(!dm1wt_event_at(s,slot,&ev))continue;
+      if(ev.kind==TIMELINE_EVENT_STATUS_TIMEOUT&&ev.aux0==DM1_EVENT_POISON_CHAMPION&&
+         ev.aux2==DM1_EVENT_POISON_CHAMPION&&ev.aux4==1){
+       poisonEvents++;
+       if(ev.fireAtTick<due)due=ev.fireAtTick;
+      }
+     }
+     if(poisonEvents!=s->world.lifecycle.champions[1].poisonEventCount)
+      PRISONER_COMBAT_FAIL("native C75 recovery census");
+     if(due>=s->world.gameTick&&due-s->world.gameTick<=cap-elapsed){
+      unsigned hp=s->world.party.champions[1].hp.current;
+      unsigned mana=s->world.party.champions[2].mana.current;
+      int potion=s->world.things->potions[21].type;
+      uint32_t tick=s->world.gameTick;
+      fprintf(stderr,"PRISONER native poison recovery gate decision%d fighterHP%u due%u delta%u mana%u flaskType%d nearest%d T%u\n",
+       decision,hp,due,due-tick,mana,potion,nearest,tick);
+      if(potion==20&&mana>=4&&M11_GameView_GetSkillLevel(s,2,13)>=2){
+       uint64_t healCursor=s->world.dm1RuntimeEventSequence;
+       if(!dm1prisoner_prepare_potion(s,fb,1)||!dm1prisoner_tail_events(s,healCursor)||
+          s->world.things->potions[21].type!=14||
+          s->world.party.champions[2].mana.current!=mana-4)
+        PRISONER_COMBAT_FAIL("paid poison recovery Vi brew/receipt");
+      }
+      if(s->world.things->potions[21].type==20&&
+         !dm1prisoner_emergency_iaido_vi(s,fb,due))
+       PRISONER_COMBAT_FAIL("paid poison recovery IAIDO Vi brew/receipt");
+      if(s->world.things->potions[21].type!=14||
+         !dm1cavern_drink_ready_vi(s,fb,1)||
+         s->world.party.champions[1].hp.current<=hp||
+         !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||
+         !dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool)
+       PRISONER_COMBAT_FAIL("native poison due before unaffordable recovery idle");
+      fprintf(stderr,"PRISONER paid poison recovery Vi fighterHP%u->%u mana%u->%u due%u T%u->%u\n",
+       hp,s->world.party.champions[1].hp.current,mana,
+       s->world.party.champions[2].mana.current,due,tick,s->world.gameTick);
+      recoveryHealed=1;break;
+     }
+    }
+    const struct CreatureBehaviorProfile_Compat *recoveryProfile=
+     F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType);
+    if(s->world.party.champions[1].hp.current<=(unsigned)(recoveryProfile?recoveryProfile->baseAttack:45)){
+     static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+     static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,
+      M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+     int safeCount=0,safeInput=-1,safeX=-1,safeY=-1;
+     for(int k=0;k<4;k++){
+      struct PartyState_Compat projected=s->world.party;
+      struct MovementResult_Compat edge;
+      if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+         edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
+      int x=edge.newMapX,y=edge.newMapY;
+      if(x<0||y<0||x>=32||y>=32||dm1m3_group(s,x,y)>=0||
+         !dm1prisoner_source_floor(dm1m3_square(s,x,y))||
+         dm1prisoner_unsafe_resident_contact(s,x,y,NULL,NULL))continue;
+      ++safeCount;safeInput=inputs[k];safeX=x;safeY=y;
+     }
+     if(safeCount<=1){
+      fprintf(stderr,"PRISONER normal recovery constrained exits decision%d safe%d party%d,%d fighterHP%u nearest%d T%u\n",
+       decision,safeCount,s->world.party.mapX,s->world.party.mapY,
+       s->world.party.champions[1].hp.current,nearest,s->world.gameTick);
+      if(!safeCount){
+       uint32_t due=UINT32_MAX;int poisonEvents=0;
+       for(int slot=0;slot<dm1wt_event_rows(s);slot++){
+        struct TimelineEvent_Compat ev;
+        if(!dm1wt_event_at(s,slot,&ev))continue;
+        if(ev.kind==TIMELINE_EVENT_STATUS_TIMEOUT&&ev.aux0==DM1_EVENT_POISON_CHAMPION&&
+           ev.aux2==DM1_EVENT_POISON_CHAMPION&&ev.aux4==1){
+         poisonEvents++;
+         if(ev.fireAtTick<due)due=ev.fireAtTick;
+        }
+       }
+       unsigned hp=s->world.party.champions[1].hp.current;
+       unsigned mana=s->world.party.champions[1].mana.current;
+       if(dm1prisoner_pocket_vi_doses>=2||
+          poisonEvents!=s->world.lifecycle.champions[1].poisonEventCount||
+          !poisonEvents||due<=s->world.gameTick+1||
+          s->world.things->potions[21].type!=20||mana<4||
+          M11_GameView_GetSkillLevel(s,1,13)<2||
+          !dm1prisoner_emergency_iaido_vi(s,fb,due)||
+          s->world.things->potions[21].type!=14||
+          !dm1cavern_drink_ready_vi(s,fb,1)||
+          s->world.party.champions[1].hp.current<=hp||
+          !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||
+          !dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool)
+        PRISONER_COMBAT_FAIL("normal recovery trapped: no affordable native Vi exit");
+       ++dm1prisoner_pocket_vi_doses;
+       fprintf(stderr,"PRISONER pocket paid IAIDO Vi dose%d HP%u->%u mana%u->%u C75due%u party%d,%d nearest%d T%u\n",
+        dm1prisoner_pocket_vi_doses,hp,s->world.party.champions[1].hp.current,
+        mana,s->world.party.champions[1].mana.current,due,
+        s->world.party.mapX,s->world.party.mapY,
+        dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.gameTick);
+       pocketEscapePending=s->world.party.champions[1].hp.current>
+        (unsigned)(recoveryProfile?recoveryProfile->baseAttack:45);
+       recoveryHealed=1;break;
+      }
+      uint64_t escapeCursor=s->world.dm1RuntimeEventSequence;
+      uint32_t escapeTick=s->world.gameTick;
+      int moved=M11_GameView_HandleInput(s,(M12_MenuInput)safeInput);
+      int escapeReceipts=dm1prisoner_tail_events(s,escapeCursor);
+      dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual recovery safe exit",moved,safeX,safeY);
+      if(!escapeReceipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=escapeTick+1||
+         s->world.party.mapX!=safeX||s->world.party.mapY!=safeY||
+         !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||
+         !dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool)
+       PRISONER_COMBAT_FAIL("normal recovery safe exit input/pose/ledger");
+      recoveryEscaped=1;break;
+     }
+    }
     uint64_t cursor=s->world.dm1RuntimeEventSequence;
     uint32_t tick=s->world.gameTick;
     unsigned before=s->world.party.champions[1].stamina.current;
@@ -584,6 +965,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
        recoveryTicks>totalBound*64)
      PRISONER_COMBAT_FAIL("normal cadence recovery actual tick/ledger/bound");
    }
+   if(recoveryEscaped||recoveryHealed){retreat=recoveryEscaped;continue;}
    if(elapsed==cap&&s->world.party.champions[1].stamina.current<=stamina)
     PRISONER_COMBAT_FAIL("normal due F0331 pulse gave no actual stamina gain");
    if(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<2)adjacent=1;
@@ -592,7 +974,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    retreat=adjacent?1:0;
    continue; /* Requery actual threats/paths; adjacent resumes ordinary retreat. */
   }
-  if(!ready&&distance>=2&&recoveryNearest>=2) {
+  if(!skipRecovery&&!ready&&distance>=2&&recoveryNearest>=2) {
    unsigned stamina=s->world.party.champions[1].stamina.current;
    unsigned cooldown=s->actionDisabledTicks[1];
    uint64_t cursor=s->world.dm1RuntimeEventSequence;
@@ -611,6 +993,11 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
   if(ready&&distance>1){
    M12_MenuInput toward;int nx=-1,ny=-1;
    if(dm1prisoner_adjacent_path(s,gi,&toward,&nx,&ny)){
+    int threat=-1,attack=0;
+    if(dm1prisoner_unsafe_resident_contact(s,nx,ny,&threat,&attack)){
+     fprintf(stderr,"PRISONER combat BFS contact rejected decision%d destination%d,%d resident%d fighterHP%u attack%d T%u\n",
+      decision,nx,ny,threat,s->world.party.champions[1].hp.current,attack,s->world.gameTick);
+    }else{
     uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t tick=s->world.gameTick;
     int moved=M11_GameView_HandleInput(s,toward);int receipts=dm1prisoner_tail_events(s,cursor);
     dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual BFS approach",moved,nx,ny);
@@ -618,6 +1005,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
        s->world.party.mapX!=nx||s->world.party.mapY!=ny||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))
      PRISONER_COMBAT_FAIL("BFS approach input/pose/ledger");
     continue;
+    }
    }
   }
   if(distance==1&&!dm1prisoner_drink_finite_vi(s,fb))PRISONER_COMBAT_FAIL("finite prepared Vi drink");
@@ -647,17 +1035,30 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    fprintf(stderr,"PRISONER combat certified progress decision%d group%d paidLoss%u activeHP%llu->%llu acceptedDamage%llu nonprogress%u T%u\n",
     decision,gi,verifiedLoss,(unsigned long long)beforePool,(unsigned long long)afterPool,
     (unsigned long long)acceptedDamage,noProgress,s->world.gameTick);
+   if(gi==33&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+      !s->world.things->groups[33].health[0]&&
+      !dm1prisoner_eat_final_round(s,fb))
+    PRISONER_COMBAT_FAIL("bounded native final Worm Round pickup");
    retreat=1;continue;
   }
   static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
   static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
-  int best=-1,scoreBest=-100000,bestRange=distance,riskBest=-1,riskScore=-100000,riskRange=0;
+  int best=-1,scoreBest=-100000,bestBaseScore=-100000,bestVisits=-1;
+  int bestOtherNearest=-1,bestOnward=-1,bestRange=distance,riskBest=-1,riskScore=-100000,riskRange=0;
   struct MovementResult_Compat chosen,riskChosen;
   for(int k=0;k<4;k++){
    struct PartyState_Compat projected=s->world.party;struct MovementResult_Compat edge;
    if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
    int x=edge.newMapX,y=edge.newMapY;
    if(x<0||y<0||x>=32||y>=32||dm1m3_group(s,x,y)>=0)continue;
+   if(lastEscapeGroup>=0&&s->actionDisabledTicks[1]&&
+      x==lastEscapeX&&y==lastEscapeY&&
+      abs(lastEscapeAttackerX-x)+abs(lastEscapeAttackerY-y)==1){
+    fprintf(stderr,"PRISONER cooldown escape reverse rejected decision%d destination%d,%d attacker%d at%d,%d cooldown%u T%u\n",
+     decision,x,y,lastEscapeGroup,lastEscapeAttackerX,lastEscapeAttackerY,
+     s->actionDisabledTicks[1],s->world.gameTick);
+    continue;
+   }
    unsigned square=dm1m3_square(s,x,y);int element=square>>5;
    if(!dm1prisoner_source_floor(square))continue;
    int otherNearest=64;
@@ -666,7 +1067,37 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    }
    int range=abs(gx-x)+abs(gy-y),approach=ready&&!retreat;
    fprintf(stderr,"PRISONER combat candidate decision%d input%d destination%d,%d element%d doorState%d targetRange%d otherNearest%d approach%d visits%d T%u\n",decision,inputs[k],x,y,element,square&7,range,otherNearest,approach,visits[x][y],s->world.gameTick);
-   int score=-abs(range-(approach?1:2))*32-abs(6-x)-abs(6-y)-(visits[x][y]>12?12:visits[x][y])*8;
+   int threat=-1,attack=0;
+   if(dm1prisoner_unsafe_resident_contact(s,x,y,&threat,&attack)){
+    fprintf(stderr,"PRISONER combat candidate contact rejected decision%d destination%d,%d resident%d fighterHP%u attack%d T%u\n",
+     decision,x,y,threat,s->world.party.champions[1].hp.current,attack,s->world.gameTick);
+    continue;
+   }
+   const struct CreatureBehaviorProfile_Compat *targetProfile=
+    F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType);
+   if(retreat&&distance>=2&&range>=2&&
+      s->world.party.champions[1].hp.current<=(unsigned)(targetProfile?targetProfile->baseAttack:45)&&
+      !dm1prisoner_safe_onward_edge(s,x,y,edge.newDirection)){
+    fprintf(stderr,"PRISONER combat retreat pocket rejected decision%d destination%d,%d fighterHP%u target%d targetRange%d T%u\n",
+     decision,x,y,s->world.party.champions[1].hp.current,gi,range,s->world.gameTick);
+    continue;
+   }
+   int baseScore=-abs(range-(approach?1:2))*32-abs(6-x)-abs(6-y);
+   int score=baseScore-visits[x][y]*8;
+   int onward=0;
+   struct PartyState_Compat fromCandidate=s->world.party;
+   fromCandidate.mapX=x;fromCandidate.mapY=y;fromCandidate.direction=edge.newDirection;
+   for(int next=0;next<4;next++){
+    struct PartyState_Compat projectedNext=fromCandidate;
+    struct MovementResult_Compat beyond;
+    if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projectedNext,moves[next],&beyond)||
+       beyond.resultCode!=MOVE_OK||beyond.newMapIndex!=3)continue;
+    int nx=beyond.newMapX,ny=beyond.newMapY;
+    if(nx<0||ny<0||nx>=32||ny>=32||(nx==px&&ny==py)||
+       dm1m3_group(s,nx,ny)>=0||!dm1prisoner_source_floor(dm1m3_square(s,nx,ny))||
+       dm1prisoner_unsafe_resident_contact(s,nx,ny,NULL,NULL))continue;
+    ++onward;
+   }
    if(otherNearest==1&&range>=2){
     /* A currently free source edge is a legal risk even beside another
      * resident. Prefer an observed two-edge outlet over a blind corner;
@@ -688,7 +1119,23 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    }
    if(otherNearest<2||range<(approach?1:2))continue;
    if(x==preparedX&&y==preparedY&&range==1)score+=1000;
-   if(score>scoreBest){scoreBest=score;best=k;chosen=edge;bestRange=range;}
+   int prefer=score>scoreBest;
+   int topologyWindow=best>=0&&!ready&&retreat&&range==bestRange&&
+    s->world.party.champions[1].hp.current>
+     (unsigned)(targetProfile?targetProfile->baseAttack:45)&&
+    baseScore==bestBaseScore&&abs((int)visits[x][y]-bestVisits)<=1&&
+    abs(score-scoreBest)<=8;
+   if(topologyWindow){
+    if(onward>bestOnward&&otherNearest>=bestOtherNearest)prefer=1;
+    else if(onward<bestOnward&&otherNearest<=bestOtherNearest)prefer=0;
+   }
+   if(prefer){
+    if(topologyWindow)fprintf(stderr,"PRISONER cooldown retreat topology choice decision%d destination%d,%d score%d previous%d onward%d previous%d otherNearest%d previous%d T%u\n",
+     decision,x,y,score,scoreBest,onward,bestOnward,otherNearest,bestOtherNearest,s->world.gameTick);
+    scoreBest=score;bestBaseScore=baseScore;bestVisits=visits[x][y];
+    bestOtherNearest=otherNearest;bestOnward=onward;
+    best=k;chosen=edge;bestRange=range;
+   }
   }
   if(best<0&&riskBest>=0){
    best=riskBest;chosen=riskChosen;bestRange=riskRange;
@@ -751,10 +1198,12 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    if(visits[chosen.newMapX][chosen.newMapY]<255)visits[chosen.newMapX][chosen.newMapY]++;
    if(bestRange==1&&!dm1prisoner_drink_finite_vi(s,fb))PRISONER_COMBAT_FAIL("finite Vi before adjacent edge");
    uint64_t cursor=s->world.dm1RuntimeEventSequence;
+   uint32_t tick=s->world.gameTick;
    int moved=M11_GameView_HandleInput(s,inputs[best]);
    int receipts=dm1prisoner_tail_events(s,cursor);
    dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual movement",moved,chosen.newMapX,chosen.newMapY);
-   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.party.mapX!=chosen.newMapX||
+   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
+      s->world.party.mapX!=chosen.newMapX||
       s->world.party.mapY!=chosen.newMapY||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))PRISONER_COMBAT_FAIL("movement rejected/pose/ledger");
    if(bestRange>=2)retreat=0;
   }
@@ -784,7 +1233,9 @@ static int dm1prisoner_contact(M11_GameViewState *s,unsigned char *fb)
   for(int gi=33;gi<=37;gi++){if(gi==35||!s->world.things->groups[gi].health[0])continue;int x,y;unsigned c;
    if(locate_group(s,gi,&x,&y,&c)!=3)return 0;
    if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)>3)continue;
-   if(s->world.things->groups[gi].behavior==DM1_BEHAVIOR_ATTACK||s->world.things->groups[gi].behavior==DM1_BEHAVIOR_APPROACH){
+   if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)==1||
+      s->world.things->groups[gi].behavior==DM1_BEHAVIOR_ATTACK||
+      s->world.things->groups[gi].behavior==DM1_BEHAVIOR_APPROACH){
     dm1prisoner_lured_group=gi;fprintf(stderr,"PRISONER actual sight contact C04%d pose%d,%d behavior%d party%d,%d GT%u\n",gi,x,y,s->world.things->groups[gi].behavior,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);return 1;
    }
   }
@@ -1020,7 +1471,9 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
    hp,s->world.party.champions[1].hp.current,s->world.things->potions[21].type,
    s->world.lifecycle.champions[1].poisonEventCount,s->world.gameTick);
  }
- if(s->world.lifecycle.champions[1].poisonEventCount && !dm1prisoner_prepare_antivenin(s,fb))return 0;
+ if(s->world.lifecycle.champions[1].poisonEventCount&&s->world.things->potions[21].type==20&&
+    s->world.party.champions[2].mana.current>=11&&
+    !dm1prisoner_prepare_antivenin(s,fb))return 0;
  if(!dm1prisoner_contact(s,fb)){fprintf(stderr,"PRISONER east failure contact GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(s->world.things->potions[21].type==10&&!dm1prisoner_drink_antivenin(s,fb,1))return 0;
  int tailAntiveninDoses=0;

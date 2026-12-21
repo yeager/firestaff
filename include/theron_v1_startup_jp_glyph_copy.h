@@ -9,7 +9,8 @@ static inline bool gr_jp_glyph_copy_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-3u) ||
     !gr_nested_glyph_frame(b,true,entry_sp) || b->mpr[2]!=0x68 ||
-    (b->mpr[6]!=0x6b && !(entry_sp==0xe6u && gr_low_jp_frame(b,false))) ||
+    (b->mpr[6]!=0x6b && !((entry_sp==0xd9u || entry_sp==0xdbu) && b->mpr[6]==0x6c) &&
+     !(entry_sp==0xe6u && gr_low_jp_frame(b,false))) ||
     !gr_glyph_hash(b,0xa209,0x30,0x9e6971e0u)) return false;
  uint8_t bank;
  if(!(entry_sp==0xe6u && gr_low_jp_frame(b,false)) &&

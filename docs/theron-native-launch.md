@@ -2,8 +2,56 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D1A6 at frame 3379 and US $BACD at
+Original-media tests cover the selected JP bank restoration to $DB31 and
+the US glyph continuation through $D1E8. Strict replay reaches JP $DB31
+at frame 3380 and US $A319 at frame 3143 with zero position changes.
+
+Original-media tests cover the second JP coordinate and US glyph return
+through $5E7B. Strict replay reaches JP $4578 at frame 3380 and US $A319
+at frame 3143 with zero position changes.
+
+Original-media tests cover the JP selected glyph continuation and US
+live glyph return. Strict replay reaches JP $D1CE at frame 3379 and US
+$A319 at frame 3143 with zero position changes.
+
+Original-media tests cover the selected JP tile return and live US glyph
+gateway. Strict replay reaches JP $D1CE at frame 3379 and US $A319 at
+frame 3143 with zero position changes.
+
+Original-media tests cover both live JP selected BSR variants through the
+clocked tile transfer and glyph loop. Strict replay reaches JP $5E52 at
+frame 3379 and US $A319 at frame 3143 with zero position changes.
+
+Strict native replay reaches JP $D1A2 at frame 3379 and US $A319 at
 frame 3142. Both remain partial with zero native position changes.
+
+The live JP far gateway and US glyph-tail return have original-media coverage.
+
+The live JP display dispatch and US glyph-tail frame have original-media
+coverage.
+
+The selected JP wrapper and clocked tile path and the US display caller
+through its tile loop have original-media coverage.
+
+The live US glyph gateway and selected JP display frame have original-media
+coverage. The strict replay still stops at the boundaries above.
+
+The selected display text parser and guarded JP glyph return paths have
+original-media coverage. The strict live frames remain at $D0EA and $A110.
+
+The selected JP display and decimal handoff and the US second display
+glyph prefix have original-media coverage.
+
+The nested JP glyph normalization and tile path and the nested presentation
+dispatcher have original-media coverage. The direct US glyph gateway and
+clocked return are also covered.
+
+Selected JP tile and glyph-loop execution and the US second-wrapper return
+have original-media coverage. The direct US frame guard preserves the
+first-wrapper path.
+
+JP CDDA subchannel symbols and FIFO timing are covered by original-layout
+tests. Both regions have ZIP-backed short-pointer regression tests.
 Complete native movement and game-driven stage save and reload remain
 unverified.
 

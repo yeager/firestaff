@@ -4740,6 +4740,15 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
         return 0;
     }
 
+    /* Atari F0104/F0105 use native frame rectangles and source offsets,
+     * rather than MEDIA720's coordinate-set placement. */
+    if (state->stairs_blit_callback && graphic_index > 0 &&
+        dm1_viewport_3d_media720_stairs_graphic(state, zone_index) ==
+            graphic_index)
+        return state->stairs_blit_callback(state->stairs_blit_user_data,
+            pixels, width, height, zone_index, flipped,
+            state->viewport_pixels, state->viewport_stride);
+
     /* F31 F0104/F0105 uses native F0635 zones for floor-pit overlays.
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
@@ -5380,11 +5389,13 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
             max_height, &plan);
     }
     if (has_plan && plan.graphicIndex >= 0) {
-        /* F31 F0107 (DUNVIEW.C:3608-3610, 3718-3759):
+        /* MEDIA720 F0107 (DUNVIEW.C:3608-3610, 3718-3759):
          * only D1C increments the native bitmap index. D1L/R retain
          * the side bitmap, with a horizontal flip for D1R. The PC34
          * material planner uses its different D1 side convention. */
-        if (state->wall_ornament_redmcsb_sampling &&
+        if ((state->wall_ornament_redmcsb_sampling ||
+             (state->native_floor_ceiling_parity &&
+              state->wall_ornament_geometry_callback)) &&
             (view_wall_index == DM1_V1_VIEW_WALL_D1L_RIGHT_PC34 ||
              view_wall_index == DM1_V1_VIEW_WALL_D1R_LEFT_PC34))
             --plan.graphicIndex;

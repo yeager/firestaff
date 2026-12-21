@@ -339,7 +339,8 @@ bool theron_v1_cd_drive_advance(TheronV1CdDrive *d,uint64_t ticks)
 bool theron_v1_cd_drive_subcode(TheronV1CdDrive *d,uint32_t lba,int index)
 {
     if (!d || !d->bound || d->unsupported ||
-        !theron_v1_cd_subchannel_is_us_original(d->subchannel) ||
+        !(theron_v1_cd_subchannel_is_us_original(d->subchannel) ||
+          theron_v1_cd_subchannel_matches_jp_original(d->subchannel,&d->toc)) ||
         index< -2 || index>=96) return false;
     uint8_t symbol=0;
     if (index==-1) symbol=0x80u;
@@ -372,7 +373,8 @@ bool theron_v1_cd_drive_read(void *ctx,uint32_t addr,uint8_t *v)
         *v=d->irq_flags|d->port3; d->port3^=2u; return true;
     case 0x1ff804u: *v=d->port4; return true;
     case 0x1ff807u:
-        if (!theron_v1_cd_subchannel_is_us_original(d->subchannel)) return false;
+        if (!(theron_v1_cd_subchannel_is_us_original(d->subchannel) ||
+          theron_v1_cd_subchannel_matches_jp_original(d->subchannel,&d->toc))) return false;
         *v=0;
         if (d->subcode_count) {
             *v=d->subcode_fifo[d->subcode_head];

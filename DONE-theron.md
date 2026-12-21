@@ -1,5 +1,138 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the live JP bank return
+
+Original-media tests cover the selected JP bank restoration to $DB31 and
+the US glyph continuation through $D1E8. Strict replay reaches JP $DB31
+at frame 3380 and US $A319 at frame 3143 with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-21 — validate the live selected regional handoffs
+
+Original-media tests cover the second JP coordinate and US glyph return
+through $5E7B. Strict replay reaches JP $4578 at frame 3380 and US $A319
+at frame 3143 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
+## 2026-12-21 — validate regional live glyph returns
+
+Original-media tests cover the JP selected glyph continuation and the US
+live glyph return. Strict replay reaches JP $D1CE at frame 3379 and US
+$A319 at frame 3143 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
+## 2026-12-21 — continue the live regional glyph paths
+
+Original-media tests cover the selected JP tile return and the live US
+glyph gateway. Strict replay reaches JP $D1CE at frame 3379 and US $A319
+at frame 3143 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
+## 2026-12-21 — validate the live selected tile wrapper
+
+Original-media tests cover both JP selected BSR variants through the clocked
+tile transfer and glyph loop. Strict replay reaches JP $5E52 at frame 3379
+and US $A319 at frame 3143 with zero position changes. Native movement
+and game-driven save and reload remain unverified.
+
+## 2026-12-21 — validate the live JP far gateway
+
+Original-media tests cover the selected JP far gateway and return frame,
+alongside the US glyph-tail return regression. Strict replay remains at
+JP $D1A2 (frame 3379) and US $A319 (frame 3143), with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-21 — dispatch the live JP display and US glyph tail
+
+Original-media tests cover the selected JP display dispatch and the US
+live glyph-tail frame. Strict replay reaches JP $D1A2 at frame 3379 and
+US $A319 at frame 3143 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
+## 2026-12-21 — validate regional glyph caller continuations
+
+Original-media tests cover the selected JP wrapper and clocked tile path,
+and the US display caller through its tile loop. Strict replay remains at
+JP $D0EA (frame 3379) and US $A277 (frame 3142), with zero position
+changes. The live JP bridge dispatch still requires verification.
+
+## 2026-12-21 — validate live display frame variants
+
+Original-media tests cover the selected JP display frame and US glyph
+gateway, including the older direct-call variant. Strict replay reaches
+JP $D0EA at frame 3379 and US $A277 at frame 3142 with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-21 — validate selected glyph parser and return paths
+
+Original-media tests cover the selected display text parser, nested glyph
+admission and guarded JP return paths. Strict replay remains at JP $D0EA
+(frame 3379) and US $A110 (frame 3142), with zero position changes.
+The live strict frames still need their own continuation coverage.
+
+## 2026-12-21 — extend selected display and direct US glyph execution
+
+Original-media tests cover the selected JP display and decimal handoff and
+the US second display glyph prefix. Preserve the older JP caller frame
+alongside the selected caller. Strict replay reaches JP $D0EA at frame 3379
+and US $A110 at frame 3142 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
+## 2026-12-21 — extend nested glyph and presentation returns
+
+Original-media tests cover the selected JP nested glyph, normalization and
+tile path, the direct US glyph gateway, and the nested presentation dispatcher.
+Strict replay reaches JP $D1D5 at frame 3379 and US $5A76 at frame 3142 with
+zero position changes. Native movement and game-driven save and reload remain
+unverified.
+
+## 2026-12-21 — validate selected tile and second-wrapper returns
+
+Original-media tests cover the selected JP tile and glyph loop and the US
+second-wrapper return and row advance. Correct the US direct-frame guard to
+preserve the first-wrapper path. Strict replay reaches JP $A120 at frame 3379
+and US $5A76 at frame 3142 with zero position changes. Native movement and
+game-driven save and reload remain open.
+
+## 2026-12-21 — validate selected wrapper dispatch
+
+Original-media tests cover the selected JP wrapper dispatch and US display
+glyph tile transfer. Strict replay reaches JP $A47D and US $5A76 with zero
+position changes. Native movement and game-driven save and reload remain open.
+
+## 2026-12-21 — extend regional glyph and presentation returns
+
+Original-media tests cover the selected JP glyph return and the US bitmap
+and divide paths, along with native presentation target dispatch. Strict replay
+reaches JP $D1EF and US $D0EA with zero position changes.
+
+## 2026-12-21 — verify live scene and bitmap handoffs
+
+Original-media tests cover the repeated inline scene calls, their cleanup and
+interrupt timing, and the JP selected tile dispatch. The position routine now
+increments its carry byte correctly. Strict replay reaches JP $A4AB and
+US $4540 with zero position changes.
+
+## 2026-12-21 — extend scene calls and US dispatch
+
+Original-media tests cover the selected JP tile return and the native main
+camera entry. Strict replay reaches JP $A120 and advances to US $BB42.
+Both runs still report zero position changes.
+
+## 2026-12-21 — verify selected JP glyph continuation
+
+Original-media bridge tests now cover the selected JP display through the
+System Card glyph, normalization and clocked tile transfer. Timed JP and US
+tests cover the native main far return and palette selector. Strict replay
+still stops at JP $A120 and US $BACD with zero position changes.
+
+## 2026-12-21 — extend regional display and native main ownership
+
+Original-media tests cover JP selected glyph dispatch, the live US pointer
+restoration, regional CD subchannels, and the native main far and calculation
+paths. Strict replay reaches JP $A120 and US $BACD with zero position changes.
+Native dungeon movement and game-driven save and reload remain unverified.
+
 Original-media tests cover the regional startup list return, menu
 initialization and live drawing frames. Strict replay reaches JP $4EB4
 and US $4EB9 with zero position changes. Native movement and game-driven
@@ -16838,3 +16971,35 @@ The composed original-media suite covers the JP dispatch through $D13F and the U
 ## 2026-12-21 — native CD audio boundaries
 
 Original-media tests verify the final CDDA sector and completion interrupt, and preserve the playback position after SILENT. Regional display tests cover JP through $D1A6 and the US alternate bitmap entry. Strict replay remains partial at JP $D1A6 (frame 3379) and US $BACD (frame 3142), with no position changes.
+
+## 2026-12-21 — regional display handoffs and CDDA completion
+
+The 57 focused original-media tests, targeted input and stage tests, and native
+debug startup pass. JP drawing reaches $D1C9 in strict replay at frame 3379.
+US strict replay remains at $BACD at frame 3142. Neither replay moves the party.
+Original-media tests cover the US $B9A3 transfer, JP $D1B2 transfer, repeated
+CDDA STOP and the SAPSP leadout boundary.
+
+## 2026-12-21 — native launch and mouse focus ownership
+
+The focused original-media suite, targeted tests and native debug checks pass.
+The ordinary JP and US launches enter the native owner directly from the
+original ZIPs. The mouse-level regression prevents a rejected press from
+returning after focus loss. JP strict replay reaches $D0EA at frame 3379.
+US remains at $BACD at frame 3142. Neither replay moves the party.
+
+## 2026-12-21 — regional drawing and pointer chord ownership
+
+The focused original-media suite, targeted tests and native debug checks pass.
+The native dungeon pointer uses accepted edges for button chords, preventing
+SDL snapshots from restoring a rejected press after focus loss. The JP
+display continuation reaches $5A74 in strict replay at frame 3379. US remains
+at $BACD at frame 3142. Neither replay moves the party.
+
+## 2026-12-21 — regional display continuation and CD subchannels
+
+The focused original-media suite, native debug startup and the new JP/US ZIP
+pointer-short tests pass. The CDDA suite verifies JP subchannel symbols and
+FIFO timing against the original disc layout. The selected display wrappers
+have composed original-media coverage. Strict replay remains at JP $5A74
+(frame 3379) and US $BACD (frame 3142), with zero position changes.

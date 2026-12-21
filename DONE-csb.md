@@ -1,3 +1,85 @@
+## FM Towns side stairs
+
+C826–C833 now resolve their native C14–C17 origins through F0635.
+Focused tests and original CDATA/CJDATA geometry checks passed. Full M11
+live-render comparison remains pending.
+
+## Atari front wall click zone
+
+MEDIA009 F0107 writes the C05 click zone and facing flags only for
+non-inscription D1C walls. Side walls now preserve the existing values.
+A focused trv2 test distinguishes the previous predicate. Flag reset
+lifetime remains a separate verification question.
+
+## Atari inscription plaque clipping
+
+ST20/ST21 use MEDIA009. F0107 now clips plaque output at the
+source G0204 inclusive bottom coordinate for the visible line count,
+preserving the source scaling. A focused trv2 test covers 12 views and
+one to three lines. Full compositor image comparison remains pending.
+
+## Atari native wall mirroring
+
+F1000 now flips complete 32-pixel groups and shifts partial groups using
+the source width remainder. ReDMCSB DUNVIEW.C:2063–2117 specifies this
+behavior. Focused trv2 A/B checks distinguish the former D3/D2 offsets
+from the corrected 128/144-pixel projections.
+
+## Atari native center wall composition
+
+The native center-wall path now copies all planar colors, including index
+10, following ReDMCSB DUNVIEW.C F0118/F0121/F0124 and F0765.
+Side walls retain their transparent color key. A focused trv2 test
+passed and reproduced the old failure. A full integration test remains
+pending because the available build archive was stale.
+
+## Atari shared viewport stair family
+
+The shared ST20/ST21 fallback now selects the global M645 stair family
+at 90..107 for all wall sets. DEFS.H places M633 doors at 108.
+The native Atari runtime already uses this family. Focused A/B checks on
+trv2 found 36 failures before the fix and 6,750 passing checks afterward.
+
+## Atari native stair bitmap placement
+
+ST20/ST21 now bind the F0096 wall-set stair base and use the Atari
+F0104/F0105 native frame rectangles, clipping and flips. The focused viewport
+test passes 6,702 checks on trv2. Its D3R raster check fails on the previous
+implementation. Full original-frame parity remains unverified.
+
+## Amiga D1 wall ornament bitmap selection
+
+ReDMCSB F0107 selects the side bitmap for D1L/D1R and the front bitmap
+for D1C. The native Amiga path now follows that selection while retaining
+its own scaling. The focused viewport test covers all four Amiga variants,
+F31 and the legacy path. Full original-frame parity remains unverified.
+
+## CSB saved movement bindings at startup (2026-12-21)
+
+M11 now loads ~/.firestaff/keybinds.ini after setting its default bindings
+and before starting the renderer. Previously the file was never loaded by
+the game loop, so saved CSB movement bindings were lost across launches.
+Missing files retain the defaults. The isolated remap save/load test passes
+on trv2. Live SDL input verification is tracked separately.
+
+## CSB configured keyboard movement (2026-12-21)
+
+The gameplay keydown and held-key paths now resolve the same configured
+movement bindings, including keys outside the default layout. Native
+modal commands and modified shortcuts retain their dispatch. The default
+Clr/Home exception preserves CSB's right turn. The focused CSB binding
+and cadence checks passed on trv2. The full bridge test still fails two
+unrelated Nexus A/D assertions. Interactive input parity remains open.
+
+## CSB empty wall inscription selection (2026-12-21)
+
+ReDMCSB DUNGEON.C F0172 publishes each visible C02 to G0290 even
+when F0168 immediately encounters the text terminator. F0107 still
+processes the empty first line. Both front and wall-face receipts now
+preserve that selection. A two-C02 synthetic regression failed on the
+previous code and passed on trv2 after the correction. Occurrence in
+original media and interactive pixel parity remain unverified.
+
 ## CSB FM Towns entrance pointer zones (2026-12-21)
 
 COMMAND.C F0673 resolves the entrance mouse boxes from C696.
@@ -6109,3 +6191,15 @@ F0107 dispatch now bypasses the plaque for a valid D1C inscription, as in DUNVIE
 ## Cross-face inscription selection (2026-12-21)
 
 F0107 now honors a face sensor selecting the square-wide inscription slot. A synthetic source-path regression covers the cross-face case and ordinary sensors. The local FM Towns media checked did not contain this combination.
+## Open fake-wall footprints
+
+F0172 now allows existing scent footprints on open fake walls even when
+the random ornament bit is clear. The focused layout regression fails
+before the fix and passes on trv2 afterward. Original-frame comparison
+remains open.
+
+## Atari ST inscription selection
+
+F0172 now skips relative rear cell zero before updating the text selection
+on ST20/ST21. A focused regression fails on the previous implementation
+and passes with the fix. Original-frame comparison remains open.

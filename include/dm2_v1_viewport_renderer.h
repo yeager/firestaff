@@ -167,6 +167,8 @@ extern const DM2_WallFrame g_dm2_wall_frames[DM2_SQ_COUNT];
 #define DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER    0x800u
 #define DM2_V1_VIEWPORT_BLOCKED_MATERIAL_SCENE_CONTROL 0x1000u
 #define DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT 0x2000u
+#define DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS        0x4000u
+#define DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT           0x8000u
 #define DM2_V1_VIEWPORT_GFX_DOOR_PANEL_D2C 0x01
 #define DM2_V1_VIEWPORT_GFX_DOOR_PANEL_INDEX_SHIFT 8
 #define DM2_V1_VIEWPORT_GFX_DOOR_PANEL_OPENING_SHIFT 4
@@ -517,9 +519,9 @@ typedef struct DM2_V1_DoorRenderPlan {
     int door_count;
 } DM2_V1_DoorRenderPlan;
 
-/* SKProject DRAW_WALL_TILE makes six additional ornament calls for the four
- * outer wall cells. These are source calls, not ordinary view squares. */
-#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 6
+/* SKProject DRAW_WALL_TILE has six outer-wall calls plus six front-face
+ * calls for two-face side walls. These are source calls, not view squares. */
+#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 12
 #define DM2_V1_WALL_ORNAMENT_RENDER_MAX \
     (DM2_SQ_COUNT + DM2_V1_OUTER_WALL_ORNAMENT_COUNT)
 
@@ -1138,6 +1140,8 @@ typedef struct DM2_V1_HudPartyState {
     DM2_V1_HudChampionState champions[DM2_V1_HUD_CHAMPION_SLOT_COUNT];
     /* SKProject ddat.v1e0288, nonzero while selecting the next champion. */
     int towns_next_champion_number;
+    /* F31 command-slot name is refreshed only while the normal panel owns it. */
+    int towns_command_slot_name_source_bound;
 } DM2_V1_HudPartyState;
 
 typedef struct {
@@ -1387,6 +1391,9 @@ typedef struct {
     int16_t  source_map_x; /* source tile coordinate used to build this view square */
     int16_t  source_map_y;
     uint8_t  floor_gfx_index; /* GDAT floor graphic index */
+    /* Native Towns G1 stair summary for the source cell. */
+    uint8_t  towns_stair_source_bound;
+    uint8_t  towns_stair_source_tile;
     uint8_t  door_gfx_index;  /* GDAT door graphic index */
     uint8_t  door_gfx_admitted; /* map UseDoor0/UseDoor1 source gate */
     uint8_t  ornament_index;   /* DB0 Door::OrnateIndex() ordinal */
@@ -2416,6 +2423,9 @@ typedef struct {
      * for the authenticated indoor pass before RECT_7 presentation. */
     int render_dungeon_backbuffer_only;
 } DM2_V1_ViewportState;
+
+/* Render a source-bound FM Towns stair at its painter pass. */
+int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell);
 
 /* ── Initialization ────────────────────────────────────────────── */
 void dm2_v1_viewport_init(DM2_V1_ViewportState *s, uint8_t *framebuffer, int stride);

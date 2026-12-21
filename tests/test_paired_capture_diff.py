@@ -181,6 +181,50 @@ class PairedCaptureDiffTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "state evidence mismatch at position.x"):
             compare_manifest(self.manifest, self.report_dir)
 
+    def test_rejects_boolean_in_place_of_numeric_state(self) -> None:
+        evidence = json.loads(self.firestaff_state.read_text(encoding="utf-8"))
+        evidence["position"]["x"] = True
+        self.data["captures"][0]["firestaff"]["state"]["position"]["x"] = 1
+        self.firestaff_state.write_text(json.dumps(evidence), encoding="utf-8")
+        self.data["captures"][0]["firestaff"]["stateEvidence"]["sha256"] = self._sha(
+            self.firestaff_state
+        )
+        self._write_manifest()
+        with self.assertRaisesRegex(ManifestError, "state evidence mismatch at position.x"):
+            compare_manifest(self.manifest, self.report_dir)
+
+    def test_rejects_boolean_and_number_across_captures(self) -> None:
+        for side_name, path, value in (("reference", self.reference_state, 1),
+                                       ("firestaff", self.firestaff_state, True)):
+            evidence = json.loads(path.read_text(encoding="utf-8"))
+            evidence["position"]["x"] = value
+            self.data["captures"][0][side_name]["state"]["position"]["x"] = value
+            path.write_text(json.dumps(evidence), encoding="utf-8")
+            self.data["captures"][0][side_name]["stateEvidence"]["sha256"] = self._sha(path)
+        self._write_manifest()
+        with self.assertRaisesRegex(ManifestError, "source-state mismatch at position.x"):
+            compare_manifest(self.manifest, self.report_dir)
+
+    def test_rejects_noncanonical_json_pointer_array_indices(self) -> None:
+        evidence = json.loads(self.firestaff_state.read_text(encoding="utf-8"))
+        evidence["coordinates"] = [5, 5]
+        self.firestaff_state.write_text(json.dumps(evidence), encoding="utf-8")
+        side = self.data["captures"][0]["firestaff"]["stateEvidence"]
+        side["sha256"] = self._sha(self.firestaff_state)
+        for index in ("-1", "01", "+1", "-"):
+            with self.subTest(index=index):
+                side["bindings"]["position.x"] = f"/coordinates/{index}"
+                self._write_manifest()
+                with self.assertRaisesRegex(ManifestError, "invalid array index"):
+                    compare_manifest(self.manifest, self.report_dir)
+
+    def test_rejects_invalid_json_pointer_escape(self) -> None:
+        side = self.data["captures"][0]["firestaff"]["stateEvidence"]
+        side["bindings"]["position.x"] = "/position/~2x"
+        self._write_manifest()
+        with self.assertRaisesRegex(ManifestError, "invalid JSON Pointer escape"):
+            compare_manifest(self.manifest, self.report_dir)
+
     def test_rejects_evidence_bound_to_a_different_image(self) -> None:
         evidence = json.loads(self.firestaff_state.read_text(encoding="utf-8"))
         evidence["imageSha256"] = self._sha(self.reference)

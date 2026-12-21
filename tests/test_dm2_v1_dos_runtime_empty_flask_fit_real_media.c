@@ -27,6 +27,29 @@ static int select_hero_zero(M11_GameViewState *view,
     return 0;
 }
 
+static int find_body_slot_two(const DM2_V1_BootProfile *profile,
+                              int *out_x, int *out_y)
+{
+    DM2_V1_DungeonInputOwner owner;
+    if (!profile || !out_x || !out_y ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5))
+        return 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            if (dm2_v1_dungeon_input_owner_route_pc_view(&owner,
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 30u) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -46,6 +69,7 @@ int main(void)
     uint32_t slot_before;
     char save[1024];
     int record_size, started = 0, stage = 0, ok = 0;
+    int body_x = -1, body_y = -1;
 
     if (!archive || !*archive) return 77;
     if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
@@ -112,6 +136,33 @@ int main(void)
             snapshot_before.original_leader_hand_object ||
         memcmp(snapshot_after.champion_data[0], snapshot_before.champion_data[0],
                sizeof(DM2_ChampionRecord)) != 0 ||
+        memcmp(pool_record, pool_before, (size_t)record_size) != 0 ||
+        memcmp(raw_record, raw_before, (size_t)record_size) != 0) goto done;
+    /* DOS inventory event 30 selects CHARSHEET slot 2. Its input rectangle
+     * is source-owned and can differ from RAW4 image placement. */
+    stage = 5;
+    if (!view.inventoryPanelActive ||
+        !find_body_slot_two(profile, &body_x, &body_y) ||
+        M11_GameView_HandlePointerButton(&view, body_x, body_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 2) != slot_before ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+        memcmp(&hero_before, &hero_after, sizeof(hero_before)) != 0 ||
+        !dm2_v1_runtime_get_session_snapshot(&snapshot_after) ||
+        snapshot_after.original_leader_hand_object !=
+            snapshot_before.original_leader_hand_object ||
+        memcmp(snapshot_after.champion_data[0], snapshot_before.champion_data[0],
+               sizeof(DM2_ChampionRecord)) != 0 ||
+        memcmp(pool_record, pool_before, (size_t)record_size) != 0 ||
+        memcmp(raw_record, raw_before, (size_t)record_size) != 0) goto done;
+    stage = 6;
+    if (M11_GameView_HandlePointerButton(&view, 209, 44,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() != -1 ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x2000u ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 2) != slot_before ||
         memcmp(pool_record, pool_before, (size_t)record_size) != 0 ||
         memcmp(raw_record, raw_before, (size_t)record_size) != 0) goto done;
     ok = 1;

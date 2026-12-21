@@ -2643,6 +2643,68 @@ static void test_native_d3c_front_stairs(void)
     check_int("stairs.d3c.side.no_front", calls, 0);
 }
 
+/* ST20/ST21 F0096 and F0104/F0105, C696 G0110..G0139. The right
+ * D3 view is a clipped, flipped copy of the left bitmap, not a rescale. */
+static int test_atari_stairs_graphic(void *user, int index,
+                                    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[80 * 46];
+    int *requested = user;
+    /* ST20/ST21 GRAPHICS.DAT M645..M633 contains one stair family.
+     * The next index is a door bitmap, including on nonzero wall sets. */
+    if (index != 90 && index != 97) return 0;
+    memset(bitmap, 7, sizeof(bitmap));
+    bitmap[0] = 4;
+    bitmap[74] = 3;
+    bitmap[73] = 10;
+    *requested = index;
+    *pixels = bitmap;
+    *width = 80;
+    *height = index == 90 ? 46 : 41;
+    return 1;
+}
+
+static void test_csb_atari_native_d3_right_stairs(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    uint8_t grid[49], aspects[49], up[49] = {0}, screen[320 * 200];
+    int requested = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    /* Direction north, D3R is the cell three ahead and one right. */
+    grid[0 * 7 + 4] = 0x68;
+    aspects[0 * 7 + 4] = 19;
+    up[0 * 7 + 4] = 1;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_atari_stairs_graphic;
+    cfg.graphic_provider_user_data = &requested;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    cfg.dungeon_stairs_up_grid = up;
+    for (int wall_set = 0; wall_set < 4; ++wall_set) {
+      cfg.wall_set_index = wall_set;
+      for (int edition = 0; edition < 2; ++edition) {
+        runtime.variant_id = edition ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+        for (int down = 0; down < 2; ++down) {
+            int y = down ? 28 : 25;
+            requested = 0;
+            up[4] = (uint8_t)!down;
+            memset(screen, 0x55, sizeof(screen));
+            csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+            check_int("atari.stairs.d3r.graphic", requested, down ? 97 : 90);
+            check_int("atari.stairs.d3r.first", screen[y * 320 + 149], 3);
+            check_int("atari.stairs.d3r.transparent", screen[y * 320 + 150], 0x55);
+            check_int("atari.stairs.d3r.last", screen[y * 320 + 223], 4);
+        }
+      }
+    }
+}
+
 static int test_d0_side_stairs_graphic(void *user, int index,
                                       const uint8_t **pixels, int *width, int *height)
 {
@@ -11671,6 +11733,22 @@ static void test_f31_d1_wall_material(void)
         check_int("f31.d1r.side_bitmap", receipt.graphic[13], 261);
         check_int("f31.d1c.front_bitmap", receipt.graphic[14], 262);
     }
+    /* ReDMCSB DUNVIEW.C F0107, MEDIA720: A31/A35 use the same
+     * native D1 side/front bitmap selection as F31. Scaling remains
+     * platform-specific. */
+    for (int edition = 0; edition < 4; ++edition) {
+        static const int variants[4] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        runtime.variant_id = variants[edition];
+        memset(&receipt, 0, sizeof(receipt));
+        receipt.view = -1;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("amiga.d1l.side_bitmap", receipt.graphic[12], 261);
+        check_int("amiga.d1r.side_bitmap", receipt.graphic[13], 261);
+        check_int("amiga.d1c.front_bitmap", receipt.graphic[14], 262);
+    }
     cfg.runtime_profile = NULL;
     memset(&receipt, 0, sizeof(receipt));
     receipt.view = -1;
@@ -11735,6 +11813,7 @@ int main(void)
     test_native_d0_ceiling_before_nearer_floor();
     test_native_d0_ceiling_teleporter();
     test_native_d3c_front_stairs();
+    test_csb_atari_native_d3_right_stairs();
     /* ReDMCSB DUNVIEW.C:820 G0191 includes D1R as its eleventh entry. */
     {
         static const int expected[11] = {0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4};

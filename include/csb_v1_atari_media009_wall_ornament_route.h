@@ -32,11 +32,29 @@ static inline int csb_v1_atari_media009_random_wall_visible(
     return !is_alcove || ((square >> 5) != 6 && !outside_map);
 }
 
-/* F0107 updates C05 and the facing flags only for D1 wall views.
- * D1C inscriptions take an earlier return path. */
-static inline int csb_v1_atari_media009_wall_updates_click_zone(unsigned view)
+/* DUNVIEW.C F0107 MEDIA009: C05 and facing flags are written only
+ * within the D1C branch. D1C inscriptions jump to T0107031 first. */
+static inline int csb_v1_atari_media009_wall_updates_click_zone(
+    unsigned view, int inscription)
 {
-    return view >= 10u && view <= 12u;
+    return view == 12u && !inscription;
+}
+
+/* Atari ST S20/S21 uses F0107 MEDIA009. DUNVIEW.C 3862-3880 replaces
+ * C3_Y2 with the absolute G0204 bottom coordinate for 1-3 lines.
+ * F0132 draws the resulting inclusive box. */
+static inline unsigned csb_v1_atari_f0107_inscription_height(
+    unsigned view, unsigned lines, unsigned top, unsigned zone_height)
+{
+    static const unsigned char group[12] = {0,0,1,1,1,2,2,3,3,3,4,4};
+    static const unsigned char bottom[15] = {
+        45,48,53, 43,49,56, 42,49,56, 46,53,63, 46,57,68
+    };
+    unsigned requested;
+    if (view >= 12u || lines < 1u || lines > 3u) return zone_height;
+    requested = bottom[group[view] * 3u + lines - 1u];
+    requested = requested < top ? 0u : requested - top + 1u;
+    return requested < zone_height ? requested : zone_height;
 }
 
 /* DUNVIEW.C F0107 MEDIA009 non-inscription branch. D1R_LEFT is

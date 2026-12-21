@@ -176,6 +176,13 @@ int dm1_v1_field_bitmap_pixel_with_phase_pc34(
     uint8_t* outPixel);
 
 /* F0133's final F0132 blit treats C00 black as transparent. */
+/* I34 F0133 uses tightly packed 4bpp rows, unlike the legacy unit sampler. */
+int dm1_v1_field_bitmap_pixel_native_pc34(
+    const DM1_FieldRenderPlanPc34* plan, int startUnitDelta, int yPhase,
+    int localX, int localY, const uint8_t* fieldPixels, int fieldWidth,
+    int fieldHeight, int fieldStride, const uint8_t* maskPixels,
+    int maskWidth, int maskHeight, int maskStride, uint8_t* outPixel);
+
 static inline int dm1_v1_field_final_pixel_visible_pc34(uint8_t pixel)
 {
     return pixel != 0;

@@ -187,7 +187,14 @@ static int dm1_pc34_map5_descend_real(M11_GameViewState *s,unsigned char *fb)
  for(int h=0;h<3;h++)M5D_REQUIRE(s->world.party.champions[h].cell==((cells[h]+delta)&3)&&s->world.party.champions[h].direction==((directions[h]+delta)&3),"native stairs handoff rotates every actual champion cell and direction");
  int groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned gc;if(locate_group(s,gi,&gx,&gy,&gc)==6){const unsigned char *raw=s->world.things->rawThingData[4]+gi*16;M5D_REQUIRE(dm1cavern_owners(s,(unsigned short)(0x1000|gi))==1&&s->world.things->groups[gi].count==((dm1topaz_word(raw+14)>>5)&3),"each initially live map6 creature retains one raw/typed/physical source owner");groups++;}}
  fprintf(stderr,"Map6 actual native arrival %d,%d,d%d GT%u initialLiveGroups%d\n",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,groups);
- M5D_REQUIRE(groups>0,"the original map6 arrival preserves live native creature groups");return 1;
+ M5D_REQUIRE(groups>0,"the original map6 arrival preserves live native creature groups");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
+  unsigned hp=s->world.party.champions[1].hp.current,mana=s->world.party.champions[1].mana.current;uint32_t healTick=s->world.gameTick;
+  fprintf(stderr,"Map6 actual emergency Vi decision HP%u mana%u food%d stamina%u groupCount%d GT%u\n",hp,mana,s->world.party.champions[1].food,s->world.party.champions[1].stamina.current,groups,healTick);
+  M5D_REQUIRE(hp>0&&hp<s->world.party.champions[1].hp.maximum/3&&mana>=4&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&dm1cavern_drink_ready_vi(s,fb,1)&&s->world.party.champions[1].hp.current>hp&&s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&dm1wt_poison(s),"genuine map6 emergency Vi pays IAIDO mana, original flask and public mouth input before starvation ticks");
+  fprintf(stderr,"Map6 actual paid Vi IAIDO HP%u->%u mana%u->%u T%u->%u\n",hp,s->world.party.champions[1].hp.current,mana,s->world.party.champions[1].mana.current,healTick,s->world.gameTick);
+ }
+ return 1;
 }
 #undef M5D_REQUIRE
 #endif

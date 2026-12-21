@@ -10,6 +10,29 @@ static inline bool lub_eq(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t v)
 { uint8_t x; return lub_r(b,a,&x) && x==v; }
 static inline bool lub_word(TheronV1SceneColdMappedBus *b,uint16_t a,uint16_t v)
 { return lub_eq(b,a,(uint8_t)v) && lub_eq(b,(uint16_t)(a+1),(uint8_t)(v>>8)); }
+/* The selected renderer may retain an additional $CCBC return between
+ * the two $457D frames. The $DB19 caller was observed with and without
+ * that return. Keep both complete stack layouts qualified. */
+static inline bool lub_wait_outer_frame(TheronV1SceneColdMappedBus *b,
+    const uint8_t *frame,unsigned size)
+{
+ bool exact=true;
+ for(unsigned i=0;i<size;i++)
+  if(!lub_eq(b,(uint16_t)(0x21ea+i),frame[i])) { exact=false; break; }
+ if(exact) return true;
+ if(size==22 && frame[3]==0x97 && lub_eq(b,0x21ed,0x19)) {
+  for(unsigned i=0;i<size;i++)
+   if(i!=3 && !lub_eq(b,(uint16_t)(0x21ea+i),frame[i])) return false;
+  return true;
+ }
+ if(size==20 && frame[3]==0x19 && lub_word(b,0x21f5,0xccbc)) {
+  for(unsigned i=0;i<size;i++)
+   if(!lub_eq(b,(uint16_t)(0x21ea+i+(i>=11?2:0)),
+       i==3 && lub_eq(b,0x21ed,0x3c) ? 0x3c : frame[i])) return false;
+  return true;
+ }
+ return false;
+}
 /* The live low-US $DAF9 call enters the inline BAT helper at $D974.
  * Its outer JSR and selected renderer frame remain below the helper. */
 static inline bool lub_frame(TheronV1SceneColdMappedBus *b,unsigned stage)

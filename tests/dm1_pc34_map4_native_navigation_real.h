@@ -52,6 +52,42 @@ static int dm1m4_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
  return 1;
 #undef M4_NODE
 }
+/* Read-only F0702 projection from a native portal's fixed destination.
+ * Every actual edge still uses dm1m4_one after the real hop. */
+static int dm1m4_reachable_from(M11_GameViewState *s,int sx,int sy,int sd,
+ int gx,int gy,int gd)
+{
+ enum{SIDE=32,N=SIDE*SIDE*4};int queue[N],head=0,tail=0;
+ unsigned char seen[N]={0};
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ if(sx<0||sy<0||sx>=SIDE||sy>=SIDE||dm1m4_group(s,4,sx,sy)>=0)return 0;
+ int start=(((sy*SIDE+sx)<<2)|(sd&3));
+ queue[tail++]=start;seen[start]=1;
+ while(head<tail){
+  int node=queue[head++],d=node&3,x=(node>>2)%SIDE,y=node>>7;
+  if(x==gx&&y==gy&&d==gd)return 1;
+  struct PartyState_Compat projected=s->world.party;
+  projected.mapIndex=4;projected.mapX=x;projected.mapY=y;projected.direction=d;
+  for(int k=0;k<6;k++){
+   struct MovementResult_Compat edge;
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+      edge.newMapIndex!=4)continue;
+   if(edge.newMapX<0||edge.newMapY<0||edge.newMapX>=SIDE||edge.newMapY>=SIDE)continue;
+   if(k<4){
+    unsigned char square=s->world.dungeon->tiles[4].squareData[
+     edge.newMapX*s->world.dungeon->maps[4].height+edge.newMapY];
+    int element=square>>5;
+    if(element==DUNGEON_ELEMENT_STAIRS||
+       (element==DUNGEON_ELEMENT_PIT&&(square&8)&&!(square&1))||
+       (element==DUNGEON_ELEMENT_TELEPORTER&&(square&8))||
+       dm1m4_group(s,4,edge.newMapX,edge.newMapY)>=0)continue;
+   }
+   int next=(((edge.newMapY*SIDE+edge.newMapX)<<2)|(edge.newDirection&3));
+   if(!seen[next]){seen[next]=1;queue[tail++]=next;}
+  }
+ }
+ return 0;
+}
 /* Ordinary six-cell lure, used only inside the actually reached room. */
 static int dm1m4_room_progress(M11_GameViewState *s,int gx,int gy,int gd)
 {
@@ -98,7 +134,12 @@ static int dm1m4_portal(M11_GameViewState *s,int direction,int tpIndex,int tx,in
  struct PartyState_Compat p=s->world.party;struct MovementResult_Compat edge;struct PostMoveResolution_Compat post;
  M4_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,MOVE_FORWARD,&edge)&&edge.newMapIndex==4&&chain_has(s,4,edge.newMapX,edge.newMapY,(unsigned short)(0x0400|tpIndex)),"actual adjacent active TP owns the entered square");
  p.mapX=edge.newMapX;p.mapY=edge.newMapY;p.direction=edge.newDirection;
- M4_REQUIRE(F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)&&post.teleporterCount==1&&post.teleporterAudibleCount==1&&post.finalMapIndex==4&&post.finalMapX==tx&&post.finalMapY==ty&&post.finalDirection==direction&&dm1m4_group(s,4,tx,ty)<0,"independent native F0267 geometry proves exactly one audible hop and an actually unoccupied destination");
+ int resolved=F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post);
+ if(tpIndex==54)fprintf(stderr,"Map4 TP54 projection resolved%d hops%d audible%d final%d:%d,%d,d%d expected4:%d,%d,d%d occupant%d T%u\n",
+  resolved,resolved?post.teleporterCount:-1,resolved?post.teleporterAudibleCount:-1,
+  resolved?post.finalMapIndex:-1,resolved?post.finalMapX:-1,resolved?post.finalMapY:-1,
+  resolved?post.finalDirection:-1,tx,ty,direction,dm1m4_group(s,4,tx,ty),s->world.gameTick);
+ M4_REQUIRE(resolved&&post.teleporterCount==1&&post.teleporterAudibleCount==1&&post.finalMapIndex==4&&post.finalMapX==tx&&post.finalMapY==ty&&post.finalDirection==direction&&dm1m4_group(s,4,tx,ty)<0,"independent native F0267 geometry proves exactly one audible hop and an actually unoccupied destination");
  unsigned char *r=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tpIndex*6,payload[4];memcpy(payload,r+2,4);unsigned t=s->world.gameTick;int audio=s->audioEventCount;
  M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&pose(s,4,tx,ty,direction)&&dm1wt_poison(s)&&memcmp(payload,r+2,4)==0,"actual source movement owns the instantaneous portal, source-frame end and unchanged native teleporter payload");
  M4_REQUIRE(s->audioEventCount==audio+1&&s->audioState.lastSoundIndex==14,"the actual single admitted hop emits exactly one immediate source BUZZ14");

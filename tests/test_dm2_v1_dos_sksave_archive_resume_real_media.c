@@ -1,10 +1,46 @@
 /* Opt-in real DOS archive::SKSAVE resume gate. */
 
 #include "dm2_v1_boot.h"
+#include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_runtime.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int saved_records_match_runtime(const DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_DungeonData *dungeon, *live;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    if (!profile || !(dungeon = profile->dungeon_data) ||
+        !dm2_v1_runtime_live_missile_selector_context(
+            &live, &pools, &loader) || live != dungeon || !pools || !loader)
+        return 0;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db) {
+        const DM2_V1_RecordPool *pool = &pools->pools[db];
+        if (dungeon->thing_type_counts[db] != pool->record_count) {
+            fprintf(stderr, "MIRROR_COUNT db=%d raw=%d pool=%d\n", db,
+                    dungeon->thing_type_counts[db], pool->record_count);
+            return 0;
+        }
+        for (int index = 0; index < pool->record_count; ++index) {
+            uint16_t handle = (uint16_t)((db << 10) | index);
+            int raw_size = 0;
+            const uint8_t *raw = dm2_v1_dungeon_get_thing_record(
+                dungeon, handle, NULL, NULL, &raw_size);
+            const uint8_t *pooled = dm2_v1_record_pool_address(pools, handle);
+            if (!raw || !pooled || raw_size != pool->record_size ||
+                memcmp(raw, pooled, (size_t)raw_size) != 0) {
+                fprintf(stderr, "MIRROR_RECORD handle=%04x raw_size=%d pool_size=%d\n",
+                        handle, raw_size, pool->record_size);
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
 
 int main(void)
 {
@@ -39,6 +75,8 @@ int main(void)
         int launched;
         int prepared;
         int committed;
+        int mirrored;
+        int mirrored_after_turn;
         int restored;
         int turned;
 
@@ -54,9 +92,10 @@ int main(void)
             dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path);
         committed = prepared &&
             dm2_v1_boot_commit_sksave_resume_session(launch.profile);
+        mirrored = committed && saved_records_match_runtime(launch.profile);
         memset(&before_turn, 0, sizeof(before_turn));
         memset(&after_turn, 0, sizeof(after_turn));
-        restored = committed &&
+        restored = mirrored &&
             dm2_v1_boot_runtime_capture(launch.profile, &before_turn) &&
             before_turn.current_level == saves[index].level &&
             before_turn.party_x == saves[index].party_x &&
@@ -66,14 +105,16 @@ int main(void)
             dm2_v1_boot_runtime_turn(launch.profile, -1, &after_turn) &&
             after_turn.operation_result == 0 &&
             after_turn.party_dir == ((before_turn.party_dir + 3) & 3);
+        mirrored_after_turn = turned &&
+            saved_records_match_runtime(launch.profile);
         dm2_v1_boot_startup_launch_cleanup(&launch);
-        if (!turned) {
-            printf("FAIL: archive %s launch=%d prepare=%d commit=%d restore=%d turn=%d\n",
+        if (!mirrored_after_turn) {
+            printf("FAIL: archive %s launch=%d prepare=%d commit=%d mirror=%d restore=%d turn=%d postmirror=%d\n",
                    saves[index].member, launched, prepared, committed,
-                   restored, turned);
+                   mirrored, restored, turned, mirrored_after_turn);
             return 1;
         }
     }
-    puts("PASS: every authentic DM2 DOS archive::SKSAVE slot resumes and turns in memory");
+    puts("PASS: every authentic DM2 DOS archive::SKSAVE slot mirrors its records, resumes and turns in memory");
     return 0;
 }

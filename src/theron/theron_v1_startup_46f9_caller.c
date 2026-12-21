@@ -263,7 +263,7 @@ static bool bitmap_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  if(!jp || b->mpr[6]!=0x6d || b->mpr[5]!=0x70) return false;
  uint8_t selected;
  if(theron_v1_selected_bitmap_glyph_frame(b,jp,&selected) &&
-    (selected==0xe8u || selected==0xdbu)) {
+    (selected==0xe8u || selected==0xdbu || selected==0xcau)) {
   /* The indexed glyph jump may select the second JSR at $DA40.
    * Its inline helper consumes $DA42 instead of $DA3A. */
   if (eq(b,0x2001,0x42) && eq(b,0x2002,0xda)) {
@@ -480,7 +480,7 @@ bool theron_v1_startup_46f9_caller_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
  if (jp && b && cpu && cycles && !(cpu->p&0x28u) &&
-     cpu->pc==0xda40u && (cpu->sp==0xeau || cpu->sp==0xddu) && b->mpr[6]==0x6d &&
+     cpu->pc==0xda40u && (cpu->sp==0xeau || cpu->sp==0xddu || cpu->sp==0xccu) && b->mpr[6]==0x6d &&
      b->mpr[5]==0x70 && eq(b,0xda40,0x20) && eq(b,0xda41,0x20) &&
      eq(b,0xda42,0xb9) && eq(b,0x2003,0x40) && eq(b,0x2004,0xda)) {
   uint8_t anchor; uint16_t raw;

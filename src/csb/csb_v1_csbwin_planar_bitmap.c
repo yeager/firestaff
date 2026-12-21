@@ -120,11 +120,11 @@ int csb_v1_csbwin_planar_bitmap_blit_indexed(
     return copied;
 }
 
-int csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+static int csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
     const CSB_V1_CSBWinPlanarBitmap *source,
     const CSB_V1_CSBWinViewportProjectionRectangle *projection,
     int mirrored, uint8_t *destination, int destination_width,
-    int destination_height, int destination_stride)
+    int destination_height, int destination_stride, int transparent_color)
 {
     int width;
     int height;
@@ -162,13 +162,36 @@ int csb_v1_csbwin_planar_bitmap_blit_wall_projection(
                     (uint16_t)((int)projection->source_y + y), &color)) {
                 continue;
             }
-            if (color == 10u) continue;
+            if (transparent_color >= 0 && color == (uint8_t)transparent_color)
+                continue;
             destination[(size_t)destination_y * destination_stride +
                         destination_x] = color;
             copied = 1;
         }
     }
     return copied;
+}
+
+int csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+    const CSB_V1_CSBWinPlanarBitmap *source,
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection,
+    int mirrored, uint8_t *destination, int destination_width,
+    int destination_height, int destination_stride)
+{
+    return csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
+        source, projection, mirrored, destination, destination_width,
+        destination_height, destination_stride, 10);
+}
+
+int csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+    const CSB_V1_CSBWinPlanarBitmap *source,
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection,
+    uint8_t *destination, int destination_width,
+    int destination_height, int destination_stride)
+{
+    return csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
+        source, projection, 0, destination, destination_width,
+        destination_height, destination_stride, -1);
 }
 
 static int csb_v1_csbwin_planar_bitmap_plane0_at(

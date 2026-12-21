@@ -77,6 +77,7 @@ mkdir -p \
   "$PKG_ROOT/usr/share/pixmaps" \
   "$PKG_ROOT/usr/share/applications"
 
+bash "$ROOT/scripts/package_license_notice.sh" "$PKG_ROOT/usr/share/doc/firestaff/licenses"
 cp "$BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-bin"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-artpack-studio-bin"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-dungeon-studio-bin"

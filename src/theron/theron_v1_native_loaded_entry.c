@@ -2133,6 +2133,33 @@ static bool loaded_jp_nested_bios_frame(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned depth)
 {
     if (theron_v1_native_pose_jp_bios_frame(b,sp,depth)) return true;
+    /* The selected display's additional glyph retains the $6C caller
+     * bank, unlike the low-JP and directory glyphs. Reconstruct only
+     * temporarily remapped System Card windows for frame validation. */
+    if (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && b->mpr[7]==0 && dir_frame(b,sp,depth,0xa199)) {
+        TheronV1SceneColdMappedBus view=*b;
+        uint8_t lo,hi;
+        if (b->mpr[3]!=0x6b) {
+            if (b->mpr[3]>=0x20 || !theron_v1_scene_cold_bus_read(b,0x22b8,&lo) ||
+                lo!=0x6b || !theron_v1_scene_cold_bus_read(b,0x22b9,&hi))
+                goto not_selected_jp_bios;
+            view.mpr[3]=lo; view.mpr[4]=hi;
+        }
+        if (b->mpr[5]!=0x71 || b->mpr[6]!=0x6c) {
+            if (!(b->mpr[5]<0x20 || b->mpr[5]==0x71) ||
+                !(b->mpr[6]<0x20 || b->mpr[6]==0x6c) ||
+                !theron_v1_scene_cold_bus_read(b,0x22ba,&lo) || lo!=0x71 ||
+                !theron_v1_scene_cold_bus_read(b,0x22bb,&hi) || hi!=0x6c)
+                goto not_selected_jp_bios;
+            view.mpr[5]=lo; view.mpr[6]=hi;
+        }
+        uint8_t entry=(uint8_t)(sp+depth+5u);
+        if (gr_nested_glyph_frame(&view,true,entry) &&
+            gr_code(&view,0xa197,(const uint8_t[]){0x20,0x60,0xe0},3))
+            return true;
+    }
+not_selected_jp_bios:
     /* The low-JP wrapper retains $6F in MPR3 and saves its own
      * MPR4. System Card may temporarily replace the font windows. */
     if (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
@@ -2199,7 +2226,7 @@ static TheronV1LoadedEntryResult loaded_record_jp_font(
             !dir_frame(b,cpu->sp,6,0x5103) || !dir_frame(b,cpu->sp,12,0x505c) ||
             !loaded_loop_record_parent(&caller_view,cpu->sp,14,true))
             return THERON_LOADED_ENTRY_INVALID;
-    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || (b->mpr[6]!=0x6b && b->mpr[6]!=0x6a)))
+    } else if (cpu->pc==0xf12c && (b->mpr[5]!=0x71 || (b->mpr[6]!=0x6b && b->mpr[6]!=0x6a && b->mpr[6]!=0x6c)))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
 #define READ(a,out) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(out))) return THERON_LOADED_ENTRY_INVALID; } while (0)

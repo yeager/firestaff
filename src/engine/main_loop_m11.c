@@ -12829,6 +12829,28 @@ static int m11_csb_sdl_key_to_menu_input(const M11_GameViewState *view,
     return CSB_V1_KeyboardCommandToMenuInputPc34Compat(csbKey, ctrlDown, outInput);
 }
 
+static int m11_csb_keydown_input(const M11_GameViewState *view, int key,
+                                 SDL_Scancode scancode, int ctrlDown,
+                                 int modified, M12_MenuInput *outInput)
+{
+    M12_MenuInput native = M12_MENU_INPUT_NONE;
+    int handled = m11_csb_sdl_key_to_menu_input(view, key, ctrlDown, &native);
+    if (!modified && m11_game_view_supports_held_motion_input(view) &&
+        (!handled || m11_csb_held_motion_token((int)native))) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)view->csbBootProfile;
+        const int amiga = profile &&
+            (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI);
+        if (M11_CsbMotionInputForScancode(scancode, amiga, outInput))
+            return 1;
+    }
+    if (handled) *outInput = native;
+    return handled;
+}
+
 static M12_MenuInput m11_physical_escape_input(const M11_GameViewState *gameView)
 {
     /* Host overlays own Escape independently of the source lists. Rename
@@ -13740,20 +13762,22 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
 #endif
         uint8_t raw=theron_v1_host_mouse_buttons(held,
             (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0);
-        if (view->theronNativeFrontend)
+        if (view->theronNativeFrontend) {
+            /* Button edges have window and overlay ownership. SDL's final
+             * snapshot can still contain a press rejected by that gate. */
+            raw=theron_v1_scene_physical_pad_mouse_host_buttons(port,held);
             return theron_v1_scene_physical_pad_mouse_relative(port,(float)dx,(float)dy,raw);
+        }
         return theron_v1_scene_physical_pad_mouse_update(port,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
-    unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON) {
-        /* Pointer steering yields to held directions. Keep mouse buttons
-         * available as physical buttons alongside keyboard/gamepad motion. */
-        held=theron_v1_host_native_direction_chord(held,
-            (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
-            SDL_GetMouseFocus()!=NULL && SDL_GetMouseFocus()==M11_Render_GetWindow());
+        /* The native frontend owns ordered pointer edges and combines
+         * accepted button chords at the guest pad read. SDL's final mouse
+         * snapshot may include a make rejected during focus or an overlay. */
         return theron_v1_host_physical_pad_publish(port,held,true);
     }
+    unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (view->theronNativeFrontend) {
         uint8_t panel=view->pointerPositionKnown ?
             M11_GameView_TheronNativePanelBitsAt(view->pointerX,view->pointerY) : 0;
@@ -14174,12 +14198,41 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(
     }
 
     if (!keys || count <= 0) return M12_MENU_INPUT_NONE;
+    if (m11_game_view_is_csb(gameView)) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        const int amiga = profile &&
+            (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI);
+        if (gameView->resting || gameView->csbGameFrozen ||
+            gameView->csbDiskMenuActive) return M12_MENU_INPUT_NONE;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (SDL_GetModState() & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI))
+            return M12_MENU_INPUT_NONE;
+#else
+        if (SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))
+            return M12_MENU_INPUT_NONE;
+#endif
+        /* Enumerate physical keys so newly bound keys participate in the
+         * same source cadence as the defaults. Rotate after the last key. */
+        for (i = 0; i < count; ++i) {
+            int sc = M11_InputHeldMotionCandidateIndex(
+                csbLastHeldIndex ? *csbLastHeldIndex : -1, i, count);
+            M12_MenuInput input = M12_MENU_INPUT_NONE;
+            if (sc >= 0 && keys[sc] &&
+                M11_CsbMotionInputForScancode((SDL_Scancode)sc, amiga, &input) &&
+                input != M12_MENU_INPUT_NONE) {
+                if (csbLastHeldIndex) *csbLastHeldIndex = sc;
+                return input;
+            }
+        }
+        if (csbLastHeldIndex) *csbLastHeldIndex = -1;
+        return M12_MENU_INPUT_NONE;
+    }
     for (i = 0; i < (int)(sizeof(preferred) / sizeof(preferred[0])); i++) {
-        const int countPreferred = (int)(sizeof(preferred) / sizeof(preferred[0]));
-        /* CSB consumes one movement command per wait. Rotate among held
-         * keys so forward does not indefinitely starve a held turn/strafe. */
-        const int index = m11_game_view_is_csb(gameView) && csbLastHeldIndex
-            ? M11_InputHeldMotionCandidateIndex(*csbLastHeldIndex, i, countPreferred) : i;
+        const int index = i;
         int sc = (int)preferred[index];
         if (!m11_game_view_is_csb(gameView) &&
             (preferred[index] == SDL_SCANCODE_INSERT ||
@@ -14191,23 +14244,6 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(
             continue;
         }
         if (sc >= 0 && sc < count && keys[sc]) {
-            if (m11_game_view_is_csb(gameView)) {
-                M12_MenuInput nativeInput = M12_MENU_INPUT_NONE;
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-                int key = (int)SDL_GetKeyFromScancode(preferred[index], SDL_GetModState(), true);
-#else
-                int key = (int)SDL_GetKeyFromScancode(preferred[index]);
-#endif
-                /* Home turns right in CSB's native table. Use the same
-                 * adapter on held keys as on keydown, including Insert and
-                 * the Amiga Delete/Help keys. */
-                if (m11_csb_sdl_key_to_menu_input(gameView, key, 0, &nativeInput) &&
-                    m11_csb_held_motion_token((int)nativeInput))
-                {
-                    if (csbLastHeldIndex) *csbLastHeldIndex = index;
-                    return nativeInput;
-                }
-            }
             if (m11_game_view_is_dm2_mac(gameView)) {
                 M12_MenuInput macInput = M12_MENU_INPUT_NONE;
                 SDL_KeyboardEvent keyEvent;
@@ -14238,14 +14274,10 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(
                 input = m11_motion_input_from_scancode(preferred[index]);
             }
             if (input != M12_MENU_INPUT_NONE) {
-                if (m11_game_view_is_csb(gameView) && csbLastHeldIndex)
-                    *csbLastHeldIndex = index;
                 return input;
             }
         }
     }
-    if (m11_game_view_is_csb(gameView) && csbLastHeldIndex)
-        *csbLastHeldIndex = -1;
     return M12_MENU_INPUT_NONE;
 }
 
@@ -15531,9 +15563,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_game_view_is_csb(gameView)) {
                 M12_MenuInput csbInput = M12_MENU_INPUT_NONE;
-                if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.key,
-                                                  (ev.key.mod & SDL_KMOD_CTRL) != 0,
-                                                  &csbInput)) {
+                if (m11_csb_keydown_input(gameView, (int)ev.key.key,
+                        ev.key.scancode, (ev.key.mod & SDL_KMOD_CTRL) != 0,
+                        (ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0,
+                        &csbInput)) {
                     /* Native arrow events arrive before the shared repeat
                      * filter. CSB's tick owns held movement instead. */
                     if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
@@ -16396,9 +16429,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             if (m11_game_view_is_csb(gameView)) {
                 M12_MenuInput csbInput = M12_MENU_INPUT_NONE;
-                if (m11_csb_sdl_key_to_menu_input(gameView, (int)ev.key.keysym.sym,
-                                                  (ev.key.keysym.mod & KMOD_CTRL) != 0,
-                                                  &csbInput)) {
+                if (m11_csb_keydown_input(gameView, (int)ev.key.keysym.sym,
+                        ev.key.keysym.scancode, (ev.key.keysym.mod & KMOD_CTRL) != 0,
+                        (ev.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) != 0,
+                        &csbInput)) {
                     if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
                         m11_csb_held_motion_token((int)csbInput))
                         return M12_MENU_INPUT_NONE;
@@ -16795,6 +16829,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             (void)FSP_SetEnv("SDL_VIDEODRIVER", "dummy", 0);
         }
     }
+    /* Load the host movement bindings before the first gameplay input.
+     * Missing configuration retains the defaults. */
+    M11_Input_SetDefaults();
+    (void)M11_Input_Load();
     m11_apply_persisted_window_size(&runtimeOptions);
     /* Enable the disk-backed automation manifest only on request. It writes
      * ~/.firestaff/accessibility.json atomically from M11_GameView_Draw();

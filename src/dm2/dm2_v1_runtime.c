@@ -2875,6 +2875,36 @@ static void dm2_runtime_refresh_g1_runtime_materials(DM2_V1_RuntimeState *rt)
         rt->boot, rt->dungeon_level, &rt->g1_actuator_wall_gfx_runtime);
     (void)dm2_v1_boot_g1_creature_map_chip_materials(
         rt->boot, rt->dungeon_level, &rt->g1_creature_map_chip_runtime);
+    if (rt->boot->sksave_game_load_source && rt->record_pools_valid &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR) &&
+        rt->g1_creature_map_chip_runtime.valid) {
+        /* SK1C9A.cpp:5377-5400 advances the static DB4 animation cursor
+         * during the 0958 map-chip query above. It writes the raw dungeon
+         * record; keep the saved c_record pool's matching cursor current. */
+        for (int i = 0;
+             i < rt->g1_creature_map_chip_runtime.material_count; ++i) {
+            const DM2_V1_G1CreatureMapChipMaterial *material =
+                &rt->g1_creature_map_chip_runtime.materials[i];
+            const DM2_AIDefinition *ai =
+                dm2_v1_creature_ai_spec(material->creature_type);
+            const uint8_t *raw;
+            uint8_t *pool;
+            int raw_size = 0;
+            if (!ai || !(ai->w0AIFlags & DM2_AIFLAG_STATIC) ||
+                !material->animation_0958_valid) continue;
+            raw = dm2_v1_dungeon_get_thing_record(dungeon,
+                material->object_id, NULL, NULL, &raw_size);
+            pool = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                (int16_t)material->object_id);
+            if (!raw || !pool || raw_size != 16 ||
+                rt->record_pools.pools[4].record_size != 16 ||
+                memcmp(raw, pool, 10u) != 0 ||
+                memcmp(raw + 12, pool + 12, 4u) != 0) continue;
+            pool[10] = raw[10];
+            pool[11] = raw[11];
+        }
+    }
     (void)dm2_v1_boot_g1_weapon_map_chip_materials(
         rt->boot, rt->dungeon_level, &rt->g1_weapon_map_chip_runtime);
     (void)dm2_v1_boot_g1_container_map_chip_materials(
@@ -3308,6 +3338,15 @@ static void dm2_runtime_refresh_music_map_trigger(DM2_V1_RuntimeState *rt)
             receipt.source_stream_resolved = queue.asset_resolved ? 1 : 0;
             free(pcm);
         }
+    } else if (music_system == DM2_MUSIC_SYSTEM_MOD_MAP176) {
+        size_t packed_size = 0u;
+        /* The Amiga transport is owned by the host audio session. Publish
+         * only the authenticated MOD receipt here; an HMP/MIDI queue cannot
+         * represent a ProTracker module. */
+        receipt.source_stream_resolved =
+            dm2_v1_boot_amiga_mod_for_level(rt->boot, music_level,
+                                              &packed_size) != NULL &&
+            packed_size != 0u;
     } else if ((rt->boot->platform == DM2_PLATFORM_MAC_EN ||
                 rt->boot->platform == DM2_PLATFORM_MAC_FR) &&
                rt->boot->mac_application_resource) {
@@ -4403,6 +4442,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         { DM2_SQ_COUNT + 3, 3, -2, 14, -2 },
         { DM2_SQ_COUNT + 4, 3,  2, 15,  0 },
         { DM2_SQ_COUNT + 5, 3,  2, 15,  2 },
+        /* SKWIN/SkWinCore.cpp:47489-47502 draws type-3 fronts before sides. */
+        { DM2_SQ_COUNT + 6, 2,  1,  8,  0 },
+        { DM2_SQ_COUNT + 7, 1, -1,  4,  0 },
+        { DM2_SQ_COUNT + 8, 1,  1,  5,  0 },
+        { DM2_SQ_COUNT + 9, 2, -1,  7,  0 },
+        { DM2_SQ_COUNT + 10, 3, -1, 12, 0 },
+        { DM2_SQ_COUNT + 11, 3,  1, 13, 0 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -4477,6 +4523,18 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            /* SUMMARIZE_STONE_ROOM case 2 emits a pit only while bit 3
+             * is set. Closed pits retain the underlying floor. */
+            if (((unsigned int)raw >> 5) == 2u)
+                square_type = (raw & 8) ? DM2_SQUARE_PIT : DM2_SQUARE_FLOOR;
+            /* Native Towns stairs use the source tile's axis and detail
+             * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
+            if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell <= 15 &&
+                ((unsigned int)raw >> 5) == 3u)
+                square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
+                                          DM2_SQUARE_STAIRS_UP;
             if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
                 square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
@@ -4490,6 +4548,15 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
             surface->source_map_y = (int16_t)map_y;
+            if (dd->square_bytes == 1 &&
+                rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell <= 15 &&
+                ((unsigned int)raw >> 5) == 3u) {
+                surface->square_type = (uint8_t)square_type;
+                surface->towns_stair_source_bound = 1u;
+                surface->towns_stair_source_tile = (uint8_t)raw;
+            }
             if (square_type == DM2_SQUARE_WALL) {
                 uint16_t rendered_record_root = DM2_THING_END_MARKER;
                 surface->wall_ornate_gfx_index = 0u;
@@ -4596,6 +4663,9 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 }
             } else if (square_type == DM2_SQUARE_FLOOR) {
                 surface->square_type = DM2_SQUARE_FLOOR;
+                surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
+            } else if (dd->square_bytes == 1 && square_type == DM2_SQUARE_PIT) {
+                surface->square_type = DM2_SQUARE_PIT;
                 surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
             } else if (square_type == DM2_SQUARE_TELEPORTER) {
                 surface->square_type = DM2_SQUARE_TELEPORTER;
@@ -6650,6 +6720,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     DM2_V1_TimerQueue *source_timers;
     DM2_V1_SourceTimerQueue timer_preflight;
     DM2_V1_SoundQueueState sound_preflight;
+    DM2_V1_DungeonData saved_dungeon;
+    int dos_sksave;
     int active_timers = 0;
     int source_weather_timer_pending = 0;
     int i;
@@ -6668,6 +6740,9 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         boot_profile->game_load_world_owner;
     sksave_source = (const DM2_V1_SksaveGameLoadOwner *)
         boot_profile->sksave_game_load_source;
+    dos_sksave = sksave_source &&
+        (boot_profile->platform == DM2_PLATFORM_PC_EN ||
+         boot_profile->platform == DM2_PLATFORM_PC_FR);
     /* GAME_LOAD stages the candidate from this exact private world owner.
      * Do not publish a candidate merely because its local fields look
      * complete: a stale or cross-transaction clone must fail before any
@@ -6758,9 +6833,29 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         return 0;
     }
 
+    memset(&saved_dungeon, 0, sizeof(saved_dungeon));
+    if (dos_sksave) {
+        /* SKWINSPX/src/v5/sksvgame.cpp:1476-1528 restores c_map and
+         * c_record together. The candidate owns their validated saved raw
+         * mirror; the mounted File_header graph is no longer the live world. */
+        if (!boot_profile->dungeon_data ||
+            dm2_v1_dungeon_load(&saved_dungeon, candidate->dungeon.raw_data,
+                                candidate->dungeon.raw_size) != 0 ||
+            !saved_dungeon.record_graph_complete) {
+            dm2_v1_dungeon_free(&saved_dungeon);
+            return 0;
+        }
+    }
+
     /* All validation above is read-only.  From this point the candidate's
      * owned allocations are transferred into the singleton and zeroed in the
      * staging object so boot cleanup cannot free them twice. */
+    if (dos_sksave) {
+        DM2_V1_DungeonData *live_dungeon =
+            (DM2_V1_DungeonData *)boot_profile->dungeon_data;
+        dm2_v1_dungeon_free(live_dungeon);
+        *live_dungeon = saved_dungeon;
+    }
     if (rt->record_pools_valid) {
         dm2_v1_record_pool_set_free(&rt->record_pools);
         rt->record_pools_valid = 0;
@@ -16832,6 +16927,13 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     if (hud.towns_selected_hero_source_bound) {
         hud.towns_selected_hero_index = rt->source_curacthero - 1;
     }
+    /* skguidr5.cpp:5550-5639 draws the command-slot name when the
+     * normal panel is refreshed. With no pending map flags this is the
+     * source's unconditional name branch. */
+    hud.towns_command_slot_name_source_bound =
+        hud.towns_selected_hero_source_bound &&
+        rt->source_v1e0b6c >= 0 && rt->source_v1e0b6c <= 1 &&
+        rt->source_v1e0b62 == 0;
     /* SKProject c_gui_draw.cpp::DM2_DRAW_PLAYER_3STAT_PANE compares each
      * hero with source global v1e0976 to select INTERFACE_GENERAL/2 state.
      * Zero means no status pane is selected at the initial Towns handoff. */
@@ -18199,6 +18301,12 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_COUNT + 3: distance = 3; lateral = -2; break;
         case DM2_SQ_COUNT + 4: distance = 3; lateral = 0; break;
         case DM2_SQ_COUNT + 5: distance = 3; lateral = 2; break;
+        case DM2_SQ_COUNT + 6: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 7: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 8: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 9: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 10: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 11: distance = 3; lateral = 0; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;

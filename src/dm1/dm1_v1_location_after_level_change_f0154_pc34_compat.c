@@ -40,11 +40,9 @@ int F0154_DUNGEON_GetLocationAfterLevelChange(
         !dm1_v1_f0154_descriptor_valid(&maps[mapIndex])) {
         return 0;
     }
-    if (*mapX < 0 || *mapX >= maps[mapIndex].width ||
-        *mapY < 0 || *mapY >= maps[mapIndex].height) {
-        return 0;
-    }
-
+    /* F0154 converts the supplied coordinates to global space before
+     * searching target maps. F0112 can supply a viewport position outside
+     * the source map whose square belongs to the level above. */
     sourceLevel = maps[mapIndex].sourceLevel;
     targetSourceLevel = sourceLevel + levelDelta;
     globalX = maps[mapIndex].offsetMapX + *mapX;

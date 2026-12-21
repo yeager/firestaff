@@ -29,6 +29,7 @@ static int dm1_v1_inscription_packed_span_pc34(
 {
     int wordIndex;
     int words = 0;
+    int escape = 0;
     uint32_t hash = 2166136261u;
 
     if (!textData || textDataWordOffset < 0 ||
@@ -53,7 +54,13 @@ static int dm1_v1_inscription_packed_span_pc34(
         hash *= 16777619u;
         ++words;
         for (i = 0; i < 3; ++i) {
-            if (codes[i] == 31) {
+            /* F0168 consumes the code following 29/30 as a table index,
+             * even when that index is 31. Carry the state across words. */
+            if (escape) {
+                escape = 0;
+            } else if (codes[i] == 29 || codes[i] == 30) {
+                escape = 1;
+            } else if (codes[i] == 31) {
                 *outWordCount = words;
                 *outFNV1a = hash;
                 return 1;
