@@ -7403,14 +7403,18 @@ Rockpile29. The local original-media first-supply checkpoint passes at
 `(24,31,W)` on tick18624 with all three champions alive, Rockpile29 alive
 at HP76 with one physical owner, and the original Axe, empty waterskin and
 consumed Cheese. The independent F0331 nutrition calculation now covers
-negative food as well as healthy nutrition. The longer prisoner replay passes
-this checkpoint and reaches TP33 at `(17,30,S)` on tick18905. Its accepted
-wall click does not queue the expected SET/CLEAR events or transport the
-party. Temporary click diagnostics found both original wall sensors on
-the front square and an empty command queue before the click; their logs
-were not promoted to a parity claim. Authenticate the wall hit boundary and
-the source command/actuator sequence before changing runtime behavior.
-Prisoner release, later maps and the ending remain open on this replay.
+negative food as well as healthy nutrition. The older prisoner replay then
+stopped at TP33 at `(17,30,S)` on tick18905: its generic D1C center click
+missed the original PC34 ornament material. A local C696/bitmap diagnostic
+placed the actual TP33 hit zone at viewport `(105,63)` with size 12×28.
+Using that rendered zone, the current replay passes the genuine TP33/HOLD104
+transport, Gold287c storage pickup and gate return. The focused normal-resource
+first-Gold checkpoint passes at `(23,30,E)` on tick18985 with all three
+champions alive. The longer replay next loses WUUF during the live Worm and
+Teowand route at `(30,23,E)` on tick19898; its native source movement gate
+cannot finish with him dead. Investigate his food, stamina, damage and Worm
+contact receipts before changing that controller. Prisoner release, later
+maps and the ending remain open on this replay.
 
 A read-only Rockpile tactic review and temporary live C04 occupancy trace
 show why the earlier kite did not bypass it: the group stays at `(26,28)`

@@ -298,7 +298,7 @@ static int dm1wt_west_entry(M11_GameViewState *s,unsigned char *fb)
  WT_REQUIRE(!(dm1m3_square(s,14,30)&7)&&dm1cavern_face(s,2),"genuinely opened western gate precedes the timed wall command");
  WT_REQUIRE(dm1m3_group(s,15,30)<0,"repeat transport currently requires an actually unoccupied destination; any genuine occupied landing freezes for a separate native telefrag/loot receipt");
  uint32_t click=s->world.gameTick;
- WT_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==click+1&&pose(s,3,15,30,2)&&
+ WT_REQUIRE(dm1g3_rendered_wall_sensor_click(s,fb,107)&&s->world.gameTick==click+1&&pose(s,3,15,30,2)&&
   dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,17,30,1,click+2)==1&&dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,14,30,1,click+2)==1&&
   dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,3,14,30,2)&&dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,3,13,30,2),
   "actual repeated SET0 transports the party and native HOLD removal queues both T+2 CLEARs before two genuine west sidesteps");return 1;

@@ -1,3 +1,15 @@
+## Normal-resource PC34 first map3 Gold
+
+`m11_dm1_pc34_normal_map3_first_gold_real` passes locally with the original
+PC 3.4 archive and no resource refill. The continued party destroys Door48
+with the original Axe, activates the timed TP33/HOLD104 transport, takes
+Gold287c through the native C013 storage sensor, and returns through Door65
+to `(23,30,E)` at tick18985 with all three champions alive. Source C696
+places the TP33 button at viewport `(105,63)` with a 12×28 hit zone; the old
+generic D1C center missed it. The route now clicks the material zone actually
+used by the PC34 wall hit test. This checkpoint does not verify the later
+Worm, Teowand or prisoner routes.
+
 ## Normal-resource PC34 first map3 supply
 
 `m11_dm1_pc34_normal_map3_first_supply_real` passes locally with the
@@ -7,8 +19,8 @@ to the original Axe, three-charge waterskin and Cheese. All three champions
 survive to `(24,31,W)` at tick18624. Native inventory and mouth input consume
 all skin charges and the Cheese, while the independent ReDMCSB F0331 check
 covers the following ordinary nutrition tick, including negative food.
-The longer prisoner-release replay reaches the later TP33 wall click but has
-not completed that transport or prisoner release.
+The longer prisoner-release replay continues through this checkpoint; the
+first-Gold checkpoint above verifies the later TP33 transport.
 
 ## Amiga 3.6 ceiling pits
 

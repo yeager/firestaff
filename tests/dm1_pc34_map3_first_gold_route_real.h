@@ -3,6 +3,8 @@
  * TIMELINE.C F0249 own timed party transport and HOLD removal. */
 #ifndef DM1_PC34_MAP3_FIRST_GOLD_ROUTE_REAL_H
 #define DM1_PC34_MAP3_FIRST_GOLD_ROUTE_REAL_H
+#include "dm1_v1_ornament_cache_owner_pc34_compat.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #define G3_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 first Gold: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static unsigned short dm1g3_original_katana=THING_NONE;
 static unsigned char dm1g3_katana_payload[2];
@@ -31,6 +33,32 @@ static int dm1g3_sensor(M11_GameViewState *s,int i,unsigned a,unsigned b,unsigne
 {
  const unsigned char *r=s->world.things->rawThingData[THING_TYPE_SENSOR]+i*8;
  return dm1topaz_word(r)==a&&dm1topaz_word(r+2)==b&&dm1topaz_word(r+4)==c&&dm1topaz_word(r+6)==d;
+}
+/* ReDMCSB DUNVIEW.C F0107/F0635 renders the front ornament through C696;
+ * CLIKVIEW.C F0377 accepts its material hit zone, which is narrower and
+ * lower than the generic D1C box used by older diagnostic click helpers. */
+static int dm1g3_rendered_wall_sensor_click(M11_GameViewState *s,unsigned char *fb,int sensorIndex)
+{
+ M11_GameView_Draw(s,fb,320,200);
+ G3_REQUIRE(sensorIndex>=0&&sensorIndex<s->world.things->sensorCount,
+  "original wall sensor index remains in the source C03 table");
+ int ordinal=s->world.things->sensors[sensorIndex].ornamentOrdinal;
+ int global=-1;
+ G3_REQUIRE(ordinal>0&&dm1_v1_ornament_cache_global_index_pc34(s->ornamentCacheLoaded[3],s->wallOrnamentIndices[3],16,ordinal,&global),
+  "original wall sensor resolves its source C696 ornament index");
+ DM1_WallOrnamentHostMaterialReceiptPc34 material;
+ G3_REQUIRE(dm1_v1_wall_ornament_native_material_pc34(global,DM1_V1_VIEW_WALL_D1L_RIGHT_PC34,&material),
+  "original wall sensor uses loaded ornament material");
+ int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
+ const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
+ DM1_WallOrnamentZoneBlitPc34 zone;
+ G3_REQUIRE(set>=0&&set<=8&&slot&&slot->loaded&&slot->pixels&&
+  dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),
+  "original PC34 wall sensor has a rendered C696 hit zone");
+ if(sensorIndex==107)G3_REQUIRE(global==7&&material.plan.graphicIndex==274&&
+  zone.dstX==105&&zone.dstY==63&&zone.width==12&&zone.height==28,
+  "original PC34 TP33 ornament has the exact 12x28 hit zone");
+ return dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2);
 }
 static int dm1g3_equip(M11_GameViewState *s,unsigned char *fb,unsigned short expected,unsigned short replacement)
 {
@@ -197,7 +225,7 @@ static int dm1_pc34_map3_first_gold_route_real(M11_GameViewState *s,unsigned cha
    if(THING_GET_TYPE(t)>=THING_TYPE_WEAPON&&THING_GET_TYPE(t)<=THING_TYPE_JUNK){G3_REQUIRE(landingItemCount<16,"bounded pre-existing native landing loot census");landingItems[landingItemCount++]=t;}
   }
  }
- int used=dm1gem_wall_click(s,fb);
+ int used=dm1g3_rendered_wall_sensor_click(s,fb,107);
  fprintf(stderr,"actual map3 TP33 click%d sourceT%u postT%u pose%d:%d,%d,d%d TP%02x Door65%u CLEARtp%u CLEARhold%u\n",used,click,s->world.gameTick,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1m3_square(s,17,30),dm1m3_square(s,14,30)&7,
   dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,17,30,1,click+2),dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,14,30,1,click+2));
  G3_REQUIRE(used&&s->world.gameTick==click+1&&pose(s,3,15,30,2)&&
@@ -240,7 +268,7 @@ static int dm1_pc34_map3_first_gold_route_real(M11_GameViewState *s,unsigned cha
   "original north-face C013 storage352 holds the one genuine subtype17 canonical184 Gold, not either carried Gold Coin");
  unsigned long xp[3][CHAMPION_SKILL_COUNT];for(int h=0;h<3;h++)memcpy(xp[h],s->world.party.champions[h].skillExperience,sizeof(xp[h]));
  uint32_t pickup=s->world.gameTick;
- G3_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==pickup+1&&
+ G3_REQUIRE(dm1g3_rendered_wall_sensor_click(s,fb,352)&&s->world.gameTick==pickup+1&&
   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x287c&&!chain_has(s,3,10,30,0x287c)&&
   dm1g3_sensor(s,352,0xfffe,0x5c00,0x48c4,0x0000)&&s->world.things->sensors[352].sensorType==0&&s->world.things->sensors[352].sensorData==184&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+124*4)==THING_ENDOFLIST&&
@@ -256,7 +284,7 @@ static int dm1_pc34_map3_first_gold_route_real(M11_GameViewState *s,unsigned cha
   "original return-wall owner remains a real delay1 TOGGLE and the timed party teleporter has actually become inactive");
  if((dm1m3_square(s,14,30)&7)==4){uint32_t toggle=s->world.gameTick;
   for(int h=0;h<3;h++)memcpy(xp[h],s->world.party.champions[h].skillExperience,sizeof(xp[h]));
-  G3_REQUIRE(dm1gem_wall_click(s,fb)&&s->world.gameTick==toggle+1&&dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,14,30,2,toggle+1)==1&&
+  G3_REQUIRE(dm1g3_rendered_wall_sensor_click(s,fb,273)&&s->world.gameTick==toggle+1&&dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,14,30,2,toggle+1)==1&&
    dm1g3_sensor(s,273,0xfffe,0x0001,0x8880,0x0010)&&dm1g3_sensor(s,105,0x8d11,0x0001,0x90d0,0xf380)&&
    F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,13,29)==0x8c69,
    "genuine return click queues exact TOGGLE1 and source local273 Multiple1 rotates 105 before 273 without disabling either owner");

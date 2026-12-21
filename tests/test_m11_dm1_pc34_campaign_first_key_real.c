@@ -5437,6 +5437,17 @@ int main(void)
     REQUIRE(dm1_pc34_map3_first_gold_route_real(&state, frame),
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_FIRST_GOLD_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 23, 30, 1) &&
+            dm1cavern_owners(&state, 0x287c) == 1 &&
+            (dm1m3_square(&state, 22, 30) & 7) == 5 &&
+            dm1m3_square(&state, 17, 30) == 0xb4;
+        puts(verified ? "PASS normal-resource PC34 map3 first Gold endpoint" :
+                        "FAIL normal-resource PC34 map3 first Gold endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
             "natural map3 Teowand through original doors, source-live Worm bypass and Ghost32 death via native C25 explosion");
     puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and Ghost32 death via native C25 explosion");
