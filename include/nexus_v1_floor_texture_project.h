@@ -62,7 +62,7 @@ int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t
  * image and resource base. The caller establishes the source selector and
  * scene bank ownership. Unsupported material paths are rejected. */
 int nexus_v1_structure1f12_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t node_index,
-    const uint8_t temporary[24], uint16_t resource_base, uint8_t image_id,
+    const uint8_t temporary[24], uint16_t resource_base, uint16_t image_id,
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *state, int backfaces_enabled,
     uint32_t depth_mode, int32_t near_depth, int32_t shift);
@@ -87,8 +87,8 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue);
 /* Resolve a type-0x12 slot through live offsets, terrain and scene transforms.
- * record_index is relative to the third S1F group. Special selector 255 and
- * unsupported material paths are rejected. The caller binds the scene bank. */
+ * record_index is relative to the third S1F group. Selector 255 uses the first
+ * source image. Unsupported material paths are rejected. The caller binds the scene bank. */
 int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *input,
     Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue);
@@ -109,6 +109,17 @@ int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn
     const uint8_t *ram, size_t ram_size, int verified, const Nexus_V1_SceneWindow *window,
     const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
     Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count);
+
+typedef struct {
+    uint32_t record_index, before_node, kind;
+} Nexus_V1_Structure1F12Order;
+
+/* Schedule type-0x12 slots alongside the supported model graph. Kinds are
+ * retained even when their rendering path is unsupported. */
+int nexus_v1_structure1f12_schedule_from_work_ram(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *ram, size_t ram_size, int verified, const Nexus_V1_SceneWindow *window,
+    const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
+    Nexus_V1_Structure1F12Order *output, size_t capacity, size_t *count);
 
 typedef struct {
     const Nexus_V1_FloorTextureOrder *order;

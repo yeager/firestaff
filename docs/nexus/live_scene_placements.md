@@ -44,13 +44,21 @@ projection against the matching texture quad and checks the horizontal normal.
 The procedural node encoder and transform retain the slope rotation and set
 the texture marker only for kind two. The SH-2 transform witness checks all
 three kinds against the retail marker branch and the shared node traversal.
-`nexus_v1_structure1f12_enqueue_live` resolves ordinary kind-zero and kind-one
+`nexus_v1_structure1f12_enqueue_live` resolves kind-zero, kind-one and kind-two
 slots through the live terrain and transform, then submits the projected face
-to the scene queue using the bound Structure2 bank. It rejects selector 255
-and unsupported material paths. The moved-capture regression checks rejection
-of its special selector and exercises the queue with a controlled selector
-bound to an authenticated retail image. The scene traversal still needs to
-schedule these records and establish the retail bank ownership.
+to the scene queue using the bound Structure2 bank. Selector 255 uses source
+image zero. Other selectors include the live texture-group offset. Unsupported
+material paths are rejected. The moved-capture regression exercises the
+special selector with its actual descriptor. The scene traversal still needs
+to submit these records in the verified order.
+`nexus_v1_structure1f12_schedule_from_work_ram` now retains the type-0x12
+slots in live cell order and locates them between the existing model nodes.
+The moved LEV01 capture verifies the insertion point, the surrounding model
+positions and the procedural node fields against the retail traversal.
+`scripts/verify_nexus_structure1f12_texture_bank.py LEV01.DGN WRAM_HI VDP1_VRAM`
+checks the pinned moved capture against all 122 source images and 119 palettes.
+The live descriptor base is 332 and the texture-group offset is 9 in that
+capture. The special selector resolves to the first descriptor.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
