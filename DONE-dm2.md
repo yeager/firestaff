@@ -2907,3 +2907,17 @@ placed alcove item is visible.
 ## Four-champion HUD command capacity (2026-12-21)
 
 The HUD command plan can hold all four champions, a selection and aura, and six arrows. A local original-media check consumed 25/25 commands for a four-living-champion scenario.
+
+## Macintosh linked floor pickup frame admission (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:44934-44951` marks each map-local wall
+ornament type for dynamic loading; it does not require an F9 image for an
+unused type. The Firestaff frame plan required F9 evidence for every local
+entry whenever any wall ornament was drawn. Macintosh map 10 includes an
+unused entry without F9, so its frame was rejected despite drawing the
+linked DB5 item. The plan now keeps the local list in its identity hash and
+accepts absent F9 for an unused entry. The viewport still blocks a visible
+ornament without its exact image and palette. The authentic Macintosh
+linked-floor-pickup test passes, as do the wall ornament receipt/material
+gate and DOS M11 new-game real-media tests. This is frame and interaction
+evidence, not a Macintosh pixel comparison or full dungeon parity.
