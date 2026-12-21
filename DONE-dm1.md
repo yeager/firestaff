@@ -9994,3 +9994,11 @@ cadence as the production PC door transition for all 31 source steps.
 The source schedule still records one logical VBlank per step. The focused
 frontend integration test passed on trv2. This does not establish a measured
 original-PC frame duration.
+
+## PC closed fake-wall ornament ordering
+
+I34E F0172 skips F0171 random ornament selection for closed fake walls.
+Explicit sensor ornaments remain eligible. The viewport also filters random
+alcoves on out-of-map walls as F0171 does. The focused trv2 test passed
+39 assertions with one opt-in skip. The out-of-map branch has source
+review only and still needs an integrated fixture.

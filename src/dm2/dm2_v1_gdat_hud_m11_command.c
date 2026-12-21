@@ -1063,7 +1063,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
         memcpy(aura_command->palette16, palette16, sizeof(palette16));
         aura_command->palette_hash = palette_hash;
         aura_command->source_state_flags =
-            DM2_V1_GDAT_HUD_M11_TOWNS_COLOR_KEY_4;
+            DM2_V1_GDAT_HUD_M11_TOWNS_AURA_COLOR_KEY_12;
         aura_command->animation_direction =
             source->enchantment_aura_direction;
         aura_command->animation_frame = source->enchantment_aura_tick_frame;

@@ -11803,13 +11803,15 @@ static void test_csb_atari_ctrl_s_without_media(void)
  * G0449 C011. Exercise the public pointer path for both ST editions. */
 /* COMMAND.C:390-392,2302-2306 keeps C100 in G0447 while PANEL.C
  * switches only G0449. Native C696 C013 is 233,42..319,74 on
- * Amiga/F31E and 233,50..319,82 on F31J. */
+ * Amiga/F31E and 233,50..319,82 on F31J. Atari COMMAND.C:101
+ * ends the C100 box at y=73, one row above its C232 bitmap. */
 static void test_csb_native_spell_area_with_inventory_without_media(void)
 {
     static const int variants[] = {
         CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
         CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
-        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN
     };
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
@@ -11836,6 +11838,17 @@ static void test_csb_native_spell_area_with_inventory_without_media(void)
                     view->spellPanelOpen && view->inventoryPanelActive &&
                     profile->runtime.magic_caster_index == 0,
                     "native C100 opens alongside C017 without changing caster");
+        if (variants[i] == CSB_V1_VARIANT_ST20_EN ||
+            variants[i] == CSB_V1_VARIANT_ST21_EN) {
+            view->spellPanelOpen = 0;
+            (void)M11_GameView_HandlePointerButton(view, 319, 73,
+                                                   DM1_V1_MOUSE_MASK_LEFT_PC34);
+            expect_true(view->spellPanelOpen, "Atari C100 includes y=73");
+            view->spellPanelOpen = 0;
+            (void)M11_GameView_HandlePointerButton(view, 319, 74,
+                                                   DM1_V1_MOUSE_MASK_LEFT_PC34);
+            expect_true(!view->spellPanelOpen, "Atari C100 excludes painted y=74");
+        }
         view->spellPanelOpen = 0;
         profile->runtime.magic_caster_index = -1;
         profile->runtime.party_state.MagicCasterIndex = -1;

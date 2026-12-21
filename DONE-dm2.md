@@ -3231,3 +3231,10 @@ The formation pass now draws each enchanted hero's aura after its figure,
 separately from the selected-hero aura. A focused original-media probe
 compared the source frame, transparency and background pixels. The probe
 used an incremental link. Full interactive comparison remains open.
+
+## FM Towns selected-hero aura
+
+The selected-hero aura now uses source color key 12 as specified by
+SKWINSPX v5, independently of formation aura transparency. A focused
+original-media probe checked the source pixels and background using an
+incremental link. Full interactive comparison remains open.
