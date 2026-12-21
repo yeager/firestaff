@@ -7461,10 +7461,10 @@ CLEAR on removal. A later source-paid waterskin drop covers the vacated
 upper plate and public movement crosses to `(21,3,E)` with HP intact.
 The northwest waypoint `(8,0,E)` and sensor face `(3,2,E)` are now
 reached through ordinary movement. A rendered click now activates
-sensor282 and opens original fake wall `(2,1)`. Continue through the
-northwest chamber and Skeleton Stair
+sensor282 and opens original fake wall `(2,1)`. The party reaches
+northwest chamber `(1,1,E)` while live group74 uniquely carries the
+Skeleton Key. Acquire that key and continue through the Skeleton Stair
 toward Door74 and the RA Key from this live checkpoint without
-controlled poses or new resource
-refills. Keep this assisted checkpoint separate from the continuous
-normal-resource route, which still needs to survive the four resident
-Worms after prisoner release.
+controlled poses or new resource refills. Keep this assisted checkpoint
+separate from the continuous normal-resource route, which has crossed
+TP54 and still needs the map 5 handoff.

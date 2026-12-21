@@ -1529,6 +1529,34 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
                    s->world.party.champions[0].hp.current,
                    s->world.party.champions[1].hp.current,
                    s->world.party.champions[2].hp.current);
+                  if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_NW_CHAMBER")){
+                   int carrierX=-1,carrierY=-1;
+                   int carrierMap=locate_group(s,74,&carrierX,&carrierY,NULL);
+                   int chamberLive=dm1fd_plan_square(s,map,1,1,NULL,0);
+                   int chamberTerrain=dm1fd_plan_square(s,map,1,1,NULL,1);
+                   fprintf(stderr,"Map8 CHEST_NW_CHAMBER plan live%d terrain%d carrierMap%d at%d,%d HP%u slot%04x keyOwners%d GT%u\n",
+                    chamberLive,chamberTerrain,carrierMap,carrierX,carrierY,
+                    s->world.things->groups[74].health[0],s->world.things->groups[74].slot,
+                    dm1cavern_owners(s,0x284bu),s->world.gameTick);
+                   int chamberReached=chamberLive&&dm1fd_walk_to_square(s,map,1,1);
+                   fprintf(stderr,"Map8 CHEST_NW_CHAMBER reached%d pose%d,%d,d%d GT%u HP%u/%u/%u carrierMap%d\n",
+                    chamberReached,s->world.party.mapX,s->world.party.mapY,
+                    s->world.party.direction,s->world.gameTick,
+                    s->world.party.champions[0].hp.current,
+                    s->world.party.champions[1].hp.current,
+                    s->world.party.champions[2].hp.current,
+                    locate_group(s,74,NULL,NULL,NULL));
+                   FD_REQUIRE(chamberReached&&s->world.party.mapIndex==map&&
+                    s->world.party.mapX==1&&s->world.party.mapY==1&&
+                    dm1iron_party_alive(s)&&(*secret&4u)!=0&&
+                    locate_group(s,74,NULL,NULL,NULL)==map&&
+                    s->world.things->groups[74].health[0]>0&&
+                    s->world.things->groups[74].slot==0x284bu&&
+                    dm1cavern_owners(s,0x284bu)==1&&
+                    !find_floor_thing(s,map,0x284bu,NULL,NULL)&&
+                    dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+                    "ordinary movement enters the source NW chamber with its original key carrier alive");
+                  }
                  }
                 }
                }

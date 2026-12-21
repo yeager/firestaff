@@ -9777,6 +9777,12 @@ fake wall `(2,1)`. At tick32799 the original tile changed `c0→c4`
 and opened. HP remained `37/46/8`; chest and Green Gem ownership
 remained unique. The northwest chamber and Skeleton Stair remain open.
 
+A stricter opt-in original-media replay walked through that open fake
+wall to the northwest chamber `(1,1,E)` at tick32806. HP remained
+`37/46/8`. Original group74 stayed alive and uniquely carried Skeleton
+Key `0x284b`; no floor copy existed. The chest and Green Gem also kept
+unique owners. Key acquisition and the Skeleton Stair remain open.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
