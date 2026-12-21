@@ -83,6 +83,21 @@ int main(void)
     input.registers = regs; input.registers_size = sizeof(regs);
     input.display_state_verified = 1;
     if (!nexus_v1_vdp2_scene_decode_nbg2(before, &input, &receipt)) goto manager_done;
+    memset(vram + 0x64000U, 0x5a, sizeof(manager.stabg_tiles->tiles));
+    if (!nexus_v1_stabg_nbg2_initialize_tiles(&manager, vram, 0x80000U) ||
+        fingerprint(vram, 0x80000U) != UINT64_C(0x1bca631b6500a9c6)) goto manager_done;
+    /* Restore the exact captured names from the original STABG tile IDs. */
+    for (y = 0; y < 6U; ++y)
+        memset(vram + 0x60000U + (y * 64U + 1U) * 4U, 0, 16U * 4U);
+    if (!nexus_v1_stabg_nbg2_upload_retail(&manager, maps, 2, vram, 0x80000U,
+            cram, 4096U, 0x60000U) ||
+        fingerprint(vram, 0x80000U) != UINT64_C(0x1bca631b6500a9c6) ||
+        fingerprint(cram, 4096U) != UINT64_C(0x54057c8d63f03f81)) goto manager_done;
+    vram[0x64040U] ^= 1U;
+    if (nexus_v1_stabg_nbg2_upload_retail(&manager, maps, 2, vram, 0x80000U,
+            cram, 4096U, 0x60000U) ||
+        fingerprint(vram, 0x80000U) == UINT64_C(0x1bca631b6500a9c6)) goto manager_done;
+    vram[0x64040U] ^= 1U;
     /* Frame 300 contains maps 1 and 6 at cells (1,0) and (9,0).
      * Replace only those names with independently allocated source tiles. */
     {

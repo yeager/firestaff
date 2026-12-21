@@ -31,6 +31,17 @@ int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t dm_size,
 int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t dm_size,
     int dm_verified, size_t panel_count, uint8_t *vram, size_t vram_size);
 
+/* Restore the complete retail STABG character bank at 0x64000. The caller
+ * must reserve the 791-tile span for STABG before calling. */
+int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
+    uint8_t *vram, size_t vram_size);
+
+/* Write retail pattern names and palette entries using the resident STABG
+ * tile bank. The bank must exactly match the source. Failure changes nothing. */
+int nexus_v1_stabg_nbg2_upload_retail(const Nexus_UI_Manager *manager,
+    const int *maps, size_t count, uint8_t *vram, size_t vram_size,
+    uint8_t *cram, size_t cram_size, uint32_t page);
+
 /* Build 8bpp NBG2 character data and two-word names from the cached,
  * retail-verified STABG panels. character_base is a byte address aligned
  * to 32 bytes in VDP2 VRAM. Names refer to that address. The caller owns

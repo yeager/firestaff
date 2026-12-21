@@ -384,6 +384,9 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
             input->name_source_dm_size, 1, input->party_count, vram, 0x80000U);
     }
     if (input->party_count == 0) return 1;
+    if (input->name_source_verified && nexus_v1_stabg_nbg2_upload_retail(input->ui,
+            maps, input->party_count, vram, 0x80000U, cram, 4096U,
+            input->name_page_base)) return 1;
     return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,

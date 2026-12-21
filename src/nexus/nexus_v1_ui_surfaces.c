@@ -110,6 +110,8 @@ void nexus_ui_manager_free(Nexus_UI_Manager *mgr) {
     if (!mgr) return;
     free(mgr->stabg_panel_maps);
     mgr->stabg_panel_maps = NULL;
+    free(mgr->stabg_tiles);
+    mgr->stabg_tiles = NULL;
     for (i = 0; i < NEXUS_SURFACE_COUNT; i++) {
         if (mgr->surfaces[i].owns_data && mgr->surfaces[i].data) {
             free(mgr->surfaces[i].data);
@@ -135,6 +137,8 @@ int nexus_ui_surface_load(Nexus_UI_Manager *mgr,
     if (which == NEXUS_SURFACE_STABG) {
         free(mgr->stabg_panel_maps);
         mgr->stabg_panel_maps = NULL;
+        free(mgr->stabg_tiles);
+        mgr->stabg_tiles = NULL;
     }
 
     /* Free previous if owned */
@@ -1004,7 +1008,22 @@ int nexus_ui_load_stabg(Nexus_UI_Manager *mgr,
                         palette_le, &panel) != 0 || !panel.valid ||
                     panel.width != 64 || panel.height != 48) break;
             }
-            if (map == 9) mgr->stabg_panel_maps = panels;
+            if (map == 9) {
+                Nexus_UI_StabgTiles *tiles = malloc(sizeof(*tiles));
+                mgr->stabg_panel_maps = panels;
+                if (tiles) {
+                    memcpy(tiles->tiles, data + dmweb_receipt.part3_offset,
+                        sizeof(tiles->tiles));
+                    for (map = 1; map <= 8; ++map) {
+                        size_t directory_end = dmweb_receipt.part1_offset +
+                            ((size_t)dmweb_receipt.map_count + 1U) * 4U;
+                        size_t start = directory_end + dmweb_receipt.map_offsets[map] - 48U + 4U;
+                        for (size_t cell = 0; cell < 48U; ++cell)
+                            tiles->cells[map - 1][cell] = nexus_ui_read_be16(data + start + cell * 2U);
+                    }
+                    mgr->stabg_tiles = tiles;
+                }
+            }
             else free(panels);
         }
     }
@@ -1498,6 +1517,8 @@ void nexus_ui_surface_free(Nexus_UI_Manager *mgr,
     if (which == NEXUS_SURFACE_STABG) {
         free(mgr->stabg_panel_maps);
         mgr->stabg_panel_maps = NULL;
+        free(mgr->stabg_tiles);
+        mgr->stabg_tiles = NULL;
     }
     if (mgr->surfaces[which].owns_data
         && mgr->surfaces[which].data) {

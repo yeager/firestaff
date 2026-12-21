@@ -301,3 +301,11 @@ reinitializing, the renderer checks every name outside the active panel slots
 against the retail blank name. It retains the existing page if any other names
 are present, then uploads the active panels normally. The cold capture test
 checks both panel replacement and rejection of an incompatible page.
+
+The retail STABG character bank occupies `0x64000..0x705bf` in the
+verified gameplay captures. Pattern names reference the original tile IDs
+relative to that bank and preserve the source horizontal flip bit. The HUD
+uses these names when the complete resident bank matches the source. The
+bank initializer can restore all 791 tiles in a caller-reserved span. The
+frame-300 regression checks the entire VRAM image after restoring the bank
+and both captured panel maps.

@@ -60,6 +60,60 @@ int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t size,
     return nexus_v1_stabg_nbg2_initialize_names(dm, size, verified, vram, vram_size);
 }
 
+int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
+    uint8_t *vram, size_t vram_size)
+{
+    const Nexus_UI_Surface *surface;
+    if (!manager || !manager->stabg_tiles || !vram || vram_size != 0x80000U) return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    memcpy(vram + 0x64000U, manager->stabg_tiles->tiles, sizeof(manager->stabg_tiles->tiles));
+    return 1;
+}
+
+int nexus_v1_stabg_nbg2_upload_retail(const Nexus_UI_Manager *manager,
+    const int *maps, size_t count, uint8_t *vram, size_t vram_size,
+    uint8_t *cram, size_t cram_size, uint32_t page)
+{
+    const uint32_t base = 0x64000u;
+    const Nexus_UI_StabgTiles *tiles;
+    const Nexus_UI_Surface *surface;
+    uint8_t used[256] = {0};
+    size_t slot, cell, pixel;
+    if (!manager || !(tiles = manager->stabg_tiles) || !maps || !count || count > 4U ||
+        !vram || vram_size != 0x80000U || !cram || cram_size != 4096U ||
+        page != 0x60000U || stabg_long(vram + page) != 0x00003200u ||
+        memcmp(vram + base, tiles->tiles, sizeof(tiles->tiles))) return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    for (slot = 0; slot < count; ++slot) {
+        if (maps[slot] < 1 || maps[slot] > 8) return 0;
+        for (cell = 0; cell < 48U; ++cell) {
+            unsigned tile = (tiles->cells[maps[slot] - 1][cell] >> 1U) & 0x7ffU;
+            if (tile >= 791U) return 0;
+            for (pixel = 0; pixel < 64U; ++pixel) used[tiles->tiles[tile * 64U + pixel]] = 1;
+        }
+    }
+    for (slot = 0; slot < count; ++slot) for (cell = 0; cell < 48U; ++cell) {
+        unsigned source = tiles->cells[maps[slot] - 1][cell];
+        unsigned tile = (source >> 1U) & 0x7ffU;
+        unsigned address = (base + tile * 64U) >> 5U;
+        size_t offset = page + ((cell / 8U) * 64U + 1U + slot * 8U + cell % 8U) * 4U;
+        vram[offset] = source & 0x4000U ? 0x40U : 0U;
+        vram[offset + 1U] = 0;
+        vram[offset + 2U] = (uint8_t)(address >> 8U);
+        vram[offset + 3U] = (uint8_t)address;
+    }
+    for (pixel = 1; pixel < 256U; ++pixel) if (used[pixel]) {
+        uint16_t color = surface->source_palette_bgr555[pixel];
+        cram[pixel * 2U] = (uint8_t)(color >> 8U);
+        cram[pixel * 2U + 1U] = (uint8_t)color;
+    }
+    return 1;
+}
+
 int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
     const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
     uint32_t page, size_t *count, int *leader)

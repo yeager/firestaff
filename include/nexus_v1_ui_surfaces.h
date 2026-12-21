@@ -70,10 +70,17 @@ typedef enum {
 } Nexus_UISurfaceType;
 
 typedef struct {
+    /* Retail STABG tile bank and the original two-byte panel cells. */
+    uint8_t tiles[791U * 64U];
+    uint16_t cells[8][48];
+} Nexus_UI_StabgTiles;
+
+typedef struct {
     int debug_enabled;
     Nexus_UI_Surface surfaces[NEXUS_SURFACE_COUNT];
     /* Eight retail 64x48 STABG panel maps, in directory order 1 through 8. */
     uint8_t *stabg_panel_maps;
+    Nexus_UI_StabgTiles *stabg_tiles;
 } Nexus_UI_Manager;
 
 typedef enum {
