@@ -129,6 +129,12 @@ static inline bool gr_jp_selected_caller_step(TheronV1SceneColdMappedBus *b,
   uint8_t lo,hi;
   if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+ } else if(c.pc==0xd1efu && c.sp==0xe3u && gr_word(b,0x2003,0xd1efu) &&
+           gr_word(b,0x21e4,0x4577u)) {
+  uint8_t lo,hi;
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0x4577u) return false;
+  c.pc=0x4578u; n=7;
  } else if(c.sp==0xe3u && c.pc>=0xd1d5u && c.pc<=0xd1e5u &&
            gr_jp_selected_caller_tail_code(b)) {
   uint8_t v;

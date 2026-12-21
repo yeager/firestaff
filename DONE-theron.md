@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate selected glyph parser and return paths
+
+Original-media tests cover the selected display text parser, nested glyph
+admission and guarded JP return paths. Strict replay remains at JP $D0EA
+(frame 3379) and US $A110 (frame 3142), with zero position changes.
+The live strict frames still need their own continuation coverage.
+
 ## 2026-12-21 — extend selected display and direct US glyph execution
 
 Original-media tests cover the selected JP display and decimal handoff and

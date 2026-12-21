@@ -1,3 +1,4 @@
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_post_glyph.h"
 #include "theron_v1_startup_jp_selected_return.h"
@@ -353,7 +354,39 @@ static bool run(const char *path,const char *md5,bool jp)
      {unsigned n=0;
       while(a.pc!=0xa47du && n++<100u)
        CHECK(gr_jp_selected_wrapper_step(&x,&a,&cycles) && cycles);
-      CHECK(a.pc==0xa47du && gr_jp_selected_tile_frame(&x,&a));}
+      CHECK(a.pc==0xa47du && gr_jp_selected_tile_frame(&x,&a));
+      tia=(TheronV1NativeLoadedTia){.src=0x208e,.dst=0x2f2c,.mode=3,
+       .len=24,.ratio=3,.left=51,.cpu=a,.active=true};
+      memcpy(tia.mpr,x.mpr,sizeof tia.mpr);
+      do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+      while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+      CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa484u);
+      /* The tile setup tail returns to the shared character loop. */
+      a.pc=0xa421u; unsigned glyph_steps=0;
+      while(a.pc!=0x5e52u && glyph_steps++<10000u)
+       CHECK(gr_glyph_loop_execute(&x,&a,&cycles,true,0xdbu) && cycles);
+      CHECK(a.pc==0x5e52u && a.sp==0xddu && gr_jp_selected_extra_frame(&x));
+      CHECK(gr_jsr(&x,&a,0xa48cu));
+      a.pc=0x5e55u; a.sp=0xddu; /* separately owned extra glyph */
+      unsigned ret_steps=0;
+      while(a.pc!=0xd1efu && ret_steps++<100u) {
+       if(a.pc==0x5e5eu) {
+        CHECK(gr_jp_selected_return_tii(&tia,&x,&a,3u));
+        do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+        while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+        CHECK(r==THERON_NATIVE_TIA_DONE);
+       } else CHECK(gr_jp_selected_return_step(&x,&a,&cycles) && cycles);
+      }
+      CHECK(a.pc==0xd1efu && a.sp==0xe3u);
+      CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==7 &&
+            a.pc==0x4578u && a.sp==0xe5u);
+      /* The enclosing far trampoline restores its inline descriptor. */
+      wr(&x,0x20d6u,0x20u); wr(&x,0x231fu,7u);
+      unsigned restore_steps=0;
+      while(a.pc!=0xd15du && restore_steps++<80u)
+       CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,true,&cycles) && cycles);
+      CHECK(a.pc==0xd15du && a.sp==0xe7u);
+      }
      wr(&x,0xd1ebu,prior);
     }
     wr(&x,0xd1d2u,prior_inline);

@@ -284,6 +284,8 @@ static void run(const char *path,const char *md5,unsigned mode)
         assert(host.cpu.pc==((mode&2u)?0xc17fu:0xc174u));
         assert(ram[0xba]==((mode&1u)?0x0f:0x15));
         bool display=false,decimal=false,display_return=false;
+        bool glyph=false,tile=false,transfer=false,loop=false;
+        bool jp=init.wrapper_pc==0x45ddu;
         bool display_empty=false,display_nonempty=false;
         for(unsigned j=0;j<4000;j++) {
             if(host.cpu.pc==0xd653u) {
@@ -295,6 +297,22 @@ static void run(const char *path,const char *md5,unsigned mode)
             if(host.cpu.pc==0xd0eau && host.bus.mpr[6]==0x6c) display=true;
             if(host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5a74u:0x5a76u)) decimal=true;
             if(host.cpu.pc==0xd658u && host.bus.mpr[6]==0x6e) display_return=true;
+            if(host.cpu.pc==(jp?0x5e3au:0x5e60u) && host.cpu.sp==0xf6u) {
+                glyph=true;
+                if(mode==35) {
+                    ram[0x1f9]^=1u;
+                    r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    assert(r==THERON_NATIVE_GAME_TIMED_FAILED);
+                    free(track); free(ram); free(cd); free(vdc);
+                    puts("Timed native nested presentation: corrupt frame rejected"); return;
+                }
+            }
+            if(host.cpu.pc==(jp?0xa47du:0xa30au)) tile=true;
+            if(tile && host.cpu.pc==(jp?0xa484u:0xa311u)) {
+                assert(!memcmp(ram+(jp?0xf2cu:0xf09u),ram+0x8eu,24));
+                transfer=true;
+            }
+            if(host.cpu.pc==(jp?0xa421u:0xa2a4u)) loop=true;
             r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
             if(r==THERON_NATIVE_GAME_TIMED_FRAME)
                 assert(theron_v1_host_audio_clock_next_frame(&bridge));
@@ -313,9 +331,15 @@ static void run(const char *path,const char *md5,unsigned mode)
         assert(display && display_return);
         if(mode==26) assert(display_empty && !display_nonempty && !decimal);
         else assert(display_nonempty && !display_empty && decimal);
-        assert(host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5e3au:0x5e60u));
+        assert(glyph && tile && transfer && loop);
+        assert(host.cpu.pc==0xa120u || host.cpu.pc==0xa110u ||
+               host.cpu.pc==0xa415u || host.cpu.pc==0xa291u);
+        assert(game.scene_init_subphase==11u);
+        assert(host.cpu.sp==0xecu || host.cpu.sp==0xedu);
+        assert(game.scene_main_resume_sp==(uint8_t)(host.cpu.sp+2u));
+        assert(ram[0x01]==0x67 && ram[0x02]==0xd6);
         free(track); free(ram); free(cd); free(vdc);
-        puts("Timed native nested presentation: original dispatcher handoff"); return;
+        puts("Timed native nested presentation: original glyph renderer handoff"); return;
     }
     if (mode>=26 && mode<=29) {
         TheronV1NativeScenePreludeSource pre;

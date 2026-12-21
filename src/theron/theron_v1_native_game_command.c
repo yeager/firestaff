@@ -4778,8 +4778,19 @@ bool theron_v1_native_game_command_reference_restore_step(
     bool ground=cpu && cpu->sp==0xe9u && b && b->bound && b->mpr[6]==0x6bu &&
         word(b,0x21eau,jp?0xc810u:0xc81eu) &&
         word(b,0x21ecu,jp?0x4577u:0x457du) && selected_c7_helper_frame(b,jp);
+    static const uint8_t selected_outer[]={0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    static const uint8_t selected_nested[]={0x77,0x45,0x21,0x46,0x6a,0x30,0xdb,
+        0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,
+        0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    bool selected_jp=jp && cpu && b && b->bound && b->mpr[0]==0xff &&
+        b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[6]==0x6c &&
+        b->mpr[7]==0 && (b->mpr[5]==0x70 || b->mpr[5]==0x71) &&
+        cpu->sp==0xe5 && word(b,0x21e6,0xd15c) &&
+        (bytes(b,0x21e8,selected_outer,sizeof selected_outer) ||
+         bytes(b,0x21e8,selected_nested,sizeof selected_nested)) &&
+        bytes(b,0xd1ce,(const uint8_t[]){0x20,0x3a,0x5e},3);
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        !((cpu->sp==0xe1u && command_far>=0) || low_outline || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || ground || ground_inline_restore || ground_second_restore || ground_second_outer_restore || draw_restore ||
+        !((cpu->sp==0xe1u && command_far>=0) || low_outline || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || selected_jp || ground || ground_inline_restore || ground_second_restore || ground_second_outer_restore || draw_restore ||
           (cpu->sp==0xf4u && theron_v1_native_game_command_reference_gateway_frame(b,jp)) ||
           (cpu->sp==0xf0u && theron_v1_startup_scene_draw_frame(b,jp)) ||
           (cpu->sp==0xddu && (command_far==1 || command_far==2) && word(b,0x21deu,command_far==2?0xd107u:0xd0a9u) &&
@@ -4810,10 +4821,10 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 4: R(0x20d6,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
     case 6:
         R((uint16_t)(0x22ffu+c.y),c.a);
-        if((low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
+        if((selected_jp || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
         nz(&c,c.a); c.pc+=3; n=5; break;
     case 9:
-        if((low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
+        if((selected_jp || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
         W((uint16_t)(base+0x20u),c.a); c.pc+=3; n=5; break;
     case 12: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
     case 13: c.p|=1u; ++c.pc; n=2; break;
@@ -4827,7 +4838,7 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 25: W(0x20d6,c.a); c.pc+=2; n=4; break;
     case 27: {
         R((uint16_t)(base+0x1cu),lo); R((uint16_t)(base+0x20u),v);
-        if(((low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!v || v>32u) : v!=length) ||
+        if(((selected_jp || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!v || v>32u) : v!=length) ||
            lo!=(uint8_t)(c.y-2u) || lo<v-1u) return false;
         /* Both ranges are in main RAM and do not overlap. Preflight reads
          * before modifying the stack or destination. */
@@ -4843,7 +4854,7 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 38:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if((uint16_t)(lo|((uint16_t)hi<<8))!=(low_outline?0xdae8u:low_us_bat_restore?0xdafbu:low_us_outer_restore?0xce6fu:low_us_final_restore?0xccbcu:draw_restore?(jp?0x4621u:0x4627u):ground_second_restore?(jp?0xc81cu:0xc82au):ground_inline_restore?(jp?0xc819u:0xc827u):ground?(jp?0xc810u:0xc81eu):c.sp==0xddu?(command_far==2?0xd107u:0xd0a9u):(c.sp==0xedu || c.sp==0xeau || c.sp==0xe1u)?(jp?0x4621u:0x4627u):
+        if((uint16_t)(lo|((uint16_t)hi<<8))!=(selected_jp?0xd15cu:low_outline?0xdae8u:low_us_bat_restore?0xdafbu:low_us_outer_restore?0xce6fu:low_us_final_restore?0xccbcu:draw_restore?(jp?0x4621u:0x4627u):ground_second_restore?(jp?0xc81cu:0xc82au):ground_inline_restore?(jp?0xc819u:0xc827u):ground?(jp?0xc810u:0xc81eu):c.sp==0xddu?(command_far==2?0xd107u:0xd0a9u):(c.sp==0xedu || c.sp==0xeau || c.sp==0xe1u)?(jp?0x4621u:0x4627u):
             c.sp==0xf0u?(jp?0xd8d1u:0xd8e4u):(jp?0xcc94u:0xcca7u)) ||
            !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;

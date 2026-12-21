@@ -5,6 +5,9 @@
 Strict native replay reaches JP $D0EA at frame 3379 and US $A110 at
 frame 3142. Both remain partial with zero native position changes.
 
+The selected display text parser and guarded JP glyph return paths have
+original-media coverage. The strict live frames remain at $D0EA and $A110.
+
 The selected JP display and decimal handoff and the US second display
 glyph prefix have original-media coverage.
 
