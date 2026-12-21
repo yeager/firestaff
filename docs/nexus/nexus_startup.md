@@ -5995,3 +5995,22 @@ texture ownership and final pixel composition remain open.
 ```sh
 python3 -B scripts/analyze_nexus_command_transfer_trace.py <packet-writes-directory>
 ```
+
+### Scene traversal and renderer mesh initialization
+
+The [paired Ymir trace](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-projection-join-20261221/)
+records the scene-node stores at 06089CD8 and the renderer's mesh-header
+reads at 06089EC4 in the same run. In frames 0 and 1, each traversal stores
+62 nodes. The first is the root. The following 61 nodes match the 61 renderer
+initializations in order through their mesh pointers at scene offset 24.
+They reference 20 distinct meshes and 653 faces across instances per frame.
+Both traces are complete with zero dropped rows. The analyzer checks their
+identities and bounded source spans. The paired renderer slots are reused,
+so this establishes initialization order and mesh identity for this sample.
+It does not establish a general live association for every face or prove
+the final frame composition.
+
+```sh
+python3 -B scripts/analyze_nexus_live_mesh_initialization.py <capture-directory>
+```
