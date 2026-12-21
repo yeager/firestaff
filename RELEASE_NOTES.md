@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP visibility selection. Strict gameplay remains partial.
+
 - Route the live native Theron JP mapper through its source-qualified wrapper. Strict gameplay remains partial.
 
 - Extend native Theron regional pixel and glyph returns. Strict gameplay remains partial.

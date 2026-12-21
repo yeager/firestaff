@@ -1578,6 +1578,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                     g->scene_init_subphase=12u;
                 }
             }
+        } else if (g->scene_init_subphase==14u) {
+            if (!theron_v1_native_main_visibility_step(&g->scene_init_source,bus,cpu,&cycles))
+                goto fault;
+            if (cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu?0x4622u:0x4628u))
+                g->scene_init_subphase=0;
         } else if (g->scene_init_subphase==8u) {
             if (!theron_v1_native_game_command_helper_step(bus,cpu,
                     g->scene_init_source.wrapper_pc==0x45ddu,&cycles)) goto fault;
@@ -1710,6 +1715,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 (cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu ? 0x532cu : 0x5331u) ||
                  cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu ? 0x5d91u : 0x5d93u))) {
                 /* The visibility index and bridge execute under main init. */
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==0xc9c5u &&
+                g->scene_init.inner && g->scene_init.target==0xc9c5u &&
+                bus->mpr[2]==0x68u && bus->mpr[6]==0x6du) {
+                /* The visibility bridge enters the bank-$6D pointer body. */
+                g->scene_init_subphase=14u;
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==0xc761u) {
                 /* The live $C761 callee is owned by main init. */
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==
@@ -1721,7 +1731,15 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_main_resume_pc=g->scene_init.external_resume_pc;
                 g->scene_main_resume_sp=cpu->pc==0xd647u ? cpu->sp : sp;
             } else if (r==THERON_MAIN_INIT_STEP && initial_pc>=0xc242u && initial_pc<=0xc256u &&
-                (cpu->pc==0xc258u || cpu->pc==0xc332u || cpu->pc==0xc446u)) {
+                (cpu->pc==0xc258u || cpu->pc==0xc446u)) {
+                g->scene_main_waiting=true;
+                g->scene_main_resume_pc=cpu->pc;
+                g->scene_main_resume_sp=cpu->sp;
+            } else if (r==THERON_MAIN_INIT_STEP &&
+                ((initial_pc>=0xc332u && initial_pc<=0xc346u) ||
+                 initial_pc==0xc3e3u || initial_pc==0xc3e5u || initial_pc==0xc3f9u) &&
+                (cpu->pc==0xc347u || cpu->pc==0xc3e7u || cpu->pc==0xc446u)) {
+                /* Leave the next source branch to its existing external owner. */
                 g->scene_main_waiting=true;
                 g->scene_main_resume_pc=cpu->pc;
                 g->scene_main_resume_sp=cpu->sp;

@@ -1319,6 +1319,47 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     assert(n<100000u && rh->cpu.sp==0xeeu && rh->bus.mpr[2]==0x68u &&
         rh->bus.mpr[6]==0x6eu && !route->startup_scene_game.scene_main_waiting &&
         gr_word(&rh->bus,0x21efu,0x5337u) && gr_word(&rh->bus,0x21f1u,0xc230u));
+    /* Restore the saved bank after the pointer body, then unwind the
+     * visibility bridge and the index caller. */
+    n=0;
+    bool saw_pointer=false,saw_mapper=false,saw_restore=false;
+    while(rh->cpu.pc!=0xc231u && n++<1000u) {
+        if(rh->cpu.pc==0xc9c5u) {
+            saw_pointer=true;
+            unsigned cycles=0;
+            assert(route->startup_scene_game.scene_init_subphase==14u);
+            ram[0x100u+(uint8_t)(rh->cpu.sp+4u)]^=1u;
+            assert(!theron_v1_native_main_visibility_step(
+                &route->startup_scene_game.scene_init_source,&rh->bus,&rh->cpu,&cycles));
+            ram[0x100u+(uint8_t)(rh->cpu.sp+4u)]^=1u;
+        }
+        if(rh->cpu.pc==0x44e7u) saw_mapper=true;
+        if(rh->cpu.pc==0x4622u) saw_restore=true;
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP visibility return pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && saw_pointer && saw_mapper && saw_restore &&
+        rh->cpu.sp==0xf2u && rh->bus.mpr[6]==0x6eu &&
+        !route->startup_scene_game.scene_main_waiting);
+    n=0;
+    while(!route->startup_scene_game.scene_main_waiting && n++<1000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP visibility continuation pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && route->startup_scene_game.scene_main_waiting &&
+        rh->cpu.pc==0xc446u && rh->cpu.sp==0xf2u);
     *route=*saved; memcpy(ram,saved_ram,sizeof saved_ram); free(saved);
     /* The ordinary mode enters the bounds gate and the source lookup.
      * Its returned tile determines the next caller branch. */

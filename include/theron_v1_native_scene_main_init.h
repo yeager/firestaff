@@ -22,6 +22,8 @@ typedef enum {
     THERON_MAIN_INIT_RETURN
 } TheronV1NativeMainInitResult;
 
+bool theron_v1_native_main_visibility_step(const TheronV1NativeMainInitSource *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_native_main_init_read(const uint8_t *,size_t,const char *,
     TheronV1NativeMainInitSource *);
 /* One source instruction. The caller advances clock and samples interrupts.

@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C1DF routing and visibility selection through
+$C446. Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143
+with zero position changes.
+
 Original-media tests cover the JP $44FB wrapper and nested index handoffs.
 Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143 with
 zero position changes.

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP visibility selection
+
+Original-media tests cover JP $C1DF routing and visibility selection through
+$C446. Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143
+with zero position changes.
+
 ## 2026-12-21 — validate the live JP mapper route
 
 Original-media tests cover the JP $44FB wrapper and nested index handoffs.
