@@ -5200,37 +5200,42 @@ snapshot when initialized with its corresponding arena layout.
 The bootstrap API joins the authenticated Japanese DM program, work RAM
 arenas, fixed resource allocations, platform sequence and PALT binding.
 The caller supplies the low arena base and services each framebuffer
-request. The regression uses the captured arena layout, checks five
+request. The regression uses the captured arena layout, checks nine
 interrupt waits and verifies both allocated files and PALT addresses.
 It rejects a modified DM program. The bootstrap then disables NBG3 at 060388A0 and exposes a sixth
 framebuffer wait. Four SH-2 comparisons verify the register shadow and
-priority changes using the platform's NBG3 configuration. The API stops
-after that wait. Subsequent title rendering and runtime integration remain
-open.
+priority changes using the platform's NBG3 configuration. The sequence continues through text binding and background transitions.
+Subsequent title rendering and runtime integration remain open.
 
 The caller at 06011646 invokes resource initialization and the CD
 status check before restoring NBG3 at 06038848. The standalone NBG3
 restore projection uses the configured priority at 0604B958. Eight SH-2
 comparisons cover enabling and disabling with the platform configuration.
-The restore remains separate from bootstrap advancement until the
-intervening resource and CD operations have been integrated.
+The restore is called after the bootstrap receives the CD status results.
 
 The caller also disables NBG0, NBG1 and NBG2 through 060388A0
 after restoring NBG3. The background-disable projection preserves the
 NBG0 bitmap control writes. Twelve SH-2 comparisons cover the three
 layers with different initial register shadows. Each call requests a
-framebuffer wait. The calls remain separate from bootstrap advancement
-while the intervening resource initialization is being integrated.
+framebuffer wait. The bootstrap advances these calls across framebuffer waits.
 
 The text initialization at 06039378 resolves TEXT records zero through
 four and TABL zero from category one. The binding projection initializes
 the display descriptor and preserves its unused word. Four SH-2
 comparisons use the authenticated RLOWFIX directory relocated into
-work RAM. The binding is available independently of the CD status
-check and subsequent background transitions.
+work RAM. The bootstrap invokes the binding before the CD status check.
 
 The CD status caller at 0601E780 reports the first driver error and
 classifies the second result. Status values six, seven and ten clear
 the retry flag. Six SH-2 comparisons exercise the caller with supplied
 driver results. The driver calls are stubbed in this regression, and
 their hardware behavior remains the responsibility of the CD runtime.
+
+The bootstrap now binds TEXT and TABL after the sixth wait. It returns
+three when the caller must supply the two CD status results. The
+completion API records their classification, restores NBG3 and disables
+NBG0 through NBG2 across three further waits. The bootstrap regression
+uses an accepted status from the SH-2 caller test and checks the real
+resource addresses and final layer selection. CD hardware operations,
+CPU interrupt vector setup and the title renderer still require runtime
+integration.

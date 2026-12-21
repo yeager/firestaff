@@ -191,7 +191,11 @@ typedef enum {
     NEXUS_PLATFORM_TAIL_COLOR_READY,
     NEXUS_PLATFORM_PALETTES_BOUND,
     NEXUS_PLATFORM_WAIT_NBG3,
-    NEXUS_PLATFORM_BOOTSTRAP_READY
+    NEXUS_PLATFORM_BOOTSTRAP_READY,
+    NEXUS_PLATFORM_WAIT_CD_STATUS,
+    NEXUS_PLATFORM_WAIT_NBG0_DISABLED,
+    NEXUS_PLATFORM_WAIT_NBG1_DISABLED,
+    NEXUS_PLATFORM_WAIT_NBG2_DISABLED
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -214,9 +218,8 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
     const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
     const uint8_t *rlow, size_t rlow_size);
 
-/* Advance the platform until VBlank is needed or the PALT records are
- * bound and NBG3 is disabled. Service the framebuffer interrupt before
- * resuming on result 2. */
+/* Advance startup. Service framebuffer interrupts on result 2, supply
+ * CD status results on result 3, and continue until result 1. */
 int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
     uint8_t *vram, size_t vram_size, uint16_t *system_control,
@@ -234,12 +237,16 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
     uint32_t entry_index, uint32_t *address);
 
-/* Bind both platform PALT records and clear their work area.
- * No state changes occur if either record is unavailable. */
 typedef struct {
     int first_status_error;
     int retry_required;
 } Nexus_V1_PlatformCdStatus;
+
+/* Supply the actual CD driver results after advance returns 3.
+ * The next result follows the same convention as bootstrap_advance. */
+int nexus_v1_scene_bootstrap_cd_complete(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, int32_t first_status, int32_t second_status,
+    Nexus_V1_PlatformCdStatus *result);
 
 /* Project the startup bookkeeping after the two CD status calls at
  * 0601E780. The caller supplies the actual CD driver results. */
@@ -252,6 +259,8 @@ int nexus_v1_scene_platform_cd_status(uint8_t *high, size_t high_size,
 int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int scene_verified);
 
+/* Bind both platform PALT records and clear their work area.
+ * No state changes occur if either record is unavailable. */
 int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int scene_verified);
 

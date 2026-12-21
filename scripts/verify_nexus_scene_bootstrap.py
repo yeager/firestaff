@@ -38,12 +38,29 @@ def main():
         raise ValueError("RHIFIX allocation differs")
     if low[0x42570:0x42570 + len(rlow)] != rlow:
         raise ValueError("RLOWFIX allocation differs")
+    import struct
+    directory = {}
+    for offset in range(12, len(rlow) - 11, 12):
+        tag, index, relative = struct.unpack_from(">4sII", rlow, offset)
+        if tag == b"LAST":
+            break
+        directory[tag, index] = 0x00242570 + relative + 8
+    for i in range(5):
+        actual = int.from_bytes(high[0x80c98 + i * 4:0x80c9c + i * 4], "big")
+        if actual != directory[b"TEXT", i]:
+            raise ValueError(f"TEXT {i} binding differs")
+    if int.from_bytes(high[0x80cc0:0x80cc4], "big") != directory[b"TABL", 0]:
+        raise ValueError("TABL binding differs")
+    if [high[0x80af8 + i * 0x4c] for i in range(4)] != [0, 0, 0, 1]:
+        raise ValueError("Background selection differs")
+    if high[0x7921c:0x79220] != bytes(4):
+        raise ValueError("CD status classification differs")
     damaged = bytearray(dm)
     damaged[-1] ^= 1
     rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)
     if rejected.returncode == 0 or rejected.stdout:
         raise ValueError("Modified program was accepted")
-    print("PASS: retail bootstrap, six framebuffer waits and PALT binding")
+    print("PASS: retail bootstrap, nine framebuffer waits, resource binding and supplied CD status")
     return 0
 
 

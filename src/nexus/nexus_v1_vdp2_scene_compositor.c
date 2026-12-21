@@ -801,11 +801,27 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     if (!phase || high_size != 0x100000U || low_size != 0x100000U ||
         !separate_ranges(high, high_size, low, low_size)) return 0;
     if (*phase == NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
+    if (*phase == NEXUS_PLATFORM_WAIT_CD_STATUS) return 3;
     if (*phase == NEXUS_PLATFORM_WAIT_NBG3) {
         int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
         if (wait != 1) return wait;
-        *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
-        return 1;
+        if (!nexus_v1_scene_bind_platform_text_tables(high, high_size, low, low_size, 1))
+            return 0;
+        *phase = NEXUS_PLATFORM_WAIT_CD_STATUS;
+        return 3;
+    }
+    if (*phase >= NEXUS_PLATFORM_WAIT_NBG0_DISABLED &&
+        *phase <= NEXUS_PLATFORM_WAIT_NBG2_DISABLED) {
+        int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
+        if (wait != 1) return wait;
+        if (*phase == NEXUS_PLATFORM_WAIT_NBG2_DISABLED) {
+            *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
+            return 1;
+        }
+        unsigned next = *phase == NEXUS_PLATFORM_WAIT_NBG0_DISABLED ? 1U : 2U;
+        if (!nexus_v1_scene_disable_platform_background(high, high_size, 1, next)) return 0;
+        *phase = next == 1U ? NEXUS_PLATFORM_WAIT_NBG1_DISABLED : NEXUS_PLATFORM_WAIT_NBG2_DISABLED;
+        return nexus_v1_scene_request_framebuffer(high, high_size, 1);
     }
     if (*phase == NEXUS_PLATFORM_PALETTES_BOUND) return 0;
     int result = nexus_v1_scene_platform_advance(phase, high, high_size, 1,
@@ -848,6 +864,19 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
         cursor += 12U;
     }
     return 0;
+}
+
+int nexus_v1_scene_bootstrap_cd_complete(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t size, int32_t first_status, int32_t second_status,
+    Nexus_V1_PlatformCdStatus *result)
+{
+    if (!phase || *phase != NEXUS_PLATFORM_WAIT_CD_STATUS || !high ||
+        size != 0x100000U || !result || bus_long(high + 0x4b958U) > 7U) return 0;
+    if (!nexus_v1_scene_platform_cd_status(high, size, 1, first_status, second_status, result) ||
+        !nexus_v1_scene_enable_platform_nbg3(high, size, 1) ||
+        !nexus_v1_scene_disable_platform_background(high, size, 1, 0)) return 0;
+    *phase = NEXUS_PLATFORM_WAIT_NBG0_DISABLED;
+    return nexus_v1_scene_request_framebuffer(high, size, 1);
 }
 
 int nexus_v1_scene_platform_cd_status(uint8_t *high, size_t size, int verified,

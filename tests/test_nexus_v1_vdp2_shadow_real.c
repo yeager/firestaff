@@ -130,12 +130,19 @@ int main(int argc, char **argv)
             int result = nexus_v1_scene_bootstrap_advance(&phase, ram, sizeof(ram), low, sizeof(low),
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
+            if (result == 3) {
+                Nexus_V1_PlatformCdStatus cd;
+                /* Exercise the caller with the accepted status from the SH regression. */
+                if (nexus_v1_scene_bootstrap_cd_complete(&phase, ram, sizeof(ram),
+                        0, 7, &cd) != 2 || cd.retry_required) return 1;
+                result = 2;
+            }
             Nexus_V1_PlatformFramebufferResult interrupt;
-            if (result != 2 || ++waits > 6 ||
+            if (result != 2 || ++waits > 9 ||
                 !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
                     &interrupt)) return 1;
         }
-        if (waits != 6 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
+        if (waits != 9 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
             fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
     }
