@@ -114,4 +114,10 @@ int nexus_v1_scene_face_gouraud_live(uint8_t *ram, size_t size, int verified,
 int nexus_v1_scene_face_flat_packet_live(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket, uint32_t shade_index,
     const uint8_t *command_template, size_t template_size, Nexus_V1_LiveFlatPacket *output);
+
+/* Allocate and link the command at 0608F322..0608F35E. The returned
+ * address identifies the existing 32-byte command slot for subsequent stores.
+ * Failure leaves RAM and the address unchanged. */
+int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket, uint32_t *command_address);
 #endif

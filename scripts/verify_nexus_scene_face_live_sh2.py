@@ -169,6 +169,9 @@ def main():
     flat_packet.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                             ctypes.POINTER(Bucket), ctypes.c_uint32, ctypes.c_void_p,
                             ctypes.c_size_t, ctypes.POINTER(FlatPacket)]
+    allocate = library.nexus_v1_scene_face_command_allocate
+    allocate.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                         ctypes.POINTER(Bucket), ctypes.POINTER(ctypes.c_uint32)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -262,6 +265,7 @@ def main():
     check_palette(image, node, palette)
     check_flat(image, flat)
     check_gouraud(image, node, face, gouraud)
+    check_allocate(image, node, allocate)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -275,6 +279,41 @@ def main():
             raise ValueError("Invalid input changed state")
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)),
           "unavailable final-RAM operands", skipped)
+
+
+def check_allocate(image, node, allocate):
+    for empty in (False, True):
+        changed = bytearray(image)
+        def put(offset, value, width=4):
+            changed[offset:offset+width] = value.to_bytes(width, "big")
+        put(0x96888, 8)
+        put(node-BASE+20, BASE+0xd0000)
+        put(node-BASE+24, BASE+0xe0000)
+        put(node-BASE+28, 2)
+        put(0xd0004, 0xffff if empty else 0, 2)
+        put(0xd0006, 0xffff if empty else 1, 2)
+        machine = GateMachine(bytes(changed))
+        machine.r[0], machine.r[4] = 1, node
+        machine.run(0x608f322, {0x608f360})
+        buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+        bucket, address = Bucket(), ctypes.c_uint32()
+        bucket.has_bucket, bucket.bucket = 1, 1
+        if not allocate(buf, len(changed), 1, node, ctypes.byref(bucket), ctypes.byref(address)):
+            raise ValueError("Command allocation failed")
+        if address.value != machine.r[12]:
+            raise ValueError("Command slot differs")
+        for location, length in ((node+28, 4), (BASE+0xd0004, 4), (BASE+0xe0020+2, 2)):
+            for offset in range(0, length, 2):
+                start = location+offset-BASE
+                if int.from_bytes(buf.raw[start:start+2], "big") != machine.read(location+offset, 2):
+                    raise ValueError("Command link differs")
+        if not empty:
+            put(0xd0006, 7, 2)
+            buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+            before = address.value
+            if allocate(buf, len(changed), 1, node, ctypes.byref(bucket), ctypes.byref(address)) or (
+                    buf.raw != changed or address.value != before):
+                raise ValueError("Invalid link changed state")
 
 
 def check_gouraud(image, node, face, gouraud):
@@ -551,6 +590,13 @@ def check(image, node, face, vis_end, screen, camera, fn, bucket, shade):
             result_bucket = Bucket()
             if not bucket(native, len(changed), 1, node, 0, 65536, ctypes.byref(result_bucket)):
                 raise ValueError("Native bucket rejected")
+            machine.run(0x608f2f4, {0x608f304})
+            for offset in (12, 16):
+                start = node - BASE + offset
+                if int.from_bytes(native.raw[start:start+4], "big") != machine.read(node+offset, 4):
+                    raise ValueError(f"Node depth extrema differ at {node+offset:x}: "
+                                     f"{int.from_bytes(native.raw[start:start+4], 'big'):x} != "
+                                     f"{machine.read(node+offset, 4):x}; selected {selected:x}")
             expected = min(1023, max(0, selected - near) >> 8)
             if not result_bucket.has_bucket or result_bucket.bucket != expected:
                 raise ValueError(f"Depth bucket differs: {result_bucket.bucket} != {expected}")

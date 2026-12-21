@@ -148,8 +148,15 @@ int nexus_v1_scene_face_bucket_live(uint8_t *ram, size_t size, int verified,
             face_index, vertex_count, &result.face)) return 0;
     if (result.face.stage == NEXUS_V1_LIVE_FACE_MATERIAL &&
         result.face.material.continue_candidate) {
+        int32_t selected;
         face = result.face.face_address - UINT32_C(0x06000000);
         flags = live_word(ram + face + 8);
+        /* 0608F2F4..0608F302 retains the selected depth extrema on the node. */
+        if (!nexus_v1_scene_depth_select(result.face.depths, flags, mode, &selected)) return 0;
+        if (selected < live_signed(live_long(ram + node + 12)))
+            live_store_long(ram + node + 12, (uint32_t)selected);
+        if (selected > live_signed(live_long(ram + node + 16)))
+            live_store_long(ram + node + 16, (uint32_t)selected);
         /* The visibility gate has already accepted the face. */
         result.has_bucket = nexus_v1_scene_depth_bucket(result.face.depths,
             result.face.visibility, 1, flags, mode, near_depth, shift, count,
@@ -440,5 +447,38 @@ int nexus_v1_scene_face_flat_packet_live(uint8_t *ram, size_t size, int verified
     live_store_word(result.bytes + 28, gouraud);
     result.flat = 1;
     *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket, uint32_t *command_address)
+{
+    size_t node, record, slot, previous = 0;
+    uint32_t table, commands, count, bucket_count;
+    uint16_t head, tail;
+    if (!verified || !ram || size != 0x100000u || !bucket || !bucket->has_bucket ||
+        !command_address || !live_span(node_address, 0, 32, 4, &node)) return 0;
+    bucket_count = live_long(ram + 0x96888);
+    if (!bucket_count || bucket_count > 32768u || bucket->bucket >= bucket_count) return 0;
+    table = live_long(ram + node + 20);
+    commands = live_long(ram + node + 24);
+    count = live_long(ram + node + 28);
+    if (count > INT16_MAX || !live_span(table, (uint64_t)bucket->bucket * 4u, 4, 2, &record) ||
+        !live_span(commands, (uint64_t)count * 32u, 32, 4, &slot) ||
+        live_overlap(node + 28, 4, record, 4) || live_overlap(node + 28, 4, slot, 32) ||
+        live_overlap(record, 4, slot, 32)) return 0;
+    head = live_word(ram + record);
+    if (head != 0xffffu) {
+        tail = live_word(ram + record + 2);
+        if (head >= count || tail >= count ||
+            !live_span(commands, (uint64_t)tail * 32u, 32, 4, &previous) ||
+            live_overlap(previous + 2, 2, node + 28, 4) ||
+            live_overlap(previous + 2, 2, record, 4)) return 0;
+    }
+    live_store_long(ram + node + 28, count + 1u);
+    if (head == 0xffffu) live_store_word(ram + record, (uint16_t)count);
+    else live_store_word(ram + previous + 2, (uint16_t)count);
+    live_store_word(ram + record + 2, (uint16_t)count);
+    *command_address = UINT32_C(0x06000000) + (uint32_t)slot;
     return 1;
 }

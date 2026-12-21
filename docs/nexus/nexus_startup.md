@@ -5832,6 +5832,13 @@ variants cover the four depth modes, face flag choices and the zero-material
 remap exit. The depth range used by the bucket comparison is derived from
 each captured face.
 
+The live bucket operation also updates the node's signed minimum and maximum
+depth fields at 0608F2F4..0608F302. `nexus_v1_scene_face_command_allocate`
+then advances the command count and appends the command index to the selected
+bucket. It returns the existing 32-byte slot address for packet stores.
+The SH-2 replay checks both empty and populated bucket links. Invalid spans
+and inconsistent indices leave RAM unchanged.
+
 `nexus_v1_scene_face_texture_live` resolves the textured command fields
 from a live bucket result and its renderer context. The source selects this
 paths when the material mode is 1 and the renderer mode bits are 0 or 0x100.
