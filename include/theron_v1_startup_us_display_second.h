@@ -10,18 +10,18 @@
 static inline bool lus_display_second_frame(TheronV1SceneColdMappedBus *b)
 {
  return lus_display_glyph_frame(b) && b->mpr[5]==0x71u &&
-  lub_eq(b,0x21df,0x70u) &&
+  lub_eq(b,lus_live_finish_outer(b)?0x21e1:0x21df,0x70u) &&
   gr_code(b,0x5e78,(const uint8_t[]){0x20,0x19,0xa3},3);
 }
 static inline bool lus_display_second_owns(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {
  if(!c || (c->p&0x28u) || !lus_display_second_frame(b)) return false;
- if(c->pc==0x5e78u) return c->sp==0xdbu;
+ if(c->pc==0x5e78u) return c->sp==(lus_live_finish_outer(b)?0xddu:0xdbu);
  bool glyph=(c->pc>=0xa319u && c->pc<0xa332u) ||
             (c->pc>=0xa338u && c->pc<=0xa341u) ||
             (c->pc>=0xa2feu && c->pc<=0xa309u);
- return glyph && gr_word(b,0x21da,0x5e7au);
+ return glyph && gr_word(b,lus_live_finish_outer(b)?0x21dc:0x21da,0x5e7au);
 }
 static inline bool lus_display_second_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *c,unsigned *cycles)
@@ -31,7 +31,7 @@ static inline bool lus_display_second_step(TheronV1SceneColdMappedBus *b,
   if(!lusdt_jsr(b,c,0xa319u)) return false;
   *cycles=7; return true;
  }
- return gr_extra_glyph_step(b,c,cycles,false,0xd9u);
+ return gr_extra_glyph_step(b,c,cycles,false,lus_live_finish_outer(b)?0xdbu:0xd9u);
 }
 static inline bool lus_display_second_loop_owns(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)

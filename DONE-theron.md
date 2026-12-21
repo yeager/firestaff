@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the JP live caller
+
+Original-media tests cover the JP $48A8 caller handoff and US glyph
+return. Strict replay reaches JP $48A8 at frame 3380 and US $A319 at
+frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate the JP mapper continuation
 
 Original-media tests cover the JP $4505 handoff and US glyph return.

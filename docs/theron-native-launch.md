@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP $48A8 caller handoff and US glyph
+return. Strict replay reaches JP $48A8 at frame 3380 and US $A319 at
+frame 3143 with zero position changes.
+
 Original-media tests cover the JP $4505 handoff and US glyph return.
 Strict replay reaches JP $4505 at frame 3380 and US $A319 at frame 3143
 with zero position changes.

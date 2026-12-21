@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP live caller and US glyph return coverage.
+
 - Extend native Theron JP mapper and US glyph return coverage.
 
 - Use native Theron gameplay readiness for scripted runtime waits and extend live handoffs.
