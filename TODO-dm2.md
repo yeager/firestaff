@@ -4560,10 +4560,12 @@ The former hard-coded water handles `0x2835` and `0xe83e` belong to a
 separate New Game fixture; SKSAVE0 map 19 `(2,4)` has only root `0x0ea7`.
 From adjacent `(19,8,north)`, direction-0 `0x1411` renders but has no
 accepted click pixels, matching SKProject's source cell-3 direction gate.
-The same-square `(19,7,north)` pose admits a pixel; an isolated in-memory
-fixture frees SKSAVE0's occupied hand, clicks the item and verifies transfer
-from the saved tile chain to hand and session snapshot. Natural navigation,
-unmodified hand management, other saved items and pixel parity remain open.
+The same-square `(19,7,north)` pose admits a pixel. The M11 test now opens
+CHARSHEET and stows SKSAVE0's held `0x280c` in an authentic empty backpack
+slot through a pointer click, then closes the panel and picks up `0x1411`.
+It verifies both items' final owners in the saved tile, hand, inventory and
+session snapshot. Natural navigation to the test-selected pose, other saved
+items and original-executable pixel parity remain open.
 This does not resolve the photographed dungeon artifact.
 
 

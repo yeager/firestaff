@@ -2138,10 +2138,12 @@ record chain and failed on the current archive. The corrected test uses the
 saved map-3 root at `(19,7)` and confirms a floor-item receipt for `0x1411`,
 one material blit, and an owned viewport session after Resume. The adjacent
 source cell-3 view correctly has no click pixels for direction-0 `0x1411`.
-The same-square view admits a click, and an isolated in-memory fixture with
-an emptied leader hand verifies that C080 moves `0x1411` from the saved tile
-chain into the hand and session snapshot. This does not prove a continuous
-natural-input route or original-executable pixel parity.
+The same-square view admits a click. The test stows SKSAVE0's held `0x280c`
+in an originally empty backpack slot using M11 CHARSHEET pointer input,
+closes the panel, then verifies that C080 moves `0x1411` from the saved tile
+chain into the hand and session snapshot while the stowed item remains in
+inventory. It selects the party pose in memory and does not prove a
+continuous natural-navigation route or original-executable pixel parity.
 
 ## DM2 DOS large floor pile pickup (2026-12-19)
 

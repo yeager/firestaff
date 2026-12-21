@@ -4373,6 +4373,7 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
     char save_path[1024];
     uint16_t link;
     int saved_item_found = 0, click_x = -1, click_y = -1;
+    int stowed_champion = -1, stowed_slot = -1;
 
     if (!view || !archive || !framebuffer ||
         !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
@@ -4445,16 +4446,48 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
                 dm2_v1_runtime_get_leader_hand_object());
         return 0;
     }
-    /* SKSAVE0 carries another item in hand. Free it in this isolated runtime
-     * fixture so C080 can execute the ordinary floor pickup. */
+    /* SKSAVE0 carries another item in hand. Stow it through CHARSHEET before
+     * C080 takes the floor item; this keeps the original record owned. */
     if (dm2_v1_runtime_get_leader_hand_object() != 0x280cu ||
-        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+        M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) return 0;
+    stowed_champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (stowed_champion < 0 || stowed_champion >=
+            dm2_v1_runtime_get_champion_count()) return 0;
+    for (int slot = 13; slot < 30; ++slot) {
+        int sx, sy;
+        uint32_t object = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)stowed_champion, (uint8_t)slot);
+        if (object != 0u && object != 0xffffu) continue;
+        if (!dos_inventory_source_rect_unique_point(
+                profile, 8 + slot, &sx, &sy)) continue;
+        if (M11_GameView_HandlePointerButton(
+                view, sx, sy, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)stowed_champion, (uint8_t)slot) != 0x280cu)
+            return 0;
+        stowed_slot = slot;
+        break;
+    }
+    if (stowed_slot < 0 ||
+        M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit) ||
+        !hit.accepted || hit.target_kind != 1 ||
+        hit.object_id != 0x1411 ||
         M11_GameView_HandlePointerButton(
             view, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0x1411u ||
+        dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)stowed_champion, (uint8_t)stowed_slot) != 0x280cu ||
         !dm2_v1_runtime_get_session_snapshot(&session) ||
-        session.original_leader_hand_object != 0x1411u) return 0;
+        session.original_leader_hand_object != 0x1411u ||
+        ((const DM2_ChampionRecord *)session.champion_data[stowed_champion])
+            ->inventory[stowed_slot] != 0x280cu) return 0;
     memset(&floor_owner, 0, sizeof(floor_owner));
     floor_owner.object = 0x1411u;
     if (dm2_v1_dungeon_walk_square_things(
