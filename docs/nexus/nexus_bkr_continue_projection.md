@@ -760,3 +760,21 @@ bounded SH-2 execution for both champions in the pinned retail card.
 The four-card C regression also checks the copied words and rejection
 without mutation. The native party still needs the remaining saved fields
 and the world restoration before Continue can enter gameplay.
+
+### Saved champion names
+
+The six bytes at the start of each saved champion record are copied to
+the runtime name slot by the retail loader. The saved FACE.BIN index
+remains independent. The authenticated Japanese RLOWFIX TABL maps the
+observed bytes `a3 88 96 80 80 00` to codes
+`0088 0065 006d 0005 0005 0005`. The latter code terminates the
+existing glyph presentation path.
+
+`nexus_v1_bkr_continue_apply_names` retains the six raw indices and
+their TABL codes for each bound party member. It clears stale host
+labels and rejects out-of-range indices. The caller authenticates
+RLOWFIX. `nexus_v1_bkr_continue_apply_party` stages names together
+with the supported pose, statistics, equipment and vitals. It preserves
+the existing party order and leaves both outputs unchanged on failure.
+The four-card regression verifies the Japanese resource hash, name
+codes, reversed party bindings and failure atomicity.

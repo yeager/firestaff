@@ -125,6 +125,11 @@ void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool);
 int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
                                          const uint8_t *source,
                                          size_t source_size);
+/* Decode six saved Saturn name indices through the supplied authenticated
+ * RLOWFIX TABL resource. The raw indices and codes are retained. The caller
+ * authenticates the resource. Failure leaves the champion unchanged. */
+int nexus_v1_champion_set_saturn_name(Nexus_V1_Champion *champion,
+    const uint8_t indices[6], const uint8_t *rlowfix, size_t source_size);
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index);
 /* Initialize the host liveness projection for selected retail New Game rows.
  * Returns zero without changes if the party or its source rows are invalid. */

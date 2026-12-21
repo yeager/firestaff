@@ -809,6 +809,67 @@ preflight_done:
                 free(dgn); return 0;
             }
             free(dgn);
+    {
+        const char *root = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
+        if (root && *root) {
+            uint8_t *rlowfix;
+            Nexus_V1_ChampionPool names, before_names;
+            long length;
+            FILE *source;
+            char source_path[2048];
+            const uint8_t invalid_name[6] = {0xff, 0, 0, 0, 0, 0};
+            if (snprintf(source_path, sizeof(source_path), "%s/RLOWFIX.BIN", root) >=
+                    (int)sizeof(source_path) || !(source = fopen(source_path, "rb"))) return 0;
+            if (fseek(source, 0, SEEK_END) || (length = ftell(source)) <= 0 ||
+                fseek(source, 0, SEEK_SET)) return 0;
+            rlowfix = malloc((size_t)length);
+            if (!rlowfix || fread(rlowfix, 1, (size_t)length, source) != (size_t)length) return 0;
+            fclose(source);
+            if (firestaff_x68k_media_receipt_sha256_hex(rlowfix, (size_t)length,
+                    digest, sizeof(digest)) ||
+                strcmp(digest, "f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0"))
+                return 0;
+            memset(&names, 0, sizeof(names));
+            names.champion_count = names.party_count = (int)payload.champion_count;
+            for (unsigned j = 0; j < payload.champion_count; ++j)
+                names.party[j] = (int)(payload.champion_count - 1U - j);
+            before_names = names;
+            if (nexus_v1_champion_set_saturn_name(&names.champions[0], invalid_name,
+                    rlowfix, (size_t)length) || memcmp(&names, &before_names, sizeof(names)) ||
+                nexus_v1_bkr_continue_apply_names(&entries[0], bytes, entries[0].payload_bytes,
+                    rlowfix, 8, &names) || memcmp(&names, &before_names, sizeof(names)) ||
+                !nexus_v1_bkr_continue_apply_names(&entries[0], bytes, entries[0].payload_bytes,
+                    rlowfix, (size_t)length, &names)) return 0;
+            for (unsigned j = 0; j < payload.champion_count; ++j) {
+                const Nexus_V1_Champion *cname = &names.champions[names.party[j]];
+                const uint8_t *saved = bytes + payload.champion_records_offset +
+                    j * payload.champion_record_stride;
+                if (memcmp(cname->name_tabl_index, saved, 6) ||
+                    cname->name_tabl_code[0] != 0x88 || cname->name_tabl_code[1] != 0x65 ||
+                    cname->name_tabl_code[2] != 0x6d || cname->name_tabl_code[3] != 5 ||
+                    cname->name_tabl_code[4] != 5 || cname->name_tabl_code[5] != 5)
+                    return 0;
+            }
+            {
+                Nexus_V1_ChampionPool combined = before_names;
+                Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1,-1}, original_pose = pose;
+                if (nexus_v1_bkr_continue_apply_party(&entries[0], bytes,
+                        entries[0].payload_bytes, rlowfix, 8, &level, 1, &combined, &pose) ||
+                    memcmp(&combined, &before_names, sizeof(combined)) ||
+                    memcmp(&pose, &original_pose, sizeof(pose)) ||
+                    !nexus_v1_bkr_continue_apply_party(&entries[0], bytes,
+                        entries[0].payload_bytes, rlowfix, (size_t)length, &level, 1,
+                        &combined, &pose) || pose.level != 1) return 0;
+                for (unsigned j = 0; j < payload.champion_count; ++j) {
+                    unsigned slot = (unsigned)combined.party[j];
+                    if (memcmp(combined.champions[slot].name_tabl_code,
+                               names.champions[slot].name_tabl_code,
+                               sizeof(names.champions[slot].name_tabl_code))) return 0;
+                }
+            }
+            free(rlowfix);
+        }
+    }
             if (!check_party_pose(&entries[0], bytes, &payload, &level) ||
                 (c == &corpus[0] && !check_moved_cards(&level))) return 0;
             resolved = sentinel;

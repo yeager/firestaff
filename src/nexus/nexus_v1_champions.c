@@ -192,6 +192,32 @@ void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool) {
 /* DMWeb DMNDataFileDecoder.vbs: DecodeRES/PLRD reads 20 records.  Each
  * record is 6 TABL character indices, three BE16 values (health, stamina,
  * mana), twelve attribute bytes, and twenty BE16 equipment values. */
+int nexus_v1_champion_set_saturn_name(Nexus_V1_Champion *champion,
+    const uint8_t indices[6], const uint8_t *source, size_t source_size)
+{
+    Nexus_V1_ResDecodeResult resources;
+    const Nexus_V1_ResEntry *tabl;
+    uint8_t raw[6];
+    uint16_t codes[6];
+    if (!champion || !indices || !source || source_size > INT_MAX ||
+        !nexus_v1_res_decode(source, (int)source_size, &resources) ||
+        !(tabl = nexus_v1_res_find(&resources, "TABL", 0)) ||
+        tabl->size < 8U + 216U * 2U || memcmp(source + tabl->offset, "TABL", 4))
+        return 0;
+    memcpy(raw, indices, sizeof(raw));
+    for (unsigned i = 0; i < 6U; ++i) {
+        const uint8_t *entry;
+        if (raw[i] >= 216U) return 0;
+        entry = source + tabl->offset + 8U + (size_t)raw[i] * 2U;
+        codes[i] = (uint16_t)((uint16_t)entry[0] << 8 | entry[1]);
+    }
+    memcpy(champion->name_tabl_index, raw, sizeof(raw));
+    memcpy(champion->name_tabl_code, codes, sizeof(codes));
+    memset(champion->name_ascii, 0, sizeof(champion->name_ascii));
+    memset(champion->name_jp, 0, sizeof(champion->name_jp));
+    return 1;
+}
+
 int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
                                          const uint8_t *source,
                                          size_t source_size) {

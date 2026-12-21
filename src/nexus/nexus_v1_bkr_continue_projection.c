@@ -623,6 +623,26 @@ static int bkr_continue_party_valid(
     return 1;
 }
 
+int nexus_v1_bkr_continue_apply_names(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix,
+    size_t rlowfix_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_ChampionPool next;
+    if (!pool || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    next = *pool;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *saved = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride;
+        if (!nexus_v1_champion_set_saturn_name(&next.champions[next.party[i]],
+                saved, rlowfix, rlowfix_size)) return 0;
+    }
+    *pool = next;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_apply_portraits(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_ChampionPool *pool)
 {
@@ -731,6 +751,24 @@ int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
         Nexus_V1_Champion *c = &next_pool.champions[next_pool.party[i]];
         c->alive = c->health != 0;
     }
+    *pool = next_pool;
+    *pose = next_pose;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_ChampionPool *pool,
+    Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_ChampionPool next_pool;
+    Nexus_V1_BkrContinuePose next_pose;
+    if (!pool || !pose) return 0;
+    next_pool = *pool;
+    if (!nexus_v1_bkr_continue_apply_party_pose(entry, payload, payload_size,
+            level, level_index, &next_pool, &next_pose) ||
+        !nexus_v1_bkr_continue_apply_names(entry, payload, payload_size,
+            rlowfix, rlowfix_size, &next_pool)) return 0;
     *pool = next_pool;
     *pose = next_pose;
     return 1;

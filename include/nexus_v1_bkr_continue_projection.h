@@ -48,6 +48,21 @@ int nexus_v1_bkr_continue_bind_game_pose(struct Nexus_V1_GameState *game,
 int nexus_v1_bkr_continue_project_champion_words(const uint8_t *saved, size_t saved_size,
     uint8_t *record, size_t record_size);
 
+/* Restore the supported party fields and names together. The caller
+ * authenticates RLOWFIX and binds party slots in save-record order.
+ * Failure leaves the pool and pose unchanged. */
+int nexus_v1_bkr_continue_apply_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_ChampionPool *pool,
+    Nexus_V1_BkrContinuePose *pose);
+
+/* Apply the saved six-byte name slots through the authenticated TABL.
+ * Party slots must already be bound in save-record order. Portrait indices
+ * are independent of names. Failure leaves the pool unchanged. */
+int nexus_v1_bkr_continue_apply_names(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix,
+    size_t rlowfix_size, Nexus_V1_ChampionPool *pool);
+
 /* Project the verified health, stamina and mana pairs and leader slot into an already bound
  * roster. The caller must have established that party slots correspond to
  * the retail records in the same order. No other champion fields are changed.
