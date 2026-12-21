@@ -3224,3 +3224,10 @@ direct dungeon-graphic path bypasses the temporary-picture dt07 translation.
 Original DOS media verified the source oracle over light levels 0–50, and
 the focused renderer probe verified scene-map consumption. A full integrated
 build and matched original-frame comparison remain open.
+
+## FM Towns formation auras
+
+The formation pass now draws each enchanted hero's aura after its figure,
+separately from the selected-hero aura. A focused original-media probe
+compared the source frame, transparency and background pixels. The probe
+used an incremental link. Full interactive comparison remains open.

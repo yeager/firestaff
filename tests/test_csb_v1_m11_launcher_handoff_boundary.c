@@ -11801,6 +11801,52 @@ static void test_csb_atari_ctrl_s_without_media(void)
 
 /* COMMAND.C G0447 right status boxes precede G0448 C083 and
  * G0449 C011. Exercise the public pointer path for both ST editions. */
+/* COMMAND.C:390-392,2302-2306 keeps C100 in G0447 while PANEL.C
+ * switches only G0449. Native C696 C013 is 233,42..319,74 on
+ * Amiga/F31E and 233,50..319,82 on F31J. */
+static void test_csb_native_spell_area_with_inventory_without_media(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
+    if (!view || !profile) {
+        expect_true(0, "allocate native spell inventory fixture");
+        free(view); free(profile); return;
+    }
+    view->active = 1;
+    view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view->csbBootProfile = profile;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        int y = variants[i] == CSB_V1_VARIANT_FMTOWNS_JA ? 50 : 42;
+        profile->variant_id = variants[i];
+        profile->runtime.magic_caster_index = 0;
+        profile->runtime.party_state.MagicCasterIndex = 0;
+        view->inventoryPanelActive = 1;
+        view->dm1InventoryChampionOrdinal = 1;
+        view->spellPanelOpen = 0;
+        expect_true(M11_GameView_HandlePointerButton(view, 234, y + 1,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                    view->spellPanelOpen && view->inventoryPanelActive &&
+                    profile->runtime.magic_caster_index == 0,
+                    "native C100 opens alongside C017 without changing caster");
+        view->spellPanelOpen = 0;
+        profile->runtime.magic_caster_index = -1;
+        profile->runtime.party_state.MagicCasterIndex = -1;
+        (void)M11_GameView_HandlePointerButton(view, 234, y + 1,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        expect_true(!view->spellPanelOpen && profile->runtime.magic_caster_index == -1,
+                    "native C100 cannot select a missing caster");
+    }
+    free(profile); free(view);
+}
+
 static void test_csb_atari_right_inventory_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
@@ -12536,6 +12582,7 @@ int main(void) {
     test_csb_inventory_source_guards_without_media();
     test_csb_atari_rest_closes_inventory_without_media();
     test_csb_atari_freeze_chest_without_media();
+    test_csb_native_spell_area_with_inventory_without_media();
     test_csb_atari_right_inventory_without_media();
     test_csb_atari_ctrl_s_without_media();
     expect_csb_dead_caster_clears_symbols();

@@ -6234,3 +6234,10 @@ CSB Atari status strips now use the full C007–C010 command rectangles.
 The focused M11 test passed 184 checks with eight media skips on trv2.
 The previous 42-pixel boundary failed 14 checks. The test used an
 incremental link with existing support archives.
+
+## Amiga inventory spell-area input
+
+The primary C100 command remains available with C017 open on Amiga and
+FM Towns. A focused trv2 test passed 196 checks with eight media skips.
+The prior Amiga guard failed four checks. Original C696 rectangles were
+checked for A33 and F31E/J.
