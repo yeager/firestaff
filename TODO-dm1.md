@@ -7418,19 +7418,10 @@ with both original objects uniquely carried. A later assisted replay
 reaches the six-plate approach at map8 `(16,3,E)` by public movement.
 The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
 distinct carried original items and launch native fireballs while the
-party escapes to the other row. The fourth and fifth plates at
-`(19,4)` and `(20,3)` accept reclaimed weights without a source CLEAR
-on removal. Solve the sixth plate and continue toward the RA Key from
+party escapes to the other row. The fourth, fifth and sixth plates at
+`(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
+CLEAR on removal. Continue toward Door74 and the RA Key from
 this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.
-
-PC 3.4 F0108 outer floor ornaments at D3L2/D3R2 are scheduled but
-missing from the nine-slot live floor renderer. ReDMCSB DUNVIEW.C
-F0676:6270/6284 and F0677:6337/6351 call F0108 for these views, including
-the front-door path. Original PC34 C696 C1500/C1501 anchors are (-19,69)
-and (243,69). Implement native-size placement and viewport clipping,
-including the right-side flip and recursive footprints. Check the distinct
-door-front ordinal and draw ordering in a public render-path regression
-before claiming pixel parity.

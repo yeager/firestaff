@@ -1419,6 +1419,11 @@ still run in separate whole-frame passes; source teleporter fields and current
 live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
+At `93220c5221`, fresh local DOS-English 320x200 captures at map 0
+`(1,8,north)` and `(1,7,north)` showed none of the large blue foreground
+objects in the user photos; the original-media full-viewport regression passed.
+The photographed save, map position, direction and build are unknown, so
+these captures do not establish that the exact reported scene is fixed.
 
 2026-12-21 wall-tile item follow-up: the remaining small blue/brown corridor
 objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
@@ -4589,13 +4594,24 @@ hero hand slot; the original DOS backup tests one occupied pickup. A further
 DOS SKSAVE2 private-candidate runtime test verifies that original empty
 flask `0x2000` fails the source fit gate for body slot 2 with no cursor,
 slot, hero, snapshot or DB8 mutation; original GDAT admits backpack slot 13.
-The corresponding M11 body-slot pointer route remains unverified. A further
+The M11 body-slot pointer regression now confirms the same rejected placement
+leaves the cursor, equipment, hero snapshot and DB8 bytes unchanged. The
+fixture moves the original saved flask into the cursor in memory; natural
+acquisition of that flask, other body-slot fit cases and a full DOS inventory
+pixel comparison remain unverified. The DOS inventory tree's selected-owner
+predicate now routes tested other-hero hand clicks through source input zones
+and selected-owner hand clicks through the return header. A saved-media
+fixture also switches between two living hero portraits while the inventory
+stays open. Other portrait states, status bars, and complete source-tree
+priority remain open.
+A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;
 the eye-held cursor chest survey is only a preview. The previous eye-selected
-DB9 owner approximation is removed. Action-hand panel ownership, detach and
-reattach, slot clicks 38..45, save/reload and full composition remain open.
+DB9 owner approximation is removed. The action-hand ownership, detach and
+reattach, and all eight DOS-English M11 chest slot clicks are verified below;
+save/reload, other chest state transitions, and full composition remain open.
 
 2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
 from the selected hero's equipped action hand, independently of the cursor
@@ -4609,9 +4625,14 @@ the equipped chest for its accepted HUD frame and closes it when that panel
 is no longer selected. The viewport draws source GDAT category 0x14 field
 0x10 at RAW4 0x5c and child icons at 0xe5..0xec; the authentic test compares
 background and first-child pixels. PC DOS source slot indices 38..45 now
-reach the open chest through the screen hitboxes; the authentic test withdraws
-and replaces its child through slot 38. A separate M11 test clicks the RAW4
-0xe5 screen rectangle twice and checks the same transfer and closed chain.
+reach the open chest through the screen hitboxes; the authentic runtime test
+withdraws and replaces its child through slot 38. The M11 original-media
+fixture now uses the authenticated input zones for events 58..65, transfers
+the saved child through each of the eight DOS-English slots in memory, and checks the
+closed chain. The earlier M11 test used RAW4 drawing rectangles as click
+areas; its slot-38 point was an inventory pouch, and the temporary
+chest-priority workaround was removed. The same fixture now verifies that
+this pouch point cannot withdraw the chest child.
 The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory

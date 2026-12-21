@@ -33,6 +33,19 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
+
+- Restore saved host key bindings on Windows installations without a HOME environment variable.
+
+- Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
+- Route other heroes' DOS DM2 hand clicks through source input zones and return from the selected hero's hand header.
+- Allow DOS DM2 inventory portraits to switch between living heroes while the panel stays open.
+- Route all eight DOS English DM2 chest clicks through the original input rectangles; drawing rectangles no longer turn pouch clicks into chest actions.
+
+- Restore PC 3.4 outer floor ornaments and footprints at D3L2/D3R2.
+
+- Load saved M11 movement bindings at startup for CSB and other host-mapped movement.
+
 - Honor configured CSB movement keys during keydown and held movement.
 
 - Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.

@@ -2368,6 +2368,28 @@ source right-panel refresh cadence and other platforms remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+The DOS EN SKSAVE2 empty-flask regression now clicks the selected hero's
+body slot 2 through the DOS inventory input event 30. The source fit gate
+rejects the placement with ignored input; cursor, equipment, hero snapshot
+and raw/pool DB8 bytes remain unchanged. The fixture moves the original
+saved flask into the cursor in memory before the click. The same pointer
+fixture opens the modal inventory through the portrait and closes it through
+the overlapping source event-11 return rectangle; both transitions follow
+the runtime's selected hero.
+
+The DOS EN broad New Game and saved-media test now covers the SPX v4
+`skcore.cpp:2252-2258` selected-owner predicate for hand zones. Occupied
+other-hero hand items transfer out and back through authenticated input
+rectangles; a selected owner's occupied hand click returns to the viewport
+without changing the item or cursor. The fixture restores the inventory
+owner and completes the remaining saved-media interactions.
+
+The saved-media fixture now clicks another living hero's narrow portrait
+zone while the DOS inventory is modal, then clicks the original hero's zone.
+The selected inventory owner changes in both directions without closing the
+panel or changing the cursor or the two checked hand slots. This follows the
+same SPX v4 selected-owner predicate; other portrait states remain untested.
+
 Viewport floor pickup now places the detached object in the cursor for all
 editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
 cursor field follows that object. The Mac original-media floor and linked
@@ -2443,8 +2465,11 @@ frame. The existing original-media moneybox regression also passes after the
 shared blitter change. Source slot indices 38..45 now map to PC DOS chest
 hitboxes and detached slots; the original-media fixture withdraws and replaces
 its child via slot 38, and rejects index 46 without changing that slot or the
-cursor. A separate original-media M11 pointer test withdraws and replaces
-that child by clicking RAW4 0xe5 and checks the closed chain.
+cursor. A separate DOS-English original-media M11 pointer test transfers
+that child through all eight source input zones 58..65 and checks the closed chain.
+The earlier M11 test used a RAW4 drawing rectangle as a hitbox; its point
+was an inventory pouch. The corrected test also verifies that the pouch
+click does not withdraw the chest child.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns

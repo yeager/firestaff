@@ -3377,45 +3377,69 @@ static unsigned m11_dm2_mac_source_word(const uint8_t *p)
     return ((unsigned)p[0] << 8u) | p[1];
 }
 
-/* SKProject v1d653c.dat supplies rectangle IDs d1-d8 for the other
- * champions' hand slots, followed by 1fb-218 for the selected hero's 30
- * CHARSHEET slots. UI event indices are those table ordinals; the dispatcher
- * forwards event 20+ordinal to DM2_CLICK_ITEM_SLOT(event-20). */
+/* SKProject v4 skuievnt.cpp dispatches inventory events 20..65 as
+ * DM2_CLICK_ITEM_SLOT(event-20). The selected hero's 30 input rectangles
+ * differ from RAW4 image placements. SPX v4 skcore.cpp:2252-2258 gates
+ * each other-hero hand branch against the selected inventory owner. */
 static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
 {
-    static const uint16_t source_rects[46] = {
-        0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u, 0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u,
-        0x1fbu, 0x1fcu, 0x1fdu, 0x1feu, 0x1ffu, 0x200u, 0x201u, 0x202u,
-        0x203u, 0x204u, 0x205u, 0x206u, 0x207u, 0x208u, 0x209u, 0x20au,
-        0x20bu, 0x20cu, 0x20du, 0x20eu, 0x20fu, 0x210u, 0x211u, 0x212u,
-        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u,
-        0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
-        0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
-    };
+    uint16_t chest_owner, chest_slots[8];
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
-    for (int slot = 0; slot < (int)(sizeof(source_rects) / sizeof(source_rects[0]));
-         ++slot) {
-        DM2_V1_BootExpandedRectReceipt rect;
-        uint16_t chest_owner, chest_slots[8];
-        if (slot >= 38 && !dm2_v1_runtime_get_open_chest(
-                              &chest_owner, chest_slots)) break;
-        memset(&rect, 0, sizeof(rect));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, source_rects[slot], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
-            rect.rect.h <= 0) continue;
-        /* Chest panel RAW4 expanded origins use doubled screen coordinates. */
-        if (slot >= 38) { rect.rect.x /= 2; rect.rect.y /= 2; }
-        if (x >= rect.rect.x && y >= rect.rect.y &&
-            x < rect.rect.x + rect.rect.w &&
-            y < rect.rect.y + rect.rect.h) {
+    /* SPX v4 skval1.h:92,100 maps chest events 0x3a..0x41 to
+     * rect IDs 0xe5..0xec in the input tree. The GDAT input rectangles
+     * have screen positions distinct from the RAW4 drawing rectangles. */
+    if (dm2_v1_runtime_get_open_chest(&chest_owner, chest_slots)) {
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) || zone.commandId < 58u ||
+                zone.commandId > 65u ||
+                !(zone.buttonMask & button_mask)) continue;
+            if (x >= zone.x && y >= zone.y &&
+                x < zone.x + zone.w && y < zone.y + zone.h) {
+                *out_source_slot = (int)zone.commandId - 20;
+                return 1;
+            }
+        }
+    }
+    for (unsigned ordinal = 0;
+         ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+             DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+        Dm2TouchClickZonePc34Compat zone;
+        int slot;
+        if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                ordinal, &zone) || zone.commandId < 20u ||
+            zone.commandId > 27u ||
+            !(zone.buttonMask & button_mask)) continue;
+        slot = (int)zone.commandId - 20;
+        if (slot / 2 == dm2_v1_runtime_get_inventory_eye_champion_index())
+            continue;
+        if (x >= zone.x && y >= zone.y &&
+            x < zone.x + zone.w && y < zone.y + zone.h) {
             *out_source_slot = slot;
+            return 1;
+        }
+    }
+    {
+        DM2_V1_DungeonInputOwner owner;
+        DM2_V1_DungeonInputReceipt route;
+        if (dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+            dm2_v1_dungeon_input_owner_route_pc_view(&owner,
+                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                (int16_t)x, (int16_t)y, button_mask,
+                NULL, NULL, &route) && route.accepted &&
+            route.event_index >= 28u && route.event_index <= 57u) {
+            *out_source_slot = (int)route.event_index - 20;
             return 1;
         }
     }
@@ -58814,6 +58838,52 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        if (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
+            const int selected =
+                dm2_v1_runtime_get_inventory_eye_champion_index();
+            for (unsigned ordinal = 0;
+                 ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                     DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+                Dm2TouchClickZonePc34Compat zone;
+                int hero;
+                if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                        DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                        ordinal, &zone) || zone.commandId < 7u ||
+                    zone.commandId > 10u ||
+                    !(zone.buttonMask & buttonMask) ||
+                    zone.y != 0 || zone.h != 11) continue;
+                hero = (int)zone.commandId - 7;
+                /* SPX v4 skcore.cpp:2252-2258 disables the broad return
+                 * header for a hero other than glbChampionInventory. */
+                if (hero == selected || x < zone.x || y < zone.y ||
+                    x >= zone.x + zone.w || y >= zone.y + zone.h)
+                    continue;
+                if (!dm2_v1_runtime_select_status_champion(hero))
+                    return M11_GAME_INPUT_IGNORED;
+                state->inventorySelectedSlot = 0;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            /* SPX v4 skuievnt.cpp:811-821 maps inventory event 0x0b
+             * to INTERFACE_CHAMPION(4), returning to the viewport. */
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 11u &&
+                dm2_v1_runtime_select_status_champion(-1)) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;
@@ -59583,6 +59653,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                      profile->platform == DM2_PLATFORM_PC_FR) &&
                     dm2_v1_runtime_select_status_champion(
                         (int)input_receipt.event_index - 7)) {
+                    /* SPX v4 skchamp.cpp:754-808 INTERFACE_CHAMPION
+                     * toggles glbChampionInventory through this portrait
+                     * event. The modal M11 panel must follow that owner. */
+                    state->inventoryPanelActive =
+                        dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+                    state->inventorySelectedSlot =
+                        state->inventoryPanelActive ? 0 : -1;
+                    state->mapOverlayActive = 0;
                     m11_sync_dm2_state_from_runtime(state);
                     return M11_GAME_INPUT_REDRAW;
                 }
@@ -68878,9 +68956,12 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer || !blit ||
         fbW <= 0 || fbH <= 0 ||
         slot->width == 0u || slot->height == 0u ||
-        blit->width <= 0 || blit->height <= 0) return;
-    width = (int)slot->width < blit->width ? (int)slot->width : blit->width;
-    height = (int)slot->height < blit->height ? (int)slot->height : blit->height;
+        blit->width <= 0 || blit->height <= 0 || blit->srcX < 0 || blit->srcY < 0 ||
+        blit->srcX >= (int)slot->width || blit->srcY >= (int)slot->height) return;
+    width = (int)slot->width - blit->srcX;
+    height = (int)slot->height - blit->srcY;
+    if (width > blit->width) width = blit->width;
+    if (height > blit->height) height = blit->height;
     for (y = 0; y < height; ++y) {
         int dy = M11_VIEWPORT_Y + blit->dstY + y;
         int x;
@@ -68888,13 +68969,88 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
         for (x = 0; x < width; ++x) {
             int dx = M11_VIEWPORT_X + blit->dstX + x;
             int sx = dm1_v1_floor_ornament_source_x_pc34(
-                (int)slot->width, x, flipHorizontal);
+                (int)slot->width, blit->srcX + x, flipHorizontal);
             unsigned char pixel;
             if (dx < 0 || dx >= fbW) continue;
-            pixel = slot->pixels[(size_t)y * slot->width + (size_t)sx];
+            pixel = slot->pixels[(size_t)(blit->srcY + y) * slot->width + (size_t)sx];
             if (pixel != 10u)
                 framebuffer[(size_t)dy * (size_t)fbW + (size_t)dx] = pixel;
         }
+    }
+}
+
+/* PC34 F0108 uses the native bitmap dimensions and C696 anchors,
+ * rather than the fixed MEDIA009 G0206 rectangles. */
+static void m11_draw_dm1_pc34_native_floor_ornament(
+    const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
+    int relForward, int relSide, int globalIndex)
+{
+    DM1_FloorOrnamentRenderPlanPc34 plan;
+    M11_DM1ZoneBlit blit;
+    const M11_AssetSlot* slot;
+    unsigned int graphic;
+    if (!dm1_v1_floor_ornament_render_plan_pc34(
+            relForward, relSide, globalIndex, &plan)) return;
+    graphic = m11_wallset_graphic_index_for_state(
+        state, (unsigned int)plan.blit.graphicIndex);
+    slot = graphic == M11_GFX_UNAVAILABLE ? NULL :
+        M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        !dm1_v1_floor_ornament_native_plan_pc34(
+            relForward, relSide, globalIndex, slot->width, slot->height,
+            m11_dm1_use_flipped_walls(state), &plan)) return;
+    blit.graphicIndex = plan.blit.graphicIndex;
+    blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
+    blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
+    blit.width = plan.blit.width; blit.height = plan.blit.height;
+    m11_draw_dm1_floor_ornament_native_clipped(
+        slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+}
+
+/* F0108 D3L2/D3R2 have native-size C1500/C1501 zones, outside the
+ * nine fixed G0206 rectangles. The door-front aspect supplies M552 on
+ * the left and M558 on the right. For PC34 both name the same C15
+ * footprint bit. Draw it after any ordinary ornament, before DOORPASS1. */
+static void m11_draw_dm1_pc34_outer_floor_ornament(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, int side)
+{
+    M11_ViewportCell cell;
+    int indices[2], count = 0, mapIdx, i;
+    if (!m11_sample_viewport_cell(state, 3, side, &cell) || !cell.valid) return;
+    mapIdx = state->world.party.mapIndex;
+    if (cell.floorOrnamentOrdinal > 0 && mapIdx >= 0 && mapIdx < 32) {
+        int index;
+        m11_ensure_ornament_cache((M11_GameViewState*)state, mapIdx);
+        if (dm1_v1_ornament_cache_global_index_pc34(
+                state->ornamentCacheLoaded[mapIdx] ? 1 : 0,
+                state->floorOrnamentIndices[mapIdx], 16,
+                cell.floorOrnamentOrdinal, &index)) indices[count++] = index;
+    }
+    if (m11_dm1_native_scent_window_owned(state) &&
+        dm1_v1_floor_footprints_visible_pc34(&state->championScents, mapIdx,
+            cell.mapX, cell.mapY, cell.square,
+            state->world.magic.firstScentIndex, state->world.magic.lastScentIndex))
+        indices[count++] = 15;
+    for (i = 0; i < count; ++i) {
+        DM1_FloorOrnamentRenderPlanPc34 plan;
+        M11_DM1ZoneBlit blit;
+        int graphic = dm1_v1_floor_ornament_graphic_index_pc34(indices[i], 0);
+        unsigned int resolved;
+        const M11_AssetSlot* slot;
+        if (graphic < 0) continue;
+        resolved = m11_wallset_graphic_index_for_state(state, (unsigned int)graphic);
+        slot = resolved == M11_GFX_UNAVAILABLE ? NULL : M11_AssetLoader_Load(
+            (M11_AssetLoader*)&state->assetLoader, resolved);
+        if (!slot || !slot->loaded || !slot->pixels ||
+            !dm1_v1_floor_ornament_outer_plan_pc34(side, indices[i],
+                slot->width, slot->height, &plan)) continue;
+        blit.graphicIndex = plan.blit.graphicIndex;
+        blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
+        blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
+        blit.width = plan.blit.width; blit.height = plan.blit.height;
+        m11_draw_dm1_floor_ornament_native_clipped(
+            slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
     }
 }
 
@@ -68911,6 +69067,13 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     int ornamentCount;
     (void)cells;
     if (!state || !state->assetsAvailable) {
+        return;
+    }
+    if (onlyRelForward == 3 && (onlyRelSide == -2 || onlyRelSide == 2) &&
+        m11_is_dm1_source_kind(state->sourceKind) && strcmp(state->sourceId, "dm1") == 0 &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        m11_draw_dm1_pc34_outer_floor_ornament(
+            state, framebuffer, fbW, fbH, onlyRelSide);
         return;
     }
     ornamentCount = dm1_v1_floor_ornament_plan_count_pc34();
@@ -68966,19 +69129,9 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
         blit.height = plan.blit.height;
         if (m11_is_dm1_source_kind(state->sourceKind) &&
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
-            plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
-                plan.relForward, plan.relSide, ornGlobalIdx,
-                m11_dm1_use_flipped_walls(state));
-            /* F0108:3984-3998 flips the native bitmap before F0791
-             * clips it to the zone. Flipping only the zone width selects
-             * the wrong end of a wider source on right-side floor tiles. */
-            unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
-                state, (unsigned int)blit.graphicIndex);
-            const M11_AssetSlot* slot = graphicIndex == M11_GFX_UNAVAILABLE
-                ? NULL : M11_AssetLoader_Load(
-                    (M11_AssetLoader*)&state->assetLoader, graphicIndex);
-            m11_draw_dm1_floor_ornament_native_clipped(
-                slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+            m11_draw_dm1_pc34_native_floor_ornament(
+                state, framebuffer, fbW, fbH, plan.relForward, plan.relSide,
+                ornGlobalIdx);
             continue;
         }
         if (!m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
@@ -69023,6 +69176,12 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
                  * G0206 coordinate set and C15 bitmap family. */
                 (void)m11_draw_dm1_media009_floor_ornament(state, framebuffer,
                     fbW, fbH, 15, i, m11_dm1_use_flipped_walls(state));
+                continue;
+            }
+            if (m11_is_dm1_source_kind(state->sourceKind) &&
+                DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+                m11_draw_dm1_pc34_native_floor_ornament(
+                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15);
                 continue;
             }
             plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(

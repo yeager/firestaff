@@ -1,3 +1,11 @@
+## CSB saved movement bindings at startup (2026-12-21)
+
+M11 now loads ~/.firestaff/keybinds.ini after setting its default bindings
+and before starting the renderer. Previously the file was never loaded by
+the game loop, so saved CSB movement bindings were lost across launches.
+Missing files retain the defaults. The isolated remap save/load test passes
+on trv2. Live SDL input verification is tracked separately.
+
 ## CSB configured keyboard movement (2026-12-21)
 
 The gameplay keydown and held-key paths now resolve the same configured

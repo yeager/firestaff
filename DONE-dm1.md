@@ -1,3 +1,20 @@
+## PC 3.4 native floor ornament placement
+
+F0108 now uses the C696 C1502–C1510 anchors and F0635 bitmap centering for
+ordinary floor ornaments and footprints. The focused public raster test
+checks native placement against source anchors and distinguishes the former
+fixed rectangles. Full original-frame parity remains unverified.
+
+## PC 3.4 outer floor ornaments (2026-12-21)
+
+ReDMCSB DUNVIEW.C F0676/F0677 call F0108 for D3L2/D3R2, including
+front-door and footprint paths. The renderer now uses native bitmap sizes,
+C1500/C1501 anchors, viewport clipping and the right-side flip. A public
+M11 draw regression covers ordinary ornaments and both door orientations
+with a synthetic asymmetric bitmap. Original PC34 C696 anchors and bitmap
+dimensions were checked locally. Full original-frame pixel parity remains
+unverified.
+
 ## PC 3.4 multilingual scent window (2026-12-21)
 
 ReDMCSB F0267, F0331 and F0108 share the native scent window for I34E
@@ -9681,6 +9698,16 @@ fifth plate `(20,3)` at tick32668. Sensor263 SET targets upper launcher
 tick32670 while the native upper fireball launched. HP stayed
 `36/45/8`; the chest and Green Gem retained unique owners. No pose
 or resource write was used. One plate remains.
+
+The sixth opt-in original-media replay reclaimed `0x1827` from fourth
+plate `(19,4)` through rendered floor input; sensor259 queued no CLEAR.
+It dropped that same uniquely owned weight on sixth plate `(20,4)`
+at tick32686. Sensor260 SET targets lower launcher `(22,4)` cell3.
+The party moved west and, after a bounded native movement gate, north
+to `(18,3,E)` at tick32690. The lower fireball launched and HP stayed
+`36/45/8`. All six source sensors have been activated through public
+input without a pose or resource write. Door74 and the RA Key remain
+open in this continuous replay.
 
 ## PC 3.4 teleporter field packing
 

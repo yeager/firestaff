@@ -22,9 +22,13 @@ static int expect(int cond, const char* msg) {
 }
 
 int main(void) {
-    char tmpTemplate[] = "/tmp/firestaff-m11-remap-XXXXXX";
+    char tmpTemplate[1024];
+    const char* scratch = getenv("TMPDIR");
     const char* configPath;
 
+    if (!scratch || !*scratch) scratch = ".";
+    if (snprintf(tmpTemplate, sizeof(tmpTemplate), "%s/firestaff-m11-remap-XXXXXX",
+                 scratch) >= (int)sizeof(tmpTemplate)) return 1;
     if (!mkdtemp(tmpTemplate)) {
         perror("mkdtemp");
         return 1;
@@ -76,6 +80,21 @@ int main(void) {
     if (!expect(M11_Input_ActionForScancode(SDL_SCANCODE_SPACE) == M11_ACTION_COUNT,
                 "old attack default should not remain bound after reload")) return 1;
 
+    if (!expect(m11_test_setenv("USERPROFILE", tmpTemplate) == 0,
+                "set USERPROFILE") ||
+        !expect(m11_test_setenv("HOME", "") == 0, "clear HOME")) return 1;
+    configPath = M11_Input_GetConfigPath();
+    if (!expect(strstr(configPath, tmpTemplate) != NULL,
+                "config should fall back to USERPROFILE when HOME is absent") ||
+        !expect(M11_Input_Load() == 1, "load from USERPROFILE")) return 1;
+
+    remove(configPath);
+    {
+        char configDir[sizeof(tmpTemplate) + sizeof("/.firestaff")];
+        snprintf(configDir, sizeof(configDir), "%s/.firestaff", tmpTemplate);
+        rmdir(configDir);
+        rmdir(tmpTemplate);
+    }
     puts("ok: M11 input remap persists a minimal primary/secondary binding round-trip");
     return 0;
 }

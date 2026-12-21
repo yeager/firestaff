@@ -1290,6 +1290,9 @@ static int dos_resume_food_consume_input(
             dm2_v1_runtime_get_leader_hand_object() == original_hand &&
             dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) &&
             after.food == before.food) {
+            if (inventory_opened && M11_GameView_HandleInput(view,
+                    M12_MENU_INPUT_INVENTORY_TOGGLE) != M11_GAME_INPUT_REDRAW)
+                return 0;
             puts("PASS: authentic DM2 DOS mouth event rejects food held by a dead leader");
             return 1;
         }
@@ -1340,6 +1343,9 @@ static int dos_resume_food_consume_input(
                     0u) &&
             have_after && after.food > before.food &&
             after.food == expected_food) {
+            if (inventory_opened && M11_GameView_HandleInput(view,
+                    M12_MENU_INPUT_INVENTORY_TOGGLE) != M11_GAME_INPUT_REDRAW)
+                return 0;
             puts("PASS: authentic DM2 DOS mouth event consumes the leader's GDAT food item");
             return 1;
         }
@@ -1789,37 +1795,36 @@ static int dos_select_inventory_eye_through_portrait(
 static int dos_inventory_source_rect_unique_point(
     DM2_V1_BootProfile *profile, int source_slot, int *out_x, int *out_y)
 {
-    DM2_V1_BootExpandedRectReceipt target;
-    uint16_t target_id;
+    DM2_V1_DungeonInputOwner owner;
     if (!profile || source_slot < 0 || source_slot >= 38 || !out_x || !out_y)
         return 0;
-    target_id = source_slot < 8
-        ? (uint16_t)(0x00d1u + source_slot)
-        : (uint16_t)(0x01fbu + source_slot - 8);
-    if (
-        !dm2_v1_boot_query_expanded_rect_receipt(
-            profile, target_id, &target) ||
-        !target.valid || target.rect.x < 0 || target.rect.y < 0 ||
-        target.rect.w <= 0 || target.rect.h <= 0) return 0;
-    for (int y = target.rect.y; y < target.rect.y + target.rect.h; ++y) {
-        for (int x = target.rect.x; x < target.rect.x + target.rect.w; ++x) {
-            int overlaps_earlier = 0;
-            for (int earlier = 0; earlier < source_slot; ++earlier) {
-                DM2_V1_BootExpandedRectReceipt prior;
-                const uint16_t prior_id = earlier < 8
-                    ? (uint16_t)(0x00d1u + earlier)
-                    : (uint16_t)(0x01fbu + earlier - 8);
-                if (!dm2_v1_boot_query_expanded_rect_receipt(
-                        profile, prior_id, &prior) ||
-                    !prior.valid) continue;
-                if (x >= prior.rect.x && y >= prior.rect.y &&
-                    x < prior.rect.x + prior.rect.w &&
-                    y < prior.rect.y + prior.rect.h) {
-                    overlaps_earlier = 1;
-                    break;
-                }
-            }
-            if (!overlaps_earlier) {
+    if (source_slot < 8) {
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) ||
+                zone.commandId != (unsigned)(20 + source_slot) ||
+                !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+                zone.w <= 0 || zone.h <= 0) continue;
+            *out_x = zone.x + zone.w / 2;
+            *out_y = zone.y + zone.h / 2;
+            return 1;
+        }
+        return 0;
+    }
+    if (!dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5))
+        return 0;
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            if (dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == (unsigned)(20 + source_slot)) {
                 *out_x = x;
                 *out_y = y;
                 return 1;
@@ -2686,10 +2691,7 @@ static int dos_inventory_item_click_roundtrip(
                     !dos_click_source_event(
                         view, &owner, 7u + (unsigned)champion, 0) ||
                     dm2_v1_runtime_get_inventory_eye_champion_index() !=
-                        champion ||
-                    M11_GameView_HandleInput(
-                        view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
-                        M11_GAME_INPUT_REDRAW) return 0;
+                        champion || !view->inventoryPanelActive) return 0;
             }
             break;
         }
@@ -2700,16 +2702,13 @@ static int dos_inventory_item_click_roundtrip(
     for (int slot = 13; slot < 30; ++slot) {
         uint32_t item = dm2_v1_runtime_get_champion_inventory_object(
             (uint8_t)champion, (uint8_t)slot);
-        DM2_V1_BootExpandedRectReceipt rect;
         M11_GameInputResult input_result;
+        int click_x, click_y;
         if (item == 0u || item == 0xffffu) continue;
-        memset(&rect, 0, sizeof(rect));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, (uint16_t)(0x01fbu + slot), &rect) ||
-            !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0) continue;
+        if (!dos_inventory_source_rect_unique_point(
+                profile, 8 + slot, &click_x, &click_y)) continue;
         input_result = M11_GameView_HandlePointerButton(
-            view, rect.rect.x + rect.rect.w / 2,
-            rect.rect.y + rect.rect.h / 2,
+            view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         {
             const uint32_t slot_after =
@@ -2745,8 +2744,7 @@ static int dos_inventory_item_click_roundtrip(
             return 0;
         }
         input_result = M11_GameView_HandlePointerButton(
-            view, rect.rect.x + rect.rect.w / 2,
-            rect.rect.y + rect.rect.h / 2,
+            view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (input_result != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_champion_inventory_object(
@@ -2788,7 +2786,8 @@ static int dos_inventory_other_hand_clicks(
     int eye_champion;
     int opened_here = 0;
     unsigned int transfers = 0u;
-    unsigned int rejected_owner_clicks = 0u;
+    unsigned int selected_owner_returns = 0u;
+    int portrait_switched = 0;
 
     if (!view || !profile) return 0;
     if (!view->inventoryPanelActive) {
@@ -2800,6 +2799,60 @@ static int dos_inventory_other_hand_clicks(
     }
     eye_champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     if (eye_champion < 0 || eye_champion >= 4) return 0;
+
+    for (int other = 0; other < dm2_v1_runtime_get_champion_count(); ++other) {
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        int other_x = -1, other_y = -1;
+        int eye_x = -1, eye_y = -1;
+        if (other == eye_champion ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)other, &hero) ||
+            hero.cur_hp <= 0) continue;
+        const uint32_t cursor_before =
+            dm2_v1_runtime_get_leader_hand_object();
+        const uint32_t owner_hand_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)eye_champion, 0);
+        const uint32_t other_hand_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)other, 0);
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) ||
+                !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+                zone.y != 0 || zone.h != 11) continue;
+            if (zone.commandId == (unsigned)(7 + other)) {
+                other_x = zone.x + zone.w / 2;
+                other_y = zone.y + zone.h / 2;
+            }
+            if (zone.commandId == (unsigned)(7 + eye_champion)) {
+                eye_x = zone.x + zone.w / 2;
+                eye_y = zone.y + zone.h / 2;
+            }
+        }
+        if (other_x < 0 || eye_x < 0 ||
+            M11_GameView_HandlePointerButton(view, other_x, other_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view->inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != other ||
+            M11_GameView_HandlePointerButton(view, eye_x, eye_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view->inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != eye_champion ||
+            dm2_v1_runtime_get_leader_hand_object() != cursor_before ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)eye_champion, 0) != owner_hand_before ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)other, 0) != other_hand_before)
+            return 0;
+        portrait_switched = 1;
+        puts("PASS: original DOS inventory portrait switches between living heroes");
+        break;
+    }
+    if (!portrait_switched) return 0;
 
     for (int source_slot = 0; source_slot < 8; ++source_slot) {
         const int champion = source_slot / 2;
@@ -2820,18 +2873,30 @@ static int dos_inventory_other_hand_clicks(
         if (champion == eye_champion) {
             const uint32_t held_before =
                 dm2_v1_runtime_get_leader_hand_object();
-            if (M11_GameView_HandlePointerButton(
-                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-                    M11_GAME_INPUT_IGNORED ||
+            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (result != M11_GAME_INPUT_REDRAW || view->inventoryPanelActive ||
+                dm2_v1_runtime_get_inventory_eye_champion_index() != -1 ||
                 dm2_v1_runtime_get_champion_inventory_object(
                     (uint8_t)champion, (uint8_t)hand) != item ||
                 dm2_v1_runtime_get_leader_hand_object() != held_before) {
                 fprintf(stderr,
-                        "DM2 DOS hand click for selected inventory owner %d was not rejected\n",
-                        champion);
+                        "DM2 DOS selected inventory owner %d hand did not return to viewport at %d,%d result=%d panel=%d eye=%d\n",
+                        champion, x, y, result, view->inventoryPanelActive,
+                        dm2_v1_runtime_get_inventory_eye_champion_index());
                 return 0;
             }
-            ++rejected_owner_clicks;
+            {
+                DM2_V1_DungeonInputOwner owner;
+                if (!dm2_v1_dungeon_input_owner_init(
+                        &owner, profile->graphics_md5) ||
+                    !dos_click_source_event(view, &owner,
+                        7u + (unsigned)champion, 0) ||
+                    !view->inventoryPanelActive ||
+                    dm2_v1_runtime_get_inventory_eye_champion_index() !=
+                        champion) return 0;
+            }
+            ++selected_owner_returns;
             continue;
         }
 
@@ -2918,11 +2983,11 @@ static int dos_inventory_other_hand_clicks(
     }
 
     if (transfers > 0u)
-        printf("PASS: authentic DM2 DOS hand rectangles round-trip %u other-hero items; rejected %u selected-owner clicks\n",
-               transfers, rejected_owner_clicks);
+        printf("PASS: authentic DM2 DOS hand rectangles round-trip %u other-hero items; %u selected-owner clicks return to viewport\n",
+               transfers, selected_owner_returns);
     else
-        printf("SKIP: this DM2 DOS save has no occupied non-owner hand rectangle (rejected %u selected-owner clicks)\n",
-               rejected_owner_clicks);
+        printf("SKIP: this DM2 DOS save has no occupied non-owner hand rectangle (%u selected-owner clicks return to viewport)\n",
+               selected_owner_returns);
     if (opened_here && M11_GameView_HandleInput(
             view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
             M11_GAME_INPUT_REDRAW) return 0;
@@ -3212,9 +3277,9 @@ static int nonpc_title_resume_rejects_dos_saves(
  * when a host save row happens to be selected. */
 static int dos_french_title_enter(const char *archive)
 {
-    M11_GameViewState view;
+    static M11_GameViewState view;
     M11_GameLaunchSpec spec;
-    uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    static uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
     int ok;
 
     if (!file_readable(archive)) {
@@ -4980,6 +5045,15 @@ int main(int argc, char **argv)
                     framebuffer[y * M11_FB_WIDTH + x];
         if (changed_text_pixels == 0) {
             fputs("FAIL: selected DM2 DOS source stat text changed no RAW4 placement pixels\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (M11_GameView_HandlePointerButton(&view, 209, 44,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            view.inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
+            fputs("FAIL: DOS status pane return control did not close inventory\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

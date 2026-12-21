@@ -16829,6 +16829,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             (void)FSP_SetEnv("SDL_VIDEODRIVER", "dummy", 0);
         }
     }
+    /* Load the host movement bindings before the first gameplay input.
+     * Missing configuration retains the defaults. */
+    M11_Input_SetDefaults();
+    (void)M11_Input_Load();
     m11_apply_persisted_window_size(&runtimeOptions);
     /* Enable the disk-backed automation manifest only on request. It writes
      * ~/.firestaff/accessibility.json atomically from M11_GameView_Draw();
