@@ -105,6 +105,27 @@ int nexus_v1_scene_init_platform_first_background(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
     size_t vdp1_vram_size);
 
+/* Project 06086F52 through its wait boundary. Returns 1 when complete,
+ * 2 when the framebuffer request awaits an interrupt, and 0 on invalid input. */
+int nexus_v1_scene_request_framebuffer(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Check the two flags waited on by 06086F52 after a pending request. */
+int nexus_v1_scene_poll_framebuffer(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the second background and its VRAM initialization through
+ * 06037DE4. The following framebuffer request is separate. */
+int nexus_v1_scene_init_platform_second_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
+/* Apply the third background and its VRAM initialization through
+ * 06037E38. The following framebuffer request is separate. */
+int nexus_v1_scene_init_platform_third_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

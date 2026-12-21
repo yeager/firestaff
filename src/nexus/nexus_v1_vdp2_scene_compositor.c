@@ -355,6 +355,91 @@ int nexus_v1_scene_init_platform_first_background(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_init_platform_second_background(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    uint8_t registers[0x120] = {0};
+    uint8_t *config;
+    uint32_t priority;
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    priority = bus_long(ram + 0x4b950U);
+    if (priority > 7U) return 0;
+    config = ram + 0x80b44U;
+    memset(config, 0, 9);
+    config[0] = config[5] = 1;
+    config[10] = config[11] = 0;
+    for (unsigned i = 12; i < 28; i += 4) {
+        config[i] = 0x25; config[i + 1] = 0xe5;
+        config[i + 2] = 0xc0; config[i + 3] = 0;
+    }
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_1(ram, size, verified, registers, sizeof(registers)) ||
+        !nexus_v1_vdp2_normal_maps(ram, size, verified, 1, registers, sizeof(registers)))
+        return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] |= 2U;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    if (!nexus_v1_vdp2_scene_priority(ram, size, verified, 8, (uint8_t)priority))
+        return 0;
+    memset(vram + 0x20000U, 0, 64);
+    for (unsigned i = 0x5c000U; i < 0x60000U; i += 4) {
+        vram[i] = vram[i + 1] = vram[i + 3] = 0;
+        vram[i + 2] = 0x10;
+    }
+    return 1;
+}
+
+int nexus_v1_scene_init_platform_third_background(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    uint8_t registers[0x120] = {0};
+    uint8_t *config;
+    uint32_t priority;
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    priority = bus_long(ram + 0x4b954U);
+    if (priority > 7U) return 0;
+    config = ram + 0x80b90U;
+    memset(config, 0, 9);
+    config[0] = config[5] = 1;
+    config[10] = config[11] = 0;
+    for (unsigned i = 12; i < 28; i += 4) {
+        config[i] = 0x25; config[i + 1] = 0xe6;
+        config[i + 2] = config[i + 3] = 0;
+    }
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_2(ram, size, verified, registers, sizeof(registers)))
+        return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] |= 4U;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    if (!nexus_v1_vdp2_scene_priority(ram, size, verified, 16, (uint8_t)priority))
+        return 0;
+    memset(vram + 0x64000U, 0, 64);
+    for (unsigned i = 0x60000U; i < 0x64000U; i += 4) {
+        vram[i] = vram[i + 1] = 0;
+        vram[i + 2] = 0x32; vram[i + 3] = 0;
+    }
+    return 1;
+}
+
+int nexus_v1_scene_request_framebuffer(uint8_t *ram, size_t size, int verified)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06086F52 returns immediately when the system is disabled. */
+    if (!bus_long(ram + 0x9742cU)) return 1;
+    ram[0x97434] = ram[0x97435] = ram[0x97436] = 0;
+    ram[0x97437] = 1;
+    return 2;
+}
+
+int nexus_v1_scene_poll_framebuffer(const uint8_t *ram, size_t size, int verified)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    return bus_long(ram + 0x97434U) || bus_long(ram + 0x97438U) ? 2 : 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

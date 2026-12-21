@@ -78228,6 +78228,27 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             --scratch ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(nexus_vdp2_start_priorities_sh2 PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_platform_third_background_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_platform_third_background_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_platform_third_background_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_platform_second_background_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_platform_second_background_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_platform_second_background_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_platform_framebuffer_request_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_platform_framebuffer_request_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_platform_framebuffer_request_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
     add_test(NAME nexus_platform_first_background_sh2
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_platform_first_background_sh2.py

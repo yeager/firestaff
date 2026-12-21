@@ -18,6 +18,33 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-third-background-probe")) {
+        static uint8_t vram[0x80000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vram, 1, sizeof(vram), stdin) != sizeof(vram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_init_platform_second_background(ram, sizeof(ram), 1,
+                vram, sizeof(vram)) ||
+            !nexus_v1_scene_init_platform_third_background(ram, sizeof(ram), 1,
+                vram, sizeof(vram))) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vram, 1, sizeof(vram), stdout) == sizeof(vram) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--platform-second-background-probe")) {
+        static uint8_t vram[0x80000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vram, 1, sizeof(vram), stdin) != sizeof(vram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_init_platform_second_background(ram, sizeof(ram), 1,
+                vram, sizeof(vram))) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vram, 1, sizeof(vram), stdout) == sizeof(vram) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--platform-framebuffer-request-probe")) {
+        int result;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !(result = nexus_v1_scene_request_framebuffer(ram, sizeof(ram), 1))) return 1;
+        if (fwrite(ram, 1, sizeof(ram), stdout) != sizeof(ram)) return 1;
+        return fputc(result, stdout) == EOF;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-first-background-probe")) {
         static uint8_t vram[0x80000];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
