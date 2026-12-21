@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore native Atari CSB stair bitmap selection, placement and clipping.
+
 - Play DM2 Amiga CD.DAT-selected P41A modules through the SDL music stream using statically linked libxmp-lite.
 
 - Correct CSB Amiga D1 side-wall ornament bitmap selection.

@@ -4740,6 +4740,15 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
         return 0;
     }
 
+    /* Atari F0104/F0105 use native frame rectangles and source offsets,
+     * rather than MEDIA720's coordinate-set placement. */
+    if (state->stairs_blit_callback && graphic_index > 0 &&
+        dm1_viewport_3d_media720_stairs_graphic(state, zone_index) ==
+            graphic_index)
+        return state->stairs_blit_callback(state->stairs_blit_user_data,
+            pixels, width, height, zone_index, flipped,
+            state->viewport_pixels, state->viewport_stride);
+
     /* F31 F0104/F0105 uses native F0635 zones for floor-pit overlays.
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */

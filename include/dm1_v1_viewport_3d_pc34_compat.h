@@ -231,6 +231,11 @@ typedef int (*DM1_ViewportFloorPitGeometryCallback)(
     void *user_data, int graphic_index, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
 
+/* Optional platform-owned native stair blit, including source clipping. */
+typedef int (*DM1_ViewportStairsBlitCallback)(
+    void *user_data, const uint8_t *source, int width, int height,
+    int zone_index, int flipped, uint8_t *destination, int stride);
+
 /* Optional native F0635 placement for source-owned F0108 floor ornaments. */
 typedef int (*DM1_ViewportFloorOrnamentGeometryCallback)(
     void *user_data, int graphic_index, int zone_index,
@@ -1121,7 +1126,7 @@ typedef struct {
     /* CSB MEDIA720 F0129 uses 6.6 half-step source sampling. */
     bool wall_ornament_redmcsb_sampling;
 
-    /* MEDIA720 F0096 wall-set base for native stair graphics, or zero. */
+    /* F0096 native stair base; zero leaves source stairs unbound. */
     int media720_stairs_base;
 
     /* Last D3L2/D3R2 source-ordered F0115/door/field runtime decision.
@@ -1142,6 +1147,8 @@ typedef struct {
      * its field/thing pass on the D0/D1 corridor and pit routes. */
     DM1_ViewportPreSquareDrawCallback ceiling_pit_draw_callback;
     void *ceiling_pit_draw_user_data;
+    DM1_ViewportStairsBlitCallback stairs_blit_callback;
+    void *stairs_blit_user_data;
 } DM1_Viewport3DState;
 
 /* ────────────────────────────────────────────────────────────────────────────

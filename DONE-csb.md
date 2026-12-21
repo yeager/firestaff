@@ -1,3 +1,10 @@
+## Atari native stair bitmap placement
+
+ST20/ST21 now bind the F0096 wall-set stair base and use the Atari
+F0104/F0105 native frame rectangles, clipping and flips. The focused viewport
+test passes 6,702 checks on trv2. Its D3R raster check fails on the previous
+implementation. Full original-frame parity remains unverified.
+
 ## Amiga D1 wall ornament bitmap selection
 
 ReDMCSB F0107 selects the side bitmap for D1L/D1R and the front bitmap
