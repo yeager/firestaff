@@ -5026,3 +5026,16 @@ allocation longwords and the following accumulator. Its SH-2 regression
 checks all 32 individual mask bits and several combined masks against
 original execution. The caller still supplies the mask and owns the
 subsequent allocation decisions.
+
+The native VRAM bank allocator now follows 060859F6 for the single
+allocation masks and the platform's combined 4013C mask. It updates the
+register shadows through the effects of 0608D904. The SH-2 comparison
+covers 108 allocation cases across three display modes, including
+occupied slots and the combined platform request. Exhaustion is exposed
+as a zero address by the native API. The retail function can leave a
+small slot offset in its return register on exhaustion.
+
+The priority helper implements the writes of 06085B04. The title normal
+background operation uses it to update the selected priority byte and
+dirty flags. The SH-2 comparison covers 105 cases, including individual
+selector bits and overlapping masks.

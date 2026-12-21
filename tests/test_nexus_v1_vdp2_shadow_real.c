@@ -18,6 +18,26 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 4 && !strcmp(argv[1], "--priority-probe")) {
+        unsigned long mask = strtoul(argv[2], NULL, 0), value = strtoul(argv[3], NULL, 0);
+        if (mask > UINT32_MAX || value > 255 ||
+            fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_priority(ram, sizeof(ram), 1, (uint32_t)mask, (uint8_t)value))
+            return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--vram-allocate-probe")) {
+        unsigned long mask = strtoul(argv[2], NULL, 0);
+        uint32_t address;
+        uint8_t bytes[4];
+        if (mask > UINT32_MAX || fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fgetc(stdin) != EOF) return 1;
+        address = nexus_v1_vdp2_scene_allocate_vram_bank(ram, sizeof(ram), 1, (uint32_t)mask);
+        bytes[0] = (uint8_t)(address >> 24); bytes[1] = (uint8_t)(address >> 16);
+        bytes[2] = (uint8_t)(address >> 8); bytes[3] = (uint8_t)address;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(bytes, 1, 4, stdout) == 4 ? 0 : 1;
+    }
     if (argc == 3 && !strcmp(argv[1], "--vram-mask-probe")) {
         unsigned long mask = strtoul(argv[2], NULL, 0);
         if (mask > UINT32_MAX || fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
@@ -92,8 +112,7 @@ int main(int argc, char **argv)
             memcpy(saved, expected, sizeof(saved));
             if (enabled) saved[0x21] |= (uint8_t)(1U << layer);
             else saved[0x21] &= (uint8_t)~(1U << layer);
-            saved[offset] = (uint8_t)((saved[offset] & 0xf0U) |
-                                     (enabled ? priorities[layer] : 0U));
+            saved[offset] = (uint8_t)(enabled ? priorities[layer] : 0U);
             if (!nexus_v1_vdp2_scene_project_normal_display(ram, sizeof(ram), 1,
                     layer, enabled, actual, sizeof(actual)) ||
                 memcmp(actual, saved, sizeof(actual))) return 5;

@@ -46,6 +46,19 @@ int nexus_v1_vdp2_scene_color_ram_control(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_clear_vram_mask(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint32_t mask);
 
+/* Allocate a VRAM bank for a single mask from 0100 through 8000 or
+ * the platform's combined mask 4013C.
+ * Returns its Saturn bus address, or zero when no bank is available.
+ * In display modes 0 through 2, the retail routine clears the old allocation
+ * for the mask even when no slot is available. Unsupported inputs leave RAM
+ * unchanged. Exhaustion is reported as zero. */
+uint32_t nexus_v1_vdp2_scene_allocate_vram_bank(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask);
+
+/* Apply the selected priority fields with the byte value from 06085B04. */
+int nexus_v1_vdp2_scene_priority(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask, uint8_t priority);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

@@ -65,6 +65,87 @@ int nexus_v1_vdp2_scene_clear_vram_mask(uint8_t *ram, size_t size,
     return 1;
 }
 
+uint32_t nexus_v1_vdp2_scene_allocate_vram_bank(uint8_t *ram, size_t size,
+    int verified, uint32_t mask)
+{
+    unsigned mode, count, stride;
+    if (!ram || size != 0x100000U || !verified ||
+        (mask != 0x4013cU &&
+         (mask < 0x100U || mask > 0x8000U || (mask & (mask - 1U))))) return 0;
+    mode = (bus_word(ram + 0x95286U) >> 12U) & 3U;
+    if (mode == 3U) return 0;
+    if (!nexus_v1_vdp2_scene_clear_vram_mask(ram, size, verified, mask) ||
+        ram[0x961cc] || ram[0x961cd] || ram[0x961ce] || ram[0x961cf]) return 0;
+    /* 060859F6 searches four or eight allocation slots. The platform
+     * initializer requests one slot per call with a zero byte offset. */
+    count = mode == 1U ? 8U : 4U;
+    stride = mode == 2U ? 0x400U : 0x200U;
+    for (unsigned i = 0; i < count; ++i) {
+        uint8_t *slot = ram + 0x961acU + 4U * i;
+        if (slot[0] || slot[1] || slot[2] || slot[3]) continue;
+        slot[0] = (uint8_t)(mask >> 24U);
+        slot[1] = (uint8_t)(mask >> 16U);
+        slot[2] = (uint8_t)(mask >> 8U);
+        slot[3] = (uint8_t)mask;
+        /* 0608D904 publishes the selected bank in the affected shadows. */
+        if (mask & 0x100U) {
+            uint16_t control = bus_word(ram + 0x9616aU);
+            control = (uint16_t)((control & 0xff0fU) | (i << 4U));
+            ram[0x9616a] = (uint8_t)(control >> 8U);
+            ram[0x9616b] = (uint8_t)control;
+            ram[0x961a4] |= 0x80U;
+        }
+        if (mask == 0x4013cU) {
+            uint16_t control;
+            uint16_t flags = bus_word(ram + 0x95298U);
+            control = (uint16_t)(i | (i << 4U) | (i << 8U) | (i << 12U));
+            flags &= (uint16_t)~0x0f00U;
+            ram[0x96168] = (uint8_t)(control >> 8U);
+            ram[0x96169] = (uint8_t)control;
+            ram[0x95298] = (uint8_t)(flags >> 8U);
+            ram[0x95299] = (uint8_t)flags;
+            ram[0x961a4] |= 0x80U;
+            ram[0x961a8] = ram[0x961a9] = ram[0x961aa] = 0;
+            ram[0x961ab] = (uint8_t)i;
+        }
+        return UINT32_C(0x25f00000) + i * stride;
+    }
+    return 0;
+}
+
+int nexus_v1_vdp2_scene_priority(uint8_t *ram, size_t size, int verified,
+    uint32_t mask, uint8_t priority)
+{
+    static const struct {
+        uint32_t bit;
+        unsigned offset;
+        uint16_t keep;
+        unsigned shift;
+        uint8_t dirty;
+    } fields[] = {
+        {0x100,0x96174,0xfff0,0,64}, {0x200,0x96174,0xf0ff,8,64},
+        {0x400,0x96176,0xfff0,0,64}, {0x800,0x96176,0xf0ff,8,64},
+        {0x1000,0x96178,0xfff0,0,64}, {0x2000,0x96178,0xf0ff,8,64},
+        {0x4000,0x9617a,0xfff0,0,64}, {0x8000,0x9617a,0xf0ff,8,64},
+        {4,0x9617c,0xff00,0,32}, {2,0x9617c,0xff00,0,32},
+        {8,0x9617c,0x00ff,8,32}, {0x80,0x9617c,0x00ff,8,32},
+        {0x10,0x9617e,0xff00,0,32}, {0x20,0x9617e,0x00ff,8,32},
+        {1,0x96180,0x0000,0,32}
+    };
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* Preserve the original order when multiple selectors overlap. */
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i) {
+        uint16_t word;
+        if (!(mask & fields[i].bit)) continue;
+        word = (uint16_t)((bus_word(ram + fields[i].offset) & fields[i].keep) |
+                          ((unsigned)priority << fields[i].shift));
+        ram[fields[i].offset] = (uint8_t)(word >> 8U);
+        ram[fields[i].offset + 1U] = (uint8_t)word;
+        ram[0x961a4] |= fields[i].dirty;
+    }
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)
@@ -122,10 +203,9 @@ int nexus_v1_vdp2_scene_project_normal_display(
     else bgon &= (uint16_t)~(1U << layer);
     registers[0x20] = (uint8_t)(bgon >> 8U);
     registers[0x21] = (uint8_t)bgon;
-    /* 06085b04 replaces the selected priority nibble. */
+    /* 06085b04 replaces the selected priority byte. */
     offset = 0xf8U + (layer ^ 1U);
-    registers[offset] = (uint8_t)((registers[offset] & 0xf0U) |
-                                  (priority & 0x0fU));
+    registers[offset] = (uint8_t)priority;
     return 1;
 }
 

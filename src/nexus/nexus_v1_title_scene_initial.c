@@ -4,6 +4,7 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_scene_vdp1_packet.h"
 #include "nexus_v1_vdp1_raster_state.h"
 
@@ -1453,10 +1454,9 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     else ram[0x95299] &= (uint8_t)~(1U << layer);
     /* Publish the selected format and map fields to the register shadow. */
     memcpy(ram + 0x952a0, map_registers + 0x28, 0x28);
-    /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
-    ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
-        (uint8_t)(enabled ? priority : 0);
-    ram[0x961a4] |= 0x20U;
+    /* 06085B04 selects the normal-background priority byte. */
+    if (!nexus_v1_vdp2_scene_priority(ram, ram_size, verified, 4U << layer,
+                                      (uint8_t)(enabled ? priority : 0))) return 0;
     if (layer == 0U && !ram[0x97404] && !ram[0x97405])
         initial_store_word(ram + 0x97404, 1);
     return 1;

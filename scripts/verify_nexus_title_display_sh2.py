@@ -42,6 +42,7 @@ def main():
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"), str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
+                        str(root / "src/nexus/nexus_v1_vdp2_scene_compositor.c"),
                         "-o", str(work / "native.so")], check=True)
         native = ctypes.CDLL(str(work / "native.so")).run
         native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
