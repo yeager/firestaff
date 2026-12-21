@@ -1,3 +1,9 @@
+## FM Towns stair door occlusion
+
+The Towns stair pass now replays nearer opaque door pixels captured
+from the actual door raster pass. Focused trv2 tests cover transparency,
+flips and overlap. Original-media pixel parity remains unverified.
+
 ## FM Towns stair rendering
 
 The Towns Japanese runtime now binds the raw stair tile in visible source cells 1–15 and
