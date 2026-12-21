@@ -336,6 +336,25 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             ):
                 raise ValueError("Composed submission differs")
 
+    # Unsupported modes and unverified images must fail before any stores.
+    # A visibility rejection must succeed without allocating a command.
+    for verified, mode, culled in ((0, 0, False), (1, 0x300, False), (1, 0, True)):
+        changed = bytearray(image)
+        changed[0x96880+48:0x96880+52] = mode.to_bytes(4, "big")
+        if culled:
+            vis = int.from_bytes(changed[node-BASE+8:node-BASE+12], "big") - BASE
+            changed[vis:vis+4] = (0x80000000).to_bytes(4, "big")
+        buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+        result = Submission()
+        ctypes.memset(ctypes.byref(result), 0x5a, ctypes.sizeof(result))
+        before = bytes(result)
+        ok = submit(buf, len(changed), verified, node, 0, 65536, 0x80000, ctypes.byref(result))
+        if buf.raw != changed or bool(ok) != culled:
+            raise ValueError("Submission rejection changed RAM or returned the wrong status")
+        if (culled and (result.submitted or result.address or result.bucket)) or (
+                not culled and bytes(result) != before):
+            raise ValueError("Submission rejection changed the wrong output")
+
 
 def check_allocate(image, node, allocate):
     for empty in (False, True):
