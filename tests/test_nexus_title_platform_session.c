@@ -13,8 +13,9 @@ int main(void)
     static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
     static uint8_t pixels[NEXUS_FB_W * NEXUS_FB_H * 4U], previous_pixels[sizeof(pixels)];
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
-    const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+    const Nexus_V1_TitleGridMeshLayout expected_layout = {0x0606a514, 0x0606a53c,
         0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+    Nexus_V1_TitleGridMeshLayout layout, saved_layout;
     /* Retained traversal bounds exercise composition. They do not establish
      * pixel parity for the newly bootstrapped pose. */
     const Nexus_V1_TitleDepthBounds depth = {-450677, -6553}, invalid = {0, -1};
@@ -34,6 +35,13 @@ int main(void)
         fgetc(stdin) != EOF ||
         !nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
             vram, sizeof(vram), &head)) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
+    if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
+        memcmp(&layout, &expected_layout, sizeof(layout))) return 1;
+    saved_layout = layout;
+    dm[0] ^= 1;
+    if (nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
+        memcmp(&layout, &saved_layout, sizeof(layout))) return 1;
+    dm[0] ^= 1;
     /* The platform's initial VDP1 command is an end command. */
     vram[0] = 0x80;
     memcpy(saved, ram, sizeof(ram));
@@ -63,7 +71,7 @@ int main(void)
     nexus_v1_retail_title_menu_init(&state);
 #define INSTALL(phase, bounds) nexus_v1_title_session_install_from_platform(phase, &title, \
     dgn, sizeof(dgn), dm, sizeof(dm), 0, ram, sizeof(ram), vram, sizeof(vram), \
-    0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, &layout, bounds, &hw, \
+    0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, NULL, bounds, &hw, \
     parent, parent, &state, capacity)
     if (INSTALL(NEXUS_PLATFORM_WAIT_TITLE_VIDEO, &depth)) { fprintf(stderr, "Unexpected early admission\n"); goto done; }
     if (!INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth)) { fprintf(stderr, "Platform session installation failed\n"); goto done; }

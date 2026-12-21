@@ -45,6 +45,7 @@ typedef struct {
  * allocator state in the seed images and the owned allocation addresses.
  * The RAM seed also contains initialized VDP2 shadows for the title
  * boundary. The caller supplies depth bounds from the title scene traversal.
+ * A NULL layout reads the fixed geometry addresses from authenticated DM.BIN.
  * Hardware display state must describe the same title boundary. The seed
  * images remain unchanged, and failure preserves the previous session. */
 int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
@@ -61,6 +62,7 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
 
 /* Install from the completed platform bootstrap and its matching VDP1 image.
  * The caller supplies the scene traversal bounds and hardware state.
+ * A NULL layout uses the geometry addresses in authenticated DM.BIN.
  * Failure preserves the previous session and both seed images. */
 int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,
     Nexus_TitleScreen *title,

@@ -64,6 +64,11 @@ typedef struct {
     uint32_t ceiling_faces, ceiling_normals;
 } Nexus_V1_TitleGridMeshLayout;
 
+/* Read the title's fixed grid geometry addresses from authenticated DM.BIN.
+ * The ceiling header follows the floor header by 40 bytes. */
+int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t dm_size,
+    Nexus_V1_TitleGridMeshLayout *output);
+
 /* Generate the title's floor and empty-ceiling mesh headers and geometry.
  * The caller owns the listed allocations and has loaded the material flags
  * and material base into work RAM. Windows containing ceiling faces fail.

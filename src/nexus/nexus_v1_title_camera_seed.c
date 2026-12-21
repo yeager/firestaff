@@ -301,14 +301,19 @@ static int title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
     int use_platform, Nexus_V1_PlatformPhase phase)
 {
     uint8_t *staged_ram, *staged_vram;
+    Nexus_V1_TitleGridMeshLayout source_layout;
     size_t descriptor_prefix;
     int ok;
-    if (ram_size != 0x100000u || vram_size != 0x80000u || !layout ||
+    if (ram_size != 0x100000u || vram_size != 0x80000u ||
         !camera_source_separate(ram, ram_size, vram, vram_size) ||
         !camera_source_separate(dm, dm_size, ram, ram_size) ||
         !camera_source_separate(dgn, dgn_size, ram, ram_size) ||
         !camera_source_separate(dm, dm_size, vram, vram_size) ||
         !camera_source_separate(dgn, dgn_size, vram, vram_size)) return 0;
+    if (!layout) {
+        if (!nexus_v1_title_grid_mesh_layout(dm, dm_size, &source_layout)) return 0;
+        layout = &source_layout;
+    }
     descriptor_prefix = (size_t)camera_word(ram + 0x49b0a) * 10u;
     if (descriptor_prefix > 0x100000u - 0x4be44u) return 0;
     staged_ram = malloc(ram_size);

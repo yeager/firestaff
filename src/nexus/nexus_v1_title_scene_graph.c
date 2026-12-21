@@ -113,19 +113,23 @@ done:
     return ok;
 }
 
-int nexus_v1_title_scene_link_root(const uint8_t *dm, size_t size,
-    uint32_t pool_base, uint8_t *root, size_t root_size)
+static int graph_verified_dm(const uint8_t *dm, size_t size)
 {
     uint64_t hash = UINT64_C(14695981039346656037);
-    uint8_t node[36];
-    size_t i;
-    if (!dm || size != 555144U || !pool_base || (pool_base & 3U) ||
-        !root || root_size < sizeof(node)) return 0;
-    for (i = 0; i < size; ++i) {
+    if (!dm || size != 555144U) return 0;
+    for (size_t i = 0; i < size; ++i) {
         hash ^= dm[i];
         hash *= UINT64_C(1099511628211);
     }
-    if (hash != UINT64_C(0x91d431c7eae4f9c9)) return 0;
+    return hash == UINT64_C(0x91d431c7eae4f9c9);
+}
+
+int nexus_v1_title_scene_link_root(const uint8_t *dm, size_t size,
+    uint32_t pool_base, uint8_t *root, size_t root_size)
+{
+    uint8_t node[36];
+    if (!graph_verified_dm(dm, size) || !pool_base || (pool_base & 3u) ||
+        !root || root_size < sizeof(node)) return 0;
     /* The static root in DM.BIN has an empty child slot. The startup
      * scene construction binds the freshly allocated root to that slot. */
     memcpy(node, dm + 0x39b10U, sizeof(node));
@@ -175,6 +179,29 @@ static void graph_store_long(uint8_t *p, uint32_t value)
 {
     graph_store_word(p, (uint16_t)(value >> 16));
     graph_store_word(p + 2, (uint16_t)value);
+}
+
+static uint32_t graph_long(const uint8_t *p)
+{
+    return ((uint32_t)graph_word(p) << 16) | graph_word(p + 2);
+}
+
+int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t size,
+    Nexus_V1_TitleGridMeshLayout *output)
+{
+    Nexus_V1_TitleGridMeshLayout layout;
+    if (!output || !graph_verified_dm(dm, size)) return 0;
+    /* 0601721C..0601722C writes the mesh pointers. The second
+     * header follows the first at 0601722E by 40 bytes. */
+    layout.floor_header = graph_long(dm + 0x7264);
+    layout.ceiling_header = layout.floor_header + 40u;
+    layout.vertices = graph_long(dm + 0x7268);
+    layout.faces = graph_long(dm + 0x726c);
+    layout.normals = graph_long(dm + 0x7270);
+    layout.ceiling_faces = graph_long(dm + 0x7274);
+    layout.ceiling_normals = graph_long(dm + 0x7278);
+    *output = layout;
+    return 1;
 }
 
 int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,

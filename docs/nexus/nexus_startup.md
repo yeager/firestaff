@@ -5332,3 +5332,10 @@ The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the
 three-record in-place path against captured work RAM. The native API
 rejects partial overlaps before changing the destination.
+
+The title bootstrap and session installer accept a null grid layout to
+derive the fixed geometry addresses from authenticated DM.BIN. The
+literal words at 06017264..06017278 supply the floor header and geometry
+arrays, and the retail code places the ceiling header 40 bytes after the
+floor header. The platform session regression uses this path and checks
+the extracted addresses and rejection of a modified program image.

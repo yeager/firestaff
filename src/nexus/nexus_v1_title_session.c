@@ -1155,7 +1155,7 @@ static int title_session_install_bootstrap(Nexus_TitleScreen *title,
     uint8_t *ram = NULL, *vram = NULL;
     int ok = 0;
     if (!title || !dgn || !dm || !ram_seed || ram_size != 0x100000u ||
-        !vram_seed || vram_size != 0x80000u || !layout || !depth ||
+        !vram_seed || vram_size != 0x80000u || !depth ||
         depth->minimum > depth->maximum || !hardware ||
         !camera_parent || !scene_parent || !state) return 0;
     ram = malloc(ram_size);
