@@ -33,6 +33,8 @@ class GateMachine(MaterialMachine):
             r[n] = value
         elif op & 0xf00f == 0x000e:
             r[n] = self.read((r[0] + r[m]) & 0xffffffff, 4)
+        elif op & 0xf00f == 0x000d:
+            r[n] = signed(self.read((r[0] + r[m]) & 0xffffffff, 2), 16) & 0xffffffff
         elif op & 0xf00f == 0x200e:
             self.macl = ((r[n] & 65535) * (r[m] & 65535)) & 0xffffffff
         elif op & 0xf0ff == 0x001a:
@@ -82,6 +84,10 @@ class Bounds(ctypes.Structure):
     _fields_ = [(k, ctypes.c_int16) for k in ("left", "right", "top", "bottom")]
 
 
+class Palette(ctypes.Structure):
+    _fields_ = [("reserved", ctypes.c_uint16), ("palette_written", ctypes.c_int)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
@@ -115,6 +121,9 @@ def main():
     clip = library.nexus_v1_scene_clip_face
     clip.argtypes = [ctypes.POINTER(ctypes.c_uint32), Bounds,
                      ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
+    palette = library.nexus_v1_scene_face_palette_live
+    palette.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                        ctypes.c_uint32, ctypes.POINTER(Palette)]
     seen, counts = set(), [0] * 4
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -197,6 +206,7 @@ def main():
     if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
         raise ValueError("Derived remapped material did not reach material")
     check_texture(image, node, vis_end, bucket, texture, clip)
+    check_palette(image, node, palette)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -209,6 +219,40 @@ def main():
         if buf.raw != image or bytes(result) != before:
             raise ValueError("Invalid input changed state")
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)))
+
+
+def check_palette(image, node, palette):
+    for workspace in (False, True):
+        for shade in (0, 1, 16, 2047):
+            changed = bytearray(image)
+            def put(offset, value):
+                changed[offset:offset+4] = value.to_bytes(4, "big")
+            put(0x96880 + 52, BASE + 0xff200 if workspace else 0)
+            put(0xff200, BASE + 0x747a8)
+            put(node - BASE + 32, BASE + 0xff300)
+            put(node - BASE + 36, 0x1234)
+            machine = GateMachine(bytes(changed))
+            packet = BASE + 0xff100
+            machine.r[4], machine.r[5], machine.r[11], machine.r[12] = (
+                node, BASE + 0x96880, shade, packet)
+            machine.run(0x608f4f2, {0x608f522})
+            native = ctypes.create_string_buffer(bytes(changed), len(changed))
+            result = Palette()
+            if not palette(native, len(changed), 1, node, shade, ctypes.byref(result)):
+                raise ValueError("Palette resolution failed")
+            if bool(result.palette_written) != workspace or result.reserved != machine.read(packet + 28, 2):
+                raise ValueError("Palette reserved word differs")
+            for address, length in ((node + 32, 8), (BASE + 0xff300, 8)):
+                for offset in range(0, length, 2):
+                    start = address + offset - BASE
+                    if int.from_bytes(native.raw[start:start+2], "big") != machine.read(address+offset, 2):
+                        raise ValueError("Palette store differs")
+    changed = bytearray(image)
+    changed[0x96880+52:0x96880+56] = (BASE - 4).to_bytes(4, "big")
+    native = ctypes.create_string_buffer(bytes(changed), len(changed))
+    result = Palette()
+    if palette(native, len(changed), 1, node, 0, ctypes.byref(result)) or native.raw != changed:
+        raise ValueError("Invalid palette workspace changed state")
 
 
 def check_texture(image, node, vis_end, bucket, texture, clip):

@@ -29,6 +29,11 @@ typedef struct {
     Nexus_V1_SceneTextureFace command;
 } Nexus_V1_LiveFaceTexture;
 
+typedef struct {
+    uint16_t reserved;
+    int palette_written;
+} Nexus_V1_LiveFacePalette;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -54,4 +59,11 @@ int nexus_v1_scene_face_bucket_live(uint8_t *ram, size_t size, int verified,
  * a command or link it into a bucket. Failure leaves output unchanged. */
 int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verified,
     const Nexus_V1_LiveFaceBucket *bucket, Nexus_V1_LiveFaceTexture *output);
+
+/* Execute the textured path's palette workspace stores at 0608F4F2..0608F522.
+ * shade_index is the live R11 value from the depth lighting calculation.
+ * The returned reserved word belongs at command offset 28. Failure leaves
+ * RAM and output unchanged. Call only for the selected textured path. */
+int nexus_v1_scene_face_palette_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t shade_index, Nexus_V1_LiveFacePalette *output);
 #endif

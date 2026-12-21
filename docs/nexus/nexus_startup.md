@@ -5843,3 +5843,12 @@ The gate replay also checks the texture selection and command words against
 the SH-2 instructions using controlled mode changes to a captured face.
 The clipping operation has its own Ymir store comparison. The texture replay
 uses the source path with the renderer's optional palette workspace disabled.
+
+`nexus_v1_scene_face_palette_live` handles the textured path's optional
+palette workspace at 0608F4F2..0608F522. With a workspace it advances the
+node's destination pointer and count and stores four copies of the selected
+palette word. Without one it returns the source's fallback reserved word.
+The caller supplies the lighting index held in R11 and places the returned
+word at command offset 28. Invalid or overlapping spans leave RAM unchanged.
+The SH-2 replay compares both workspace paths using controlled pointers into
+the captured RAM and its retained lookup table.

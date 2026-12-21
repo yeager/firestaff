@@ -24,6 +24,12 @@ static void live_reject(uint8_t *p)
     p[0] = p[1] = p[2] = p[3] = 0xffu;
 }
 
+static void live_store_long(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
 static int live_coordinate(uint16_t v)
 {
     return v < 0x8000u ? (int)v : (int)v - 65536;
@@ -178,6 +184,42 @@ int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verifi
         !nexus_v1_scene_texture_command(&fields, &result.command.words)) return 0;
     result.command.descriptor_index = (uint16_t)(control & 0x7ffu);
     result.textured = 1;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_palette_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t shade_index, Nexus_V1_LiveFacePalette *output)
+{
+    Nexus_V1_LiveFacePalette result = {0};
+    size_t node, pointer, destination, entry;
+    uint32_t workspace, target, table, count;
+    uint16_t color;
+    if (!verified || !ram || size != 0x100000u || !output ||
+        !live_span(node_address, 0, 40, 4, &node)) return 0;
+    workspace = live_long(ram + 0x96880 + 52);
+    if (!workspace) {
+        result.reserved = (uint16_t)(shade_index + live_long(ram + 0x96880 + 56));
+        *output = result;
+        return 1;
+    }
+    if (!live_span(workspace, 0, 4, 4, &pointer)) return 0;
+    table = live_long(ram + pointer);
+    target = live_long(ram + node + 32);
+    count = live_long(ram + node + 36);
+    if (!live_span(target, 0, 8, 2, &destination) ||
+        !live_span(table, (uint64_t)shade_index * 2u, 2, 2, &entry) ||
+        (destination < node + 40 && node + 32 < destination + 8) ||
+        (entry < node + 40 && node + 32 < entry + 2)) return 0;
+    color = live_word(ram + entry);
+    live_store_long(ram + node + 36, count + 1u);
+    live_store_long(ram + node + 32, target + 8u);
+    for (unsigned i = 0; i < 4; ++i) {
+        ram[destination + 2u*i] = (uint8_t)(color >> 8);
+        ram[destination + 2u*i + 1] = (uint8_t)color;
+    }
+    result.reserved = (uint16_t)count;
+    result.palette_written = 1;
     *output = result;
     return 1;
 }
