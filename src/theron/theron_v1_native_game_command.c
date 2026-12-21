@@ -2543,6 +2543,55 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; return true;
     }
+    /* The JP slot calls a second bank-$68 predicate through $50F1. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au && far->entry_sp==0xe7u &&
+        (cpu->pc==0xc28au || cpu->pc==0x50f1u ||
+         cpu->pc==0x4fb2u || cpu->pc==0x4fb4u || cpu->pc==0x4fb6u ||
+         cpu->pc==0x4fb8u || cpu->pc==0x4fb9u || cpu->pc==0x4fbau)) {
+        static const uint8_t call[]={0x20,0xf1,0x50};
+        static const uint8_t gate[]={0x20,0xb2,0x4f,0xb0,0x0b,0x20,0xbb,0x4f};
+        static const uint8_t leaf[]={0xe0,0x00,0x30,0x03,0xe4,0x2d,0x60,0x38,0x60};
+        bool inner=cpu->pc>=0x4fb2u && cpu->pc<=0x4fbau;
+        bool called=cpu->pc!=0xc28au;
+        uint8_t bank;
+        if ((cpu->p&0x28u) || cpu->sp!=(inner?0xdeu:called?0xe0u:0xe2u) ||
+            b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[6]!=0x6du ||
+            (inner && !word(b,0x21dfu,0x50f3u)) ||
+            (called && !word(b,0x21e1u,0xc28cu)) ||
+            !word(b,0x21e3u,0x4577u) || !word(b,0x21e5u,0x4621u) ||
+            !rd(b,0x21e7u,&bank) || bank!=0x6eu ||
+            !word(b,0x21e8u,0x5d4eu) || !word(b,0x21eau,0xc578u) ||
+            !bytes(b,0xc28au,call,sizeof call) || !bytes(b,0x50f1u,gate,sizeof gate) ||
+            !bytes(b,0x4fb2u,leaf,sizeof leaf)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0xc28a: case 0x50f1: {
+            uint16_t raw=c.pc==0xc28au?0xc28cu:0x50f3u;
+            if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+            c.pc=c.pc==0xc28au?0x50f1u:0x4fb2u; n=7; break;
+        }
+        case 0x4fb2: cmp(&c,c.x,0); c.pc+=2; n=2; break;
+        case 0x4fb4: {
+            bool take=!!(c.p&0x80u);
+            c.pc=take?0x4fb9u:0x4fb6u; n=take?4u:2u; break;
+        }
+        case 0x4fb6: {
+            uint8_t value;
+            if (!rd(b,0x202du,&value)) return false;
+            cmp(&c,c.x,value); c.pc+=2; n=4; break;
+        }
+        case 0x4fb9: c.p|=1u; ++c.pc; n=2; break;
+        case 0x4fb8: case 0x4fba: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+        }
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The bank-$6D slot body calls the tile-type reader directly.
      * Its return retains the inline helper's fixed trampoline frame. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&

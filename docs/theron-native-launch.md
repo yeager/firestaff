@@ -2788,3 +2788,7 @@ startup path now executes the $D1F2 inline helper through $D1F6.
 
 The JP collision helper also covers the second far call to $C559.
 The US startup path reaches the $D1F6 far-call handoff. Cold native movement and persistent saves remain unverified.
+
+The selected JP slot now follows the $C28A call through the $50F1
+predicate and $4FB2 comparison to $50F4 against authentic captured state.
+Native dungeon movement and persistent save and reload remain unverified.

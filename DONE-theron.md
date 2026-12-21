@@ -17418,3 +17418,7 @@ The same slot frame continues through the tile query and branch to $C282,
 with 547 transitions matching the original capture.
 The selected $C282 branch reaches the $C28A query with 551 matching
 transitions in the original capture.
+
+The selected JP slot now follows the $C28A call through the $50F1
+predicate and $4FB2 comparison to $50F4 against authentic captured state.
+Native dungeon movement and persistent save and reload remain unverified.

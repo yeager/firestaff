@@ -4296,3 +4296,7 @@ Continue the $C28A query and its $50F1 subcall with the $C578 outer frame.
 
 Continue the JP $5D4A gateway after the timed copy. Native movement and
 game-driven persistent save and reload still require cold-launch verification.
+
+The selected JP slot now follows the $C28A call through the $50F1
+predicate and $4FB2 comparison to $50F4 against authentic captured state.
+Native dungeon movement and persistent save and reload remain unverified.

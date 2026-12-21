@@ -244,5 +244,10 @@ Set `FIRESTAFF_THERON_POSTC23E_CAPTURE_DIR` and
 `FIRESTAFF_THERON_POSTC24D_CAPTURE_DIR` to the private capture directories.
 Set `FIRESTAFF_THERON_POSTC282_CAPTURE_DIR` for the tile-query branch.
 Set `FIRESTAFF_THERON_POSTC28A_CAPTURE_DIR` for its selected $C282 continuation.
+Set `FIRESTAFF_THERON_POST50F4_CAPTURE_DIR` for the nested $50F1 predicate.
+The 558-record JP capture has SHA-256
+`2c9b8bd498b70ca1bd09b8bc027712e4a30503125ed7e64eef87064b99a16ef2`.
+The native comparison follows the $C28A call, the $4FB2 comparison
+and the return to $50F4 with the live mapper and stack.
 The comparison checks the $5D4A mapper gateway, the inline helper and
 the clocked $C246 copy with the live $C578 outer return frame.
