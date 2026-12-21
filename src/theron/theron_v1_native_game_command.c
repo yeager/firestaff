@@ -1,4 +1,4 @@
-#include "theron_v1_startup_low_us_bat.h"
+#include "theron_v1_startup_low_us_draw.h"
 
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_ground_cont_renderer.h"
@@ -1053,6 +1053,12 @@ static bool jp_d13f_helper_frame(TheronV1SceneColdMappedBus *b)
         return false;
     return bytes(b,0x21ea,outer,sizeof outer);
 }
+static bool us_d1a6_helper_frame(TheronV1SceneColdMappedBus *b)
+{
+    return lusdt_frame(b,false) &&
+        word(b,0x21e6u,0xd15cu) && word(b,0x21e8u,0x457du) &&
+        bytes(b,0xd1a6u,(const uint8_t[]){0x20,0x40,0x45,0x02,0x0a,0x0a},6);
+}
 static bool jp_d1a6_helper_frame(TheronV1SceneColdMappedBus *b)
 {
     return jp_d13f_helper_frame(b) &&
@@ -1145,11 +1151,16 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             bool object=lo==0xefu && hi==0xd2u &&
                 theron_v1_startup_object_direction_helper_frame(b,c.sp,jp) &&
                 bytes(b,0xd2ed,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x73,0x36},6);
+            bool us_bitmap=!jp && c.sp==0xe7u && lo==0x41u && hi==0xd1u &&
+                lusdt_frame(b,false) &&
+                bytes(b,0xd13fu,(const uint8_t[]){0x20,0x40,0x45,0x01,0x86,0xbb},6);
             bool jp_bitmap=jp && c.sp==0xe7u && lo==0x41u && hi==0xd1u &&
                 jp_d13f_helper_frame(b);
+            bool us_rectangle=!jp && c.sp==0xe3u && lo==0xa8u && hi==0xd1u &&
+                us_d1a6_helper_frame(b);
             bool jp_rectangle=jp && c.sp==0xe3u && lo==0xa8u && hi==0xd1u &&
                 jp_d1a6_helper_frame(b);
-            if (!original && !second && !object && !jp_bitmap && !jp_rectangle) return false;
+            if (!original && !second && !object && !jp_bitmap && !jp_rectangle && !us_bitmap && !us_rectangle) return false;
         } else if (b->mpr[6]==0x6bu) {
             uint16_t caller=jp?0xcc77u:0xcc85u;
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x04,0x86,0xbb};
@@ -1315,9 +1326,15 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
             bytes(b,jp?0xd9fbu:0xda0eu,
                   (const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6);
+        bool us_bitmap_return=!jp && b->mpr[6]==0x6cu && c.sp==0xe5u &&
+            lo==0x42u && hi==0xd1u && word(b,0x21e8u,0x457du) &&
+            lusdt_frame(b,false);
         bool jp_bitmap_return=jp && b->mpr[6]==0x6cu && c.sp==0xe5u &&
             lo==0x42u && hi==0xd1u && word(b,0x21e8u,0x4577u) &&
             jp_d13f_helper_frame(b);
+        bool us_rectangle_return=!jp && b->mpr[6]==0x6cu && c.sp==0xe1u &&
+            lo==0xa9u && hi==0xd1u && word(b,0x21e4u,0x457du) &&
+            us_d1a6_helper_frame(b);
         bool jp_rectangle_return=jp && b->mpr[6]==0x6cu && c.sp==0xe1u &&
             lo==0xa9u && hi==0xd1u && word(b,0x21e4u,0x4577u) &&
             jp_d1a6_helper_frame(b);
@@ -1327,7 +1344,7 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             lo==0x64u && hi==0xd9u && word(b,0x21ebu,0x4577u) &&
             word(b,0x21edu,0xdae8u) && word(b,0x21efu,0x4577u) &&
             bytes(b,0xd961u,(const uint8_t[]){0x20,0x3a,0x45,0x01,0x86,0xbb},6);
-        if (!jp_rectangle_return && !jp_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        if (!us_rectangle_return && !jp_rectangle_return && !jp_bitmap_return && !us_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :

@@ -1393,7 +1393,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         bool actor_block=t->host->bus.mpr[6]==0x6du &&
             cpu->pc==(g->scene_tile_helper.trampoline_pc==0x453au?0xda15u:0xda50u);
-        unsigned limit=actor_block ? 209u :
+        bool present_copy=g->scene_init_subphase==5u && t->host->bus.mpr[6]==0x6eu &&
+            cpu->pc==g->scene_tile_helper.trampoline_pc+0x32u;
+        unsigned limit=(actor_block || present_copy) ? 209u :
             (cpu->pc==g->scene_tile_helper.trampoline_pc+0x32u ||
             cpu->pc==g->scene_tile_helper.trampoline_pc+0x59u) ? 83u :
             ((cpu->pc>=0xc761u && cpu->pc<0xc8ecu) ||
@@ -1495,7 +1497,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_main_resume_pc=cpu->pc;
                 g->scene_main_resume_sp=cpu->sp;
             }
-            if (cpu->pc==g->scene_init.external_resume_pc && cpu->sp==g->scene_init_nested_sp)
+            if (cpu->pc==g->scene_init.external_resume_pc &&
+                (cpu->sp==g->scene_init_nested_sp ||
+                 (cpu->pc==0xd5cbu && cpu->sp==(uint8_t)(g->scene_init_nested_sp-2u))))
                 g->scene_init_subphase=0;
         } else if (g->scene_init_subphase==3u || g->scene_init_subphase==4u) {
             TheronV1NativeSceneTileLookupResult r=theron_v1_native_scene_tile_lookup_step(
@@ -1511,6 +1515,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
                 cpu->pc==g->scene_reference.entry_pc) {
                 g->scene_init_subphase=1;
+                g->scene_init_nested_sp=sp;
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && cpu->pc==0xd5c7u &&
+                bus->mpr[6]==0x6eu && g->scene_init.target==0xd5c7u) {
+                /* The 07A far target belongs to the source-qualified
+                 * presentation continuation. */
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
+                cpu->pc==g->scene_tile_helper.trampoline_pc &&
+                g->scene_init.external_resume_pc==0xd5cbu) {
+                /* $D5C7 uses the inline $06 copier and reverse trampoline. */
+                g->scene_init_subphase=5;
                 g->scene_init_nested_sp=sp;
             } else if (r==THERON_MAIN_INIT_FAR_CHILD && g->scene_reference_enabled &&
                 cpu->pc==g->scene_init_source.sprite_pc) {

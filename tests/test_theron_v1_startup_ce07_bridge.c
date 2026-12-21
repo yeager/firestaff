@@ -1248,7 +1248,61 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 assert(probe->remaining);
             }
             assert(j<40u && ph->cpu.sp==0xe7u);
-            if(k==2) assert(ram[0x1e8]==0x41 && ram[0x1e9]==0xd1);
+            if(k==2) {
+                assert(ram[0x1e8]==0x41 && ram[0x1e9]==0xd1);
+                unsigned m=0;
+                while(ph->cpu.pc!=0xd143u && m++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<100 && ph->cpu.sp==0xe7 &&
+                    probe->startup_low_us_draw_active);
+                /* The four live table fields and BSR follow the inline helper. */
+                uint8_t expected[4];
+                for(unsigned q=0;q<4;q++)
+                    assert(lub_r(&ph->bus,(uint16_t)(0x2978u+4u*q+ph->cpu.x),&expected[q]));
+                m=0;
+                while(ph->cpu.pc!=0xd1a2u && m++<20u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<20 && ph->cpu.sp==0xe5 && probe->startup_low_us_draw_active &&
+                    ram[0x1e6]==0x5c && ram[0x1e7]==0xd1 && ram[0xbb]==ph->cpu.x &&
+                    !memcmp(ram+0x8a,expected,4));
+                /* The next inline helper must consume its own descriptor
+                 * without disturbing the BSR or outer far frame. */
+                m=0;
+                while(ph->cpu.pc!=0xd1aau && m++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<100 && ph->cpu.sp==0xe3 && probe->startup_low_us_draw_active &&
+                    ram[0x1e6]==0x5c && ram[0x1e7]==0xd1 &&
+                    ram[0x1e8]==0x7d && ram[0x1e9]==0x45);
+                m=0;
+                while(ph->cpu.pc!=0xd1c9u && m++<100u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                uint8_t operands_us[4];
+                assert(lub_r(&ph->bus,0xd1eb,&operands_us[0]) &&
+                    lub_r(&ph->bus,0xd1ec,&operands_us[1]) &&
+                    lub_r(&ph->bus,0xd1d1,&operands_us[2]) &&
+                    lub_r(&ph->bus,0xd1d2,&operands_us[3]));
+                assert(m<100 && ph->cpu.sp==0xe3 && probe->startup_low_us_draw_active &&
+                    !probe->tia.active && ram[0xba]==ram[0x8c] && ram[0xbb]==ram[0x8d] &&
+                    operands_us[0]==0x37 && operands_us[1]==0x72 &&
+                    operands_us[2]==0x49 && operands_us[3]==0x72);
+                m=0;
+                while(ph->cpu.pc!=0xd0eau && m++<20u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(m<20 && ph->cpu.sp==0xdf && !probe->startup_low_us_draw_active &&
+                    ram[0x1e0]==0xe7 && ram[0x1e1]==0xd1 &&
+                    ram[0x1e2]==0xcd && ram[0x1e3]==0xd1 &&
+                    ram[0x1e4]==0x7d && ram[0x1e5]==0x45);
+            }
             else assert(ph->bus.mpr[5]==0x70 && ram[0x1e8]==0xab && ram[0x1e9]==0x4a);
             memcpy(ram,target_ram,sizeof target_ram);
             assert(theron_v1_scene_cold_bus_set_mpr(&ph->bus,5,old_mpr5));

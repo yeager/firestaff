@@ -1,5 +1,6 @@
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_post_glyph.h"
+#include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_startup_jp_compact_address.h"
 #include "theron_v1_startup_jp_compact_mapper.h"
 #include "theron_v1_startup_jp_compact_rows.h"
@@ -181,6 +182,23 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(gr_jp_post_glyph_frame(&x,sp));
     CHECK(gr_jp_post_glyph_step(&x,&a,&cycles,sp) &&
           a.pc==0xa4bbu && a.sp==0xd6u && cycles==8u);
+    /* Restore the selected wrapper with the original code and the saved
+     * registers at their actual stack offsets. */
+    a.pc=0x5e55u; a.sp=0xdbu;
+    ar[0x1dc]=7; ar[0x1dd]=0; ar[0x1de]=0x70; ar[0x1df]=0x70;
+    ar[0x1e0]=ar[0x1e1]=0;
+    for(unsigned k=0;k<24;k++) ar[0xf2c+k]=rd(&x,0xa100u+k);
+    unsigned limit=0;
+    while(a.pc!=0xd1efu && limit++<80u) {
+     if(a.pc==0x5e5eu) {
+      CHECK(gr_jp_selected_return_tii(&tia,&x,&a,3u));
+      do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+      while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+      CHECK(r==THERON_NATIVE_TIA_DONE && !memcmp(ar+0xf2c,ar+0x8e,24));
+     } else CHECK(gr_jp_selected_return_step(&x,&a,&cycles) && cycles);
+    }
+    CHECK(a.pc==0xd1efu && a.sp==0xe1u && x.mpr[5]==0x70u &&
+          rd(&x,0x2003)==0xef && rd(&x,0x2004)==0xd1);
    }
    free(vdc);
   }

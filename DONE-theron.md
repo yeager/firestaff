@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend regional glyph and presentation returns
+
+Original-media tests cover the selected JP glyph return and the US bitmap
+and divide paths, along with native presentation target dispatch. Strict replay
+reaches JP $D1EF and US $D0EA with zero position changes.
+
 ## 2026-12-21 — verify live scene and bitmap handoffs
 
 Original-media tests cover the repeated inline scene calls, their cleanup and
