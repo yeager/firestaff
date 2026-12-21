@@ -327,7 +327,7 @@ static inline bool theron_v1_collision_glyph_mapper_transfer_begin(
  const TheronV1ColdCpu *cpu,uint8_t glyph_sp,unsigned ratio)
 {
  if(!t || t->active || !cpu || cpu->pc!=0x5df0u ||
-    cpu->sp!=(uint8_t)(glyph_sp-5u) || (cpu->p&0x28u) ||
+    cpu->sp!=(uint8_t)(glyph_sp-(collision_glyph_direct_frame(b,false,glyph_sp)?2u:5u)) || (cpu->p&0x28u) ||
     (ratio!=3 && ratio!=12) || !collision_glyph_mapper_frame(b,false,glyph_sp))
   return false;
  *t=(TheronV1NativeLoadedTia){.src=0x2932,.dst=0x2931,.mode=3,.len=3,

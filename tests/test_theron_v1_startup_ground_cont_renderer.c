@@ -10,6 +10,7 @@
 #include "theron_v1_startup_ground_second_renderer.h"
 #include "theron_v1_startup_ground_second_glyph.h"
 #include "theron_v1_startup_ground_return.h"
+#include "theron_v1_startup_far_return.h"
 #include "theron_v1_startup_extra_glyph.h"
 #include "theron_v1_startup_us_extra_tail.h"
 #include "theron_v1_startup_nested_glyph.h"
@@ -77,6 +78,10 @@ static bool vdc_write(void *ctx,uint32_t physical,uint8_t value)
  (void)theron_v1_vdc_device_write(ctx,(uint8_t)(physical&3u),value,&address);
  return true;
 }
+static uint8_t nested_io_read(void *ctx,uint16_t p)
+{ return rd(ctx,p); }
+static void nested_io_write(void *ctx,uint16_t p,uint8_t v)
+{ wr(ctx,p,v); }
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; TheronV1ColdCpu a={0},z={0}; FILE *f=fopen(path,"rb");
@@ -366,6 +371,47 @@ static bool run(const char *path,const char *md5,bool jp)
     ar[0x1e0]^=1u;
     CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,0xdcu));
     CHECK(a.pc==0x5de8u && a.sp==0xdau);
+    CHECK(theron_v1_collision_glyph_mapper_step(&x,&a,&cycles,false,0xdcu));
+    CHECK(a.pc==0x5debu && collision_glyph_mapper_frame(&x,false,0xdcu));
+    /* Execute the real gateway. The independently tested glyph target
+     * is represented here by its authentic RTS to $4628. */
+    TheronV1StartupFarSource far;
+    CHECK(theron_v1_startup_far_source_read(raw,(size_t)n,md5,&far));
+    TheronV1StartupFarEntry gateway={0};
+    TheronV1SystemIrq1Cpu fc={.core={a.pc,a.p,a.sp},.a=a.a,.x=a.x,.y=a.y};
+    TheronV1HostCpuIrqBus io={.context=&x,.read=nested_io_read,
+       .peek=nested_io_read,.write=nested_io_write};
+    TheronV1StartupFarResult fr;
+    count=0;
+    do { fr=theron_v1_startup_far_entry_step(&far,&gateway,&fc,x.mpr,&io); }
+    while(fr==THERON_START_FAR_STEP && count++<100u);
+    CHECK(fr==THERON_START_FAR_CALLEE && fc.core.pc==0xda67u && x.mpr[6]==0x6du);
+    a=(TheronV1ColdCpu){fc.core.pc,fc.a,fc.x,fc.y,fc.core.p,fc.core.sp};
+    uint8_t lo,hi;
+    CHECK(gr_pop(&x,&a,&lo) && gr_pop(&x,&a,&hi));
+    CHECK((lo|((unsigned)hi<<8))==0x4627u);
+    fc.core.pc=0x4628u; fc.core.sp=a.sp;
+    TheronV1StartupFarReturn ret=THERON_START_FRET_STEP;
+    count=0;
+    while(ret==THERON_START_FRET_STEP && count++<10u)
+     ret=theron_v1_startup_far_return_step(&far,0x6bu,&fc,x.mpr,&io);
+    CHECK(ret==THERON_START_FRET_CALLER && fc.core.pc==0x5df0u &&
+          fc.core.sp==0xdau && x.mpr[6]==0x6bu);
+    a=(TheronV1ColdCpu){fc.core.pc,fc.a,fc.x,fc.y,fc.core.p,fc.core.sp};
+    TheronV1NativeLoadedTia copy={0};
+    CHECK(theron_v1_collision_glyph_mapper_transfer_begin(&copy,&x,&a,0xdcu,3));
+    TheronV1NativeTiaResult tr;
+    do { tr=theron_v1_native_loaded_tia_step(&copy,&x,&a,&clock,100000u); }
+    while(tr==THERON_NATIVE_TIA_STEP || tr==THERON_NATIVE_TIA_FRAME);
+    CHECK(tr==THERON_NATIVE_TIA_DONE && a.pc==0x5df7u);
+    CHECK(theron_v1_collision_glyph_mapper_step(&x,&a,&cycles,false,0xdcu));
+    CHECK(theron_v1_collision_glyph_mapper_step(&x,&a,&cycles,false,0xdcu));
+    CHECK(a.pc==0xa294u);
+    count=0;
+    while(a.pc!=0xa32cu && a.pc!=0xa340u && count++<1000u)
+     CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,0xdcu));
+    CHECK(count<1000u && a.sp==0xdeu);
+    CHECK(gr_us_direct_glyph_return_step(&x,&a,&cycles,0xdfu) && a.pc==0xa334u);
     memcpy(ar,saved_ram,sizeof saved_ram); a=saved_cpu;
     a.pc=0xa332u; a.sp=0xdeu;
     CHECK(gr_us_extra_tail_parent(&x,0xdfu));

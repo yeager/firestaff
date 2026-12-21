@@ -1,5 +1,13 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend nested glyph and presentation returns
+
+Original-media tests cover the selected JP nested glyph, normalization and
+tile path, the direct US glyph gateway, and the nested presentation dispatcher.
+Strict replay reaches JP $D1D5 at frame 3379 and US $5A76 at frame 3142 with
+zero position changes. Native movement and game-driven save and reload remain
+unverified.
+
 ## 2026-12-21 — validate selected tile and second-wrapper returns
 
 Original-media tests cover the selected JP tile and glyph loop and the US

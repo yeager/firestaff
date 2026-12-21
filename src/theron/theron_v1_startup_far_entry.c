@@ -484,6 +484,35 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                b->peek(b->context,s->jp?0x5decu:0x5deeu)!=(s->jp?0x2cu:0x67u) ||
                b->peek(b->context,s->jp?0x5dedu:0x5defu)!=0xbau)
                 return THERON_START_FAR_INVALID;
+        } else if (glyph_far && !s->jp && c->core.sp==0xdau &&
+            (startup_object_pair(b,0xdau,3u,0xa32bu) ||
+             startup_object_pair(b,0xdau,3u,0xa33fu))) {
+            /* The second US wrapper calls the address body directly from
+             * its list. The saved Y separates that return from $5E7A. */
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]!=0x6b || mpr[5]!=0x71 || mpr[6]!=0x6b || mpr[7]!=0 ||
+                !startup_object_pair(b,0xdau,1u,0xa293u) ||
+                !startup_object_pair(b,0xdau,6u,0x5e7au) ||
+                b->peek(b->context,0x21e5u)!=0x70u ||
+                !startup_object_pair(b,0xe7u,1u,0x457du) ||
+                !startup_object_pair(b,0xe7u,3u,0xc82au) ||
+                !startup_object_pair(b,0xe7u,5u,0x457du) ||
+                !startup_object_pair(b,0xe7u,7u,0x4627u) ||
+                b->peek(b->context,0x21f0u)!=0x6au ||
+                b->peek(b->context,0x4036u)!=0x50u ||
+                b->peek(b->context,0xa291u)!=0x20u ||
+                b->peek(b->context,0xa292u)!=0xe8u ||
+                b->peek(b->context,0xa293u)!=0x5du ||
+                b->peek(b->context,0x5debu)!=0x20u ||
+                b->peek(b->context,0x5decu)!=0xe3u ||
+                b->peek(b->context,0x5dedu)!=0x45u ||
+                b->peek(b->context,0x5deeu)!=0x67u ||
+                b->peek(b->context,0x5defu)!=0xbau ||
+                b->peek(b->context,0x2001u)!=0xa1u ||
+                b->peek(b->context,0x2002u)!=0xc8u ||
+                b->peek(b->context,0x2003u)!=0x63u ||
+                b->peek(b->context,0x2004u)!=0x5eu)
+                return THERON_START_FAR_INVALID;
         } else if (glyph_far) {
             uint8_t sp=c->core.sp,lo,hi;
             uint16_t glyph_call_pc;

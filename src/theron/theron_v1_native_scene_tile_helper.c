@@ -188,6 +188,25 @@ static bool selected_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,ui
         if (!rd(b,(uint16_t)(0xd5c7u+i),&v) || v!=call[i]) return false;
     return true;
 }
+/* The nested $C14A inline $02 copy retains the $D642 far frame. */
+static bool nested_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
+{
+    const uint8_t frame[]={0x4d,0xc1,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6e,
+        0x46,0xd6,jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
+    return rd(b,0xc14a,&v) && v==0x20 && rd(b,0xc14d,&v) && v==2;
+}
+static bool nested_present_restore_frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
+{
+    const uint8_t frame[]={jp?0x21:0x27,0x46,0x6e,0x46,0xd6,
+        jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i]) return false;
+    return true;
+}
 static bool selected_map4_frame(TheronV1SceneColdMappedBus *b,bool jp,
     uint8_t sp,unsigned off)
 {
@@ -494,6 +513,10 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
             (at==(s->trampoline_pc==0x453au?0xda15u:0xda50u) && len==32u && b->mpr[6]==0x6d)) : (len==3u || len==6u ||
             (at==s->trampoline_pc+0x32u && len==11u) ||
             (at==s->trampoline_pc+0x59u && len==11u) ||
+            (at==s->trampoline_pc+0x59u && len==2u && b->mpr[6]==0x69u &&
+             nested_present_restore_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
+            (at==s->trampoline_pc+0x32u && len==2u && b->mpr[6]==0x69u &&
+             nested_present_copy_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
             (at==s->trampoline_pc+0x32u && len>0u && len<=32u && b->mpr[6]==0x6eu &&
              selected_present_copy_frame(b,s->trampoline_pc==0x453au,c.sp)) ||
             (at==s->trampoline_pc+0x32u && len==4u) ||

@@ -21,6 +21,22 @@ static const uint8_t present_position_jp[]={
     0x20,0xa3,0x5b,0xa5,0xba,0xf0,0x05,0xa9,0x20,0x20,0xa3,0x5b,
     0xa2,0x6c,0x20,0xe3,0x5d,0xa6,0xbb,0xa5,0xb8,0x20,0xdd,0x45,0x4a,0x21
 };
+/* Bank 9  is the nested presentation target. The two
+ *  calls consume inline records, so their continuations are owned
+ * by the dispatcher. */
+static const uint8_t nested_present_jp[]={
+    0x20,0x3a,0x45,0x02,0x86,0xbb,0xa0,0x15,0xc9,0x0a,0x90,0x08,
+    0xa0,0x12,0xc9,0x64,0x90,0x02,0xa0,0x0f,0x84,0xba,0x8a,0x18,
+    0x69,0x03,0x85,0x07,0xa5,0xbb,0x1a,0xc5,0xdb,0xd0,0x0b,
+    0x20,0xdf,0xc1,0x9f,0x7b,0x07,0x82,0xa0,0x0c,0x80,0x0d,
+    0x20,0xdf,0xc1,0xf7,0x7e,0x00,0x82,0xc6,0xba,0xc6,0xba,
+    0xa0,0x01,0xa6,0xba,0x60
+};
+static void nested_present_code(uint8_t *p,bool jp)
+{
+    memcpy(p,nested_present_jp,sizeof nested_present_jp);
+    if (!jp) { p[1]=0x40; p[49]=0x63; p[50]=0x7f; p[51]=0x03; }
+}
 static void present_position_code(uint8_t *p,bool jp)
 {
     memcpy(p,present_position_jp,sizeof present_position_jp);
@@ -95,6 +111,10 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     uint8_t mapper_actual[sizeof mapper_code];
     if (!code(t,n,md5,base,0x68,jp?0x5de3u:0x5de5u,mapper_actual,sizeof mapper_actual) ||
         memcmp(mapper_code,mapper_actual,sizeof mapper_actual)) return false;
+    uint8_t nested_code[sizeof nested_present_jp], nested_actual[sizeof nested_present_jp];
+    nested_present_code(nested_code,jp);
+    if (!code(t,n,md5,base,0x69,0xc14a,nested_actual,sizeof nested_actual) ||
+        memcmp(nested_code,nested_actual,sizeof nested_actual)) return false;
     uint8_t expected[]={0xda,0x20,0,0x45,0x70,0xf5,0xfa,0x86,0x3e,0xa9,0xff,
         0x85,0x29,0x20,0,0,0x20,0,0x45,0,0,0x20,0,0x45,0x7f,0xf5,
         0x20,0,0x45,0xcd,0x41,0x60};
@@ -617,6 +637,65 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         default: return THERON_MAIN_INIT_INVALID;
         }
 
+    } else if (f.inner && f.target==0xc14au && b->mpr[6]==0x69u &&
+               c.pc>=0xc14au && c.pc<=0xc187u) {
+        bool jp=s->wrapper_pc==0x45ddu;
+        uint8_t bytes[sizeof nested_present_jp];
+        nested_present_code(bytes,jp);
+        NEED(f.active && match(b,0xc14a,bytes,sizeof bytes));
+        unsigned depth=c.pc==0xc14au?0u:2u;
+        uint8_t frame[15]={jp?0x21:0x27,0x46,0x6e,0x46,0xd6,
+            jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+        /* The inner far call saves the outer bank and its adjusted
+         *  return. The inline copier adds the reverse frame. */
+        if (depth) NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+            rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+            (uint16_t)(lo|((unsigned)hi<<8))==(jp?0x4577u:0x457du));
+        for (unsigned j=0;j<12;j++)
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+depth+j+1u)),&v) && v==frame[j]);
+        switch(c.pc) {
+        case 0xc14a:
+            NEED(call(b,&c,jp?0x453au:0x4540u)); n=7;
+            f.external_resume_pc=0xc14eu; result=THERON_MAIN_INIT_FAR_CHILD; break;
+        case 0xc14e: NEED(wr(b,0x20bb,c.x)); c.pc+=2; n=4; break;
+        case 0xc150: c.y=0x15; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0xc152: case 0xc158: {
+            uint8_t q=bytes[c.pc-0xc14au+1u];
+            c.p=(uint8_t)((c.p&~1u)|(c.a>=q)); nz(&c,(uint8_t)(c.a-q));
+            c.pc+=2; n=2; break;
+        }
+        case 0xc154: case 0xc15a:
+            c.pc=(uint16_t)(c.pc+2u+(!(c.p&1u)?bytes[c.pc-0xc14au+1u]:0u));
+            n=!(c.p&1u)?4:2; break;
+        case 0xc156: c.y=0x12; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0xc15c: c.y=0x0f; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0xc15e: NEED(wr(b,0x20ba,c.y)); c.pc+=2; n=4; break;
+        case 0xc160: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xc161: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0xc162: adc(&c,3); c.pc+=2; n=2; break;
+        case 0xc164: NEED(wr(b,0x2007,c.a)); c.pc+=2; n=4; break;
+        case 0xc166: NEED(rd(b,0x20bb,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc168: ++c.a; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xc169:
+            NEED(rd(b,0x20db,&v)); c.p=(uint8_t)((c.p&~1u)|(c.a>=v));
+            nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=4; break;
+        case 0xc16b: c.pc+=(c.p&2u)?2u:13u; n=(c.p&2u)?2:4; break;
+        case 0xc16d: case 0xc178:
+            NEED(call(b,&c,0xc1dfu)); n=7;
+            /* The dispatcher consumes inline data; it owns the return. */
+            f.external_resume_pc=0xc1dfu; result=THERON_MAIN_INIT_FAR_CHILD; break;
+        case 0xc173: c.x=0; ++c.pc; n=2; break; /* CLX preserves flags */
+        case 0xc174: c.y=0x0c; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0xc176: c.pc=0xc185; n=4; break;
+        case 0xc17e: c.x=0; ++c.pc; n=2; break;
+        case 0xc17f: case 0xc181:
+            NEED(rd(b,0x20ba,&v)); --v; NEED(wr(b,0x20ba,v));
+            nz(&c,v); c.pc+=2; n=6; break;
+        case 0xc183: c.y=1; nz(&c,c.y); c.pc+=2; n=2; break;
+        case 0xc185: NEED(rd(b,0x20ba,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
+        case 0xc187: NEED(rts(b,&c)); n=7; break;
+        default: return THERON_MAIN_INIT_INVALID;
+        }
     } else if(c.pc>=0xc141u && c.pc<0xc1dfu) {
         NEED(f.active && b->mpr[6]==0x6eu && match(b,0xc141,s->nested,sizeof s->nested));
         unsigned off=(unsigned)(c.pc-0xc141u);
@@ -972,6 +1051,8 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
                  (uint16_t)(lo|((unsigned)hi<<8))==f.target && call(b,&c,f.target)); n=7;
             if (f.startup) {
                 NEED(f.target==0xdd99u && b->mpr[6]==0x6eu);
+            } else if(f.inner && f.target==0xc14au && b->mpr[6]==0x69u) {
+                /*  calls the nested bank-9 presentation target. */
             } else if(f.target!=0xd570u && f.target!=s->upload_pc && f.target!=s->draw_pc) {
                 f.external_resume_pc=(uint16_t)(s->wrapper_pc+0x45u);
                 result=THERON_MAIN_INIT_FAR_CHILD;
@@ -983,7 +1064,12 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
             theron_v1_scene_cold_bus_set_mpr(b,6,c.a)); c.pc+=2; n=5; break;
         case 74: NEED(rd(b,0x20d8,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
         case 76: NEED(rts(b,&c));
-            if(f.inner) f.inner=false; else {
+            if(f.inner && f.target==0xc14au) {
+                NEED(c.pc==0xd647u && b->mpr[6]==0x6eu);
+                f.inner=false; f.target=0xd5c7u;
+                f.external_resume_pc=c.pc;
+                result=THERON_MAIN_INIT_FAR_CHILD;
+            } else if(f.inner) f.inner=false; else {
                 f.active=false;
                 if (f.startup) {
                     NEED(c.pc==0x418fu);

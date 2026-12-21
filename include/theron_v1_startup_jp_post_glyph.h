@@ -62,7 +62,7 @@ static inline bool gr_jp_third_tile_step(TheronV1SceneColdMappedBus *b,
  * has returned to $A4AB. */
 static inline bool gr_jp_post_glyph_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
- if(sp!=0xdfu && sp!=0xddu && sp!=0xe6u && sp!=0xd9u) return false;
+ if(sp!=0xdfu && sp!=0xddu && sp!=0xe6u && sp!=0xd9u && sp!=0xdbu) return false;
  if(!b) return false;
  /* The nested glyph mapper leaves MPR4 mapped to the glyph bank.
   * Validate the enclosing frame against its saved mapping without changing
@@ -76,11 +76,11 @@ static inline bool gr_jp_post_glyph_frame(TheronV1SceneColdMappedBus *b,uint8_t 
   outer.mpr[4]=saved;
  }
  return (sp==0xe6u?gr_low_jp_frame(&outer,false):
-         sp==0xd9u?gr_nested_glyph_outer(b,true,sp):
+         (sp==0xd9u || sp==0xdbu)?gr_nested_glyph_outer(b,true,sp):
          sp==0xdfu?gr_outer(b,true):gr_cont_outer(b,true)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e54u) &&
-  (gr_word(b,0x2001u,sp==0xd9u?0xd1eau:sp==0xe6u?0xdaa2u:sp==0xddu?0xc847u:0xc76du) ||
+  (gr_word(b,0x2001u,sp==0xd9u?0xd1eau:sp==0xdbu?0xd1d0u:sp==0xe6u?0xdaa2u:sp==0xddu?0xc847u:0xc76du) ||
    (sp==0xe6u && gr_word(b,0x2001u,0xdaa9u))) && gr_word(b,0x2003u,0x5e3du) &&
   gr_return_code(b,true) && gr_glyph_hash(b,0xa496,0x45,0x16c2f20au) &&
   gr_glyph_hash(b,0xa3fb,12,0x632dedfeu);

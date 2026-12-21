@@ -245,6 +245,31 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             !pair(b,c->core.sp,(off<=2?2u:1u)+2u,s->jp?0xce18u:0xce2bu) ||
             !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,(off<=2?2u:1u)+3u,s->jp))
             return THERON_START_FRET_INVALID;
+    } else if (glyph_far && !s->jp && pair(b,c->core.sp,off<=2?4u:3u,0xa293u) &&
+        (pair(b,c->core.sp,off<=2?6u:5u,0xa32bu) ||
+         pair(b,c->core.sp,off<=2?6u:5u,0xa33fu))) {
+        /* Direct US second-list glyph, without the optional $A11D frame. */
+        static const uint8_t outer[]={0x7d,0x45,0x2a,0xc8,0x7d,0x45,0x27,0x46,
+            0x6a,0x1e,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,
+            0x69,0x07,0x42,0x3f,0x40};
+        unsigned d=off<=2?2u:1u;
+        if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 || mpr[3]!=0x6b ||
+           mpr[5]!=0x71 || mpr[7]!=0 || mpr[6]!=(off<=3?0x6du:0x6bu) ||
+           c->core.sp!=(off<=2?0xd7u:0xd8u) ||
+           (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6b) ||
+           !pair(b,c->core.sp,d,0x5defu) ||
+           !pair(b,c->core.sp,d+2u,0xa293u) ||
+           !pair(b,c->core.sp,d+7u,0x5e7au) ||
+           b->peek(b->context,0x4036u)!=0x50u ||
+           b->peek(b->context,0x5debu)!=0x20u ||
+           b->peek(b->context,0x5decu)!=0xe3u ||
+           b->peek(b->context,0x5dedu)!=0x45u ||
+           b->peek(b->context,0x5deeu)!=0x67u ||
+           b->peek(b->context,0x5defu)!=0xbau)
+            return THERON_START_FRET_INVALID;
+        for(unsigned i=0;i<sizeof outer;i++)
+            if(b->peek(b->context,(uint16_t)(0x21e8u+i))!=outer[i])
+                return THERON_START_FRET_INVALID;
     } else if (glyph_far) {
         uint8_t lo,hi;
         if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x71 || mpr[7]!=0 ||

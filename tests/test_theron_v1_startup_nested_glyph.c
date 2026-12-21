@@ -2,6 +2,11 @@
 #include "theron_v1_startup_jp_post_glyph.h"
 #include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_startup_extra_glyph.h"
+#include "theron_v1_startup_jp_nested_dispatch.h"
+#include "theron_v1_startup_jp_post_glyph.h"
+#include "theron_v1_startup_jp_normalize.h"
+#include "theron_v1_startup_jp_glyph_copy.h"
+#include "theron_v1_startup_jp_bios_tai.h"
 #include "theron_v1_startup_jp_compact_address.h"
 #include "theron_v1_startup_jp_compact_mapper.h"
 #include "theron_v1_startup_jp_compact_rows.h"
@@ -256,7 +261,53 @@ static bool run(const char *path,const char *md5,bool jp)
      CHECK(gr_extra_glyph_step(&x,&a,&cycles,true,0xdbu) && cycles);
     CHECK((a.pc==0xa120u || a.pc==0xa415u || a.pc==0x5e55u));
     if(a.pc!=0x5e55u) {
-     CHECK(a.sp==0xd8u && rd(&x,0x21dcu)==0x54u);
+     CHECK(a.sp==0xd8u && rd(&x,0x21dcu)==0x54u &&
+           gr_nested_glyph_frame(&x,true,0xdbu));
+     ar[0x1d9]^=1; CHECK(!gr_nested_glyph_frame(&x,true,0xdbu)); ar[0x1d9]^=1;
+     unsigned nested_steps=0;
+     while(a.pc!=0xa135u && a.pc!=0xa415u && nested_steps++<100u)
+      CHECK(gr_nested_glyph_step(&x,&a,&cycles,true,0xdbu) && cycles);
+     CHECK(a.pc==0xa135u || a.pc==0xa415u);
+     if(a.pc==0xa135u) {
+      CHECK(gr_nested_glyph_tii(&tia,&x,&a,true,0xdbu,3u));
+      do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+      while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+      CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa13cu);
+      for(unsigned k=0;k<4;k++)
+       CHECK(gr_nested_glyph_tail_step(&x,&a,&cycles,true,0xdbu) && cycles);
+      CHECK(a.pc==0xa144u);
+      unsigned dispatch_steps=0;
+      while(a.pc!=0xa190u && a.pc!=0xa2b6u && dispatch_steps++<100u)
+       CHECK(gr_jp_nested_dispatch_step(&x,&a,&cycles,0xdbu) && cycles);
+      CHECK(a.pc==0xa190u || a.pc==0xa2b6u);
+      if(a.pc==0xa190u) {
+       CHECK(gr_jp_bios_tai_begin(&tia,&x,&a,0xdbu,3u));
+       do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+       while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+       CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa197u &&
+             gr_jp_bios_call_step(&x,&a,&cycles,0xdbu) && a.pc==0xe060u);
+       /* Return from the separately owned firmware with the original
+        * selected glyph frame, then execute the normalization. */
+       a.pc=0xa19au; a.sp=(uint8_t)(0xdb-3);
+      }
+      if(a.pc!=0xa19au) {
+       CHECK(gr_jp_compact_address_step(&x,&a,&cycles,0xdbu) && cycles);
+       /* The separately owned compact branch is checked at its entry.
+        * Exercise the BIOS-return branch with the same original glyph. */
+       a.pc=0xa19au;
+      }
+      uint8_t bank=rd(&x,0x2000u);
+      CHECK(theron_v1_scene_cold_bus_set_mpr(&x,4,(uint8_t)(bank+12u)));
+      CHECK(gr_jp_post_glyph_frame(&x,0xdbu));
+      unsigned normalize_steps=0;
+      while(a.pc!=0xa236u && normalize_steps++<100000u) {
+       bool ok=a.pc<=0xa208u ? gr_jp_normalize_step(&x,&a,&cycles,0xdbu) :
+          gr_jp_glyph_copy_step(&x,&a,&cycles,0xdbu);
+       CHECK(ok && cycles);
+      }
+      CHECK(a.pc==0xa236u && gr_jp_glyph_copy_step(&x,&a,&cycles,0xdbu) &&
+            a.pc==0xa357u && a.sp==0xd6u && gr_jp_tile_call_frame(&x,0xdbu));
+     }
      /* The nested glyph is a separate owner. Resume its caller with
       * the original wrapper saves still in their live slots. */
      a.pc=0x5e55u; a.sp=0xddu;

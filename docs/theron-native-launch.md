@@ -2,8 +2,12 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $A120 at frame 3379 and US $5A76 at
+Strict native replay reaches JP $D1D5 at frame 3379 and US $5A76 at
 frame 3142. Both remain partial with zero native position changes.
+
+The nested JP glyph normalization and tile path and the nested presentation
+dispatcher have original-media coverage. The direct US glyph gateway and
+clocked return are also covered.
 
 Selected JP tile and glyph-loop execution and the US second-wrapper return
 have original-media coverage. The direct US frame guard preserves the
