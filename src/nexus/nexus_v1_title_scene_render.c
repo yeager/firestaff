@@ -7,6 +7,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+int nexus_v1_title_scene_bind_floor_textures(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size, const Nexus_V1_SceneCamera *camera,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_FloorTextureOrder *order, size_t capacity, Nexus_V1_FloorTextureBinding *binding)
+{
+    if (!scene) return 0;
+    if (!scene->bind_live_floor_textures) return 1;
+    if (!scene->live_grid_required || scene->floor_textures || scene->dgn_size <= 0 ||
+        !nexus_v1_floor_texture_bind(scene->dgn, (size_t)scene->dgn_size, dm, dm_size,
+            scene->work_ram_high, scene->work_ram_size, scene->work_ram_scene_verified,
+            scene->window, scene->nodes, scene->node_count, camera, camera_parent, scene_parent,
+            order, capacity, binding)) return 0;
+    scene->floor_textures = &binding->render;
+    return 1;
+}
+
 static uint32_t render_long(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
@@ -715,6 +731,8 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_FloorTextureBinding floor_binding;
+    Nexus_V1_FloorTextureOrder floor_order[NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY];
     size_t count = 0;
     if (!frame || !scene_template || !scene_template->dgn ||
         scene_template->dgn_size <= 0 || !workspace || !workspace->queue ||
@@ -735,6 +753,9 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
+            camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
+            &floor_binding)) return 0;
     if (!nexus_v1_gameplay_scene_render(frame, &scene, workspace, receipt)) return 0;
     *camera = next_camera;
     *window = next_window;

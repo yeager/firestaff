@@ -3,6 +3,7 @@
 #include "nexus_v1_scene_placement_list.h"
 #include "nexus_v1_fixed_projection.h"
 #include <stdlib.h>
+#include <string.h>
 
 static uint16_t word(const uint8_t *p)
 {
@@ -238,4 +239,53 @@ int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn
         ok = 1;
     free(placements);
     return ok;
+}
+
+int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_SceneWindow *window, const Nexus_V1_TitleSceneTransform *nodes,
+    size_t node_count, const Nexus_V1_SceneCamera *camera,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_FloorTextureOrder *order, size_t capacity, Nexus_V1_FloorTextureBinding *binding)
+{
+    Nexus_V1_FloorTextureBinding result = {0};
+    Nexus_V1_SceneNode root, parent;
+    uint8_t linked[36];
+    uint32_t address;
+    int32_t root_world[12], parent_world[12], view[12];
+    size_t count;
+    const size_t root_offset = 0x49b10u;
+    if (!verified || !ram || ram_size != 0x100000u || !nodes || node_count < 2u ||
+        !camera || !camera_parent || !scene_parent || !binding || (!order && capacity) ||
+        !nexus_v1_floor_texture_default_parent(dm, dm_size, ram, ram_size, verified, &address) ||
+        !nexus_v1_title_scene_link_root(dm, dm_size, address, linked, sizeof(linked)) ||
+        memcmp(ram + root_offset, linked, sizeof(linked)) ||
+        !nexus_v1_scene_node_decode(linked, sizeof(linked), &root) ||
+        !nexus_v1_scene_node_decode(ram + (address - 0x06000000u), 36, &parent) ||
+        !nexus_v1_scene_node_transform(&root, dm, dm_size, scene_parent, root_world) ||
+        !nexus_v1_scene_node_transform(&parent, dm, dm_size, root_world, parent_world) ||
+        memcmp(parent_world, nodes[0].world, sizeof(parent_world)) ||
+        !nexus_v1_scene_camera_transform(camera, dm, dm_size, camera_parent, view) ||
+        !nexus_v1_fixed_compose(view, parent_world, root_world) ||
+        memcmp(root_world, nodes[0].view, sizeof(root_world)) ||
+        !nexus_v1_floor_texture_schedule_from_work_ram(dgn, dgn_size, ram, ram_size,
+            verified, window, nodes, node_count, order, capacity, &count) || !order) return 0;
+    result.render.order = order;
+    result.render.count = count;
+    result.render.window = *window;
+    result.render.node_count = node_count;
+    result.render.live.dgn = dgn;
+    result.render.live.dgn_size = dgn_size;
+    result.render.live.dm = dm;
+    result.render.live.dm_size = dm_size;
+    result.render.live.ram = ram;
+    result.render.live.ram_size = ram_size;
+    result.render.live.verified = verified;
+    result.render.live.parent_address = address;
+    memcpy(result.parent_world, parent_world, sizeof(parent_world));
+    memcpy(result.camera_view, view, sizeof(view));
+    *binding = result;
+    binding->render.live.parent_world = binding->parent_world;
+    binding->render.live.camera_view = binding->camera_view;
+    return 1;
 }

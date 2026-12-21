@@ -47,7 +47,18 @@ typedef struct {
     int live_grid_required;
     /* Optional verified live floor texture order and scene parent. */
     const Nexus_V1_FloorTextureRenderInput *floor_textures;
+    /* Resolve the supported retail floor root for each live gameplay frame. */
+    int bind_live_floor_textures;
 } Nexus_V1_TitleSceneRenderInput;
+
+#define NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY 256u
+
+/* Prepare an automatic binding after constructing the live graph. The scene
+ * and binding must remain in scope through rendering. */
+int nexus_v1_title_scene_bind_floor_textures(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size, const Nexus_V1_SceneCamera *camera,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_FloorTextureOrder *order, size_t capacity, Nexus_V1_FloorTextureBinding *binding);
 
 typedef struct {
     Nexus_V1_SceneNodeProjectionBuffers *projection;

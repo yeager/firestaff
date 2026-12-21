@@ -98,6 +98,28 @@ int main(void)
             if (nexus_v1_floor_texture_schedule(ordered, ordered_count, transforms,
                     graph_count, schedule, 1, &schedule_count) ||
                 memcmp(saved, schedule, sizeof(saved))) goto done;
+            {
+                Nexus_V1_FloorTextureBinding binding;
+                Nexus_V1_SceneCamera previous, camera;
+                Nexus_V1_SceneWindow selected;
+                int32_t identity[12], position[3] = {41 * 0x14000 + 0xa000, 0,
+                    22 * 0x14000 + 0xa000};
+                size_t transformed_count;
+                nexus_v1_scene_initial_parent(identity);
+                if (!nexus_v1_scene_camera_decode(ram + 0x9707c, 0x100000 - 0x9707c, &previous) ||
+                    !nexus_v1_scene_live_transforms_from_work_ram(dgn, 303104, ram, 0x100000,
+                        1, 1, &previous, position, previous.angles, 0, 0, dm, 555144,
+                        identity, identity, &camera, &selected, transforms, 64, &transformed_count) ||
+                    !nexus_v1_floor_texture_bind(dgn, 303104, dm, 555144, ram, 0x100000, 1,
+                        &selected, transforms, transformed_count, &camera, identity, identity,
+                        schedule, 2, &binding) || binding.render.count != 2u ||
+                    binding.render.live.parent_world != binding.parent_world ||
+                    binding.render.live.camera_view != binding.camera_view) goto done;
+                transforms[0].world[0] ^= 1;
+                if (nexus_v1_floor_texture_bind(dgn, 303104, dm, 555144, ram, 0x100000, 1,
+                        &selected, transforms, transformed_count, &camera, identity, identity,
+                        schedule, 2, &binding)) goto done;
+            }
         }
     }
     for (unsigned slot = 23; slot <= 24; ++slot) {

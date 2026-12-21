@@ -197,6 +197,8 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.work_ram_size = size;
     scene.work_ram_scene_verified = 1;
     scene.live_grid_required = 1;
+    scene.floor_textures = NULL;
+    scene.bind_live_floor_textures = 1;
     binding.scene = &scene;
     binding.camera = state.camera;
     for (i = 0; i < 3; ++i) binding.tilt[i] = state.camera.angles[i];
@@ -720,7 +722,7 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         !seed->level_header ||
         seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
-        source->scene->magic_ring || !source->scene->candidates ||
+        source->scene->magic_ring || source->scene->floor_textures || !source->scene->candidates ||
         !source->scene->bank || !source->scene->raster ||
         !source->scene->packet || !source->scene->display ||
         !source->scene->display->display_state_verified ||

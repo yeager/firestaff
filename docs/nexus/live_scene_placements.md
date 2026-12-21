@@ -204,13 +204,27 @@ the scene graph for the same window and work-RAM snapshot. It returns each
 texture record and the node before which it is submitted. The scene renderer
 can accept the resulting order through `floor_textures`. It checks the order
 against live placements before submitting textures alongside the other nodes.
-The caller must bind the verified owning parent address and world transform,
-camera view and retail DM.BIN. Gameplay still needs to establish that binding
-for each active scene before enabling this path automatically.
+The caller can supply a verified owning parent address and world transform,
+camera view and retail DM.BIN. The work-RAM gameplay session uses the automatic
+binding described below for each frame.
 
 `nexus_v1_floor_texture_default_parent` resolves the index-zero parent used
 by the retail builder call at `06013bc0`. It checks the relevant code and
 pointer spans against the supplied authenticated snapshot. The SH-2 witness
 `scripts/verify_nexus_floor_parent_sh2.py` executes the address calculation
 and compares it with the native result. Other callers may supply a different
-parent. The parent world matrix still needs to be established separately.
+parent. The parent world matrix requires a separate binding.
+
+`nexus_v1_floor_texture_bind` establishes the supported root world and camera
+matrices from the same snapshot. It verifies the linked retail root and checks
+the resulting matrices against the graph's first node. Its output owns the
+matrices and refers to caller-owned order storage. Keep the binding and storage
+at fixed addresses until rendering finishes. The LEV08 test checks a valid
+binding and rejects a graph with a modified root matrix. The binding is limited
+to the supported index-zero parent and linked root.
+
+The gameplay session enables `bind_live_floor_textures` for verified work-RAM
+scenes. Rendering resolves the binding after building the live graph. A root,
+matrix or schedule mismatch rejects the frame. The order workspace supports
+up to 256 texture entries. The captured New Game integration test exercises
+the automatic path, and the LEV08 test separately checks two ordered textures.

@@ -94,4 +94,20 @@ typedef struct {
     Nexus_V1_FloorTextureLiveInput live;
 } Nexus_V1_FloorTextureRenderInput;
 
+typedef struct {
+    Nexus_V1_FloorTextureRenderInput render;
+    int32_t parent_world[12], camera_view[12];
+} Nexus_V1_FloorTextureBinding;
+
+/* Bind the supported retail root and camera to a live graph. The returned
+ * render input refers to the binding and caller-owned order storage. Keep both
+ * alive and at fixed addresses through rendering. The caller authenticates
+ * the sources and supplies the same parents used to build the graph. */
+int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, const uint8_t *ram, size_t ram_size, int verified,
+    const Nexus_V1_SceneWindow *window, const Nexus_V1_TitleSceneTransform *nodes,
+    size_t node_count, const Nexus_V1_SceneCamera *camera,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_FloorTextureOrder *order, size_t capacity, Nexus_V1_FloorTextureBinding *binding);
+
 #endif

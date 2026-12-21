@@ -3807,6 +3807,20 @@ int main(int argc, char **argv)
                                                             memcmp(&pipeline_frame, &expected, sizeof(expected)))
                                                             return 136;
                                                         saved = gameplay;
+                                                        game_scene.live_grid_required = 1;
+                                                        game_scene.bind_live_floor_textures = 1;
+                                                        if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                            !nexus_v1_game_scene_render(&pipeline_frame, &game_scene,
+                                                                &work, &game, 1, 5, 0xe666, captured_camera.angles,
+                                                                &captured_camera, 0, 0, dm, (size_t)dm_size,
+                                                                parent, parent, live_nodes, 128, &live_camera,
+                                                                &live_window, &gameplay) || !gameplay.composition.valid)
+                                                            return 173;
+                                                        game_scene.live_grid_required = 0;
+                                                        game_scene.bind_live_floor_textures = 0;
+                                                        pipeline_frame = expected;
+                                                        gameplay = saved;
                                                         game_scene.work_ram_scene_verified = 0;
                                                         if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
                                                                 queue_tails, 512, queue_links, queued_faces, 8192) ||

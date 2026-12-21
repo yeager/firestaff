@@ -146,6 +146,8 @@ int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_FloorTextureBinding floor_binding;
+    Nexus_V1_FloorTextureOrder floor_order[NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY];
     size_t count = 0;
     if (!frame || !scene_template || !scene_template->dgn ||
         scene_template->dgn_size <= 0 || !workspace || !workspace->queue ||
@@ -160,6 +162,9 @@ int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
+            camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
+            &floor_binding)) return 0;
     if (!nexus_v1_gameplay_scene_render(frame, &scene, workspace, receipt)) return 0;
     *camera = next_camera;
     *window = next_window;
@@ -199,6 +204,8 @@ int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_FloorTextureBinding floor_binding;
+    Nexus_V1_FloorTextureOrder floor_order[NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY];
     size_t count = 0;
     if (!frame || !scene_template || !scene_template->dgn ||
         scene_template->dgn_size <= 0 || !workspace || !workspace->queue ||
@@ -213,6 +220,9 @@ int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
+            camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
+            &floor_binding)) return 0;
     if (history && history->valid && history->level == scene.level) {
         int same = same_depth_pose(history, &next_camera, &next_window, scene.level);
         scene.near_depth = same ? history->current : history->next;
@@ -296,6 +306,8 @@ int nexus_v1_game_scene_render_pose_hud(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_FloorTextureBinding floor_binding;
+    Nexus_V1_FloorTextureOrder floor_order[NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY];
     size_t count = 0;
     if (!game || dgn_level < NEXUS_V1_FIRST_PLAYABLE_LEVEL || dgn_level >= 16 ||
         game->current_level != dgn_level || game->party_x < 0 || game->party_x >= 64 ||
@@ -321,6 +333,9 @@ int nexus_v1_game_scene_render_pose_hud(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
+            camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
+            &floor_binding)) return 0;
     if (!nexus_v1_gameplay_scene_render_hud(frame, &scene, workspace, hud,
             receipt, hud_receipt)) return 0;
     *camera = next_camera;
