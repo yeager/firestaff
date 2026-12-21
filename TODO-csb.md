@@ -3179,3 +3179,8 @@ data-free regression test.
 
 Compare the source-owned C015 output with matching original captures.
 The focused synthetic tests cover scroll ordering and expiry.
+
+## CSB FM Towns entrance pointer presentation
+
+Compare native menu hover and click behavior with matching original
+captures. C696 source-zone boundary checks pass for both languages.

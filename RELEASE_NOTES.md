@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Resolve CSB FM Towns entrance clicks from the selected language layout.
+
 - Match DM1 PC champion-name selection hit zones to ReDMCSB.
 
 - Clear DM2 FM Towns squad wells using the source rectangle before drawing icons.
