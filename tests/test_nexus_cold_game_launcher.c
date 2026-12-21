@@ -264,10 +264,6 @@ int main(void)
                        nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             if (!view) nexus_viewport_advance_scene_depth(engine->viewport);
             nexus_v1_tick(engine);
-            /* A video-depth edge can invalidate the frame even when movement
-             * collides and the dungeon tick has no pose change to redraw. */
-            if (engine->viewport->source_scene_status == NEXUS_VIEWPORT_SCENE_WAITING)
-                nexus_viewport_render(engine->viewport, engine);
             if (!nexus_viewport_source_scene_ready(engine->viewport)) {
                 fprintf(stderr, "Cold viewport unavailable at step %d command %d status %s pose (%d,%d) heading %u\n",
                     step, command, nexus_viewport_gameplay_scene_status_name(engine->viewport->source_scene_status),

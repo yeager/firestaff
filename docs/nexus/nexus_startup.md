@@ -4778,3 +4778,7 @@ before the first binding. An unbound pose cannot dispatch through the
 cardinal-grid compatibility path. The cold-game integration test exercises
 both values of the pose-required flag with the live retail session and checks
 that position and direction remain unchanged.
+
+A pending video-depth frame is rendered on the next gameplay tick even
+when collision prevents a pose change. The long backward Ymir comparison
+covers this stationary edge and checks the resulting camera state.
