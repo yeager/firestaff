@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_scene_projection_workspace.h"
+#include "nexus_v1_title_scene_live_binding.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -158,6 +159,19 @@ int main(int argc, char **argv)
     dgn = read_file(argv[2], &dgn_size);
     nodes = stdin;
     if (!ram || !dgn || !nodes || nexus_v1_level_load(&level, dgn, dgn_size, level_index)) return 3;
+    {
+        Nexus_V1_TitleSceneNode graph[256];
+        uint32_t addresses[256];
+        size_t count;
+        if (!nexus_v1_title_scene_graph(dgn, (size_t)dgn_size, 32, 31, 5, graph, 256, &count) ||
+            !nexus_v1_title_scene_bind_live_nodes(graph, count, ram, (size_t)ram_size, 1,
+                0x06049b10u, 0x060d0564u, &level, dgn, dgn_size, addresses, 256)) return 12;
+        graph[1].placement.position[0] ^= 1;
+        memset(addresses, 0x5a, sizeof(addresses));
+        if (nexus_v1_title_scene_bind_live_nodes(graph, count, ram, (size_t)ram_size, 1,
+                0x06049b10u, 0x060d0564u, &level, dgn, dgn_size, addresses, 256)) return 13;
+        for (size_t j = 0; j < 256; ++j) if (addresses[j] != 0x5a5a5a5au) return 14;
+    }
     b.vertex_capacity = b.face_capacity = b.normal_capacity = 65536;
     b.projected_vertex_capacity = b.projected_face_capacity = 65536;
     b.vertices = calloc(65536, sizeof(*b.vertices));
