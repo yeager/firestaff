@@ -1,12 +1,21 @@
+## Normal-resource PC34 map 6 live-group survival (2026-12-21)
+
+Feeding the original Corn2890 to depleted WUUF raises his native food from
+-275 to 325 at T33103. The continuous original-media run reaches the map 6
+stair at `(25,25,N)`, T33361, with all three alive and five initial live
+groups. The next route stops at `(28,26,N)`, T33397, HP 17/0/7 when IAIDO
+dies. Identify the exact native damage and a source-paid route or combat
+response before claiming map 7.
+
 ## Normal-resource PC34 map 5 descent survival (2026-12-21)
 
 Original food ThingE8E0 and five ordinary inventory transfers give every
 living hero a two-tick native movement cadence. The continuous original-media
 run crosses both real Timed Solid pad windows, picks up Solid288F at T33063,
 consumes it at the original lock, and eats Corn2890 at T33103. The map 5
-descent controller subsequently reaches `(4,29,N)` at T33215 with CHANI/
-IAIDO/WUUF HP 68/67/0. Trace the exact native WUUF HP loss and select a
-source-paid survival or safer route before claiming the map 6 stair.
+descent controller originally reached `(4,29,N)` at T33215 with CHANI/
+IAIDO/WUUF HP 68/67/0. The later Corn recipient decision solves this
+frontier, as verified above.
 
 ## Normal-resource PC34 Timed Solid frontier (2026-12-21)
 

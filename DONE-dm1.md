@@ -30,6 +30,18 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 map 6 arrival (2026-12-21)
+
+At the original Corn2890 mouth decision, WUUF has HP 23, stamina 16/525
+and food -275, below IAIDO's HP and stamina. Public inventory input gives
+the same finite Corn to WUUF; native F0349 raises only his food from -275 to
+325, retires the unique Corn owner, and leaves dungeon time at T33103. The
+continuous original-media replay then traverses map 5 and enters the
+original map 6 stair at `(25,25,N)`, T33361, with all three alive and five
+initial live map 6 groups. The subsequent map 6 route stops at `(28,26,N)`,
+T33397, HP 17/0/7 when IAIDO dies. Map 7 and full normal-resource completion
+remain unverified.
+
 ## Normal-resource PC34 Timed Solid and Corn (2026-12-21)
 
 At the three-Iron checkpoint, original carried food ThingE8E0 supplies WUUF
@@ -40,10 +52,9 @@ two-tick native movement cadence. The continuous original-media replay then
 crosses both actual four-tick pad-off windows, opens Door131, and carries the
 original Solid288F/icon178 at T33063. Its original lock consumes that unique
 key, stops the clock, clears both pads and opens Door126. The party retrieves
-and eats original Corn2890/icon169; IAIDO food rises from -391 to 209 at
-T33103. The later map 5 descent fails at T33215, `(4,29,N)`, when WUUF
-reaches 0 HP (CHANI/IAIDO remain 68/67). Neither map 6 arrival nor full
-normal-resource completion is established.
+and eats original Corn2890/icon169. A later source-paid recipient decision
+and map 6 stair arrival are verified above. Full normal-resource completion
+remains open.
 
 ## Normal-resource PC34 southern grave and third Iron (2026-12-21)
 

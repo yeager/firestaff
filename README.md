@@ -68,7 +68,8 @@ The normal-resource replay passes the first Gold gate, map 2 puzzles, the
 map 3 prisoner release, the native map 4 stair, and the map 5 Riddle Room.
 The normal-resource run also opens southern Door72 after paid Vi recovery,
 collects the third Iron key, crosses the two Timed Solid pads, consumes the
-original Solid key and eats Corn. Map 6 arrival and full completion remain open.
+original Solid key and feeds Corn to depleted WUUF. The party reaches map 6;
+map 7 and full completion remain open.
 
 ## Current status
 
@@ -247,7 +248,7 @@ See [the test, evidence and limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Current normal-resource PC34 checkpoint (2026-12-21) | Continuous original-media replay solves the Riddle Room, collects third Iron282E, feeds WUUF original food, transfers five original backpack items through public input, crosses both Timed Solid pads, collects Solid288F at T33063, consumes it at its native lock, and eats Corn2890 at T33103. No resource or dungeon-state writes are used. | Map 5 descent stops at `(4,29,N)` T33215 when WUUF reaches 0 HP; map 6 and full unassisted completion remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
+| Current normal-resource PC34 checkpoint (2026-12-21) | Continuous original-media replay solves the Riddle Room, collects third Iron282E, crosses both Timed Solid pads after public load sharing, consumes original Solid288F, feeds Corn2890 to WUUF at T33103, and enters the native map 6 stair at `(25,25,N)` T33361 with all three alive. No resource or dungeon-state writes are used. | Map 6 route stops at `(28,26,N)` T33397 when IAIDO reaches 0 HP; map 7 and full unassisted completion remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
 | Earlier normal-resource PC34 checkpoint (2026-12-20) | Continuous original-media replay passes map 2 and map 3 west food, kills both generated Door55 Worms by native button input, cures poison with paid potions, and releases the prisoner with an actual Throwing Star. Four resident Worms retain their original HP, possessions, AI owners and source history at map3 `(7,3,S)`, T29049. | The later map 4 handoff is documented in the current checkpoint above. |
 | Assisted PC34 map 9 stair (2026-12-21) | Original-media replay reads the map 8 Lightning Bolt scroll through native inventory eye input, waits for the original Pain Rats to vacate Door122's corridor, opens Doors122 and 132 by rendered clicks, then reaches map 9 through the original stair at T32455. | Earlier HP, mana and stamina assists apply. The chest at map8 `(9,7)` remains on the floor; this does not verify its pickup or a normal-resource map 9 route. |
 | Assisted PC34 chest route (2026-12-21) | A later original-media replay takes the upper stair and original pit onto the map8 chest, extracts its Green Gem, opens Door98 through its source sensor, activates all six pressure plates, covers the vacated upper plate with an original waterskin, and crosses the fireball corridor. It opens the northwest fake wall and enters its chamber `(1,1,E)` at T32806, with the original Skeleton Key uniquely held by live group74. | Earlier resource assists apply. This is a bounded probe; key acquisition, Door74 and RA Key continuation remain open. |

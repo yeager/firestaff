@@ -60,13 +60,13 @@ static int dm1_pc34_map5_solid_corn_real(M11_GameViewState *s,unsigned char *fb)
   SC_REQUIRE(dm1gem_store(s,fb),"actual inventory GUI stows the exact selected native item");
  }
  SC_REQUIRE(corn&&dm1gem_retrieve(s,fb,0x2890),"the exact finite original Corn is genuinely available to the chosen mouth");
- int foodBefore=s->world.party.champions[1].food;uint32_t eatT=s->world.gameTick;
- SC_REQUIRE(dm1heal_open_inventory(s,fb,1)&&dm1heal_click(s,fb,64,54),"ordinary IAIDO inventory mouth consumes only the genuinely held Corn");
+ int recipient=2,foodBefore=s->world.party.champions[recipient].food;uint32_t eatT=s->world.gameTick;
+ SC_REQUIRE(s->world.party.champions[recipient].hp.current<s->world.party.champions[1].hp.current&&s->world.party.champions[recipient].stamina.current<s->world.party.champions[1].stamina.current&&dm1heal_open_inventory(s,fb,recipient)&&dm1heal_click(s,fb,64,54),"ordinary WUUF inventory mouth consumes the genuine Corn for the more depleted living hero");
  for(int blank=0;blank<128&&s->v1FoodCommandPending;blank++){M11_GameView_Draw(s,fb,320,200);if(s->v1FoodAwaitingPresentation)SC_REQUIRE(M11_GameView_AcknowledgeFoodPresentation(s,s->v1FoodPresentationSerial),"headless host acknowledges this exact actual food frame");(void)M11_GameView_AdvanceFoodSourceVblank(s);}
- SC_REQUIRE(!s->v1FoodCommandPending&&s->world.gameTick==eatT&&s->world.party.champions[1].food==(foodBefore+600>2048?2048:foodBefore+600)&&dm1cavern_owners(s,0x2890)==0&&dm1topaz_word(s->world.things->rawThingData[10]+144*4)==THING_NONE&&s->world.things->junks[144].next==THING_NONE&&s->world.things->junks[144].type==30&&dm1topaz_word(s->world.things->rawThingData[10]+144*4+2)==0x009e&&dm1heal_close_inventory(s,fb,1),"real synchronous F0349 grants exactly600 nutrition to IAIDO and retires only that raw/typed Corn lifetime");
+ SC_REQUIRE(!s->v1FoodCommandPending&&s->world.gameTick==eatT&&s->world.party.champions[recipient].food==(foodBefore+600>2048?2048:foodBefore+600)&&dm1cavern_owners(s,0x2890)==0&&dm1topaz_word(s->world.things->rawThingData[10]+144*4)==THING_NONE&&s->world.things->junks[144].next==THING_NONE&&s->world.things->junks[144].type==30&&dm1topaz_word(s->world.things->rawThingData[10]+144*4+2)==0x009e&&dm1heal_close_inventory(s,fb,recipient),"real synchronous F0349 grants exactly600 nutrition to WUUF and retires only that raw/typed Corn lifetime");
  for(int k=0;k<count;k++)SC_REQUIRE(dm1cavern_owners(s,retained[k])==((retained[k]&0x3fff)==0x288f?0:1),"only the specifically proven Solid consumption is exempt from previous carried-owner conservation");
  for(int k=0;k<extras;k++)SC_REQUIRE(dm1cavern_owners(s,extra[k])==1,"unrelated original pile weapons remain genuinely owned");
- fprintf(stderr,"Solid/Corn actual consumed Solid288F, source Corn2890 IAIDOfood%d->%d eatGT%u\n",foodBefore,s->world.party.champions[1].food,eatT);dm1m4_stats(s,"actualCorn600");dm1m4_frontier(s);SC_REQUIRE(dm1_pc34_map5_report_downstairs(s)>0,"the original loaded PC34 map exposes at least one authentic down stair into map6");return 1;
+ fprintf(stderr,"Solid/Corn actual consumed Solid288F, source Corn2890 WUUFfood%d->%d eatGT%u\n",foodBefore,s->world.party.champions[recipient].food,eatT);dm1m4_stats(s,"actualCorn600");dm1m4_frontier(s);SC_REQUIRE(dm1_pc34_map5_report_downstairs(s)>0,"the original loaded PC34 map exposes at least one authentic down stair into map6");return 1;
 }
 #undef SC_REQUIRE
 
