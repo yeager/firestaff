@@ -44,6 +44,13 @@ projection against the matching texture quad and checks the horizontal normal.
 The procedural node encoder and transform retain the slope rotation and set
 the texture marker only for kind two. The SH-2 transform witness checks all
 three kinds against the retail marker branch and the shared node traversal.
+`nexus_v1_structure1f12_enqueue_live` resolves ordinary kind-zero and kind-one
+slots through the live terrain and transform, then submits the projected face
+to the scene queue using the bound Structure2 bank. It rejects selector 255
+and unsupported material paths. The moved-capture regression checks rejection
+of its special selector and exercises the queue with a controlled selector
+bound to an authenticated retail image. The scene traversal still needs to
+schedule these records and establish the retail bank ownership.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run

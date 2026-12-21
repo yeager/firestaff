@@ -90,43 +90,76 @@ int nexus_v1_structure1f12_project(const uint8_t temporary[24],
         scale_y, dividend_x, dividend_y, b);
 }
 
-int nexus_v1_floor_texture_candidate(const uint8_t temporary[24],
-    const Nexus_V1_FloorTexturePlacement *placement, uint16_t resource_base,
+static int cache_candidate(const Nexus_V1_FloorTextureCache *cache, uint16_t selector,
+    uint8_t image_id,
     const Nexus_V1_SceneNodeProjectionBuffers *p,
     const Nexus_V1_SceneBankCandidateState *state, Nexus_V1_FloorTextureCandidate *output)
 {
     const Nexus_V1_FlatGridProjection counts = {4, 1};
     Nexus_V1_FloorTextureCandidate result = {0};
-    Nexus_V1_FloorTextureCache cache;
     const Nexus_V1_DgnStructure3Face *face;
     size_t count;
-    uint16_t selector;
-    if (!temporary || !placement || !p || !state || !output || !p->vertices ||
+    if (!cache || !p || !state || !output || !p->vertices ||
         !p->faces || !p->normals || p->vertex_capacity < 4 || p->face_capacity < 1 ||
-        p->normal_capacity < 1 || !nexus_v1_floor_texture_cache(temporary, &cache)) return 0;
-    selector = (uint16_t)(resource_base + placement->image_id);
-    if (selector >= 0x800u || word(temporary + 6) != selector ||
-        word(temporary + 10) != (uint16_t)((uint16_t)placement->rotation << 8) ||
-        word(temporary + 12) != placement->width || word(temporary + 14) != placement->height)
-        return 0;
+        p->normal_capacity < 1 || selector >= 0x800u) return 0;
     face = p->faces;
     for (unsigned i = 0; i < 4; ++i)
-        if (face->vertex_indexes[i] != cache.geometry.face[i] ||
-            p->vertices[i].x != cache.geometry.vertices[i][0] ||
-            p->vertices[i].y != cache.geometry.vertices[i][1] ||
-            p->vertices[i].z != cache.geometry.vertices[i][2]) return 0;
-    if ((((uint16_t)face->flags << 8) | face->raw_byte_9) != cache.geometry.face[4] ||
-        face->fill_selector != selector || p->normals[0].x != 0 || p->normals[0].y != 0 ||
-        p->normals[0].z != cache.auxiliary[2] ||
+        if (face->vertex_indexes[i] != cache->geometry.face[i] ||
+            p->vertices[i].x != cache->geometry.vertices[i][0] ||
+            p->vertices[i].y != cache->geometry.vertices[i][1] ||
+            p->vertices[i].z != cache->geometry.vertices[i][2]) return 0;
+    if ((((uint16_t)face->flags << 8) | face->raw_byte_9) != cache->geometry.face[4] ||
+        face->fill_selector != selector || p->normals[0].x != cache->auxiliary[0] ||
+        p->normals[0].y != cache->auxiliary[1] ||
+        p->normals[0].z != cache->auxiliary[2] ||
         !nexus_v1_scene_ground_bank_candidates(&counts, p, state, &result.candidate, 1, &count) ||
         count != 1) return 0;
     if (result.candidate.path == NEXUS_V1_FACE_TEXTURED) {
         if (result.candidate.texture.descriptor_index != selector) return 0;
         result.source_face = *face;
-        result.source_face.fill_selector = placement->image_id;
+        result.source_face.fill_selector = image_id;
         result.source_face_valid = 1;
     }
     *output = result;
+    return 1;
+}
+
+int nexus_v1_floor_texture_candidate(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePlacement *placement, uint16_t resource_base,
+    const Nexus_V1_SceneNodeProjectionBuffers *p,
+    const Nexus_V1_SceneBankCandidateState *state, Nexus_V1_FloorTextureCandidate *output)
+{
+    Nexus_V1_FloorTextureCache cache;
+    uint16_t selector;
+    if (!temporary || !placement || !nexus_v1_floor_texture_cache(temporary, &cache)) return 0;
+    selector = (uint16_t)(resource_base + placement->image_id);
+    if (word(temporary + 6) != selector ||
+        word(temporary + 10) != (uint16_t)((uint16_t)placement->rotation << 8) ||
+        word(temporary + 12) != placement->width || word(temporary + 14) != placement->height)
+        return 0;
+    return cache_candidate(&cache, selector, placement->image_id, p, state, output);
+}
+
+static int queue_texture_candidate(Nexus_V1_SceneDrawQueue *queue, uint32_t node_index,
+    const Nexus_V1_FloorTextureCandidate *candidate,
+    const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    int backfaces_enabled,
+    uint32_t depth_mode, int32_t near_depth, int32_t shift)
+{
+    size_t first;
+    if (!queue || !candidate || candidate->candidate.path == NEXUS_V1_FACE_FLAT ||
+        candidate->candidate.path == NEXUS_V1_FACE_OTHER_PATH ||
+        (candidate->candidate.path == NEXUS_V1_FACE_TEXTURED && !candidate->source_face_valid))
+        return 0;
+    first = queue->count;
+    if (!nexus_v1_scene_draw_queue_append(queue, node_index, 4, 1, projection,
+            &candidate->candidate, backfaces_enabled, depth_mode, near_depth, shift)) return 0;
+    for (size_t i = first; i < queue->count; ++i) {
+        /* The queue retains the global command descriptor and the local
+         * Structure2 selector used to verify the source image at raster time. */
+        queue->faces[i].floor_texture = 1;
+        queue->faces[i].face = candidate->source_face;
+    }
     return 1;
 }
 
@@ -137,23 +170,26 @@ int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t
     uint32_t depth_mode, int32_t near_depth, int32_t shift)
 {
     Nexus_V1_FloorTextureCandidate candidate;
-    size_t first;
-    if (!queue || !nexus_v1_floor_texture_candidate(temporary, placement, resource_base,
-            projection, state, &candidate)) return 0;
-    if (candidate.candidate.path == NEXUS_V1_FACE_FLAT ||
-        candidate.candidate.path == NEXUS_V1_FACE_OTHER_PATH ||
-        (candidate.candidate.path == NEXUS_V1_FACE_TEXTURED && !candidate.source_face_valid))
-        return 0;
-    first = queue->count;
-    if (!nexus_v1_scene_draw_queue_append(queue, node_index, 4, 1, projection,
-            &candidate.candidate, backfaces_enabled, depth_mode, near_depth, shift)) return 0;
-    for (size_t i = first; i < queue->count; ++i) {
-        /* The queue retains the global command descriptor and the local
-         * Structure2 selector used to verify the source image at raster time. */
-        queue->faces[i].floor_texture = 1;
-        queue->faces[i].face = candidate.source_face;
-    }
-    return 1;
+    return nexus_v1_floor_texture_candidate(temporary, placement, resource_base, projection,
+            state, &candidate) && queue_texture_candidate(queue, node_index, &candidate,
+            projection, backfaces_enabled, depth_mode, near_depth, shift);
+}
+
+int nexus_v1_structure1f12_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t node_index,
+    const uint8_t temporary[24], uint16_t resource_base, uint8_t image_id,
+    const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *state, int backfaces_enabled,
+    uint32_t depth_mode, int32_t near_depth, int32_t shift)
+{
+    Nexus_V1_FloorTextureCache cache;
+    Nexus_V1_FloorTextureCandidate candidate;
+    uint16_t selector = (uint16_t)(resource_base + image_id);
+    if (!temporary || word(temporary + 6) != selector || word(temporary + 4) > 1u ||
+        !(word(temporary + 4) == 0u ? nexus_v1_structure1f12_ground_cache(temporary, &cache) :
+            nexus_v1_structure1f12_vertical_cache(temporary, &cache)) ||
+        !cache_candidate(&cache, selector, image_id, projection, state, &candidate)) return 0;
+    return queue_texture_candidate(queue, node_index, &candidate, projection,
+        backfaces_enabled, depth_mode, near_depth, shift);
 }
 
 int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in,
@@ -194,6 +230,51 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     return nexus_v1_floor_texture_queue_append(queue, in->node_index, temporary,
         &placement, resource_base, projection, bank, in->backfaces_enabled,
         in->depth_mode, in->near_depth, in->shift);
+}
+
+int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in,
+    Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t context, slots, first, total, index;
+    uint64_t address;
+    const uint8_t *slot;
+    uint8_t temporary[24] = {0}, image;
+    Nexus_V1_FloorTexturePosition position;
+    int32_t world[12], view[12];
+    uint16_t resource_base;
+    if (!in || !in->verified || !in->ram || in->ram_size != 0x100000u ||
+        !in->parent_world || !in->camera_view || !in->direction || !projection || !bank || !queue ||
+        !nexus_v1_scene_slot_layout(in->dgn, in->dgn_size, &first, &total)) return 0;
+    context = longword(in->ram + 0x6457c);
+    if ((context & 3u) || context < base || context - base > in->ram_size - 0x2cu) return 0;
+    slots = longword(in->ram + (context - base) + 0x28u);
+    if ((slots & 3u) || slots < base || slots - base > in->ram_size ||
+        (uint64_t)total * 20u > in->ram_size - (slots - base)) return 0;
+    /* The third group follows the floor group in the live slot array. */
+    index = first;
+    while (index < total && in->ram[(slots - base) + (size_t)index * 20u] == 0x11u) ++index;
+    if (in->record_index >= total - index) return 0;
+    address = (uint64_t)slots + ((uint64_t)index + in->record_index) * 20u;
+    if (address > UINT32_MAX) return 0;
+    slot = in->ram + (size_t)(address - base);
+    if (slot[0] != 0x12u || slot[2] >= 64u || slot[3] >= 64u ||
+        ((slot[9] >> 5) & 3u) > 1u) return 0;
+    image = slot[(slot[9] & 8u) ? 7u : 6u];
+    if (image == 255u || !nexus_v1_structure1f12_from_work_ram(in->ram, in->ram_size,
+            1, (uint32_t)address, temporary) ||
+        !nexus_v1_structure1f12_position_from_work_ram(in->dm, in->dm_size,
+            in->ram, in->ram_size, 1, in->parent_address, temporary, slot[2], slot[3], &position) ||
+        !nexus_v1_structure1f12_transform(temporary, &position, in->dm, in->dm_size,
+            in->parent_world, world) || !nexus_v1_fixed_compose(in->camera_view, world, view) ||
+        !nexus_v1_structure1f12_project(temporary, view, in->direction, in->depth_min,
+            in->depth_max, in->scale_x, in->scale_y, in->dividend_x, in->dividend_y, projection))
+        return 0;
+    resource_base = (uint16_t)(word(temporary + 6) - image);
+    return nexus_v1_structure1f12_queue_append(queue, in->node_index, temporary,
+        resource_base, image, projection, bank, in->backfaces_enabled, in->depth_mode,
+        in->near_depth, in->shift);
 }
 
 int nexus_v1_floor_texture_schedule(const Nexus_V1_ScenePlacement *placements,

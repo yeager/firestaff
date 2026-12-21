@@ -5,6 +5,7 @@
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_floor_texture_project.h"
+#include "nexus_v1_scene_texture_upload.h"
 #include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -141,7 +142,7 @@ int main(int argc, char **argv)
             directory != expected) return 8;
         return 0;
     }
-    if (argc == 4 && !strcmp(argv[1], "--position12")) {
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--position12")) {
         uint8_t temporary[24] = {0};
         uint8_t live_temporary[24] = {0};
         Nexus_V1_FloorTexturePosition position;
@@ -215,6 +216,84 @@ int main(int argc, char **argv)
                 if (nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
                         0x200000, 0, 0, 160, 112, &p)) return 26;
             }
+        }
+        if (argc == 5) {
+            Nexus_V1_DgnStructure3Vector v[4], n[1], cam[4];
+            Nexus_V1_DgnStructure3Face f[1];
+            uint16_t screen[4][2];
+            unsigned masks[4];
+            uint32_t flags[1];
+            Nexus_V1_SceneNodeProjectionBuffers p = {v,n,f,4,1,1,cam,screen,masks,4,flags,1};
+            Nexus_V1_SceneBankCandidateState state = {0};
+            Nexus_V1_SceneDrawQueue queue = {0};
+            Nexus_V1_SceneQueuedFace queued[4];
+            int16_t heads[8], tails[8], links[4];
+            uint8_t descriptor[10], *vram = calloc(1, 0x80000);
+            const int32_t vertical[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,-0x50000};
+            const int32_t horizontal[12] = {65536,0,0,0, 0,0,65536,0, 0,65536,0,-0x50000};
+            const int32_t direction[3] = {0,0,65536};
+            if (!vram || !read_exact(argv[4], dgn, sizeof(dgn)) ||
+                !nexus_v1_scene_texture_upload(dgn, sizeof(dgn), 1, 22, 0x10000,
+                    0x70000, 0, vram, 0x80000, descriptor)) { free(vram); return 27; }
+            state.bounds = (Nexus_V1_SceneClipBounds){-160,160,-112,112};
+            state.bank.descriptors = descriptor;
+            state.bank.count = 1; state.bank.first = 22; state.bank.colour_base = 0xe000u;
+            /* The captured selector is special. Bind a retail image explicitly
+             * to exercise the generated geometry and queue independently. */
+            temporary[6] = 0; temporary[7] = 22;
+            for (unsigned kind = 0; kind < 2; ++kind) {
+                temporary[5] = (uint8_t)kind;
+                if (!nexus_v1_structure1f12_project(temporary, kind ? vertical : horizontal,
+                        direction, -0x100000, 0x200000, 0, 0, 160, 112, &p) ||
+                    !nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8, links, queued, 4) ||
+                    !nexus_v1_structure1f12_queue_append(&queue, 3, temporary, 0, 22,
+                        &p, &state, 1, 0, -0x60000, 16) || queue.count != 1 ||
+                    !queued[0].floor_texture || queued[0].face.fill_selector != 22) {
+                    fprintf(stderr, "Procedural queue failed for kind %u, count %zu\n", kind, queue.count);
+                    free(vram); return 28;
+                }
+            }
+            {
+                uint32_t first, total, context = read_be32(ram + 0x6457c) - 0x06000000u;
+                uint32_t slots = read_be32(ram + context + 0x28) - 0x06000000u;
+                uint32_t index = (0x650b8u - slots) / 20u;
+                uint8_t *copy = malloc(sizeof(ram)), node[24] = {0};
+                int32_t identity[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+                int32_t view[12] = {65536,0,0,0, 0,0,65536,0, 0,65536,0,0};
+                Nexus_V1_FloorTexturePosition position;
+                Nexus_V1_FloorTextureLiveInput live = {0};
+                if (!copy || !nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total)) {
+                    free(copy); free(vram); return 29;
+                }
+                while (first < total && ram[slots + first * 20u] == 0x11u) ++first;
+                if (index < first || index >= total) { free(copy); free(vram); return 30; }
+                live.dgn = dgn; live.dgn_size = sizeof(dgn); live.dm = dm; live.dm_size = sizeof(dm);
+                live.ram = ram; live.ram_size = sizeof(ram); live.verified = 1;
+                live.parent_address = parent; live.record_index = index - first; live.node_index = 3;
+                live.parent_world = identity; live.camera_view = view; live.direction = direction;
+                live.depth_min = -0x100000; live.depth_max = 0x200000;
+                live.dividend_x = 160; live.dividend_y = 112; live.backfaces_enabled = 1;
+                live.near_depth = -0x60000; live.shift = 16;
+                if (nexus_v1_structure1f12_enqueue_live(&live, &p, &state, &queue)) {
+                    free(copy); free(vram); return 31;
+                }
+                /* Change only the special selector for a controlled source-binding test. */
+                memcpy(copy, ram, sizeof(ram)); copy[0x650b8 + 6] = 22;
+                live.ram = copy;
+                if (!nexus_v1_structure1f12_from_work_ram(copy, sizeof(ram), 1, 0x060650b8u, node) ||
+                    !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), copy, sizeof(ram),
+                        1, parent, node, 24, 40, &position)) { free(copy); free(vram); return 32; }
+                view[3] = -position.xyz[0]; view[7] = -position.xyz[2];
+                view[11] = -position.xyz[1] - 0x50000;
+                state.bank.first = (uint16_t)(((unsigned)node[6] << 8) | node[7]);
+                if (!nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8, links, queued, 4) ||
+                    !nexus_v1_structure1f12_enqueue_live(&live, &p, &state, &queue) ||
+                    queue.count != 1 || queued[0].face.fill_selector != 22) {
+                    free(copy); free(vram); return 33;
+                }
+                free(copy);
+            }
+            free(vram);
         }
         puts("Captured type-0x12 position verified");
         return 0;
