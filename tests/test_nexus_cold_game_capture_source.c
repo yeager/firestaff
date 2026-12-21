@@ -200,6 +200,32 @@ done:
     return ok;
 }
 
+static int check_hud_redraw(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_Vdp2SceneFrame *before;
+    int index, ok = 0;
+    if (!engine || !engine->viewport || !engine->viewport->source_scene ||
+        nexus_v1_champion_recruit(&engine->champions, 0) < 0 ||
+        !nexus_v1_champion_activate_new_game_party(&engine->champions)) return 0;
+    if (!nexus_viewport_hud_changed(engine->viewport, engine)) return 0;
+    nexus_viewport_render(engine->viewport, engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+        nexus_viewport_hud_changed(engine->viewport, engine)) return 0;
+    before = malloc(sizeof(*before));
+    if (!before) return 0;
+    *before = *engine->viewport->source_scene->frame;
+    index = engine->champions.party[0];
+    engine->champions.champions[index].health /= 2;
+    if (!nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+    nexus_v1_tick(engine);
+    ok = nexus_viewport_source_scene_ready(engine->viewport) &&
+        !nexus_viewport_hud_changed(engine->viewport, engine) &&
+        memcmp(before, engine->viewport->source_scene->frame, sizeof(*before)) != 0;
+done:
+    free(before);
+    return ok;
+}
+
 int main(void)
 {
     const char *directory = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -249,7 +275,8 @@ int main(void)
                     nexus_v1_launcher_start_retail_new_game(&receipt) &&
                     nexus_viewport_source_scene_ready(live->viewport) &&
                     check_rebuilt_shade(live, fixture) &&
-                    check_raster_update(live, ram, size, fixture);
+                    check_raster_update(live, ram, size, fixture) &&
+                    check_hud_redraw(live);
                 nexus_v1_launcher_shutdown();
                 if (!ok) goto done;
             }

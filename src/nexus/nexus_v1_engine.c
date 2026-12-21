@@ -11354,6 +11354,9 @@ void nexus_v1_tick(Nexus_V1_Engine *engine) {
         }
     }
 
+    /* Party statistics and the dash icon can change without a movement redraw. */
+    if (engine->game.game_started && nexus_viewport_hud_changed(engine->viewport, engine))
+        redraw = 1;
     if (redraw && engine->game.game_started) {
         engine->game.needs_redraw = 1;
         if (engine->viewport)

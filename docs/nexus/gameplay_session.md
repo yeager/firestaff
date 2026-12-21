@@ -318,6 +318,12 @@ The HUD also regenerates occupied panel names from STABG in these profiles.
 The frame-300 regression erases the captured names and compares the resulting
 composition with the original frame.
 
+The viewport records the party values used in each successful HUD render.
+The game tick requests a redraw when health, stamina, mana, their maxima,
+portrait, liveness, leader, party membership or the dash icon changes. The
+cold-start regression changes health without issuing a movement command and
+checks that the next tick updates the composed frame.
+
 The pinned gameplay profiles also initialize the 224-word back table at
 `0x7f000` using the retail DM.BIN initialization endpoint. Installation and
 capture updates require BKTA `8003:f800`. The cold-start test poisons the table

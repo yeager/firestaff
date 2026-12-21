@@ -204,11 +204,19 @@ typedef struct {
     Nexus_V1_HudSceneReceipt hud_receipt;
 } Nexus_V1_ViewportSceneBinding;
 
+typedef struct {
+    int count, leader, dash;
+    int slots[NEXUS_MAX_PARTY][9];
+} Nexus_V1_HudVisualState;
+
 typedef struct Nexus_Viewport {
     Nexus_Framebuffer fb;
     Nexus_V1_ViewportSceneBinding *source_scene;
     Nexus_V1_SceneDepthHistory depth_history;
     int source_scene_frame_valid;
+    /* Values used by the last successfully composed gameplay HUD. */
+    int hud_state_valid;
+    Nexus_V1_HudVisualState hud_state;
     Nexus_Camera cam;
     int render_wireframe;  /* debug mode */
     const Nexus_V1_Engine *material_engine;
@@ -289,6 +297,8 @@ void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp);
 /* Detach owned storage while keeping the source route closed until rebind. */
 void nexus_viewport_retire_gameplay_scene(Nexus_Viewport *vp);
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp);
+/* True when the live party display differs from the last rendered HUD. */
+int nexus_viewport_hud_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *engine);
 
 /* Advance the source camera pitch by one video frame. A zero selector
  * recenters the view. Returns 1 on change, 0 when stationary, -1 if unbound
