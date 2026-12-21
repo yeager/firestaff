@@ -5754,3 +5754,15 @@ collision response for a valid attempt, including a blocked attempt.
 Invalid movement or failed publication leaves both outputs unchanged.
 The platform regression compares the composed path with the individual
 movement operation and checks invalid travel inputs.
+
+The composed `nexus_v1_scene_bounds_walk_node` now executes the two bounds
+passes, resolves the optional face dispatch, and selects the endpoints on a
+private RAM image. A requested face call must be handled by the supplied
+callback. Rejection leaves the original RAM unchanged. The callback must
+confine its effects to the staged image.
+
+The pinned Ymir bounds trace checks 61 composed walks against the individual
+operations. It exercises 24 face dispatches and verifies rollback on callback
+rejection. The trace callback records the request without rendering faces,
+so this check establishes dispatch and transaction behavior. Actual face
+submission remains the host's responsibility.

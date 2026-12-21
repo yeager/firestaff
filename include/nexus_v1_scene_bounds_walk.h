@@ -24,4 +24,16 @@ int nexus_v1_scene_bounds_face_dispatch(const uint8_t *ram, size_t size, int ver
 int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
     Nexus_V1_SceneBoundsTraversal *traversal);
 
+/* Handle a source-directed face submission on the private RAM image.
+ * The callback must keep its effects within that image. */
+typedef int (*Nexus_V1_SceneBoundsFaceCall)(void *context, uint8_t *ram,
+    size_t size, const Nexus_V1_SceneBoundsDispatch *dispatch);
+
+/* Execute both bounds passes, the optional face call and endpoint selection.
+ * The host services the two hardware waits in source order. The callback is
+ * required when the source requests a face call. Failure leaves RAM unchanged. */
+int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
+    void *context);
+
 #endif

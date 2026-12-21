@@ -251,6 +251,11 @@ def main():
         face_dispatch = library.nexus_v1_scene_bounds_face_dispatch
         face_dispatch.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                   ctypes.POINTER(Traversal), ctypes.POINTER(FaceDispatch)]
+        face_callback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+                                         ctypes.c_size_t, ctypes.POINTER(FaceDispatch))
+        walk_node = library.nexus_v1_scene_bounds_walk_node
+        walk_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                              ctypes.POINTER(SceneTransform), face_callback, ctypes.c_void_p]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -260,6 +265,7 @@ def main():
             rows = list(csv.DictReader(stream))
         if len(rows) != 61:
             raise ValueError("Unexpected trace length")
+        walk_face_count = 0
         for row in rows:
             node, a, b, context = (int(row[f"r{i}"], 0) for i in range(4, 8))
             dest = ctypes.create_string_buffer(ram, len(ram))
@@ -371,6 +377,44 @@ def main():
                 actual.raw != expected.raw or bytes(state) != bytes(expected_state)
             ):
                 raise ValueError("Node handoff differs from publication and live preparation")
+            # Compare the composed walk with the individual operations. The
+            # callback here records dispatch only, without submitting faces.
+            seed = ctypes.create_string_buffer(ram, len(ram))
+            ctypes.memmove(ctypes.addressof(seed) + traversal_node + 24, node.to_bytes(4, "big"), 4)
+            ctypes.memmove(ctypes.addressof(seed) + 0x971d4, slot.to_bytes(4, "big"), 4)
+            composed = ctypes.create_string_buffer(seed.raw, len(ram))
+            reference = ctypes.create_string_buffer(actual.raw, len(ram))
+            ref_state = Traversal.from_buffer_copy(bytes(state))
+            for phase in range(2):
+                for event in (0, 1, 2):
+                    if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
+                        raise ValueError("Reference walk failed")
+            dispatch = FaceDispatch()
+            if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state), ctypes.byref(dispatch)):
+                raise ValueError("Reference face dispatch failed")
+            observed = []
+            @face_callback
+            def record_face(context, image, size, request):
+                observed.append(bytes(request.contents))
+                return 1
+            if not finish_node(reference, len(ram), 1, ctypes.byref(ref_state)) or not walk_node(
+                composed, len(ram), 1, ctypes.byref(transform), record_face, None
+            ) or composed.raw != reference.raw or observed != ([bytes(dispatch)] if dispatch.invoke else []):
+                raise ValueError("Composed bounds walk differs from individual operations")
+            if dispatch.invoke:
+                walk_face_count += 1
+                rejected = ctypes.create_string_buffer(seed.raw, len(ram))
+                @face_callback
+                def reject_face(context, image, size, request):
+                    ctypes.memset(image, 0x55, 4)
+                    return 0
+                if walk_node(rejected, len(ram), 1, ctypes.byref(transform), reject_face, None) or (
+                    rejected.raw != seed.raw
+                ):
+                    raise ValueError("Rejected face submission changed RAM")
+            before_walk = seed.raw
+            if walk_node(seed, len(ram), 0, ctypes.byref(transform), record_face, None) or seed.raw != before_walk:
+                raise ValueError("Invalid bounds walk changed RAM")
             before, state_before = actual.raw, bytes(state)
             transform.mesh_address ^= 4
             if begin_node(actual, len(ram), 1, ctypes.byref(transform), ctypes.byref(state)) or (
@@ -384,6 +428,7 @@ def main():
                 actual.raw != before or bytes(state) != state_before
             ):
                 raise ValueError("Invalid matrix slot changed traversal")
+        print(f"Composed bounds walk: {len(rows)} nodes, {walk_face_count} face callbacks")
     print("PASS: retail bounds call setup and callback registration")
 
 

@@ -55,3 +55,33 @@ int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
     traversal->phase = 3;
     return 1;
 }
+
+int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
+    void *context)
+{
+    Nexus_V1_SceneBoundsTraversal traversal;
+    Nexus_V1_SceneBoundsDispatch dispatch;
+    uint8_t *staged;
+    int ok = 0;
+    if (!ram || size != 0x100000u || !verified || !node) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    if (!nexus_v1_scene_bounds_begin_node(staged, size, 1, node, &traversal))
+        goto done;
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        if (!nexus_v1_scene_bounds_service(staged, size, 1, &traversal, NEXUS_BOUNDS_DIRECT) ||
+            !nexus_v1_scene_bounds_service(staged, size, 1, &traversal, NEXUS_BOUNDS_CALLBACK) ||
+            !nexus_v1_scene_bounds_service(staged, size, 1, &traversal, NEXUS_BOUNDS_WAIT_COMPLETE))
+            goto done;
+    }
+    if (!nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
+        (dispatch.invoke && (!call || !call(context, staged, size, &dispatch))) ||
+        !nexus_v1_scene_bounds_finish_node(staged, size, 1, &traversal)) goto done;
+    memcpy(ram, staged, size);
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
