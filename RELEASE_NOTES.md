@@ -2,7 +2,7 @@
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. Dynamic formation icons and the photographed later dungeon artifacts remain open.
 
-- Preserve the native orientation of the outer DM1 D3 floor ornaments.
+- Restore the PC34 D3R2 floor-ornament flip required by the I34E source branch.
 
 - Draw the native DM2 DOS inventory mouth glyph before the eye glyph.
 
