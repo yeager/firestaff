@@ -9181,12 +9181,11 @@ static int csb_v1_runtime_f0201_scent_direction(
     scent_roll = csb_v1_runtime_main_random_mod(profile, 4);
     if (scent_roll < 0 || strength_scent->strength + scent_roll <=
             30 - (smell_range << 1)) return 0;
-    /* F0201 consumes its strength roll before reading Scents[ordinal]. Treat
-     * a truncated or cross-map trail as unavailable rather than walking to
-     * an unrelated map coordinate. */
+    /* GROUP.C F0201:1450 reads the next scent's X/Y without testing its
+     * map index. A map transition can place that next scent on another map.
+     * Do not read past the populated scent array when there is no next entry. */
     if (ordinal >= (int)scents->count) return 0;
     next_scent = &scents->entries[ordinal];
-    if (next_scent->mapIndex != (uint16_t)level) return 0;
     if (!csb_v1_runtime_c7_f0228_directions(
             profile, source_x, source_y, next_scent->mapX, next_scent->mapY,
             &primary, &secondary)) return 0;
