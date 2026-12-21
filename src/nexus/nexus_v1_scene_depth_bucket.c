@@ -11,6 +11,50 @@ static int64_t signed_word(uint32_t x)
 {
     return (x & UINT32_C(0x80000000)) ? (int64_t)x - INT64_C(0x100000000) : x;
 }
+
+static uint32_t context_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void context_store(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
+{
+    static const unsigned copied[][2] = {
+        {0x0c, 0x970e4}, {0x10, 0x970e8}, {0x20, 0x951b4},
+        {0x24, 0x970ac}, {0x28, 0x970a4}, {0x2c, 0x970a8}
+    };
+    uint8_t *context;
+    int32_t minimum, maximum, base, shift;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    minimum = (int32_t)signed_word(context_long(ram + 0x970c8));
+    maximum = (int32_t)signed_word(context_long(ram + 0x970cc));
+    base = (int32_t)signed_word(context_long(ram + 0x970d8));
+    if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
+    /* 060899C6..060899F0 computes the shift. 060899F2..06089A40
+     * copies the working values and pointers into the renderer context. */
+    context_store(ram + 0x970dc, (uint32_t)shift);
+    context = ram + 0x96880;
+    context_store(context, (uint32_t)minimum);
+    context_store(context + 4, (uint32_t)shift);
+    context_store(context + 8, ((uint32_t)ram[0x970d0] << 8) | ram[0x970d1]);
+    for (size_t i = 0; i < sizeof(copied) / sizeof(copied[0]); ++i)
+        context_store(context + copied[i][0], context_long(ram + copied[i][1]));
+    context_store(context + 0x14, UINT32_C(0x060970ec));
+    context_store(context + 0x18, UINT32_C(0x060970f4));
+    context_store(context + 0x1c, UINT32_C(0x060970fc));
+    context_store(context + 0x3c, ((uint32_t)ram[0x951ec] << 8) | ram[0x951ed]);
+    context_store(context + 0x40, UINT32_C(0x06097070));
+    return 1;
+}
 int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift)
 {
