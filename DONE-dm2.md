@@ -3215,3 +3215,12 @@ CLI capture now shows the right-hand icon visible in the original executable
 capture. This verifies the two empty-hand images in the tested New Game
 state; complete right-panel parity and the photographed cave artifacts remain
 open.
+
+## PC scene palette lighting
+
+Opaque floor and ceiling planes now apply the source lighting transform to
+all 256 indices for IMG9/U8 and directly to the local C4 palette. The
+direct dungeon-graphic path bypasses the temporary-picture dt07 translation.
+Original DOS media verified the source oracle over light levels 0–50, and
+the focused renderer probe verified scene-map consumption. A full integrated
+build and matched original-frame comparison remain open.

@@ -13,6 +13,9 @@ typedef struct {
     uint16_t height;
     DM2_ImageFormat format;
     uint8_t palette16[16];
+    /* Optional source-owned full-index lighting for opaque PC scene planes. */
+    uint8_t lit_palette256[256];
+    uint32_t lit_palette256_hash;
     uint16_t material_raw_index;
     const uint8_t *material_source_bytes;
     size_t material_source_byte_count;

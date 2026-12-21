@@ -5350,6 +5350,11 @@ static int dm2_v1_render_source_teleporters_at_pass(
     return s->asset_teleporter_drawn_count != before;
 }
 
+static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
+    DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
+    int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
+    int src_y, int src_w, int src_h, int src_stride, int transparent_color,
+    int flip_mirror, int *consumed_count, const uint8_t *map);
 static void dm2_v1_blit_scaled_material_bitmap_region_ex(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
@@ -6118,11 +6123,11 @@ static void dm2_v1_blit_scaled_material_bitmap_region(
  * same dtPalIRGB/dtPalette16 binding as dungeon materials. Keep this as a
  * distinct primitive so ordinary fallback pixels cannot be counted as GDAT
  * palette consumption. */
-static void dm2_v1_blit_scaled_material_bitmap_region_ex(
+static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
     int src_y, int src_w, int src_h, int src_stride, int transparent_color,
-    int flip_mirror, int *consumed_count)
+    int flip_mirror, int *consumed_count, const uint8_t *map)
 {
     if (!s || !dst || !src || dst_stride <= 0 || dst_w <= 0 || dst_h <= 0 ||
         src_w <= 0 || src_h <= 0 || src_stride <= 0) return;
@@ -6142,10 +6147,21 @@ static void dm2_v1_blit_scaled_material_bitmap_region_ex(
             if (transparent_color >= 0 && pixel == (uint8_t)transparent_color) {
                 continue;
             }
-            dst[fy * dst_stride + fx] =
+            dst[fy * dst_stride + fx] = map ? map[pixel] :
                 dm2_v1_material_palette_color(s, pixel, consumed_count);
         }
     }
+}
+
+static void dm2_v1_blit_scaled_material_bitmap_region_ex(
+    DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
+    int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
+    int src_y, int src_w, int src_h, int src_stride, int transparent_color,
+    int flip_mirror, int *consumed_count)
+{
+    dm2_v1_blit_scaled_material_bitmap_region_mapped(s, dst, dst_stride,
+        dst_x, dst_y, dst_w, dst_h, src, src_x, src_y, src_w, src_h,
+        src_stride, transparent_color, flip_mirror, consumed_count, NULL);
 }
 
 int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
@@ -6171,7 +6187,8 @@ int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
 static void dm2_v1_blit_scene_plane_clipped(
     DM2_V1_ViewportState *s, uint8_t *dst, int stride,
     int x, int y, int width, int height, const uint8_t *pixels,
-    int source_stride, int clip_top, int clip_bottom, int mirror)
+    int source_stride, int clip_top, int clip_bottom, int mirror,
+    const uint8_t *map)
 {
     DM2_V1_ViewportRect plane = {x, y, width, height}, clipped;
     int source_y = 0;
@@ -6180,10 +6197,10 @@ static void dm2_v1_blit_scene_plane_clipped(
     /* SKULLWIN c_gui_vp.cpp TRIM_BLIT_RECT (7439-7452) changes the
      * clip window. c_xrect.cpp QUERY_BLIT_RECT (439 onward) adjusts
      * the source origin to match, leaving the source scale unchanged. */
-    dm2_v1_blit_scaled_material_bitmap_region_ex(s, dst, stride,
+    dm2_v1_blit_scaled_material_bitmap_region_mapped(s, dst, stride,
         clipped.x, clipped.y, clipped.w, clipped.h, pixels, 0, source_y,
         clipped.w, clipped.h, source_stride, -1, mirror,
-        &s->gdat_material_palette_floor_ceiling_consumed_count);
+        &s->gdat_material_palette_floor_ceiling_consumed_count, map);
 }
 
 static int dm2_v1_prepare_map_chip_frame(int src_w,
@@ -7517,6 +7534,16 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
                 return;
             }
+            if ((floor->lit_palette256_hash &&
+                 floor->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                     floor->lit_palette256, 256, 1, 256)) ||
+                (ceiling->lit_palette256_hash &&
+                 ceiling->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                     ceiling->lit_palette256, 256, 1, 256))) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
+                return;
+            }
             if (floor->decoded_hash !=
                     dm2_v1_gdat_scene_m11_command_pixel_hash(floor) ||
                 ceiling->decoded_hash !=
@@ -7712,7 +7739,9 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
             dm2_v1_blit_scene_plane_clipped(s, vp, stride,
                 ceiling_x, ceiling_y, ceiling_w_dst, ceiling_h, ceiling_pixels,
                 ceiling_stride > 0 ? ceiling_stride : ceiling_w,
-                0, DM2_GFX_BACKBUFFER_H - ceiling_trim, ceiling_mirror);
+                0, DM2_GFX_BACKBUFFER_H - ceiling_trim, ceiling_mirror,
+                s->gdat_scene_material_plan->commands[1].lit_palette256_hash
+                    ? s->gdat_scene_material_plan->commands[1].lit_palette256 : NULL);
         } else {
             /* Focused legacy tests intentionally provide a repeatable
              * texture callback rather than a source RECT_700 transaction. */
@@ -7787,7 +7816,9 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
             dm2_v1_blit_scene_plane_clipped(s, vp, stride,
                 floor_x, floor_y, floor_w_dst, floor_h, floor_pixels,
                 floor_stride > 0 ? floor_stride : floor_w,
-                floor_trim, DM2_GFX_BACKBUFFER_H, floor_mirror);
+                floor_trim, DM2_GFX_BACKBUFFER_H, floor_mirror,
+                s->gdat_scene_material_plan->commands[0].lit_palette256_hash
+                    ? s->gdat_scene_material_plan->commands[0].lit_palette256 : NULL);
         } else {
             dm2_v1_blit_tiled_material_bitmap(s,
                                      vp, stride, floor_x, floor_y,
@@ -14324,6 +14355,12 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                         dm2_v1_gdat_scene_m11_command_pixel_hash(ground) ||
                     sky->decoded_hash !=
                         dm2_v1_gdat_scene_m11_command_pixel_hash(sky) ||
+                    (ground->lit_palette256_hash &&
+                     ground->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                         ground->lit_palette256, 256, 1, 256)) ||
+                    (sky->lit_palette256_hash &&
+                     sky->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                         sky->lit_palette256, 256, 1, 256)) ||
                     ground->palette_hash !=
                         dm2_v1_weather_pixels_hash(ground->palette16, 16, 1,
                                                    16) ||
@@ -14485,11 +14522,13 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             /* Outdoor GRAPHICSSET planes use the same DRAW_PICST primitive;
              * they are complete source images, not repeating textures. */
             if (s->source_materials_required && s->gdat_scene_material_plan) {
-                dm2_v1_blit_scaled_material_bitmap_region_ex(
+                dm2_v1_blit_scaled_material_bitmap_region_mapped(
                     s, vp, stride, sky_x, sky_y, sky_w_dst, sky_h_dst, sky_pixels,
                     0, 0, sky_w, sky_h_src,
                     sky_stride > 0 ? sky_stride : sky_w, -1, 0,
-                    &s->gdat_material_palette_floor_ceiling_consumed_count);
+                    &s->gdat_material_palette_floor_ceiling_consumed_count,
+                    s->gdat_scene_material_plan->commands[1].lit_palette256_hash
+                        ? s->gdat_scene_material_plan->commands[1].lit_palette256 : NULL);
             } else {
                 dm2_v1_blit_tiled_material_bitmap(
                     s, vp, stride, sky_x, sky_y, sky_w_dst, sky_h_dst, sky_pixels,
@@ -14535,12 +14574,14 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         }
         if (ground_asset) {
             if (s->source_materials_required && s->gdat_scene_material_plan) {
-                dm2_v1_blit_scaled_material_bitmap_region_ex(
+                dm2_v1_blit_scaled_material_bitmap_region_mapped(
                     s, vp, stride, ground_x, ground_y, ground_w_dst,
                     ground_h_dst, ground_pixels, 0, 0,
                     ground_w, ground_h_src,
                     ground_stride > 0 ? ground_stride : ground_w, -1, 0,
-                    &s->gdat_material_palette_floor_ceiling_consumed_count);
+                    &s->gdat_material_palette_floor_ceiling_consumed_count,
+                    s->gdat_scene_material_plan->commands[0].lit_palette256_hash
+                        ? s->gdat_scene_material_plan->commands[0].lit_palette256 : NULL);
             } else {
                 dm2_v1_blit_tiled_material_bitmap(
                     s, vp, stride, ground_x, ground_y, ground_w_dst,

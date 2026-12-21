@@ -81,6 +81,7 @@ static uint8_t source_plane_palette_color(
 {
     int identity = 1;
 
+    if (command->lit_palette256_hash) return command->lit_palette256[pixel];
     if (pixel >= 16u) return pixel;
     for (int i = 0; i < 16; ++i) {
         if (command->palette16[i] != (uint8_t)i) {
@@ -466,6 +467,20 @@ int main(void)
             }
         }
         if (!verify_direct_handoff(candidate, &plan)) failures = 1;
+        /* Exercise the actual scene blit with a deliberately nonidentity
+         * full-index table. The original decoded pixels remain unchanged. */
+        if (plan.commands[0].format == DM2_IMG_FMT_IMG9 ||
+            plan.commands[0].format == DM2_IMG_FMT_U8) {
+            DM2_V1_GdatSceneM11CommandPlan mapped = plan;
+            uint32_t hash = 2166136261u;
+            for (unsigned color = 0u; color < 256u; ++color) {
+                mapped.commands[0].lit_palette256[color] = (uint8_t)(255u - color);
+                hash = (hash ^ mapped.commands[0].lit_palette256[color]) * 16777619u;
+            }
+            mapped.commands[0].lit_palette256_hash = hash ? hash : 1u;
+            if (!dm2_v1_gdat_scene_m11_command_plan_refresh_draw_order(&mapped) ||
+                !verify_direct_handoff(candidate, &mapped)) failures = 1;
+        }
         if (dm2_v1_runtime_g1_scene_map_token(level, candidate, 0) == 0u ||
             dm2_v1_runtime_g1_scene_map_token(level, candidate, 0) ==
                 dm2_v1_runtime_g1_scene_map_token(level, candidate ^ 1, 0)) {

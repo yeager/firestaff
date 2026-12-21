@@ -219,6 +219,8 @@ static uint32_t dm2_v1_gdat_scene_draw_order_hash(
         hash = hash_bytes(hash,
                           (const uint8_t *)&command->palette_transform_hash,
                           sizeof(command->palette_transform_hash));
+        hash = hash_bytes(hash, (const uint8_t *)&command->lit_palette256_hash,
+                          sizeof(command->lit_palette256_hash));
         hash = hash_bytes(hash, &command->physical_palette_indices,
                           sizeof(command->physical_palette_indices));
         hash = hash_bytes(hash, (const uint8_t *)&command->geometry_hash,

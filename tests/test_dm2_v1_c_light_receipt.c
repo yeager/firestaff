@@ -571,15 +571,13 @@ static int source_scene_palette(const DM2_V1_AssetLoader *loader,
                                 int style, int field, unsigned light,
                                 uint8_t palette[16])
 {
-    size_t size = 0u;
-    const uint8_t *translation = dm2_v1_asset_load_typed_sized(
-        loader, DM2_GDAT_CATEGORY_GRAPHICSSET, style,
-        DM2_GDAT_ENTRY_TYPE_RAW7, field, &size);
+    (void)loader;
+    (void)style;
+    (void)field;
     if (!table || !table->valid || table->tail_size < 512u || light > 50u)
         return 0;
     for (unsigned i = 0u; i < 16u; ++i) {
         unsigned color = palette[i];
-        if (translation && size >= 256u) color = translation[color];
         palette[i] = (uint8_t)color;
         if (!light) continue;
         size_t pair = (size_t)table->tail_offset + 2u * color;
@@ -642,12 +640,42 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                     profile, 0, (uint8_t)light, 0x55463443u, &plan)) ok = 0;
             for (int i = 0; ok && i < 2; ++i) {
                 const DM2_V1_GdatSceneM11Command *c = &plan.commands[i];
+                if (!local[i] &&
+                    (c->format == DM2_IMG_FMT_IMG9 || c->format == DM2_IMG_FMT_U8)) {
+                    /* Independent source _0b36_037e oracle for all physical
+                     * indices, including indices above the local 16. */
+                    for (unsigned color = 0u; color < 256u; ++color) {
+                        unsigned result = color;
+                        if (light) {
+                            size_t pair = (size_t)table.tail_offset + result * 2u;
+                            unsigned group = table.raw[pair];
+                            unsigned index = table.raw[pair + 1u];
+                            if (group >= table.group_count) { ok = 0; break; }
+                            const DM2_V1_InterfaceActionGroup *g = &table.groups[group];
+                            if (!g->length || index >= g->length) { ok = 0; break; }
+                            unsigned target = table.raw[g->primary_offset + index] *
+                                              (64u - light) / 64u;
+                            unsigned n = 0u;
+                            for (; n + 1u < g->length; ++n) {
+                                unsigned left = table.raw[g->primary_offset + n];
+                                unsigned right = table.raw[g->primary_offset + n + 1u];
+                                if (left <= target && target <= right) {
+                                    if (target - left > right - target) ++n;
+                                    break;
+                                }
+                            }
+                            result = table.raw[g->secondary_offset + n];
+                        }
+                        if (!c->lit_palette256_hash ||
+                            c->lit_palette256[color] != result) ok = 0;
+                    }
+                }
                 if (memcmp(expected[i], c->palette16, sizeof(expected[i])) ||
                     (local[i] && (c->palette_darkness != light ||
                      c->palette_light_receipt_hash != 0x55463443u ||
                      !c->palette_transform_hash)) ||
-                    (!local[i] && (c->palette_light_receipt_hash ||
-                     c->palette_transform_hash))) ok = 0;
+                    (!local[i] && !c->lit_palette256_hash &&
+                     (c->palette_light_receipt_hash || c->palette_transform_hash))) ok = 0;
             }
             dm2_v1_gdat_scene_m11_command_plan_free(&plan);
         }
@@ -702,8 +730,8 @@ static void test_real_pc_u4_ceiling_light_palette(void)
              plan.commands[1].palette_light_receipt_hash == 0x55463443u &&
              plan.commands[1].palette_transform_hash != 0u &&
              memcmp(before, plan.commands[1].palette16, sizeof(before)) != 0 &&
-             plan.commands[0].palette_light_receipt_hash == 0u &&
-             plan.commands[0].palette_transform_hash == 0u;
+             plan.commands[0].palette_light_receipt_hash == 0x55463443u &&
+             plan.commands[0].lit_palette256_hash != 0u;
     }
     CHECK("PC U4 ceiling palette transform fixture preserves IMG9 index identity",
           ok);
