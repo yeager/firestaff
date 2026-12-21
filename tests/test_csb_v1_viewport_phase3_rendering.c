@@ -2650,7 +2650,9 @@ static int test_atari_stairs_graphic(void *user, int index,
 {
     static uint8_t bitmap[80 * 46];
     int *requested = user;
-    if (index != 126 && index != 133) return 0;
+    /* ST20/ST21 GRAPHICS.DAT M645..M633 contains one stair family.
+     * The next index is a door bitmap, including on nonzero wall sets. */
+    if (index != 90 && index != 97) return 0;
     memset(bitmap, 7, sizeof(bitmap));
     bitmap[0] = 4;
     bitmap[74] = 3;
@@ -2658,7 +2660,7 @@ static int test_atari_stairs_graphic(void *user, int index,
     *requested = index;
     *pixels = bitmap;
     *width = 80;
-    *height = index == 126 ? 46 : 41;
+    *height = index == 90 ? 46 : 41;
     return 1;
 }
 
@@ -2679,13 +2681,14 @@ static void test_csb_atari_native_d3_right_stairs(void)
     cfg.viewport_pixels = screen;
     cfg.viewport_stride = 320;
     cfg.runtime_profile = &runtime;
-    cfg.wall_set_index = 2;
     cfg.graphic_provider_callback = test_atari_stairs_graphic;
     cfg.graphic_provider_user_data = &requested;
     csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
     cfg.dungeon_aspect_grid = aspects;
     cfg.dungeon_stairs_up_grid = up;
-    for (int edition = 0; edition < 2; ++edition) {
+    for (int wall_set = 0; wall_set < 4; ++wall_set) {
+      cfg.wall_set_index = wall_set;
+      for (int edition = 0; edition < 2; ++edition) {
         runtime.variant_id = edition ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
         for (int down = 0; down < 2; ++down) {
             int y = down ? 28 : 25;
@@ -2693,11 +2696,12 @@ static void test_csb_atari_native_d3_right_stairs(void)
             up[4] = (uint8_t)!down;
             memset(screen, 0x55, sizeof(screen));
             csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
-            check_int("atari.stairs.d3r.graphic", requested, down ? 133 : 126);
+            check_int("atari.stairs.d3r.graphic", requested, down ? 97 : 90);
             check_int("atari.stairs.d3r.first", screen[y * 320 + 149], 3);
             check_int("atari.stairs.d3r.transparent", screen[y * 320 + 150], 0x55);
             check_int("atari.stairs.d3r.last", screen[y * 320 + 223], 4);
         }
+      }
     }
 }
 

@@ -1401,6 +1401,12 @@ frame had passed its RGB digest before this fix, so that gate did not cover
 held frames. Dungeon artwork artifacts reported on the same DOS path remain
 open pending a same-pose screenshot and source comparison.
 
+2026-12-21 original DOS moving-film comparison supersedes the earlier lack
+of same-frame evidence: presentation indices 34, 60, 86 and 112 match
+Firestaff's M11 RGB output byte for byte (see DONE-dm2.md and the native CLI
+digest regression). Complete intro timing, audio, every frame and other
+editions are still unverified. The later dungeon photos are a separate gap.
+
 2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
 and a local map-0 `(1,7,north)` capture exposed distant source objects over a
 nearer cave wall. The renderer now restores the pre-object composited frame
@@ -5238,6 +5244,15 @@ launch, and their first four New Game RGB frames matched byte for byte.
 The photographed save or coordinates are still needed to identify its tile
 pass and compare an aligned original frame. The start-corridor occlusion
 regression therefore does not prove this later artifact is fixed.
+
+A separate walked New Game comparison with the original DOS executable now
+locates a missing right-wall machine at map 0 `(1,5)` and `(1,4,north)`.
+Its source-cell-13 and cell-8 front-face calls are restored and covered by an
+authentic-media regression (see DONE-dm2.md). The photographed large left
+machine and floor objects remain unmatched to an original executable pose;
+the corrected corridor machine does not establish their cause or fix.
+The other four SKProject type-3 front-face calls have also been restored
+from source, but need reachable original-executable pixel comparisons.
 
 The former DOS `test_dm2_v1_dos_door_button_real_media` failed at its alcove
 viewport-pixel assertion on the earlier main baseline. Its first DB3

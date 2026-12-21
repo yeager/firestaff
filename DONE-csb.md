@@ -1,3 +1,45 @@
+## FM Towns side stairs
+
+C826–C833 now resolve their native C14–C17 origins through F0635.
+Focused tests and original CDATA/CJDATA geometry checks passed. Full M11
+live-render comparison remains pending.
+
+## Atari front wall click zone
+
+MEDIA009 F0107 writes the C05 click zone and facing flags only for
+non-inscription D1C walls. Side walls now preserve the existing values.
+A focused trv2 test distinguishes the previous predicate. Flag reset
+lifetime remains a separate verification question.
+
+## Atari inscription plaque clipping
+
+ST20/ST21 use MEDIA009. F0107 now clips plaque output at the
+source G0204 inclusive bottom coordinate for the visible line count,
+preserving the source scaling. A focused trv2 test covers 12 views and
+one to three lines. Full compositor image comparison remains pending.
+
+## Atari native wall mirroring
+
+F1000 now flips complete 32-pixel groups and shifts partial groups using
+the source width remainder. ReDMCSB DUNVIEW.C:2063–2117 specifies this
+behavior. Focused trv2 A/B checks distinguish the former D3/D2 offsets
+from the corrected 128/144-pixel projections.
+
+## Atari native center wall composition
+
+The native center-wall path now copies all planar colors, including index
+10, following ReDMCSB DUNVIEW.C F0118/F0121/F0124 and F0765.
+Side walls retain their transparent color key. A focused trv2 test
+passed and reproduced the old failure. A full integration test remains
+pending because the available build archive was stale.
+
+## Atari shared viewport stair family
+
+The shared ST20/ST21 fallback now selects the global M645 stair family
+at 90..107 for all wall sets. DEFS.H places M633 doors at 108.
+The native Atari runtime already uses this family. Focused A/B checks on
+trv2 found 36 failures before the fix and 6,750 passing checks afterward.
+
 ## Atari native stair bitmap placement
 
 ST20/ST21 now bind the F0096 wall-set stair base and use the Atari

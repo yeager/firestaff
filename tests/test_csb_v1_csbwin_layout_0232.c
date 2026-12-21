@@ -1259,8 +1259,8 @@ static void check_atari_large_heap_wall_flip(void)
         CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
             src, sizeof(src), 128, 51, dst, sizeof(dst)));
-        CHECK(dst[0] == 10 && dst[10] == 10 && dst[11] == 2 &&
-              dst[11 + 115] == 3 && dst[127] == 10);
+        CHECK(dst[0] == 2 && dst[115] == 3 &&
+              dst[127] == 1 && dst[128] == 1);
         CHECK(!csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
             src, sizeof(src) - 1u, 128, 51, dst, sizeof(dst)));
@@ -1270,12 +1270,12 @@ static void check_atari_large_heap_wall_flip(void)
         uint8_t dst[sizeof(src)];
         memset(src, 1, sizeof(src));
         src[143] = 2;
-        src[8] = 3;
+        src[16] = 3;
         CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1,
             src, sizeof(src), 144, 71, dst, sizeof(dst)));
-        CHECK(dst[0] == 10 && dst[7] == 10 && dst[8] == 2 &&
-              dst[8 + 135] == 3 && dst[143] == 3);
+        CHECK(dst[0] == 10 && dst[15] == 10 && dst[16] == 2 &&
+              dst[143] == 3 && dst[144] == 10 && dst[160] == 1);
     }
     {
         uint8_t src[256u * 111u];
@@ -1574,10 +1574,22 @@ static void check_wall_projection_blit(
           source_pixels[(size_t)projection->source_y * 48u +
                         projection->source_x +
                         (projection->x2 - projection->x1)]);
+    /* F0118/F0121/F0124 center stone walls use F0765 without a
+     * transparency key. The side-wall copy above still preserves the
+     * destination at color 10. */
+    memset(destination, 0xa5, sizeof(destination));
+    CHECK(csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+        &source, projection, destination, 224, 136, 224));
+    CHECK(destination[(size_t)projection->y1 * 224u + projection->x1] == 10u);
+    CHECK(destination[(size_t)projection->y1 * 224u + projection->x1 + 1u] ==
+          source_pixels[(size_t)projection->source_y * 48u +
+                        projection->source_x + 1u]);
     f0 = layout->rectangles[9];
     f0.source_stride = f0.source_height = f0.source_x = f0.source_y = 0u;
     CHECK(!csb_v1_csbwin_planar_bitmap_blit_wall_projection(
         &source, &f0, 0, destination, 224, 136, 224));
+    CHECK(!csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+        &source, &f0, destination, 224, 136, 224));
     free(packed);
 }
 

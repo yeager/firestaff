@@ -4442,6 +4442,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         { DM2_SQ_COUNT + 3, 3, -2, 14, -2 },
         { DM2_SQ_COUNT + 4, 3,  2, 15,  0 },
         { DM2_SQ_COUNT + 5, 3,  2, 15,  2 },
+        /* SKWIN/SkWinCore.cpp:47489-47502 draws type-3 fronts before sides. */
+        { DM2_SQ_COUNT + 6, 2,  1,  8,  0 },
+        { DM2_SQ_COUNT + 7, 1, -1,  4,  0 },
+        { DM2_SQ_COUNT + 8, 1,  1,  5,  0 },
+        { DM2_SQ_COUNT + 9, 2, -1,  7,  0 },
+        { DM2_SQ_COUNT + 10, 3, -1, 12, 0 },
+        { DM2_SQ_COUNT + 11, 3,  1, 13, 0 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -4516,6 +4523,18 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            /* SUMMARIZE_STONE_ROOM case 2 emits a pit only while bit 3
+             * is set. Closed pits retain the underlying floor. */
+            if (((unsigned int)raw >> 5) == 2u)
+                square_type = (raw & 8) ? DM2_SQUARE_PIT : DM2_SQUARE_FLOOR;
+            /* Native Towns stairs use the source tile's axis and detail
+             * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
+            if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell <= 15 &&
+                ((unsigned int)raw >> 5) == 3u)
+                square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
+                                          DM2_SQUARE_STAIRS_UP;
             if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
                 square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
@@ -4529,6 +4548,15 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
             surface->source_map_y = (int16_t)map_y;
+            if (dd->square_bytes == 1 &&
+                rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell <= 15 &&
+                ((unsigned int)raw >> 5) == 3u) {
+                surface->square_type = (uint8_t)square_type;
+                surface->towns_stair_source_bound = 1u;
+                surface->towns_stair_source_tile = (uint8_t)raw;
+            }
             if (square_type == DM2_SQUARE_WALL) {
                 uint16_t rendered_record_root = DM2_THING_END_MARKER;
                 surface->wall_ornate_gfx_index = 0u;
@@ -4635,6 +4663,9 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 }
             } else if (square_type == DM2_SQUARE_FLOOR) {
                 surface->square_type = DM2_SQUARE_FLOOR;
+                surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
+            } else if (dd->square_bytes == 1 && square_type == DM2_SQUARE_PIT) {
+                surface->square_type = DM2_SQUARE_PIT;
                 surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
             } else if (square_type == DM2_SQUARE_TELEPORTER) {
                 surface->square_type = DM2_SQUARE_TELEPORTER;
@@ -18270,6 +18301,12 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_COUNT + 3: distance = 3; lateral = -2; break;
         case DM2_SQ_COUNT + 4: distance = 3; lateral = 0; break;
         case DM2_SQ_COUNT + 5: distance = 3; lateral = 2; break;
+        case DM2_SQ_COUNT + 6: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 7: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 8: distance = 1; lateral = 0; break;
+        case DM2_SQ_COUNT + 9: distance = 2; lateral = 0; break;
+        case DM2_SQ_COUNT + 10: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 11: distance = 3; lateral = 0; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;

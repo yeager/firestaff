@@ -191,17 +191,19 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     required_size = (size_t)width * (size_t)height;
     if (source_size < required_size || destination_size < required_size)
         return 0;
+    /* ReDMCSB DUNVIEW.C F1000 (MEDIA670 F31): widths divisible
+     * by 32 use the full F1006 horizontal flip. Other widths are
+     * filled with flesh before the flipped bitmap is shifted right
+     * by 32 - (width & 31), with the right edge clipped. */
     copy_width = width;
     if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1 &&
         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1) {
         if (width != 128 || height != 51) return 0;
-        copy_x = 11;
-        copy_width = 116;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1) {
         if (width != 144 || height != 71) return 0;
-        copy_x = 8;
-        copy_width = 136;
+        copy_x = 16;
+        copy_width = width - copy_x;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1) {
         if (width != 256 || height != 111) return 0;

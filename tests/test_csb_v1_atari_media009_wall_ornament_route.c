@@ -72,8 +72,8 @@ int main(void)
             r.flip_horizontal != expected[i][2]) return 1;
     }
     for (unsigned i=0; i<16; ++i) {
-        if (csb_v1_atari_media009_wall_updates_click_zone(i) !=
-            (i >= 10 && i <= 12)) return 4;
+        if (csb_v1_atari_media009_wall_updates_click_zone(i, 0) != (i == 12) ||
+            csb_v1_atari_media009_wall_updates_click_zone(i, 1)) return 4;
     }
     for (unsigned i=10; i<=12; ++i) {
         CSB_V1_AtariWallOrnamentRoute r =
@@ -81,6 +81,28 @@ int main(void)
         if (r.source_view != i || r.bitmap_increment != 0 ||
             r.flip_horizontal != (i == 11) ||
             r.presentation != (i == 12 ? 2 : 1)) return 2;
+    }
+    /* S20/S21 DUNVIEW.C G0204 and G0190, in actual wall-view order.
+     * G0204 stores absolute Y2, with the original zone as the bound. */
+    {
+        static const unsigned bottom[12][3] = {
+            {45,48,53}, {45,48,53}, {43,49,56}, {43,49,56},
+            {43,49,56}, {42,49,56}, {42,49,56}, {46,53,63},
+            {46,53,63}, {46,53,63}, {46,57,68}, {46,57,68}
+        };
+        static const unsigned top[12] = {41,41,37,37,37,38,38,37,37,37,36,36};
+        for (unsigned view = 0; view < 12; ++view) {
+            for (unsigned line = 1; line <= 3; ++line) {
+                unsigned h = bottom[view][line - 1] - top[view] + 1;
+                if (csb_v1_atari_f0107_inscription_height(view, line, top[view], 40) != h ||
+                    csb_v1_atari_f0107_inscription_height(view, line, top[view], 6) !=
+                        (h < 6 ? h : 6)) return 8;
+            }
+            if (csb_v1_atari_f0107_inscription_height(view, 4, top[view], 40) != 40 ||
+                csb_v1_atari_f0107_inscription_height(view, 0, top[view], 40) != 40) return 9;
+        }
+        if (csb_v1_atari_f0107_inscription_height(12, 1, 36, 28) != 28 ||
+            csb_v1_atari_f0107_inscription_height(0, 1, 46, 5) != 0) return 10;
     }
     /* C026 crop, C01 transparency, destination box and stride. */
     {

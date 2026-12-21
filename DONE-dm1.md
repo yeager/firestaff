@@ -1,3 +1,57 @@
+## PC 3.4 wall face selection
+
+F0107 now samples the actual front or side face for each panel, using
+F0171/F0172 direction ownership. A focused trv2 raster test failed before
+and passed after the change. Full original-frame parity remains open.
+
+## PC 3.4 door ornament lookup
+
+The shared G0103 lookup now resolves special masks 15 and 16 to
+graphics 439 and 440 and rejects unused indices. ReDMCSB STARTUP2.C
+and DUNVIEW.C establish the mapping for DM1 and CSB. The focused trv2
+UBSan test passed 95 checks.
+
+## PC 3.4 invisible pit material
+
+The F0636 material receipt now omits invisible D3 pits as required by
+ReDMCSB DUNVIEW.C:6280–6282. M11 already skips this draw. The trv2
+UBSan test passed 166 checks across the pit projections.
+
+## PC 3.4 packed inscription span
+
+The F0168 span scanner now treats 31 after escape 29 or 30 as
+an index before checking for termination. Four synthetic cases passed
+on trv2 with UBSan; original-media integration remains unverified.
+
+## PC 3.4 cross-map position lookup
+
+F0154 now converts viewport coordinates to global space before searching
+target maps, including coordinates outside the source map. Focused trv2
+tests cover both axes with UBSan. M11's separate viewport validity guard
+still needs review. The inscription fixture now uses escape 30 for THE.
+
+## PC 3.4 inscription escape 29
+
+F0168 uses G0256 for escape 29. The raw decoder now preserves its
+ASCII bytes, and the M648 raster gate rejects out-of-atlas cells.
+All 32 codes passed focused trv2 checks with UBSan. No escape 29
+occurred in the inspected original PC34 dungeon.
+
+## PC 3.4 inscription escape 30 symbols
+
+F0168 uses G0257 for escape 30. The decoder now emits the missing
+single-cell entries 0, 1 and 4–9. The focused packed-word test covers
+all 32 values and passed on trv2 with UBSan. The original PC34 data
+contains only entry 2, so the added symbols are verified with synthetic words.
+
+## PC 3.4 champion status name alignment
+
+ReDMCSB COORD.C F0635 case 18 and TEXT.C F0650 place C163–C166
+at the left edge with vertical centering. The PC 3.4 HUD now follows
+that anchor. Isolated tests passed on trv2. A local original-font raster
+comparison passed all six cases for 1, 4 and 7 characters in slots 0 and 3.
+The full M11 original-media integration test remains pending.
+
 ## PC 3.4 dead champion name background
 
 F0292 leaves C008 intact behind a dead champion's name before F0650

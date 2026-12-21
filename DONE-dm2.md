@@ -1,3 +1,25 @@
+## Native open pit rendering
+
+Towns and Amiga G1 terrain now binds open pits and renders source-table
+rectangles before static objects with nearer wall and door protection.
+A focused synthetic painter test passed on trv2. Original-pixel comparison
+and a complete fresh build remain pending.
+
+## FM Towns stair door occlusion
+
+The Towns stair pass now replays nearer opaque door pixels captured
+from the actual door raster pass. Focused trv2 tests cover transparency,
+flips and overlap. Original-media pixel parity remains unverified.
+
+## FM Towns stair rendering
+
+The Towns Japanese runtime now binds the raw stair tile in visible source cells 1–15 and
+renders source-selected images at the corresponding painter passes.
+SKProject skguivwp.cpp provides the tile bits and image selection.
+A focused synthetic test passed on trv2. Original-media pixel parity,
+fallback materials remain unverified. Nearby doors block
+this path until their source-pass replay is available.
+
 ## Amiga P41A resource ownership
 
 The boot profile retains all ten original P41A modules after checking their
@@ -2736,6 +2758,17 @@ palette entries. A local ten-second `--game dm2` capture after the fix shows
 the expected dark film colors. This verifies the held-frame palette bug, not
 pixel parity for every film frame or the separate dungeon artwork report.
 
+## DOS moving-film sampled pixel parity (2026-12-21)
+
+Four timed 320×200 DOSBox-X captures of the original executable's moving
+INTRO film align with source MVE presentation indices 34, 60, 86 and 112.
+Each original RGB frame matches both Firestaff's direct MVE decoder and its
+M11 presented frame byte for byte. The authenticated DOS English native CLI
+regression now pins the four original-frame RGB digests using the local
+retail archive; no game art or emulator dependency is committed. This proves
+the sampled film pixels and palettes across the decoder and presentation
+path. Other frames, playback timing, audio and other editions remain open.
+
 ## DOS start-corridor wall/object occlusion, 2026-12-20
 
 At authentic map 0 `(1,7,north)`, a temporary read-only diagnostic of the
@@ -2841,6 +2874,26 @@ The DOS door-button suite also fails at the committed baseline, with the
 same failure when outer drawing is isolated; it does not verify this change.
 Original-executable pixels at these exact poses and other platform views
 remain unverified.
+
+## DOS New Game right-wall machine (2026-12-21)
+
+A local DOSBox-X capture of the original executable and a walked M11 New Game
+capture agree on map-0 poses `(1,8)` through `(1,1)` facing north. At `(1,5)`
+and `(1,4)`, the original shows a blue machine on the right wall while
+Firestaff omitted it. SKProject `SKWIN/SkWinCore.cpp:47482-47503` and
+`SKWIN/skval1.h:78` show that type-3 source cells 4, 5, 7, 8, 12 and 13
+draw their front ornament before their side ornament. Firestaff previously
+queried only the latter; the wall's DB3 root `0x8c01` selects its front
+face at cells 13 and 8 along this walk. Six separate front-face calls now
+supply source rectangles and materials before their side calls. At `(1,5)`,
+the original capture has 69 blue pixels in the right-wall crop and the
+corrected Firestaff capture has 123; at `(1,4)`, the counts are 242 and 202.
+Both Firestaff crops had zero such pixels before this correction. The walked
+authentic-media corridor regression verifies accepted frames, zero fallback
+draws, and the blue graphic at both poses. The four focused corridor, M11
+New Game and wall-ornament tests pass. The captures support this specific
+machine's presence and pose; they do not prove full-frame pixel parity,
+every type-3 face, or the larger objects in the user's separate photos.
 
 ## DOS live Fireball source pixels, 2026-12-20
 

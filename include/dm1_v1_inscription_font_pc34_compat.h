@@ -154,31 +154,16 @@ static inline void DM1_V1_InscriptionAppendEscape29RawPc34(
         int outGlyphCapacity,
         int* ioPos,
         int code) {
-    static const unsigned char kThe[] = {19, 7, 4, 26};
-    static const unsigned char kYou[] = {24, 14, 20, 26};
-    const unsigned char* seq = 0;
-    int seqLen = 0;
-    int i;
-    if (code == 0 || code == 1) {
-        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
-            outGlyphs, outGlyphCapacity, ioPos, 28 + code);
+    /* F0168 selects G0256 for escape 29 even for inscriptions. Preserve
+     * those bytes as decoded. The M648 raster gate rejects cells outside
+     * the authenticated 36-cell font instead of reading beyond the atlas. */
+    static const unsigned char kReplacement[] =
+        "abcdefghijklmnopqrstuvwx01234567";
+    if (!outGlyphs || !ioPos || code < 0 || code >= 32 ||
+        *ioPos < 0 || *ioPos >= outGlyphCapacity - 1) {
         return;
     }
-    if (code == 2) {
-        seq = kThe;
-        seqLen = (int)(sizeof(kThe) / sizeof(kThe[0]));
-    } else if (code == 3) {
-        seq = kYou;
-        seqLen = (int)(sizeof(kYou) / sizeof(kYou[0]));
-    } else if (code >= 4 && code <= 9) {
-        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
-            outGlyphs, outGlyphCapacity, ioPos, 26 + code);
-        return;
-    }
-    for (i = 0; i < seqLen; ++i) {
-        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
-            outGlyphs, outGlyphCapacity, ioPos, seq[i]);
-    }
+    outGlyphs[(*ioPos)++] = kReplacement[code];
 }
 
 static inline void DM1_V1_InscriptionAppendEscape30RawPc34(
@@ -191,6 +176,18 @@ static inline void DM1_V1_InscriptionAppendEscape30RawPc34(
     const unsigned char* seq = 0;
     int seqLen = 0;
     int i;
+    /* F0168 selects G0257 for escape 30 in inscriptions. Its entries
+     * 0, 1 and 4..9 are single M648 cells, including the symbol cells. */
+    if (code == 0 || code == 1) {
+        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
+            outGlyphs, outGlyphCapacity, ioPos, 28 + code);
+        return;
+    }
+    if (code >= 4 && code <= 9) {
+        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
+            outGlyphs, outGlyphCapacity, ioPos, 26 + code);
+        return;
+    }
     if (code == 2) {
         seq = kThe;
         seqLen = (int)(sizeof(kThe) / sizeof(kThe[0]));

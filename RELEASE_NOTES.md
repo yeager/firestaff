@@ -22,6 +22,33 @@
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
 
+- Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.
+
+- Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+- Bind and render native DM2 Towns and Amiga open pits.
+
+- Restrict CSB Atari wall click-zone updates to non-inscription D1C views.
+
+- Correct shared DM1 and CSB door ornament mask lookups.
+
+- Exclude invisible PC 3.4 D3 pits from the material receipt.
+
+- Clip CSB Atari inscription plaques to the source line-height bounds.
+
+- Preserve nearer DM2 Towns door pixels over stair rendering.
+
+- Respect escape indices when finding PC 3.4 packed inscription boundaries.
+
+- Permit source-relative coordinates outside the map in PC 3.4 F0154 lookup.
+
+- Extend FM Towns DM2 stair rendering to the visible source cells.
+
+- Correct native CSB Atari wall mirroring for full and partial planar groups.
+
+- Preserve PC 3.4 inscription escape 29 source bytes and reject out-of-atlas raster cells.
+
+- Add source-bound FM Towns DM2 D1C stair rendering, with unsupported cases blocked.
+
 - Extend native Theron live regional bank and glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected regional handoff coverage. Strict gameplay remains partial.
@@ -67,6 +94,14 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Copy all colors in native CSB Atari center-wall projections.
+
+- Restore PC 3.4 inscription escape 30 symbol cells.
+
+- Correct shared Atari CSB stair graphics across wall sets.
+
+- Align PC 3.4 champion status names to the native left anchor.
+
 - Restore native Atari CSB stair bitmap selection, placement and clipping.
 
 - Play DM2 Amiga CD.DAT-selected P41A modules through the SDL music stream using statically linked libxmp-lite.

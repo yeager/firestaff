@@ -47,6 +47,14 @@ int csb_v1_csbwin_planar_bitmap_blit_wall_projection(
     int mirrored, uint8_t *destination, int destination_width,
     int destination_height, int destination_stride);
 
+/* ReDMCSB DUNVIEW.C F0118/F0121/F0124: center stone walls use
+ * F0765 (no transparency), unlike the side-wall F0104/F0105 copies. */
+int csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+    const CSB_V1_CSBWinPlanarBitmap *source,
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection,
+    uint8_t *destination, int destination_width,
+    int destination_height, int destination_stride);
+
 /* Indexed equivalent of CSBWin Graphics.cpp::TAG008c98 as reached through
  * CSBCode.cpp::DrawTeleporter. `recipe` is one unmodified eight-byte
  * Data.h::teleporterRectangles record and `projection` is the paired native

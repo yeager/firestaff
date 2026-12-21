@@ -122,6 +122,10 @@ int main(void)
             return 1;
         }
         state.assetsAvailable = 1;
+        /* This opt-in fixture is a PC34 GRAPHICS.DAT. Bind the same
+         * edition identity used by the live HUD admission path. */
+        snprintf(state.bootAssetMd5, sizeof(state.bootAssetMd5),
+                 "%s", "fa6b1aa29e191418713bf2cda93d962e");
         snprintf(state.world.party.champions[0].name,
                  sizeof(state.world.party.champions[0].name), "HISS");
         memset(baseline, 0, sizeof(baseline));
@@ -175,6 +179,22 @@ int main(void)
                              (unsigned char)
                                  dm1_v1_champion_status_name_clear_color_pc34()),
               "M653 draws the source champion name");
+        /* C163 is type 18 in C696. F0635 centers vertically only;
+         * F0650 starts the first glyph at the child zone's left edge. */
+        memset(augmented, 1, sizeof(augmented));
+        for (int i = 0; i < 4; ++i) {
+            (void)M11_Font_DrawChar(&state.originalFont, augmented, 320, 200,
+                                    nameRect.x + 1 + i * 6, nameRect.y + 1,
+                                    (unsigned char)"HISS"[i], 11, 1, 1);
+        }
+        {
+            int matches = 1;
+            for (int y = nameRect.y; y < nameRect.y + nameRect.h; ++y)
+                for (int x = nameRect.x; x < nameRect.x + nameRect.w; ++x)
+                    if (baseline[y * 320 + x] != augmented[y * 320 + x])
+                        matches = 0;
+            CHECK(matches, "PC34 C163 status name follows the left anchor");
+        }
         memcpy(foreignFont, state.originalFont.bitmap, sizeof(foreignFont));
         CHECK(M11_Font_LoadFromRawBitmap(&state.originalFont, 694,
                                          foreignFont, sizeof(foreignFont)),

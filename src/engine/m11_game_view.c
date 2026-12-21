@@ -9688,6 +9688,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
     const uint8_t *coordinate;
     uint16_t graphic;
     uint16_t thing;
+    uint16_t inscription_thing = CSB_THING_ENDOFLIST;
     unsigned local_ordinal = 0u;
     unsigned global_ordinal;
     unsigned coordinate_set;
@@ -9699,6 +9700,7 @@ static int m11_csb_atari_st_draw_wall_ornament(
     unsigned sample_height;
     unsigned target_width;
     unsigned target_height;
+    unsigned draw_height;
     unsigned blit_bitmap_width;
     int16_t blit_source_x;
     CSB_V1_AtariF0132VisibleSpan visible_span;
@@ -9781,6 +9783,15 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const uint8_t *record;
         int size = 0;
         if (type > CSB_THING_TYPE_SENSOR) break;
+        /* ReDMCSB DUNGEON.C F0172:2573-2593 publishes the last visible
+         * C02 on a non-back face to square-wide G0290. */
+        if (type == CSB_THING_TYPE_TEXTSTRING &&
+            (((thing >> 14) - runtime->party_dir) & 3) != 0u) {
+            record = csb_v1_dungeon_get_thing_record(
+                dungeon, thing, NULL, NULL, &size);
+            if (record && size >= 4 && (record[2] & 1u))
+                inscription_thing = thing;
+        }
         if ((((thing >> 14) - runtime->party_dir) & 3) ==
                 (int)side_for_view[view_index]) {
             uint16_t flags;
@@ -9939,7 +9950,22 @@ static int m11_csb_atari_st_draw_wall_ornament(
         }
         return 0;
     }
-    for (y = 0u; y < target_height; ++y) {
+    draw_height = target_height;
+    if (local_ordinal == (unsigned)dungeon->map_wall_ornament_count[
+            runtime->current_level] && view_index < 12u) {
+        uint8_t glyphs[256];
+        size_t count = 0u;
+        if (inscription_thing != CSB_THING_ENDOFLIST &&
+            csb_v1_m648_decode_glyphs(runtime, inscription_thing, glyphs,
+                                    sizeof(glyphs), &count)) {
+            unsigned lines = 1u;
+            for (size_t i = 0u; i < count; ++i)
+                if (glyphs[i] == 0x80u) ++lines;
+            draw_height = csb_v1_atari_f0107_inscription_height(
+                view_index, lines, source_y, target_height);
+        }
+    }
+    for (y = 0u; y < draw_height; ++y) {
         const int sy = route.presentation == 1u ? (int)y :
             csb_v1_atari_f0115_scaled_pixel(sample_height, target_height, y);
         if (sy < 0) continue;
@@ -9981,8 +10007,11 @@ static int m11_csb_atari_st_draw_wall_ornament(
         }
     }
     /* F0107 copies G0205 to G0291[C05] and updates the facing flags
-     * only inside its D1 branch. D2/D3 ornaments leave C05 untouched. */
-    if (csb_v1_atari_media009_wall_updates_click_zone(view_index)) {
+     * only inside D1C for a non-inscription. Side walls leave C05
+     * untouched, even when they have an alcove or fountain ornament. */
+    if (csb_v1_atari_media009_wall_updates_click_zone(view_index,
+            local_ordinal == (unsigned)dungeon->map_wall_ornament_count[
+                runtime->current_level])) {
         m11_csb_atari_c05_set_zone(
             (int)source_x, (int)(source_x + target_width - 1u),
             (int)source_y, (int)(source_y + target_height - 1u));
@@ -10786,10 +10815,19 @@ static int m11_csb_present_atari_st_runtime_viewport(
         packed_wall.width = wall->width;
         packed_wall.height = wall->height;
         packed_wall.byte_stride = (uint16_t)(((unsigned)wall->width + 15u) / 16u * 8u);
+        /* ReDMCSB DUNVIEW.C F0118/F0121/F0124: center stone
+         * walls use F0765, which copies every color, including index 10.
+         * The side-wall F0104/F0105 paths retain their flesh color key. */
         if (packed_size != (size_t)packed_wall.byte_stride * packed_wall.height ||
-            !csb_v1_csbwin_planar_bitmap_blit_wall_projection(
-                &packed_wall, &draw->projection, wall_mirrored, viewport,
-                VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH)) {
+            !((draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F3 ||
+               draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F2 ||
+               draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1)
+              ? csb_v1_csbwin_planar_bitmap_blit_atari_center_wall_projection(
+                    &packed_wall, &draw->projection, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH)
+              : csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+                    &packed_wall, &draw->projection, wall_mirrored, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT, VIEWPORT_WIDTH))) {
             free(packed);
             return 0;
         }
@@ -14704,6 +14742,17 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         return csb_v1_media720_f0635_stairs_front_d3_origin(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    }
+    /* F0119/F0120, F0122/F0123 and F0125/F0126 draw C14..C17
+     * side stairs at C826..C833 through F0104/F0105 and F0635. */
+    if (zone_index >= 826 && zone_index <= 833) {
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int level = profile->runtime.current_level;
+        if (!dungeon || level < 0 || level >= dungeon->level_count ||
+            dungeon->map_wall_set[level] >= 4) return 0;
+        return csb_v1_fmtowns_stairs_side_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, dungeon->map_wall_set[level],
+            graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
     }
     /* F0104/F0635 use the same boot-owned C696 as F0108. Avoid copying
      * the complete graphics data record for every visible pit each frame. */
@@ -20198,17 +20247,23 @@ static void m11_draw_dm1_status_name_text(unsigned char* framebuffer,
          !m11_dm1_pc34_hud_font_is_source_bound(g_drawState))) {
         return;
     }
-    /* CHAMDRAW.C F0292 delegates the C159..C162 name strips to F0650,
-     * which centers the bounded seven-character Name[] field. The caller
-     * supplies C163's one-pixel text inset, so recover the C159 field left
-     * before applying the original 43-pixel zone geometry. */
+    /* PC34 COORD.C F0635 case 18 anchors C163..C166 at the
+     * left edge and centers only vertically. TEXT.C F0650 uses that
+     * resolved left coordinate even though its name says centered.
+     * Preserve the existing layout for other editions. */
     while (charCount < DM1_V1_CPNBC_NAME_FIELD_VISIBLE_CHARS_PC34 &&
            text && text[charCount] != '\0') {
         ++charCount;
     }
-    drawX = x - DM1_V1_CPNBC_NAME_BOX_LEFT_PAD_PC34 +
-        (DM1_V1_CPNBC_NAME_BOX_LEFT_TO_RIGHT_PC34 -
-         charCount * DM1_V1_CPNBC_GLYPH_WIDTH_PC34) / 2;
+    if (g_drawState && dm1_v1_f0169_pc34_admitted(
+            m11_is_dm1_source_kind(g_drawState->sourceKind),
+            g_drawState->bootAssetMd5)) {
+        drawX = x;
+    } else {
+        drawX = x - DM1_V1_CPNBC_NAME_BOX_LEFT_PAD_PC34 +
+            (DM1_V1_CPNBC_NAME_BOX_LEFT_TO_RIGHT_PC34 -
+             charCount * DM1_V1_CPNBC_GLYPH_WIDTH_PC34) / 2;
+    }
 
     for (i = 0; i < charCount; ++i) {
         unsigned char ch;
@@ -63415,12 +63470,18 @@ static int m11_sample_viewport_cell_for_wall_face(
              * the side that faces the corridor the party is in.
              * We compute the approach direction from relative position. */
             int viewDir = state->world.party.direction;
-            /* For side walls: if the wall is to the left (relSide < 0),
-             * approach from the right side; adjust viewDir accordingly */
-            if (relSide < 0) {
-                viewDir = (viewDir + 3) & 3; /* turn left = approach from right */
+            /* The F0107 caller owns the wall face.  The side of a view
+             * column alone cannot distinguish its side panel from its
+             * front panel.  Preserve the legacy default for non-face
+             * callers, which only request a cell summary. */
+            if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                wallFaceRelativeDirection >= -1 &&
+                wallFaceRelativeDirection <= 1) {
+                viewDir = (viewDir + wallFaceRelativeDirection) & 3;
+            } else if (relSide < 0) {
+                viewDir = (viewDir + 3) & 3;
             } else if (relSide > 0) {
-                viewDir = (viewDir + 1) & 3; /* turn right = approach from left */
+                viewDir = (viewDir + 1) & 3;
             }
 
             /* Front face ornament bit mask per viewing direction.
@@ -63444,11 +63505,18 @@ static int m11_sample_viewport_cell_for_wall_face(
                  * For the front ornament (MEDIA720 I34E path):
                  *   value1_mapY = (mapY+1) * (normalize(dir+2) + 1)
                  * where dir = original direction passed to F0171. */
-                int ornDir = viewDir; /* F0171 receives the viewing direction */
-                int ornMapY = mapY + 1; /* ++P0315_i_MapY from right call */
-                int modDir = ((ornDir + 2) & 3) + 1; /* normalize(++dir twice) + 1 */
-                int ornY = ornMapY * modDir;
-
+                /* F0171:2438-2442 increments direction after the back
+                 * call for each of M551 (right wall), M552 (front wall)
+                 * and M553 (left wall).  The incoming face direction is
+                 * reversed for the two side panels. */
+                int sourceTurn = (viewDir - state->world.party.direction + 2) & 3;
+                if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                    wallFaceRelativeDirection >= -1 &&
+                    wallFaceRelativeDirection <= 1) {
+                    sourceTurn = wallFaceRelativeDirection + 2;
+                }
+                int ornY = (mapY + 1) *
+                    (((state->world.party.direction + sourceTurn) & 3) + 1);
                 /* F0170 also receives off-map viewport coordinates. Multiply
                  * instead of shifting a possibly negative signed value. */
                 unsigned int v1 = (unsigned int)(2000 + (mapX * 32) + ornY);
@@ -71184,7 +71252,20 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
          * a nearer side square is closed; the nearer panel supplies the
          * source overpaint.  The side-lane-open gate is for floor/content
          * passes only, not for wall material. */
-        if (!m11_sample_viewport_cell(state, spec.relForward, spec.relSide, &cell)) {
+        /* F0116..F0124 select M551 for the right face, M553 for
+         * the left face and M552 for the front.  The sampler's direction
+         * is the direction looking into that face. */
+        int faceDirection = 0;
+        switch (spec.viewWallIndex) {
+        case 0: case 5: case 10: case 13: faceDirection = -1; break;
+        case 1: case 6: case 11: case 14: faceDirection = 1; break;
+        default: break;
+        }
+        if (!(m11_dm1_pc34_ornament_arithmetic(state)
+                  ? m11_sample_viewport_cell_for_wall_face(
+                        state, spec.relForward, spec.relSide, faceDirection, &cell)
+                  : m11_sample_viewport_cell(
+                        state, spec.relForward, spec.relSide, &cell))) {
             continue;
         }
         if (cells && spec.relForward == 1 && spec.relSide == 0) {
