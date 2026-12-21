@@ -5251,3 +5251,10 @@ DM program for the title pool layout. The pool initializer writes the
 retail dimensions and pointer slots using the VDP1 bus base. The
 bootstrap regression checks the dimensions against the program header.
 The live VDP1 free-list initialization remains a separate operation.
+
+The title pool is followed by the counter clear and interrupt wait at
+06011676..06011680. The bootstrap exposes this as result five. The
+scheduler supplies its observed counter through the VBlank API. The
+regression checks that a zero counter leaves the wait pending and that
+the supplied counter is recorded. Subsequent VDP1 and peripheral setup
+remains to be integrated.

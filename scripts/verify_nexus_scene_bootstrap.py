@@ -66,6 +66,8 @@ def main():
                    for i in (0, 2, 4, 6, 8, 10))
     if actual != expected:
         raise ValueError("Title pool dimensions differ")
+    if high[0x4b984:0x4b988] != bytes.fromhex("00000001"):
+        raise ValueError("Title VBlank counter differs")
     damaged = bytearray(dm)
     damaged[-1] ^= 1
     rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)

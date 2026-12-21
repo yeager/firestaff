@@ -196,7 +196,9 @@ typedef enum {
     NEXUS_PLATFORM_WAIT_NBG0_DISABLED,
     NEXUS_PLATFORM_WAIT_NBG1_DISABLED,
     NEXUS_PLATFORM_WAIT_NBG2_DISABLED,
-    NEXUS_PLATFORM_WAIT_TITLE_POOL
+    NEXUS_PLATFORM_WAIT_TITLE_POOL,
+    NEXUS_PLATFORM_WAIT_TITLE_VBLANK,
+    NEXUS_PLATFORM_TITLE_VBLANK_READY
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -221,7 +223,7 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
 
 /* Advance startup. Service framebuffer interrupts on result 2, supply
  * CD status results on result 3, initialize the title pool on result 4,
- * and continue until result 1. */
+ * and continue until result 1. Result 5 waits for the title VBlank counter. */
 int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
     uint8_t *vram, size_t vram_size, uint16_t *system_control,
@@ -243,6 +245,11 @@ typedef struct {
     int first_status_error;
     int retry_required;
 } Nexus_V1_PlatformCdStatus;
+
+/* Deliver the scheduler's observed VBlank counter after result 5.
+ * A zero counter leaves the startup wait pending. */
+int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, uint32_t counter);
 
 /* Initialize the title pool from the authenticated program after result 4. */
 int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,

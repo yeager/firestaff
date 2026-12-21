@@ -804,6 +804,8 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     if (*phase == NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
     if (*phase == NEXUS_PLATFORM_WAIT_CD_STATUS) return 3;
     if (*phase == NEXUS_PLATFORM_WAIT_TITLE_POOL) return 4;
+    if (*phase == NEXUS_PLATFORM_WAIT_TITLE_VBLANK) return 5;
+    if (*phase == NEXUS_PLATFORM_TITLE_VBLANK_READY) return 1;
     if (*phase == NEXUS_PLATFORM_WAIT_NBG3) {
         int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
         if (wait != 1) return wait;
@@ -890,7 +892,23 @@ int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
         memcpy(high + 0x95200, previous, sizeof(previous));
         return 0;
     }
-    *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
+    /* 06011676 clears the counter and waits for the interrupt handler. */
+    memset(high + 0x4b984U, 0, 4);
+    *phase = NEXUS_PLATFORM_WAIT_TITLE_VBLANK;
+    return 1;
+}
+
+int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t size, uint32_t counter)
+{
+    if (!phase || *phase != NEXUS_PLATFORM_WAIT_TITLE_VBLANK ||
+        !high || size != 0x100000U) return 0;
+    if (!counter) return 5;
+    high[0x4b984] = (uint8_t)(counter >> 24);
+    high[0x4b985] = (uint8_t)(counter >> 16);
+    high[0x4b986] = (uint8_t)(counter >> 8);
+    high[0x4b987] = (uint8_t)counter;
+    *phase = NEXUS_PLATFORM_TITLE_VBLANK_READY;
     return 1;
 }
 

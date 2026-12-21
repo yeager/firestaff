@@ -135,6 +135,11 @@ int main(int argc, char **argv)
             int result = nexus_v1_scene_bootstrap_advance(&phase, ram, sizeof(ram), low, sizeof(low),
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
+            if (result == 5) {
+                if (nexus_v1_scene_bootstrap_title_vblank(&phase, ram, sizeof(ram), 0) != 5 ||
+                    nexus_v1_scene_bootstrap_title_vblank(&phase, ram, sizeof(ram), 1) != 1) return 1;
+                continue;
+            }
             if (result == 4) {
                 dm[sizeof(dm) - 1] ^= 1;
                 if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm)) ||
@@ -155,7 +160,7 @@ int main(int argc, char **argv)
                 !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
                     &interrupt)) return 1;
         }
-        if (waits != 9 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
+        if (waits != 9 || phase != NEXUS_PLATFORM_TITLE_VBLANK_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
             fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
     }
