@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 /* SKWINDOS/dm2byf.cpp:7247-7440 recursively expands .Zddd and
@@ -28,8 +29,9 @@ static inline const char *dm2_v1_scroll_text_substitution(unsigned code,
 
 /* Source and destination must be distinct. Reject unowned substitutions and
  * truncation before publishing the formatted text to the renderer. */
-static inline int dm2_v1_scroll_text_format(const char *source, char *dest,
-                                            size_t capacity, int dos_paths)
+static inline int dm2_v1_format_skstr(const char *source, char *dest,
+                                      size_t capacity, int dos_paths,
+                                      const int32_t *item_weight)
 {
     size_t r = 0u, w = 0u;
     if (!source || !dest || !capacity || source == dest) return 0;
@@ -51,12 +53,26 @@ static inline int dm2_v1_scroll_text_format(const char *source, char *dest,
             r += 2u;
         } else {
             uint8_t c = (uint8_t)source[r++];
-            if (c >= 128u || (c < 32u && c != '\n') || w + 1u >= capacity)
+            if (c >= 128u || (c < 32u && (item_weight || c != '\n')) ||
+                (item_weight && c == 127u) || w + 1u >= capacity)
                 return 0;
             dest[w++] = (char)c;
             continue;
         }
-        replacement = dm2_v1_scroll_text_substitution(code, dos_paths);
+        /* SKW_DRAW_ITEM_SURVEY sets v1e099a and v1e098e to the
+         * quotient and remainder of the current item's weight before
+         * querying GDAT 7/0/0x1f. They are not owned by a scroll. */
+        char number[16];
+        if (item_weight) {
+            if (*item_weight < 0 || (code != 10u && code != 11u))
+                return 0;
+            int value = code == 10u ? *item_weight / 10 : *item_weight % 10;
+            int count = snprintf(number, sizeof(number), "%d", value);
+            if (count <= 0 || (size_t)count >= sizeof(number)) return 0;
+            replacement = number;
+        } else {
+            replacement = dm2_v1_scroll_text_substitution(code, dos_paths);
+        }
         if (!replacement) return 0;
         size_t length = strlen(replacement);
         if (length >= capacity - w) return 0;
@@ -65,5 +81,18 @@ static inline int dm2_v1_scroll_text_format(const char *source, char *dest,
     }
     dest[w] = '\0';
     return 1;
+}
+static inline int dm2_v1_scroll_text_format(const char *source, char *dest,
+                                            size_t capacity, int dos_paths)
+{
+    return dm2_v1_format_skstr(source, dest, capacity, dos_paths, NULL);
+}
+
+static inline int dm2_v1_item_weight_text_format(const char *source,
+                                                  int32_t weight_tenths,
+                                                  char *dest, size_t capacity)
+{
+    return dm2_v1_format_skstr(source, dest, capacity, 0, &weight_tenths) &&
+           dest[0] != '\0';
 }
 #endif

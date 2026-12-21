@@ -1,5 +1,6 @@
 #include "m11_game_view.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_gdat_door_overlay_m11_command.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
@@ -9,6 +10,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "dm2_inventory_glyph_oracle.h"
 
 static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
                                 int x, int y, uint16_t object)
@@ -187,6 +190,9 @@ int main(void)
         dm2_v1_runtime_get_inventory_eye_champion_index() != 0)
         goto fail;
     M11_GameView_Draw(&view, pixels, 320, 200);
+    /* SKWINSPX draws CHARSHEET/0/37 and /32 after the status pass. */
+    if (!inventory_glyph_matches(loader, pixels, 0x25, 0x221u, 4u) ||
+        !inventory_glyph_matches(loader, pixels, 0x20, 0x222u, 4u)) goto fail;
     stage = 11;
     if (!view.dm2LastRuntimeFrameAccepted ||
         M11_GameView_HandleInput(&view,

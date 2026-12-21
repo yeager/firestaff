@@ -4,6 +4,7 @@
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 
 int main(void)
 {
@@ -60,6 +61,41 @@ int main(void)
     fprintf(stderr, "F31 rattle count %u, handoff host %u, failures %d\n",
             count, finished, failures);
     M11_Audio_Shutdown(&s->audioState);
+    /* F0064/F0065's non-local volume must reach the actual M11 PCM
+     * transport after the source tick, for both F31 editions. */
+    for (int japanese = 0; japanese < 2; ++japanese) {
+        CsbV1AudioRequest request = {0};
+        memset(s, 0, sizeof(*s));
+        csb_v1_runtime_init(&p->runtime, NULL);
+        p->variant_id = p->runtime.variant_id = japanese
+            ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        p->runtime.party_x = p->runtime.party_y = 0;
+        s->active = 1;
+        s->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+        s->csbBootProfile = p;
+        s->audioState.initialized = 1;
+        s->audioState.sfxVolume = 100;
+        request.soundIndex = 2; /* GRAPHICS.DAT 673, loud 3, soft 6 */
+        request.mapX = 5;
+        request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        if (!csb_v1_runtime_request_source_sound(&p->runtime, &request) ||
+            request.volume != 50 || p->runtime.audio_runtime.totalCompletedPlays)
+            ++failures;
+        (void)M11_GameView_AdvanceIdleTick(s);
+        if (p->runtime.audio_runtime.totalCompletedPlays != 1 ||
+            s->csbRuntimeAudioCompletedPlaysConsumed != 1 ||
+            s->audioState.csbFmtownsRuntimeSoundSourceVolume != 50 ||
+            s->audioState.csbFmtownsRuntimeSoundByteCount != (int)samples) {
+            fprintf(stderr, "F31 %s: plays %u, consumed %u, volume %d, bytes %d\n",
+                    japanese ? "JA" : "EN", p->runtime.audio_runtime.totalCompletedPlays,
+                    s->csbRuntimeAudioCompletedPlaysConsumed,
+                    s->audioState.csbFmtownsRuntimeSoundSourceVolume,
+                    s->audioState.csbFmtownsRuntimeSoundByteCount);
+            ++failures;
+        }
+        M11_Audio_Shutdown(&s->audioState);
+        csb_v1_runtime_cleanup(&p->runtime);
+    }
     free(p); free(s); free(graphics);
     return failures ? 1 : 0;
 }
