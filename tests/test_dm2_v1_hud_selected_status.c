@@ -125,7 +125,23 @@ static int test_source_gray_overlay(void)
                 (((1 + (x + 2) + (y - 8)) & 1) == 0 ? 0x21 : 0x7e))
                 return 0;
     group.w = 0;
-    return !dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group);
+    if (dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    /* Towns RECT_47 has a doubled anchor but a native 43x43 bitmap.
+     * The resolved group and panel below use viewport coordinates. */
+    group = (DM2_V1_InterfaceRect){ 228, 40, 92, 87 };
+    rect = (DM2_V1_ViewportRect){ 253, 62, 43, 43 };
+    memset(framebuffer, 0x7e, sizeof(framebuffer));
+    if (!dm2_v1_viewport_apply_gray_overlay_pixels(&viewport, &rect, &group))
+        return 0;
+    for (int y = 0; y < DM2_VP_HEIGHT; ++y)
+        for (int x = 0; x < DM2_VP_WIDTH; ++x) {
+            int in_rect = x >= 253 && x < 296 && y >= 62 && y < 105;
+            uint8_t expected = in_rect && ((1 + x - 253 + y - 62) & 1) == 0
+                ? 0x21 : 0x7e;
+            if (framebuffer[y * DM2_VP_WIDTH + x] != expected) return 0;
+        }
+    return 1;
 }
 
 int main(void)

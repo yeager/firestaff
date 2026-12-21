@@ -1,3 +1,7 @@
+DM2 FM Towns sleeping-squad overlay: source geometry and palette were
+checked against original GDAT, and the focused raster test passed on trv2.
+The new live M11 original-media frame comparison still needs to run.
+
 DM2 Mega CD native stairs: the source-bounded Japanese map block contains
 four stairs, all in graphics set 3. Original GRAPHICS.DAT lacks several
 front direct fields but supplies their SKProject temporary-picture

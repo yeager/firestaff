@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Apply the native DM2 FM Towns sleeping-squad overlay to the source panel rectangle.
+
 - Delay CSB FM Towns resume loading by the native 20 VBlanks without opening the entrance doors.
 
 - Limit DM1 and CSB chained movement to the source's 99 processed squares.

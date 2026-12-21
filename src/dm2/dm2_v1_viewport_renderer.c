@@ -1827,6 +1827,29 @@ static void dm2_v1_apply_source_gray_overlay(
     (void)dm2_v1_viewport_apply_gray_overlay_pixels(s, rect, &group);
 }
 
+static int dm2_v1_render_source_sleeping_squad_overlay(DM2_V1_ViewportState *s)
+{
+    DM2_V1_BootExpandedRectReceipt panel;
+    DM2_V1_InterfaceRect group;
+    DM2_V1_ViewportRect rect;
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    /* DRAW_SQUAD_POS_INTERFACE uses expanded RECT_47 in button group 2.
+     * The viewport stores the source anchor in doubled coordinates but
+     * retains the native bitmap dimensions, as in the squad backdrop. */
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &panel) ||
+        !panel.valid || !panel.receipt_hash ||
+        panel.rect.x < 0 || panel.rect.y < 0 ||
+        (panel.rect.x & 1) || (panel.rect.y & 1) ||
+        !dm2_v1_boot_query_scale_rect(profile, 11u, 10000, 10000, &group))
+        return 0;
+    rect = (DM2_V1_ViewportRect){
+        panel.rect.x / 2, panel.rect.y / 2, panel.rect.w, panel.rect.h
+    };
+    return dm2_v1_viewport_apply_gray_overlay_pixels(s, &rect, &group);
+}
+
 /* ── Initialization ───────────────────────────────────────────────── */
 
 static void dm2_v1_viewport_reset_source_click_targets(
@@ -13137,6 +13160,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
         }
+        /* SKWINSPX src/v5/skguidrw.cpp:5035-5075 applies the gray
+         * overlay to expanded RECT_47 after the squad figures. */
+        if (s->hud_party.towns_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14674,
          * 14775-14875 draws the first name in RECT_165+player after the
          * status pane. The inventory-selected living hero's name belongs
@@ -13770,21 +13801,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->hud_party.dos_squad_route_valid &&
             s->hud_party.dos_sleeping_source_bound &&
             s->hud_party.dos_sleeping) {
-            DM2_V1_BootExpandedRectReceipt panel;
-            if (!s->gdat_interface_palette_ready ||
-                !dm2_v1_boot_query_expanded_rect_receipt(
-                    (const DM2_V1_BootProfile *)s->asset_profile, 47u, &panel) ||
-                !panel.valid || !panel.receipt_hash ||
-                panel.rect.x < 0 || panel.rect.y < 0 ||
-                (panel.rect.x & 1) || (panel.rect.y & 1)) {
+            if (!dm2_v1_render_source_sleeping_squad_overlay(s)) {
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
-            } else {
-                DM2_V1_ViewportRect rect = {
-                    panel.rect.x / 2, panel.rect.y / 2,
-                    panel.rect.w, panel.rect.h
-                };
-                dm2_v1_apply_source_gray_overlay(s, &rect);
             }
         }
     }
