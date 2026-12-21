@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Align DM2 FM Towns disabled HUD overlay phase to the source button group.
+
 - Render DM1 MEDIA009 magic footprints from the active scent window.
 
 - Use native MEDIA009 ceiling-pit frames for DM1 Atari and Amiga.

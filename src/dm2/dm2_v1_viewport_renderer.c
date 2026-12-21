@@ -1725,16 +1725,30 @@ static void dm2_v1_fill_rect(DM2_V1_ViewportState *s,
 static void dm2_v1_apply_source_gray_overlay(
     DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
 {
+    DM2_V1_InterfaceRect group;
     uint8_t black;
+    int local_x;
+    int local_y;
+    int phase;
     int x0;
     int y0;
     int x1;
     int y1;
 
-    if (!s || !s->framebuffer || !rect || !s->gdat_interface_palette_ready ||
+    if (!s || !s->framebuffer || !s->asset_profile || !rect ||
+        !s->gdat_interface_palette_ready ||
         rect->w <= 0 || rect->h <= 0) {
         return;
     }
+    /* DRAW_GRAY_OVERLAY offsets the rectangle into button group 2 before
+     * _44c8_1aca computes its initial phase from the group bitmap stride.
+     * QUERY_EXPANDED_RECT(11) follows the scaled RAW4 anchor chain. */
+    if (!dm2_v1_boot_query_scale_rect(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            11u, 10000, 10000, &group) || group.w <= 0) return;
+    local_x = rect->x - group.x;
+    local_y = rect->y - group.y;
+    phase = (local_y ^ (local_y * group.w + local_x)) & 1;
     black = s->gdat_interface_palette16[0];
     x0 = rect->x < 0 ? 0 : rect->x;
     y0 = rect->y < 0 ? 0 : rect->y;
@@ -1744,9 +1758,10 @@ static void dm2_v1_apply_source_gray_overlay(
     if (y1 > dm2_v1_viewport_draw_height(s)) y1 = dm2_v1_viewport_draw_height(s);
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            /* _44c8_1aca starts with 0xf on one row and 0x0f on the
-             * next; with a 320-byte screen stride this is (x+y)&1. */
-            if (((x - rect->x) + (y - rect->y)) % 2 == 0) {
+            /* The source alternates the packed row pattern after each row.
+             * Its phase belongs to the group bitmap, even when the icon
+             * starts at an odd coordinate or is clipped by the framebuffer. */
+            if (((phase + x - rect->x + y - rect->y) & 1) == 0) {
                 s->framebuffer[y * s->fb_stride + x] = black;
             }
         }
