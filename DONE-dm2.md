@@ -2872,3 +2872,9 @@ those pairs for slots 2 through 13. At authentic DOS map 7 party pose
 start-corridor occlusion and wall-ornament tests pass. The hash proves a
 Firestaff rendering change at an authentic pose, not original DOS pixel
 parity. The photographed later dungeon artifact remains unlocalized.
+
+The DOS EN and FR door/alcove real-media tests now pass after separating
+alcove click and inventory assertions from viewport pixels. Their first
+candidate can be source-clipped, so the map-7 test owns the positive visual
+regression. This restores transaction coverage without claiming that every
+placed alcove item is visible.
