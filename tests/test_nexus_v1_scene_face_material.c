@@ -7,6 +7,7 @@
 
 int main(void)
 {
+    static uint8_t ram[0x100000];
     uint8_t remap[42] = {0};
     Nexus_V1_SceneFaceMaterialInput in = {0, 0x8038, 0x8123, NULL, 0};
     Nexus_V1_SceneFaceMaterial out, saved;
@@ -27,5 +28,21 @@ int main(void)
     assert(out.material_control == 0x9238 && out.state_pmod == 0x638);
     assert(out.palette_mode == 0x38 && out.write_back);
     assert(out.replacement_flags == 0x1238 && out.replacement_material == 0x9238);
+    /* Relocate the same material case into the Saturn address space. */
+    ram[0x1008] = 0x40;
+    ram[0x100a] = 0x88; ram[0x100b] = 2;
+    ram[0x747a8 + 34] = 2;
+    ram[0x747a8 + 40] = 0x12; ram[0x747a8 + 41] = 0x38;
+    assert(nexus_v1_scene_face_material_apply(ram, sizeof(ram), 1,
+        0x06002000, 0x06001000, &out));
+    assert(out.write_back && ram[0x1008] == 0x12 && ram[0x1009] == 0x38 &&
+        ram[0x100a] == 0x92 && ram[0x100b] == 0x38);
+    saved = out;
+    assert(!nexus_v1_scene_face_material_apply(ram, sizeof(ram), 0,
+        0x06002000, 0x06001000, &out) && !memcmp(&out, &saved, sizeof(out)));
+    assert(!nexus_v1_scene_face_material_apply(ram, sizeof(ram), 1,
+        0x060ffffc, 0x06001000, &out));
+    assert(!nexus_v1_scene_face_material_apply(ram, sizeof(ram), 1,
+        0x06002000, 0x060ffffe, &out));
     return 0;
 }

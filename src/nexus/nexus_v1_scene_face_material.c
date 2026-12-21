@@ -1,5 +1,49 @@
 #include "nexus_v1_scene_face_material.h"
 
+static uint16_t face_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+static void face_store(uint8_t *p, uint16_t word)
+{
+    p[0] = (uint8_t)(word >> 8);
+    p[1] = (uint8_t)word;
+}
+
+int nexus_v1_scene_face_material_apply(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t face_address, Nexus_V1_SceneFaceMaterial *output)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    const size_t remap = 0x747a8u, remap_size = 0x8000u;
+    Nexus_V1_SceneFaceMaterialInput input;
+    Nexus_V1_SceneFaceMaterial result;
+    size_t node, face;
+    if (!verified || !ram || size != 0x100000u || !output ||
+        (node_address & 3u) || (face_address & 1u) ||
+        node_address < base || node_address > base + size - 48u ||
+        face_address < base || face_address > base + size - 12u) return 0;
+    node = node_address - base;
+    face = face_address - base;
+    input.node_override = ((uint32_t)face_word(ram + node + 44) << 16) |
+        face_word(ram + node + 46);
+    input.face_flags = face_word(ram + face + 8);
+    input.face_material = face_word(ram + face + 10);
+    input.remap_bytes = ram + remap;
+    input.remap_size = remap_size;
+    if (!nexus_v1_scene_face_material(&input, &result)) return 0;
+    if (result.write_back) {
+        /* Reject aliases where the ordered stores could change a later load. */
+        size_t entry = remap + (size_t)(input.face_material & 0x07ffu) * 16u;
+        if ((face + 8 < entry + 10 && entry < face + 12) ||
+            (face + 8 < node + 48 && node < face + 12)) return 0;
+        face_store(ram + face + 10, result.replacement_material);
+        face_store(ram + face + 8, result.replacement_flags);
+    }
+    *output = result;
+    return 1;
+}
+
 int nexus_v1_scene_face_material(const Nexus_V1_SceneFaceMaterialInput *in,
                                  Nexus_V1_SceneFaceMaterial *out)
 {

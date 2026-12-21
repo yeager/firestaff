@@ -5773,3 +5773,24 @@ The dispatch reads the callback from the traversal node held in R14 at
 preparation routine. Reading callback fields from that mesh interpreted
 geometry words as function addresses. The corrected traversal retains the
 original node for the call at 06089E2A.
+
+`nexus_v1_scene_face_material_apply` resolves the material step at 0608F1E4
+directly from the live node, face and remap table in high work RAM. It
+applies the conditional face word stores in source order. The caller must
+establish the visibility and clipping gates first. Invalid spans and
+overlapping write-back inputs leave RAM and the result unchanged.
+
+The SH-2 replay verifier uses node and face pointers from the pinned Ymir
+read trace with the retained final RAM image. It compares 431 distinct
+pointer pairs against the retail instructions. Three additional cases
+derive override and remap paths from the captured table, including the
+conditional write-back. These derived cases establish branch behavior
+and do not establish that the paths occurred in the captured frame.
+
+```sh
+python3 -B scripts/verify_nexus_scene_face_material_sh2.py <capture-directory> <native-library>
+```
+
+The directory must contain DM.BIN, wram-hi.bin and the pinned
+sh2-memory-read-register-snapshots.csv. The library must include
+`nexus_v1_scene_face_material.c`.
