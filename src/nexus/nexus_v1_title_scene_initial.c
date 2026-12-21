@@ -339,7 +339,7 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     uint32_t level_address)
 {
     const uint32_t base = UINT32_C(0x06000000);
-    uint32_t header, grid_offset, data_offset, destination;
+    uint32_t header, grid_offset, section_offset, data_offset, destination;
     if (!ram || ram_size != 0x100000u ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dgn, dgn_size, ram, ram_size) ||
@@ -350,24 +350,28 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
         memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
         memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
     header = (((uint32_t)dgn[12] << 8) | dgn[13]) * 2048u;
-    if (header > dgn_size || 24u > dgn_size - header ||
+    if (header > dgn_size || 28u > dgn_size - header ||
         dgn[header + 2] != 64 || dgn[header + 3] != 64) return 0;
     grid_offset = (uint32_t)initial_long(dgn + header + 0x14);
-    if (grid_offset < 24u || grid_offset > dgn_size - header) return 0;
+    section_offset = (uint32_t)initial_long(dgn + header + 0x18);
+    if (grid_offset < 28u || grid_offset > dgn_size - header ||
+        section_offset < grid_offset + 32768u || section_offset > dgn_size - header ||
+        section_offset > 0xf0000u - (level_address - base)) return 0;
     data_offset = header + grid_offset;
     destination = level_address - base;
     if (32768u > dgn_size - data_offset || grid_offset > 0xf0000u - destination ||
         32768u > 0xf0000u - destination - grid_offset) return 0;
-    /* The captured title header stores the grid and first section as
-     * level-relative pointers. Only the terrain-facing header is staged. */
+    /* The captured title header also relocates the pointer immediately
+     * following the grid. The pointed-to work area is initialized separately. */
     {
         uint32_t first = (uint32_t)initial_long(dgn + header + 0x10);
         if (first < 24u || first >= dgn_size - header ||
             first > 0xf0000u - destination) return 0;
-        memcpy(ram + destination, dgn + header, 24);
+        memcpy(ram + destination, dgn + header, 28);
         initial_store_long(ram + destination + 0x10, level_address + first);
     }
     initial_store_long(ram + destination + 0x14, level_address + grid_offset);
+    initial_store_long(ram + destination + 0x18, level_address + section_offset);
     memcpy(ram + destination + grid_offset, dgn + data_offset, 32768u);
     initial_store_long(ram + 0x6457c, level_address);
     return 1;

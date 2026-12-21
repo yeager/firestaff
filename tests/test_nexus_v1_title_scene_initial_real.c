@@ -334,7 +334,7 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         memcmp(ram, before, 0x100000) ||
         !nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8000))
         goto done;
-    if (memcmp(ram + 0xc8000, captured + 0xc8000, 24) ||
+    if (memcmp(ram + 0xc8000, captured + 0xc8000, 28) ||
         memcmp(ram + 0xc8308, level + grid, 32768) ||
         longword(ram + 0x6457c) != 0x060c8000 ||
         !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,

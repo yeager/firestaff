@@ -427,3 +427,14 @@ selection and redraw writes. The external evidence directory is
 `nexus_leader_ram_20261218`. Set `FIRESTAFF_NEXUS_LEADER_RAM_DIR` to
 that directory when running `nexus_v1_saturn_leader` to exercise the
 native helper against the captured contexts.
+## Title level header staging
+
+The retail LEV00 header at the selected level block contains a third
+relative section pointer at offset `0x18`, immediately after the
+64-by-64 grid. The retained title WRAM capture resolves it to
+`0x060d0308` when the level begins at `0x060c8000`.
+The terrain staging helper now publishes this pointer alongside the
+existing header pointers. The real-data initialization test compares
+the first 28 header bytes with the captured WRAM.
+
+The work area and later header fields still require separate initialization.
