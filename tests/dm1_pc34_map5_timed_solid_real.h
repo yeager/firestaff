@@ -5,6 +5,43 @@
 #define TS_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Timed Solid: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 static int dm1ts_event(M11_GameViewState *s,int kind,int effect,int x,int y,int cell,uint32_t due)
 {int n=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))n+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==x&&e.mapY==y&&e.aux0==kind&&e.aux1==effect&&e.cell==cell&&e.fireAtTick==due;}return n;}
+static int dm1ts_move_ticks(const M11_GameViewState *s,int hero)
+{
+ const struct ChampionState_Compat *c=&s->world.party.champions[hero];
+ unsigned short feet=c->inventory[CHAMPION_SLOT_FEET];
+ int icon=feet==THING_NONE?0:M11_GameView_GetObjectIconIndexForThing(s,feet);
+ return F0841_LIFECYCLE_ComputeMoveTicks_Compat(c->load,c->maxLoad,c->wounds,icon);
+}
+static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
+{
+ int rationSlot=-1;unsigned short ration=THING_NONE;
+ for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+  unsigned short t=s->world.party.champions[2].inventory[slot];
+  if(t==THING_NONE||t==THING_ENDOFLIST||THING_GET_TYPE(t)!=THING_TYPE_JUNK)continue;
+  if(dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))==820){ration=t;rationSlot=slot;break;}
+ }
+ TS_REQUIRE(rationSlot>=0&&dm1cavern_owners(s,ration)==1&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,rationSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==ration&&dm1west_eat_cursor(s,fb,ration,2),"the original carried nutrition820 feeds WUUF through the native mouth and retires only that owner");
+ for(int transfer=0;transfer<CHAMPION_SLOT_COUNT&&dm1ts_move_ticks(s,1)>2;transfer++){
+  int bestSlot=-1,bestOwner=-1,bestDestination=-1,bestWeight=-1;
+  for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+   if(slot==CHAMPION_SLOT_ACTION_HAND||slot==CHAMPION_SLOT_HAND_LEFT)continue;
+   unsigned short item=s->world.party.champions[1].inventory[slot];int weight=0;
+   if(item==THING_NONE||item==THING_ENDOFLIST||!dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,item,&weight)||weight<=0)continue;
+   for(int owner=0;owner<3;owner+=2){
+    const struct ChampionState_Compat *recipient=&s->world.party.champions[owner];
+    if((recipient->load+weight)*8>recipient->maxLoad*5)continue;
+    for(int dest=CHAMPION_SLOT_BACKPACK_1;dest<=CHAMPION_SLOT_BACKPACK_17;dest++)if(dest!=CHAMPION_SLOT_HAND_LEFT&&dest!=CHAMPION_SLOT_HAND_RIGHT&&recipient->inventory[dest]==THING_NONE){
+     if(weight>bestWeight){bestSlot=slot;bestOwner=owner;bestDestination=dest;bestWeight=weight;}break;
+    }
+   }
+  }
+  TS_REQUIRE(bestSlot>=0,"source-owned pack weight can be shared without making another hero the movement limiter");
+  unsigned short item=s->world.party.champions[1].inventory[bestSlot];unsigned before=s->world.party.champions[1].load,received=s->world.party.champions[bestOwner].load;uint32_t tick=s->world.gameTick;
+  TS_REQUIRE(dm1cavern_owners(s,item)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,bestSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==item&&s->world.party.champions[1].inventory[bestSlot]==THING_NONE&&dm1heal_open_inventory(s,fb,bestOwner)&&dm1heal_click_slot(s,fb,bestDestination)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&s->world.party.champions[bestOwner].inventory[bestDestination]==item&&dm1heal_close_inventory(s,fb,bestOwner)&&dm1cavern_owners(s,item)==1&&s->world.party.champions[1].load+bestWeight==before&&s->world.party.champions[bestOwner].load==received+bestWeight&&s->world.gameTick==tick,"ordinary inventory UI transfers exactly one original load without time, duplication or resource writes");
+  fprintf(stderr,"Timed Solid genuine load share Thing%04x weight%d IAIDOslot%d->hero%dslot%d load%u->%u recipient%u->%u ticks%d/%d/%d GT%u\n",item,bestWeight,bestSlot,bestOwner,bestDestination,before,s->world.party.champions[1].load,received,s->world.party.champions[bestOwner].load,dm1ts_move_ticks(s,0),dm1ts_move_ticks(s,1),dm1ts_move_ticks(s,2),s->world.gameTick);
+ }
+ TS_REQUIRE(dm1ts_move_ticks(s,0)<=2&&dm1ts_move_ticks(s,1)<=2&&dm1ts_move_ticks(s,2)<=2,"real loaded champions permit two-tick native movement during the four-tick pad window");return 1;
+}
 static int dm1ts_bridge(M11_GameViewState *s,unsigned char *fb,int finalY)
 {
  unsigned char *door=&s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+5];
@@ -24,6 +61,8 @@ static int dm1ts_bridge(M11_GameViewState *s,unsigned char *fb,int finalY)
 static int dm1_pc34_map5_timed_solid_real(M11_GameViewState *s,unsigned char *fb)
 {
  TS_REQUIRE(pose(s,5,25,12,0)&&dm1wt_poison(s),"resume the actual three-Iron checkpoint");dm1m4_frontier(s);
+ for(int h=0;h<3;h++){const struct ChampionState_Compat *c=&s->world.party.champions[h];fprintf(stderr,"Timed Solid start hero%d stamina%u/%u food%d load%u/%u wounds%u nativeTicks%u\n",h,c->stamina.current,c->stamina.maximum,c->food,c->load,c->maxLoad,c->wounds,F0841_LIFECYCLE_ComputeMoveTicks_Compat(c->load,c->maxLoad,c->wounds,0));}
+ TS_REQUIRE(dm1ts_prepare_load(s,fb),"source-paid food and unique inventory transfers prepare actual movement cadence before the live clock");
  unsigned short retained[3*CHAMPION_SLOT_COUNT];int count=0;for(int h=0;h<3;h++)for(int k=0;k<CHAMPION_SLOT_COUNT;k++){unsigned short t=s->world.party.champions[h].inventory[k];if(t!=THING_NONE){TS_REQUIRE(dm1cavern_owners(s,t)==1,"all remaining original carried lifetimes start unique after the three specific Iron consumptions");retained[count++]=t;}}
  TS_REQUIRE(dm1rr_walk(s,25,8,3)&&dm1rr_walk(s,23,8,3),"ordinary current-C04 corridor crosses the truly initially open Door130 without inventing a button");
  TS_REQUIRE((s->world.dungeon->tiles[5].squareData[24*s->world.dungeon->maps[5].height+8]&7)==0&&dm1topaz_word(s->world.things->rawThingData[0]+130*4+2)==0x0027&&dm1g3_sensor(s,400,0x0d8e,0x0003,0x10cc,0x2cc0)&&dm1g3_sensor(s,398,0xfffe,0x0003,0x104c,0x4600),"the original active floor Once owners400/398 remain intact before the genuine clock entry");

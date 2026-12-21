@@ -30,6 +30,21 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 Timed Solid and Corn (2026-12-21)
+
+At the three-Iron checkpoint, original carried food ThingE8E0 supplies WUUF
+820 nutrition through the native mouth. Five public inventory transfers move
+uniquely owned backpack items from IAIDO to CHANI/WUUF without advancing
+dungeon time: IAIDO load falls from 443 to 257 and all three heroes have a
+two-tick native movement cadence. The continuous original-media replay then
+crosses both actual four-tick pad-off windows, opens Door131, and carries the
+original Solid288F/icon178 at T33063. Its original lock consumes that unique
+key, stops the clock, clears both pads and opens Door126. The party retrieves
+and eats original Corn2890/icon169; IAIDO food rises from -391 to 209 at
+T33103. The later map 5 descent fails at T33215, `(4,29,N)`, when WUUF
+reaches 0 HP (CHANI/IAIDO remain 68/67). Neither map 6 arrival nor full
+normal-resource completion is established.
+
 ## Normal-resource PC34 southern grave and third Iron (2026-12-21)
 
 The continuous original-media replay uses source movement-gate waits and
@@ -41,9 +56,8 @@ separate bits toggle AND166, whose native output opens the key passage.
 The third original Iron282E, icon176 and raw payload0089, moves from its
 original floor stack through the cursor to inventory. All three distinct Iron
 lifetimes retain unique ownership. The southern route passes at T32905 with
-HP 68/67/35. The later Timed Solid route stops at T33240 on map 5 `(21,7,N)`
-with HP 68/67/30, before claiming the Solid key. Full normal-resource
-completion remains open.
+HP 68/67/35. The later Timed Solid and Corn route is verified in the newer
+checkpoint above. Full normal-resource completion remains open.
 
 ## Normal-resource PC34 southern Door72 checkpoint (2026-12-21)
 

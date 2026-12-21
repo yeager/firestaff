@@ -1,13 +1,20 @@
+## Normal-resource PC34 map 5 descent survival (2026-12-21)
+
+Original food ThingE8E0 and five ordinary inventory transfers give every
+living hero a two-tick native movement cadence. The continuous original-media
+run crosses both real Timed Solid pad windows, picks up Solid288F at T33063,
+consumes it at the original lock, and eats Corn2890 at T33103. The map 5
+descent controller subsequently reaches `(4,29,N)` at T33215 with CHANI/
+IAIDO/WUUF HP 68/67/0. Trace the exact native WUUF HP loss and select a
+source-paid survival or safer route before claiming the map 6 stair.
+
 ## Normal-resource PC34 Timed Solid frontier (2026-12-21)
 
 The continuous original-media replay retires southern group43 with two
 native Katana attack receipts (81 to 33 to 0 HP), toggles the two original
 AND166 inputs, and picks up the third uniquely owned Iron282E at T32905.
-It then reaches map 5 `(21,7,N)` at T33240 with HP 68/67/30. The current
-Timed Solid controller cycles between pad positions while Door131 and the
-teleporter windows change; no original Solid key is claimed. Replan against
-the live clock and pad state with ordinary movement before extending the
-normal-resource campaign checkpoint.
+The earlier four-tick movement cadence prevented the pad crossing at T33240.
+Source-paid load sharing now solves this timing frontier, as verified above.
 
 ## Normal-resource PC34 southern ring obstruction (2026-12-21)
 
