@@ -46,12 +46,21 @@ def main():
     expected_high[0x798c4:0x798cc] = bytes.fromhex("060c6ab800242570")
     if result != expected_high + expected_low:
         raise ValueError("Native fixed resource allocations differ")
+    allocated = subprocess.check_output([str(args.native_probe.resolve()), "--fixed-allocated-probe"],
+        input=initial_high + initial_low + rhi + rlow, timeout=15)
+    ah, al = allocated[:0x100000], allocated[0x100000:]
+    if (ah[0x798c4:0x798cc] != bytes.fromhex("060c6ab800242570") or
+            ah[hi:hi + len(rhi)] != high[hi:hi + len(rhi)] or
+            al[lo:lo + len(rlow)] != low[lo:lo + len(rlow)] or
+            ah[0x80c78:0x80c80] != bytes.fromhex("0025111c060c7e00")):
+        raise ValueError("Arena allocations differ from captured fixed resources")
     changed = bytearray(rlow)
     changed[-1] ^= 1
-    rejected = subprocess.run(command, input=initial_high + initial_low + rhi + changed,
-                              capture_output=True, timeout=15)
-    if rejected.returncode == 0 or rejected.stdout:
-        raise ValueError("Modified resource was accepted")
+    for mode in ("--fixed-resources-probe", "--fixed-allocated-probe"):
+        rejected = subprocess.run([command[0], mode], input=initial_high + initial_low + rhi + changed,
+                                  capture_output=True, timeout=15)
+        if rejected.returncode == 0 or rejected.stdout:
+            raise ValueError("Modified resource was accepted")
     print("PASS: fixed resource allocations match captured retail bytes")
     return 0
 

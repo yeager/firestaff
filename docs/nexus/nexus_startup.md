@@ -5190,3 +5190,9 @@ The work RAM allocator now supports both physical RAM banks. The
 Japanese startup uses the high bank for RHIFIX and the low bank for
 RLOWFIX. The SH regression includes a mixed-bank layout and checks
 allocation, freeing and the high-bank contents against the retail code.
+
+The fixed-resource bootstrap now allocates RHIFIX from arena one and
+RLOWFIX from arena zero before copying the verified files. A staged
+transaction preserves both RAM images on failure. The captured
+allocations and both bound PALT pointers match the Japanese Ymir
+snapshot when initialized with its corresponding arena layout.

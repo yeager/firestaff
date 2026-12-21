@@ -2,6 +2,7 @@
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
 #include "nexus_v1_prs3_decode.h"
+#include "nexus_v1_memory_arenas.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -727,6 +728,36 @@ int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
         p[3] = (uint8_t)addresses[i];
     }
     return 1;
+}
+
+int nexus_v1_scene_allocate_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, int verified)
+{
+    if (!verified || high_size != 0x100000U || low_size != 0x100000U ||
+        !separate_ranges(high, high_size, low, low_size) ||
+        !separate_ranges(rhi, rhi_size, high, high_size) ||
+        !separate_ranges(rhi, rhi_size, low, low_size) ||
+        !separate_ranges(rlow, rlow_size, high, high_size) ||
+        !separate_ranges(rlow, rlow_size, low, low_size) ||
+        rhi_size != 5448U || rlow_size != 72332U) return 0;
+    uint8_t *staged = malloc(high_size + low_size);
+    if (!staged) return 0;
+    uint8_t *sh = staged, *sl = staged + high_size;
+    memcpy(sh, high, high_size);
+    memcpy(sl, low, low_size);
+    /* 06028420 selects arena one for RHIFIX. 06028394 selects arena
+     * zero for RLOWFIX. Each allocator includes its own eight-byte header. */
+    uint32_t ha = nexus_v1_memory_arena_allocate(sl, low_size, sh, high_size, 1, (uint32_t)rhi_size);
+    uint32_t la = nexus_v1_memory_arena_allocate(sl, low_size, sh, high_size, 0, (uint32_t)rlow_size);
+    int ok = ha && la && nexus_v1_scene_load_fixed_resources(sh, high_size, sl, low_size,
+        ha, la, rhi, rhi_size, rlow, rlow_size, verified);
+    if (ok) {
+        memcpy(high, sh, high_size);
+        memcpy(low, sl, low_size);
+    }
+    free(staged);
+    return ok;
 }
 
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,

@@ -1,5 +1,6 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_prs3_decode.h"
+#include "nexus_v1_memory_arenas.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +83,20 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--fixed-allocated-probe")) {
+        static uint8_t low[0x100000], rhi[5448], rlow[72332];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(low, 1, sizeof(low), stdin) != sizeof(low) ||
+            fread(rhi, 1, sizeof(rhi), stdin) != sizeof(rhi) ||
+            fread(rlow, 1, sizeof(rlow), stdin) != sizeof(rlow) || fgetc(stdin) != EOF ||
+            !nexus_v1_memory_arenas_initialize(low, sizeof(low), ram, sizeof(ram),
+                0x0020c000U, 0x48000U, 0x060a0000U, 0x28000U) ||
+            !nexus_v1_scene_allocate_fixed_resources(ram, sizeof(ram), low, sizeof(low),
+                rhi, sizeof(rhi), rlow, sizeof(rlow), 1) ||
+            !nexus_v1_scene_bind_platform_palettes(ram, sizeof(ram), low, sizeof(low), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--fixed-resources-probe")) {
         static uint8_t low[0x100000], rhi[5448], rlow[72332];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||

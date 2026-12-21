@@ -204,6 +204,12 @@ int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
     const uint8_t *rhi, size_t rhi_size, const uint8_t *rlow, size_t rlow_size,
     int scene_verified);
 
+/* Allocate the two fixed resources from the live work RAM arenas, then
+ * load and register them. Failure leaves both work RAM banks unchanged. */
+int nexus_v1_scene_allocate_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, int scene_verified);
+
 /* Resolve 060285DC records in either work RAM bank. Missing or invalid
  * records leave address unchanged. */
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
