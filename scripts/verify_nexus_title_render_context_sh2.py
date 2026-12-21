@@ -74,6 +74,8 @@ def main():
         raise ValueError("Context finalization code differs")
     if ram[0x06089e32-BASE:0x06089e8e-BASE] != dm[0x06089e32-CODE:0x06089e8e-CODE]:
         raise ValueError("Depth endpoint code differs")
+    if ram[0x06089078-BASE:0x060890dc-BASE] != dm[0x06089078-CODE:0x060890dc-CODE]:
+        raise ValueError("Depth initializer code differs")
     native = None
     if args.native_library:
         library = ctypes.CDLL(str(args.native_library.resolve()))
@@ -86,6 +88,10 @@ def main():
         finalize = library.nexus_v1_scene_context_finalize
         finalize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         finalize.restype = ctypes.c_int
+        begin = library.nexus_v1_scene_depth_begin
+        begin.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        begin.restype = ctypes.c_int
+    verify_begin(ram, begin if native else None)
     verify_endpoints(ram, endpoints if native else None)
     verify_finalize(ram, finalize if native else None)
     # Change only the live depth inputs. All other fields come from the capture.
@@ -178,6 +184,27 @@ def verify_finalize(ram, native):
             if native(dest, len(seed), 1) or dest.raw != seed:
                 raise ValueError("Invalid depth base was not rejected atomically")
     print("PASS: context finalization and saved overrides match retail SH-2")
+
+
+def verify_begin(ram, native):
+    start, stop = 0x06089078, 0x060890dc
+    for count in (0, 1, 2, 0x0200, 0x8000, 0xffff):
+        machine = ContextMachine(ram)
+        machine.r[7], machine.r[5], machine.r[4], machine.r[13] = (
+            0x060951bc, 0x060970d0, 0x060970d8, 0x8000)
+        machine.r[15] = 0x060ff000
+        machine.write(0x060951bc, 4, count)
+        seed = bytearray(ram)
+        seed[0x951bc:0x951c0] = count.to_bytes(4, "big")
+        machine.run(start, {stop})
+        expected = bytearray(seed)
+        for pc, addr, width, value in machine.stores:
+            expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+        if native:
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if not native(dest, len(seed), 1) or dest.raw != expected:
+                raise ValueError(f"Native depth begin differs from SH-2 for {count:x}")
+    print("PASS: depth accumulator initialization matches retail SH-2")
 
 
 if __name__ == "__main__":

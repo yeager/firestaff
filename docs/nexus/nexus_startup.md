@@ -3726,6 +3726,8 @@ shift from the pool count at `060951bc`. `nexus_v1_scene_depth_begin` follows
 the word shifts at `060890ac..060890da`. The title test checks the resulting
 count and shift against the Ymir snapshot. Traversal must subsequently update
 the depth bounds before the renderer context is initialized.
+The SH-2 verifier also compares the complete native initialization result for
+six pool counts, including the zero and high-bit cases.
 
 `nexus_v1_scene_context_initialize` resets the depth accumulator after
 the caller has copied the completed bounds to `060970C8/CC`, calculates
