@@ -6,6 +6,7 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_saturn_position.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -63,8 +64,8 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
     Nexus_V1_GameplayWorkspaceCapacity capacity);
 
 /* Install from a completed owned platform bootstrap. The platform supplies
- * RAM, VDP1 VRAM and the scene raster. The caller supplies the remaining
- * independently established hardware facts and traversal depth bounds.
+ * RAM, VDP1 VRAM, VDP2 memory, shadow registers and the scene raster.
+ * The caller supplies the remaining hardware facts and traversal depth bounds.
  * The installed session owns its copies and may outlive the bootstrap. */
 int nexus_v1_title_session_install_from_bootstrap(
     const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
@@ -73,6 +74,17 @@ int nexus_v1_title_session_install_from_bootstrap(
     const Nexus_V1_TitleDepthBounds *depth, const Nexus_V1_TitleSceneHardware *hardware,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_GameplayWorkspaceCapacity capacity);
+
+/* Resolve the matching retail DM.BIN and LEV00.DGN from the active engine.
+ * The completed bootstrap and engine may be destroyed after installation.
+ * The title must already own its authenticated menu assets. */
+int nexus_v1_title_session_install_from_bootstrap_engine(
+    const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, uint32_t entry_state, uint32_t level_address,
+    uint32_t position_address, const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
 
 /* Install from the completed platform bootstrap and its matching VDP1 image.
  * The caller supplies the scene traversal bounds and hardware state.
@@ -158,13 +170,13 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state);
 
 /* Advance the source zoom and its following transition in the owned session.
- * The caller establishes the active zoom path and supplies the signed input
- * sample read by the source. Samples above 36 skip the zoom. A successful
+ * The caller establishes the active zoom path and supplies the signed camera
+ * word read by the source. Samples above 36 skip the zoom. A successful
  * call reports whether the zoom ran. Failed validation changes no session
  * state or output. The caller schedules the subsequent state handler. */
 int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
-    int16_t input_sample, int *processed);
+    int16_t camera_word, int *processed);
 
 /* Render the source scene without menu sprites. Successful rendering advances
  * the owned camera and window. Failure leaves them and RGBA unchanged. */
@@ -227,6 +239,8 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 typedef struct {
     uint32_t source_state;
     int processed, zoom_processed;
+    /* The source requested outer state 8. The host owns the next route. */
+    int outer_handoff;
     Nexus_V1_TitleState2Result state2;
     Nexus_V1_TitleState3Plan state3;
     Nexus_V1_TitleState12Plan state12;
@@ -238,38 +252,46 @@ typedef struct {
  * unchanged. Without a callback, state twelve returns its effect plan. */
 
 /* Execute the admitted zoom branch and the following state-two check in one
- * frame. The caller establishes the source branch and supplies its processed
- * input and mask. A transition to state two can run its handler immediately.
+ * frame. The caller establishes the source branch and supplies the camera
+ * word and mask. A transition to state two can run its handler immediately.
  * Sound delivery remains with the caller. Failure publishes no changes. */
 int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, Nexus_V1_TitleFrameResult *result);
+    int16_t camera_word, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch one frame of the admitted source states 2, 3, 4, 9, 11 and 12.
- * Effects in the result must be delivered before the next frame. The source
- * checks these states in reverse order, so a transition to a higher state is
- * handled on the next frame. Zoom and menu input are scheduled separately.
+/* Dispatch one frame of the admitted source states 0 through 7 and 9 through
+ * 12. State one resolves its camera word from owned work RAM. Effects in the
+ * result must be delivered before the next frame. The source checks states
+ * in reverse order, so a transition to a higher state runs on the next frame.
+ * Menu input is scheduled separately.
  * Unsupported states and failed validation leave the result unchanged. */
 int nexus_v1_title_session_step_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch a frame with resource and hardware callbacks for state zero
- * and the state-eleven renderer call. The callback follows the staged-RAM
- * contract of step_state0. */
+/* Dispatch a frame with resource and hardware callbacks, including sound
+ * reached immediately after the state-one zoom transition. The callback
+ * follows the staged-RAM contract of step_state0. */
 int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch the admitted title states with the processed signed input sample.
+/* Dispatch the admitted title states with an explicit signed camera word.
  * State one runs the zoom gate and the following state-two check in source
- * order. The caller supplies the input-service results and delivers effects.
+ * order. The caller supplies the button and probe results and delivers effects.
  * Failure leaves the session and result unchanged. */
 int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, uint16_t buttons, int probe_result,
+    int16_t camera_word, uint16_t buttons, int probe_result,
     Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result);
+
+/* Resolve the zoom gate's camera word from the session's owned work RAM.
+ * Buttons, probe results and external effects remain caller-owned. */
+int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result);
 
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
@@ -278,5 +300,32 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
 
 /* Detach and destroy only the session owned by this title. */
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title);
+
+/* Apply source-scaled movement after collision probes. The caller supplies
+ * the travel and probe scales and retained probe words. Return 1 after
+ * publishing, 0 for a collision, and -1 on invalid input or failed publication.
+ * A collision leaves the session unchanged. The response is written only on
+ * success or collision. */
+int nexus_v1_title_session_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle, int32_t scale,
+    int32_t probe_scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response);
+
+/* Execute the source's single conditional collision retry for the owned
+ * actor. Return 0 when no retry is required, leaving response unchanged.
+ * Otherwise use the same return and publication rules as session_move. */
+int nexus_v1_title_session_retry_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t collision_response,
+    int32_t scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response);
+
+/* Consume the source travel accumulator before attempting movement.
+ * The travel result and collision response are published on a valid attempt,
+ * including a blocked attempt. Failure leaves both outputs unchanged. */
+int nexus_v1_title_session_travel(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle,
+    int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
+    const uint16_t retained_secondary[5], uint16_t scratch,
+    Nexus_V1_SaturnTravelStep *travel, uint32_t *response);
 
 #endif

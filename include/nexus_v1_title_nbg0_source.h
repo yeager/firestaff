@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Authenticate the complete regional TITLE.BIN before loading it into
+ * the source resource directory. */
+int nexus_v1_title_nbg0_source_valid(const uint8_t *title_bin, size_t title_size);
+
 /*
  * Copy the authenticated Japanese TITLE.BIN span observed at VDP2 VRAM
  * 0x0d404. The destination uses bus byte order and must contain all 512 KiB.

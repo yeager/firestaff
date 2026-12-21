@@ -820,6 +820,13 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    {
+        int16_t camera_word;
+        /* The pinned Ymir title snapshot points to the pose at 060746E8. */
+        if (longword(ram + 0x64564) != 0x060746e8U ||
+            !nexus_v1_title_zoom_camera_word_from_work_ram(ram, 0x100000, &camera_word) ||
+            camera_word != 31) return 93;
+    }
     if (!verify_boot_program(dm, ram)) return 111;
     if (!verify_title_light(dm, ram)) return 113;
     if (!verify_title_pool(dm, ram)) return 113;
@@ -1343,6 +1350,21 @@ int main(int argc, char **argv)
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 83;
         memcpy(owned, ram, 0x100000);
+        {
+            int16_t word = 123;
+            store_longword(owned + 0x64564, 0x060ffffc);
+            owned[0xffffe] = 0xff; owned[0xfffff] = 0x80;
+            if (!nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                word != -128) return 90;
+            store_longword(owned + 0x64564, 0x060ffffe);
+            if (nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                word != -128) return 91;
+            store_longword(owned + 0x64564, 0x06000001);
+            if (nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0xfffff, &word) ||
+                word != -128) return 92;
+            memcpy(owned, ram, 0x100000);
+        }
         store_longword(owned + 0x82d38, 0x18200);
         owned[0x95311] |= 1;
         owned[0x97404] = 0; owned[0x97405] = 0;

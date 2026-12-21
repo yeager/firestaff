@@ -18,9 +18,9 @@ def harness(scale, ticks, sample):
     inverse = (1 << 32) // scale
     y_arg, x_arg = (scale - 65536) * 60, (scale - 65536) * 160
     y_result, x_result = (y_arg << 16) // scale, (x_arg << 16) // scale
-    # Enter the original input gate at 06040848 with the scale global
+    # Enter the original camera gate at 06040848 with the scale global
     # bound to R11 and the caller's tick on the stack. The preceding
-    # input-processing call is replaced by RTS. Stop at 060408d6.
+    # call is replaced by RTS. Stop at 060408d6.
     dirty = {1: 0, 7: 1, 2: 2, 3: 0xffff, 4: 0, 2000: 0xffff}[ticks]
     setup = """    mov.l div_addr,r1
     mov.l jump0,r0
@@ -43,14 +43,14 @@ def harness(scale, ticks, sample):
     add #2,r1
     mov.l finish_target,r0
     mov.l r0,@r1
-    mov.l input_call,r1
+    mov.l preceding_call,r1
     mov.l return_pair,r0
     mov.l r0,@r1
-    mov.l input_pointer,r1
-    mov.l input_object,r0
+    mov.l camera_pointer,r1
+    mov.l camera_object,r0
     mov.l r0,@r1
-    mov.l input_object,r1
-    mov.w input_sample,r0
+    mov.l camera_object,r1
+    mov.w camera_word,r0
     mov.w r0,@(2,r1)
     mov.l flag_addr,r1
     mov #1,r0
@@ -87,10 +87,10 @@ jump1: .long 0x00090009
 div_target: .long div_stub
 end_addr: .long 0x060408d6
 finish_target: .long finish
-input_call: .long 0x06018faa
-input_pointer: .long 0x06064564
-input_object: .long 0x060f0000
-input_sample: .word {sample}
+preceding_call: .long 0x06018faa
+camera_pointer: .long 0x06064564
+camera_object: .long 0x060f0000
+camera_word: .word {sample}
     .align 2
 flag_addr: .long 0x06082d30
 dirty_addr: .long 0x06097404
@@ -188,7 +188,7 @@ def main():
         before, ram = run.stdout[:0x100000], run.stdout[0x100000:]
         if sample > 36:
             if before[:0xFE000] != ram[:0xFE000]:
-                raise ValueError("Input gate unexpectedly executed the zoom tick")
+                raise ValueError("Camera gate unexpectedly executed the zoom tick")
             print(f"PASS: sample={sample} skips zoom")
             continue
         changed = [i for i in range(0xFE000) if before[i] != ram[i]]

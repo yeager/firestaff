@@ -47,6 +47,28 @@ int nexus_v1_fixed_compose(const int32_t left[12], const int32_t right[12],
     return 1;
 }
 
+int nexus_v1_fixed_compose_sh2(const int32_t left[12], const int32_t right[12],
+                              int32_t output[12])
+{
+    int32_t result[12];
+    if (!left || !right || !output) return 0;
+    for (unsigned row = 0; row < 3; ++row) {
+        for (unsigned column = 0; column < 4; ++column) {
+            uint64_t accumulator = 0;
+            uint32_t bits;
+            for (unsigned k = 0; k < 3; ++k)
+                accumulator += (uint64_t)((int64_t)left[4*row + k] * right[4*k + column]);
+            if (column == 3)
+                accumulator += (uint64_t)((int64_t)left[4*row + 3] * 65536);
+            bits = (uint32_t)(accumulator >> 16);
+            result[4*row + column] = bits <= INT32_MAX ? (int32_t)bits :
+                -1 - (int32_t)(UINT32_MAX - bits);
+        }
+    }
+    for (unsigned i = 0; i < 12; ++i) output[i] = result[i];
+    return 1;
+}
+
 int nexus_v1_fixed_project(const int32_t xyz[3], const int32_t matrix[12],
                            int32_t xy[2]) {
     int32_t transformed[3];

@@ -194,13 +194,13 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t *next_scale);
 
 /* Apply the same tick to owned high work RAM and its VDP2 shadows.
- * The caller establishes the active title state, completed input processing
+ * The caller establishes the active title state, the camera state
  * and initialized zoom display flag. A signed input sample above 36 skips
  * the zoom at 0604085A..06040860. A skipped or invalid tick returns zero and
  * leaves RAM unchanged. The resulting shadows can be consumed by
  * nexus_v1_vdp2_scene_registers_from_shadow. */
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word);
 
 /* Execute the zoom tick and the following transition through 060408F8.
  * The caller establishes the active source path, initialized display flag
@@ -208,7 +208,12 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
  * the gate at 06082D18 equals one. Processing at 060408FA remains separate.
  * A skipped or invalid tick leaves RAM unchanged and returns zero. */
 int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word);
+
+/* Read the signed word at (*(uint32_t *)06064564) + 2, as used by
+ * 06040856 and 060408D6. Invalid pointers leave the output unchanged. */
+int nexus_v1_title_zoom_camera_word_from_work_ram(
+    const uint8_t *ram, size_t ram_size, int16_t *word);
 
 /* External calls made by the bounded state-two path. Their hardware and
  * audio effects must be executed in order by the caller. */
@@ -261,6 +266,14 @@ int nexus_v1_title_resource_lookup(const uint8_t *ram, size_t ram_size,
     int verified, uint32_t tag, uint32_t index, uint32_t category,
     uint32_t *address_out);
 
+/* Apply the descriptor and pointer stores made by 0602273E. */
+int nexus_v1_title_initial_vram_descriptor(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
+/* Apply the 0601FB20 sound queue initialization. */
+int nexus_v1_title_initial_sound_queue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Apply the title's 06085E94 color-ratio call with mask 0x104 and
  * value 31 to the VDP2 shadow. */
 int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,
@@ -275,6 +288,19 @@ int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
  * The caller owns delivery and its return status. */
 int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size);
+
+/* Dispatch 21 through 06020C78 and 0601FB3A into the first free 8-byte
+ * transport slot. A full queue returns slot -1 for the source error report.
+ * Invalid records leave RAM and slot unchanged. */
+int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot);
+
+/* Pack the active transport entries in source order using 06021582.
+ * Count is the number of eight-byte records. Insufficient capacity leaves
+ * both outputs unchanged. The source queue is read without modification. */
+int nexus_v1_title_transport_pack(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *packets, size_t capacity, size_t *count);
 
 /* Query and append to the 64-entry source sound request table at 06079B50.
  * The append supports the source path with a 16-bit final argument. A full

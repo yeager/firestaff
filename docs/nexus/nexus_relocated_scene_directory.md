@@ -787,3 +787,55 @@ The same test runs the native texture loader after resetting its pool from
 the captured layout. It checks all 122 descriptors and 119 palettes and
 repeats the release/reload cycle. The reserved VRAM and pool layout still
 come from the capture.
+
+## Live title rendering
+
+The live title renderer resolves the static root from the authenticated
+Japanese program and the directory from the loaded level address and DGN
+header. It enables live mesh binding when the complete generated title graph
+matches the live traversal. The renderer then projects each retail mesh through
+its relocated header. The title receipt reports whether binding was used.
+An explicitly supplied root and directory must both validate. When automatic
+resolution cannot match a graph, the existing source projection remains
+available and the receipt leaves live binding clear.
+
+The real title scene regression verifies automatic binding and compares the
+resulting frame against source projection. It also checks that a mismatched
+explicit directory is rejected before queueing faces. This covers the captured
+title graph. Moving gameplay graphs still require independently verified
+traversal ownership.
+
+## Live gameplay directories
+
+The same directory layout is resolved for the 16 authenticated Japanese
+levels. The live gameplay renderer enables relocated mesh projection when the
+generated graph matches the actual traversal. The gameplay receipt reports
+whether live binding was used. A graph mismatch leaves the source projection
+active. Explicit bindings are still validated before rendering.
+
+The cold New Game capture contains 17 graph nodes and a relocated LEV01
+directory at `0x060d2288`. The real-data test checks all 16 level directory
+addresses, rejects modified level files and compares the 15 retail mesh
+projections against the source-entry projector. Run
+`ctest -R nexus_live_game_graph` with `FIRESTAFF_NEXUS_DATA_DIR` and
+`FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR` set. Moving scene ownership and
+complete pixel parity remain separate verification tasks.
+
+## References outside the scene window
+
+The SH-2 path at `0x06012f7a` follows a Structure1B reference when bit 6
+is set and bit 7 is clear. The 12-bit index selects a canonical grid cell.
+If that cell is outside the scene window, the routine can emit its placement
+once and marks the cell with bit 2. References to cells within the window are
+handled by the normal traversal. The referenced path reads the model index
+without requiring bit 7 on the canonical cell.
+
+An authentic Ymir capture after moving north from the New Game position has
+center `(29,46)` and radius 5. The reference at `(25,41)` resolves to `(24,40)`.
+The resulting graph has 18 nodes, and its retail mesh projections match the
+relocated live traversal. The capture SHA-256 is
+`13af92b1433b8755a2a571fe15d5b4a4f3e0aa94262696faf100655a114db9e0`.
+Set `FIRESTAFF_NEXUS_MOVED_GAME_RAM` to the captured `wram-hi.bin` to include
+this regression in `nexus_live_game_graph`. The test also checks the two LEV08
+references to a cell without bit 7. Other moving positions and pixel parity
+still require independent capture verification.

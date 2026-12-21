@@ -1,6 +1,7 @@
 #include "nexus_v1_retail_title_menu.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 
@@ -42,6 +43,7 @@ static void check_configuration_option_edges(void)
             nexus_v1_retail_title_menu_init(&state);
             state.menu_active = 1;
             state.configuration_active = 1;
+            state.selection = NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION;
             state.configuration_row = cases[i].row;
             switch (cases[i].row) {
             case NEXUS_V1_RETAIL_CONFIGURATION_MUSIC: setting = &state.music_enabled; break;
@@ -78,6 +80,7 @@ static void check_configuration_option_vertical_edges(void)
             int value = row == 0U || row == 3U ? !side : (int)side;
             nexus_v1_retail_title_menu_init(&state);
             state.menu_active = state.configuration_active = 1;
+            state.selection = NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION;
             state.configuration_row = (Nexus_V1_RetailConfigurationRow)row;
             switch (row) {
             case 0: setting = &state.music_enabled; break;
@@ -214,6 +217,47 @@ int main(void)
               state.music_enabled && state.stereo_enabled &&
               !state.easy_level_enabled && state.monster_gauge_enabled,
           "English Configuration page opens with captured retail defaults");
+    {
+        unsigned char before[sizeof(state)];
+        memcpy(before, &state, sizeof(state));
+        check(nexus_v1_retail_title_menu_select_pointer(&state, 150, 153, 1) ==
+                  NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+              memcmp(&state, before, sizeof(state)) == 0,
+              "title rows cannot be selected behind Configuration");
+        state.music_enabled = 2;
+        {
+            unsigned char invalid[sizeof(state)];
+            memcpy(invalid, &state, sizeof(state));
+            check(nexus_v1_retail_title_menu_select_configuration_pointer(&state, 180, 70) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+                  memcmp(&state, invalid, sizeof(state)) == 0,
+                  "invalid settings cannot be changed through the pointer");
+        }
+        memcpy(&state, before, sizeof(state));
+        state.menu_active = 0;
+        {
+            unsigned char inactive[sizeof(state)];
+            memcpy(inactive, &state, sizeof(state));
+            check(nexus_v1_retail_title_menu_select_configuration_pointer(&state, 180, 70) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+                  memcmp(&state, inactive, sizeof(state)) == 0,
+                  "an inactive title menu cannot receive Configuration clicks");
+        }
+        memcpy(&state, before, sizeof(state));
+        state.selection = NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME;
+        {
+            unsigned char invalid[sizeof(state)];
+            memcpy(invalid, &state, sizeof(state));
+            check(nexus_v1_retail_title_menu_reduce(
+                      &state, NEXUS_V1_RETAIL_TITLE_MENU_INPUT_ACCEPT, 0) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_INVALID &&
+                  nexus_v1_retail_title_menu_select_configuration_pointer(&state, 180, 70) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+                  memcmp(&state, invalid, sizeof(state)) == 0,
+                  "Configuration requires the Configuration title selection");
+        }
+        memcpy(&state, before, sizeof(state));
+    }
     check(nexus_v1_retail_title_menu_select_configuration_pointer(
               &state, 100, 83) ==
               NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED &&

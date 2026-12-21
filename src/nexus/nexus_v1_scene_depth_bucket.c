@@ -56,6 +56,53 @@ static int bounds_span(uint32_t address, size_t length, size_t *offset)
     return 1;
 }
 
+int nexus_v1_scene_bounds_call_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsCall *call)
+{
+    Nexus_V1_SceneBoundsCall result;
+    size_t offset;
+    unsigned byte_offset;
+    int32_t displacement;
+    if (!ram || size != 0x100000u || !verified || !call) return 0;
+    /* MOV.B, XOR #1, multiply by 48, EXTS.B at both call sites. */
+    byte_offset = ((unsigned)(ram[0x971d7] ^ 1u) * 48u) & 255u;
+    displacement = byte_offset < 128u ? (int32_t)byte_offset : (int32_t)byte_offset - 256;
+    result.node = context_long(ram + 0x97110);
+    result.argument5 = (uint32_t)(INT32_C(0x06097114) + displacement);
+    result.argument6 = (uint32_t)(INT32_C(0x06097174) + displacement);
+    if (!bounds_span(result.node, 32, &offset) ||
+        !bounds_span(result.argument5, 48, &offset) ||
+        !bounds_span(result.argument6, 48, &offset)) return 0;
+    *call = result;
+    return 1;
+}
+
+int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
+    uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch)
+{
+    size_t context, direct, callback;
+    Nexus_V1_SceneBoundsBatch result;
+    if (!ram || size != 0x100000u || !verified || !batch ||
+        (face_flags != 0 && face_flags != 1) ||
+        !bounds_span(preparation_context, 40, &context)) return 0;
+    result.direct_node = context_long(ram + context + 24);
+    result.callback_node = context_long(ram + context + 28);
+    if (!bounds_span(result.direct_node, 44, &direct) ||
+        !bounds_span(result.callback_node, 44, &callback) || direct == callback ||
+        (direct < callback + 44 && callback < direct + 44) ||
+        (direct < 0x9746cu && direct + 44 > 0x97460u) ||
+        (callback < 0x9746cu && callback + 44 > 0x97460u) ||
+        (context < 0x9746cu && context + 40 > 0x97460u)) return 0;
+    result.target = face_flags ? UINT32_C(0x0608a376) : UINT32_C(0x0608a308);
+    result.notification = 0xffffU;
+    /* 0608D318 stores the callback and its argument before notifying
+     * 21000000. Delivery of that hardware write belongs to the caller. */
+    context_store(ram + 0x97460, result.target);
+    context_store(ram + 0x97468, result.callback_node);
+    *batch = result;
+    return 1;
+}
+
 int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t argument5,
     uint32_t argument6)
@@ -419,25 +466,36 @@ static int32_t scene_signed_word(uint32_t value)
     return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
 }
 
-int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
-    const Nexus_V1_SceneShadeState *state, uint16_t *table)
+int nexus_v1_scene_shade_index(uint32_t visibility, const int32_t depths[4],
+    int32_t depth_bias, uint32_t *index)
 {
-    uint32_t sum = 0, shifted, shade;
+    uint32_t sum = 0, lighting, shifted;
     int32_t average, depth;
-    uint64_t product;
+    int64_t product;
     unsigned i;
-    if (!depths || !state || !table) return 0;
+    if (!depths || !index) return 0;
     for (i = 0; i < 4; ++i) sum += (uint32_t)depths[i];
     /* SH-2 arithmetic right shift of the wrapped sum. */
     average = scene_signed_word((sum >> 2) | ((sum & UINT32_C(0x80000000)) ?
                                 UINT32_C(0xc0000000) : 0));
-    depth = scene_signed_word((uint32_t)state->depth_bias + (uint32_t)average);
-    shade = 0;
+    depth = scene_signed_word((uint32_t)depth_bias + (uint32_t)average);
+    lighting = visibility & 255u;
+    if (visibility & UINT32_C(0x80000000)) lighting = 31u - lighting;
+    lighting = shar(lighting, 1) + 17u;
     if (depth > 0) {
         shifted = (uint32_t)depth >> 3;
-        product = (uint64_t)(((visibility & 255u) >> 1) + 17u) * shifted;
-        shade = (uint32_t)(product >> 16);
-    }
+        product = (int64_t)scene_signed_word(lighting) * shifted;
+        *index = (uint32_t)((uint64_t)product >> 16);
+    } else *index = 0;
+    return 1;
+}
+
+int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
+    const Nexus_V1_SceneShadeState *state, uint16_t *table)
+{
+    uint32_t shade;
+    if (!state || !table || !nexus_v1_scene_shade_index(visibility, depths,
+            state->depth_bias, &shade)) return 0;
     if (shade > UINT16_MAX - (uint32_t)state->table_base) return 0;
     *table = (uint16_t)(state->table_base + shade);
     return 1;

@@ -2536,6 +2536,12 @@ the admitted layout's sprite IDs. It checks the selected label, dimensions
 and control flags before drawing. The real-media test also verifies that an
 invalid control flag leaves the framebuffer unchanged.
 
+Pointer selection checks both marker sprites for matching frame IDs,
+24-by-24 dimensions and complementary control flags. The retail layout
+test covers all three selections across all 15 marker frames and rejects
+damaged marker pairs. The title pointer cannot change the underlying
+selection while Configuration is active.
+
 ### Committed retail start and runtime handoff
 
 A loaded New Game with a ready dungeon-start receipt proceeds to the DGN
@@ -4293,6 +4299,10 @@ Japanese `wram-hi.bin` and `vdp1-vram.bin`, and launch with `--debug`.
 The RAM is from the title camera evidence and the VRAM is from the verified
 title texture evidence. The loader checks both identities and the title
 session validates the texture and shading joins before publishing the scene.
+The capture installer derives the scene clipping and local coordinates from
+the authenticated program and captured work RAM. The platform regression can
+also exercise this path with `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` set alongside
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR`.
 An invalid configured capture rejects startup. Normal launches do not read it.
 
 The debug session reconstructs title layers from retail assets and supports
@@ -4465,14 +4475,15 @@ QEMU harness checks the write range and display control values, including
 pre-existing dirty values. The caller still establishes the active title
 state and tick count.
 
-The original input gate at `0604085A..06040860` is checked before the tick. A signed
-input word above 36 skips the zoom. QEMU checks 36, 37 and a negative
-input as well as the zoom arithmetic. The caller supplies the processed
-input sample and establishes the initialized display flag.
+The original camera gate at `0604085A..06040860` is checked before the tick.
+The signed word at offset two of the object pointed to by `06064564`
+skips the zoom when it exceeds 36. QEMU checks 36, 37 and a negative
+word as well as the zoom arithmetic. The caller establishes the initialized
+display flag.
 
-The following title transition at 060408D6..060408F8 tests the signed
-input against 32 and the gate at 06082D18 against one. On the supported
-zero-R13 path it selects state 2 and clears the two source counters.
+The following title transition at 060408D6..060408F8 reads the same
+camera word and tests it against 32 and the gate at 06082D18 against one.
+On the supported zero-R13 path it selects state 2 and clears the two source counters.
 `nexus_v1_title_zoom_step_apply` combines this with the preceding zoom
 write. The original instructions are checked by
 `scripts/verify_nexus_title_zoom_transition_sh2.py` at both input and
@@ -4558,6 +4569,11 @@ timeout and signed wrap cases. Both steps can publish their RAM through the
 owned title session after render validation. The real-data M11 test exercises
 confirmation followed by timeout. The source effects and host input loop
 still require runtime integration.
+
+The owned frame dispatcher reports `outer_handoff` when the source writes
+outer state eight at 06064634. Further frame calls preserve RAM and report
+the pending handoff until the host supplies the next source state. The
+platform session regression checks the timeout and repeated dispatch.
 
 The NBG0 title bitmap builder now resolves the four TITL records through
 the authenticated TITLE.BIN directory. Each transfer uses the PP dimensions,
@@ -4706,7 +4722,7 @@ effects still require scheduling by the caller.
 
 `nexus_v1_title_session_step_zoom_frame` combines the admitted zoom branch
 and the immediately following state-two check in one staged update. The
-state-two check also runs when the input gate skips zoom. The M11 test
+state-two check also runs when the camera gate skips zoom. The M11 test
 checks a transition that executes the first state-two display effects in
 the same frame. The caller must establish the active branch and deliver the
 returned sound command.
@@ -4745,12 +4761,25 @@ stores against three initial shadow values.
 
 The session also prepares the six-word title sound record at 06082D3C
 before requesting dispatch 21 through 0602075C. The SH comparison verifies
-the record stores with the dispatch stubbed. Sound dispatch and transport
-remain caller-owned.
+the record stores with the dispatch stubbed. The owned session now executes
+the admitted dispatch and queues its packet in the transport table.
 For dispatch 21, `nexus_v1_title_initial_sound_packet` reconstructs the
 eight-byte packet passed to 0601FB3A. The SH comparison checks the packet
 against the original handler with the transport stubbed. Invalid records
 leave the output unchanged.
+`nexus_v1_title_initial_sound_enqueue` writes the first free FFFF slot at
+060792EC. The SH-4 diagnostic also executes the retail queue routine for
+slots 0, 17 and 63 and a full queue. The session returns the source error
+report to the host when the queue is full. Audio device delivery remains
+separate from this work-RAM operation.
+
+The native `nexus_v1_title_transport_pack` reproduces the 06021582 scan of
+the 64 transport slots. It omits FFFF words and records with byte two equal
+to 09, preserving the order of the remaining eight-byte records. The
+SH-4 comparison executes the retail routine with empty, initial, mixed and
+full queues and checks its descriptor count, byte length and output bytes.
+The host interface rejects insufficient capacity without changing outputs.
+Delivery and subsequent queue ownership remain outside this helper.
 
 The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
 tilemap, with source sprite priorities. It accepts sign-extended color-offset
@@ -4788,12 +4817,18 @@ comparison without a stub. An enabled service still invokes the caller's
 queue callback. M11 checks the reset and rejection of a failed transfer before
 the session publishes its staged RAM.
 
-The input-aware frame dispatcher accepts the processed signed input sample
-alongside the button mask. It schedules state one through the zoom gate and
-the immediately following state-two check. Other admitted states use the
-existing dispatcher. M11 covers the skipped zoom, transition and next frame.
-The host still supplies the processed input-service sample and delivers
-external effects.
+The frame dispatcher accepts the signed camera word alongside the button
+mask. It schedules state one through the zoom gate and the immediately
+following state-two check. Other admitted states use the existing dispatcher.
+M11 covers the skipped zoom, transition and next frame. The host still
+delivers external effects and button and probe results.
+
+`nexus_v1_title_session_step_frame_from_work_ram` resolves the camera word
+from owned WRAM. The source loads the pointer at `06064564` and reads its
+second word at both gates. Invalid or unaligned pointers reject the frame
+without publishing changes. The platform-session regression compares the
+owned dispatch with the explicit-word dispatch on the complete RAM image.
+The SH-2 transition verifier checks the original pointer and gate opcodes.
 
 The source sound request table at 06079B50 has 64 eight-byte entries.
 The native query and append helpers reproduce 0602DAE0 and the supported
@@ -5385,6 +5420,64 @@ translation with Saturn word wrapping and supports in-place output.
 with the retail instructions using captured matrix and point words.
 The traversal must still populate the bounds records before selection.
 
+`nexus_v1_scene_node_publish_bounds` publishes a source node's world
+matrix and camera-space composition to the alternating traversal slots.
+It also updates the current node, slot and busy flag. The camera matrix
+comes from 060969D4 in work RAM. `verify_nexus_bounds_node_publish_sh2.py`
+compares the matrix composition, copy and global stores against retail SH-2
+using matrices from the pinned Ymir snapshot. The caller still owns the
+hardware scheduling and the traversal's current world matrix.
+
+At 06089D7C..06089DA6 the retail code registers the second prepared
+node as a callback, calls the first node directly, and waits for the
+hardware boundary. It repeats this sequence for the face-flag pass.
+`nexus_v1_scene_bounds_register_batch` reproduces the callback stores and
+returns the notification for address 21000000. The scheduler can execute
+either call through `nexus_v1_scene_bounds_execute_batch` at the appropriate
+time. It must service the hardware wait before registering the next pass.
+`nexus_v1_scene_bounds_begin` and `nexus_v1_scene_bounds_service` now own
+that sequence for one source node. The scheduler reports direct calls,
+callbacks and completed waits. Phase 2 indicates both passes have finished.
+`nexus_v1_scene_bounds_wait` checks the observed status bit at FFFFFE11
+and returns the writes required at FFFFFE11 and FFFFFE92. The scheduler
+applies those writes before reporting the completed wait. The SH-2 verifier
+checks the polling and writes with a controlled hardware response.
+`nexus_v1_scene_bounds_begin_from_work_ram` also resolves the source node
+and matrix-stack arguments from the live traversal globals at 06097110
+and 060971D7. The two retail call sites use the same signed-byte stack
+offset calculation. The SH-2 verifier checks both sites across all byte
+values and compares the live entry against the captured call arguments.
+`verify_nexus_bounds_batch_sh2.py` checks the call setup and registration
+against retail instructions. With `--trace` it also compares both native
+passes with the individual operations on all 61 pinned Ymir nodes in both
+callback orders. The
+test does not establish interrupt timing or the enclosing traversal.
+
+`nexus_v1_scene_bounds_begin_node` publishes a world transform and begins
+the live bounds operation as one transaction. It checks that the traversal
+node still owns the expected mesh. Failed publication or preparation leaves
+the RAM image and traversal unchanged. The Ymir trace regression compares
+the handoff with the separate operations using captured matrices and mesh
+data. Its diagnostic setup redirects the traversal node's mesh pointer to
+each traced bounds input. The title scheduler still needs to supply the
+corresponding hardware events.
+After both passes and any source-directed face submission,
+`nexus_v1_scene_bounds_finish_node` selects the transformed endpoints and
+advances the traversal to phase 3. Premature and repeated calls are rejected.
+The trace regression checks the selected RAM against the endpoint operation
+for both callback orders. The caller remains responsible for the optional
+face submission before finishing.
+`nexus_v1_scene_bounds_face_dispatch` resolves that optional call from the
+live traversal node, frame at 060969AC and saved stack argument. Its trace
+regression exercises both argument modes and the skipped-call paths.
+
+`nexus_v1_fixed_compose_sh2` reproduces the wrapped MAC.L and XTRCT
+composition at 06088C72..06088DAA. Traversal publication and camera-space
+composition use this operation. The checked composition remains available to
+callers that require overflow rejection. The SH-2 regression compares 32
+controlled edge and full-width operand pairs with the retail instructions,
+including aliased output, alongside the captured matrix publication cases.
+
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the
 three-record in-place path against captured work RAM. The native API
@@ -5486,7 +5579,9 @@ and derive traversal depth and display state for interactive use.
 
 The title installer also accepts a completed platform owner through
 `nexus_v1_title_session_install_from_bootstrap`. It resolves the scene
-raster from the owned work RAM and binds the matching VDP1 image.
+raster from the owned work RAM and binds the matching VDP1 image, VDP2
+memory and color aperture. It reconstructs the register image from the
+platform's validated VDP2 shadows. The supplied display fields are replaced.
 The regression destroys the bootstrap after installation and renders
 the independently owned title session. Traversal bounds and the remaining
 hardware facts still come from the caller.
@@ -5575,3 +5670,366 @@ The focused regression covers a zero-depth division after a valid vertex.
 The retail projection comparisons and platform handoff test also exercise
 this path under undefined-behavior sanitization. Frame-time improvement has
 not been benchmarked.
+
+The retail title reducer requires an active Configuration page to belong
+to an active title menu with Configuration selected. Invalid combinations
+are rejected before keyboard or pointer input can alter the state. The
+focused reducer test covers the inconsistent selection and inactive menu.
+
+Pointer selection also checks the retail label dimensions for each
+descriptor. The Japanese DM.BIN regression exercises all selections and
+marker frames and rejects altered label widths and heights.
+
+The bootstrap-to-title installer can resolve DM.BIN and LEV00.DGN from
+the active engine. It installs owned source copies, allowing the engine
+and bootstrap to be destroyed afterward. Set
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR` to the Japanese retail directory
+when running the platform-session regression to exercise this handoff.
+The caller still supplies traversal bounds and independently verified
+hardware state.
+
+The general title frame dispatcher now resolves the state-one camera word
+from owned work RAM. When zoom enters state two in the same frame, its
+sound callback runs at the same staged boundary as a direct state-two
+dispatch. A rejected callback preserves the previous session. The platform
+regression checks both the general zoom path and callback acceptance using
+the retail normal-layer descriptors.
+
+The NBG1 display operation now admits byte five of the descriptor as
+initialized by 06037D98 and observed in the retail work-RAM captures.
+The platform-to-title test uses the bootstrap's own descriptors when
+exercising the immediate zoom-to-sound transition.
+
+The bootstrap-backed title installer allocates the authenticated TITLE.BIN
+in the high work-RAM arena and registers its category-four resource pointer.
+The allocation is checked against the level, directory, scene pool and
+position storage before the session is published. The original loader sets
+the resource header flag at offset ten to one. The installer also supplies
+the NBG0 rectangle and pointer from 0602273E when the platform has no active
+descriptor. State zero resolves TITL through the live directory and checks
+the first record's palette against the retained CRAM bank.
+The source startup call at 060210B2 initializes the sound queue through
+0601FB20. The bootstrap-backed installer applies its 64 first-word stores
+before the first title event. The regression checks the resulting command
+in the first slot and the empty marker in the following slot.
+
+The platform regression exercises the resource lookups and state-zero
+transition using the bootstrapped work RAM. It also checks that rejecting
+the resource boundary leaves the owned RAM unchanged. Clear and resource
+callbacks can observe the staged operations. Sound diagnostics and other
+external services still require a host callback when reached.
+
+The placement X/Z helper reproduces the two stores at 0601ABFC and
+0601AC02 using the live placement pointer. It preserves the vertical
+coordinate and angles and checks the corresponding program instructions.
+The platform test optionally accepts the pinned Ymir placement-up work-RAM
+capture through FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE. It poisons the two
+coordinates and compares the entire restored RAM image with that capture.
+Movement scheduling and collision resolution remain separate from this helper.
+
+The owned title session can now apply a movement step through
+`nexus_v1_title_session_move`. It probes the loaded level, resolves the
+retained collision words, and publishes the placement, terrain height,
+pose and camera together when movement is allowed. A collision returns its
+response without changing the session. Invalid inputs and failed publication
+leave the response and session unchanged.
+
+The caller still supplies the travel and probe scales and schedules input
+and collision retries. The platform integration test compares the staged
+result with the individual source-backed operations using retail level data.
+This test establishes the movement publication path and does not establish
+frame-by-frame visual parity.
+
+The owned session also exposes `nexus_v1_title_session_retry_move`.
+It reads the actor header from the same slot as the placement and applies
+the conditional retry parameters from the source routine. A response that
+does not request a retry leaves the response and session unchanged.
+The platform test compares the retry against a direct movement call using
+the observed Ymir response 0x3a and scale 0x400. The live input scheduler
+still needs to route the initial collision result to this entry point.
+
+`nexus_v1_title_session_travel` consumes the source travel accumulator
+before attempting the owned movement. It returns the travel result and
+collision response for a valid attempt, including a blocked attempt.
+Invalid movement or failed publication leaves both outputs unchanged.
+The platform regression compares the composed path with the individual
+movement operation and checks invalid travel inputs.
+
+The composed `nexus_v1_scene_bounds_walk_node` now executes the two bounds
+passes, resolves the optional face dispatch, and selects the endpoints on a
+private RAM image. A requested face call must be handled by the supplied
+callback. Rejection leaves the original RAM unchanged. The callback must
+confine its effects to the staged image.
+
+The pinned Ymir bounds trace checks 61 composed walks against the individual
+operations. The captured final RAM has no active callbacks at the traversal
+node in these replays. The test additionally sets the callback fields for
+the two source modes and the skipped mode, checking dispatch and rollback.
+The test callback records the request without rendering faces. Actual face
+submission remains the host's responsibility.
+
+The dispatch reads the callback from the traversal node held in R14 at
+06089D4E. The mesh pointer at node offset 24 is passed to the bounds
+preparation routine. Reading callback fields from that mesh interpreted
+geometry words as function addresses. The corrected traversal retains the
+original node for the call at 06089E2A.
+
+`nexus_v1_scene_face_material_apply` resolves the material step at 0608F1E4
+directly from the live node, face and remap table in high work RAM. It
+applies the conditional face word stores in source order. The caller must
+establish the visibility and clipping gates first. Invalid spans and
+overlapping write-back inputs leave RAM and the result unchanged.
+
+The SH-2 replay verifier uses node and face pointers from the pinned Ymir
+read trace with the retained final RAM image. It compares 431 distinct
+pointer pairs against the retail instructions. Three additional cases
+derive override and remap paths from the captured table, including the
+conditional write-back. These derived cases establish branch behavior
+and do not establish that the paths occurred in the captured frame.
+
+```sh
+python3 -B scripts/verify_nexus_scene_face_material_sh2.py <capture-directory> <native-library>
+```
+
+The directory must contain DM.BIN, wram-hi.bin and the pinned
+sh2-memory-read-register-snapshots.csv. The library must include
+`nexus_v1_scene_face_material.c`.
+
+`nexus_v1_scene_face_prepare_live` reads the node's face and visibility
+arrays and the renderer's projected screen and camera records. It applies
+the visibility, screen and depth gates before invoking the material step.
+A culled face returns its stopping stage. Invalid inputs leave RAM and the
+result unchanged. The caller supplies the vertex array length and remains
+responsible for command construction and bucket insertion.
+
+The gate replay compares 351 operand sets from the pinned Ymir register
+trace and final RAM with the retail SH-2 instructions. Another 92 distinct
+sets lack valid spans in the retained final RAM and are skipped. The sample
+covers screen rejection, depth rejection and admission. Additional controlled
+changes to an admitted sample exercise visibility rejection and both other
+rejection paths. The trace and final RAM are separate captures of state,
+so this replay does not establish frame-by-frame rendering parity.
+
+```sh
+python3 -B scripts/verify_nexus_scene_face_live_sh2.py <capture-directory> <native-library>
+```
+
+The library must include `nexus_v1_scene_face_live.c` and
+`nexus_v1_scene_face_material.c`. The capture directory uses the same
+three files as the material replay above.
+
+The live face operation marks the visibility word with -1 on screen and
+depth rejection. The same store follows a zero result from the material
+remap. Direct materials bypass the source's zero test. A subsequent
+`nexus_v1_scene_face_bucket_live` call resolves the bucket from the live node
+mode and renderer depth state, including face flags after material write-back.
+It returns a bucket number and leaves command allocation and insertion to the
+caller. The renderer must have a valid nonzero bucket count.
+
+The replay checks material continuation and rejection stores, then compares
+the bucket with the SH-2 depth selection for admitted faces. Controlled
+variants cover the four depth modes, face flag choices and the zero-material
+remap exit. The depth range used by the bucket comparison is derived from
+each captured face.
+
+The live bucket operation also updates the node's signed minimum and maximum
+depth fields at 0608F2F4..0608F302. `nexus_v1_scene_face_command_allocate`
+then advances the command count and appends the command index to the selected
+bucket. It returns the existing 32-byte slot address for packet stores.
+The SH-2 replay checks both empty and populated bucket links. Invalid spans
+and inconsistent indices leave RAM unchanged.
+
+`nexus_v1_scene_face_texture_live` resolves the textured command fields
+from a live bucket result and its renderer context. The source selects this
+paths when the material mode is 1 and the renderer mode bits are 0 or 0x100.
+It clips and reorders the corners, resolves the descriptor through the live
+table pointer and assembles the five texture command words. Other paths
+return `textured == 0`. The mode-zero path omits the forced PMOD bit and
+leaves Gouraud at zero. The caller must handle palette and lighting side
+effects, command allocation, linking and submission separately.
+
+The gate replay also checks the texture selection and command words against
+the SH-2 instructions using controlled mode changes to a captured face.
+The clipping operation has its own Ymir store comparison. The texture replay
+uses the source path with the renderer's optional palette workspace disabled.
+The unlit branch is also replayed against the retail instructions. The
+production bank candidate follows its PMOD mask when the renderer mode is zero.
+
+`nexus_v1_scene_face_palette_live` handles the textured path's optional
+palette workspace at 0608F4F2..0608F522. With a workspace it advances the
+node's destination pointer and count and stores four copies of the selected
+palette word. Without one it returns the source's fallback Gouraud word.
+The caller supplies the lighting index held in R11 and places the returned
+word at command offset 28. Invalid or overlapping spans leave RAM unchanged.
+The SH-2 replay compares both workspace paths using controlled pointers into
+the captured RAM and its retained lookup table.
+
+`nexus_v1_scene_shade_index` returns the raw lighting index used in R11
+before the palette workspace step. It applies the source's visibility-byte
+reversal for accepted backfaces. The existing shade-table helper adds the
+table base when the result fits a VDP1 address. The gate replay compares the
+raw index to the SH-2 multiply and extraction instructions, including
+controlled backface cases.
+
+`nexus_v1_scene_face_packet_live` composes the textured command and palette
+workspace operation. It places the derived Gouraud word at offset 28 and
+retains the caller's link and final reserved word. It restores the palette
+stores if command resolution fails. The caller still supplies the live bucket,
+lighting index and link state and owns command allocation and submission.
+
+`nexus_v1_scene_face_flat_fields` resolves flat polygon fields for renderer
+modes zero, 0x100 and 0x200. The unlit path uses the material colour directly.
+The lit path follows the indexed colour path for material mode 2 and the
+RGB lighting calculation for the other flat modes in renderer mode 0x100.
+Mode 0x200 uses the material colour and a separate per-vertex Gouraud table.
+The renderer's high mode bits select the control word. The replay compares
+144 controlled combinations with the retail SH-2 instructions. This helper
+leaves corner handling and command allocation to the caller.
+
+`nexus_v1_scene_face_gouraud_live` implements the mode-0x200 per-vertex
+palette stores. It reads the live vertex lighting values and selects the
+front or back lookup from the visibility sign. It advances the node's
+destination and count and returns the command's Gouraud word. It supports
+work-RAM destinations and rejects overlapping input and output spans.
+The textured packet composer also uses this operation in mode 0x200.
+The replay checks both visibility directions with the default and supplied
+lookup tables against the SH-2 stores.
+
+`nexus_v1_scene_face_flat_packet_live` composes the flat fields, clipped
+corners and optional per-vertex Gouraud stores into a command template.
+It preserves the link, unused texture words and final reserved word.
+The caller supplies the template and owns command allocation and linking.
+The replay compares all 32 bytes with the retail command stores for renderer
+modes zero, 0x100 and 0x200.
+
+`nexus_v1_scene_face_submit_staged` combines the live face gates, bucket
+selection, lighting index, command allocation and packet composition on a
+caller-owned RAM image. A culled face succeeds without submitting a command.
+On failure the caller must discard the staging image because earlier stores
+may have occurred. Renderer mode 0x300 is unsupported. The helper requires
+verified work RAM and does not yet schedule faces in the startup renderer.
+The composed path is tested against its individual operations for flat and
+textured faces in modes zero, 0x100 and 0x200.
+
+`nexus_v1_scene_node_submit_staged` walks the processing node's face records
+in source order, advancing the face and visibility indices as at
+0608F8CE..0608F8D6. It reports processed and submitted counts. An empty node
+succeeds without accessing its arrays. The caller must discard the staging
+image on failure. The test compares the loop with individual submissions of
+relocated captured faces and checks empty and overlapping nodes.
+
+`nexus_v1_scene_projection_workspace_load` imports the camera, screen and
+visibility arrays referenced by a verified renderer processing node.
+Load before projecting so partially written vertices retain their prior values.
+The corresponding store checks the face indices and unwritten components,
+then writes only the projected components indicated by the masks and the
+computed visibility words. The caller must establish the relationship between
+the scene graph node and the renderer processing node. The binding does not
+establish that relationship or schedule rendering.
+
+`scripts/verify_nexus_projection_workspace.py` checks the binding with
+relocated rows from the pinned Ymir capture. Controlled changes exercise masked
+stores and rejection without modifying the image. This checks serialization,
+not the correctness of the projection or a complete frame.
+
+`nexus_v1_scene_project_bound_workspace` loads the renderer workspace, binds
+the source mesh through the relocated directory, projects it and writes back
+the masked results. The caller supplies the scene-to-processing-node mapping
+and expected vertex and face counts. The source and destination may share an
+image. A failed projection or mismatched face index leaves renderer RAM and
+the receipt unchanged. Host scratch may change.
+
+The bound projection probe compares this path with direct projection for 59
+uniquely bound nodes and 532 faces from the pinned title capture. It relocates
+the destination workspace and checks the serialized values and rejection of
+a changed face index. This does not establish the live node mapping or frame
+scheduling.
+
+### Live node pointer traces
+
+Three Ymir `--debug` runs loaded the same authenticated Japanese state in
+CLI slot 3, then pressed A at capture frame 1 for two frames. Each captured
+four frames. The read filters were 0608F07C, 0608F080 and 0608F0C2, with
+register snapshots and no dropped rows. The [operator evidence](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-node-20261221/)
+contains the separate receipts, register traces and final high-RAM images.
+
+The 244 entry reads and 244 pointer reads agree in CPU/frame order on the
+node and projection pointers. Paired write captures contain 244 node
+initializations. Their face and visibility pointers match the pointer reads
+in order for each node and frame. The recorded face counts bound the gate
+indices. The write trace also contains 320 command-count increments, each
+advancing its node's count by one. The 648 gate reads admit source-ordered
+correspondences using the 12-byte face and 4-byte visibility strides. Of
+these, 580 have one candidate entry under the ordering constraint, 64 have
+three and four have five. The runs have different final RAM hashes and
+cannot establish a unique live association for the ambiguous entries or
+cross-CPU order. These traces do not establish frame parity.
+
+The paired captures trace writes to 06096924..06096983 with a row limit of
+100000 while reading 0608F080 or 0608F0C2. Their register and write CSV hashes
+match the corresponding separate captures. The analyzer checks these hashes
+and the complete, zero-drop write receipts.
+
+```sh
+python3 -B scripts/analyze_nexus_live_node_trace.py <evidence-directory>
+```
+
+### SH-2 command stores and VDP1 records
+
+The paired [command-write capture](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-node-20261221/packet-writes/)
+records SH-2 writes to the command pool and the VDP1 command trace in the
+same Ymir run. The SH-2 trace has 8,866 rows and no dropped rows. For each
+of frames 0 and 1, all 132 textured and 28 flat face commands have a unique
+VDP1 match on their control, colour, drawing mode, corners and applicable
+texture fields. Link and reserved words are excluded because the transfer
+can rewrite them. Within the same numbered frame the textured Gouraud word
+differs by +0x1870 in frame 0 and -0x1870 in frame 1. Comparing the SH-2
+stores with the other frame's VDP1 records gives an exact Gouraud match for
+all 160 commands in each direction. This is consistent with alternating
+command buffers and a display consuming an earlier submission. The sample
+does not establish the full scheduling or buffer ownership. Command ordering,
+texture ownership and final pixel composition remain open.
+
+```sh
+python3 -B scripts/analyze_nexus_command_transfer_trace.py <packet-writes-directory>
+```
+
+### Scene traversal and renderer mesh initialization
+
+The [paired Ymir trace](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-projection-join-20261221/)
+records the scene-node stores at 06089CD8 and the renderer's mesh-header
+reads at 06089EC4 in the same run. In frames 0 and 1, each traversal stores
+62 nodes. The first is the root. The following 61 nodes match the 61 renderer
+initializations in order through their mesh pointers at scene offset 24.
+They reference 20 distinct meshes and 653 faces across instances per frame.
+Both traces are complete with zero dropped rows. The analyzer checks their
+identities and bounded source spans. The paired renderer slots are reused,
+so this establishes initialization order and mesh identity for this sample.
+It does not establish a general live association for every face or prove
+the final frame composition.
+
+```sh
+python3 -B scripts/analyze_nexus_live_mesh_initialization.py <capture-directory>
+```
+
+The [slot trace](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-projection-slots-20261221/)
+also records the six stores that initialize the two face-processing slots.
+For all 122 initializations, the first slot receives half the faces rounded
+down and the second receives the remainder. Face pointers advance by 12 bytes
+per face and visibility pointers by four bytes. The native pair binding checks
+these ranges against the scene mesh. The paired projection workspace uses the
+validated slots to load and publish the shared projection results.
+
+The slot verifier replays the observed stores into a RAM image and checks
+binding and rejection of an altered pointer. The bound projection probe also
+compares paired workspace results with direct projection on 59 retail meshes.
+The runtime still needs to supply the active scene transform and renderer
+context at the correct point in the frame.
+
+```sh
+python3 -B scripts/verify_nexus_processing_pair.py <capture-directory> <native-library>
+```

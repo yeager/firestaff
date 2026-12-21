@@ -29,6 +29,12 @@ int nexus_v1_flat_scene_placement_live(const uint8_t *dgn, size_t size,
     const uint8_t *grid, size_t grid_size, unsigned x, unsigned z,
     Nexus_V1_FlatScenePlacement *output, uint16_t *key);
 
+/* Decode the canonical cell selected by a Structure1B reference. The SH-2
+ * reference path reads its model index without requiring the flat flag. */
+int nexus_v1_flat_scene_referenced_live(const uint8_t *dgn, size_t size,
+    const uint8_t *grid, size_t grid_size, unsigned x, unsigned z,
+    Nexus_V1_FlatScenePlacement *output, uint16_t *key);
+
 /* Decode a flat-ground Structure1A placement referenced by a Structure1B
  * cell. The caller authenticates the DGN. Angles retain source words.
  * This does not construct a scene graph or establish draw ownership.

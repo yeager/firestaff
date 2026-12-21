@@ -1,5 +1,6 @@
 #include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_scene_resources.h"
 #include "asset_find_by_hash.h"
 
 #include <stdio.h>
@@ -25,6 +26,8 @@ int nexus_v1_title_capture_install(Nexus_TitleScreen *title,
     const Nexus_V1_GameplayWorkspaceCapacity capacity = {8192,8192,8192,512,128};
     Nexus_V1_TitleSceneHardware hw = {0};
     Nexus_V1_RetailTitleMenuState state;
+    const uint8_t *dm;
+    size_t dm_size;
     uint8_t *ram = NULL, *vram = NULL;
     int ok = 0;
     if (!title || !engine || !directory || !*directory) return 0;
@@ -37,12 +40,12 @@ int nexus_v1_title_capture_install(Nexus_TitleScreen *title,
             "c7da0e6e6171da17c1c1205561020cfb")) goto done;
     hw.vdp1_vram = vram;
     hw.vdp1_vram_size = 0x80000u;
-    hw.raster.state_verified = hw.raster.source_palette_active = 1;
-    hw.raster.single_density = hw.raster.user_clip_verified = 1;
-    hw.raster.even_odd_verified = hw.raster.vram_verified = 1;
-    hw.raster.local_x = 160; hw.raster.local_y = 112;
-    hw.raster.sys_clip_h = hw.raster.user_clip_x1 = 319;
-    hw.raster.sys_clip_v = hw.raster.user_clip_y1 = 223;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm || !nexus_v1_title_raster_from_work_ram(dm, dm_size, ram, 0x100000u, 1,
+            (uint16_t)(((unsigned)ram[0x972bc] << 8) | ram[0x972bd]),
+            (uint16_t)((((unsigned)ram[0x972be] << 8) | ram[0x972bf]) | 3u),
+            (uint16_t)(((unsigned)ram[0x95278] << 8) | ram[0x95279]), 0,
+            &hw.raster)) goto done;
     hw.menu_raster.state_verified = hw.menu_raster.single_density = 1;
     hw.menu_raster.sys_clip_h = 319; hw.menu_raster.sys_clip_v = 223;
     hw.menu_raster.command_index = 50000;

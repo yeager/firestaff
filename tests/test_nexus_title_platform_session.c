@@ -3,8 +3,186 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_camera_seed.h"
+#include "nexus_v1_title_capture_source.h"
+#include "nexus_v1_dungeon.h"
+#include "nexus_v1_saturn_position.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+typedef struct {
+    int calls, accept, valid;
+} TitleSoundProbe;
+
+static int title_movement_test(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state)
+{
+    const Nexus_V1_TitleSceneRenderInput *scene = title->scene_binding->scene;
+    const Nexus_V1_TitleHostBinding *host = title->scene_binding;
+    const uint16_t retained[5] = {0xffff,0xffff,0xffff,0xffff,0xffff};
+    uint8_t *expected = malloc(0x100000u);
+    uint32_t slot = 0, address = 0, response;
+    int moved = 0, ok = 0;
+    if (!expected) return 0;
+    memcpy(expected, scene->work_ram_high, 0x100000u);
+    for (unsigned i = 0; i < 4; ++i) {
+        slot = (slot << 8) | expected[0x64568 + i];
+        address = (address << 8) | expected[0x64564 + i];
+    }
+    if (slot < 0x06000000u || slot > 0x060fffc4u || address != slot + 40u)
+        goto done;
+    response = 0x12345678u;
+    if (nexus_v1_title_session_move(title, state, 0, -1, 0, retained, 0, &response) != -1 ||
+        response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
+        goto done;
+    {
+        Nexus_V1_SaturnTravelStep travel = {-7, -8, -9};
+        if (nexus_v1_title_session_travel(title, state, 0, -1, 0x400, 1, 0x400,
+                retained, 0, &travel, &response) != -1 ||
+            travel.remaining != -7 || travel.scale != -8 || travel.complete != -9 ||
+            response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
+            goto done;
+    }
+    {
+        Nexus_V1_SaturnCollisionRetryCall call;
+        uint8_t *direct = malloc(0x100000u);
+        uint32_t direct_response = 0x12345678u;
+        int direct_status, retry_status;
+        if (!direct) goto done;
+        /* 0x3a is the response observed in the paired Ymir retry trace. */
+        if (!nexus_v1_saturn_collision_retry_call(0x3au,
+                expected + (slot - 0x06000000u), 60, 0x400, &call)) {
+            free(direct);
+            goto done;
+        }
+        if (nexus_v1_title_session_retry_move(title, state, 0x22u, 0x400,
+                retained, 0, &response) != 0 || response != 0x12345678u ||
+            memcmp(expected, scene->work_ram_high, 0x100000u)) {
+            free(direct);
+            goto done;
+        }
+        direct_status = nexus_v1_title_session_move(title, state, call.angle,
+            call.scale, call.probe_scale, retained, 0, &direct_response);
+        memcpy(direct, scene->work_ram_high, 0x100000u);
+        if (!nexus_v1_title_session_update_from_work_ram(title, expected,
+                0x100000u, 1, state)) {
+            free(direct);
+            goto done;
+        }
+        retry_status = nexus_v1_title_session_retry_move(title, state, 0x3au,
+            0x400, retained, 0, &response);
+        if (direct_status < 0 || retry_status != direct_status ||
+            response != direct_response || memcmp(direct, scene->work_ram_high, 0x100000u) ||
+            !nexus_v1_title_session_update_from_work_ram(title, expected,
+                0x100000u, 1, state)) {
+            free(direct);
+            goto done;
+        }
+        free(direct);
+    }
+    for (unsigned i = 0; i < 4; ++i) {
+        uint16_t angle = (uint16_t)(i * 0x4000u);
+        const uint8_t *origin = expected + (address - 0x06000000u);
+        Nexus_V1_SaturnLevelProbes probes;
+        Nexus_V1_SaturnProbeResolution resolution;
+        Nexus_V1_SaturnTravelStep travel = {-7, -8, -9};
+        uint8_t placement[16];
+        if (!nexus_v1_level_saturn_collision_probes(scene->level, origin, 16,
+                host->dm, host->dm_size, angle, 0x10000, 0x10000, &probes) ||
+            !nexus_v1_saturn_resolve_level_probes(&probes, retained, angle, 0, &resolution))
+            goto done;
+        response = 0x12345678u;
+        if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5)) {
+            if (nexus_v1_title_session_travel(title, state, angle, 0x10000, 0x400,
+                    64, 0x10000, retained, 0, &travel, &response) != 0 ||
+                travel.remaining != 0 || travel.scale != 0x10000 || !travel.complete ||
+                response != resolution.response ||
+                memcmp(expected, scene->work_ram_high, 0x100000u)) goto done;
+            continue;
+        }
+        if (nexus_v1_saturn_move_scaled_placement(origin, 16, 64, 64, host->dm,
+                host->dm_size, angle, 0x10000, placement, sizeof(placement)) < 0)
+            goto done;
+        memcpy(expected + (address - 0x06000000u), placement, sizeof(placement));
+        if (!nexus_v1_title_slot_resolve_height(host->dm, host->dm_size,
+                scene->dgn, (size_t)scene->dgn_size, expected, 0x100000u, 1, slot) ||
+            !nexus_v1_title_placement_xz_apply(host->dm, host->dm_size, expected, 0x100000u, 1) ||
+            !nexus_v1_title_pose_apply(expected, 0x100000u, 1) ||
+            !nexus_v1_title_camera_apply(expected, 0x100000u, 1) ||
+            nexus_v1_title_session_travel(title, state, angle, 0x10000, 0x400,
+                64, 0x10000, retained, 0, &travel, &response) != 1 ||
+            travel.remaining != 0 || travel.scale != 0x10000 || !travel.complete ||
+            response != resolution.response ||
+            memcmp(expected, title->scene_binding->scene->work_ram_high, 0x100000u))
+            goto done;
+        moved = 1;
+        break;
+    }
+    ok = moved;
+done:
+    free(expected);
+    return ok;
+}
+
+static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    TitleSoundProbe *probe = context;
+    ++probe->calls;
+    probe->valid = size == 0x100000u && event->call == NEXUS_V1_TITLE_STATE2_SOUND &&
+        event->r4 == 0 && ram[0x82d28] == 0 && ram[0x82d29] == 0 &&
+        ram[0x82d2a] == 0 && ram[0x82d2b] == 0 &&
+        ram[0x82d64] == 0xff && ram[0x82d65] == 0xff &&
+        ram[0x82d66] == 0xff && ram[0x82d67] == 0xff;
+    return probe->accept && probe->valid;
+}
+
+typedef struct {
+    unsigned calls;
+    int reject_resource;
+} TitleInitialProbe;
+
+static int title_initial_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    TitleInitialProbe *probe = context;
+    (void)ram;
+    if (size != 0x100000u) return 0;
+    ++probe->calls;
+    if (event->call == 0x0603f644u) return !probe->reject_resource;
+    return event->call == 0x06023080u || event->call == 0x06024248u ||
+        (event->call == 0x06024084u && event->r4 == 0x06046a64u && event->r5 == 0x2b3u);
+}
+
+static int title_placement_capture_test(const uint8_t *dm, size_t dm_size, const char *path)
+{
+    uint8_t *ram = malloc(0x100000u), *expected = malloc(0x100000u);
+    FILE *file = fopen(path, "rb");
+    uint64_t hash = UINT64_C(1469598103934665603);
+    int ok = 0;
+    if (!ram || !expected || !file || fread(ram, 1, 0x100000u, file) != 0x100000u ||
+        fgetc(file) != EOF) goto done;
+    for (size_t i = 0; i < 0x100000u; ++i) {
+        hash ^= ram[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x2ab782875d669800)) goto done;
+    uint32_t pose = ((uint32_t)ram[0x6455c] << 24) | ((uint32_t)ram[0x6455d] << 16) |
+        ((uint32_t)ram[0x6455e] << 8) | ram[0x6455f];
+    if (pose < 0x06000000u || pose > 0x060fffecu) goto done;
+    size_t offset = pose - 0x06000000u;
+    memcpy(expected, ram, 0x100000u);
+    memset(ram + offset, 0x55, 4);
+    memset(ram + offset + 8, 0x55, 4);
+    ok = nexus_v1_title_placement_xz_apply(dm, dm_size, ram, 0x100000u, 1) &&
+        !memcmp(ram, expected, 0x100000u);
+done:
+    if (file) fclose(file);
+    free(expected);
+    free(ram);
+    return ok;
+}
 
 /* Supply hardware responses to the owned platform bootstrap. */
 static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
@@ -85,6 +263,7 @@ int main(int argc, char **argv)
     int bootstrapped = argc == 2 && !strcmp(argv[1], "--bootstrapped");
     if (argc != 1 && !bootstrapped) return 1;
     static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+    static uint8_t bootstrap_high[0x100000u];
     static uint8_t pixels[NEXUS_FB_W * NEXUS_FB_H * 4U], previous_pixels[sizeof(pixels)];
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
     const Nexus_V1_TitleGridMeshLayout expected_layout = {0x0606a514, 0x0606a53c,
@@ -113,6 +292,11 @@ int main(int argc, char **argv)
         !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram, NULL, &boot) :
             nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
                 vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
+    if (getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE") &&
+        !title_placement_capture_test(dm, sizeof(dm),
+            getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE"))) {
+        fprintf(stderr, "Captured title placement differs\n"); return 1;
+    }
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
         memcmp(&layout, &expected_layout, sizeof(layout)) ||
         !nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
@@ -157,6 +341,8 @@ int main(int argc, char **argv)
     hw.menu_raster.sys_clip_h = 319; hw.menu_raster.sys_clip_v = 223;
     hw.menu_raster.command_index = 50000;
     hw.display.display_state_verified = 1;
+    /* A completed bootstrap supplies its own display state. */
+    if (bootstrapped) hw.display = (Nexus_V1_Vdp2SceneInput){0};
     hw.flat_enabled = 1;
     nexus_v1_retail_title_menu_init(&state);
 #define INSTALL_AT(phase, bounds, directory) nexus_v1_title_session_install_from_platform(phase, &title, \
@@ -171,10 +357,100 @@ int main(int argc, char **argv)
             : INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth))) {
         fprintf(stderr, "Platform session installation failed\n"); goto done;
     }
+    if (bootstrapped && !nexus_v1_title_session_render_scene(&title,
+            previous_pixels, sizeof(previous_pixels))) goto done;
+    if (bootstrapped) {
+        const uint8_t *high = title.scene_binding->scene->work_ram_high;
+        memcpy(bootstrap_high, high, sizeof(bootstrap_high));
+        if (!title_movement_test(&title, &state) ||
+            !nexus_v1_title_session_update_from_work_ram(&title, bootstrap_high,
+                sizeof(bootstrap_high), 1, &state)) {
+            fprintf(stderr, "Title movement publication differs\n");
+            goto done;
+        }
+        {
+            uint8_t *pose_test = malloc(sizeof(bootstrap_high));
+            uint32_t pose = ((uint32_t)high[0x6455c] << 24) |
+                ((uint32_t)high[0x6455d] << 16) | ((uint32_t)high[0x6455e] << 8) | high[0x6455f];
+            int pose_ok = pose_test && pose >= 0x06000000u && pose <= 0x060fffecu;
+            if (pose_ok) {
+                size_t offset = pose - 0x06000000u;
+                memcpy(pose_test, high, sizeof(bootstrap_high));
+                memset(pose_test + offset, 0x55, 4);
+                memset(pose_test + offset + 8, 0x55, 4);
+                pose_ok = nexus_v1_title_placement_xz_apply(dm, sizeof(dm), pose_test,
+                    sizeof(bootstrap_high), 1) && !memcmp(pose_test, high, sizeof(bootstrap_high));
+                pose_test[0x1abc0] ^= 1;
+                pose_ok = pose_ok && !nexus_v1_title_placement_xz_apply(dm, sizeof(dm),
+                    pose_test, sizeof(bootstrap_high), 1);
+            }
+            free(pose_test);
+            if (!pose_ok) { fprintf(stderr, "Title placement X/Z differs\n"); goto done; }
+        }
+        uint32_t resource = ((uint32_t)high[0x798d4] << 24) |
+            ((uint32_t)high[0x798d5] << 16) | ((uint32_t)high[0x798d6] << 8) | high[0x798d7];
+        if (resource < 0x06000008u || resource > 0x06100000u - sizeof(title_bin) ||
+            high[resource - 0x06000000u + 10] != 0 ||
+            high[resource - 0x06000000u + 11] != 1) {
+            fprintf(stderr, "Missing title resource allocation\n"); goto done;
+        }
+        for (unsigned id = 0; id < 4; ++id) {
+            uint32_t address;
+            if (!nexus_v1_title_resource_lookup(high, 0x100000u, 1, 0x5449544cu,
+                    id, 4, &address) || address < 0x06000008u || address > 0x06100000u ||
+                !nexus_v1_title_nbg0_titl_record_matches(title_bin, sizeof(title_bin),
+                    id, high + (address - 0x06000008u), 0x06100000u - address + 8u)) {
+                fprintf(stderr, "Title resource lookup failed for TITL %u\n", id); goto done;
+            }
+        }
+        struct Nexus_V1_TitleSession *prior = title.owned_scene_session;
+        title_bin[0] ^= 1;
+        int accepted = nexus_v1_title_session_install_from_bootstrap(boot, &title,
+            dgn, sizeof(dgn), dm, sizeof(dm), 0, 0x060c8000, 0x060ff200,
+            &depth, &hw, parent, parent, &state, capacity);
+        title_bin[0] ^= 1;
+        if (accepted || title.owned_scene_session != prior) {
+            fprintf(stderr, "Corrupt title resource was admitted\n"); goto done;
+        }
+    }
+    if (bootstrapped && getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR")) {
+        Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
+        const char *root = getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR");
+        struct Nexus_V1_TitleSession *old = title.owned_scene_session;
+        int initialized = engine && nexus_v1_init(engine, root) == 0;
+        int installed = initialized &&
+            !nexus_v1_title_session_install_from_bootstrap_engine(NULL, &title, engine,
+                0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity) &&
+            title.owned_scene_session == old &&
+            nexus_v1_title_session_install_from_bootstrap_engine(boot, &title, engine,
+                0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity);
+        if (installed)
+            installed = nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) &&
+                !memcmp(pixels, previous_pixels, sizeof(pixels));
+        if (installed && getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
+            Nexus_TitleScreen capture = {0};
+            capture.retail_menu_source_bytes = title_bin;
+            capture.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+            capture.retail_menu_source_size = sizeof(title_bin);
+            capture.retail_menu_nbg0_bitmap = bitmap;
+            capture.retail_title_cg = title_cg;
+            capture.retail_title_cg_size = sizeof(title_cg);
+            installed = nexus_v1_title_capture_install(&capture, engine,
+                getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) &&
+                nexus_v1_title_session_render_scene(&capture, pixels, sizeof(pixels));
+            nexus_v1_title_session_clear(&capture);
+        }
+        if (initialized) nexus_v1_shutdown(engine);
+        free(engine);
+        if (!installed) { fprintf(stderr, "Engine-backed bootstrap installation failed\n"); goto done; }
+    }
     nexus_v1_platform_bootstrap_destroy(boot);
     boot = NULL;
     previous = title.owned_scene_session;
     if (!previous || !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels))) goto done;
+    if (bootstrapped && memcmp(pixels, previous_pixels, sizeof(pixels))) {
+        fprintf(stderr, "Title changed after releasing bootstrap or engine\n"); goto done;
+    }
     {
         size_t visible = 0;
         for (size_t i = 0; i < sizeof(pixels); i += 4)
@@ -189,6 +465,145 @@ int main(int argc, char **argv)
         !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) ||
         memcmp(pixels, previous_pixels, sizeof(pixels)) ||
         memcmp(ram, saved, sizeof(ram)) || memcmp(vram, saved_vram, sizeof(vram))) goto done;
+    {
+        uint8_t *before = malloc(0x100000u), *after = malloc(0x100000u);
+        Nexus_V1_TitleFrameResult explicit_result, owned_result;
+        int16_t camera_word;
+        int good = before && after;
+        if (good) {
+            memcpy(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+            before[0x82d18] = before[0x82d19] = before[0x82d1a] = 0;
+            before[0x82d1b] = 1;
+            memset(before + 0x64634, 0, 4);
+            before[0x82d38] = 0; before[0x82d39] = 1;
+            before[0x82d3a] = 0x82; before[0x82d3b] = 0;
+            memset(before + 0x80af0, 0, 8);
+            memset(before + 0x80c6c, 0, 4);
+            memset(before + 0x80c5c, 0, 4);
+            memset(before + 0x82694, 0, 48);
+            good = nexus_v1_title_zoom_camera_word_from_work_ram(before, 0x100000u,
+                &camera_word) &&
+                nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 0,
+                    camera_word, 0, 0, NULL, NULL, &explicit_result);
+        }
+        if (good) {
+            memcpy(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0,
+                    0, 0, NULL, NULL, &owned_result) &&
+                owned_result.source_state == explicit_result.source_state &&
+                owned_result.zoom_processed == explicit_result.zoom_processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        if (good) {
+            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame(&title, &state, 1, 0, 0, 0, &owned_result) &&
+                owned_result.source_state == explicit_result.source_state &&
+                owned_result.zoom_processed == explicit_result.zoom_processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        if (good) {
+            TitleSoundProbe probe = {0, 0, 0};
+            /* The platform bootstrap supplies the retail normal-layer descriptors. */
+            static const uint8_t configs[2][32] = {
+                {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
+                 [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
+                {[5]=1,[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
+                 [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0}
+            };
+            for (unsigned layer = 0; layer < 2; ++layer) {
+                if (memcmp(before + 0x80af9 + layer * 0x4c, configs[layer] + 1, 31))
+                    good = 0;
+            }
+            good = good && nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                !nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
+                    0, 0, title_sound_probe, &probe, &owned_result) &&
+                probe.calls == 1 && probe.valid &&
+                !memcmp(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+            probe.accept = 1;
+            if (good) good = nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
+                    0, 0, title_sound_probe, &probe, &owned_result) &&
+                probe.calls == 2 && probe.valid && !owned_result.state2.sound_pending;
+            if (!good) fprintf(stderr, "Zoom sound probe calls=%d valid=%d\n", probe.calls, probe.valid);
+        }
+        free(before); free(after);
+        if (!good) { fprintf(stderr, "Owned title camera dispatch differs\n"); goto done; }
+    }
+    {
+        uint8_t *seed = malloc(0x100000u), *after = malloc(0x100000u);
+        Nexus_V1_TitleFrameResult result;
+        int good = seed && after;
+        if (good) {
+            memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            memset(seed + 0x64634, 0, 4);
+            memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 4;
+            memset(seed + 0x82d24, 0, 4); seed[0x82d26] = 7; seed[0x82d27] = 8;
+            good = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0, 0,
+                    NULL, NULL, &result) && result.processed && result.outer_handoff;
+        }
+        if (good) {
+            memcpy(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+            good = nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0, 0,
+                NULL, NULL, &result) && result.outer_handoff && !result.processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        free(seed); free(after);
+        if (!good) { fprintf(stderr, "Outer title handoff was not preserved\n"); goto done; }
+    }
+    if (bootstrapped) {
+        uint8_t *seed = malloc(0x100000u);
+        TitleInitialProbe probe = {0, 1};
+        Nexus_V1_TitleFrameResult result;
+        int good = seed != NULL;
+        if (good) {
+            memcpy(seed, bootstrap_high, 0x100000u);
+            memset(seed + 0x82d18, 0, 4);
+            memset(seed + 0x64634, 0, 4);
+            int updated = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state);
+            good = updated &&
+                !nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
+                    0, title_initial_probe, &probe, &result) && probe.calls >= 2 &&
+                !memcmp(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            if (!updated) fprintf(stderr, "Initial seed publication failed\n");
+        }
+        if (good) {
+            probe = (TitleInitialProbe){0, 0};
+            good = nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
+                0, title_initial_probe, &probe, &result) && result.processed &&
+                result.source_state == 0;
+            if (good) {
+                static const uint8_t packet[8] = {0,0,3,0x33,32,39,0xff,0xff};
+                const uint8_t *r = title.scene_binding->scene->work_ram_high;
+                good = !memcmp(r + 0x792ec, packet, sizeof(packet)) &&
+                    r[0x792f4] == 0xff && r[0x792f5] == 0xff && probe.calls == 2;
+            }
+        }
+        if (good) {
+            int16_t word = 0;
+            good = nexus_v1_title_zoom_camera_word_from_work_ram(
+                title.scene_binding->scene->work_ram_high, 0x100000u, &word) && word > 36 &&
+                nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
+                    0, title_initial_probe, &probe, &result) &&
+                result.source_state == 1 && !result.processed;
+        }
+        if (good) {
+            uint8_t *expected = malloc(0x100000u);
+            good = expected != NULL;
+            if (good) {
+                memcpy(expected, title.scene_binding->scene->work_ram_high, 0x100000u);
+                good = nexus_v1_title_session_update_from_work_ram(&title, seed,
+                    0x100000u, 1, &state) &&
+                    nexus_v1_title_session_step_frame_from_work_ram(&title, &state,
+                        1, 0, 0, 0, NULL, NULL, &result) && result.processed &&
+                    !memcmp(expected, title.scene_binding->scene->work_ram_high, 0x100000u);
+            }
+            free(expected);
+        }
+        free(seed);
+        if (!good) { fprintf(stderr, "Bootstrap title state zero failed after %u callbacks\n", probe.calls); goto done; }
+    }
     ok = 1;
 done:
     nexus_v1_platform_bootstrap_destroy(boot);

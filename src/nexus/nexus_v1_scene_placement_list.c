@@ -93,6 +93,7 @@ static int placement_list(const uint8_t *d, size_t size,
     const uint8_t *floor;
     uint32_t floor_count, i, floor_offset = 0, slot_count = 0;
     uint32_t floor_heads[64 * 64], *floor_next = NULL;
+    uint8_t referenced[64 * 64] = {0};
     uint8_t *seen = NULL;
     size_t n = 0;
     unsigned pass, x, z;
@@ -150,6 +151,7 @@ static int placement_list(const uint8_t *d, size_t size,
     }
     for (pass = 0; pass < (out ? 2u : 1u); ++pass) {
         Nexus_V1_ScenePlacement *dst = pass ? out : NULL;
+        memset(referenced, 0, sizeof(referenced));
         n = 0;
         for (z = z0; z <= z1; ++z) {
             for (x = x0; x <= x1; ++x) {
@@ -163,6 +165,27 @@ static int placement_list(const uint8_t *d, size_t size,
                         flat.structure3_index,
                         x, z, flat.grid_rotation, flat.position, flat.angles);
                     if (dst) dst[n - 1].resource_key = key;
+                }
+                /* SH-2 06012f7a..06012fb4 follows a Structure1B reference
+                 * when its canonical cell lies outside the scene window.
+                 * The canonical cell is emitted once per rebuild. */
+                if (grid) {
+                    const uint8_t *cell = grid + (z * 64u + x) * 8u;
+                    if (!(cell[4] & 0x80u) && (cell[4] & 0x40u)) {
+                        unsigned index = ((unsigned)cell[5] << 4) | (cell[6] >> 4);
+                        unsigned rx = index % 64u, rz = index / 64u;
+                        const uint8_t *target = grid + index * 8u;
+                        if ((rx < x0 || rx > x1 || rz < z0 || rz > z1) &&
+                            !referenced[index] && !(target[4] & 4u)) {
+                            if (!nexus_v1_flat_scene_referenced_live(d, size, grid, 32768,
+                                    rx, rz, &flat, &key)) goto done;
+                            referenced[index] = 1;
+                            append(dst, &n, NEXUS_V1_PLACEMENT_FLAT, flat.structure1a_index,
+                                flat.structure3_index, rx, rz, flat.grid_rotation,
+                                flat.position, flat.angles);
+                            if (dst) dst[n - 1].resource_key = key;
+                        }
+                    }
                 }
                 if (grid ? nexus_v1_structure1e_placement_live(d, size, grid, 32768,
                         x, z, pair) : nexus_v1_structure1e_placement(d, size, x, z, pair))
@@ -250,6 +273,49 @@ int nexus_v1_scene_floor_texture_list_live(const uint8_t *d, size_t size,
                     if (!nexus_v1_floor_texture_live(d, size, index - first, slot, &p))
                         return 0;
                     if (pass) out[n] = p;
+                    ++n;
+                }
+                index = word(slot + 16);
+            }
+        }
+        if (!pass) {
+            *count = n;
+            if (out && capacity < n) return 0;
+        }
+    }
+    return 1;
+}
+
+int nexus_v1_structure1f12_list_live(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_Structure1F12Placement *out, size_t capacity, size_t *count)
+{
+    const uint8_t *floor;
+    uint32_t first, total, floor_count, third;
+    size_t ignored, n;
+    if (!slots || !rows || !grid || !count || (!out && capacity) ||
+        x0 > x1 || z0 > z1 || x1 >= 64u || z1 >= 64u ||
+        !nexus_v1_scene_slot_layout(d, size, &first, &total) ||
+        !floor_rows(d, size, &floor, &floor_count) || first > total ||
+        floor_count > total - first ||
+        !placement_list(d, size, 0, 0, 0, 0, slots, rows, grid, 0, NULL, 0, &ignored)) return 0;
+    third = first + floor_count;
+    for (unsigned pass = 0; pass < (out ? 2u : 1u); ++pass) {
+        n = 0;
+        for (unsigned z = z0; z <= z1; ++z) {
+            uint32_t index = word(rows + z * 2u);
+            while (index != UINT16_MAX) {
+                const uint8_t *slot = slots + index * 20u;
+                if (index >= third && slot[0] == 0x12u && slot[2] >= x0 && slot[2] <= x1) {
+                    if (pass) {
+                        out[n].source_index = index - third;
+                        out[n].slot_index = index;
+                        out[n].grid_x = slot[2];
+                        out[n].grid_z = slot[3];
+                        out[n].kind = (slot[9] & 0x60u) >> 5;
+                        memcpy(out[n].record, slot, 16u);
+                    }
                     ++n;
                 }
                 index = word(slot + 16);

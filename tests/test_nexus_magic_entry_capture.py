@@ -92,6 +92,23 @@ def main():
     assert image[0x78a:0x78c] == bytes.fromhex("8083")
     # Entry installs the callback and clears bit 4 of the allocated object.
     assert image[0x1a136:0x1a142] == bytes.fromhex("e0600436e3ef624222392422")
+    # Resolve the entry handler's allocation call and its delay slot from
+    # the retail instructions. The returned object is owned by the allocator.
+    def literal(offset, register):
+        instruction = struct.unpack_from(">H", image, offset)[0]
+        assert instruction >> 12 == 0xd and (instruction >> 8) & 15 == register
+        address = ((offset + 4) & ~3) + (instruction & 255) * 4
+        return struct.unpack_from(">I", image, address)[0]
+
+    assert literal(0x1a118, 2) == 0x0608009c
+    assert literal(0x1a11a, 3) == 0x06036b58
+    assert image[0x1a11c:0x1a120] == bytes.fromhex("430b6422")
+    assert literal(0x1a120, 4) == 0x0604b780
+    assert image[0x1a122:0x1a124] == bytes.fromhex("e703")
+    assert literal(0x1a124, 6) == 0x0602a242
+    assert literal(0x1a128, 2) == 0x06032650
+    assert image[0x1a12a:0x1a130] == bytes.fromhex("420be5006403")
+    assert literal(0x1a130, 3) == 0x0602a0f4
     assert struct.unpack_from(">I", image, 0x1a1b8)[0] == 0x0602a0f4
     assert image[0x1a0f4:0x1a106] == bytes.fromhex(
         "4f22e600d327e501430be4154f26000be001")

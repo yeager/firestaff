@@ -3853,8 +3853,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_dgn_source_provenance
         firestaff_nexus
     )
     if(NOT MSVC)
+        # The launcher exposes the C11 anonymous union in the BKR receipt.
         target_compile_options(test_nexus_v1_dgn_source_provenance_gate PRIVATE
-            -std=c99 -Wall -Wextra -Werror -pedantic
+            -std=c11 -Wall -Wextra -Werror -pedantic
         )
     endif()
     add_test(
@@ -78694,6 +78695,14 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
     target_link_libraries(test_nexus_title_scene_project_real PRIVATE firestaff_nexus)
+    add_executable(test_nexus_live_game_graph tests/test_nexus_live_game_graph.c)
+    target_link_libraries(test_nexus_live_game_graph PRIVATE firestaff_nexus)
+    add_test(NAME nexus_live_game_graph
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_live_game_graph.py
+            $<TARGET_FILE:test_nexus_live_game_graph>)
+    set_tests_properties(nexus_live_game_graph PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_scene_queue
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_scene_queue.py
@@ -79164,6 +79173,7 @@ set_tests_properties(nexus_v1_scene_vertex PROPERTIES LABELS "nexus;projection")
 add_executable(test_nexus_v1_scene_screen
     tests/test_nexus_v1_scene_screen.c
     src/nexus/nexus_v1_scene_screen.c
+    src/nexus/nexus_v1_scene_depth_bucket.c
     src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c
 )
@@ -79176,6 +79186,7 @@ add_executable(test_nexus_v1_scene_project_mesh
     src/nexus/nexus_v1_scene_project_mesh.c
     src/nexus/nexus_v1_scene_face_flags.c
     src/nexus/nexus_v1_scene_screen.c
+    src/nexus/nexus_v1_scene_depth_bucket.c
     src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c
 )

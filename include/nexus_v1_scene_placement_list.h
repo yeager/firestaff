@@ -54,6 +54,19 @@ int nexus_v1_scene_floor_texture_list_live(const uint8_t *dgn, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
     Nexus_V1_FloorTexturePlacement *output, size_t capacity, size_t *count);
+
+typedef struct {
+    uint32_t source_index, slot_index;
+    uint8_t grid_x, grid_z, kind;
+    uint8_t record[16];
+} Nexus_V1_Structure1F12Placement;
+
+/* Enumerate the live type-0x12 group in scene order. The record retains the
+ * live slot's first 16 bytes. The caller validates the RAM spans. */
+int nexus_v1_structure1f12_list_live(const uint8_t *dgn, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_Structure1F12Placement *output, size_t capacity, size_t *count);
 /* Compose a supported placement with the supplied parent matrix using the
  * source node's rotation order. The caller supplies the retail DM.BIN trig
  * table. Output is unchanged on failure. */

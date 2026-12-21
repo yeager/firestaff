@@ -28,6 +28,11 @@ static int title_menu_source_valid(const uint8_t *title_bin, size_t title_size)
            fingerprint == UINT64_C(0xf65c7ba80016f715);
 }
 
+int nexus_v1_title_nbg0_source_valid(const uint8_t *title_bin, size_t title_size)
+{
+    return title_menu_source_valid(title_bin, title_size);
+}
+
 int nexus_v1_title_nbg0_copy_source(const uint8_t *title_bin, size_t title_size,
                                     uint8_t *vram, size_t vram_size)
 {

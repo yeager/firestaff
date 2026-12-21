@@ -49,7 +49,16 @@ typedef struct {
     const Nexus_V1_FloorTextureRenderInput *floor_textures;
     /* Resolve the supported retail floor root for each live gameplay frame. */
     int bind_live_floor_textures;
+    /* Optional live traversal binding. Both addresses must refer to the same
+     * verified work-RAM image. The complete graph is checked before drawing. */
+    uint32_t live_scene_root, live_scene_directory;
 } Nexus_V1_TitleSceneRenderInput;
+
+/* Enable live mesh projection when the generated graph matches the
+ * authenticated program root and loaded level directory. Leave explicit
+ * bindings and unmatched graphs unchanged. */
+void nexus_v1_scene_resolve_render_binding(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size);
 
 #define NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY 256u
 
@@ -81,6 +90,7 @@ typedef struct {
     size_t nodes, queued;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneReceipt composition;
+    int live_nodes_bound;
 } Nexus_V1_TitleSceneRenderReceipt;
 
 /* Render a supported source title graph with explicitly bound scene state.
@@ -156,6 +166,7 @@ typedef struct {
     int grid_near_valid;
     Nexus_V1_SceneVdp1BatchReceipt draws;
     Nexus_V1_Vdp2SceneGameplayReceipt composition;
+    int live_nodes_bound;
 } Nexus_V1_GameplaySceneRenderReceipt;
 
 /* Render a source-bound scene using the gameplay VDP2 profile. The caller

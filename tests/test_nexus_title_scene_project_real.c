@@ -1305,6 +1305,7 @@ int main(int argc, char **argv)
     bank_state.bank.descriptors = descriptors;
     bank_state.bank.first = bases.material_base;
     bank_state.bank.count = 82;
+    bank_state.bank.context_mode = longword(ram + 0x968b0);
     count = 61;
     if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails, 512,
             queue_links, queued_faces, 8192)) return 36;
@@ -1370,6 +1371,25 @@ int main(int argc, char **argv)
                       x->texture.words.size != y->texture.words.size))) return 27;
             }
             if (!textured || !skipped) return 29;
+            {
+                Nexus_V1_SceneBankCandidateState unlit = ground_state;
+                unlit.bank.context_mode &= ~0x300u;
+                if (!nexus_v1_scene_ground_bank_candidates(&ga, &ba, &unlit,
+                        reference_candidates, CAP, &nb) || nb != na) return 223;
+                for (j = 0; j < na; ++j) {
+                    const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j];
+                    const Nexus_V1_SceneFaceCandidate *y = &reference_candidates[j];
+                    if (x->path != y->path) return 224;
+                    if (y->path == NEXUS_V1_FACE_TEXTURED) {
+                        size_t off = (size_t)(y->texture.descriptor_index - unlit.bank.first) * 10u;
+                        uint16_t descriptor_pmod = (uint16_t)((unlit.bank.descriptors[off+4] << 8) |
+                            unlit.bank.descriptors[off+5]);
+                        uint16_t expected = (uint16_t)((y->material.state_pmod & ~0x38u) |
+                            descriptor_pmod | unlit.bank.context_pmod);
+                        if (y->texture.words.pmod != expected) return 225;
+                    }
+                }
+            }
             queue.capacity = 1;
             if (nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
                     &ba, bank_candidates, 0, 0, (int32_t)longword(ram + 0x96880), 10) || queue.count) return 37;
@@ -1804,6 +1824,44 @@ int main(int argc, char **argv)
                                     rendered.nodes, count, rendered.queued, receipt.commands,
                                     !memcmp(&pipeline_frame, &frame, sizeof(frame)));
                             return 59;
+                        }
+                        {
+                            static Nexus_V1_Vdp2SceneFrame live_reference;
+                            scene.work_ram_high = ram;
+                            scene.work_ram_size = (size_t)ram_size;
+                            scene.work_ram_scene_verified = 1;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                !nexus_v1_title_scene_render(&live_reference, &scene, &work, &rendered)) return 231;
+                            scene.live_scene_root = 0x06049b10u;
+                            scene.live_scene_directory = 0x060d0564u;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                !nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                                memcmp(&pipeline_frame, &live_reference, sizeof(live_reference))) return 232;
+                            scene.live_scene_directory += 4;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) || queue.count)
+                                return 233;
+                            scene.live_scene_root = scene.live_scene_directory = 0;
+                            {
+                                static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                Nexus_V1_SceneCamera live_camera;
+                                Nexus_V1_SceneWindow live_window;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                        512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_live_title_scene_render(&pipeline_frame, &scene, &work,
+                                        &camera, camera.origin_translation, camera.angles, 0, 0,
+                                        dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                        &live_camera, &live_window, &rendered) ||
+                                    !rendered.live_nodes_bound ||
+                                    memcmp(&pipeline_frame, &live_reference, sizeof(live_reference))) return 234;
+                            }
+                            scene.work_ram_high = NULL;
+                            scene.work_ram_size = 0;
+                            scene.work_ram_scene_verified = 0;
+                            puts("Live scene placement binding matches the source title projection");
                         }
                         {
                             const char *prefix_path = getenv("FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX");

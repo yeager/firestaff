@@ -32,7 +32,9 @@ def main():
         (work / "native.c").write_text(
             '#include "nexus_v1_title_scene_initial.h"\n'
             '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
-            'uint8_t *r, size_t s, uint8_t *p) { return nexus_v1_title_initial_sound_packet(d,n,r,s,1,p,8); }\n')
+            'uint8_t *r, size_t s, uint8_t *p) { return nexus_v1_title_initial_sound_packet(d,n,r,s,1,p,8); }\n'
+            '__attribute__((visibility("default"))) int enqueue(const uint8_t *d, size_t n, '
+            'uint8_t *r, size_t s, int *slot) { return nexus_v1_title_initial_sound_enqueue(d,n,r,s,1,slot); }\n')
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"), str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
@@ -73,6 +75,45 @@ def main():
         ram[0x82d3c] ^= 1
         if native(data, len(data), ram, len(before), packet) or bytes(packet) != expected:
             raise ValueError("Invalid record changed the packet")
+        enqueue = ctypes.CDLL(str(work / "native.so")).enqueue
+        enqueue.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                            ctypes.c_size_t, ctypes.POINTER(ctypes.c_int)]
+        for free_slot in (0, 17, 63, -1):
+            # Run the retail transport with a controlled queue and retain the
+            # original packet construction and queue implementation.
+            queue_asm = asm.replace("external: .long 0x0601fb3a", "external: .long 0x06023cd8")
+            # The full-queue diagnostic is an external logging call.
+            setup = "    mov.l error_addr,r1\n    mov.l return_pair,r0\n    mov.l r0,@r1\n"
+            setup += "    mov.l queue_base,r1\n    mov #0,r0\n    mov #64,r2\n"
+            setup += "clear_queue:\n    mov.l r0,@r1\n    add #4,r1\n    mov.l r0,@r1\n    add #4,r1\n    dt r2\n    bf clear_queue\n"
+            if free_slot >= 0:
+                setup += "    mov.l queue_free,r1\n    mov #-1,r0\n    mov.w r0,@r1\n"
+            queue_asm = queue_asm.replace("    mov #4,r3", setup + "    mov #4,r3", 1)
+            queue_asm = queue_asm.replace(".section .ram", ".align 2\nerror_addr: .long 0x06024084\n"
+                "queue_base: .long 0x060792ec\n"
+                f"queue_free: .long {0x060792ec + max(free_slot, 0)*8:#x}\n.section .ram", 1)
+            (work / "h.s").write_text(queue_asm)
+            subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True)
+            subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
+                           cwd=work, check=True, stderr=subprocess.DEVNULL)
+            raw = subprocess.run([tools[0], "./h"], cwd=work, capture_output=True,
+                                 check=True, timeout=15).stdout
+            if len(raw) != 0x200000:
+                raise ValueError("Unexpected queue RAM dump size")
+            before, after = raw[:0x100000], raw[0x100000:]
+            ram = ctypes.create_string_buffer(before, len(before))
+            slot = ctypes.c_int(-2)
+            if not enqueue(data, len(data), ram, len(before), ctypes.byref(slot)) or (
+                slot.value != free_slot or ram.raw[0x792ec:0x794ec] != after[0x792ec:0x794ec]
+            ):
+                raise ValueError(f"Queue differs from retail SH-2 for slot {free_slot}")
+            ram[0x82d3c] = bytes([ram[0x82d3c][0] ^ 1])
+            unchanged, slot = ram.raw, ctypes.c_int(-2)
+            if enqueue(data, len(data), ram, len(before), ctypes.byref(slot)) or (
+                ram.raw != unchanged or slot.value != -2
+            ):
+                raise ValueError("Invalid record changed the transport queue")
+        print("PASS: title sound transport queue matches retail SH-2")
         print("PASS: title sound packet matches retail SH-2")
 
 

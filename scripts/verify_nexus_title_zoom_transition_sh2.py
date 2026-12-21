@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the bounded title zoom transition in original SH instructions.
 
-The caller supplies the processed input word and zero R13 at 060408D6.
+The harness supplies the camera word and zero R13 at 060408D6.
 The harness stops before the next state's processing at 060408FA.
 """
 import argparse
@@ -26,11 +26,11 @@ def harness(sample, gate):
     add #2,r1
     mov.l finish_target,r0
     mov.l r0,@r1
-    mov.l input_pointer,r1
-    mov.l input_object,r0
+    mov.l camera_pointer,r1
+    mov.l camera_object,r0
     mov.l r0,@r1
-    mov.l input_object,r1
-    mov.w input_sample,r0
+    mov.l camera_object,r1
+    mov.w camera_word,r0
     mov.w r0,@(2,r1)
     mov.l gate_addr,r1
     mov.w gate_value,r0
@@ -61,8 +61,8 @@ finish:
     .align 2
 end_addr: .long 0x060408fa
 finish_target: .long finish
-input_pointer: .long 0x06064564
-input_object: .long 0x060f0000
+camera_pointer: .long 0x06064564
+camera_object: .long 0x060f0000
 gate_addr: .long 0x06082d18
 state_addr: .long 0x06082d18
 word_addr: .long 0x06082d2e
@@ -71,7 +71,7 @@ second_addr: .long 0x06082d64
 seed_first: .long 0x55667788
 seed_second: .long 0x11223344
 entry: .long 0x060408d6
-input_sample: .word {sample}
+camera_word: .word {sample}
 gate_value: .word {gate}
 word_seed: .word 0x1234
 jump_pc: .word 0xd001
@@ -91,8 +91,16 @@ def main():
     parser.add_argument("--qemu", default="qemu-sh4eb")
     args = parser.parse_args()
     dm = args.dm.resolve(strict=True)
-    if digest(dm.read_bytes()) != DM_HASH:
+    source = dm.read_bytes()
+    if digest(source) != DM_HASH:
         raise ValueError("Retail source identity differs")
+    # Both gates dereference the same camera pointer and read its second word.
+    for offset, instructions in ((0x30856, "d33d62328521e22430278939"),
+                                 (0x308da, "d21c63228531e32030378909"),
+                                 (0x3094c, "06064564")):
+        expected = bytes.fromhex(instructions)
+        if source[offset:offset + len(expected)] != expected:
+            raise ValueError(f"Camera gate instructions differ at {offset:x}")
     commands = [shutil.which(x) for x in
                 (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld")]
     if not all(commands):

@@ -825,13 +825,25 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_zoom_camera_word_from_work_ram(
+    const uint8_t *ram, size_t ram_size, int16_t *word)
+{
+    uint32_t address;
+    if (!ram || ram_size != 0x100000u || !word) return 0;
+    address = (uint32_t)initial_long(ram + 0x64564);
+    if (address < UINT32_C(0x06000000) || address > UINT32_C(0x060ffffc) ||
+        (address & 1u)) return 0;
+    *word = (int16_t)initial_signed_word(ram + (address - UINT32_C(0x06000000)) + 2);
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word)
 {
     uint8_t registers[0x120] = {0};
     uint32_t next;
     uint16_t dirty;
-    if (!verified || ram_size != 0x100000U || input_sample > 36 ||
+    if (!verified || ram_size != 0x100000U || camera_word > 36 ||
         !initial_separate(dm, dm_size, ram, ram_size)) return 0;
     registers[0x98] = ram[0x95310];
     registers[0x99] = ram[0x95311];
@@ -850,13 +862,13 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
 }
 
 int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word)
 {
     if (!nexus_v1_title_zoom_tick_apply(dm, dm_size, ram, ram_size,
-            verified, ticks, input_sample)) return 0;
+            verified, ticks, camera_word)) return 0;
     /* 060408D6..060408F8 follows the zoom call even when the
-     * processed input prevents the transition. R13 is zero on this path. */
-    if (input_sample <= 32 && initial_long(ram + 0x82d18) == 1) {
+     * camera word prevents the transition. R13 is zero on this path. */
+    if (camera_word <= 32 && initial_long(ram + 0x82d18) == 1) {
         initial_store_long(ram + 0x82d18, 2);
         initial_store_word(ram + 0x82d2e, 0xffff);
         initial_store_long(ram + 0x82d64, 0);
@@ -931,6 +943,69 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size) || memcmp(ram + 0x82d3c, record, sizeof(record)))
         return 0;
     memcpy(packet, data, sizeof(data));
+    return 1;
+}
+
+int nexus_v1_title_initial_sound_queue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0601FB20 writes only the first word of each eight-byte entry. */
+    for (unsigned i = 0; i < 64; ++i)
+        initial_store_word(ram + 0x792ecU + 8U * i, 0xffffU);
+    return 1;
+}
+
+int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot)
+{
+    uint8_t packet[8];
+    int result = -1;
+    if (!initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !nexus_v1_title_initial_sound_packet(dm, dm_size, ram, ram_size, verified,
+            packet, sizeof(packet))) return 0;
+    /* 0601FB8E searches for a word of FFFF, independently of the
+     * command-byte queue at 06079B50. */
+    for (unsigned i = 0; i < 64; ++i) {
+        uint8_t *entry = ram + 0x792ecU + 8U * i;
+        if (entry[0] != 0xffU || entry[1] != 0xffU) continue;
+        memcpy(entry, packet, sizeof(packet));
+        result = (int)i;
+        break;
+    }
+    *slot = result;
+    return 1;
+}
+
+int nexus_v1_title_transport_pack(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *packets, size_t capacity, size_t *count)
+{
+    uint8_t staged[64 * 8];
+    size_t n = 0;
+    if (!verified || ram_size != 0x100000U || !count || !packets ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, packets, capacity) ||
+        !initial_separate(ram, ram_size, packets, capacity) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_separate(packets, capacity, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06021582 scans all 64 entries. FFFF in the first word and 09 in
+     * byte two independently suppress a record. The caller receives the
+     * packed byte count and stores the record count in its descriptor. */
+    for (size_t i = 0; i < 64; ++i) {
+        const uint8_t *entry = ram + 0x792ecU + i * 8U;
+        if ((entry[0] == 0xffU && entry[1] == 0xffU) || entry[2] == 9U) continue;
+        memcpy(staged + n * 8U, entry, 8);
+        ++n;
+    }
+    if (capacity < n * 8U) return 0;
+    memcpy(packets, staged, n * 8U);
+    *count = n;
     return 1;
 }
 
@@ -1132,6 +1207,25 @@ publish:
 failed:
     free(staged);
     return 0;
+}
+
+int nexus_v1_title_initial_vram_descriptor(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    uint8_t *record;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0602273E writes the NBG0 rectangle and selects it at 060795B0. */
+    record = ram + 0x7965c;
+    initial_store_long(record, 0x25e00000u);
+    initial_store_long(record + 4, 512);
+    initial_store_long(record + 8, 320);
+    initial_store_long(record + 12, 224);
+    initial_store_word(record + 16, 0);
+    initial_store_word(record + 18, 0);
+    initial_store_long(ram + 0x795b0, 0x0607965cu);
+    return 1;
 }
 
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
@@ -1474,7 +1568,7 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     static const uint8_t configs[3][32] = {
         {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
          [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
-        {[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
+        {[5]=1,[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
          [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0},
         {[5]=1,[12]=0x25,[13]=0xe6,[16]=0x25,[17]=0xe6,
          [20]=0x25,[21]=0xe6,[24]=0x25,[25]=0xe6}

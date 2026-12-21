@@ -213,6 +213,44 @@ static int graph_verified_level(const uint8_t *dgn, size_t size)
     return hash == UINT64_C(0xe715281f66445610);
 }
 
+/* FNV-1a receipts for the SHA-256 authenticated Japanese DGN corpus in
+ * firestaff_known_hashes.c. Directory relocation uses the same header layout
+ * on each level. Title graph publication remains restricted to LEV00. */
+static int graph_verified_directory_level(const uint8_t *dgn, size_t size)
+{
+    static const struct { size_t size; uint64_t hash; } levels[] = {
+        {147456u, UINT64_C(0xe715281f66445610)},
+        {280576u, UINT64_C(0xb408ce5cc58f003a)},
+        {272384u, UINT64_C(0xb821ceec23676e93)},
+        {290816u, UINT64_C(0x2ddba657f971d281)},
+        {245760u, UINT64_C(0x545dc9b3c74dde22)},
+        {266240u, UINT64_C(0x45cde1de3f25e175)},
+        {239616u, UINT64_C(0x0c546b2a836d9c3e)},
+        {258048u, UINT64_C(0x73d059b4db40c69e)},
+        {303104u, UINT64_C(0x48eb598f0abaa771)},
+        {288768u, UINT64_C(0x8d0abf766ddf32a3)},
+        {290816u, UINT64_C(0xdc236de6ba6033c6)},
+        {278528u, UINT64_C(0x5227b99ec393e857)},
+        {321536u, UINT64_C(0x2cbae37292507e91)},
+        {256000u, UINT64_C(0xb3e40f98eb1dd717)},
+        {253952u, UINT64_C(0x1d01bb3043233d42)},
+        {270336u, UINT64_C(0xe1a77484148e8301)}
+    };
+    uint64_t hash = UINT64_C(1469598103934665603);
+    int possible = 0;
+    if (!dgn) return 0;
+    for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]); ++i)
+        if (levels[i].size == size) possible = 1;
+    if (!possible) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= dgn[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]); ++i)
+        if (levels[i].size == size && levels[i].hash == hash) return 1;
+    return 0;
+}
+
 static void graph_store_word(uint8_t *p, uint16_t value)
 {
     p[0] = (uint8_t)(value >> 8);
@@ -247,7 +285,7 @@ int nexus_v1_title_scene_directory_base(const uint8_t *dgn, size_t size,
     uint32_t level_address, uint32_t *output)
 {
     uint32_t work_size, block, directory_size;
-    if (!output || !graph_verified_level(dgn, size) ||
+    if (!output || !graph_verified_directory_level(dgn, size) ||
         !graph_range(level_address, 24)) return 0;
     /* DGN header +10 is the size of the first work-RAM section.
      * The relocated Structure3 directory follows that section. */

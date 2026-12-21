@@ -32,7 +32,7 @@ static int32_t grid_height(const uint8_t *cell)
 }
 
 static int flat_source(const uint8_t *dgn, size_t size, const uint8_t *live_grid,
-    unsigned x, unsigned z,
+    unsigned x, unsigned z, int referenced,
     const uint8_t **out_cell, const uint8_t **out_model, uint32_t *out_index)
 {
     const uint8_t *header, *structure, *grid, *model, *cell;
@@ -58,7 +58,7 @@ static int flat_source(const uint8_t *dgn, size_t size, const uint8_t *live_grid
         return 0;
     grid = live_grid ? live_grid : structure + grid_offset;
     cell = grid + 8 * (z * 64 + x);
-    if (!(cell[4] & 0x80)) return 0;
+    if (!referenced && !(cell[4] & 0x80)) return 0;
     index = (((uint32_t)cell[5] << 4) | (cell[6] >> 4)) & 0xfff;
     if (index >= count) return 0;
     model = structure + model_offset + (size_t)index * 24;
@@ -73,19 +73,20 @@ int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
 {
     const uint8_t *cell, *model;
     uint32_t index;
-    if (!key || !flat_source(dgn, size, NULL, x, z, &cell, &model, &index)) return 0;
+    if (!key || !flat_source(dgn, size, NULL, x, z, 0, &cell, &model, &index)) return 0;
     *key = (uint16_t)word16(model);
     return 1;
 }
 
 static int flat_placement(const uint8_t *dgn, size_t size, const uint8_t *grid,
-    unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output, uint16_t *key)
+    unsigned x, unsigned z, int referenced, Nexus_V1_FlatScenePlacement *output, uint16_t *key)
 {
     const uint8_t *cell, *model;
     uint32_t index;
     int32_t elevation;
     Nexus_V1_FlatScenePlacement placement;
-    if (!output || !key || !flat_source(dgn, size, grid, x, z, &cell, &model, &index)) return 0;
+    if (!output || !key || !flat_source(dgn, size, grid, x, z, referenced,
+            &cell, &model, &index)) return 0;
     /* SH-2 0601300e..06013024 averages the four generated vertex heights.
      * Directional steps use the adjacent height when it exists. */
     elevation = grid_height(cell);
@@ -125,7 +126,7 @@ static int flat_placement(const uint8_t *dgn, size_t size, const uint8_t *grid,
 int nexus_v1_flat_scene_placement_keyed(const uint8_t *dgn, size_t size,
     unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output, uint16_t *key)
 {
-    return flat_placement(dgn, size, NULL, x, z, output, key);
+    return flat_placement(dgn, size, NULL, x, z, 0, output, key);
 }
 
 int nexus_v1_flat_scene_placement_live(const uint8_t *dgn, size_t size,
@@ -133,7 +134,15 @@ int nexus_v1_flat_scene_placement_live(const uint8_t *dgn, size_t size,
     Nexus_V1_FlatScenePlacement *output, uint16_t *key)
 {
     if (!grid || grid_size != 64u * 64u * 8u) return 0;
-    return flat_placement(dgn, size, grid, x, z, output, key);
+    return flat_placement(dgn, size, grid, x, z, 0, output, key);
+}
+
+int nexus_v1_flat_scene_referenced_live(const uint8_t *dgn, size_t size,
+    const uint8_t *grid, size_t grid_size, unsigned x, unsigned z,
+    Nexus_V1_FlatScenePlacement *output, uint16_t *key)
+{
+    if (!grid || grid_size != 64u * 64u * 8u) return 0;
+    return flat_placement(dgn, size, grid, x, z, 1, output, key);
 }
 
 int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,

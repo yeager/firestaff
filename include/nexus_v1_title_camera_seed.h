@@ -24,6 +24,13 @@ int nexus_v1_title_pose_apply(uint8_t *work_ram_high, size_t ram_size, int verif
  * First translation is retained. Failure leaves RAM unchanged. */
 int nexus_v1_title_camera_apply(uint8_t *work_ram_high, size_t ram_size, int verified);
 
+/* Apply the X/Z stores of 0601ABC0 to the active pose from its live
+ * placement. The vertical coordinate and angles remain independently owned.
+ * The retail program and its live instructions must match. Failure leaves
+ * work RAM unchanged. */
+int nexus_v1_title_placement_xz_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *work_ram_high, size_t ram_size, int verified);
+
 /* Initialize projection and camera at the admitted zero-mode title boundary.
  * The loader and allocator must have established the source objects and
  * pointers. DM.BIN is a separate immutable source. Failure preserves RAM. */

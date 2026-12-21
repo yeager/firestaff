@@ -164,6 +164,45 @@ static void store16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)value;
 }
 
+int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_count,
+    uint32_t *index)
+{
+    unsigned selector;
+    if (!record || !index || record[0] != 0x12u || (record[9] & 0x60u) != 0x60u)
+        return 0;
+    selector = record[(record[9] & 8u) ? 7u : 6u];
+    if (selector == 255u || selector >= mesh_count) return 0;
+    *index = selector;
+    return 1;
+}
+
+int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
+{
+    uint8_t result[24];
+    unsigned kind, selector;
+    if (!slot || !node || slot[0] != 0x12u || read16(node + 20) != 0) return 0;
+    kind = (slot[9] & 0x60u) >> 5;
+    if (kind == 3u) return 0;
+    selector = slot[(slot[9] & 8u) ? 7u : 6u];
+    memcpy(result, node, sizeof(result));
+    /* SH-2 060161ee..060162ac initializes the procedural type-0x12
+     * record. The caller retains the other temporary words. */
+    store16(result, (uint16_t)signed_byte(slot[4]));
+    store16(result + 2, (uint16_t)signed_byte(slot[5]));
+    store16(result + 4, (uint16_t)kind);
+    store16(result + 6, selector == 255u ? (uint16_t)resource_offset :
+        (uint16_t)((int32_t)selector + resource_offset + texture_offset));
+    store16(result + 8, (slot[9] & 0x80u) ? 0x6088u : 0x60a8u);
+    store16(result + 10, (uint16_t)((uint16_t)slot[8] << 8));
+    store16(result + 12, slot[10]);
+    store16(result + 14, slot[11]);
+    memset(result + 16, 0, 4);
+    store16(result + 22, UINT16_MAX);
+    memcpy(node, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
 {
@@ -473,6 +512,21 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
     return 1;
 }
 
+int nexus_v1_structure1f12_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output)
+{
+    uint8_t position_input[24];
+    if (!node || read16(node + 4) > 2u) return 0;
+    /* The position branches at 060139f8..06013afa use the same offsets
+     * for procedural kinds 0, 1 and 2. The texture helper checks kind 2. */
+    memcpy(position_input, node, sizeof(position_input));
+    store16(position_input + 4, 2);
+    return nexus_v1_floor_texture_position_from_work_ram(dm, dm_size, ram, size,
+        verified, parent_address, position_input, grid_x, grid_z, output);
+}
+
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
 {
@@ -532,6 +586,34 @@ int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
     result.vertex_count = 4u;
     result.face_count = 1u;
     result.auxiliary[2] = 0x10000;
+    *cache = result;
+    return 1;
+}
+
+int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    int32_t x, z;
+    if (!temporary || !cache || read16(temporary + 4) != 0u) return 0;
+    /* SH-2 060aec6..060af56 constructs the horizontal quad for kind zero. */
+    x = (int32_t)signed_word(temporary + 12) * 512;
+    z = (int32_t)signed_word(temporary + 14) * 512;
+    result.flags = 0x100u;
+    result.vertex_count = 4;
+    result.face_count = 1;
+    result.auxiliary[1] = 65536;
+    result.geometry.vertices[0][0] = -x;
+    result.geometry.vertices[0][2] = -z;
+    result.geometry.vertices[1][0] = x;
+    result.geometry.vertices[1][2] = -z;
+    result.geometry.vertices[2][0] = x;
+    result.geometry.vertices[2][2] = z;
+    result.geometry.vertices[3][0] = -x;
+    result.geometry.vertices[3][2] = z;
+    for (unsigned i = 0; i < 4; ++i) result.geometry.face[i] = (uint16_t)i;
+    result.geometry.face[4] = (uint16_t)read16(temporary + 8);
+    result.geometry.face[5] = (uint16_t)read16(temporary + 6);
     *cache = result;
     return 1;
 }

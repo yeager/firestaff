@@ -82,6 +82,7 @@ int main(void)
         const Nexus_V1_SceneShadeState light = {0x80000, 0x1814};
         uint16_t table = 0;
         assert(nexus_v1_scene_shade_table(27, depths, &light, &table) && table == 0x181a);
+        assert(nexus_v1_scene_shade_table(0x8000001bu, depths, &light, &table) && table == 0x1818);
         assert(nexus_v1_scene_shade_table(27, behind_light, &light, &table) && table == 0x1814);
         assert(!nexus_v1_scene_shade_table(27, NULL, &light, &table) && table == 0x1814);
     }

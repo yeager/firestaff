@@ -5,6 +5,7 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_scene_load.h"
+#include "nexus_v1_saturn_position.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -102,6 +103,33 @@ int nexus_v1_title_pose_apply(uint8_t *ram, size_t size, int verified)
     for (size_t i = 0; i < 3; ++i)
         camera_store_long(ram + 0x4be38 + i * 4, (uint32_t)pose.origin_translation[i]);
     camera_store_word(p + 12, pose.angles[0]);
+    return 1;
+}
+
+int nexus_v1_title_placement_xz_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t size, int verified)
+{
+    Nexus_V1_TitleInitialPosePointers pointers;
+    uint32_t pose, slot, placement;
+    int32_t position[3];
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    if (!verified || !ram || size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < size) ||
+        !nexus_v1_title_initial_pose_pointers(dm, dm_size, &pointers) ||
+        memcmp(ram + 0x1abc0, dm + 0xabc0, 0x64)) return 0;
+    pose = camera_long(ram + 0x6455c);
+    slot = camera_long(ram + 0x64568);
+    placement = camera_long(ram + 0x64564);
+    if (pose != pointers.pose || camera_long(ram + 0x64560) != pose ||
+        slot > UINT32_MAX - 40u || placement != slot + 40u ||
+        !camera_pointer(ram, pose, 20) ||
+        !camera_pointer(ram, placement, 16) ||
+        camera_ranges_overlap(pose, 20, placement, 16) ||
+        !nexus_v1_saturn_placement_position(
+            ram + (placement - 0x06000000u), 16, 0, position)) return 0;
+    camera_store_long(ram + (pose - 0x06000000u), (uint32_t)position[0]);
+    camera_store_long(ram + (pose - 0x06000000u) + 8, (uint32_t)position[2]);
     return 1;
 }
 

@@ -20,6 +20,14 @@ int main(void) {
     for (i = 0; i < 12; ++i) CHECK(composed[i] == translated[i]);
     CHECK(!nexus_v1_fixed_compose(NULL, matrix, composed));
     {
+        int32_t left[12] = {INT32_MAX, INT32_MAX, INT32_MAX, 0};
+        int32_t right[12] = {131072, 0, 0, 0, 0, 131072, 0, 0, 0, 0, 131072, 0};
+        CHECK(!nexus_v1_fixed_compose(left, right, composed));
+        CHECK(nexus_v1_fixed_compose_sh2(left, right, left));
+        CHECK(left[0] == -2 && left[1] == -2 && left[2] == -2);
+        CHECK(!nexus_v1_fixed_compose_sh2(NULL, right, left));
+    }
+    {
         const int32_t vertices[2][3] = {{65536, -65536, 65536}, {0, 0, 65536}};
         const int32_t invalid[2][3] = {{65536, 0, 65536}, {0, 0, 0}};
         uint32_t table[2] = {UINT32_C(0x12345678), UINT32_C(0x12345678)};

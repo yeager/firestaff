@@ -28,7 +28,7 @@ int nexus_v1_scene_view_transforms(
     if (!nexus_v1_scene_node_transforms(memory, memory_size, base, root, dm_bin, dm_size,
                                        scene_parent, nodes, n, &n)) goto done;
     for (i = 0; i < n; ++i) {
-        if (!nexus_v1_fixed_compose(view, nodes[i].matrix, composed)) goto done;
+        if (!nexus_v1_fixed_compose_sh2(view, nodes[i].matrix, composed)) goto done;
         memcpy(nodes[i].matrix, composed, sizeof(composed));
     }
     memcpy(output, nodes, n * sizeof(*nodes));

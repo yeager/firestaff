@@ -1,0 +1,233 @@
+#include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_title_scene_live_binding.h"
+#include "nexus_v1_scene_node.h"
+#include "nexus_v1_scene_project_bound_node.h"
+#include "nexus_v1_flat_scene_placement.h"
+#include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_scene_placement_list.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t ram[0x100000], dm[555144], dgn[280576];
+static uint8_t level_data[321536];
+static Nexus_V1_Level level;
+static Nexus_V1_TitleSceneNode nodes[256];
+static Nexus_V1_TitleSceneTransform transforms[256];
+static Nexus_V1_SceneTransform live[257];
+static Nexus_V1_DgnStructure3Vector vertices[4096], normals[4096], camera[4096], saved_camera[4096];
+static Nexus_V1_DgnStructure3Face faces[4096];
+static uint16_t screen[4096][2], saved_screen[4096][2];
+static unsigned masks[4096], saved_masks[4096];
+static uint32_t flags[4096], saved_flags[4096];
+
+static uint32_t read_be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+static unsigned read_be16(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static int check_type12_catalog(const uint8_t *dgn_bytes, size_t size)
+{
+    size_t start, table, records, meshes;
+    unsigned counts[3], mesh_count;
+    if (size < 32u) return 0;
+    start = (size_t)read_be16(dgn_bytes + 12) * 2048u;
+    meshes = (size_t)read_be16(dgn_bytes + 28) * 2048u;
+    if (start > size || size - start < 0x38u || meshes > size || size - meshes < 4u) return 0;
+    table = start + read_be32(dgn_bytes + start + 0x34);
+    if (table > size || size - table < 16u) return 0;
+    for (unsigned i = 0; i < 3; ++i) counts[i] = read_be16(dgn_bytes + table + 4 + i * 2);
+    records = table + 16u + counts[0] * 8u + counts[1] * 12u;
+    mesh_count = read_be32(dgn_bytes + meshes);
+    if (records > size || (size_t)counts[2] * 16u > size - records) return 0;
+    for (unsigned i = 0; i < counts[2]; ++i) {
+        const uint8_t *record = dgn_bytes + records + i * 16u;
+        uint32_t index;
+        if (record[0] != 0x12u) return 0;
+        if ((record[9] & 0x60u) == 0x60u &&
+            (!nexus_v1_structure1f12_mesh_index(record, mesh_count, &index) ||
+             index != record[(record[9] & 8u) ? 7u : 6u])) return 0;
+    }
+    return 1;
+}
+
+static int check_projections(const uint32_t *addresses, size_t count, uint32_t directory)
+{
+    const int32_t identity[12] = {65536,0,0,0,0,65536,0,0,0,0,65536,0};
+    const int32_t direction[3] = {0,0,0};
+    Nexus_V1_SceneNodeProjectionBuffers b = {
+        vertices, normals, faces, 4096, 4096, 4096, camera, screen, masks, 4096, flags, 4096
+    };
+    size_t walked = 0, accepted = 0;
+    if (!nexus_v1_scene_node_transforms(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
+            dm, sizeof(dm), identity, live, 257, &walked) || walked != count + 1) return 0;
+    for (size_t i = 1; i + 1 < count; ++i) {
+        Nexus_V1_DgnStructure3MeshEntryReceipt bound, direct;
+        size_t nv, nf;
+        if (live[i + 1].address != addresses[i]) return 0;
+        memset(camera, 0, sizeof(camera)); memset(screen, 0, sizeof(screen));
+        if (!nexus_v1_scene_project_bound_node(&live[i + 1], ram, sizeof(ram), 0x06000000u,
+                directory, &level, dgn, sizeof(dgn), direction, -0x140000, -0x1999,
+                -0x3e800, -0x3e800, 256, 256, &b, &bound)) return 0;
+        nv = (size_t)bound.vertex_count; nf = (size_t)bound.face_count;
+        memcpy(saved_camera, camera, sizeof(camera)); memcpy(saved_screen, screen, sizeof(screen));
+        memcpy(saved_masks, masks, sizeof(masks)); memcpy(saved_flags, flags, sizeof(flags));
+        memset(camera, 0, sizeof(camera)); memset(screen, 0, sizeof(screen));
+        if (!nexus_v1_scene_project_entry((int)bound.entry_index, live[i + 1].matrix, &level,
+                dgn, sizeof(dgn), direction, -0x140000, -0x1999, -0x3e800, -0x3e800,
+                256, 256, &b, &direct) || direct.vertex_count != bound.vertex_count ||
+            direct.face_count != bound.face_count || memcmp(camera, saved_camera, nv * sizeof(*camera)) ||
+            memcmp(screen, saved_screen, nv * sizeof(*screen)) ||
+            memcmp(masks, saved_masks, nv * sizeof(*masks)) ||
+            memcmp(flags, saved_flags, nf * sizeof(*flags))) return 0;
+        ++accepted;
+    }
+    return accepted == count - 2;
+}
+
+static int read_exact(const char *path, uint8_t *data, size_t size)
+{
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fread(data, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    uint32_t root = 0, directory = 0, addresses[256], walk[257];
+    size_t count = 0, walked = 0;
+    int moved = argc == 5 && !strcmp(argv[1], "--moved");
+    int first = moved ? 2 : 1;
+    Nexus_V1_TitleSceneRenderInput scene = {0};
+    if (argc == 3 && !strcmp(argv[1], "--directory")) {
+        FILE *f = fopen(argv[2], "rb");
+        size_t size;
+        uint32_t expected;
+        if (!f) return 6;
+        size = fread(level_data, 1, sizeof(level_data), f);
+        if (ferror(f) || fgetc(f) != EOF) { fclose(f); return 6; }
+        fclose(f);
+        expected = 0x06010000u + ((uint32_t)level_data[0x10] << 24) +
+            ((uint32_t)level_data[0x11] << 16) + ((uint32_t)level_data[0x12] << 8) +
+            level_data[0x13];
+        if (!nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
+            directory != expected || !check_type12_catalog(level_data, size)) return 7;
+        /* LEV08 contains two references to a canonical cell without bit 7. */
+        if (size == 303104u) {
+            size_t start = (((size_t)level_data[12] << 8) | level_data[13]) * 2048u;
+            size_t offset = ((size_t)level_data[start + 20] << 24) |
+                ((size_t)level_data[start + 21] << 16) |
+                ((size_t)level_data[start + 22] << 8) | level_data[start + 23];
+            const uint8_t *grid = level_data + start + offset;
+            Nexus_V1_FlatScenePlacement placement;
+            uint16_t key;
+            if (start + offset + 32768u > size || (grid[253u * 8u + 4u] & 0x80u) ||
+                nexus_v1_flat_scene_placement_live(level_data, size, grid, 32768,
+                    61, 3, &placement, &key) ||
+                !nexus_v1_flat_scene_referenced_live(level_data, size, grid, 32768,
+                    61, 3, &placement, &key) || placement.structure1a_index != 0) return 10;
+        }
+        level_data[0] ^= 1;
+        if (nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
+            directory != expected) return 8;
+        return 0;
+    }
+    if (argc == 4 && !strcmp(argv[1], "--position12")) {
+        uint8_t temporary[24] = {0};
+        Nexus_V1_FloorTexturePosition position;
+        Nexus_V1_FloorTextureCache cache;
+        uint32_t parent, mesh_index;
+        if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
+            !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
+            !nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram, sizeof(ram),
+                1, parent, temporary, 24, 40, &position)) return 14;
+        for (unsigned j = 0; j < 3; ++j)
+            if ((uint32_t)position.xyz[j] != read_be32(ram + 0x6769c + 12 + j * 4)) return 15;
+        if (!nexus_v1_structure1f12_mesh_index(ram + 0x650a4, 65, &mesh_index) ||
+            mesh_index != 39u || read_be32(ram + 0x6769c + 24) != 0x0606a564u ||
+            !nexus_v1_structure1f12_ground_cache(temporary, &cache) ||
+            read_be32(ram + 0x6a56c) != 0x0606a58cu ||
+            read_be32(ram + 0x6a574) != 0x0606a5bcu ||
+            read_be32(ram + 0x6a578) != 0x0606a5c8u) return 16;
+        for (unsigned j = 0; j < 12; ++j)
+            if ((uint32_t)cache.geometry.vertices[j / 3][j % 3] !=
+                read_be32(ram + 0x6a58c + j * 4)) return 17;
+        for (unsigned j = 0; j < 6; ++j)
+            if (cache.geometry.face[j] != ((unsigned)ram[0x6a5bc + j * 2] << 8 |
+                    ram[0x6a5bd + j * 2])) return 18;
+        for (unsigned j = 0; j < 3; ++j)
+            if ((uint32_t)cache.auxiliary[j] != read_be32(ram + 0x6a5c8 + j * 4)) return 19;
+        puts("Captured type-0x12 position verified");
+        return 0;
+    }
+    if ((!moved && argc != 4) || !read_exact(argv[first], ram, sizeof(ram)) ||
+        !read_exact(argv[first + 1], dm, sizeof(dm)) || !read_exact(argv[first + 2], dgn, sizeof(dgn)) ||
+        nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||
+        !nexus_v1_title_scene_graph_from_work_ram(dgn, sizeof(dgn), ram, sizeof(ram),
+            1, 29, moved ? 46 : 47, 5, nodes, 256, &count) || count != (moved ? 18u : 17u) ||
+        !nexus_v1_scene_node_walk(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
+            walk, 257, &walked) || walked != count + 1 ||
+        !nexus_v1_title_scene_resolve_live_nodes(nodes, count, ram, sizeof(ram), 1,
+            dm, sizeof(dm), &level, dgn, sizeof(dgn), &root, &directory) ||
+        root != 0x06049b10u || (!moved && directory != 0x060d2288u) ||
+        !nexus_v1_title_scene_bind_live_nodes(nodes, count, ram, sizeof(ram), 1,
+            root, directory, &level, dgn, sizeof(dgn), addresses, 256)) return 1;
+    for (size_t i = 0; i < count; ++i) {
+        if (addresses[i] != walk[i + 1]) return 2;
+        transforms[i].node = nodes[i];
+    }
+    if (moved) {
+        /* Captured slot 37, checked against the SH-2 initializer. */
+        static const uint8_t expected[24] = {
+            0,0,0,0,0,0,1,0x4c, 0x60,0xa8,0,0,0,0x50,0,0x50,
+            0,0,0,0,0,0,0xff,0xff
+        };
+        uint8_t temporary[24] = {0};
+        Nexus_V1_Structure1F12Placement placements[4];
+        size_t found = 0;
+        uint32_t context = read_be32(ram + 0x6457c) - 0x06000000u;
+        const uint8_t *slots = ram + (read_be32(ram + context + 0x28) - 0x06000000u);
+        const uint8_t *rows = ram + (read_be32(ram + context + 0x24) - 0x06000000u);
+        const uint8_t *grid = ram + (read_be32(ram + context + 0x14) - 0x06000000u);
+        if (!nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            memcmp(temporary, expected, sizeof(expected))) return 11;
+        temporary[20] = 1;
+        if (nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary)) return 12;
+        if (!nexus_v1_structure1f12_list_live(dgn, sizeof(dgn), 0, 0, 63, 63,
+                slots, rows, grid, placements, 4, &found) || found != 4 ||
+            !nexus_v1_structure1f12_list_live(dgn, sizeof(dgn), 24, 40, 24, 40,
+                slots, rows, grid, placements, 4, &found) || found != 1 ||
+            placements[0].slot_index != 37 || placements[0].source_index != 1 ||
+            placements[0].kind != 0 || memcmp(placements[0].record, ram + 0x650b8, 16)) return 13;
+    }
+    if (!check_projections(addresses, count, directory)) return 9;
+    scene.nodes = transforms;
+    scene.node_count = count;
+    scene.work_ram_high = ram;
+    scene.work_ram_size = sizeof(ram);
+    scene.work_ram_scene_verified = 1;
+    scene.level = &level;
+    scene.dgn = dgn;
+    scene.dgn_size = sizeof(dgn);
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root != root || scene.live_scene_directory != directory) return 3;
+    scene.live_scene_root = scene.live_scene_directory = 0;
+    transforms[1].node.placement.position[0] ^= 1;
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root || scene.live_scene_directory) return 4;
+    transforms[1].node.placement.position[0] ^= 1;
+    ram[directory - 0x06000000u + 4] ^= 1;
+    nexus_v1_scene_resolve_render_binding(&scene, dm, sizeof(dm));
+    if (scene.live_scene_root || scene.live_scene_directory) return 5;
+    printf("%zu live gameplay nodes and relocated LEV01 directory verified\n", count);
+    return 0;
+}

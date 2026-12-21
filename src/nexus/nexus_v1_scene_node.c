@@ -220,6 +220,34 @@ int nexus_v1_scene_node_transform_sh2(const Nexus_V1_SceneNode *node,
     return node_transform(node, dm_bin, size, parent, output, 1);
 }
 
+int nexus_v1_scene_node_publish_bounds(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const int32_t world[12])
+{
+    int32_t camera[12], view[12], local_world[12];
+    uint32_t slot;
+    size_t view_offset, world_offset;
+    if (!ram || size != 0x100000u || !verified || !world || (node_address & 3u) ||
+        node_address < UINT32_C(0x06000000) ||
+        node_address > UINT32_C(0x060ffffc) - 48u) return 0;
+    slot = longword(ram + 0x971d4);
+    if (slot > 1u) return 0;
+    view_offset = 0x97114u + slot * 48u;
+    world_offset = 0x97174u + slot * 48u;
+    for (size_t i = 0; i < 12; ++i) {
+        camera[i] = signed_long(ram + 0x969d4 + 4*i);
+        local_world[i] = world[i];
+    }
+    if (!nexus_v1_fixed_compose_sh2(camera, local_world, view)) return 0;
+    for (size_t i = 0; i < 12; ++i) {
+        write_long(ram + view_offset + 4*i, (uint32_t)view[i]);
+        write_long(ram + world_offset + 4*i, (uint32_t)local_world[i]);
+    }
+    write_long(ram + 0x971d8, 1);
+    write_long(ram + 0x971d4, slot ^ 1u);
+    write_long(ram + 0x97110, node_address);
+    return 1;
+}
+
 int nexus_v1_scene_node_transforms(const uint8_t *memory, size_t memory_size,
                                    uint32_t base, uint32_t root,
                                    const uint8_t *dm_bin, size_t dm_size,

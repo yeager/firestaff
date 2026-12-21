@@ -20,6 +20,24 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t argument5,
     uint32_t argument6);
+/* Register the second bounds node as the interrupt callback and identify
+ * the first direct call at 06089D7C..06089DA0. The caller delivers the
+ * notification to 21000000 and services the hardware wait before advancing
+ * to the face-flag pass. The callback may run during the direct call. */
+typedef struct Nexus_V1_SceneBoundsBatch {
+    uint32_t target, direct_node, callback_node;
+    uint16_t notification;
+} Nexus_V1_SceneBoundsBatch;
+int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
+    uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch);
+/* Resolve the node and two matrix-stack arguments passed to 06089D4C by
+ * the call sites at 06089554 and 06089C62. The byte at 060971D7 selects
+ * the stack slot using the SH-2 signed-byte offset. */
+typedef struct {
+    uint32_t node, argument5, argument6;
+} Nexus_V1_SceneBoundsCall;
+int nexus_v1_scene_bounds_call_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsCall *call);
 /* Resolve the optional bounds callback at 06089DFE..06089E2C.
  * The frame supplies the R9 record and the word at the caller's stack
  * pointer. A skipped callback is a successful result with invoke == 0. */
@@ -76,6 +94,11 @@ typedef struct {
     int32_t depth_bias;
     uint16_t table_base;
 } Nexus_V1_SceneShadeState;
+
+/* Return the raw R11 lighting index at 0608F2F4. The source reverses the
+ * visibility byte for accepted backfaces before calculating the index. */
+int nexus_v1_scene_shade_index(uint32_t visibility, const int32_t depths[4],
+    int32_t depth_bias, uint32_t *index);
 
 /* Compute the per-face Gouraud table address using the retained visibility
  * and camera depths. The caller binds the lighting state to this scene. */
