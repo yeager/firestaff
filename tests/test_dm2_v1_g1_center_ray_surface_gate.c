@@ -42,10 +42,64 @@ static int fetch_palette(void *user, int index, uint8_t palette[16],
     return *hash != 0u ? 0 : -1;
 }
 
+static int test_megacd_stair_source_gate(void)
+{
+    static uint8_t map_bytes[4 + 0x3093 + 2] = { 0, 0, 0x30, 0x93 };
+    DM2_V1_AssetLoader loader = { 0 };
+    DM2_V1_DungeonData dungeon = { 0 };
+    loader.data = map_bytes;
+    loader.loaded = 1;
+    loader.big_endian = 1;
+    loader.gdat_version = 5;
+    dungeon.raw_data = map_bytes;
+    dungeon.raw_size = sizeof(map_bytes);
+    dungeon.raw_map_data_base = 4;
+    dungeon.raw_map_data_byte_count = 0x3093;
+    dungeon.raw_map_data_source_bound = 1;
+    dungeon.square_bytes = 1;
+    dungeon.words_big_endian = dungeon.source_words_big_endian = 1;
+#define MEGACD_GATE() dm2_v1_viewport_g1_stair_source_platform( \
+    DM2_PLATFORM_MEGACD_JA, &loader, &dungeon)
+    if (!MEGACD_GATE() ||
+        dm2_v1_viewport_g1_stair_source_platform(DM2_PLATFORM_MEGACD_JA, NULL, &dungeon) ||
+        dm2_v1_viewport_g1_stair_source_platform(DM2_PLATFORM_MEGACD_JA, &loader, NULL))
+        return 0;
+    loader.gdat_version = 4;
+    if (MEGACD_GATE()) return 0;
+    loader.gdat_version = 5;
+    loader.big_endian = 0;
+    if (MEGACD_GATE()) return 0;
+    loader.big_endian = 1;
+    loader.loaded = 0;
+    if (MEGACD_GATE()) return 0;
+    loader.loaded = 1;
+    dungeon.raw_map_data_source_bound = 0;
+    if (MEGACD_GATE()) return 0;
+    dungeon.raw_map_data_source_bound = 1;
+    dungeon.source_words_big_endian = 0;
+    if (MEGACD_GATE()) return 0;
+    dungeon.source_words_big_endian = 1;
+    dungeon.square_bytes = 2;
+    if (MEGACD_GATE()) return 0;
+    dungeon.square_bytes = 1;
+    map_bytes[3] = 0x94;
+    if (MEGACD_GATE()) return 0;
+    map_bytes[3] = 0x93;
+    --dungeon.raw_size;
+    if (MEGACD_GATE()) return 0;
+#undef MEGACD_GATE
+    return 1;
+}
+
 int main(void)
 {
     DM2_V1_ViewportState viewport;
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+
+    if (!test_megacd_stair_source_gate()) {
+        fputs("FAIL: Mega CD stair source gate\n", stderr);
+        return 1;
+    }
 
     if (dm2_v1_viewport_g1_tile_class_to_square_type(0u) != DM2_SQUARE_WALL ||
         dm2_v1_viewport_g1_tile_class_to_square_type(1u) != DM2_SQUARE_FLOOR ||

@@ -190,6 +190,66 @@ static int test_towns_stair_rows(void)
     return 1;
 }
 
+/* A missing f5c front image selects f7c with horizontal blitmode 1.
+ * Both fields point to the same synthetic asymmetric image so the direct
+ * and fallback raster can be compared pixel for pixel. */
+static int test_stair_front_fallback(void)
+{
+    uint8_t bytes[544] = {0};
+    uint8_t direct[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint8_t mirrored[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x51, 0, 0, 1 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x50, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader = {0};
+    DM2_V1_ViewportState viewport;
+    DM2_V1_InterfaceRect rect;
+    int16_t sx, sy;
+    DM2_ViewSquare *square = NULL;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[4] = bytes[6] = 0x37; bytes[5] = bytes[7] = 3;
+    bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x12, 256);
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
+    if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, 0x337, 16, 16,
+                                                  &rect, &sx, &sy) ||
+        sx != 0 || sy != 0 || rect.w != 16 || rect.h != 16) return 0;
+    memset(direct, 0x5a, sizeof(direct));
+    dm2_v1_viewport_init(&viewport, direct, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+        0xffu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+    viewport.party_dir = 1;
+    for (int i = 0; i < DM2_SQ_COUNT; ++i)
+        if (dm2_v1_viewport_skproject_cell_for_square(i) == 5)
+            square = &viewport.squares[i];
+    if (!square) return 0;
+    square->towns_stair_source_bound = 1;
+    square->g1_terrain_source_tile = 0x60;
+    if (dm2_v1_render_towns_stair(&viewport, 5) != 1) return 0;
+    memset(mirrored, 0x5a, sizeof(mirrored));
+    viewport.framebuffer = mirrored;
+    entries[1].cls4 = 0xfe; /* Direct f5c field is absent. */
+    if (dm2_v1_render_towns_stair(&viewport, 5) != 1) return 0;
+    int first = rect.y * DM2_VP_WIDTH + rect.x;
+    if (direct[first] == direct[first + 15]) return 0;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x)
+            if (mirrored[first + y * DM2_VP_WIDTH + x] !=
+                direct[first + y * DM2_VP_WIDTH + rect.w - 1 - x]) return 0;
+    entries[2].cls4 = 0xfd; /* Neither source image exists. */
+    return dm2_v1_render_towns_stair(&viewport, 5) == -1 &&
+        (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS);
+}
+
 /* DRAW_PIT_TILE selects ca0/cb0 from the summarized tile bit, and
  * suppresses the nonzero branch at cells 11 and above. Exercise the painter. */
 static int test_pit_source_dispatch(void)
@@ -606,6 +666,10 @@ int main(void)
     }
     if (!test_pit_roof_source_dispatch()) {
         fputs("FAIL: native pit roof source selection or raster\n", stderr);
+        return 1;
+    }
+    if (!test_stair_front_fallback()) {
+        fputs("FAIL: stair front source fallback or horizontal mirror\n", stderr);
         return 1;
     }
     if (!test_towns_stair_rows()) {

@@ -510,6 +510,15 @@ static void test_f31_floor_click_boxes(void)
           csb_v1_fmtowns_f0377_floor_click_target(boxes, 0, 0) == 1 &&
           csb_v1_fmtowns_f0377_floor_click_target(boxes, -1, 0) == -1,
           "F31 F0115 clips the bitmap before enlarging the click zone");
+    /* MEDIA720 covers Amiga and F31. Drawing can publish the right cell
+     * first, but F0377 still tests the left cell first in an overlap. */
+    memset(boxes, 0, sizeof(boxes));
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[1], 100, 100, 20, 20);
+    csb_v1_fmtowns_f0115_floor_click_add(&boxes[0], 110, 110, 4, 6);
+    check(csb_v1_fmtowns_f0377_floor_click_target(boxes, 108, 108) == 0 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 116, 115) == 0 &&
+          csb_v1_fmtowns_f0377_floor_click_target(boxes, 119, 115) == 1,
+          "MEDIA720 expanded click zones use source cell order, not draw order");
 }
 
 /* F31 C568 resolves a viewport-relative 9x9 music control. */

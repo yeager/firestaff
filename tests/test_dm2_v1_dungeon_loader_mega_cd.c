@@ -15,7 +15,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The descriptor extent may end before the declared map block. Its padding
+ * and trailer must not move the start of the source map data. */
+static void test_declared_map_block(void) {
+    enum { MAP_BYTES = 0x3093, MAP_BASE = 44 + 16 + 2 };
+    static uint8_t fixture[MAP_BASE + MAP_BYTES + 3];
+    DM2_V1_DungeonData dungeon;
+    size_t size = MAP_BASE + MAP_BYTES + 2;
+    memset(fixture, 0, sizeof(fixture));
+    fixture[2] = 0x30;
+    fixture[3] = 0x93;
+    fixture[4] = 1;
+    fixture[MAP_BASE] = 0x68;
+    fixture[MAP_BASE + MAP_BYTES - 1] = 0xe0;
+    assert(dm2_v1_dungeon_load(&dungeon, fixture, (int)size) == 0);
+    assert(dungeon.raw_map_data_source_bound);
+    assert(dungeon.raw_map_data_base == MAP_BASE);
+    assert(dungeon.raw_map_data_byte_count == MAP_BYTES);
+    assert(dm2_v1_dungeon_get_tile_raw(&dungeon, 0, 0, 0) == 0x68);
+    dm2_v1_dungeon_free(&dungeon);
+    assert(dm2_v1_dungeon_load(&dungeon, fixture, (int)size - 1) != 0);
+    assert(dm2_v1_dungeon_load(&dungeon, fixture, (int)size + 1) != 0);
+}
+
 int main(void) {
+    test_declared_map_block();
     const char *home;
     uint8_t *data;
     size_t data_size;
@@ -66,6 +90,15 @@ int main(void) {
     for (int i = 0; i < 5; ++i)
         printf(" [%d]=%d", i, dungeon.thing_type_counts[i]);
     printf("\n");
+
+    /* The original map block starts after the DB pools, not at the
+     * largest descriptor's tail. These are source tile coordinates. */
+    assert(dungeon.raw_map_data_source_bound);
+    assert(dm2_v1_dungeon_get_tile_raw(&dungeon, 8, 12, 1) == 0x68);
+    assert(dm2_v1_dungeon_get_tile_raw(&dungeon, 11, 14, 1) == 0x6c);
+    assert(dm2_v1_dungeon_get_tile_raw(&dungeon, 23, 7, 4) == 0x68);
+    assert(dm2_v1_dungeon_get_tile_raw(&dungeon, 36, 6, 1) == 0x6c);
+    printf("  PASS: source-bounded map block and four original stairs\n");
 
     /* Map 0 dimensions */
     assert(dungeon.level_widths[0] > 0 && dungeon.level_widths[0] <= 64);

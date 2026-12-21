@@ -124,6 +124,10 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class);
 int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw);
 /* Direct stair assets are verified only for these retail editions. */
 int dm2_v1_viewport_g1_stair_direct_platform(int platform);
+/* Mega CD additionally requires its verified BE GDAT and source-bound map. */
+int dm2_v1_viewport_g1_stair_source_platform(
+    int platform, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon);
 
 /* ── Wall frame ─────────────────────────────────────────────────── */
 /* Wall frame descriptor — source rectangle within wall bitmap.

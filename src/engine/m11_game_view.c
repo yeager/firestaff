@@ -2164,10 +2164,13 @@ static M11_CSBRenderedFloorTarget
 static int s_m11_csb_rendered_floor_target_count;
 static M11_CSBRenderedFloorTarget s_m11_csb_last_object_sprite_receipt;
 
-static int m11_csb_rendered_floor_target_at(int local_x, int local_y, int fmtowns)
+static int m11_csb_rendered_floor_target_at(int local_x, int local_y, int media720)
 {
     int i;
-    if (fmtowns) {
+    /* ReDMCSB DUNVIEW.C F0115:5128-5175 and CLIKVIEW.C F0377:410-415
+     * use the same zone expansion, union and ascending cell order for
+     * MEDIA720 Amiga and F31. The PC34 path retains its own ordering. */
+    if (media720) {
         CSB_V1_F31FloorClickBox boxes[4] = {{0}};
         for (i = 0; i < s_m11_csb_rendered_floor_target_count; ++i) {
             const M11_CSBRenderedFloorTarget *target =
@@ -64270,7 +64273,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         m11_csb_atari_frame_click_owned(state);
     if (!atariSt) {
         renderedViewCell = m11_csb_rendered_floor_target_at(
-            localX, localY, m11_csb_is_fmtowns_profile(profile));
+            localX, localY, m11_csb_is_fmtowns_profile(profile) ||
+                           m11_csb_is_amiga_profile(profile));
     }
     /* ReDMCSB CLIKVIEW.C F0377 consumes the frame-owned C05 box. Atari
      * F0107/F0110 writes its actual G0205/G0208 rectangle; the admitted PC34
@@ -68278,6 +68282,56 @@ static void m11_blit_f0129_palette_map_pc34(
     }
 }
 
+/* I34E F0129 scales the complete ornament before F0791 clips it.
+ * Keep the original fixed-point phase when drawing an exposed door slice. */
+static void m11_blit_dm1_door_ornament_pc34(
+    const M11_AssetSlot* slot, const DM1_DoorOrnamentRenderPlanPc34* plan,
+    unsigned char* dst, int width, int height, int originX, int originY)
+{
+    if (!slot || !slot->loaded || !slot->pixels || !plan || !dst ||
+        width <= 0 || height <= 0 || plan->dstW <= 0 || plan->dstH <= 0 ||
+        plan->scaledWidth <= 0 || plan->scaledHeight <= 0 ||
+        plan->scaledOffsetX < 0 || plan->scaledOffsetY < 0 ||
+        plan->scaledOffsetX > plan->scaledWidth - plan->dstW ||
+        plan->scaledOffsetY > plan->scaledHeight - plan->dstH ||
+        plan->sampleStepX <= 0 || plan->sampleStepY <= 0) return;
+    for (int y = 0; y < plan->dstH; ++y) {
+        long long dy = (long long)originY + plan->dstY + y;
+        int sy = (int)(((long long)(plan->sampleStepY >> 1) +
+            (long long)(plan->scaledOffsetY + y) * plan->sampleStepY) >> 6);
+        if (dy < 0 || dy >= height || sy < 0 || sy >= (int)slot->height)
+            continue;
+        for (int x = 0; x < plan->dstW; ++x) {
+            long long dx = (long long)originX + plan->dstX + x;
+            int sx = (int)(((long long)(plan->sampleStepX >> 1) +
+                (long long)(plan->scaledOffsetX + x) * plan->sampleStepX) >> 6);
+            unsigned char pixel;
+            if (dx < 0 || dx >= width || sx < 0 || sx >= (int)slot->width)
+                continue;
+            pixel = slot->pixels[(size_t)sy * slot->width + (size_t)sx];
+            if (plan->paletteMapValid) pixel = plan->paletteMap[pixel & 15];
+            if (pixel != plan->transparentColor)
+                dst[(size_t)dy * width + (size_t)dx] = pixel;
+        }
+    }
+}
+
+/* F0111 sends the destroyed and Thieves Eye masks through F0109 before
+ * flipping or clipping G0074. They use coordinate set 1, just like ordinary
+ * ornaments, including the F0675 depth scale and palette changes. */
+static void m11_compose_dm1_door_mask_pc34(
+    const M11_AssetSlot* mask, int globalIndex, int depthIndex,
+    unsigned char* pixels, int width, int height)
+{
+    DM1_DoorOrnamentPanelPc34 panel = {0, 0, 0, width, height};
+    DM1_DoorOrnamentRenderPlanPc34 plan;
+    if (!mask || !mask->loaded || !mask->pixels || !pixels ||
+        !dm1_v1_door_ornament_render_plan_pc34(
+            globalIndex, depthIndex, &panel, mask->width, mask->height, &plan))
+        return;
+    m11_blit_dm1_door_ornament_pc34(mask, &plan, pixels, width, height, 0, 0);
+}
+
 static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                                                int srcX,
                                                int srcY,
@@ -68532,25 +68586,8 @@ static void m11_draw_dm1_door_ornament_on_panel(const M11_GameViewState* state,
             &renderPlan)) {
         return;
     }
-    /* ReDMCSB DUNVIEW.C F0111 draws the ornament into the full temporary
-     * door bitmap before F0102 blits the current door-state frame. The DM1
-     * render module owns the G0207 coordinate set, D2/D3 palette remap, and
-     * source-Y clipping for opening vertical panels. */
-    m11_blit_scaled_palette_map_region(
-        slot,
-        renderPlan.srcX,
-        renderPlan.srcY,
-        renderPlan.srcW,
-        renderPlan.srcH,
-        framebuffer,
-        fbW,
-        fbH,
-        M11_VIEWPORT_X + renderPlan.dstX,
-        M11_VIEWPORT_Y + renderPlan.dstY,
-        renderPlan.dstW,
-        renderPlan.dstH,
-        renderPlan.transparentColor,
-        renderPlan.paletteMapValid ? renderPlan.paletteMap : NULL);
+    m11_blit_dm1_door_ornament_pc34(slot, &renderPlan, framebuffer,
+        fbW, fbH, M11_VIEWPORT_X, M11_VIEWPORT_Y);
 }
 
 static int m11_dm1_f0111_door_ornament_panels(
@@ -72188,32 +72225,23 @@ static int m11_draw_dm1_center_door_composite(
                 dm1_v1_door_ornament_render_plan_pc34(
                     globalIndex, depthIndex, &panel,
                     ornamentSlot->width, ornamentSlot->height, &ornament)) {
-                m11_blit_scaled_palette_map_region(
-                    ornamentSlot, ornament.srcX, ornament.srcY,
-                    ornament.srcW, ornament.srcH, pixels,
-                    panelSlot->width, panelSlot->height,
-                    ornament.dstX - fullPlan.closedPanel.dstX,
-                    ornament.dstY - fullPlan.closedPanel.dstY,
-                    ornament.dstW, ornament.dstH, ornament.transparentColor,
-                    ornament.paletteMapValid ? ornament.paletteMap : NULL);
+                m11_blit_dm1_door_ornament_pc34(ornamentSlot, &ornament,
+                    pixels, panelSlot->width, panelSlot->height,
+                    -fullPlan.closedPanel.dstX, -fullPlan.closedPanel.dstY);
             }
         }
     }
     if (depthIndex == 0 && state->world.lifecycle.status.thievesEyeCount > 0) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_THIEVES_EYE);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 16, depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
     if (cell->doorState == 5) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_DESTROYED);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 15, depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
 
     for (i = receipt->frameCount; i < receipt->blitCount; ++i) {
@@ -72717,14 +72745,9 @@ static int m11_draw_dm1_side_door_composite(
                     globalIndex, plan->depthIndex, &ornamentPanel,
                     (int)ornamentSlot->width, (int)ornamentSlot->height,
                     &ornament)) {
-                m11_blit_scaled_palette_map_region(
-                    ornamentSlot, ornament.srcX, ornament.srcY,
-                    ornament.srcW, ornament.srcH, pixels,
-                    (int)panelSlot->width, (int)panelSlot->height,
-                    ornament.dstX - bitmapOriginX,
-                    ornament.dstY - bitmapOriginY,
-                    ornament.dstW, ornament.dstH, ornament.transparentColor,
-                    ornament.paletteMapValid ? ornament.paletteMap : NULL);
+                m11_blit_dm1_door_ornament_pc34(ornamentSlot, &ornament,
+                    pixels, (int)panelSlot->width, (int)panelSlot->height,
+                    -bitmapOriginX, -bitmapOriginY);
             }
         }
     }
@@ -72747,10 +72770,8 @@ static int m11_draw_dm1_side_door_composite(
     if (composition.destroyedMaskBeforeClip) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             &state->assetLoader, M11_GFX_DOOR_MASK_DESTROYED);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 15, plan->depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
     for (i = 0; i < panelCount; ++i) {
         const DM1_SideDoorBlitPc34* b = &resolvedBlits[i];
