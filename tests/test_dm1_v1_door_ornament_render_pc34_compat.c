@@ -44,9 +44,29 @@ int main(void)
     expect_int("info.global6", dm1_v1_door_ornament_info_for_global_pc34(6, &info), 1);
     expect_int("info.global6.graphic", info.graphicIndex, 447);
     expect_int("info.global6.coord", info.coordSet, 2);
-    expect_int("info.global12", dm1_v1_door_ornament_info_for_global_pc34(12, &info), 1);
-    expect_int("info.global12.graphic", info.graphicIndex, 453);
-    expect_int("info.global12.default.coord", info.coordSet, 1);
+    {
+        static const int coordSets[12] = {0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1, 1};
+        int localToGlobal[16] = {0};
+        int i;
+        /* G0196 owns the twelve ordinary door ornaments. STARTUP2.C
+         * initializes the two masks separately in slots 15 and 16. */
+        for (i = 0; i < 12; ++i) {
+            expect_int("info.ordinary", dm1_v1_door_ornament_info_for_global_pc34(i, &info), 1);
+            expect_int("info.ordinary.graphic", info.graphicIndex, 441 + i);
+            expect_int("info.ordinary.coord", info.coordSet, coordSets[i]);
+        }
+        for (i = 12; i <= 14; ++i)
+            expect_int("info.gap", dm1_v1_door_ornament_info_for_global_pc34(i, &info), 0);
+        for (i = 15; i <= 16; ++i) {
+            expect_int("info.mask", dm1_v1_door_ornament_info_for_global_pc34(i, &info), 1);
+            expect_int("info.mask.graphic", info.graphicIndex, 439 + i - 15);
+            expect_int("info.mask.coord", info.coordSet, 1);
+            localToGlobal[0] = i;
+            expect_int("info.map.mask", dm1_v1_door_ornament_info_for_ordinal_pc34(
+                1, 1, localToGlobal, &info), 0);
+        }
+        expect_int("info.above", dm1_v1_door_ornament_info_for_global_pc34(17, &info), 0);
+    }
     expect_int("info.bad", dm1_v1_door_ornament_info_for_global_pc34(-1, &info), 0);
     expect_int("info.null", dm1_v1_door_ornament_info_for_global_pc34(0, 0), 0);
 

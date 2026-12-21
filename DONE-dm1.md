@@ -1,3 +1,10 @@
+## PC 3.4 door ornament lookup
+
+The shared G0103 lookup now resolves special masks 15 and 16 to
+graphics 439 and 440 and rejects unused indices. ReDMCSB STARTUP2.C
+and DUNVIEW.C establish the mapping for DM1 and CSB. The focused trv2
+UBSan test passed 95 checks.
+
 ## PC 3.4 invisible pit material
 
 The F0636 material receipt now omits invisible D3 pits as required by

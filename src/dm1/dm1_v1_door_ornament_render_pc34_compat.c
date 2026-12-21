@@ -3,6 +3,10 @@
 
 enum {
     DM1_GFX_DOOR_ORNAMENT_BASE_PC34 = 441,
+    DM1_GFX_DOOR_MASK_DESTROYED_PC34 = 439,
+    DM1_DOOR_ORNAMENT_COUNT_PC34 = 12,
+    DM1_DOOR_MASK_DESTROYED_PC34 = 15,
+    DM1_DOOR_MASK_THIEVES_EYE_PC34 = 16,
     DM1_DOOR_ORNAMENT_TRANSPARENT_COLOR_PC34 = 9
 };
 
@@ -40,12 +44,20 @@ int dm1_v1_door_ornament_info_for_global_pc34(
     int globalIndex,
     DM1_DoorOrnamentInfoPc34* outInfo)
 {
-    if (!outInfo || globalIndex < 0) {
+    /* STARTUP2.C:691-701 assigns the two special masks separately from
+     * the 12 ordinary G0196 entries in DUNVIEW.C:1018-1030. Both DM1
+     * and CSB use this G0103 table. Indices 12..14 have no entry. */
+    if (!outInfo || globalIndex < 0 ||
+        (globalIndex >= DM1_DOOR_ORNAMENT_COUNT_PC34 &&
+         globalIndex < DM1_DOOR_MASK_DESTROYED_PC34) ||
+        globalIndex > DM1_DOOR_MASK_THIEVES_EYE_PC34) {
         return 0;
     }
     outInfo->globalIndex = globalIndex;
-    outInfo->graphicIndex = DM1_GFX_DOOR_ORNAMENT_BASE_PC34 + globalIndex;
-    outInfo->coordSet = globalIndex < 12 ?
+    outInfo->graphicIndex = globalIndex >= DM1_DOOR_MASK_DESTROYED_PC34 ?
+        DM1_GFX_DOOR_MASK_DESTROYED_PC34 + globalIndex - DM1_DOOR_MASK_DESTROYED_PC34 :
+        DM1_GFX_DOOR_ORNAMENT_BASE_PC34 + globalIndex;
+    outInfo->coordSet = globalIndex < DM1_DOOR_ORNAMENT_COUNT_PC34 ?
         s_doorOrnamentCoordSetByGlobal[globalIndex] : 1;
     return 1;
 }
@@ -71,6 +83,9 @@ int dm1_v1_door_ornament_info_for_ordinal_pc34(
             cacheLoaded, localToGlobal, 16, ornamentOrdinal, &globalIndex)) {
         return 0;
     }
+    /* Map-local ordinals refer only to ordinary ornaments, never the
+     * separately initialized destroyed/thieves-eye mask slots. */
+    if (globalIndex >= DM1_DOOR_ORNAMENT_COUNT_PC34) return 0;
     return dm1_v1_door_ornament_info_for_global_pc34(globalIndex, outInfo);
 }
 
