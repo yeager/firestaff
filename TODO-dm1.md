@@ -15,7 +15,9 @@ An exploratory full continuation then loses IAIDO at T33454 before key
 pickup while his food and water are depleted. Find source-owned food or water,
 or a faster public-input route, before claiming the key. Map 7 floor food
 is currently observed at `(1,8)` twice and `(2,11)`, far from the eastern
-stair. No current poison event permits spending the retained antivenin.
+stair. The retained original flask is empty (native potion type20) after
+IAIDO's paid Vi, so a further source-paid brew remains possible if mana,
+Healing skill and native timing allow.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
