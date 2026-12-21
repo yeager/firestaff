@@ -48,6 +48,67 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
     return 1;
 }
 
+static int bounds_span(uint32_t address, size_t length, size_t *offset)
+{
+    if ((address & 3u) || address < UINT32_C(0x06000000) ||
+        address - UINT32_C(0x06000000) > 0x100000u - length) return 0;
+    *offset = address - UINT32_C(0x06000000);
+    return 1;
+}
+
+int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address, uint32_t argument5,
+    uint32_t argument6)
+{
+    size_t offsets[7];
+    static const size_t lengths[7] = {32, 40, 76, 44, 44, 12, 12};
+    uint8_t *node, *context, *meta, *a, *b, *c, *d;
+    uint32_t x, z, xhalf, zhalf, origin[4], base[4], tag;
+    if (!verified || !ram || size != 0x100000u ||
+        !bounds_span(node_address, lengths[0], &offsets[0]) ||
+        !bounds_span(context_address, lengths[1], &offsets[1])) return 0;
+    context = ram + offsets[1];
+    for (size_t i = 2; i < 7; ++i)
+        if (!bounds_span(context_long(context + 20 + (i - 2) * 4),
+                lengths[i], &offsets[i])) return 0;
+    for (size_t i = 0; i < 7; ++i)
+        for (size_t j = i + 1; j < 7; ++j)
+            if (offsets[i] < offsets[j] + lengths[j] &&
+                offsets[j] < offsets[i] + lengths[i]) return 0;
+    node = ram + offsets[0];
+    meta = ram + offsets[2];
+    a = ram + offsets[3]; b = ram + offsets[4];
+    c = ram + offsets[5]; d = ram + offsets[6];
+    tag = ((uint32_t)node[2] << 8) | node[3];
+    x = ((uint32_t)node[4] << 8) | node[5];
+    z = ((uint32_t)node[6] << 8) | node[7];
+    xhalf = x >> 1; zhalf = z >> 1;
+    for (size_t i = 0; i < 4; ++i) origin[i] = context_long(node + 8 + 4*i);
+    for (size_t i = 0; i < 4; ++i) base[i] = context_long(context + 4 + 4*i);
+    /* 06089EAC..06089FE4 constructs the two local nodes before
+     * processing the source face groups. All additions wrap at 32 bits. */
+    context_store(meta + 48, tag);
+    context_store(meta + 52, context_long(node + 28));
+    context_store(meta + 68, argument5);
+    context_store(meta + 72, argument6);
+    context_store(a, xhalf); context_store(b, x - xhalf);
+    context_store(a + 4, zhalf); context_store(b + 4, z - zhalf);
+    context_store(c, zhalf); context_store(d, z - zhalf);
+    context_store(a + 8, origin[2]); context_store(b + 8, origin[2] + 12*zhalf);
+    context_store(c + 4, origin[2]); context_store(d + 4, origin[2] + 12*zhalf);
+    context_store(a + 12, origin[0]); context_store(b + 12, origin[0] + 12*xhalf);
+    context_store(a + 16, origin[3]); context_store(b + 16, origin[3] + 12*zhalf);
+    context_store(a + 20, 0); context_store(b + 20, 0);
+    context_store(a + 24, base[0]); context_store(b + 24, base[0] + 12*xhalf);
+    context_store(a + 28, base[1]); context_store(b + 28, base[1] + 4*xhalf);
+    context_store(a + 32, base[2]); context_store(b + 32, base[2] + 4*zhalf);
+    context_store(c + 8, base[2]); context_store(d + 8, base[2] + 4*zhalf);
+    context_store(a + 36, 0); context_store(b + 36, 4*xhalf);
+    context_store(a + 40, base[3]);
+    context_store(b + 40, base[3] ? base[3] + 12*xhalf : 0);
+    return 1;
+}
+
 int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified,
     int32_t lower_a, int32_t lower_b, int32_t upper_a, int32_t upper_b)
 {
