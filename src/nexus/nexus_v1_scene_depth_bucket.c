@@ -59,6 +59,20 @@ int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified
     return 1;
 }
 
+int nexus_v1_scene_depth_store_node_endpoints(uint8_t *ram, size_t size, int verified)
+{
+    int32_t lower_a, lower_b, upper_a, upper_b;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* 06089E2E reads the two transformed records at +12. The
+     * corresponding +16 words supply the upper endpoint at 06089E40. */
+    lower_a = (int32_t)signed_word(context_long(ram + 0x96930));
+    lower_b = (int32_t)signed_word(context_long(ram + 0x96960));
+    upper_a = (int32_t)signed_word(context_long(ram + 0x96934));
+    upper_b = (int32_t)signed_word(context_long(ram + 0x96964));
+    return nexus_v1_scene_depth_store_endpoints(ram, size, verified,
+        lower_a, lower_b, upper_a, upper_b);
+}
+
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
 {
     static const unsigned copied[][2] = {

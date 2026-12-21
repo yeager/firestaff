@@ -5313,3 +5313,10 @@ the same control-packet writer used by the title scene. Invalid clip
 coordinates leave the output unchanged. The retail session regression
 uses this path and checks rejection of a damaged clip. Register values
 and traversal bounds still come from the caller.
+
+The endpoint selector also accepts the transformed records in live work
+RAM through `nexus_v1_scene_depth_store_node_endpoints`. It reads the
+signed values at offsets 12 and 16 of records 06096924 and 06096954.
+The SH-2 regression compares the complete RAM result for varied signed
+values. Producing these transformed records during title traversal is
+still required before the session can derive its own depth bounds.
