@@ -5804,6 +5804,35 @@ bool theron_v1_native_game_command_us_second_restore_frame(TheronV1SceneColdMapp
 bool theron_v1_native_game_command_postwait_return_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The selected slot calls the copy setup before the next far gateway. */
+    if (b && b->bound && cpu && cycles &&
+        (cpu->pc==0xc576u || cpu->pc==0xc158u || cpu->pc==0xc15au ||
+         cpu->pc==0xc15cu || cpu->pc==0xc15eu || cpu->pc==0xc160u)) {
+        static const uint8_t call[]={0x20,0x58,0xc1};
+        static const uint8_t setup[]={0x85,0x8c,0x64,0xa0,0xa6,0xb6,0xa4,0xb7,0x44,0xec};
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6eu || !word(b,0x21f0u,0x4621u) ||
+            !bytes(b,0xc576u,call,sizeof call) || !bytes(b,0xc158u,setup,sizeof setup) ||
+            cpu->sp!=(cpu->pc==0xc576u?0xebu:0xe9u)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0xc576: if (!push(b,&c,0xc5u) || !push(b,&c,0x78u)) return false;
+            c.pc=0xc158u; n=7; break;
+        case 0xc158: if (!wr(b,0x208cu,c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0xc15a: if (!wr(b,0x20a0u,0)) return false;
+            c.pc+=2; n=4; break;
+        case 0xc15c: case 0xc15e:
+            if (!rd(b,c.pc==0xc15cu?0x20b6u:0x20b7u,c.pc==0xc15cu?&c.x:&c.y))
+                return false;
+            nz(&c,c.pc==0xc15cu?c.x:c.y); c.pc+=2; n=4; break;
+        case 0xc160: if (!push(b,&c,0xc1u) || !push(b,&c,0x61u)) return false;
+            c.pc=0xc14eu; n=8; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The second far return resumes the selected slot check. */
     if (b && b->bound && cpu && cycles && cpu->pc>=0xc559u && cpu->pc<=0xc576u) {
         static const uint8_t code[]={0x68,0x85,0xb2,0xa6,0xaf,0xe4,0xb0,

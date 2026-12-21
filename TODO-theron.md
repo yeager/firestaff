@@ -4284,3 +4284,6 @@ movement and game-driven persistent save and reload from a cold launch.
 Continue the JP $C576 call and alternate $C57B/$C593 paths. Capture the
 US $D1F6 frame with a region-specific startup input sequence. Verify native
 movement and persistent game-driven save and reload from a cold launch.
+
+Continue the JP $C14E clocked copy and its return to $C162. The selected
+slot setup now reaches the copy entry using the captured stack.

@@ -17402,3 +17402,7 @@ The JP slot check now follows the returned frame through $C576. An
 original-media capture matches 446 native transitions, including CPU,
 mapper, main RAM and final physical CD RAM. Alternate slot branches
 remain separate handoffs.
+
+The selected JP slot now reaches the $C14E copy entry after its $C160
+branch. A second original-media capture matches 452 transitions through
+the setup, including the live stack and final physical CD RAM.

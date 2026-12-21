@@ -1976,7 +1976,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     }
     if (g->direction_source.jp && !g->pose_far.phase &&
         ((g->pose_far.caller==0xc51au && cpu->pc>=0xc51fu && cpu->pc<=0xc554u) ||
-         (g->pose_far.caller==0xc554u && cpu->pc>=0xc559u && cpu->pc<=0xc574u))) {
+         (g->pose_far.caller==0xc554u &&
+          ((cpu->pc>=0xc559u && cpu->pc<=0xc576u) ||
+           cpu->pc==0xc158u || cpu->pc==0xc15au || cpu->pc==0xc15cu ||
+           cpu->pc==0xc15eu || cpu->pc==0xc160u)))) {
         TheronV1SceneColdMappedBus *b=&t->host->bus;
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
         if (cpu->pc==0xc51fu) {

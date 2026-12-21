@@ -49,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576 && final_pc!=0xc14e))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -93,7 +93,7 @@ int main(int argc,char **argv)
    TheronV1NativeMainInitResult result=theron_v1_native_main_init_step(
        &main_source,&main_state,&bus,&cpu,&cycles);
    if(result!=THERON_MAIN_INIT_STEP || !cycles) return fail("native main select rejected step");
-   boundary=cpu.pc==final_pc;
+   boundary=cpu.pc==final_pc && (final_pc!=0xc14eu || count==98u);
   } else if(phase==10) {
    if(pc==0xd15eu) {
     TheronV1NativeLoadedTia transfer={.src=0x208a,.dst=0x20b6,.mode=3,
@@ -157,7 +157,7 @@ int main(int argc,char **argv)
     if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("repeat far begin rejected");
     phase=9;
    }
-   boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u);
+   boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u || final_pc==0xc14eu);
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");

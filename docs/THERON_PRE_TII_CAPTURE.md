@@ -225,3 +225,9 @@ It checks 433 transitions through the second far call to $C559.
 Set `FIRESTAFF_THERON_POSTC559_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The post-$D17E comparison checks 446 transitions
 through $C576 against the captured CPU, mapper and memory state.
+
+## Selected slot copy setup
+
+Set `FIRESTAFF_THERON_POSTC576_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The comparison checks 452 transitions through
+the $C160 branch to $C14E.
