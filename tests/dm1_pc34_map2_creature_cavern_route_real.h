@@ -325,12 +325,15 @@ static int dm1cavern_disengage(M11_GameViewState *s,int gi,int x,int y,int d)
 }
 static int dm1cavern_regain_casting_distance(M11_GameViewState *s,int gi)
 {
-    if(s->world.party.champions[0].mana.current>=13)return 1;
+    /* Either original caster can pay for the next Fireball. */
+    if(s->world.party.champions[0].mana.current>=13||
+        s->world.party.champions[2].mana.current>=13)return 1;
     CAVERN_REQUIRE(dm1cavern_retreat(s,gi),"ordinary kiting creates actual distance while the wizard regains paid spell resources");
     if(dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)<3)return 1;
     CAVERN_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
         "ordinary short REST begins only after observed distance from every current creature");
     for(int tick=0;tick<128&&s->resting&&s->world.party.champions[0].mana.current<13&&
+        s->world.party.champions[2].mana.current<13&&
         dm1cavern_nearest_group_distance(s,s->world.party.mapX,s->world.party.mapY)>=3;tick++) {
         CAVERN_REQUIRE(dm1iron_party_alive(s),"source AI continues moving during real short rest");
         (void)M11_GameView_AdvanceIdleTick(s);
@@ -504,6 +507,9 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
             getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
             M11_GameView_GetSkillLevel(s,caster,16)<4)
             caster=-1;
+        /* Keep finite spell mana for the larger original Trolin guard. */
+        if(gi==0&&g->creatureType==16&&g->count==0&&
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))caster=-1;
         /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
         if(caster>=0&&(!dm1cavern_reserve_small_mummy_spells||g->creatureType!=10||g->count>=2)) {
             int nativeFree=-1,runtimeFree=-1;

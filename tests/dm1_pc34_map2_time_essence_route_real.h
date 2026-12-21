@@ -143,8 +143,11 @@ static int dm1time_stair_step(M11_GameViewState *s,int stairX,int stairY,int exp
 static int dm1time_map1_frontier_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int direction)
 {
  int oldX=dm1stairs_goal_x,oldY=dm1stairs_goal_y,oldDirection=dm1stairs_goal_direction;
+ int priorCombat=dm1stairs_time_trip_combat;
  dm1stairs_goal_x=x;dm1stairs_goal_y=y;dm1stairs_goal_direction=direction;
+ dm1stairs_time_trip_combat=1;
  int reached=dm1stairs_live_downstairs(s,fb);
+ dm1stairs_time_trip_combat=priorCombat;
  dm1stairs_goal_x=oldX;dm1stairs_goal_y=oldY;dm1stairs_goal_direction=oldDirection;
  return reached;
 }
@@ -164,8 +167,10 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
  memcpy(raAlcoveRaw,s->world.things->rawThingData[THING_TYPE_SENSOR]+619*8,8);memcpy(raPayload,s->world.things->rawThingData[THING_TYPE_JUNK]+254*4+2,2);
  TIME_REQUIRE(raOnAlcove+raInParty==1&&dm1cavern_owners(s,0x28fe)==1,"original Ra is either genuinely still in its source alcove or actually carried, never fabricated for the earlier excursion");
  int restoreRecovery=dm1cavern_recovery_active;dm1cavern_recovery_active=1;
- TIME_REQUIRE(dm1cavern_walk(s,fb,2,30,3)&&dm1time_stair_step(s,1,30,1)&&dm1time_map1_frontier_walk(s,fb,18,26,0),
-  "walk back through actual stairs and the genuinely cleared original corridors to the source fountain");
+ TIME_REQUIRE(dm1cavern_walk(s,fb,2,30,3)&&dm1time_stair_step(s,1,30,1),
+  "walk back through the actual source stairs before the live map1 corridor");
+ TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,18,26,0),
+  "cross the genuinely cleared original corridors to the source fountain");
  if(s->world.things->potions[21].type==14)TIME_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"drink the real carried Vi before using its same empty flask for water");
  for(int hero=0;hero<3;hero++) {
   TIME_REQUIRE(s->world.things->potions[21].type==20&&dm1gem_retrieve(s,fb,0x2015),"retrieve the one original empty WUUF flask through actual inventory UI");

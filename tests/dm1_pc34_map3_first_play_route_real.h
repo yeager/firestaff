@@ -328,6 +328,11 @@ static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned cha
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
   int positiveFood=1;
   for(int h=0;h<3;h++)positiveFood&=s->world.party.champions[h].food>0;
+  if(!positiveFood)fprintf(stderr,"Map3 arrival needs food%d/%d/%d water%d/%d/%d stamina%u/%u/%u tick%u\n",
+   s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
+   s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,
+   s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,
+   s->world.gameTick);
   M3_REQUIRE(positiveFood,"finite original food sustains the first map3 supply approach");
   int ready=0;
   for(int tick=0;tick<1024&&!ready;tick++) {

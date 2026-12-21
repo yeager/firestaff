@@ -10123,6 +10123,17 @@ only under the native timeline. The corrected test passed the former false
 assertion at tick10972 and continued to a distinct combat death at tick11071.
 It does not prove a survivable Creature Cavern route or full DM1 completion.
 
+## PC 3.4 normal-resource map 3 arrival
+
+The original-media `m11_dm1_pc34_normal_map3_arrival_real` checkpoint passes
+with the continuous party and ordinary input. The route kills Cavern groups
+17, 50 and 19, preserves the bypassed generated group 0, passes Room Of The
+Gem and Time Is Of The Essence, heals IAIDO with the carried source Vi during
+the returning Mummy8 fight and pays for a real Fireball. It reaches map3
+`(30,31,N)` at tick17913 with HP47/59/28 and one owner for the original Ra.
+The longer prisoner-release replay stops at map3 food exhaustion; it does not
+establish normal-resource completion beyond this arrival.
+
 ## PC 3.4 English front ornament interaction
 
 Front ornament hit zones now share the checked C696/F0635 placement used by

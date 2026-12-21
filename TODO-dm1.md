@@ -7357,6 +7357,18 @@ Find a survivable normal-resource tactic for the moving guard; no map3
 prisoner-release completion is established by this current replay. The older
 prisoner-release evidence above comes from a different replay path.
 
+A later continuous normal-resource replay now passes the existing
+`m11_dm1_pc34_normal_map3_arrival_real` original-media checkpoint. It defeats
+the required Creature Cavern and Time corridor blockers with ordinary input,
+paid magic, carried Vi and live group ownership checks, then reaches map3
+`(30,31,N)` at tick17913 with HP47/59/28 and the original Ra uniquely owned.
+The longer `m11_dm1_pc34_normal_prisoner_release_real` replay stops at the
+first map3 supply precondition: food is -11/-68/-88 and WUUF stamina is zero
+despite water 1930/1898/1814. The second map1 resource trip recovered zero
+new original Slices. Plan a source-owned food route and finite recovery before
+the map3 Rockpile corridor; this current replay has not verified map3 first
+resupply, prisoner release, later maps or the ending.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,
