@@ -100,6 +100,38 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
                raw, item.stream_byte_count, 294, 199) == 0,
            "F31 C411 uses the native bottom-left credits anchor");
     {
+        uint8_t buttons[14 * 39], screen[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int decoded = csb_v1_fmtowns_graphics_decode_item(
+            data, size, 11u, buttons, sizeof(buttons), &receipt);
+        ASSERT(decoded && receipt.width == 14 && receipt.height == 39,
+               "F31 C011 contains the three native button rows");
+        if (decoded && receipt.width == 14 && receipt.height == 39) {
+            ASSERT(memcmp(buttons, buttons + 14 * 13, 14 * 13) != 0,
+                   "F31 Enter and Resume button rows have distinct pixels");
+            for (int resume = 0; resume <= 1; ++resume) {
+                int x0 = 243, y0 = (japanese ? 44 : 46) + 32 * resume;
+                int matches = 1;
+                memset(screen, 0xff, sizeof(screen));
+                if (!csb_v1_fmtowns_entrance_button_blit(
+                        raw, item.stream_byte_count, buttons, 14, 39,
+                        resume, screen, sizeof(screen))) matches = 0;
+                for (int y = 0; matches && y < 200; ++y) {
+                    for (int x = 0; x < 320; ++x) {
+                        uint8_t expected = 0xff;
+                        if (x >= x0 && x < x0 + 14 && y >= y0 && y < y0 + 13)
+                            expected = buttons[(resume * 13 + y - y0) * 14 + x - x0];
+                        if (screen[y * 320 + x] != expected) {
+                            matches = 0;
+                            break;
+                        }
+                    }
+                }
+                ASSERT(matches, "F31 native C435/C436 blits match original C011 pixels");
+            }
+        }
+    }
+    {
         uint8_t credits[320 * 200];
         CSB_V1_FmtownsItemDecodeReceipt receipt;
         ASSERT(csb_v1_fmtowns_graphics_decode_item(

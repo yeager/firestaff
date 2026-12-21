@@ -12776,6 +12776,68 @@ static int dm2_v1_render_amiga_status_panes(
     return drawn > 0;
 }
 
+/* SKWINSPX src/v4/skguidrw.cpp:560-575 draws the aura immediately after
+ * each figure, using the figure's RECT_53+relative as the clipping zone.
+ * The 4x4 sheet is indexed by relative facing and game tick respectively. */
+static int dm2_v1_render_amiga_squad_aura(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    const DM2_V1_HudChampionState *hero, int relative, int direction)
+{
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int16_t source_x = 0, source_y = 0;
+    int width = 0, height = 0;
+    uint8_t palette[16], *pixels;
+    uint32_t palette_hash = 0u;
+    if (!hero->towns_ench_aura_source_bound)
+        return 0;
+    if (!hero->towns_ench_power) return 1;
+    if (!s->hud_party.towns_game_tick_source_bound ||
+        relative < 0 || relative > 3 || direction < 0 || direction > 3)
+        return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    if (!dm2_v1_asset_load_image_metadata(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            &metadata) || metadata.bits_per_pixel != 4u ||
+        metadata.width != 84u || metadata.height != 84u ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            palette, &palette_hash) || !palette_hash ||
+        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(0x53 + relative),
+            21, 21, &rect, &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        source_x + rect.w > 21 || source_y + rect.h > 21)
+        return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+        &width, &height, &format);
+    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_IMG3) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < rect.h; ++y) {
+        int fy = rect.y + y;
+        if ((unsigned)fy >= (unsigned)dm2_v1_viewport_draw_height(s)) continue;
+        for (int x = 0; x < rect.w; ++x) {
+            int fx = rect.x + x;
+            uint8_t pixel = pixels[((s->hud_party.towns_game_tick & 3u) * 21u +
+                (unsigned)source_y + (unsigned)y) * 84u +
+                (unsigned)direction * 21u + (unsigned)source_x + (unsigned)x];
+            if (pixel == 12u ||
+                (unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s)) continue;
+            target[fy * stride + fx] = dm2_v1_material_palette_color(
+                s, pixel, &s->gdat_interface_palette_consumed_count);
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+    return 1;
+}
+
 static int dm2_v1_render_amiga_squad_figures(
     DM2_V1_ViewportState *s, uint8_t *target, int stride,
     const DM2_V1_GdatHudM11CommandPlan *plan)
@@ -12880,6 +12942,8 @@ static int dm2_v1_render_amiga_squad_figures(
                     &s->gdat_interface_palette_consumed_count);
             }
         }
+        if (!dm2_v1_render_amiga_squad_aura(
+                s, target, stride, hero, relative, direction)) return 0;
         seen_positions |= (uint8_t)(1u << relative);
         ++s->gdat_hud_material_plan_consumed_count;
         ++s->asset_hud_portrait_drawn_count;

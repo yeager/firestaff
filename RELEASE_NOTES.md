@@ -69,6 +69,14 @@
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
+- Read archived PC graphics through a portable, bounded memory reader on all host platforms.
+
+- Correct CSB FM Towns startup resume dialog hit boxes to the native screen coordinates.
+
+- Correct DM2 IMG3 overlay row padding and forward-copy overlap, and draw native Amiga squad auras.
+
+- Render the isolated native C255 dungeon behind DM1 PC34 entrance doors.
+
 - Restore the DM1 PC34 champion name prefix when holding champion bones.
 
 - Apply the native DM2 Amiga sleeping-squad overlay after drawing the figures.

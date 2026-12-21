@@ -92792,6 +92792,9 @@ static void m11_dm1_f0128_dispatch_door_material_square(
         square, -1, 0);
 }
 
+/* A temporary C255 render must not publish its geometry to the V2 cache. */
+static const M11_GameViewState *s_m11_dm1_entrance_view;
+
 static void m11_draw_viewport(M11_GameViewState* state,
                               unsigned char* framebuffer,
                               int framebufferWidth,
@@ -92886,7 +92889,8 @@ static void m11_draw_viewport(M11_GameViewState* state,
                 }
             }
         }
-        if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+            state != s_m11_dm1_entrance_view) {
             m11_v22_shape_cache_update((int)state->world.party.direction,
                                        raw_squares);
         }
@@ -102127,6 +102131,83 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
             framebuffer[(size_t)y*(size_t)width+(size_t)x] = native[
                 (size_t)((int64_t)y*200/height)*320U + (size_t)((int64_t)x*320/width)];
     ++state->dm1IigsDrawCount;
+}
+
+/* F0797 builds C255 independently of the campaign. Run the PC34 viewport
+ * against a private world and asset cache. The source stream is opened
+ * separately because F0474 mutates its chunk cache and file position. */
+int M11_GameView_RenderDm1Pc34EntranceC255(
+    const M11_GameViewState* state, uint8_t* viewport_pixels,
+    size_t viewport_pixel_count, int viewport_stride)
+{
+    M11_GameViewState *view;
+    struct DungeonDatState_Compat dungeon = {0};
+    struct DungeonMapDesc_Compat map = {0};
+    struct DungeonMapTiles_Compat tiles = {0};
+    struct DungeonThings_Compat things = {0};
+    struct MemoryGraphicsDatState_Compat stream = {0};
+    unsigned char squares[25] = {0};
+    unsigned char frame[320 * 200] = {0};
+    const M11_GameViewState *saved_draw = g_drawState;
+    const M11_GameViewState *saved_entrance = s_m11_dm1_entrance_view;
+    int opened, y;
+    size_t required;
+
+    if (!m11_dm1_english_input_identity(state) || !state->assetsAvailable ||
+        !state->assetLoader.initialized || state->assetLoader.legacyDm1 ||
+        !state->assetLoader.runtimeState || !state->assetLoader.fileState ||
+        !viewport_pixels || viewport_stride < 224 ||
+        (size_t)viewport_stride > (SIZE_MAX - 224u) / 135u) return 0;
+    required = (size_t)viewport_stride * 135u + 224u;
+    if (viewport_pixel_count < required) return 0;
+    view = (M11_GameViewState *)malloc(sizeof(*view));
+    if (!view) return 0;
+    memcpy(view, state, sizeof(*view));
+    opened = state->assetLoader.ownedBuffer
+        ? F0477_MEMORY_OpenGraphicsDat_FromBuffer_Compat(
+              state->assetLoader.ownedBuffer,
+              (long)state->assetLoader.ownedBufferSize, &stream)
+        : F0477_MEMORY_OpenGraphicsDat_CPSDF_Compat(
+              state->assetLoader.graphicsDatPath, &stream);
+    if (!opened) { free(view); return 0; }
+    view->assetLoader.fileState = &stream;
+    /* The clone owns only its new decoded entries, even if the live cache is full. */
+    memset(view->assetLoader.cache, 0, sizeof(view->assetLoader.cache));
+    view->assetLoader.cacheUsed = 0;
+    for (y = 0; y < 5; ++y) squares[2 * 5 + y] = 32u;
+    squares[7] = 32u;
+    dungeon.header.mapCount = 1u;
+    dungeon.maps = &map;
+    dungeon.tiles = &tiles;
+    dungeon.loaded = dungeon.tilesLoaded = 1;
+    map.width = map.height = 5u;
+    tiles.squareData = squares;
+    tiles.squareCount = 25;
+    things.loaded = 1;
+    view->world.dungeon = &dungeon;
+    view->world.things = &things;
+    view->world.dungeonFingerprint = 0u;
+    view->world.party.mapIndex = 0;
+    view->world.party.mapX = 2;
+    view->world.party.mapY = 0;
+    view->world.party.direction = 2;
+    view->camera_offset_x = view->camera_offset_y = 0;
+    view->showDebugHUD = 0;
+    view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    g_drawState = view;
+    s_m11_dm1_entrance_view = view;
+    m11_draw_viewport(view, frame, 320, 200);
+    s_m11_dm1_entrance_view = saved_entrance;
+    g_drawState = saved_draw;
+    for (y = 0; y < 136; ++y)
+        memcpy(viewport_pixels + (size_t)y * (size_t)viewport_stride,
+               frame + (size_t)(33 + y) * 320u, 224u);
+    /* Only the temporary cache owns these pixels. The runtime header is read-only. */
+    for (y = 0; y < view->assetLoader.cacheUsed; ++y)
+        free(view->assetLoader.cache[y].pixels);
+    F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(&stream);
+    free(view);
+    return 1;
 }
 
 /* ReDMCSB ENTRANCE.C F0439 constructs a transient 5x5 C255 map before its

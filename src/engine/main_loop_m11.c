@@ -5244,6 +5244,18 @@ static int m11_play_redmcsb_entrance_transition_impl(
     }
 
     M11_GameView_Draw(gameView, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0) {
+        /* F0439/F0438 snapshot F0797's C255 viewport, not the loaded
+         * campaign's current square. Preserve the surrounding screen. */
+        if (!M11_GameView_RenderDm1Pc34EntranceC255(
+                gameView, framebuffer + 33u * M11_FB_WIDTH,
+                (size_t)M11_FB_BYTES - 33u * M11_FB_WIDTH, M11_FB_WIDTH)) {
+            free(dungeonFrame);
+            return 0;
+        }
+    }
     if (gameView->dm1FmtownsStartupReceiptValid) {
         DM1_V1_FmtownsEntranceViewportReceipt c255Receipt;
         int row;

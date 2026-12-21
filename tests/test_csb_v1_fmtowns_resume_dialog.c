@@ -43,17 +43,20 @@ int main(int argc, char **argv)
 {
     CSB_V1_FmtownsGameHandoffReceipt game;
     CSB_V1_FmtownsResumeDialogText text;
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 99, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);
-    assert(csb_v1_fmtowns_resume_dialog_choice(255, 115, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 136, 1, 0) == CSB_FMTOWNS_RESUME_CANCEL);
-    assert(csb_v1_fmtowns_resume_dialog_choice(255, 152, 1, 0) == CSB_FMTOWNS_RESUME_CANCEL);
-    assert(csb_v1_fmtowns_resume_dialog_choice(63, 99, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(256, 99, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 98, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 116, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 153, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(64, 99, 0, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
-    assert(csb_v1_fmtowns_resume_dialog_choice(100, 143, 1, 1) == CSB_FMTOWNS_RESUME_ACK);
+    /* Both F31 editions start with the screen dialog set (G0475/G0476). */
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 101, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);
+    assert(csb_v1_fmtowns_resume_dialog_choice(254, 115, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 138, 1, 0) == CSB_FMTOWNS_RESUME_CANCEL);
+    assert(csb_v1_fmtowns_resume_dialog_choice(254, 152, 1, 0) == CSB_FMTOWNS_RESUME_CANCEL);
+    assert(csb_v1_fmtowns_resume_dialog_choice(62, 101, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(255, 101, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 100, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 116, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 137, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 153, 1, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 101, 0, 0) == CSB_FMTOWNS_RESUME_NO_CHOICE);
+    assert(csb_v1_fmtowns_resume_dialog_choice(63, 138, 1, 1) == CSB_FMTOWNS_RESUME_ACK);
+    assert(csb_v1_fmtowns_resume_dialog_choice(254, 152, 1, 1) == CSB_FMTOWNS_RESUME_ACK);
     assert(csb_v1_fmtowns_resume_dialog_choice(100, 105, 1, 1) == CSB_FMTOWNS_RESUME_NO_CHOICE);
     render_test();
     memset(&game, 0, sizeof(game));

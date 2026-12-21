@@ -14038,6 +14038,19 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip"
         LABELS "dm1;fmtowns;real-media;objects;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_entrance_c255
+        tests/test_m11_dm1_pc34_entrance_c255.c)
+    target_link_libraries(test_m11_dm1_pc34_entrance_c255 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+        firestaff_v2 firestaff_m10 SDL3::SDL3)
+    add_test(NAME m11_dm1_pc34_entrance_c255
+        COMMAND test_m11_dm1_pc34_entrance_c255)
+    set_tests_properties(m11_dm1_pc34_entrance_c255 PROPERTIES
+        SKIP_RETURN_CODE 77
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;in-memory;skip-safe")
+
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_real_object_names.c")
         add_executable(test_m11_dm1_real_object_names
             tests/test_m11_dm1_real_object_names.c)
@@ -64007,6 +64020,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_graphics_lzw_pc34_compa
         target_compile_options(test_csb_v1_graphics_lzw_pc34_compat PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME csb_v1_graphics_lzw_pc34_compat COMMAND test_csb_v1_graphics_lzw_pc34_compat)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_memory_graphics_dat_portable_buffer
+        tests/test_memory_graphics_dat_portable_buffer.c
+        src/memory/memory_graphics_dat_header_pc34_compat.c
+        src/memory/memory_graphics_dat_pc34_compat.c
+        src/memory/memory_graphics_dat_metadata_pc34_compat.c)
+    target_include_directories(test_memory_graphics_dat_portable_buffer PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME memory_graphics_dat_portable_buffer
+        COMMAND test_memory_graphics_dat_portable_buffer)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_memory_graphics_dat_header_pc34_compat_integration.c")

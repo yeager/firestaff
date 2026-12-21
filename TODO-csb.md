@@ -1,6 +1,11 @@
-The F31 resume original-media test now checks the C436 button raster
-before and during the wait. Syntax checks pass. The live original-media
-execution remains pending.
+The F31 startup resume dialog now uses the native screen-space hit boxes.
+A focused trv2 test passed and failed against the previous coordinates.
+Full interactive original-dialog comparison remains open.
+
+The F31 graphics test now verifies C435/C436 blits against original C011
+pixels and C696 coordinates in both languages. All 393 isolated graphics
+checks pass with local original media. The live M11 wait-frame comparison
+remains pending.
 
 ## CSB FM Towns floor pressure-plate coordinates
 

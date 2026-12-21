@@ -1,3 +1,8 @@
+The IMG3 overlay decoder now respects packed even row stride and forward
+spill order. All 425 odd-width Amiga overlay records passed an original-data
+source-command pixel check. The focused trv2 test passed. Native Amiga aura
+asset geometry was verified, while complete original-frame comparison remains open.
+
 DM2 Amiga sleeping-squad overlay now follows the SKProject source pass.
 Original GDAT geometry and palette were checked and the focused raster
 test passed on trv2. Full live frame comparison remains open.
