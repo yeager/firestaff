@@ -287,6 +287,13 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *slot);
 
+/* Pack the active transport entries in source order using 06021582.
+ * Count is the number of eight-byte records. Insufficient capacity leaves
+ * both outputs unchanged. The source queue is read without modification. */
+int nexus_v1_title_transport_pack(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *packets, size_t capacity, size_t *count);
+
 /* Query and append to the 64-entry source sound request table at 06079B50.
  * The append supports the source path with a 16-bit final argument. A full
  * table reports slot -1 and leaves RAM unchanged. */

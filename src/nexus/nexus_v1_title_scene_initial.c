@@ -968,6 +968,35 @@ int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_transport_pack(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *packets, size_t capacity, size_t *count)
+{
+    uint8_t staged[64 * 8];
+    size_t n = 0;
+    if (!verified || ram_size != 0x100000U || !count || !packets ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, packets, capacity) ||
+        !initial_separate(ram, ram_size, packets, capacity) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_separate(packets, capacity, (const uint8_t *)count, sizeof(*count)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 06021582 scans all 64 entries. FFFF in the first word and 09 in
+     * byte two independently suppress a record. The caller receives the
+     * packed byte count and stores the record count in its descriptor. */
+    for (size_t i = 0; i < 64; ++i) {
+        const uint8_t *entry = ram + 0x792ecU + i * 8U;
+        if ((entry[0] == 0xffU && entry[1] == 0xffU) || entry[2] == 9U) continue;
+        memcpy(staged + n * 8U, entry, 8);
+        ++n;
+    }
+    if (capacity < n * 8U) return 0;
+    memcpy(packets, staged, n * 8U);
+    *count = n;
+    return 1;
+}
+
 int nexus_v1_title_sound_queue_contains(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint32_t command, int *found)
 {

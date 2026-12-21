@@ -4773,6 +4773,14 @@ slots 0, 17 and 63 and a full queue. The session returns the source error
 report to the host when the queue is full. Audio device delivery remains
 separate from this work-RAM operation.
 
+The native `nexus_v1_title_transport_pack` reproduces the 06021582 scan of
+the 64 transport slots. It omits FFFF words and records with byte two equal
+to 09, preserving the order of the remaining eight-byte records. The
+SH-4 comparison executes the retail routine with empty, initial, mixed and
+full queues and checks its descriptor count, byte length and output bytes.
+The host interface rejects insufficient capacity without changing outputs.
+Delivery and subsequent queue ownership remain outside this helper.
+
 The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
 tilemap, with source sprite priorities. It accepts sign-extended color-offset
 words and ignores the low eight bits of the NBG0 fractional scroll registers
