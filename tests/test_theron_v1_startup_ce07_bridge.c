@@ -516,6 +516,12 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                     assert(route->remaining);
                 }
                 assert(count<40u && rh->cpu.pc==(fi==3u?0xdb80u:0xdbb3u));
+                if(fi==3u) {
+                    route->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                    assert(rh->cpu.pc==0x45ddu && rh->cpu.sp==0xecu &&
+                        gr_word(&rh->bus,0x21edu,0xdb82u) && !route->startup_low_jp_resume);
+                }
             }
             if (fi==0u) {
                 TheronV1ColdCpu entry=rh->cpu;
@@ -556,7 +562,21 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                     assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
                     assert(rh->cpu.pc==(call?0xc64eu:0xc63du) && rh->cpu.sp==0xecu &&
                         gr_word(&rh->bus,0x21edu,call?0xdbacu:0xdb96u) &&
-                        !route->startup_low_jp_resume);
+                        route->startup_low_jp_resume==!call);
+                    if(!call) {
+                        route->remaining=0; ram[0x1ed]^=1u;
+                        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_BOUNDARY);
+                        ram[0x1ed]^=1u;
+                        route->boundary=false;
+                        route->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                        assert(rh->cpu.pc==0xc12cu && rh->cpu.sp==0xeau &&
+                            gr_word(&rh->bus,0x21ebu,0xc63fu));
+                        route->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                        assert(rh->cpu.pc==0x453au && rh->cpu.sp==0xe8u &&
+                            gr_word(&rh->bus,0x21e9u,0xc12eu) && !route->startup_low_jp_resume);
+                    }
                 }
                 rh->cpu=entry; memcpy(ram,before,sizeof before);
                 route->startup_low_jp_resume=true; rh->cpu.pc=0xdba3u;

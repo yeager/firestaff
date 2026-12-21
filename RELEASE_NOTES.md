@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected far-gateway coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.

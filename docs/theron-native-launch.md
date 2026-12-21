@@ -2,6 +2,11 @@
 
 ## Current verification status
 
+Original-media tests cover the selected JP far gateways. Strict replay
+reaches JP $45DD at frame 3380 and US $A319 at frame 3143 with zero
+position changes. The SDL keyboard route diagnostic reports no loaded
+dungeon.
+
 The selected glyph return fixture has original-media coverage with its
 saved wrapper context. Strict replay remains at JP $DB80 (frame 3380)
 and US $A319 (frame 3143) with zero position changes.

@@ -6185,6 +6185,22 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            if (h->cpu.pc==0xc63du || h->cpu.pc==0xc12cu) {
+                bool inner=h->cpu.pc==0xc12cu;
+                if (h->cpu.sp!=(inner?0xeau:0xecu) ||
+                    !gr_low_jp_return_outer(&h->bus) || h->bus.mpr[5]!=0x70u ||
+                    !gr_word(&h->bus,0x21edu,0xdb96u) ||
+                    (inner && !gr_word(&h->bus,0x21ebu,0xc63fu)) ||
+                    !gr_code(&h->bus,0xdb94u,(const uint8_t[]){0x20,0x3d,0xc6},3) ||
+                    !gr_code(&h->bus,0xc63du,(const uint8_t[]){0x20,0x2c,0xc1},3) ||
+                    !gr_code(&h->bus,0xc12cu,(const uint8_t[]){0x20,0x3a,0x45,0x06},4) ||
+                    !gr_jsr(&h->bus,&h->cpu,inner?0x453au:0xc12cu))
+                    return boundary(b,0);
+                if (inner) b->startup_low_jp_resume=false;
+                b->previous=prior;
+                b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (h->cpu.pc==0xdba3u) {
                 /* The inline descriptor belongs to the far gateway. Leave
                  * its genuine JSR frame for the next source owner. */
@@ -6204,7 +6220,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     !gr_code(&h->bus,h->cpu.pc,(const uint8_t[]){0x20,(uint8_t)target,
                         (uint8_t)(target>>8)},3) || !gr_jsr(&h->bus,&h->cpu,target))
                     return boundary(b,0);
-                b->startup_low_jp_resume=false;
+                if (target!=0xc63du) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
@@ -6215,6 +6231,15 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (h->cpu.pc==0xd69cu) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (h->cpu.pc==0xdb80u) {
+                if (h->cpu.sp!=0xeeu || !gr_low_jp_return_outer(&h->bus) ||
+                    h->bus.mpr[5]!=0x70u ||
+                    !gr_code(&h->bus,0xdb80u,(const uint8_t[]){0x20,0xdd,0x45,0xb0,0x08},5) ||
+                    !gr_jsr(&h->bus,&h->cpu,0x45ddu)) return boundary(b,0);
+                b->startup_low_jp_resume=false; b->previous=prior;
+                b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if (h->cpu.pc>=0xdb76u && h->cpu.pc<=0xdbb1u) {

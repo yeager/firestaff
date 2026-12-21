@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the live JP far gateways
+
+Original-media tests cover the selected JP far gateways. Strict replay
+reaches JP $45DD at frame 3380 and US $A319 at frame 3143 with zero
+position changes. The SDL keyboard route diagnostic still reports that
+no dungeon loaded.
+
 ## 2026-12-21 — validate the selected glyph return fixture
 
 Original-media bridge tests cover the selected glyph return with its
