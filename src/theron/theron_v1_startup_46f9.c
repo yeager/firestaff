@@ -55,14 +55,21 @@ static bool indirect(TheronV1SceneColdMappedBus *b,uint8_t y,uint16_t *a)
  *a=(uint16_t)((lo|((uint16_t)hi<<8))+y); return true;
 }
 static bool step(TheronV1SceneColdMappedBus *b,
-    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,uint8_t direct_root)
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,uint8_t direct_root,bool wrapped)
 {
- bool direct=direct_root!=0;
- uint8_t root=direct?direct_root:0;
- uint16_t direct_raw=root==0xe3u?0xd224u:0xd236u;
+ bool special=direct_root!=0;
+ bool direct=special && !wrapped;
+ uint8_t root=direct_root;
+ uint16_t direct_raw=wrapped?(root==0xe2u?0xd242u:0x4621u):
+     (root==0xe3u?0xd224u:0xd236u);
+
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[6]!=0x6b || b->mpr[7]!=0) return false;
+ bool special_frame= !special || (sw(b,root,1,direct_raw) &&
+     sw(b,0xe3u,3,0x4621u) &&
+     (root==0xe3u || root==0xe5u || eq(b,0x21e5u,0x80)));
+ if(!special_frame) return false;
  uint16_t scan=jp?0x46d4:0x46da, entry=jp?0x46f9:0x46ff;
  uint16_t mapper=jp?0x44e7:0x44ed, caller=jp?0xcc9b:0xcca9;
  const uint8_t code[]={
@@ -88,9 +95,8 @@ static bool step(TheronV1SceneColdMappedBus *b,
   if(off==4 || off==6) return false;
   d=off==0?5u:off==1?6u:off==8?6u:off==9?5u:7u;
   if(direct) d-=3u;
-  if(c.sp!=(uint8_t)((direct?root:low?0xe0u:0xedu)-d) ||
-     (direct?(!sw(b,root,1,direct_raw) ||
-      !sw(b,0xe3u,3,0x4621u) || (root==0xe2u && !eq(b,0x21e5u,0x80))):!frame(b,c.sp,d,jp)) ||
+  if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
+     (special?false:!frame(b,c.sp,d,jp)) ||
      !sw(b,c.sp,d-(direct?1u:4u),(uint16_t)(scan+6u)) ||
      (!direct && !sw(b,c.sp,d-2u,(uint16_t)(entry+5u))) ||
      (off>=7u && b->mpr[3]!=0x6b)) return false;
@@ -113,9 +119,8 @@ static bool step(TheronV1SceneColdMappedBus *b,
  } else if(c.pc>=scan && c.pc<entry) {
   unsigned off=(unsigned)(c.pc-scan);
   d=direct?0u:3u;
-  if(c.sp!=(uint8_t)((direct?root:low?0xe0u:0xedu)-d) ||
-     (direct?(!sw(b,root,1,direct_raw) ||
-      !sw(b,0xe3u,3,0x4621u) || (root==0xe2u && !eq(b,0x21e5u,0x80))):!frame(b,c.sp,d,jp)) ||
+  if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
+     (special?false:!frame(b,c.sp,d,jp)) ||
      (!direct && !sw(b,c.sp,1,(uint16_t)(entry+5u))) ||
      (off>=7u && b->mpr[3]!=0x6b)) return false;
   switch(off) {
@@ -147,7 +152,8 @@ static bool step(TheronV1SceneColdMappedBus *b,
  } else if(!direct && c.pc>=entry && c.pc<=entry+7u) {
   unsigned off=(unsigned)(c.pc-entry);
   d=off==0?0u:off<=4?1u:off==6?1u:0u;
-  if(c.sp!=(uint8_t)((low?0xe0u:0xedu)-d) || !frame(b,c.sp,d,jp) ||
+  if(c.sp!=(uint8_t)((special?root:low?0xe0u:0xedu)-d) ||
+     (!special && !frame(b,c.sp,d,jp)) ||
      (off>=6u && b->mpr[3]!=0x6b)) return false;
   switch(off) {
   case 0: if(!push(b,&c,c.x)) return false; ++c.pc; n=3; break;
@@ -168,7 +174,11 @@ static bool step(TheronV1SceneColdMappedBus *b,
 
 bool theron_v1_startup_46f9_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
-{ return step(b,cpu,cycles,jp,0); }
+{ return step(b,cpu,cycles,jp,0,false); }
 bool theron_v1_startup_46f9_direct_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t root)
-{ return (root==0xe3u || root==0xe2u) && step(b,cpu,cycles,true,root); }
+{ return (root==0xe3u || root==0xe2u) && step(b,cpu,cycles,true,root,false); }
+
+bool theron_v1_startup_46f9_wrapped_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t root)
+{ return (root==0xe2u || root==0xe5u) && step(b,cpu,cycles,true,root,true); }

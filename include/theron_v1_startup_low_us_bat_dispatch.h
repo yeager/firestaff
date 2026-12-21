@@ -37,19 +37,26 @@ static inline bool lub_db93_target_step(TheronV1SceneColdMappedBus *b,
 
 /* The third display returns from the $DB43 far call into the same
  * dispatch block. Its enclosing frame differs from the $DAFB caller. */
-static inline bool lub_third_dispatch_frame(TheronV1SceneColdMappedBus *b)
+static inline bool lub_third_dispatch_frame_at(TheronV1SceneColdMappedBus *b,uint16_t raw)
 {
  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
    0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
     b->mpr[5]!=0x70 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
-    !lub_eq(b,0x4036,0x50) || !lub_word(b,0x21ea,0x4627) ||
-    !lub_eq(b,0x21ec,0x6a) || !lub_word(b,0x21ed,0xdb43)) return false;
+    !lub_eq(b,0x4036,0x50) || !lub_word(b,0x21ed,raw)) return false;
+ /* After the predicate's nested JSR, the consumed far frame at
+  * $21EA/$21EC is scratch. The outer frame begins at $21EF. */
+ if(raw==0xdb43 && (!lub_word(b,0x21ea,0x4627) || !lub_eq(b,0x21ec,0x6a)))
+  return false;
+ if(raw!=0xdb43 && raw!=0xdb70) return false;
  for(unsigned i=0;i<sizeof outer;i++)
   if(!lub_eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
  return true;
 }
+
+static inline bool lub_third_dispatch_frame(TheronV1SceneColdMappedBus *b)
+{ return lub_third_dispatch_frame_at(b,0xdb43); }
 
 /* Resume the selected BAT caller after its inline stack restore. The next
  * far JSR and the zero branch remain separate source owners. */
@@ -63,7 +70,8 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
     !((lub_frame(b,0) && lub_word(b,0x21edu,0xdafbu)) ||
       (cpu->pc>=0xdb68u && cpu->pc<=0xdb9cu &&
-       lub_third_dispatch_frame(b)))) return false;
+       (lub_third_dispatch_frame(b) ||
+        (cpu->pc>=0xdb71u && lub_third_dispatch_frame_at(b,0xdb70)))))) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0xdafcu+i),code[i])) return false;
  /* The zero-$BA branch enters $DB68 without the next inline far

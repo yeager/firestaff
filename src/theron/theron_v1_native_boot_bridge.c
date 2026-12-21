@@ -9,6 +9,7 @@
 #include "theron_v1_startup_low_us_bat_after.h"
 #include "theron_v1_startup_low_us_wait_draw.h"
 #include "theron_v1_startup_low_us_bat_dispatch.h"
+#include "theron_v1_startup_low_us_predicate.h"
 #include "theron_v1_startup_low_us_bat_loop.h"
 #include "theron_v1_startup_low_us_draw.h"
 #include "theron_v1_startup_us_display_glyph.h"
@@ -6341,6 +6342,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            if (lub_predicate_owns(&h->bus,&h->cpu)) {
+                if (!lub_predicate_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (h->cpu.pc==0xdb15u || h->cpu.pc==0xdb38u || h->cpu.pc==0xdb3fu || h->cpu.pc==0xdb93u) {
                 b->startup_low_us_resume=false;
                 b->startup_low_us_restore=true;
@@ -6597,23 +6605,37 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             gr_low_jp_d221_outer(&h->bus) &&
             ((h->cpu.pc>=0xd221u && h->cpu.pc<=0xd224u) ||
-             (h->cpu.pc>=0xd225u && h->cpu.pc<=0xd234u) ||
+             (h->cpu.pc>=0xd225u && h->cpu.pc<=0xd24bu) ||
              (h->cpu.pc>=0xd24cu && h->cpu.pc<=0xd26au) ||
              (h->cpu.pc>=0x46d2u && h->cpu.pc<=0x4700u) ||
              (h->cpu.pc>=0x44e7u && h->cpu.pc<=0x44f0u))) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             bool scan=h->cpu.pc>=0x46d4u && h->cpu.pc<=0x4700u;
             bool mapper=h->cpu.pc>=0x44e7u && h->cpu.pc<=0x44f0u;
-            uint8_t root=gr_word(&h->bus,0x21e4u,0xd224u)?0xe3u:
-                gr_word(&h->bus,0x21e3u,0xd236u)?0xe2u:0u;
-            bool direct=root && ((scan && h->cpu.sp==root) ||
-                (mapper && h->cpu.sp>=(uint8_t)(root-4u) &&
-                 h->cpu.sp<=(uint8_t)(root-2u)));
-            bool ok=direct?theron_v1_startup_46f9_direct_step(&h->bus,&h->cpu,&cycles,root):
-                (scan || mapper)?theron_v1_startup_46f9_step(&h->bus,&h->cpu,&cycles,true):
+            bool entry=h->cpu.pc>=0x46f9u && h->cpu.pc<=0x4700u;
+            uint8_t sp=h->cpu.sp;
+            bool direct3=gr_word(&h->bus,0x21e4u,0xd224u) &&
+                ((scan && sp==0xe3u) || (mapper && sp>=0xdfu && sp<=0xe1u));
+            bool direct2=gr_word(&h->bus,0x21e3u,0xd236u) &&
+                ((scan && sp==0xe2u) || (mapper && sp>=0xdeu && sp<=0xe0u));
+            bool wrap2=gr_word(&h->bus,0x21e3u,0xd242u) &&
+                ((scan && sp==0xdfu) || (mapper && sp>=0xdbu && sp<=0xddu) ||
+                 (entry && sp>=0xe1u && sp<=0xe2u));
+            bool wrap5=!gr_word(&h->bus,0x21e1u,0xd25cu) &&
+                gr_word(&h->bus,0x21e6u,0x4621u) &&
+                ((scan && sp==0xe2u) || (mapper && sp>=0xdeu && sp<=0xe0u) ||
+                 (entry && sp>=0xe4u && sp<=0xe5u));
+            bool ok=direct3 || direct2?
+                theron_v1_startup_46f9_direct_step(&h->bus,&h->cpu,&cycles,direct3?0xe3u:0xe2u):
+                wrap2 || wrap5?
+                theron_v1_startup_46f9_wrapped_step(&h->bus,&h->cpu,&cycles,wrap2?0xe2u:0xe5u):
+                (scan || mapper || entry)?theron_v1_startup_46f9_step(&h->bus,&h->cpu,&cycles,true):
                 gr_low_jp_d221_step(&h->bus,&h->cpu,&cycles);
             if (!ok || !cycles) return boundary(b,0);
-            if (h->cpu.pc==0xd237u) b->startup_low_jp_resume=false;
+            if (h->cpu.pc==0x4622u) {
+                b->startup_low_jp_resume=false;
+                b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

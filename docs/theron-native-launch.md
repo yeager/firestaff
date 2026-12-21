@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP continuation and US nested dispatch frame.
+Strict cold replay reaches JP $4629 frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
 Original-media tests cover the JP continuation and third US dispatch frame.
 Strict cold replay reaches JP $D237 frame 3381 and US $DB6E frame 3143 with
 zero position changes.

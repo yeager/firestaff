@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional dispatch and nested return checks. Strict gameplay remains partial.
+
 - Extend native Theron regional restore continuation checks. Strict gameplay remains partial.
 
 - Extend native Theron direct mapper and third restore checks. Strict gameplay remains partial.

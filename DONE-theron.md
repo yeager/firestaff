@@ -1,3 +1,9 @@
+## 2026-12-21 — validate regional dispatch and nested return
+
+Original-media tests cover the JP continuation and the US nested dispatch frame.
+Strict cold replay reaches JP $4629 frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate regional restore continuations
 
 Original-media tests cover the JP continuation and third US dispatch frame.

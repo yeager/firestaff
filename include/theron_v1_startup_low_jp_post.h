@@ -961,6 +961,46 @@ static inline bool gr_low_jp_d221_step(TheronV1SceneColdMappedBus *b,
   }
   *cpu=c; *cycles=n; return true;
  }
+ /* The second scan returns to $D237. The following BSR wraps the
+  * $46F9 scan, then the final JMP enters it with the outer far return. */
+ static const uint8_t tail2[]={0xa9,0x4d,0x85,0x8a,0xa9,0x79,0x85,0x8b,
+  0x68,0x48,0x44,0x09,0xa9,0x68,0x85,0x8a,0xa9,0x79,0x85,0x8b,0x68};
+ if(c.pc>=0xd237u && c.pc<=0xd24bu) {
+  if(!gr_code(b,0xd237u,tail2,sizeof tail2)) return false;
+  bool saved=c.pc!=0xd23fu && c.pc!=0xd240u;
+  bool returned=c.pc>=0xd243u;
+  uint8_t expected=c.pc==0xd240u?0xe5u:0xe4u;
+  if(c.sp!=expected || (saved && (!lus_r(b,0x21e5u,&v) || v!=0x80u)) ||
+      !gr_word(b,0x21e3u,returned?0xd242u:0xd236u)) return false;
+  switch(c.pc) {
+  case 0xd237: case 0xd23b: case 0xd243: case 0xd247:
+   c.a=c.pc==0xd237u?0x4du:c.pc==0xd243u?0x68u:0x79u;
+   gr_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xd239: case 0xd23d: case 0xd245: case 0xd249:
+   if(!lus_w(b,(c.pc==0xd239u || c.pc==0xd245u)?0x208au:0x208bu,c.a))
+    return false;
+   c.pc+=2; n=4; break;
+  case 0xd23f: case 0xd24b:
+   if(!gr_pop(b,&c,&c.a)) return false;
+   gr_nz(&c,c.a); ++c.pc; n=4; break;
+  case 0xd240:
+   if(!gr_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
+  case 0xd241:
+   if(!gr_push(b,&c,0xd2u) || !gr_push(b,&c,0x42u)) return false;
+   c.pc=0xd24cu; n=8; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
+ if((c.pc==0xd24cu || c.pc==0xd24du) && (c.sp==0xe2u || c.sp==0xe5u)) {
+  bool inner=c.sp==0xe2u;
+  if((inner && (!gr_word(b,0x21e3u,0xd242u) || !lus_r(b,0x21e5u,&v) || v!=0x80u)) ||
+     (!inner && !gr_word(b,0x21e6u,0x4621u))) return false;
+  if(c.pc==0xd24cu) { c.x=0; ++c.pc; n=2; }
+  else { c.pc=0x46f9u; n=4; }
+  *cpu=c; *cycles=n; return true;
+ }
  unsigned depth;
  switch(c.pc) {
  case 0xd221: case 0xd223: depth=0; break;

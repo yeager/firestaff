@@ -1500,8 +1500,25 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                                             THERON_BOOT_BRIDGE_STEP && route->remaining);
                                                     }
                                                     assert(n<5000u && rh->cpu.sp==0xe4u &&
-                                                        !route->startup_low_jp_resume &&
+                                                        route->startup_low_jp_resume &&
                                                         gr_word(&rh->bus,0x21e6u,0x4621u));
+                                                    n=0; bool saw_inner=false,saw_final=false;
+                                                    while(rh->cpu.pc!=0x4622u && n++<10000u) {
+                                                        saw_inner|=rh->cpu.pc==0xd243u;
+                                                        saw_final|=rh->cpu.pc==0x46f9u &&
+                                                            rh->cpu.sp==0xe5u;
+                                                        route->remaining=0;
+                                                        unsigned pc_before=rh->cpu.pc,sp_before=rh->cpu.sp;
+                                                        int result=theron_v1_native_boot_bridge_step(route,1000);
+                                                        if(result!=THERON_BOOT_BRIDGE_STEP || !route->remaining)
+                                                            fprintf(stderr,"D237 fail n=%u pc=%04x sp=%02x result=%d\n",
+                                                                n,pc_before,sp_before,result);
+                                                        assert(result==THERON_BOOT_BRIDGE_STEP && route->remaining);
+                                                    }
+                                                    assert(n<10000u && saw_inner && saw_final &&
+                                                        rh->cpu.sp==0xe7u && !route->startup_low_jp_resume &&
+                                                        route->startup_phase==START_RESTORE &&
+                                                        route->startup_saved_mpr6==0x6au);
                                                 }
 
                                             }
@@ -3753,6 +3770,29 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
         }
         assert(n<40u && rh->cpu.sp==0xeeu);
+        assert(rh->cpu.pc==0xdb6eu);
+        bool called=false, indexed=false;
+        for(n=0;n<30u && rh->cpu.pc!=0xd6a8u && rh->cpu.pc!=0xdb71u;n++) {
+            if(rh->cpu.pc==0xd6a1u) {
+                called=true;
+                assert(rh->cpu.sp==0xec && lub_word(&rh->bus,0x21ed,0xdb70));
+            }
+            if(rh->cpu.pc==0x5b99u) {
+                indexed=true;
+                assert(rh->cpu.sp==0xe9 && lub_word(&rh->bus,0x21ea,0xd6a4));
+            }
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"predicate stop %04x sp %02x n %u\n",rh->cpu.pc,rh->cpu.sp,n);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<30u && called && indexed &&
+               rh->cpu.pc==0xdb71u);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP &&
+               rh->cpu.pc==0xdb73u);
 
 
 

@@ -9,4 +9,7 @@ bool theron_v1_startup_46f9_step(TheronV1SceneColdMappedBus *,
 /* Direct $46D4 scan entered through $46D2 with the $D224 return. */
 bool theron_v1_startup_46f9_direct_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,uint8_t root);
+/* Wrapped $46F9 scan with the selected $D242 or $4621 return. */
+bool theron_v1_startup_46f9_wrapped_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,uint8_t root);
 #endif
