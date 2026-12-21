@@ -1,5 +1,6 @@
 #include "theron_v1_native_scene_main_init.h"
 #include "theron_v1_native_boot_bridge.h"
+#include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
 
@@ -654,6 +655,27 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         default: return THERON_MAIN_INIT_INVALID;
         }
 
+    } else if (s->wrapper_pc==0x45ddu && f.inner && f.target==0xd0eau &&
+               (c.pc==0xd1e8u || c.pc==0x5e3au ||
+                (c.pc>=0x5981u && c.pc<=0x59a2u) ||
+                (c.pc>=0x44fbu && c.pc<=0x4504u) ||
+                (c.pc>=0x5e3du && c.pc<=0x5e4fu))) {
+        unsigned used=0;
+        if(c.pc==0xd1e8u)
+            NEED(gr_jp_selected_caller_step(b,&c,&used));
+        else NEED(gr_jp_selected_wrapper_step(b,&c,&used));
+        n=used;
+    } else if (s->wrapper_pc==0x45ddu && f.inner && f.target==0xd0eau &&
+               ((c.pc>=0xa484u && c.pc<=0xa48au) ||
+                (c.pc>=0xa421u && c.pc<=0xa47cu) ||
+                (c.pc>=0xa407u && c.pc<=0xa414u))) {
+        unsigned used=0;
+        NEED(gr_jp_selected_tile_step(b,&c,&used)); n=used;
+    } else if (s->wrapper_pc==0x45ddu && f.inner && f.target==0xd0eau &&
+               c.pc==0x5e52u && c.sp==0xddu &&
+               gr_jp_selected_extra_frame(b)) {
+        NEED(call(b,&c,0xa48cu)); n=7;
+        f.external_resume_pc=0x5e55u; result=THERON_MAIN_INIT_FAR_CHILD;
     } else if (f.inner && f.target==0xd0eau &&
                ((c.pc>=0xd0eau && c.pc<=0xd13eu) ||
                 (c.pc>=(s->wrapper_pc==0x45ddu?0x5a74u:0x5a76u) &&

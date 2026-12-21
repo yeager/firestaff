@@ -335,10 +335,13 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool command_draw=caller==0xd018u;
     bool command_collision=!s->jp && caller==0x5d64u;
     bool glyph_far=caller==(s->jp?0x5de9u:0x5debu);
+    bool glyph_display=glyph_far && !s->jp &&
+        (state->active ? state->saved_mpr6==0x6cu : (c->core.sp==0xd1u || c->core.sp==0xd4u)) &&
+        lus_display_glyph_host_frame(b);
     bool glyph_low=glyph_far && !s->jp &&
         (state->active ? state->saved_mpr6==0x6au : c->core.sp==0xe1u) &&
         lus_collision_host_frame(b);
-    bool glyph_direct=glyph_far && !glyph_low && (state->active ?
+    bool glyph_direct=glyph_far && !glyph_display && !glyph_low && (state->active ?
         state->saved_mpr6==0x6au : c->core.sp==0xf0u);
     const uint8_t glyph_call[]={0x20,s->jp?0xdd:0xe3,0x45,s->jp?0x2c:0x67,0xba};
     const uint8_t collision_call[]={0x20,0xe3,0x45,0x2f,0x71};
@@ -441,6 +444,13 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
             for(unsigned i=0;i<sizeof frame;i++)
                 if(b->peek(b->context,stack(c->core.sp,i+1u))!=frame[i])
                     return THERON_START_FAR_INVALID;
+        } else if (glyph_display) {
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]<0x68 || mpr[3]>0x87 || mpr[5]!=0x71 ||
+                mpr[6]!=0x6c || mpr[7]!=0 ||
+                (c->core.sp!=0xd1u && c->core.sp!=0xd4u) ||
+                !startup_object_pair(b,c->core.sp,1u,0xa293u))
+                return THERON_START_FAR_INVALID;
         } else if (glyph_low) {
             if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
                mpr[3]!=0x6f || mpr[5]!=0x71 || mpr[6]!=0x6a || mpr[7]!=0 ||

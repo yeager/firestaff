@@ -71,6 +71,9 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
          (!s->jp && pair(b,c->core.sp,off<=2?2u:1u,0xc478u)));
     bool glyph_far=saved==0x6bu &&
         pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
+    bool glyph_display=!s->jp && saved==0x6cu &&
+        pair(b,c->core.sp,off<=2?2u:1u,0x5defu) &&
+        lus_display_glyph_host_frame(b);
     /* The low-bank JP bitmap returns to the direct $DA22 far call.
      * Its saved $6A precedes the complete selected outer frame. */
     bool low_direct=s->jp && saved==0x6au &&
@@ -245,6 +248,14 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             !pair(b,c->core.sp,(off<=2?2u:1u)+2u,s->jp?0xce18u:0xce2bu) ||
             !theron_v1_startup_selected_slot_far_frame(b,c->core.sp,(off<=2?2u:1u)+3u,s->jp))
             return THERON_START_FRET_INVALID;
+    } else if (glyph_display) {
+        if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+           mpr[3]<0x68 || mpr[3]>0x87 || mpr[5]!=0x71 || mpr[7]!=0 ||
+           mpr[6]!=(off<=3?0x6du:0x6cu) ||
+           (c->core.sp!=(off<=2?0xceu:0xcfu) &&
+            c->core.sp!=(off<=2?0xd1u:0xd2u)) ||
+           (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6cu))
+            return THERON_START_FRET_INVALID;
     } else if (glyph_far && !s->jp && pair(b,c->core.sp,off<=2?4u:3u,0xa293u) &&
         (pair(b,c->core.sp,off<=2?6u:5u,0xa32bu) ||
          pair(b,c->core.sp,off<=2?6u:5u,0xa33fu))) {
@@ -314,7 +325,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             if(b->peek(b->context,(uint16_t)(0x4aa3u+i))!=bitmap[i])
                 return THERON_START_FRET_INVALID;
     }
-    if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_direct) {
+    if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_display || glyph_direct) {
         /* The glyph caller and its enclosing mapper frames were checked above. */
     } else if (command_draw) {
         unsigned d=off<=2?2u:1u;
@@ -339,7 +350,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     unsigned depth=off<=2 ? 2u : 1u;
     if(off<=2 && b->peek(b->context,stack(sp,1))!=saved)
         return THERON_START_FRET_INVALID;
-    if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_direct) {
+    if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_display || glyph_direct) {
         /* Caller and mapper source were validated above. */
     } else if (command_draw) {
         const uint8_t call[]={0x20,s->jp?0xdd:0xe3,0x45,0x24,0xce};

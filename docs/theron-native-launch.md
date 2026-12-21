@@ -2,8 +2,11 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D0EA at frame 3379 and US $A110 at
+Strict native replay reaches JP $D0EA at frame 3379 and US $A277 at
 frame 3142. Both remain partial with zero native position changes.
+
+The live US glyph gateway and selected JP display frame have original-media
+coverage. The strict replay still stops at the boundaries above.
 
 The selected display text parser and guarded JP glyph return paths have
 original-media coverage. The strict live frames remain at $D0EA and $A110.

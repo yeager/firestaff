@@ -108,6 +108,29 @@ static bool bytes(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *v,unsi
  * intentionally opaque; the two enclosing JSR frames are source checked. */
 static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
 {
+ if(!jp && (sp==0xccu || sp==0xcfu)) {
+  /* The display's second glyph retains its $6C mapper and its
+   * $D1CD outer caller. The optional $A110 adds one JSR frame. */
+  static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+   0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  if(b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x71 ||
+     b->mpr[6]!=0x6d || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
+     !word(b,sp,1,0x4627) || !eq(b,stack(sp,3),0x6c) ||
+     !word(b,sp,4,0x5def) || !word(b,sp,6,0xa293) ||
+     !word(b,sp,sp==0xccu?14u:11u,0x5e7a) ||
+     !word(b,0xe1u,1,0xd1cd) ||
+     !eq(b,0x5deb,0x20) || !eq(b,0x5dec,0xe3) || !eq(b,0x5ded,0x45))
+   return false;
+  if(sp==0xccu) {
+   if(!word(b,sp,8,0xa11d) || !word(b,sp,11,0xa331) ||
+      !eq(b,0xa11b,0x20) || !eq(b,0xa11c,0x91) || !eq(b,0xa11d,0xa2))
+    return false;
+  } else if(!word(b,sp,8,0xa32b) && !word(b,sp,8,0xa33f)) return false;
+  for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21e2u+i),outer[i])) return false;
+  return true;
+ }
  if(!jp && sp==0xdcu) {
   /* $A291 direct low-list call, with saved Y below the glyph return. */
   return lus_collision_cold_frame(b) && word(b,sp,1,0x4627u) &&

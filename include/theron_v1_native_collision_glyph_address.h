@@ -18,6 +18,23 @@ static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
    gr_word(b,0x21e4u,0xa4b8u) && gr_word(b,0x21e7u,0x5e54u) &&
    gr_code(b,0xa4b5u,(const uint8_t[]){0x5a,0x20,0x15,0xa4},4) &&
    gr_return_code(b,true);
+ /* Low-US display's optional glyph retains the divide caller. */
+ if(!jp && sp==0xd6u) {
+  static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,
+   0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,
+   0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+   b->mpr[2]==0x68 && b->mpr[3]>=0x68 && b->mpr[3]<=0x87 &&
+   b->mpr[5]==0x71 && b->mpr[6]==0x6c && b->mpr[7]==0 &&
+   gr_eq(b,0x4036,0x50) && gr_code(b,0x21e2,outer,sizeof outer) &&
+   gr_word(b,0x21da,0x5e7a) && gr_word(b,0x2001,0xd1ea) &&
+   gr_word(b,0x2003,0x5e63) && gr_return_code(b,false) &&
+   gr_glyph_hash(b,0xa319,39u,0xb896d208u) &&
+   ((gr_word(b,0x21d7,0xa32b) &&
+     gr_code(b,0xa328,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)) ||
+    (gr_word(b,0x21d7,0xa33f) &&
+     gr_code(b,0xa33c,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)));
+ }
  /* The second selected US wrapper calls the same address body from
   * its own $A329/$A33D list, retaining the $5E7A return below it. */
  if(!jp && sp==0xdcu && gr_second_renderer_outer(b,false) &&
@@ -94,7 +111,8 @@ static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-1u) ||
     !b || !b->bound || b->mpr[5]!=0x71u ||
-    !(entry_sp==0xdfu?(gr_outer(b,false) || gr_second_renderer_outer(b,false)):entry_sp==0xddu && gr_cont_outer(b,false)) ||
+    !(entry_sp==0xd9u?collision_glyph_direct_frame(b,false,0xd6u):
+      entry_sp==0xdfu?(gr_outer(b,false) || gr_second_renderer_outer(b,false)):entry_sp==0xddu && gr_cont_outer(b,false)) ||
     !gr_return_code(b,false) || !gr_glyph_hash(b,0xa319u,39u,0xb896d208u) ||
     !gr_code(b,0xa340u,(const uint8_t[]){0x80,0xf2},2) ||
     (cpu->pc!=0xa32cu && cpu->pc!=0xa340u)) return false;
@@ -118,6 +136,24 @@ static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
     (const uint8_t[]){0x20,jp?0x18:0x99,jp?0xa4:0xa2},3);
  }
  if(collision_glyph_direct_frame(b,jp,glyph_sp)) return true;
+ /* The US display's second glyph retains the $D1CD caller and
+  * the extra $A110 frame, with bank $6C restored after the far call. */
+ if(!jp && glyph_sp==0xd6u && b && b->bound &&
+    b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
+    b->mpr[3]>=0x68 && b->mpr[3]<=0x87 && b->mpr[5]==0x71 &&
+    b->mpr[6]==0x6c && b->mpr[7]==0 && gr_eq(b,0x4036,0x50) &&
+    gr_word(b,0x21d4,0xa11d) && gr_word(b,0x21d7,0xa331) &&
+    gr_word(b,0x21da,0x5e7a) && gr_word(b,0x21e2,0xd1cd) &&
+    gr_word(b,0x21e4,0x457d) && gr_word(b,0x21e6,0xd15c) &&
+    gr_word(b,0x21e8,0x457d) && gr_word(b,0x2001,0xd1ea) &&
+    gr_word(b,0x2003,0x5e63) &&
+    gr_code(b,0xa11b,(const uint8_t[]){0x20,0x91,0xa2},3) &&
+    gr_code(b,0xa32e,(const uint8_t[]){0x5a,0x20,0x10,0xa1},4) &&
+    gr_return_code(b,false)) {
+  static const uint8_t outer[]={0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,
+   0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  if(gr_code(b,0x21ea,outer,sizeof outer)) return true;
+ }
  /* A nested $A120 call retains both its own return and the
   * enclosing extra-glyph return above the low-JP wrapper. */
  if(jp && glyph_sp==0xe3u)
@@ -130,7 +166,7 @@ static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
 
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[5]!=0x71 || b->mpr[6]!=0x6b ||
-    b->mpr[7]!=0 || (glyph_sp!=0xdcu && glyph_sp!=0xdfu && glyph_sp!=0xddu))
+    b->mpr[7]!=0 || (glyph_sp!=0xdcu && glyph_sp!=0xdfu && glyph_sp!=0xddu && glyph_sp!=0xd6u))
   return false;
  uint16_t at=(uint16_t)(0x2100u|(uint8_t)(glyph_sp-2u));
  uint8_t lo,hi;

@@ -131,4 +131,58 @@ static inline bool lus_post_map_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+static inline bool lus_display_post_map_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0x18,0x65,0x01,0x85,0x03,0x90,0x02,0xe6,
+  0x02,0xa5,0x02,0x85,0x04,0x68,0x85,0x01,0x68,0x85,0x02,0x6c,0x03,0x20};
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 || b->mpr[6]!=0x6c ||
+    b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50)) return false;
+ static const uint8_t display_outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+  0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ (void)outer;
+ for(unsigned i=0;i<sizeof display_outer;i++)
+  if(!lus_eq(b,(uint16_t)(0x21e2u+i),display_outer[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lus_eq(b,(uint16_t)(0x59a5u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ unsigned off=(uint16_t)(c.pc-0x59a5u);
+ uint8_t sp=off<=13?0xdfu:off<=16?0xe0u:0xe1u;
+ if(c.sp!=sp) return false;
+ switch(off) {
+ case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 1: {
+  if(!lus_r(b,0x2001,&v)) return false;
+  uint8_t old=c.a; unsigned sum=old+v+(c.p&1u); c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u));
+  lus_nz(&c,c.a); c.pc+=2; n=4; break;
+ }
+ case 3: case 11: case 14: case 17:
+  if(!lus_w(b,off==3?0x2003:off==11?0x2004:off==14?0x2001:0x2002,c.a))
+   return false;
+  c.pc+=2; n=4; break;
+ case 5: c.pc+=(c.p&1u)?2u:4u; n=(c.p&1u)?2u:4u; break;
+ case 7:
+  if(!lus_r(b,0x2002,&v)) return false;
+  ++v; if(!lus_w(b,0x2002,v)) return false;
+  lus_nz(&c,v); c.pc+=2; n=6; break;
+ case 9:
+  if(!lus_r(b,0x2002,&c.a)) return false;
+  lus_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 13: case 16:
+  if(!lus_pop(b,&c,&c.a)) return false;
+  lus_nz(&c,c.a); ++c.pc; n=4; break;
+ case 19:
+  if(!lus_r(b,0x2003,&lo) || !lus_r(b,0x2004,&hi)) return false;
+  c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

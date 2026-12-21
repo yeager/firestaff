@@ -342,6 +342,35 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         route->remaining=0;
         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
         assert(rh->cpu.pc==0xa300 && rh->cpu.y==3 && route->remaining==6);
+        /* Follow the actual second-glyph body, including a non-control
+         * character, using the original code and the live display frame. */
+        assert(theron_v1_scene_cold_bus_write(&rh->bus,0xd1ed,0xf4) &&
+               theron_v1_scene_cold_bus_write(&rh->bus,0xd1ee,0x27));
+        ram[0x7f4]=0x41; ram[0x7f5]=0x0d; ram[0x07]=0; ram[0x9f]=0;
+        ram[0]=0x68; ram[1]=0xea; ram[2]=0xd1; ram[3]=0x63; ram[4]=0x5e;
+        unsigned n=0;
+        while(rh->cpu.pc!=0x5e7bu && rh->cpu.pc!=0x5debu && n++<100000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"display second stopped %04x sp %02x\n",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<100000u && rh->cpu.pc==0x5debu &&
+            collision_glyph_mapper_frame(&rh->bus,false,0xd6u));
+        ram[0x1da]^=1; assert(!collision_glyph_mapper_frame(&rh->bus,false,0xd6u)); ram[0x1da]^=1;
+        /* Independently check the wrapper epilogue after the glyph returns.
+         * The gateway above remains a separate ownership boundary. */
+        rh->cpu=(TheronV1ColdCpu){.pc=0x5e7b,.sp=0xdb,.p=0};
+        ram[0x1dc]=0x42; ram[0x1dd]=0x13; ram[0x1de]=0x70; ram[0x1df]=0x70;
+        assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,4,0x70));
+        assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,5,0x71));
+        n=0;
+        while(rh->cpu.pc!=0x59a5u && n++<1000u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<1000u && rh->cpu.sp==0xdf && rh->bus.mpr[5]==0x70 &&
+            ram[0x873]==0x13 && !memcmp(ram+0x8e,ram+0xf09,24));
         free(vdc); free(route);
         memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
     }

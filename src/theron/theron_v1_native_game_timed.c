@@ -1,4 +1,5 @@
 #include "theron_v1_native_main_glyph.h"
+#include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_startup_ddb3.h"
 #include "theron_v1_native_save_manager.h"
@@ -900,6 +901,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
              !(g->scene_init_active && g->scene_init_subphase==11u &&
                (cpu->pc==0xa47du || cpu->pc==0xa30au) && g->scene_tii.mode==3u &&
                g->scene_tii.src==0x208eu && g->scene_tii.len==24u) &&
+             !(g->scene_init_active && g->scene_init.inner && g->scene_init.target==0xd0eau &&
+               cpu->pc==0xa47du && g->scene_tii.src==0x208eu &&
+               g->scene_tii.dst==0x2f2cu && g->scene_tii.len==24u && g->scene_tii.mode==3u) &&
              !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
              !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
              g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc2d5u) &&
@@ -1414,6 +1418,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint8_t p=cpu->p,sp=cpu->sp;
         unsigned cycles=0;
         TheronV1SceneColdMappedBus *bus=&t->host->bus;
+        if (g->scene_init.inner && g->scene_init.target==0xd0eau &&
+            g->scene_init_source.wrapper_pc==0x45ddu && cpu->pc==0xa47du) {
+            if(!gr_jp_selected_tile_tii(&g->scene_tii,bus,cpu,(unsigned)ratio)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         if (g->scene_init_subphase==11u) {
             bool jp=g->scene_init_source.wrapper_pc==0x45ddu;
             if(cpu->pc==(jp?0xa47du:0xa30au)) {

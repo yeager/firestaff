@@ -1,3 +1,4 @@
+#include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_post_glyph.h"
@@ -346,25 +347,31 @@ static bool run(const char *path,const char *md5,bool jp)
            rd(&x,0x21e3u)==0xd1u);
      /* Return the actual JSR frame, then enter the next selected glyph
       * wrapper with its distinct $D1EA return word. */
-     {uint8_t l=pop(&x,&a),h=pop(&x,&a);
-      CHECK((l|((unsigned)h<<8))==0xd1e7u);
-      a.pc=0xd1e8u;}
+     {
+      uint8_t saved=rd(&x,0x21e2u);
+      wr(&x,0x21e2u,(uint8_t)(saved^1u));
+      CHECK(!theron_v1_native_selected_display_step(&x,&a,&cycles,true));
+      wr(&x,0x21e2u,saved);
+      unsigned display_steps=0;
+      while(a.pc!=0xd1e8u && display_steps++<10000u)
+       CHECK(theron_v1_native_selected_display_step(&x,&a,&cycles,true) && cycles);
+      CHECK(a.pc==0xd1e8u && a.sp==0xe3u);
+     }
      CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==7 &&
            a.pc==0x5e3au && a.sp==0xe1u && rd(&x,0x21e2u)==0xeau);
      {unsigned n=0;
       while(a.pc!=0xa47du && n++<100u)
        CHECK(gr_jp_selected_wrapper_step(&x,&a,&cycles) && cycles);
       CHECK(a.pc==0xa47du && gr_jp_selected_tile_frame(&x,&a));
-      tia=(TheronV1NativeLoadedTia){.src=0x208e,.dst=0x2f2c,.mode=3,
-       .len=24,.ratio=3,.left=51,.cpu=a,.active=true};
-      memcpy(tia.mpr,x.mpr,sizeof tia.mpr);
+      {uint8_t v=rd(&x,0x21dcu); wr(&x,0x21dcu,(uint8_t)(v^1u));
+       CHECK(!gr_jp_selected_tile_tii(&tia,&x,&a,3u)); wr(&x,0x21dcu,v);}
+      CHECK(gr_jp_selected_tile_tii(&tia,&x,&a,3u));
       do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
       while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
       CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa484u);
-      /* The tile setup tail returns to the shared character loop. */
-      a.pc=0xa421u; unsigned glyph_steps=0;
+      unsigned glyph_steps=0;
       while(a.pc!=0x5e52u && glyph_steps++<10000u)
-       CHECK(gr_glyph_loop_execute(&x,&a,&cycles,true,0xdbu) && cycles);
+       CHECK(gr_jp_selected_tile_step(&x,&a,&cycles) && cycles);
       CHECK(a.pc==0x5e52u && a.sp==0xddu && gr_jp_selected_extra_frame(&x));
       CHECK(gr_jsr(&x,&a,0xa48cu));
       a.pc=0x5e55u; a.sp=0xddu; /* separately owned extra glyph */
@@ -386,6 +393,54 @@ static bool run(const char *path,const char *md5,bool jp)
       while(a.pc!=0xd15du && restore_steps++<80u)
        CHECK(theron_v1_native_game_command_reference_restore_step(&x,&a,true,&cycles) && cycles);
       CHECK(a.pc==0xd15du && a.sp==0xe7u);
+      unsigned prefix_steps=0;
+      while(a.pc!=0xd181u && prefix_steps++<10000u) {
+       if(a.pc>=0x5a74u && a.pc<=0x5abcu)
+        CHECK(theron_v1_native_selected_display_step(&x,&a,&cycles,true) && cycles);
+       else CHECK(gr_jp_selected_post_reverse_step(&x,&a,&cycles) && cycles);
+      }
+      CHECK(a.pc==0xd181u && a.sp==0xe7u);
+      {uint8_t v=rd(&x,0xd181u); wr(&x,0xd181u,(uint8_t)(v^1u));
+       CHECK(!gr_jp_selected_post_setup_step(&x,&a,&cycles)); wr(&x,0xd181u,v);}
+      for(unsigned call=0;call<2;call++) {
+       unsigned setup_steps=0;
+       while(a.pc!=0x453au && setup_steps++<100u)
+        CHECK(gr_jp_selected_post_setup_step(&x,&a,&cycles) && cycles);
+       CHECK(a.pc==0x453au && a.sp==0xe3u &&
+             rd(&x,0x21e4u)==0xa8u && rd(&x,0x21e5u)==0xd1u &&
+             rd(&x,0x21e6u)==(call?0x9eu:0x84u) && rd(&x,0x21e7u)==0xd1u);
+       unsigned helper_steps=0;
+       while(a.pc!=0xd1aau && helper_steps++<100u)
+        CHECK(theron_v1_native_game_command_helper_step(&x,&a,true,&cycles) && cycles);
+       CHECK(a.pc==0xd1aau && a.sp==0xe3u);
+       /* The following local body owns the synthetic mapper and BSR
+        * return frames. Check both before resuming the second caller. */
+       if(!call) { uint8_t lo=pop(&x,&a),hi=pop(&x,&a);
+        CHECK((lo|((unsigned)hi<<8))==0x4577u);
+        lo=pop(&x,&a); hi=pop(&x,&a);
+        CHECK((lo|((unsigned)hi<<8))==0xd184u);
+        a.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); }
+      }
+      /* Execute the real post-helper body and clock the two-byte TII.
+       * The source and stack originate in the preceding composed path. */
+      {uint8_t v=rd(&x,0xd1aau); wr(&x,0xd1aau,(uint8_t)(v^1u));
+       CHECK(!gr_jp_selected_post_body_step(&x,&a,&cycles)); wr(&x,0xd1aau,v);}
+      {unsigned n=0;
+       while(a.pc!=0xd1c2u && n++<32u)
+        CHECK(gr_jp_selected_post_body_step(&x,&a,&cycles) && cycles);}
+      CHECK(a.pc==0xd1c2u && a.sp==0xe3u);
+      {uint8_t s0=rd(&x,0x208cu),s1=rd(&x,0x208du);
+       uint8_t before=rd(&x,0x20b9u),after=rd(&x,0x20bcu);
+       wr(&x,0x20bau,(uint8_t)~s0); wr(&x,0x20bbu,(uint8_t)~s1);
+       CHECK(gr_jp_selected_post_body_tii(&tia,&x,&a,3u));
+       do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+       while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+       CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xd1c9u &&
+             rd(&x,0x20bau)==s0 && rd(&x,0x20bbu)==s1 &&
+             rd(&x,0x20b9u)==before && rd(&x,0x20bcu)==after);}
+      CHECK(gr_jp_selected_post_body_step(&x,&a,&cycles) && cycles==7 &&
+            a.pc==0x43bfu && a.sp==0xe1u && rd(&x,0x21e2u)==0xcbu &&
+            rd(&x,0x21e3u)==0xd1u);
       }
      wr(&x,0xd1ebu,prior);
     }

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron display frame and US glyph gateway coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected glyph parser and return coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected display and direct US glyph execution. Strict gameplay remains partial.

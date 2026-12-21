@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate live display frame variants
+
+Original-media tests cover the selected JP display frame and US glyph
+gateway, including the older direct-call variant. Strict replay reaches
+JP $D0EA at frame 3379 and US $A277 at frame 3142 with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-21 — validate selected glyph parser and return paths
 
 Original-media tests cover the selected display text parser, nested glyph
