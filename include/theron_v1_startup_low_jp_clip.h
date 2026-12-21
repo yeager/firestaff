@@ -49,7 +49,8 @@ static inline bool gr_low_jp_descriptor_frame(TheronV1SceneColdMappedBus *b,
     !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
     !ljw_word(b,0x21e5u,0xc1e4u) || !ljw_word(b,0x2001u,0x490au) ||
     !ljw_word(b,0x2003u,0xc1e2u)) return false;
- if(c->pc>=0xc200u && c->pc<=0xc244u)
+ if((c->pc>=0xc200u && c->pc<=0xc244u) ||
+    (c->pc>=0xc247u && c->pc<=0xc2beu))
   return c->sp==0xe2u && ljw_word(b,0x21e3u,0xc3a7u);
  if(c->pc>=0x44e7u && c->pc<=0x44fau) {
   unsigned off=(unsigned)(c->pc-0x44e7u);
@@ -61,5 +62,25 @@ static inline bool gr_low_jp_descriptor_frame(TheronV1SceneColdMappedBus *b,
       ljw_word(b,0x21e3u,0xc3a7u);
  }
  return false;
+}
+/* $C247 returns through $C3A8 with the bitmap caller still live.
+ * $C3CE temporarily pushes $C3D0 for the flip helper. */
+static inline bool gr_low_jp_bounds_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c || (c->p&0x28u) || !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    !ljw_word(b,0x21e5u,0xc1e4u) || !ljw_word(b,0x2001u,0x490au) ||
+    !ljw_word(b,0x2003u,0xc1e2u)) return false;
+ if(c->pc>=0xc2bfu && c->pc<=0xc2d1u)
+  return c->sp==0xe2u && ljw_word(b,0x21e3u,0xc3d0u);
+ return c->pc>=0xc3a8u && c->pc<=0xc3f6u && c->sp==0xe4u;
+}
+static inline bool gr_low_jp_finish_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ return b && c && !(c->p&0x28u) && c->sp<=0xe4u &&
+    theron_v1_startup_low_jp_48_bitmap_frame(b) &&
+    ljw_word(b,0x21e5u,0xc1e4u) && ljw_word(b,0x2001u,0x490au) &&
+    ljw_word(b,0x2003u,0xc1e2u);
 }
 #endif

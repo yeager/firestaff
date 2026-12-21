@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP clipping and US pixel frame coverage. Strict gameplay remains partial.
+
 - Fail the native Theron debug check when configured media is unavailable.
 
 - Extend native Theron US drawing-tail coverage. Strict gameplay remains partial.

@@ -2,6 +2,9 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C247 and US $5E60. Strict replay reaches
+JP $C1E5 frame 3380 and US $A110 frame 3143 with zero position changes.
+
 The native debug check rejects a missing configured archive. JP/US debug
 launches passed with the restored original media. Strict replay remains at
 JP $C247 and US $D0EA with zero position changes.

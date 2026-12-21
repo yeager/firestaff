@@ -9,6 +9,22 @@
  * different enclosing return than the low-US bitmap wrapper. */
 static inline bool lus_display_glyph_frame(TheronV1SceneColdMappedBus *b)
 {
+ /* The selected rectangle's third display call retains the local
+  * $D1CD return and its own $D184/$D19E BSR below $457D. MPR5 changes
+  * during the wrapper, so validate the live outer frame independently. */
+ static const uint8_t selected_outer[]={0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,
+  0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,
+  0x69,0x07,0x42,0x3f,0x40};
+ if(b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+    b->mpr[2]==0x68u && b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
+    (b->mpr[5]==0x70u || b->mpr[5]==0x71u) && b->mpr[6]==0x6cu &&
+    b->mpr[7]==0 && lub_eq(b,0x4036,0x50) &&
+    lub_word(b,0x21e2,0xd1cdu) && lub_word(b,0x21e4,0x457du) &&
+    (lub_word(b,0x21e6,0xd184u) || lub_word(b,0x21e6,0xd19eu)) &&
+    lusdt_code(b,0x21e8,selected_outer,sizeof selected_outer) &&
+    lusdt_code(b,0xd1a6,(const uint8_t[]){0x20,0x40,0x45,0x02,0x0a,0x0a},6) &&
+    lusdt_code(b,0xd1e8,(const uint8_t[]){0x20,0x60,0x5e},3))
+  return true;
  if (lus_live_finish_outer(b))
   return lusdt_code(b,0xd1e8,(const uint8_t[]){0x20,0x60,0x5e},3);
  return lusdt_frame(b,false) && lub_word(b,0x21e2,0xd1cd) &&
