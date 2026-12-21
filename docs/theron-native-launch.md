@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the next JP copy handoff and US far return.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
 Original-media tests cover JP $C612/$C64D and the US far glyph frame.
 Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
 zero position changes.
