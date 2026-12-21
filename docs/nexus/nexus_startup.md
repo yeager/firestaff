@@ -3435,6 +3435,12 @@ python3 -B scripts/verify_nexus_ymir_level_probes.py \
 the retained secondary words and the dispatch scratch word. It updates
 secondary words for hits and passes the resulting state to the source
 response branches. The caller supplies the source scratch state.
+The game movement path and the level response query share
+`nexus_v1_saturn_resolve_level_probes`. It also exposes the resolved secondary
+words for callers that own the source scratch state. It publishes the words
+and response together after a successful dispatch. The host movement caller
+still supplies fixed initial words, so their lifetime across calls remains
+unverified.
 The paired response capture in `nexus_probe_response_20261218` verifies
 75 complete responses for masks 8 and 16. The other response branches have
 separate source and Ymir checks above.

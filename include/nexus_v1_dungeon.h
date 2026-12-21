@@ -2349,6 +2349,15 @@ int nexus_v1_level_saturn_collision_probes(const Nexus_V1_Level *level,
     const uint8_t *origin, size_t origin_size, const uint8_t *dm, size_t dm_size,
     uint16_t angle, int32_t initial_scale, int32_t probe_scale,
     Nexus_V1_SaturnLevelProbes *output);
+/* Resolve a probe batch while preserving the source words for unwritten slots.
+ * Both the response and the resulting words are published only on success. */
+typedef struct {
+    uint16_t secondary[5];
+    uint32_t response;
+} Nexus_V1_SaturnProbeResolution;
+int nexus_v1_saturn_resolve_level_probes(const Nexus_V1_SaturnLevelProbes *probes,
+    const uint16_t retained_secondary[5], uint16_t angle, uint16_t scratch,
+    Nexus_V1_SaturnProbeResolution *output);
 /* Resolve the probes using the retained source words for entries without
  * hits and the source scratch word at dispatch. Output is unchanged on failure. */
 int nexus_v1_level_saturn_collision_response(const Nexus_V1_Level *level,
