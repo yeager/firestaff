@@ -66,6 +66,24 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         wanted = projected;
         if (nexus_v1_bkr_continue_apply_statistics(entry, damaged, sizeof(damaged), &projected) ||
             memcmp(&projected, &wanted, sizeof(wanted))) return 0;
+        /* A loaded zero-health member must stop being live in the host. */
+        memcpy(damaged, bytes, sizeof(damaged));
+        damaged[receipt->champion_records_offset + 0x38U] = 0;
+        damaged[receipt->champion_records_offset + 0x39U] = 0;
+        checksum = 0;
+        for (unsigned j = 4; j < be16(damaged + 0x0a); ++j) checksum += damaged[j];
+        damaged[2] = (uint8_t)(checksum >> 8);
+        damaged[3] = (uint8_t)checksum;
+        projected = pool;
+        projected.champions[projected.party[0]].alive = 1;
+        {
+            Nexus_V1_BkrContinuePose loaded_pose;
+            if (!nexus_v1_bkr_continue_apply_party_pose(entry, damaged, sizeof(damaged),
+                    level, 1, &projected, &loaded_pose) ||
+                projected.champions[projected.party[0]].health != 0 ||
+                projected.champions[projected.party[0]].alive != 0 ||
+                !projected.champions[projected.party[1]].alive) return 0;
+        }
     }
     if (nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
             level, 2, &pool, &pose) || memcmp(&pool, &original, sizeof(pool)) ||
@@ -94,6 +112,7 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         ch->anti_fire = r[0x1f];
         ch->portrait_index = r[6];
         ch->health = receipt->champion_health_current[i];
+        ch->alive = ch->health != 0;
         ch->max_health = receipt->champion_max_health[i];
         ch->stamina = receipt->champion_stamina_current[i];
         ch->max_stamina = receipt->champion_stamina_max[i];

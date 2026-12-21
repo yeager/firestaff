@@ -609,6 +609,12 @@ int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
     if (!nexus_v1_bkr_continue_apply_statistics(entry, payload, payload_size, &next_pool) ||
         !nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
         !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
+    /* The retail leader selector skips zero-health records. Rebuild the
+     * host liveness flag from the loaded health, including dead members. */
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &next_pool.champions[next_pool.party[i]];
+        c->alive = c->health != 0;
+    }
     *pool = next_pool;
     *pose = next_pose;
     return 1;

@@ -45,8 +45,8 @@ int nexus_v1_bkr_continue_apply_portraits(
 int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool);
 
-/* Validate the card payload and apply its verified party fields and pose
- * together. The caller binds the authenticated level and roster in retail
+/* Validate the card payload and apply its verified party fields, host
+ * liveness and pose together. The caller binds the authenticated level and roster in retail
  * record order. This does not restore the remaining world state. Failure
  * leaves both destinations unchanged. */
 int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,

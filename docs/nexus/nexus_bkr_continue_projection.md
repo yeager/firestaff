@@ -385,6 +385,9 @@ antimagic and antifire. The ordering follows PLRD and the
 [ReDMCSB statistic definitions](https://github.com/gondur/ReDMCSB_Release2/blob/master/SOURCE/ENGINE/DEFS.H).
 The native model currently retains one value per statistic. Maximum and
 minimum values remain available in the projected Saturn row.
+The combined party projection also rebuilds the host liveness flag from
+loaded health, following the retail leader selector's zero-health check.
+The regression includes a checksum-repaired zero-health diagnostic copy.
 
 ## Saved level section layout
 
