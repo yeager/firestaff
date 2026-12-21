@@ -95,6 +95,41 @@ int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
     return flipHorizontal ? nativeWidth - 1 - offset : offset;
 }
 
+int dm1_v1_floor_ornament_outer_plan_pc34(
+    int relSide, int globalOrnamentIndex, int nativeWidth, int nativeHeight,
+    DM1_FloorOrnamentRenderPlanPc34* outPlan)
+{
+    int x, y, left, top, right, bottom, graphic;
+    if (!outPlan || globalOrnamentIndex < 0 || globalOrnamentIndex > 15 ||
+        (relSide != -2 && relSide != 2) ||
+        nativeWidth <= 0 || nativeWidth > 65535 ||
+        nativeHeight <= 0 || nativeHeight > 65535) return 0;
+    graphic = dm1_v1_floor_ornament_graphic_index_pc34(globalOrnamentIndex, 0);
+    if (graphic < 0) return 0;
+    /* PC34 C1500/C1501 are centered on (-19,69)/(243,69).
+     * COORD.C F0635 centers the native bitmap using (size+1)/2;
+     * its parent is the 224x136 viewport. F0791 clips after flipping. */
+    x = (relSide < 0 ? -19 : 243) - ((nativeWidth + 1) >> 1);
+    y = 69 - ((nativeHeight + 1) >> 1);
+    left = x < 0 ? 0 : x;
+    top = y < 0 ? 0 : y;
+    right = x + nativeWidth < 224 ? x + nativeWidth : 224;
+    bottom = y + nativeHeight < 136 ? y + nativeHeight : 136;
+    if (right <= left || bottom <= top) return 0;
+    outPlan->relForward = 3;
+    outPlan->relSide = relSide;
+    outPlan->increment = 0;
+    outPlan->flipHorizontal = relSide > 0;
+    outPlan->blit.graphicIndex = graphic;
+    outPlan->blit.srcX = left - x;
+    outPlan->blit.srcY = top - y;
+    outPlan->blit.dstX = left;
+    outPlan->blit.dstY = top;
+    outPlan->blit.width = right - left;
+    outPlan->blit.height = bottom - top;
+    return 1;
+}
+
 int dm1_v1_floor_footprints_visible_pc34(
     const DM1_V1_NeedsScentListPc34Compat *scents, int mapIndex,
     int mapX, int mapY, unsigned char square, int firstScent, int lastScent)

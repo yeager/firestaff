@@ -2,6 +2,10 @@
 
 - Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
 
+- Restore PC 3.4 outer floor ornaments and footprints at D3L2/D3R2.
+
+- Load saved M11 movement bindings at startup for CSB and other host-mapped movement.
+
 - Honor configured CSB movement keys during keydown and held movement.
 
 - Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.

@@ -33,6 +33,11 @@ int dm1_v1_floor_ornament_flip_pc34(int relForward, int relSide,
 int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
                                         int flipHorizontal);
 
+/* F0635/F0791 resolve C1500/C1501 from the native bitmap dimensions. */
+int dm1_v1_floor_ornament_outer_plan_pc34(
+    int relSide, int globalOrnamentIndex, int nativeWidth, int nativeHeight,
+    DM1_FloorOrnamentRenderPlanPc34* outPlan);
+
 /* F0172/F0315: source scent window and square determine the C15 overlay. */
 int dm1_v1_floor_footprints_visible_pc34(
     const DM1_V1_NeedsScentListPc34Compat *scents, int mapIndex,

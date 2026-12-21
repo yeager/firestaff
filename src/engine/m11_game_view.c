@@ -68931,9 +68931,12 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer || !blit ||
         fbW <= 0 || fbH <= 0 ||
         slot->width == 0u || slot->height == 0u ||
-        blit->width <= 0 || blit->height <= 0) return;
-    width = (int)slot->width < blit->width ? (int)slot->width : blit->width;
-    height = (int)slot->height < blit->height ? (int)slot->height : blit->height;
+        blit->width <= 0 || blit->height <= 0 || blit->srcX < 0 || blit->srcY < 0 ||
+        blit->srcX >= (int)slot->width || blit->srcY >= (int)slot->height) return;
+    width = (int)slot->width - blit->srcX;
+    height = (int)slot->height - blit->srcY;
+    if (width > blit->width) width = blit->width;
+    if (height > blit->height) height = blit->height;
     for (y = 0; y < height; ++y) {
         int dy = M11_VIEWPORT_Y + blit->dstY + y;
         int x;
@@ -68941,13 +68944,60 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
         for (x = 0; x < width; ++x) {
             int dx = M11_VIEWPORT_X + blit->dstX + x;
             int sx = dm1_v1_floor_ornament_source_x_pc34(
-                (int)slot->width, x, flipHorizontal);
+                (int)slot->width, blit->srcX + x, flipHorizontal);
             unsigned char pixel;
             if (dx < 0 || dx >= fbW) continue;
-            pixel = slot->pixels[(size_t)y * slot->width + (size_t)sx];
+            pixel = slot->pixels[(size_t)(blit->srcY + y) * slot->width + (size_t)sx];
             if (pixel != 10u)
                 framebuffer[(size_t)dy * (size_t)fbW + (size_t)dx] = pixel;
         }
+    }
+}
+
+/* F0108 D3L2/D3R2 have native-size C1500/C1501 zones, outside the
+ * nine fixed G0206 rectangles. The door-front aspect supplies M552 on
+ * the left and M558 on the right. For PC34 both name the same C15
+ * footprint bit. Draw it after any ordinary ornament, before DOORPASS1. */
+static void m11_draw_dm1_pc34_outer_floor_ornament(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, int side)
+{
+    M11_ViewportCell cell;
+    int indices[2], count = 0, mapIdx, i;
+    if (!m11_sample_viewport_cell(state, 3, side, &cell) || !cell.valid) return;
+    mapIdx = state->world.party.mapIndex;
+    if (cell.floorOrnamentOrdinal > 0 && mapIdx >= 0 && mapIdx < 32) {
+        int index;
+        m11_ensure_ornament_cache((M11_GameViewState*)state, mapIdx);
+        if (dm1_v1_ornament_cache_global_index_pc34(
+                state->ornamentCacheLoaded[mapIdx] ? 1 : 0,
+                state->floorOrnamentIndices[mapIdx], 16,
+                cell.floorOrnamentOrdinal, &index)) indices[count++] = index;
+    }
+    if (m11_dm1_native_scent_window_owned(state) &&
+        dm1_v1_floor_footprints_visible_pc34(&state->championScents, mapIdx,
+            cell.mapX, cell.mapY, cell.square,
+            state->world.magic.firstScentIndex, state->world.magic.lastScentIndex))
+        indices[count++] = 15;
+    for (i = 0; i < count; ++i) {
+        DM1_FloorOrnamentRenderPlanPc34 plan;
+        M11_DM1ZoneBlit blit;
+        int graphic = dm1_v1_floor_ornament_graphic_index_pc34(indices[i], 0);
+        unsigned int resolved;
+        const M11_AssetSlot* slot;
+        if (graphic < 0) continue;
+        resolved = m11_wallset_graphic_index_for_state(state, (unsigned int)graphic);
+        slot = resolved == M11_GFX_UNAVAILABLE ? NULL : M11_AssetLoader_Load(
+            (M11_AssetLoader*)&state->assetLoader, resolved);
+        if (!slot || !slot->loaded || !slot->pixels ||
+            !dm1_v1_floor_ornament_outer_plan_pc34(side, indices[i],
+                slot->width, slot->height, &plan)) continue;
+        blit.graphicIndex = plan.blit.graphicIndex;
+        blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
+        blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
+        blit.width = plan.blit.width; blit.height = plan.blit.height;
+        m11_draw_dm1_floor_ornament_native_clipped(
+            slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
     }
 }
 
@@ -68964,6 +69014,13 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     int ornamentCount;
     (void)cells;
     if (!state || !state->assetsAvailable) {
+        return;
+    }
+    if (onlyRelForward == 3 && (onlyRelSide == -2 || onlyRelSide == 2) &&
+        m11_is_dm1_source_kind(state->sourceKind) && strcmp(state->sourceId, "dm1") == 0 &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        m11_draw_dm1_pc34_outer_floor_ornament(
+            state, framebuffer, fbW, fbH, onlyRelSide);
         return;
     }
     ornamentCount = dm1_v1_floor_ornament_plan_count_pc34();

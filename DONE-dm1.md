@@ -1,3 +1,13 @@
+## PC 3.4 outer floor ornaments (2026-12-21)
+
+ReDMCSB DUNVIEW.C F0676/F0677 call F0108 for D3L2/D3R2, including
+front-door and footprint paths. The renderer now uses native bitmap sizes,
+C1500/C1501 anchors, viewport clipping and the right-side flip. A public
+M11 draw regression covers ordinary ornaments and both door orientations
+with a synthetic asymmetric bitmap. Original PC34 C696 anchors and bitmap
+dimensions were checked locally. Full original-frame pixel parity remains
+unverified.
+
 ## PC 3.4 multilingual scent window (2026-12-21)
 
 ReDMCSB F0267, F0331 and F0108 share the native scent window for I34E
