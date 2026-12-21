@@ -18140,12 +18140,15 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_D1C: distance = 1; lateral = 0; break;
         case DM2_SQ_D1L: distance = 1; lateral = -1; break;
         case DM2_SQ_D1R: distance = 1; lateral = 1; break;
+        /* Side means the wall face passed by table1d6afe, not its screen
+         * lane. D2/D3 L/R faces are still +/-1; +/-2 would enable the
+         * source's wide outer-lane stretch for different cells. */
         case DM2_SQ_D2C: distance = 2; lateral = 0; break;
-        case DM2_SQ_D2L: distance = 2; lateral = -2; break;
-        case DM2_SQ_D2R: distance = 2; lateral = 2; break;
+        case DM2_SQ_D2L: distance = 2; lateral = -1; break;
+        case DM2_SQ_D2R: distance = 2; lateral = 1; break;
         case DM2_SQ_D3C: distance = 3; lateral = 0; break;
-        case DM2_SQ_D3L: distance = 3; lateral = -3; break;
-        case DM2_SQ_D3R: distance = 3; lateral = 3; break;
+        case DM2_SQ_D3L: distance = 3; lateral = -1; break;
+        case DM2_SQ_D3R: distance = 3; lateral = 1; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;

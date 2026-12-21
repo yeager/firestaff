@@ -81,9 +81,9 @@ def crop_digest(directory, box):
 # authentic-media Firestaff regression, not original-executable pixel parity.
 expected = {
     'start': ((40, 50, 100, 115),
-              'e480b8bfeaa25e4df56c42c91f1ab5945e9f1b95317b2ad7cfdec80a8120f872'),
+              '1146d741a008402396032e2e76ff36156bcf2dfc4ee21b1e3ba0b967a3d1e897'),
     'forward': ((40, 70, 100, 130),
-                '52ef98220e26ae302d216248047a625ba94a6cce0a8ed129f8c32cb68098d89a'),
+                '1306cee80c516f7a0defc835631c7bb8d6961da4035b8dfe9f83633de440694f'),
 }
 for pose, (box, digest) in expected.items():
     actual = crop_digest(pose, box)
@@ -93,8 +93,8 @@ for pose, (box, digest) in expected.items():
 # overdraw outside the small near-left crops, and future wall/object changes
 # can affect the center or right side without changing those crops.
 viewport = {
-    'start': 'a41bbf2a89a364e1ab9ba6116b0dde90a1ddb72cf8e50926258cc44628f78c96',
-    'forward': '9a2efe46579d128e69387faf9997eab69ad97cccb7a67e651e1ca898b657b451',
+    'start': '45e4ce97d2bb1657511dd4b1dd3e776805ddc9d64dc69c9cbf79ecdb38e949ac',
+    'forward': 'cd70945569b2fb7d8b7debfaee5ee92290bc3ef6120dd78419e8b7acd261a583',
 }
 for pose, digest in viewport.items():
     actual = crop_digest(pose, (0, 40, 224, 176))

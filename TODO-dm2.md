@@ -1425,12 +1425,26 @@ trace count is zero and the accepted presented viewport crops are updated.
 A grey wall ornament remains visible at the left edge. A read-only trace
 identifies WALL_GFX 91 on map-0 wall `(0,5)`, source cells 12 and 7; the
 source `DM2_DRAW_WALL_TILE` admits ornaments for both cells. The local
-DOSBox-X entry crop also contains a narrow grey sliver, while Firestaff
-exposes a wider one. The nearer Firestaff wall panel at source pass 12 has
-transparent pixels near this edge, so its current opaque-pixel replay does
-not cover the whole ornament. Establish an instrumented original pose and
-the source clip/overpaint that narrows it before claiming complete corridor
-pixel parity.
+DOSBox-X entry crop contains a narrow grey sliver. Firestaff previously
+exposed a wider one because the D2/D3 side-wall ornament plan used screen
+lane +/-2 or +/-3 as the source face value. SKProject `table1d6afe` passes
+face +/-1 for these cells; the larger values wrongly selected the special
+wide outer-lane stretch. Corrected source-face values narrow the Firestaff
+shape at both authenticated poses. Establish an instrumented original pose
+before claiming complete corridor pixel parity.
+
+A local RGB diagnostic restricted to near-neutral pixels in the left cave
+region bounded the original entry sliver at viewport x=79..84 and the
+Firestaff entry shape at x=78..93. After one forward move, the bounds were
+x=63..72 and x=63..82 respectively. This is corroborating image evidence,
+not an original-coordinate assertion. The DOS GRAPHICSSET scene color key is
+9, whereas SKProject `DM2_DRAW_WALL` supplies alpha mask 0 at rest through
+`QUERY_TEMP_PICST`; a temporary renderer candidate that used raw index 0
+for wall drawing and replay removed valid cave-wall pixels in both authentic
+Firestaff poses and was reverted. Trace the decoded wall bitmap and source
+alpha transform before changing that key. After the face-value correction,
+the corresponding Firestaff bounds are x=79..86 and x=63..72. The remaining
+pixel differences and exact original-coordinate identity are unverified.
 
 The corridor regression now covers the full 224×136 dungeon viewport at
 both poses. The next visual parity check needs an original DOS capture with
