@@ -522,6 +522,22 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    /* 06084034 ignores a non-unit command count when it differs from
+     * the configured count. 06038C02 supplies 0xE0 zeroed words. */
+    if (bus_word(ram + 0x97408U) != 0xe0U) return 1;
+    memset(vram + 0x7f000U, 0, 0x1c0U);
+    /* The address shadow includes the VDP1 VRAM offset and its dirty bit. */
+    ram[0x95324] = 0x80; ram[0x95325] = 0x03;
+    ram[0x95326] = 0xf8; ram[0x95327] = 0x00;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *ram, size_t size,
     int verified)
 {

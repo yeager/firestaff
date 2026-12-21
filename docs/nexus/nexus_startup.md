@@ -5122,3 +5122,9 @@ and sprite palette banks. The 32-bit mode case uses aligned source
 entries. The comparison uses ordinary mapped memory, so hardware
 mirroring and the transfer into the runtime CRAM image remain separate
 integration steps.
+
+The command-buffer initializer projects 06038C02 and 06084034.
+The configured 224-word buffer is cleared and uploaded to VDP1 VRAM
+when the configured width matches. The address shadow stores the
+word-addressed offset with its dirty bit. Three SH-2 comparisons cover
+matching and mismatching widths and pre-existing dirty state.

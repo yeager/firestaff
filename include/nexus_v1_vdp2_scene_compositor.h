@@ -153,6 +153,11 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *bus_aperture,
     size_t aperture_size);
 
+/* Apply 06038C02 and its 06084034 command-buffer upload. */
+int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
 /* Apply the four color selections at 06037F2C..06037F4A. */
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
