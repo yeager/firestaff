@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native Theron US bitmap dispatch and extend regional scene-call coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected JP glyph and tile ownership and verify the regional main palette handoff. Strict gameplay remains partial.
 
 - Extend native Theron regional display and main-path ownership, and support JP CD subchannels. Strict gameplay remains partial.

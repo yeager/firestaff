@@ -4510,6 +4510,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-US draw prefix calls the independently timed inline
+         * bitmap reader at $BACD. Release the prefix only for its exact
+         * live JSR frame so the reader can take ownership below. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_us_draw_active && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xbacdu && h->cpu.sp==0xe7u &&
+            lub_wait_bacd_frame(&h->bus,&h->cpu) &&
+            lub_word(&h->bus,0x21e8,0x4aab))
+            b->startup_low_us_draw_active=false;
         if (b->phase==BOOT_LOADED && b->startup_low_us_draw_active &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {

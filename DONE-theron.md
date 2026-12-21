@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend scene calls and US dispatch
+
+Original-media tests cover the selected JP tile return and the native main
+camera entry. Strict replay reaches JP $A120 and advances to US $BB42.
+Both runs still report zero position changes.
+
 ## 2026-12-21 — verify selected JP glyph continuation
 
 Original-media bridge tests now cover the selected JP display through the

@@ -5197,6 +5197,8 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         probe->startup_low_us_resume=false;
         probe->startup_low_us_wait_draw_active=false;
         probe->startup_low_us_wait_bacd_active=false;
+        /* The live $4AA9 JSR reaches $BACD while the prefix is active. */
+        probe->startup_low_us_draw_active=true;
         probe->startup_phase=START_IDLE;
         ram[0x1e8]^=1;
         assert(!lub_wait_bacd_tii(&probe->tia,&ph->bus,&ph->cpu,3));
@@ -5210,6 +5212,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
         assert(steps<100 && !probe->startup_low_us_wait_bacd_active &&
+            !probe->startup_low_us_draw_active &&
             !probe->tia.active && ph->cpu.sp==0xe7 &&
             !memcmp(ram+0xf09,copied,sizeof copied) && ram[0xb7]==1 &&
             ram[1]==0xab && ram[2]==0x4a && ram[3]==0xd9 && ram[4]==0xba);
