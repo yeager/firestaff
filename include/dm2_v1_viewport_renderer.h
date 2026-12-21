@@ -1391,9 +1391,9 @@ typedef struct {
     int16_t  source_map_x; /* source tile coordinate used to build this view square */
     int16_t  source_map_y;
     uint8_t  floor_gfx_index; /* GDAT floor graphic index */
-    /* Native Towns G1 stair summary for the source cell. */
+    /* Native G1 stair binding and raw stair/pit tile for source summary bits. */
     uint8_t  towns_stair_source_bound;
-    uint8_t  towns_stair_source_tile;
+    uint8_t  g1_terrain_source_tile;
     uint8_t  door_gfx_index;  /* GDAT door graphic index */
     uint8_t  door_gfx_admitted; /* map UseDoor0/UseDoor1 source gate */
     uint8_t  ornament_index;   /* DB0 Door::OrnateIndex() ordinal */

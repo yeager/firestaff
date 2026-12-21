@@ -166,7 +166,7 @@ static int test_towns_stair_rows(void)
         if (cases[i].cell == 15) square = &viewport.outer_wall_ornament_squares[4];
         if (!square) return 0;
         square->towns_stair_source_bound = 1;
-        square->towns_stair_source_tile = cases[i].tile;
+        square->g1_terrain_source_tile = cases[i].tile;
         if (dm2_v1_render_towns_stair(&viewport, cases[i].cell) != 1 ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
@@ -189,8 +189,8 @@ static int test_towns_stair_rows(void)
     return 1;
 }
 
-/* DRAW_PIT_TILE selects GRAPHICSSET table1d6ca0 for the summarized
- * open pit and table1d6c90 as the alpha index. Exercise the live painter. */
+/* DRAW_PIT_TILE selects ca0/cb0 from the summarized tile bit, and
+ * suppresses the nonzero branch at cells 11 and above. Exercise the painter. */
 static int test_pit_source_dispatch(void)
 {
     uint8_t bytes[544] = {0};
@@ -202,8 +202,14 @@ static int test_pit_source_dispatch(void)
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
-    static const struct { int cell; uint16_t rect; uint8_t field; } cases[] = {
-        { 2, 0x35f, 0x83 }, { 3, 0x35b, 0x85 }, { 6, 0x358, 0x88 }
+    static const struct {
+        int cell; uint8_t tile; uint16_t rect; uint8_t field; int draws;
+    } cases[] = {
+        { 2, 0x4c, 0x35f, 0x83, 0 }, { 2, 0x48, 0x35f, 0x6c, 0 },
+        { 3, 0x4c, 0x35b, 0x85, 1 }, { 3, 0x48, 0x35b, 0x6e, 1 },
+        { 6, 0x4c, 0x358, 0x88, 1 }, { 6, 0x48, 0x358, 0x71, 1 },
+        { 11, 0x48, 0x355, 0x76, 1 }, { 11, 0x4c, 0x355, 0x76, 0 },
+        { 14, 0x48, 0x352, 0x79, 1 }, { 14, 0x4c, 0x352, 0x79, 0 }
     };
     memset(&loader, 0, sizeof(loader));
     loader.data = bytes; loader.data_size = sizeof(bytes);
@@ -218,6 +224,7 @@ static int test_pit_source_dispatch(void)
         DM2_V1_InterfaceRect rect;
         int16_t sx, sy;
         DM2_ViewSquare *square = NULL;
+        int admitted = cases[i].cell < 11 || !(cases[i].tile & 4u);
         bytes[4] = bytes[6] = (uint8_t)cases[i].rect;
         bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
         entries[1].cls4 = cases[i].field;
@@ -232,24 +239,26 @@ static int test_pit_source_dispatch(void)
         for (int j = 0; j < DM2_SQ_COUNT; ++j)
             if (dm2_v1_viewport_skproject_cell_for_square(j) == cases[i].cell)
                 square = &viewport.squares[j];
+        if (cases[i].cell == 14) square = &viewport.outer_wall_ornament_squares[2];
         if (!square) return 0;
         square->square_type = DM2_SQUARE_PIT;
+        square->g1_terrain_source_tile = cases[i].tile;
         dm2_v1_render_indoor_items_and_creatures(&viewport);
         if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT)
             return 0;
         /* Cell 2 has alpha 1, so a solid index-1 image is transparent. */
         if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] !=
-            (cases[i].cell == 2 ? 0x5a : 1)) return 0;
+            (cases[i].draws ? 1 : 0x5a)) return 0;
         memset(framebuffer, 0x5a, sizeof(framebuffer));
         viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
         dm2_v1_render_indoor_items_and_creatures(&viewport);
-        if (!(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+        if (((viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) != 0) != admitted ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 0x5a) return 0;
         viewport.squares[DM2_SQ_D0C].flags = 0;
         viewport.blocked_material_mask = 0;
         entries[1].cls4 = 0xff;
         dm2_v1_render_indoor_items_and_creatures(&viewport);
-        if (!(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+        if (((viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) != 0) != admitted ||
             framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 0x5a) return 0;
         viewport.blocked_material_mask = 0;
         square->square_type = DM2_SQUARE_FLOOR;

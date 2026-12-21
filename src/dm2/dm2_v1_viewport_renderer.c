@@ -5320,18 +5320,18 @@ static int dm2_v1_render_towns_stair_with_doors(
     /* SKWINSPX skguivwp.cpp:2660-2679,468-573. The tile's
      * axis selects side versus front and bit 2 selects the detail row.
      * Only the direct, loadable GRAPHICSSET route is admitted here. */
-    side = ((square->towns_stair_source_tile >> 3) & 1u) ==
+    side = ((square->g1_terrain_source_tile >> 3) & 1u) ==
            (unsigned)(s->party_dir & 1);
     if (side) {
         unsigned index = 2u * (unsigned)source_cell +
-                         ((square->towns_stair_source_tile & 4u) != 0u);
+                         ((square->g1_terrain_source_tile & 4u) != 0u);
         /* DRAW_STAIRS_SIDE admits only source cells 0..8. */
         if (source_cell > 8) return 0;
         rect_id = dm2_v1_table_1d6fee[index];
         field = dm2_v1_table_1d6fdc[index];
     } else {
         unsigned index = 2u * (unsigned)source_cell +
-                         ((square->towns_stair_source_tile & 4u) != 0u);
+                         ((square->g1_terrain_source_tile & 4u) != 0u);
         rect_id = dm2_v1_table_1d6f9c[index];
         field = dm2_v1_table_1d6f5c[index];
     }
@@ -5385,10 +5385,11 @@ blocked:
     return -1;
 }
 
-/* DRAW_PIT_TILE uses the summarized square's word at +8. For an open
- * stone-room pit this remains 0x00ff from SUMMARIZE_STONE_ROOM, selecting
- * table1d6ca0. Its fifth argument is the source alpha index, not a flip.
- * Cells 11..15 return early for that nonzero word. */
+/* skguivwp.cpp:234-291, 2647-2656, 3122-3130: DRAW_PIT_TILE
+ * reads ptr1e1044 + 8, which is SUMMARIZE_STONE_ROOM's +6 word.
+ * For a pit it contains raw tile bit 2. A nonzero word selects ca0
+ * and suppresses cells >= 11; zero selects cb0. The c90 value is
+ * the source alpha index, not a flip. */
 static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     const DM2_V1_StairDoorReplay *door_replay)
 {
@@ -5401,10 +5402,11 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     int width = 0, height = 0, saved_ready;
     uint8_t field;
     if (!s || !s->framebuffer || !s->source_materials_required ||
-        cell <= 0 || cell >= 11 || dm2_v1_table_1d6c70[cell] == 0xffffu)
+        cell <= 0 || cell >= 16 || dm2_v1_table_1d6c70[cell] == 0xffffu)
         return 0;
     square = dm2_v1_towns_stair_square(s, cell);
     if (!square || square->square_type != DM2_SQUARE_PIT) return 0;
+    if ((square->g1_terrain_source_tile & 4u) && cell >= 11) return 0;
     /* Without a captured door pass, drawing over a nearer door would leak
      * the pit through its panel. Match the stair path's fail-closed guard. */
     if (!door_replay || !door_replay->passes) {
@@ -5417,7 +5419,8 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
                 goto blocked;
         }
     }
-    field = dm2_v1_table_1d6ca0[cell];
+    field = (square->g1_terrain_source_tile & 4u)
+        ? dm2_v1_table_1d6ca0[cell] : dm2_v1_table_1d6cb0[cell];
     if (field == 0xffu) return 0;
     if (!s->gdat_scene_control_ready || !s->asset_loader ||
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,

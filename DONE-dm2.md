@@ -1,3 +1,10 @@
+## Native pit state selection
+
+DRAW_PIT_TILE now selects ca0 or cb0 from the source tile's bit 2 and
+applies the distant-cell cutoff only for the ca0 branch. A focused trv2
+painter test covers both states, occlusion and material failure. Original
+Amiga GRAPHICSSET fields were checked in memory. Pixel parity remains open.
+
 ## Native open pit rendering
 
 Towns and Amiga G1 terrain now binds open pits and renders source-table

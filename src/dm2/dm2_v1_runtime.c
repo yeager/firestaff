@@ -4555,7 +4555,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 ((unsigned int)raw >> 5) == 3u) {
                 surface->square_type = (uint8_t)square_type;
                 surface->towns_stair_source_bound = 1u;
-                surface->towns_stair_source_tile = (uint8_t)raw;
+                surface->g1_terrain_source_tile = (uint8_t)raw;
             }
             if (square_type == DM2_SQUARE_WALL) {
                 uint16_t rendered_record_root = DM2_THING_END_MARKER;
@@ -4665,6 +4665,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 surface->square_type = DM2_SQUARE_FLOOR;
                 surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
             } else if (dd->square_bytes == 1 && square_type == DM2_SQUARE_PIT) {
+                surface->g1_terrain_source_tile = (uint8_t)raw;
                 surface->square_type = DM2_SQUARE_PIT;
                 surface->flags &= (uint8_t)~(DM2_SQF_HAS_WALL | DM2_SQF_HAS_DOOR);
             } else if (square_type == DM2_SQUARE_TELEPORTER) {
