@@ -9,6 +9,7 @@
 - Restore native DM1 PC door-ornament placement from the I34E coordinate zones.
 - Match CSB Amiga and FM Towns floor click-zone ordering to MEDIA720.
 - Read the DM2 Mega CD map block from its declared position after the record pools.
+- Select and mirror the native DM2 front-stair fallback when the direct graphic is unavailable.
 - Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
 
 - Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.

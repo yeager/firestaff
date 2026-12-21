@@ -5417,14 +5417,13 @@ static int dm2_v1_render_towns_stair_with_doors(
     uint32_t palette_hash = 0u, saved_hash;
     uint16_t rect_id;
     uint8_t field;
-    int width = 0, height = 0, saved_ready, side;
+    int width = 0, height = 0, saved_ready, side, flip = 0;
     int16_t source_x = 0, source_y = 0;
     if (!s || !s->framebuffer || !s->source_materials_required) return 0;
     square = dm2_v1_towns_stair_square(s, source_cell);
     if (!square || !square->towns_stair_source_bound) return 0;
     /* SKWINSPX skguivwp.cpp:2660-2679,468-573. The tile's
-     * axis selects side versus front and bit 2 selects the detail row.
-     * Only the direct, loadable GRAPHICSSET route is admitted here. */
+     * axis selects side versus front and bit 2 selects the detail row. */
     side = ((square->g1_terrain_source_tile >> 3) & 1u) ==
            (unsigned)(s->party_dir & 1);
     if (side) {
@@ -5442,6 +5441,22 @@ static int dm2_v1_render_towns_stair_with_doors(
     }
     /* DRAW_STAIRS_SIDE and DRAW_STAIRS_FRONT both skip absent table rows. */
     if (rect_id == 0xffffu || field == 0xffu) return 0;
+    if (!side && s->gdat_scene_control_ready && s->asset_loader) {
+        DM2_V1_GdatEntryQueryReceipt receipt;
+        /* DRAW_STAIRS_FRONT tests QUERY_GDAT_ENTRY_IF_LOADABLE before
+         * selecting f7c. QUERY_TEMP_PICST then draws it with blitmode 1.
+         * A malformed direct bitmap still fails closed below. */
+        if (!dm2_v1_query_gdat_entry_if_loadable(s->asset_loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET,
+                (uint8_t)s->gdat_scene_material_index,
+                DM2_GDAT_ENTRY_TYPE_IMAGE, field, &receipt)) {
+            unsigned index = 2u * (unsigned)source_cell +
+                             ((square->g1_terrain_source_tile & 4u) != 0u);
+            field = dm2_v1_table_1d6f7c[index];
+            if (field == 0xffu) goto blocked;
+            flip = 1;
+        }
+    }
     /* A nearer door must have a captured source pass before the stair can
      * safely be drawn. The public standalone entry has no such capture. */
     for (int i = 0; i < DM2_SQ_COUNT; ++i) {
@@ -5470,6 +5485,8 @@ static int dm2_v1_render_towns_stair_with_doors(
         dm2_v1_asset_free_pixels(pixels);
         goto blocked;
     }
+    /* DRAW_PICST clips before applying the horizontal blitmode. */
+    if (flip) source_x = (int16_t)(width - source_x - rect.w);
     memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
     saved_hash = s->active_asset_palette_hash;
     saved_ready = s->active_asset_palette_ready;
@@ -5478,7 +5495,7 @@ static int dm2_v1_render_towns_stair_with_doors(
     s->active_asset_palette_ready = 1;
     dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
         rect.x, rect.y, rect.w, rect.h, pixels, source_x, source_y,
-        rect.w, rect.h, width, (int)s->gdat_scene_colorkey, 0,
+        rect.w, rect.h, width, (int)s->gdat_scene_colorkey, flip,
         &s->gdat_material_palette_wall_consumed_count);
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;

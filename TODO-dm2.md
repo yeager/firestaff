@@ -1,8 +1,9 @@
 DM2 Mega CD native stairs: the source-bounded Japanese map block contains
 four stairs, all in graphics set 3. Original GRAPHICS.DAT lacks several
 front direct fields but supplies their SKProject temporary-picture
-alternatives. Implement and verify the source's horizontally flipped
-temporary-picture fallback before enabling the Mega CD stair renderer.
+alternatives. The shared renderer now selects and mirrors the fallback when
+the direct entry is unavailable. Verify all four original stairs through
+the native rendering path before enabling the Mega CD stair renderer.
 
 2026-12-19 DM2 DOS inventory-slot ownership: the slot swap now changes only
 the clicked hero slot and the cursor, including rollback. An authentic
