@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare typed scene face flags with the retail-memory bounds path."""
 import argparse
+import csv
 import ctypes as c
 import hashlib
 from pathlib import Path
@@ -22,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ram', type=Path)
     parser.add_argument('library', type=Path)
+    parser.add_argument('--capture', type=Path, help='Pinned scene-combined dump directory')
     args = parser.parse_args()
     ram = args.ram.read_bytes()
     if hashlib.sha256(ram).hexdigest() != RAM_HASH:
@@ -133,6 +135,83 @@ def main():
         if projected_flags[i] != int.from_bytes(result[offset:offset+4], 'big'):
             raise ValueError(f'Projected face {i} differs')
     print(f'PASS: {nf} retail face flags and {nv} projected vertices agree across typed and bounds paths')
+    if args.capture:
+        compare_captured_projections(args.capture, lib, seed, store, node, context,
+            camera, screen, output, light, source_rows, face_rows, normal_rows,
+            project, project_typed, nf, nv, params)
+
+
+
+def compare_captured_projections(directory, lib, seed, store, node, context,
+                                 camera, screen, output, light, vertices, faces, normals,
+                                 project, typed, nf, nv, params):
+    # The captured matrices and projection arguments are real. Replaying them
+    # against this different retail mesh tests wiring, not historical ownership.
+    from verify_nexus_bounds_project_batch import HASHES
+    for name, digest in HASHES.items():
+        if hashlib.sha256((directory/name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Capture identity differs: {name}')
+    captured = (directory/'wram-hi.bin').read_bytes()
+    with (directory/'sh2-memory-read-register-snapshots.csv').open() as stream:
+        rows = list(csv.DictReader(stream))
+    cases = set()
+    for row in rows:
+        if row['sh2'] != 'master' or int(row['instruction_pc'], 0) != 0x608ed2c:
+            continue
+        offset = int(row['r4'], 0) - 32 - BASE
+        if not 0 <= offset <= len(captured)-48:
+            raise ValueError('Unmapped captured matrix')
+        bounds = tuple(c.c_int32(int(row[f'r{i}'], 0)).value for i in (13, 14, 11, 12, 9, 10))
+        cases.add((captured[offset:offset+48], bounds))
+    if not cases:
+        raise ValueError('No captured projection arguments')
+    matrix_address = 0x060fc000
+    accepted = rejected = full = 0
+    initial = bytearray(seed)
+    for matrix_bytes, bounds in sorted(cases):
+        seed[:] = initial
+        offset = matrix_address - BASE
+        seed[offset:offset+48] = matrix_bytes
+        store(context+68, matrix_address)
+        for i, value in enumerate(bounds):
+            store(params+4*i, value & 0xffffffff)
+        seed[camera-BASE:camera-BASE+12*nv] = b'\x11' * (12*nv)
+        seed[screen-BASE:screen-BASE+4*nv] = b'\x22' * (4*nv)
+        memory = c.create_string_buffer(bytes(seed), len(seed))
+        camera_rows = (Vector * nv)(*(Vector(0x11111111, 0x11111111, 0x11111111) for _ in range(nv)))
+        screen_rows = ((c.c_uint16 * 2) * nv)(*((c.c_uint16 * 2)(0x2222, 0x2222) for _ in range(nv)))
+        masks, flags = (c.c_uint * nv)(), (c.c_uint32 * nf)()
+        matrix = (c.c_int32 * 12)(*(int.from_bytes(matrix_bytes[4*i:4*i+4], 'big', signed=True) for i in range(12)))
+        raw_ok = project(memory, len(seed), 1, node, context)
+        typed_ok = typed(vertices, nv, faces, nf, normals, nf, matrix, light, *bounds,
+                         camera_rows, screen_rows, masks, nv, flags, nf)
+        if bool(raw_ok) != bool(typed_ok):
+            raise ValueError('Typed and bounds projection acceptance differs')
+        if not raw_ok:
+            if memory.raw != seed:
+                raise ValueError('Rejected bounds projection changed RAM')
+            rejected += 1
+            continue
+        face_flags = lib.nexus_v1_scene_bounds_face_flags
+        if not face_flags(memory, len(seed), 1, node, context):
+            raise ValueError('Bounds face flags rejected projection')
+        result = memory.raw
+        for i in range(nv):
+            offset = camera-BASE+12*i
+            xyz = tuple(int.from_bytes(result[offset+4*j:offset+4*j+4], 'big', signed=True) for j in range(3))
+            offset = screen-BASE+4*i
+            xy = tuple(int.from_bytes(result[offset+2*j:offset+2*j+2], 'big') for j in range(2))
+            if xyz != (camera_rows[i].x, camera_rows[i].y, camera_rows[i].z) or xy != tuple(screen_rows[i]):
+                raise ValueError(f'Captured-parameter projection differs at vertex {i}')
+        for i in range(nf):
+            offset = output-BASE+4*i
+            if flags[i] != int.from_bytes(result[offset:offset+4], 'big'):
+                raise ValueError(f'Captured-parameter face differs at {i}')
+        accepted += 1
+        full += sum(bool(mask & 24) for mask in masks)
+    if not accepted or not full:
+        raise ValueError('No accepted screen writes exercised')
+    print(f'PASS: {accepted} captured parameter sets, {full} screen vertices, {rejected} rejected')
 
 
 if __name__ == '__main__':

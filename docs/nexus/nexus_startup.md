@@ -5551,3 +5551,10 @@ with transformed camera vertices. The projection comparison forces the clipped
 branch and initializes both output workspaces with sentinel values to check
 preservation of unwritten fields. It does not establish traversal ownership
 or validate the hardware divider path.
+
+The optional `--capture` argument to `verify_nexus_geometry_face_flags.py`
+replays the two distinct projection parameter sets from the pinned
+scene-combined capture against the same retail mesh. The typed and bounds
+paths agree on 242 screen writes across those sets. This is a wiring test
+using captured parameters with a different mesh. It does not establish
+that the mesh was submitted with those parameters in the original game.
