@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Bind the DM2 FM Towns HUD selection to the source event hero.
+
 - Render DM1 PC magic footprints from the active scent window.
 
 - Restore source-font champion names in the DM2 FM Towns HUD.

@@ -2216,6 +2216,21 @@ void dm2_v1_viewport_set_time(DM2_V1_ViewportState *s, float time_of_day)
     s->dirty = 1;
 }
 
+int dm2_v1_hud_party_bind_towns_event_hero(
+    DM2_V1_HudPartyState *party, int event_hero_index)
+{
+    /* SKWINSPX/v5/skguidr5.cpp:1085,4760 uses eventqueue.event_heroidx.
+     * party.curactevhero is the last-drawn hero, updated later at :5589. */
+    if (!party || party->champion_count <= 0 ||
+        party->champion_count > DM2_V1_HUD_CHAMPION_SLOT_COUNT ||
+        event_hero_index < 0 || event_hero_index >= party->champion_count)
+        return 0;
+    party->leader_index = event_hero_index;
+    for (int slot = 0; slot < party->champion_count; ++slot)
+        party->champions[slot].leader = slot == event_hero_index;
+    return 1;
+}
+
 void dm2_v1_viewport_set_hud_party(DM2_V1_ViewportState *s,
                                    const DM2_V1_HudPartyState *party)
 {

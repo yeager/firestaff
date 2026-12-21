@@ -71,12 +71,34 @@ static int test_towns_status_strips(void)
         framebuffer[14 * DM2_VP_WIDTH + 19] == 0x7eu;
 }
 
+static int test_towns_live_event_hero(void)
+{
+    static DM2_V1_ViewportState viewport;
+    static uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_HudPartyState party;
+    memset(&party, 0, sizeof(party));
+    party.champion_count = 2;
+    party.leader_index = 0; /* Last drawn party snapshot. */
+    party.champions[0].leader = 1;
+    if (!dm2_v1_hud_party_bind_towns_event_hero(&party, 1)) return 0;
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    if (viewport.hud_party.leader_index != 1 ||
+        viewport.hud_party.champions[0].leader ||
+        !viewport.hud_party.champions[1].leader) return 0;
+    if (dm2_v1_hud_party_bind_towns_event_hero(&party, 2) ||
+        party.leader_index != 1) return 0;
+    return dm2_v1_hud_party_bind_towns_event_hero(&party, 0) &&
+        party.leader_index == 0 && party.champions[0].leader &&
+        !party.champions[1].leader;
+}
+
 int main(void)
 {
     int unselected = selected_status_block_count(0, 0);
     if (selected_status_block_count(1, 0) != unselected ||
         selected_status_block_count(1, 1) != unselected + 1 ||
-        !test_towns_status_strips()) {
+        !test_towns_status_strips() || !test_towns_live_event_hero()) {
         fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
         return 1;
     }

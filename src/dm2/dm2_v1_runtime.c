@@ -16996,6 +16996,10 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     }
 
     }
+    if (hud.towns_squad_route_valid) {
+        dm2_v1_hud_party_bind_towns_event_hero(
+            &hud, rt->source_event_hero_index);
+    }
     dm2_v1_viewport_set_hud_party(viewport, &hud);
     g_dm2_last_hud_party = hud;
     g_dm2_last_hud_party_valid = 1;
