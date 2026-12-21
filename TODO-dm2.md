@@ -5,7 +5,9 @@ action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
 the miss fixture explicitly equips its weapon. Full inventory click routing,
 other editions, and save/reload persistence remain open. Floor placement and
 alcove and keyhole transfers now have separate DOS cursor-ownership tests.
-Failed transaction rollback and other editions still need direct evidence.
+DOS EN/FR authentic floor-placement tests now cover pre-mutation rejection
+at a floor/wall boundary. Rollback after a partially applied append and
+other editions still need direct evidence.
 
 2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
 without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate

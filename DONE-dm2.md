@@ -2360,8 +2360,11 @@ DOS floor placement now clears only the cursor after appending the held
 record to the floor chain. The original-media New Game pickup and placement
 test checks the resulting floor record, empty cursor, and an occupied,
 different active hand slot in both the runtime and session snapshot. This
-covers the tested placement path; failed-placement rollback remains
-unverified.
+covers the tested placement path. The same test now finds an original map-9
+floor/wall boundary and rejects a front-floor placement into the wall. Both
+DOS EN and FR media preserve the detached cursor item, target tile head,
+occupied action hand and session snapshot. This exercises pre-mutation
+rejection; rollback after a partially applied append remains unverified.
 
 DOS alcove and keyhole item transfers likewise change only the cursor. The
 original-media wall test places and retrieves an alcove item through M11 and
