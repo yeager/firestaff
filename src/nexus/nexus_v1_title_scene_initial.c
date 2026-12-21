@@ -946,6 +946,18 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_sound_queue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0601FB20 writes only the first word of each eight-byte entry. */
+    for (unsigned i = 0; i < 64; ++i)
+        initial_store_word(ram + 0x792ecU + 8U * i, 0xffffU);
+    return 1;
+}
+
 int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified, int *slot)
 {

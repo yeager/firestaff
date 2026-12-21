@@ -401,6 +401,12 @@ int main(int argc, char **argv)
             good = nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
                 0, title_initial_probe, &probe, &result) && result.processed &&
                 result.source_state == 0;
+            if (good) {
+                static const uint8_t packet[8] = {0,0,3,0x33,32,39,0xff,0xff};
+                const uint8_t *r = title.scene_binding->scene->work_ram_high;
+                good = !memcmp(r + 0x792ec, packet, sizeof(packet)) &&
+                    r[0x792f4] == 0xff && r[0x792f5] == 0xff && probe.calls == 2;
+            }
         }
         if (good) {
             int16_t word = 0;

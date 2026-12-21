@@ -5708,6 +5708,10 @@ the resource header flag at offset ten to one. The installer also supplies
 the NBG0 rectangle and pointer from 0602273E when the platform has no active
 descriptor. State zero resolves TITL through the live directory and checks
 the first record's palette against the retained CRAM bank.
+The source startup call at 060210B2 initializes the sound queue through
+0601FB20. The bootstrap-backed installer applies its 64 first-word stores
+before the first title event. The regression checks the resulting command
+in the first slot and the empty marker in the following slot.
 
 The platform regression exercises the resource lookups and state-zero
 transition using the bootstrapped work RAM. It also checks that rejecting

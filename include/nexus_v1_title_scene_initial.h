@@ -270,6 +270,10 @@ int nexus_v1_title_resource_lookup(const uint8_t *ram, size_t ram_size,
 int nexus_v1_title_initial_vram_descriptor(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Apply the 0601FB20 sound queue initialization. */
+int nexus_v1_title_initial_sound_queue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Apply the title's 06085E94 color-ratio call with mask 0x104 and
  * value 31 to the VDP2 shadow. */
 int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,

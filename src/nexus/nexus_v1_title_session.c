@@ -1319,6 +1319,7 @@ static int title_session_install_bootstrap(Nexus_TitleScreen *title,
             !title_session_load_resource(title, ram, low_seed, level_address,
                 title_session_read_long(dgn + 0x10), directory,
                 title_session_read_long(dgn + 0x20), pool, position_address) ||
+            !nexus_v1_title_initial_sound_queue(dm, dm_size, ram, ram_size, 1) ||
             (!title_session_read_long(ram + 0x795b0) &&
              !nexus_v1_title_initial_vram_descriptor(dm, dm_size, ram, ram_size, 1))) goto done;
     }
