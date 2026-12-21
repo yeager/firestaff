@@ -199,6 +199,14 @@ write trace checks the final value of each field for entry and exit.
 The caller supplies the entry object and auxiliary exit flag. Other
 handler calls, object mutations and context flag updates remain separate.
 
+`nexus_v1_saturn_magic_window_apply_ram` reads the enable word and window
+globals directly from a verified 1 MiB high-WRAM image. It commits the five
+observed global writes only after the event is accepted. The caller supplies
+the entry handler's object address and owns the separate context flag update.
+The capture test compares both transitions with the SH-2 trace and checks
+that every other byte in the image remains unchanged. This bridge does not
+open the desktop window or execute the entry handler.
+
 ## Host ring input
 
 `nexus_v1_magic_composer_input` resolves a direction edge or pointer click

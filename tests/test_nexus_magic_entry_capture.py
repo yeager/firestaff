@@ -86,6 +86,14 @@ def main():
         [sys.argv[1], dm, str(previous), str(current), str(enable), str(active),
          *map(str, initial), str(entry_object), str(auxiliary)], text=True).splitlines()
     assert result[2] == "21 0 0 1886", result
+    projected = subprocess.check_output([sys.argv[1], "--ram", str(entry_object)], input=before)
+    assert len(projected) == 2 * len(before)
+    for index, line in enumerate(result[:2]):
+        expected = bytearray(before)
+        values = list(map(int, line.split()[1:]))
+        for address, value in zip(addresses, values):
+            struct.pack_into(">I", expected, address, value)
+        assert projected[index * len(before):(index + 1) * len(before)] == expected
     for line, label, trace in ((result[0], "enter", entry), (result[1], "exit", exit_)):
         words = line.split()
         assert words[0] == label

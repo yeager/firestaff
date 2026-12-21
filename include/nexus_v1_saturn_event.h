@@ -64,6 +64,12 @@ int nexus_v1_saturn_magic_window_apply(
     Nexus_V1_MagicWindowState *state, const Nexus_V1_SaturnEvent *event,
     uint16_t enable_word, uint32_t entry_object, uint32_t exit_auxiliary);
 
+/* Apply the same writes to a verified Saturn high-WRAM image. The caller
+ * supplies the object returned by the entry handler. Context flag updates
+ * remain caller-owned. Invalid or ignored events leave memory unchanged. */
+int nexus_v1_saturn_magic_window_apply_ram(uint8_t *high, size_t size, int verified,
+    const Nexus_V1_SaturnEvent *event, uint32_t entry_object);
+
 /* Resolve the relative case target in the early retail dispatcher.
  * The caller must authenticate DM.BIN before use. The result is a file
  * offset, and does not establish the behavior of the target routine.

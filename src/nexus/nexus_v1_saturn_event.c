@@ -76,6 +76,39 @@ int nexus_v1_saturn_magic_window_apply(
     return 1;
 }
 
+static uint32_t magic_ram_long(const uint8_t *p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void magic_ram_put_long(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+int nexus_v1_saturn_magic_window_apply_ram(uint8_t *high, size_t size, int verified,
+    const Nexus_V1_SaturnEvent *event, uint32_t entry_object) {
+    Nexus_V1_MagicWindowState state;
+    uint16_t enable;
+    int result;
+    if (!high || size != 0x100000U || verified != 1 || !event) return -1;
+    enable = (uint16_t)(((uint16_t)high[0x80090] << 8) | high[0x80091]);
+    state.mode = magic_ram_long(high + 0x798dc);
+    state.flags = magic_ram_long(high + 0x798e0);
+    state.saved_mode = magic_ram_long(high + 0x79b18);
+    state.object_address = magic_ram_long(high + 0x79afc);
+    state.active = magic_ram_long(high + 0x79ae8);
+    result = nexus_v1_saturn_magic_window_apply(&state, event, enable,
+        entry_object, magic_ram_long(high + 0x7985c));
+    if (result != 1) return result;
+    magic_ram_put_long(high + 0x798dc, state.mode);
+    magic_ram_put_long(high + 0x798e0, state.flags);
+    magic_ram_put_long(high + 0x79b18, state.saved_mode);
+    magic_ram_put_long(high + 0x79afc, state.object_address);
+    magic_ram_put_long(high + 0x79ae8, state.active);
+    return 1;
+}
+
 static uint16_t read_be16(const uint8_t *data) {
     return (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
 }
