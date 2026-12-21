@@ -7838,13 +7838,46 @@ int main(int argc, char **argv)
                           view.csbState.startup_entrance_opening_delay_ticks == 20 &&
                           !view.csbFmtownsResumeDialogActive,
                       "F31 resume selects C436 before the load");
-                while (view.csbFmtownsResumePending && ticks < 32) {
-                    if (view.csbState.startup_entrance_opening_step != 0 ||
-                        view.csbFmtownsEntranceFinalFrame) closed = 0;
-                    (void)M11_GameView_AdvanceIdleTick(&view);
-                    ++ticks;
-                    if (view.csbFmtownsResumePending &&
-                        view.csbFmtownsResumeDialogActive) closed = 0;
+                /* F0441:885-903 selects C436 (the second C011 row).
+                 * Compare the actual live page before and midway through
+                 * F0022's wait with the source-owned button pixels. */
+                {
+                    const M11_AssetSlot *buttons =
+                        M11_AssetLoader_Load(&view.assetLoader, 11u);
+                    uint8_t expected[320 * 200], enter[320 * 200];
+                    int valid;
+                    memset(expected, 0xff, sizeof(expected));
+                    memset(enter, 0xff, sizeof(enter));
+                    valid = buttons && buttons->loaded && buttons->pixels &&
+                        csb_v1_fmtowns_entrance_button_blit(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, buttons->pixels,
+                            buttons->width, buttons->height, 1, expected, sizeof(expected)) &&
+                        csb_v1_fmtowns_entrance_button_blit(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, buttons->pixels,
+                            buttons->width, buttons->height, 0, enter, sizeof(enter));
+                    int distinct = 0;
+                    for (size_t i = 0; valid && i < sizeof(expected); ++i)
+                        if (expected[i] != 0xff && expected[i] != enter[i]) distinct = 1;
+                    CHECK(valid && distinct, "F31 C436 and C435 have distinct native pixels");
+                    while (view.csbFmtownsResumePending && ticks < 32) {
+                        if (ticks == 0 || ticks == 10) {
+                            int matches = valid && distinct;
+                            memset(framebuffer, 0, sizeof(framebuffer));
+                            f31_draw_source_frame(&view, framebuffer, 320, 200);
+                            for (size_t i = 0; matches && i < sizeof(expected); ++i)
+                                if (expected[i] != 0xff && framebuffer[i] != expected[i])
+                                    matches = 0;
+                            CHECK(matches, "F31 live resume retains C436 throughout the delay");
+                        }
+                        if (view.csbState.startup_entrance_opening_step != 0 ||
+                            view.csbFmtownsEntranceFinalFrame) closed = 0;
+                        (void)M11_GameView_AdvanceIdleTick(&view);
+                        ++ticks;
+                        if (view.csbFmtownsResumePending &&
+                            view.csbFmtownsResumeDialogActive) closed = 0;
+                    }
                 }
                 CHECK(ticks == 21 && closed && !view.csbFmtownsResumePending &&
                           !view.csbState.startup_entrance_opening_active &&
