@@ -9480,7 +9480,6 @@ The compatibility sound request now preserves F0064's signed volume at the
 soft-distance boundary. A focused regression checks that a negative-volume
 request cannot replace a zero-volume pending sound solely through priority.
 
-
 ## PC 3.4 center footprint orientation (2026-12-21)
 
 The live floor-ornament pass now follows ReDMCSB DUNVIEW.C F0108's
@@ -9522,3 +9521,14 @@ scent window through movement and decay and render the F0108 C15 overlay
 with the native G0206/G0191 material route. The existing original-media
 ornament test covers C15 raster material separately. A matched live movement
 capture is still needed to establish complete pixel parity.
+
+## Assisted PC34 map 4 item exit (2026-12-21)
+
+An original-media replay with the explicit early-combat assist reached map 4
+through the native prisoner stair, returned for the original Bow, solved the
+Mirror and Blue Gem routes, and killed Couatl42 with four paid Lo Des Ven
+casts through the closed portcullis. Native C14 projectile ownership and
+Couatl retirement passed. The party carried the original Bow, Blue Gem,
+Mirror and Gold Coin to map 5 `(6,20,E)` at tick 31255. This is an assisted
+checkpoint; the continuous normal-resource campaign still stops after the
+map 3 prisoner release, and the map 5 Riddle Room is not verified here.
