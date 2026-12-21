@@ -803,6 +803,7 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
     memcpy(sl, low, low_size);
     /* 06011620 supplies the two arena sizes to 060281C2. */
     int ok = nexus_v1_title_initial_boot_program(dm, dm_size, sh, high_size) &&
+        nexus_v1_vdp2_scene_init_shadow(sh, high_size, 1) &&
         nexus_v1_memory_arenas_initialize(sl, low_size, sh, high_size,
             low_arena_base, 0x48000U, 0x060a0000U, 0x28000U) &&
         nexus_v1_scene_allocate_fixed_resources(sh, high_size, sl, low_size,

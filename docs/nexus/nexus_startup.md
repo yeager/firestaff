@@ -5011,10 +5011,12 @@ the original routine after the retail memory initializer and checks all
 256 bytes around the shadow plus the dirty word. Two diagnostic seeds
 exercise reserved bytes and dirty flag preservation.
 
-The title session still accepts the later initialized VDP2 state. The
-remaining platform initialization, secondary shadows, title configuration
-and hardware transfers must be reconstructed before this helper can
-replace that input at the title boundary.
+The platform bootstrap now calls this initializer after copying and
+clearing the retail program image. This establishes the VDP2 hardware
+address before the platform updates the register shadow. The retail
+handoff regression checks the primary and secondary hardware addresses.
+The title session still requires the later title display configuration
+and traversal bounds from the caller.
 
 The native color RAM control projection also implements 060858C8.
 The platform initializer calls it with mode 6, offset 1 and entry 1.

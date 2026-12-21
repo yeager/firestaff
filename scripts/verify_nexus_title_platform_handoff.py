@@ -30,6 +30,11 @@ def main():
     if len(boot) != 0x200000:
         raise ValueError("Unexpected platform output")
     high = boot[:0x100000]
+    if high[0x95274:0x95278] != bytes.fromhex("25f80000"):
+        raise ValueError("Missing VDP2 shadow hardware address at platform handoff")
+    if high[0x9740c:0x97410] != bytes.fromhex("25f800e0") or \
+            high[0x97418:0x9741c] != bytes.fromhex("25f80100"):
+        raise ValueError("Missing VDP2 secondary shadow addresses")
     result = subprocess.check_output([probe, "--title-platform-loaded-probe"],
         input=high + dm + dgn, timeout=30)
     if len(result) != 0x180000:
