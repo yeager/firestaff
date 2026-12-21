@@ -174,6 +174,14 @@ int ENTRANCE_Compat_GetSourceAnimationStep(unsigned int sourceStepOrdinal,
     return 1;
 }
 
+int ENTRANCE_Compat_SourceStepPresentsPc34(
+    const EntranceCompatSourceAnimationStep* step) {
+    /* F0439 curtains the display before F0797 draws the micro-dungeon.
+     * Its viewport is composited behind C002/C003 before the entrance
+     * palette becomes visible. It has no separate display boundary. */
+    return step && step->kind != ENTRANCE_COMPAT_SOURCE_EVENT_DRAW_MICRO_DUNGEON;
+}
+
 unsigned int ENTRANCE_Compat_GetRuntimeDelayMs(const EntranceCompatSourceAnimationStep* step) {
     if (!step) return 0u;
     /* ReDMCSB ENTRANCE.C PC/F20 timing source-lock:
