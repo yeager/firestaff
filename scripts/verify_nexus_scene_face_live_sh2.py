@@ -120,6 +120,10 @@ class Submission(ctypes.Structure):
     _fields_ = [("submitted", ctypes.c_int), ("address", ctypes.c_uint32), ("bucket", ctypes.c_uint32)]
 
 
+class NodeSubmission(ctypes.Structure):
+    _fields_ = [("processed", ctypes.c_uint32), ("submitted", ctypes.c_uint32)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
@@ -179,6 +183,9 @@ def main():
     submit = library.nexus_v1_scene_face_submit_staged
     submit.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                        ctypes.c_size_t, ctypes.c_size_t, ctypes.c_int32, ctypes.POINTER(Submission)]
+    submit_node = library.nexus_v1_scene_node_submit_staged
+    submit_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                            ctypes.c_size_t, ctypes.c_int32, ctypes.POINTER(NodeSubmission)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -273,7 +280,7 @@ def main():
     check_flat(image, flat)
     check_gouraud(image, node, face, gouraud)
     check_allocate(image, node, allocate)
-    check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit)
+    check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit, submit_node)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -289,7 +296,7 @@ def main():
           "unavailable final-RAM operands", skipped)
 
 
-def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit):
+def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit, submit_node):
     for mode in (0, 0x100, 0x200):
         for projection in (0, 1):
             changed = bytearray(image)
@@ -336,6 +343,22 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             ):
                 raise ValueError("Composed submission differs")
 
+            # Relocate two copies of the captured face to exercise the loop,
+            # including its command links and mutable material records.
+            face_bytes = changed[face-BASE:face-BASE+12]
+            changed[0xd2000:0xd2018] = face_bytes * 2
+            changed[0xd2100:0xd2108] = bytes(8)
+            put(node-BASE, 2); put(node-BASE+4, BASE+0xd2000); put(node-BASE+8, BASE+0xd2100)
+            expected = ctypes.create_string_buffer(bytes(changed), len(changed))
+            actual = ctypes.create_string_buffer(bytes(changed), len(changed))
+            for i in range(2):
+                if not submit(expected, len(changed), 1, node, i, 65536, 0x80000, ctypes.byref(result)) or not result.submitted:
+                    raise ValueError("Individual node face failed")
+            node_result = NodeSubmission()
+            if not submit_node(actual, len(changed), 1, node, 65536, 0x80000, ctypes.byref(node_result)) or (
+                    node_result.processed != 2 or node_result.submitted != 2 or actual.raw != expected.raw):
+                raise ValueError("Node face loop differs")
+
     # Unsupported modes and unverified images must fail before any stores.
     # A visibility rejection must succeed without allocating a command.
     for verified, mode, culled in ((0, 0, False), (1, 0x300, False), (1, 0, True)):
@@ -354,6 +377,16 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
         if (culled and (result.submitted or result.address or result.bucket)) or (
                 not culled and bytes(result) != before):
             raise ValueError("Submission rejection changed the wrong output")
+    for count, overlap in ((0, False), (2, True)):
+        changed = bytearray(image)
+        changed[node-BASE:node-BASE+4] = count.to_bytes(4, 'big')
+        if overlap:
+            changed[node-BASE+8:node-BASE+12] = node.to_bytes(4, 'big')
+        buf = ctypes.create_string_buffer(bytes(changed), len(changed))
+        result = NodeSubmission()
+        ok = submit_node(buf, len(changed), 1, node, 65536, 0x80000, ctypes.byref(result))
+        if bool(ok) != (count == 0) or buf.raw != changed:
+            raise ValueError('Node loop boundary changed state')
 
 
 def check_allocate(image, node, allocate):

@@ -534,3 +534,31 @@ int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
     *output = result;
     return 1;
 }
+
+int nexus_v1_scene_node_submit_staged(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, size_t vertex_count, int32_t depth_bias,
+    Nexus_V1_LiveNodeSubmission *output)
+{
+    Nexus_V1_LiveNodeSubmission result = {0};
+    size_t node, faces, visibility;
+    uint32_t count;
+    if (!verified || !ram || size != 0x100000u || !output ||
+        !live_span(node_address, 0, 48, 4, &node)) return 0;
+    count = live_long(ram + node);
+    if (!count) { *output = result; return 1; }
+    if (!vertex_count || count > 0x100000u / 12u ||
+        !live_span(live_long(ram + node + 4), 0, (size_t)count * 12u, 2, &faces) ||
+        !live_span(live_long(ram + node + 8), 0, (size_t)count * 4u, 4, &visibility) ||
+        live_overlap(faces, (size_t)count * 12u, visibility, (size_t)count * 4u) ||
+        live_overlap(faces, (size_t)count * 12u, node, 48) ||
+        live_overlap(visibility, (size_t)count * 4u, node, 48)) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        Nexus_V1_LiveFaceSubmission face;
+        if (!nexus_v1_scene_face_submit_staged(ram, size, 1, node_address, i,
+                vertex_count, depth_bias, &face)) return 0;
+        result.submitted += (uint32_t)face.submitted;
+    }
+    result.processed = count;
+    *output = result;
+    return 1;
+}

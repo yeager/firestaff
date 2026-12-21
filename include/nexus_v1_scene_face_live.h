@@ -54,6 +54,10 @@ typedef struct {
     uint32_t command_address, bucket;
 } Nexus_V1_LiveFaceSubmission;
 
+typedef struct {
+    uint32_t processed, submitted;
+} Nexus_V1_LiveNodeSubmission;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -132,4 +136,10 @@ int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified
 int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, size_t face_index, size_t vertex_count, int32_t depth_bias,
     Nexus_V1_LiveFaceSubmission *output);
+
+/* Execute the retail face loop in source order for one processing node.
+ * As with the single-face operation, discard the image on failure. */
+int nexus_v1_scene_node_submit_staged(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, size_t vertex_count, int32_t depth_bias,
+    Nexus_V1_LiveNodeSubmission *output);
 #endif

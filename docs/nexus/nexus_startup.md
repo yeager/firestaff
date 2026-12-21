@@ -5911,6 +5911,13 @@ verified work RAM and does not yet schedule faces in the startup renderer.
 The composed path is tested against its individual operations for flat and
 textured faces in modes zero, 0x100 and 0x200.
 
+`nexus_v1_scene_node_submit_staged` walks the processing node's face records
+in source order, advancing the face and visibility indices as at
+0608F8CE..0608F8D6. It reports processed and submitted counts. An empty node
+succeeds without accessing its arrays. The caller must discard the staging
+image on failure. The test compares the loop with individual submissions of
+relocated captured faces and checks empty and overlapping nodes.
+
 `nexus_v1_scene_projection_workspace_load` imports the camera, screen and
 visibility arrays referenced by a verified renderer processing node.
 Load before projecting so partially written vertices retain their prior values.
