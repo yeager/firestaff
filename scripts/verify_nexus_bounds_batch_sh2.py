@@ -266,6 +266,7 @@ def main():
         if len(rows) != 61:
             raise ValueError("Unexpected trace length")
         walk_face_count = 0
+        walk_targets = {}
         for row in rows:
             node, a, b, context = (int(row[f"r{i}"], 0) for i in range(4, 8))
             dest = ctypes.create_string_buffer(ram, len(ram))
@@ -320,7 +321,7 @@ def main():
                 ctypes.memmove(ctypes.addressof(probe) + traversal_node + 24, node.to_bytes(4, "big"), 4)
                 for target, mode in ((0x0608f040, 0), (0x0608f040, 0x01000000),
                                      (0x0608f040, 0x02000000), (0, 0)):
-                    ctypes.memmove(ctypes.addressof(probe) + node - BASE + 44,
+                    ctypes.memmove(ctypes.addressof(probe) + traversal_node + 44,
                                    struct.pack(">II", target, mode), 8)
                     result = FaceDispatch()
                     if not face_dispatch(probe, len(ram), 1, ctypes.byref(state), ctypes.byref(result)):
@@ -330,9 +331,9 @@ def main():
                     read = lambda address: struct.unpack_from(">I", probe, address - BASE)[0]
                     expected = (0,) * 6
                     if target and mode == 0:
-                        expected = (target, node, read(0x060969b4), read(0x060969b0), read(0x060969b8), 1)
+                        expected = (target, traversal_node + BASE, read(0x060969b4), read(0x060969b0), read(0x060969b8), 1)
                     elif target and mode == 0x01000000:
-                        expected = (target, node, 0x06097174 + offset, 0, 0, 1)
+                        expected = (target, traversal_node + BASE, 0x06097174 + offset, 0, 0, 1)
                     if tuple(getattr(result, name) for name, _ in FaceDispatch._fields_) != expected:
                         raise ValueError("Live face dispatch arguments differ")
                 selected = ctypes.create_string_buffer(actual.raw, len(ram))
@@ -401,8 +402,53 @@ def main():
                 composed, len(ram), 1, ctypes.byref(transform), record_face, None
             ) or composed.raw != reference.raw or observed != ([bytes(dispatch)] if dispatch.invoke else []):
                 raise ValueError("Composed bounds walk differs from individual operations")
+            if row is rows[0]:
+                original_dispatch = dispatch
+                for mode in (0, 0x01000000, 0x02000000):
+                    patched = ctypes.create_string_buffer(seed.raw, len(ram))
+                    ctypes.memmove(ctypes.addressof(patched) + traversal_node + 44,
+                                   struct.pack(">II", 0x0608f040, mode), 8)
+                    reference = ctypes.create_string_buffer(patched.raw, len(ram))
+                    ref_state = Traversal()
+                    if not begin_node(reference, len(ram), 1, ctypes.byref(transform), ctypes.byref(ref_state)):
+                        raise ValueError("Patched preparation failed")
+                    for phase in range(2):
+                        for event in (0, 1, 2):
+                            if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
+                                raise ValueError("Patched bounds pass failed")
+                    dispatch = FaceDispatch()
+                    if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state),
+                                         ctypes.byref(dispatch)) or bool(dispatch.invoke) != (mode < 0x02000000):
+                        raise ValueError("Patched dispatch differs")
+                    if dispatch.invoke:
+                        ctypes.memmove(ctypes.addressof(reference) + 0xff000, b"TEST", 4)
+                    if not finish_node(reference, len(ram), 1, ctypes.byref(ref_state)):
+                        raise ValueError("Patched endpoint selection failed")
+                    calls = []
+                    @face_callback
+                    def submit_face(context, image, size, request):
+                        calls.append(bytes(request.contents))
+                        ctypes.memmove(image + 0xff000, b"TEST", 4)
+                        return 1
+                    actual_walk = ctypes.create_string_buffer(patched.raw, len(ram))
+                    if not walk_node(actual_walk, len(ram), 1, ctypes.byref(transform),
+                                     submit_face, None) or actual_walk.raw != reference.raw or (
+                        calls != ([bytes(dispatch)] if dispatch.invoke else [])
+                    ):
+                        raise ValueError("Patched composed face call differs")
+                    if dispatch.invoke:
+                        @face_callback
+                        def reject_patched(context, image, size, request):
+                            ctypes.memset(image, 0x55, 4)
+                            return 0
+                        before = patched.raw
+                        if walk_node(patched, len(ram), 1, ctypes.byref(transform),
+                                     reject_patched, None) or patched.raw != before:
+                            raise ValueError("Rejected patched face call changed RAM")
+                dispatch = original_dispatch
             if dispatch.invoke:
                 walk_face_count += 1
+                walk_targets[dispatch.target] = walk_targets.get(dispatch.target, 0) + 1
                 rejected = ctypes.create_string_buffer(seed.raw, len(ram))
                 @face_callback
                 def reject_face(context, image, size, request):
@@ -428,7 +474,8 @@ def main():
                 actual.raw != before or bytes(state) != state_before
             ):
                 raise ValueError("Invalid matrix slot changed traversal")
-        print(f"Composed bounds walk: {len(rows)} nodes, {walk_face_count} face callbacks")
+        targets = ", ".join(f"{target:08x}={count}" for target, count in sorted(walk_targets.items()))
+        print(f"Composed bounds walk: {len(rows)} nodes, {walk_face_count} face callbacks ({targets})")
     print("PASS: retail bounds call setup and callback registration")
 
 

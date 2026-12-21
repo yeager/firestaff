@@ -5762,7 +5762,14 @@ callback. Rejection leaves the original RAM unchanged. The callback must
 confine its effects to the staged image.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
-operations. It exercises 24 face dispatches and verifies rollback on callback
-rejection. The trace callback records the request without rendering faces,
-so this check establishes dispatch and transaction behavior. Actual face
+operations. The captured final RAM has no active callbacks at the traversal
+node in these replays. The test additionally sets the callback fields for
+the two source modes and the skipped mode, checking dispatch and rollback.
+The test callback records the request without rendering faces. Actual face
 submission remains the host's responsibility.
+
+The dispatch reads the callback from the traversal node held in R14 at
+06089D4E. The mesh pointer at node offset 24 is passed to the bounds
+preparation routine. Reading callback fields from that mesh interpreted
+geometry words as function addresses. The corrected traversal retains the
+original node for the call at 06089E2A.

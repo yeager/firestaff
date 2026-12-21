@@ -35,14 +35,9 @@ int nexus_v1_scene_bounds_face_dispatch(const uint8_t *ram, size_t size, int ver
     const Nexus_V1_SceneBoundsTraversal *traversal, Nexus_V1_SceneBoundsDispatch *dispatch)
 {
     Nexus_V1_SceneBoundsCall call;
-    size_t offset;
-    uint32_t mesh;
     if (!traversal || traversal->phase != 2 || traversal->executed != 3 || !dispatch ||
         !nexus_v1_scene_bounds_call_from_work_ram(ram, size, verified, &call)) return 0;
-    offset = call.node - UINT32_C(0x06000000) + 24u;
-    mesh = ((uint32_t)ram[offset] << 24) | ((uint32_t)ram[offset + 1] << 16) |
-        ((uint32_t)ram[offset + 2] << 8) | ram[offset + 3];
-    return nexus_v1_scene_bounds_dispatch(ram, size, verified, mesh,
+    return nexus_v1_scene_bounds_dispatch(ram, size, verified, call.node,
         UINT32_C(0x060969ac), call.argument6, dispatch);
 }
 
