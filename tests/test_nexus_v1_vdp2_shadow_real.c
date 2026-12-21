@@ -18,6 +18,21 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-palette-probe")) {
+        Nexus_V1_PlatformPaletteRequest requests[16];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_begin_platform_palette(ram, sizeof(ram), 1)) return 1;
+        int count = nexus_v1_scene_platform_palette_requests(ram, sizeof(ram), 1, requests, 16);
+        if (count < 0 || fwrite(ram, 1, sizeof(ram), stdout) != sizeof(ram)) return 1;
+        for (int i = 0; i < count; ++i) {
+            uint32_t a = requests[i].source_address;
+            uint16_t c = requests[i].color_index;
+            uint8_t record[] = {(uint8_t)(a >> 24), (uint8_t)(a >> 16),
+                (uint8_t)(a >> 8), (uint8_t)a, (uint8_t)(c >> 8), (uint8_t)c};
+            if (fwrite(record, 1, sizeof(record), stdout) != sizeof(record)) return 1;
+        }
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-interrupts-probe")) {
         static uint8_t vram[0x80000];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||

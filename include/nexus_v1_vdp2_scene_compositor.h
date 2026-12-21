@@ -131,6 +131,22 @@ int nexus_v1_scene_init_platform_fourth_background(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
     size_t vdp1_vram_size);
 
+/* Palette uploads requested by 0603851C after its framebuffer wait.
+ * Source addresses refer to the original high work RAM table. */
+typedef struct {
+    uint32_t source_address;
+    uint16_t color_index;
+} Nexus_V1_PlatformPaletteRequest;
+
+int nexus_v1_scene_begin_platform_palette(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Returns the number of nonzero entries, or -1 on invalid input.
+ * The caller must complete the framebuffer wait before submitting uploads. */
+int nexus_v1_scene_platform_palette_requests(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified,
+    Nexus_V1_PlatformPaletteRequest *requests, size_t capacity);
+
 /* Apply the four color selections at 06037F2C..06037F4A. */
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

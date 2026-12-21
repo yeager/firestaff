@@ -5107,3 +5107,11 @@ The platform color selections and interrupt initialization have separate
 SH-2 comparisons. The color projection preserves unrelated ratio bytes.
 The interrupt projection initializes the bookkeeping and the VDP1 command
 area. The intervening command-table initialization remains to be joined.
+
+The platform palette entry clears display enable and marks the VDP2
+shadow dirty before the framebuffer wait. After that wait, the native
+projection enumerates nonzero entries in the retail palette table in
+source order. A SH-2 comparison checks the shadow and upload requests
+with the original table and two additional table patterns. The upload
+function is intercepted in this comparison. Palette hardware writes
+and the remainder of 0603851C remain separate integration work.

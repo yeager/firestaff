@@ -462,6 +462,36 @@ int nexus_v1_scene_init_platform_fourth_background(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_begin_platform_palette(uint8_t *ram, size_t size, int verified)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06038528 clears display enable and unconditionally marks the shadow
+     * dirty before calling 06086F52. */
+    ram[0x95278] &= 0x7fU;
+    ram[0x97404] = 0;
+    ram[0x97405] = 1;
+    return 1;
+}
+
+int nexus_v1_scene_platform_palette_requests(const uint8_t *ram, size_t size,
+    int verified, Nexus_V1_PlatformPaletteRequest *requests, size_t capacity)
+{
+    size_t count = 0;
+    if (!ram || size != 0x100000U || !verified || !requests) return -1;
+    for (unsigned i = 0; i < 16; ++i)
+        if (bus_word(ram + 0x488d2U + i * 2U)) ++count;
+    if (capacity < count) return -1;
+    count = 0;
+    for (unsigned i = 0; i < 16; ++i) {
+        uint32_t offset = 0x488d2U + i * 2U;
+        if (!bus_word(ram + offset)) continue;
+        requests[count].source_address = 0x06000000U + offset;
+        requests[count].color_index = (uint16_t)(0x1f0U + i);
+        ++count;
+    }
+    return (int)count;
+}
+
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *ram, size_t size,
     int verified)
 {
