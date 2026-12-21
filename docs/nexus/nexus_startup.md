@@ -5453,6 +5453,13 @@ face submission before finishing.
 live traversal node, frame at 060969AC and saved stack argument. Its trace
 regression exercises both argument modes and the skipped-call paths.
 
+`nexus_v1_fixed_compose_sh2` reproduces the wrapped MAC.L and XTRCT
+composition at 06088C72..06088DAA. Traversal publication and camera-space
+composition use this operation. The checked composition remains available to
+callers that require overflow rejection. The SH-2 regression compares 32
+controlled edge and full-width operand pairs with the retail instructions,
+including aliased output, alongside the captured matrix publication cases.
+
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the
 three-record in-place path against captured work RAM. The native API

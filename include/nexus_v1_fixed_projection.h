@@ -13,6 +13,11 @@
 int nexus_v1_fixed_compose(const int32_t left[12], const int32_t right[12],
                           int32_t output[12]);
 
+/* Execute the retail MAC.L/XTRCT composition with 64-bit accumulator
+ * wrapping. Output may alias either input. */
+int nexus_v1_fixed_compose_sh2(const int32_t left[12], const int32_t right[12],
+                              int32_t output[12]);
+
 /*
  * Evaluate the 16.16 matrix projection observed in the Nexus Ymir captures.
  * Matrix rows contain three coefficients followed by a translation.

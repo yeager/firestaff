@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import hashlib
+import random
 import struct
 from pathlib import Path
 
@@ -51,7 +52,8 @@ def main():
                        (0x06089cc8, 0x06089cda)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError("Retail instructions differ")
-    native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_node_publish_bounds
+    library = ctypes.CDLL(str(args.native_library.resolve()))
+    native = library.nexus_v1_scene_node_publish_bounds
     native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                        ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32)]
     node = int.from_bytes(ram[0x97110:0x97114], "big")
@@ -81,6 +83,30 @@ def main():
             dest = ctypes.create_string_buffer(bytes(seed), len(seed))
             if not native(dest, len(seed), 1, node, (ctypes.c_int32 * 12)(*source)) or dest.raw != expected:
                 raise ValueError(f"Native publication differs for slot {slot}, world {world:08x}")
+    compose = library.nexus_v1_fixed_compose_sh2
+    pointer = ctypes.POINTER(ctypes.c_int32)
+    compose.argtypes = [pointer, pointer, pointer]
+    rng = random.Random(0x06088c72)
+    edges = (0, 1, -1, 0x7fffffff, -0x80000000, 0x10000, -0x10000)
+    for case in range(32):
+        # Controlled operands exercise MAC overflow in the real instructions.
+        operands = [[rng.choice(edges) if case < 16 else rng.randint(-0x80000000, 0x7fffffff)
+                     for _ in range(12)] for _ in range(2)]
+        machine = MatrixMachine(ram)
+        machine.r[15] = 0x060ff800
+        left, right, output = 0x060ff000, 0x060ff100, 0x060ff200
+        for address, values in zip((left, right), operands):
+            for i, value in enumerate(values):
+                machine.write(address + 4*i, 4, value & 0xffffffff)
+        machine.r[4:7] = [left, right, output]
+        machine.run(0x06088c72, {0x06088da8})
+        machine.plain(0x06088daa)
+        a, b = ((ctypes.c_int32 * 12)(*values) for values in operands)
+        if not compose(a, b, a):
+            raise ValueError("SH-2 composition rejected valid operands")
+        expected = [machine.read(output + 4*i, 4) for i in range(12)]
+        if [value & 0xffffffff for value in a] != expected:
+            raise ValueError(f"Wrapped composition differs from SH-2 for case {case}")
     print("PASS: matrix composition, stack publication and traversal globals match retail SH-2")
 
 

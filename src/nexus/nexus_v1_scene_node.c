@@ -237,7 +237,7 @@ int nexus_v1_scene_node_publish_bounds(uint8_t *ram, size_t size, int verified,
         camera[i] = signed_long(ram + 0x969d4 + 4*i);
         local_world[i] = world[i];
     }
-    if (!nexus_v1_fixed_compose(camera, local_world, view)) return 0;
+    if (!nexus_v1_fixed_compose_sh2(camera, local_world, view)) return 0;
     for (size_t i = 0; i < 12; ++i) {
         write_long(ram + view_offset + 4*i, (uint32_t)view[i]);
         write_long(ram + world_offset + 4*i, (uint32_t)local_world[i]);

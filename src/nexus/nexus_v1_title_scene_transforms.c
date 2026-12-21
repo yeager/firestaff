@@ -59,7 +59,7 @@ static int scene_transforms(const uint8_t *dgn, size_t dgn_size,
         result[i].node = nodes[i];
         if (!nexus_v1_scene_placement_transform(&nodes[i].placement, dm, dm_size,
                                                   parent, result[i].world) ||
-            !nexus_v1_fixed_compose(view, result[i].world, result[i].view))
+            !nexus_v1_fixed_compose_sh2(view, result[i].world, result[i].view))
             goto done;
     }
     memcpy(out, result, n * sizeof(*out));
