@@ -7343,6 +7343,20 @@ preserved active-group slots. The post-release route toward the map4 stairs
 still needs a survivable tactic around those living residents; no normal
 resource map4 handoff or campaign ending is claimed.
 
+A fresh local `m11_dm1_pc34_normal_prisoner_release_real` run on the current
+main build reaches a live two-member Trolin group17 at map2 `(19,20)`,
+tick10913, HP23. The first Fireball fails source spell validation. The
+controller disengages at tick10972 with the group still alive. The original
+failure there was a false test assertion: this profile uses the compact
+timeline, where C04 raw byte5 retains packed `Cells` (11), while the test
+mistakenly required the ACTIVE_GROUP source slot (12). The corrected census
+passes that retreat and exposes the next genuine blocker: WUUF dies at
+tick11071 while group17 remains alive at HP20. A separate diagnostic that
+forced combat without disengagement reached the same death and was reverted.
+Find a survivable normal-resource tactic for the moving guard; no map3
+prisoner-release completion is established by this current replay. The older
+prisoner-release evidence above comes from a different replay path.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,

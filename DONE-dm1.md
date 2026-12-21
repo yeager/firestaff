@@ -10113,3 +10113,12 @@ The front fountain click zone now uses the native 96 by 56 graphic's
 placement from the I34E C696 records and ReDMCSB's F0635/F0791 path.
 Focused tests cover the inclusive edges and points outside the zone.
 Other editions retain their existing hit areas pending their own checks.
+
+## PC 3.4 Creature Cavern compact group census
+
+The normal-resource original-media campaign's living-group retreat census now
+compares C04 byte5 with packed `Cells` under the compact timeline. ReDMCSB
+`GROUP.C F0183:434-435` aliases that byte with the ACTIVE_GROUP source slot
+only under the native timeline. The corrected test passed the former false
+assertion at tick10972 and continued to a distinct combat death at tick11071.
+It does not prove a survivable Creature Cavern route or full DM1 completion.

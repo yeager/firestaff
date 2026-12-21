@@ -285,9 +285,10 @@ static int dm1cavern_preserve_live_group(M11_GameViewState *s,int gi)
     for(int i=0;i<s->world.creatureAICount;i++)if(s->world.creatureAI[i].reserved0==gi){
         CAVERN_REQUIRE(active<0,"one actual ACTIVE_GROUP owns the living Cavern guard");active=i;
     }
-    /* GROUP.C F0183 keeps the current-map C04 byte5 as an ACTIVE_GROUP
-     * source slot. The typed Cells field is the off-map packed form. */
-    int sourceCell=active>=0&&s->world.pc34ActiveGroupSourceSlotValid[active]==1?
+    /* ReDMCSB GROUP.C F0183:434-435 aliases C04 byte5 with the ACTIVE_GROUP
+     * slot only in the native source timeline. Compact keeps packed Cells. */
+    int sourceCell=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)&&
+        active>=0&&s->world.pc34ActiveGroupSourceSlotValid[active]==1?
         s->world.pc34ActiveGroupSourceSlot[active]:g->cells;
     CAVERN_REQUIRE(g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|gi))==1&&
         dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&raw[4]==g->creatureType&&raw[5]==sourceCell&&
