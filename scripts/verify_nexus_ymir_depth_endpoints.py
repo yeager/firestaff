@@ -6,6 +6,7 @@ import hashlib
 from pathlib import Path
 
 HASHES = {
+    "wram-hi.bin": "a3dc01276c0fe49c8764d8fade772f386165b7a3a21cdf4454eda4e5f78c3dde",
     "sh2-memory-read-register-snapshots.csv": "6f93773820f8bace83ae65e73fb7b292097e3aa75a4be91213ea4f673b56f160",
     "sh2-memory-read-trace.csv": "4c414a3e60ce6179144afb7d8b95e0c9af8248a358d26b91c3441a559a44c26b",
     "sh2-memory-read-trace-bundle.txt": "f3bca26ec2efd0ca7e4eaeca91c40c8e59d835d56291c88f050d6dfc54232815",
@@ -54,6 +55,12 @@ def main():
         if signed(maximum["value"]) < signed(hi["r5"]):
             raise ValueError("Upper endpoint is below the first candidate")
         previous_min, previous_max = signed(minimum["value"]), signed(maximum["value"])
+    ram = (directory / "wram-hi.bin").read_bytes()
+    if len(ram) != 0x100000 or (
+            int.from_bytes(ram[0x970c0:0x970c4], "big", signed=True),
+            int.from_bytes(ram[0x970c4:0x970c8], "big", signed=True)) != (
+            previous_min, previous_max):
+        raise ValueError("Final depth bounds differ from the captured work RAM")
     print("PASS: 61 Ymir lower selections and upper candidate bounds")
 
 
