@@ -1,3 +1,4 @@
+#include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
 #include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
@@ -100976,67 +100977,6 @@ static int m11_draw_dm2_dos_scroll_survey(
            context.scroll_drawn_pictures == 2;
 }
 
-static int m11_dm2_append_weight_number(char *out_text, size_t capacity,
-                                       size_t *written, int value)
-{
-    char number[16];
-    int count;
-    if (!out_text || !written || *written >= capacity || value < 0) return 0;
-    count = snprintf(number, sizeof(number), "%d", value);
-    if (count <= 0 || (size_t)count >= sizeof(number) ||
-        (size_t)count >= capacity - *written) return 0;
-    memcpy(out_text + *written, number, (size_t)count);
-    *written += (size_t)count;
-    out_text[*written] = '\0';
-    return 1;
-}
-
-/* SKW_24A5_0E82 expands GDAT .Znnn and 0x01-prefixed variables before
- * DRAW_GUIDED_STR. The DOS item weight template uses variables 10 and 11. */
-static int m11_dm2_expand_item_weight_text(
-    const char *template_text, int32_t weight_tenths,
-    char *out_text, size_t capacity)
-{
-    size_t i = 0u, written = 0u;
-    if (!template_text || !out_text || capacity == 0u ||
-        weight_tenths < 0) return 0;
-    out_text[0] = '\0';
-    while (template_text[i] != '\0') {
-        int variable = -1;
-        if ((unsigned char)template_text[i] == 0x01u) {
-            unsigned char encoded = (unsigned char)template_text[i + 1u];
-            if (encoded < 0x20u) return 0;
-            variable = (int)encoded - 0x20;
-            i += 2u;
-        } else if (template_text[i] == '.' && template_text[i + 1u] == 'Z') {
-            unsigned value = 0u;
-            for (size_t digit = 0u; digit < 3u; ++digit) {
-                unsigned char ch = (unsigned char)template_text[i + 2u + digit];
-                if (ch < '0' || ch > '9') return 0;
-                value = value * 10u + (unsigned)(ch - '0');
-            }
-            variable = (int)value;
-            i += 5u;
-        }
-        if (variable >= 0) {
-            int value;
-            if (variable == 10) value = (int)(weight_tenths / 10);
-            else if (variable == 11) value = (int)(weight_tenths % 10);
-            else return 0;
-            if (!m11_dm2_append_weight_number(
-                    out_text, capacity, &written, value)) return 0;
-        } else {
-            unsigned char ch = (unsigned char)template_text[i++];
-            if (ch < 0x20u || ch >= 0x7fu || written + 1u >= capacity)
-                return 0;
-            out_text[written++] = (char)ch;
-            out_text[written] = '\0';
-        }
-        if (written >= capacity) return 0;
-    }
-    return written != 0u;
-}
-
 static int m11_draw_dm2_dos_item_weight(
     uint8_t *framebuffer, int framebuffer_width, int framebuffer_height,
     const uint8_t *font, const uint8_t *palette,
@@ -101053,7 +100993,7 @@ static int m11_draw_dm2_dos_item_weight(
     if (!dm2_v1_query_gdat_text_receipt(loader,
             DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x1f,
             &template_text) || !template_text.accepted ||
-        !m11_dm2_expand_item_weight_text(template_text.text, weight_tenths,
+        !dm2_v1_item_weight_text_format(template_text.text, weight_tenths,
                                           expanded, sizeof(expanded)) ||
         !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
             loader, 0x022cu, 1, 1, &anchor) ||

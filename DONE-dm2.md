@@ -3358,3 +3358,9 @@ empty substitutions before rendering. Focused tests cover these tokens and
 rejected or truncated inputs. A DOS English media probe passed for five
 decodable scrolls; none contained substitutions. Dynamic substitutions
 still need their live source owners.
+
+## Item weight formatting
+
+The DOS item survey now shares the SKSTR formatter for the source-owned
+weight substitutions 10 and 11. The focused test covers the original
+weight template, zero, invalid inputs and capacity. The trv2 test passed.

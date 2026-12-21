@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Verify CSB F31 distance volume through the PCM handoff.
+- Share DM2 source formatting for item-weight substitutions.
+
 - Correct native DM1 PC English door-button frames and click placement.
 - Expand source-owned DOS scroll text substitutions in DM2.
 

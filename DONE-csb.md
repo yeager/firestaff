@@ -6304,3 +6304,10 @@ The F0047 continuation now checks the index returned by F0646 before choosing
 a line break. A boundary space before LF or NUL previously created an extra
 row or indentation. The new boundary tests fail on the previous code and
 pass on trv2 with the correction. Original pixel raster parity remains open.
+
+## F31 source-volume transport
+
+The focused F31 EN/JA test now checks the non-local F0064/F0065 volume
+through the M11 idle handoff into the PCM transport. The trv2 test passed
+with existing libraries; the two relevant M11 functions matched the
+current source. Physical audio output remains unverified.
