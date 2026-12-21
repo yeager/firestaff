@@ -92,7 +92,15 @@ class Bounds(ctypes.Structure):
 
 
 class Palette(ctypes.Structure):
-    _fields_ = [("reserved", ctypes.c_uint16), ("palette_written", ctypes.c_int)]
+    _fields_ = [("gouraud", ctypes.c_uint16), ("palette_written", ctypes.c_int)]
+
+
+class PacketState(ctypes.Structure):
+    _fields_ = [(k, ctypes.c_uint16) for k in ("link", "gouraud", "reserved")]
+
+
+class Packet(ctypes.Structure):
+    _fields_ = [("textured", ctypes.c_int), ("data", ctypes.c_uint8 * 32)]
 
 
 def main():
@@ -134,6 +142,10 @@ def main():
     shade = library.nexus_v1_scene_shade_index
     shade.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int32,
                       ctypes.POINTER(ctypes.c_uint32)]
+    packet = library.nexus_v1_scene_face_packet_live
+    packet.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                        ctypes.POINTER(Bucket), ctypes.c_uint32, ctypes.POINTER(PacketState),
+                        ctypes.POINTER(Packet)]
     seen, counts = set(), [0] * 4
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -221,7 +233,7 @@ def main():
     changed[0x747a8:0x747a8+16] = bytes(16)
     if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
         raise ValueError("Derived remapped material did not reach material")
-    check_texture(image, node, vis_end, bucket, texture, clip)
+    check_texture(image, node, vis_end, bucket, texture, clip, packet)
     check_palette(image, node, palette)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
@@ -256,8 +268,8 @@ def check_palette(image, node, palette):
             result = Palette()
             if not palette(native, len(changed), 1, node, shade, ctypes.byref(result)):
                 raise ValueError("Palette resolution failed")
-            if bool(result.palette_written) != workspace or result.reserved != machine.read(packet + 28, 2):
-                raise ValueError("Palette reserved word differs")
+            if bool(result.palette_written) != workspace or result.gouraud != machine.read(packet + 28, 2):
+                raise ValueError("Palette Gouraud word differs")
             for address, length in ((node + 32, 8), (BASE + 0xff300, 8)):
                 for offset in range(0, length, 2):
                     start = address + offset - BASE
@@ -271,7 +283,7 @@ def check_palette(image, node, palette):
         raise ValueError("Invalid palette workspace changed state")
 
 
-def check_texture(image, node, vis_end, bucket, texture, clip):
+def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
     for mode, material_mode in ((0x100, 1), (0x100, 0), (0, 1), (0x200, 1)):
         changed = bytearray(image)
         def put(offset, value):
@@ -317,6 +329,38 @@ def check_texture(image, node, vis_end, bucket, texture, clip):
                 raise ValueError(f"Texture word differs at {offset}")
         if result.command.descriptor_index != machine.r[13] & 0x7ff:
             raise ValueError("Texture descriptor differs")
+        state = PacketState(0x123, 0x456, 0xffff)
+        for workspace in (False, True):
+            staged = bytearray(native.raw)
+            def store(offset, value):
+                staged[offset:offset+4] = value.to_bytes(4, "big")
+            if workspace:
+                store(0x96880+52, BASE+0xff200)
+                store(0xff200, BASE+0x747a8)
+                store(node-BASE+32, BASE+0xff300)
+                store(node-BASE+36, 0x1234)
+            buf = ctypes.create_string_buffer(bytes(staged), len(staged))
+            output = Packet()
+            if not packet_fn(buf, len(staged), 1, node, ctypes.byref(b), 1,
+                          ctypes.byref(state), ctypes.byref(output)) or not output.textured:
+                raise ValueError("Packet composition failed")
+            data = bytes(output.data)
+            words = [int.from_bytes(data[i:i+2], "big") for i in range(0, 32, 2)]
+            fields = result.command.words
+            expected = [fields.control, state.link, fields.pmod, fields.colour,
+                        fields.source, fields.size]
+            for corner in result.command.corners:
+                expected.extend((corner >> 16, corner & 65535))
+            reserved = 0x1234 if workspace else (1 + int.from_bytes(staged[0x96880+56:0x96880+60], "big")) & 65535
+            if words != expected + [reserved, state.reserved]:
+                raise ValueError("Composed packet differs")
+            if workspace:
+                store(0x96880+32, BASE-4)
+                buf = ctypes.create_string_buffer(bytes(staged), len(staged))
+                before = bytes(output)
+                if packet_fn(buf, len(staged), 1, node, ctypes.byref(b), 1,
+                          ctypes.byref(state), ctypes.byref(output)) or buf.raw != staged or bytes(output) != before:
+                    raise ValueError("Failed packet did not roll back palette stores")
 
 
 def check(image, node, face, vis_end, screen, camera, fn, bucket, shade):

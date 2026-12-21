@@ -3,6 +3,7 @@
 #include "nexus_v1_scene_texture_context.h"
 
 #include <limits.h>
+#include <string.h>
 
 static uint16_t live_word(const uint8_t *p)
 {
@@ -199,7 +200,7 @@ int nexus_v1_scene_face_palette_live(uint8_t *ram, size_t size, int verified,
         !live_span(node_address, 0, 40, 4, &node)) return 0;
     workspace = live_long(ram + 0x96880 + 52);
     if (!workspace) {
-        result.reserved = (uint16_t)(shade_index + live_long(ram + 0x96880 + 56));
+        result.gouraud = (uint16_t)(shade_index + live_long(ram + 0x96880 + 56));
         *output = result;
         return 1;
     }
@@ -218,8 +219,52 @@ int nexus_v1_scene_face_palette_live(uint8_t *ram, size_t size, int verified,
         ram[destination + 2u*i] = (uint8_t)(color >> 8);
         ram[destination + 2u*i + 1] = (uint8_t)color;
     }
-    result.reserved = (uint16_t)count;
+    result.gouraud = (uint16_t)count;
     result.palette_written = 1;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket,
+    uint32_t shade_index, const Nexus_V1_SceneVdp1PacketState *state,
+    Nexus_V1_LiveFacePacket *output)
+{
+    Nexus_V1_LiveFacePacket result = {0};
+    Nexus_V1_LiveFaceTexture texture;
+    Nexus_V1_LiveFacePalette palette;
+    Nexus_V1_SceneVdp1PacketState packet_state;
+    uint8_t node_before[8], destination_before[8] = {0};
+    size_t node, destination = 0;
+    int workspace;
+    if (!verified || !ram || size != 0x100000u || !bucket || !state || !output ||
+        !live_span(node_address, 0, 40, 4, &node)) return 0;
+    if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
+        bucket->face.material.projection_mode != 1 ||
+        (live_long(ram + 0x96880 + 48) & 0x300u) != 0x100u) {
+        *output = result;
+        return 1;
+    }
+    workspace = live_long(ram + 0x96880 + 52) != 0;
+    memcpy(node_before, ram + node + 32, sizeof(node_before));
+    if (workspace) {
+        if (!live_span(live_long(ram + node + 32), 0, 8, 2, &destination)) return 0;
+        memcpy(destination_before, ram + destination, sizeof(destination_before));
+    }
+    if (!nexus_v1_scene_face_palette_live(ram, size, 1, node_address, shade_index, &palette))
+        return 0;
+    packet_state = *state;
+    packet_state.gouraud = palette.gouraud;
+    if (!nexus_v1_scene_face_texture_live(ram, size, 1, bucket, &texture) ||
+        !texture.textured || !nexus_v1_scene_vdp1_packet(&texture.command, &packet_state,
+            result.bytes, sizeof(result.bytes))) {
+        if (workspace) {
+            memcpy(ram + node + 32, node_before, sizeof(node_before));
+            memcpy(ram + destination, destination_before, sizeof(destination_before));
+        }
+        return 0;
+    }
+    result.textured = 1;
     *output = result;
     return 1;
 }

@@ -5847,7 +5847,7 @@ uses the source path with the renderer's optional palette workspace disabled.
 `nexus_v1_scene_face_palette_live` handles the textured path's optional
 palette workspace at 0608F4F2..0608F522. With a workspace it advances the
 node's destination pointer and count and stores four copies of the selected
-palette word. Without one it returns the source's fallback reserved word.
+palette word. Without one it returns the source's fallback Gouraud word.
 The caller supplies the lighting index held in R11 and places the returned
 word at command offset 28. Invalid or overlapping spans leave RAM unchanged.
 The SH-2 replay compares both workspace paths using controlled pointers into
@@ -5859,3 +5859,9 @@ reversal for accepted backfaces. The existing shade-table helper adds the
 table base when the result fits a VDP1 address. The gate replay compares the
 raw index to the SH-2 multiply and extraction instructions, including
 controlled backface cases.
+
+`nexus_v1_scene_face_packet_live` composes the textured command and palette
+workspace operation. It places the derived Gouraud word at offset 28 and
+retains the caller's link and final reserved word. It restores the palette
+stores if command resolution fails. The caller still supplies the live bucket,
+lighting index and link state and owns command allocation and submission.
