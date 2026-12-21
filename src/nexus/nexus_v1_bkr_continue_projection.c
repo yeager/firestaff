@@ -228,6 +228,34 @@ int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t reco
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_object_record(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size, uint8_t *indirect_word, size_t word_size,
+    uint8_t *indirect_flags, size_t flags_size, int *event_required)
+{
+    uint8_t source[0x28], next[NEXUS_V1_BKR_OBJECT_HEADER_BYTES], flags[4];
+    int event;
+    if (!record || record_size < sizeof(source) || !row || row_size < sizeof(next) ||
+        !indirect_word || word_size < 2U || !event_required) return 0;
+    memcpy(source, record, sizeof(source));
+    event = (source[0] & 0x80U) != 0;
+    if (event && (!indirect_flags || flags_size < sizeof(flags))) return 0;
+    memcpy(next, row, sizeof(next));
+    if (!nexus_v1_bkr_continue_project_object_header(source, sizeof(source), next, sizeof(next)) ||
+        !nexus_v1_bkr_continue_project_object_pairs(source, sizeof(source), next, sizeof(next)) ||
+        nexus_v1_bkr_continue_project_object_flag(source, sizeof(source), next, sizeof(next)) != event)
+        return 0;
+    if (event) {
+        memcpy(flags, indirect_flags, sizeof(flags));
+        /* FUN_060312cc ORs 0x00000200 through the +0x58 pointer. */
+        flags[2] |= 0x02U;
+    }
+    memcpy(row, next, sizeof(next));
+    memcpy(indirect_word, source + 0x10U, 2U);
+    if (event) memcpy(indirect_flags, flags, sizeof(flags));
+    *event_required = event;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     Nexus_V1_BkrGlobalState *state)
 {

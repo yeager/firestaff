@@ -389,6 +389,15 @@ The combined party projection also rebuilds the host liveness flag from
 loaded health, following the retail leader selector's zero-health check.
 The regression includes a checksum-repaired zero-health diagnostic copy.
 
+After the caller allocates the object and resolves the two indirect
+destinations, `nexus_v1_bkr_continue_project_object_record` applies the
+header and optional pairs, copies the source word at +0x10 through the
+first destination and sets bit 0x200 through the second when the source
+flag requests an event. The caller handles the event with the allocated
+object's flag pointer. Allocation and pointer resolution remain outside
+the helper. The diagnostic flag card exercises the indirect write and
+failure without a complete destination leaves all buffers unchanged.
+
 The importer expands seven item pairs at record `+0x21` into words
 at runtime `+0x110`. A first byte of `0xff` becomes `-1`. The retail
 display code at `0x0602b660` uses the first word as an ITEM.IBS

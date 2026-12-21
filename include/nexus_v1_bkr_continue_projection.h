@@ -130,6 +130,15 @@ int nexus_v1_bkr_continue_project_object_pairs(const uint8_t *record, size_t rec
 int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t record_size,
     uint8_t *row, size_t row_size);
 
+/* Apply the direct and indirect data stores in FUN_060312cc after the
+ * caller has allocated an object and resolved its two pointed-to fields.
+ * Buffers use Saturn byte order and must be distinct. The caller owns
+ * allocation and dispatch of the requested timeline event. Failure leaves
+ * every destination unchanged. */
+int nexus_v1_bkr_continue_project_object_record(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size, uint8_t *indirect_word, size_t word_size,
+    uint8_t *indirect_flags, size_t flags_size, int *event_required);
+
 /* FUN_060226f8 sign-extends two words and copies six following bytes.
  * The final two bytes of the 12-byte global section are not consumed here. */
 typedef struct {

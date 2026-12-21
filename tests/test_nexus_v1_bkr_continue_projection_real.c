@@ -326,6 +326,22 @@ static int check_object_headers(const uint8_t *part, size_t span,
             nexus_v1_bkr_continue_project_object_flag(record, 0x28, row, sizeof(row)) != 0 ||
             memcmp(row, before, sizeof(row))) return 0;
         if (captured && memcmp(row, before, sizeof(row))) return 0;
+        {
+            uint8_t combined[sizeof(row)], word[2] = {0x5a, 0x5a};
+            uint8_t flags[4] = {0x12, 0x34, 0x56, 0x78};
+            int event = -1;
+            memset(combined, 0x5a, sizeof(combined));
+            if (captured) memcpy(combined, wram + 0x80ce0U + i * sizeof(row), sizeof(row));
+            memcpy(before, combined, sizeof(before));
+            if (nexus_v1_bkr_continue_project_object_record(record, 0x27, combined, sizeof(combined),
+                    word, sizeof(word), flags, sizeof(flags), &event) ||
+                memcmp(combined, before, sizeof(before)) || word[0] != 0x5a ||
+                flags[2] != 0x56 || event != -1) return 0;
+            if (!nexus_v1_bkr_continue_project_object_record(record, 0x28, combined, sizeof(combined),
+                    word, sizeof(word), flags, sizeof(flags), &event) || event != 0 ||
+                memcmp(combined, row, sizeof(row)) || memcmp(word, record + 0x10, 2) ||
+                flags[2] != 0x56) return 0;
+        }
         if (row[6] != record[2] || row[8] != record[5] || memcmp(row + 0xe, record + 6, 2)) return 0;
     }
     return 1;
@@ -857,6 +873,27 @@ static int check_object_probe(const char *variable, int flag)
             memcmp(row, expected, sizeof(row)) ||
             !nexus_v1_bkr_continue_project_timeline(&receipt.entry, payload, sizeof(payload),
                 timeline, sizeof(timeline), &count) || count != 0) return 0;
+        {
+            uint8_t combined[sizeof(row)], word[2] = {0, 0};
+            uint8_t flags[4] = {0x00, 0x00, 0x00, 0x21};
+            int event = -1;
+            memset(combined, 0x5a, sizeof(combined));
+            combined[0x0c] = 0;
+            combined[0x0d] = 3;
+            memcpy(expected, combined, sizeof(expected));
+            if (nexus_v1_bkr_continue_project_object_record(record, 0x28, combined,
+                    sizeof(combined), word, sizeof(word), flags, 3, &event) ||
+                memcmp(combined, expected, sizeof(combined)) || word[0] ||
+                flags[2] || event != -1) return 0;
+            if (!nexus_v1_bkr_continue_project_object_header(record, 0x28, expected, sizeof(expected)) ||
+                !nexus_v1_bkr_continue_project_object_pairs(record, 0x28, expected, sizeof(expected)) ||
+                nexus_v1_bkr_continue_project_object_flag(record, 0x28, expected, sizeof(expected)) != 1 ||
+                !nexus_v1_bkr_continue_project_object_record(record, 0x28, combined,
+                    sizeof(combined), word, sizeof(word), flags, sizeof(flags), &event) ||
+                event != 1 || memcmp(combined, expected, sizeof(combined)) ||
+                memcmp(word, record + 0x10, 2) ||
+                memcmp(flags, "\x00\x00\x02\x21", 4)) return 0;
+        }
         memcpy(saved, timeline, sizeof(saved));
         if (nexus_v1_bkr_continue_append_object_event(timeline, sizeof(timeline) - 1U,
                 0x0607a584U) != -1 || memcmp(timeline, saved, sizeof(saved))) return 0;
