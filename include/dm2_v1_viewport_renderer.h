@@ -119,6 +119,11 @@ typedef enum {
  * values.  This conversion is the only admitted G1 terrain bridge. Doors
  * still require their direct DB0 route before they are rendered. */
 int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class);
+/* Source byte-tile stairs carry their direction in bit 2. Other tile
+ * formats and classes must not be interpreted as a stair. */
+int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw);
+/* Direct stair assets are verified only for these retail editions. */
+int dm2_v1_viewport_g1_stair_direct_platform(int platform);
 
 /* ── Wall frame ─────────────────────────────────────────────────── */
 /* Wall frame descriptor — source rectangle within wall bitmap.

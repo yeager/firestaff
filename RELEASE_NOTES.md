@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. Dynamic formation icons and the photographed later dungeon artifacts remain open.
+- Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.
 
 - Restore the PC34 D3R2 floor-ornament flip required by the I34E source branch.
 
