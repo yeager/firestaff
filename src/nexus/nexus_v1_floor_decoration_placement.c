@@ -1,4 +1,5 @@
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_sh2_trig.h"
 #include <string.h>
 
 static uint32_t read16(const uint8_t *p)
@@ -292,6 +293,40 @@ int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
     if (difference & UINT32_C(0x80000000)) value = 4096u - value;
     result = (uint16_t)(value << 4);
     *angle = result;
+    return 1;
+}
+
+static int32_t signed_longword(uint32_t value)
+{
+    return value <= INT32_MAX ? (int32_t)value :
+        -1 - (int32_t)(UINT32_MAX - value);
+}
+
+int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle)
+{
+    int32_t xz[2], cosine, sine, result[3];
+    int64_t tangent, product, shifted;
+    uint16_t rotation;
+    unsigned axis;
+    if (!xyz || !angle ||
+        !nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz) ||
+        !nexus_v1_floor_texture_slope_angle(dm, size, cell, bound, &rotation) ||
+        !nexus_v1_sh2_trig(dm, size, rotation, &cosine, &sine) || !cosine) return 0;
+    /* 06013a48..06013abe divides sine by cosine using the SH-2
+     * divider, then multiplies the selected coordinate in 16.16. */
+    tangent = (int64_t)sine * 65536 / cosine;
+    if (tangent < INT32_MIN || tangent > INT32_MAX) return 0;
+    axis = (cell[1] & 0x10u) ? 1u : 0u;
+    /* The builder evaluates height before adding the grid translation. */
+    product = tangent * (xz[axis] - (int32_t)(axis ? grid_z : grid_x) * 0x14000);
+    shifted = product >= 0 ? product / 65536 : -((-product + 65535) / 65536);
+    result[0] = xz[0];
+    result[1] = signed_longword(read32(bound + 4) + (uint32_t)shifted);
+    result[2] = xz[1];
+    memcpy(xyz, result, sizeof(result));
+    *angle = rotation;
     return 1;
 }
 

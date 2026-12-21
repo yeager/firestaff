@@ -81,8 +81,8 @@ offset 4. The builder copies that word when its alternate height flag is clear
 and the cell has no slope flag. The bound lookup follows the parent pointer
 at offset 24 and the table pointer at offset 8, using a 48-byte cell stride.
 The caller supplies the scene parent and cell index from the same verified
-snapshot. Sloped cells and the alternate height path remain unsupported.
-Camera projection, clipping and draw submission remain separate.
+snapshot. The alternate height path remains unsupported. Camera projection,
+clipping and draw submission remain separate.
 
 Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
 NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library
@@ -98,9 +98,19 @@ integer arctangent at `0608845e`. Cell flag `0x10` selects bound offset 40
 instead of 16. The near height is at offset 4 and the horizontal run is
 `0x14000`. The helper reads the retail arctangent table from DM.BIN.
 It rejects the signed minimum difference, whose negation overflows.
-The angle alone does not establish sloped height or a projected quad.
+The sloped position helper uses the retail sine and cosine tables and signed
+division to obtain the tangent. The selected local coordinate is multiplied
+before the grid translation is added. Flag `0x10` selects local Z and the
+rotation word at node offset 4. The other branch selects local X and offset 8.
+Zero cosine and overflowing division results are rejected.
 
 Run `python3 scripts/verify_nexus_floor_slope_angle_sh2.py DM.BIN WRAM_HI
 NATIVE_LIBRARY` to compare the native angle with the retail instructions,
 including the SH-2 signed divider. The witness covers both edge selections,
 signed boundaries and 500 deterministic differences.
+
+Run `python3 scripts/verify_nexus_floor_slope_position_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` with the floor placement and SH-2 trig sources linked into the
+library. The witness executes the retail trigonometry, division and multiply
+instructions for both slope axes and compares the final node positions.
+This covers the ordinary height path and does not establish draw submission.

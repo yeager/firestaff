@@ -67,6 +67,12 @@ int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
  * are accepted. The caller authenticates the binary and the bound. */
 int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
     const uint8_t cell[8], const uint8_t bound[48], uint16_t *angle);
+/* Resolve the sloped builder position and its rotation word. The caller
+ * establishes that the alternate height flag is clear. Flag 0x10 selects
+ * rotation at node offset 4 and the Z coordinate, otherwise offset 8 and X. */
+int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
