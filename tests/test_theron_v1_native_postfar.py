@@ -33,6 +33,7 @@ class NativePostFarComparison(unittest.TestCase):
                                8 + 262144 + 8214 + 6,
                                8 + 262144 + 8214 + 7,
                                8 + 262144 + 8214 + 22 + 4096,
+                               8 + 262144 + (count - 1) * 8214 + 15,
                                len(data) - 262144 - 1, len(data) - 1):
                     damaged = bytearray(data)
                     damaged[offset] ^= 1

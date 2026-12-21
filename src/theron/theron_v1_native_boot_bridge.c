@@ -6449,12 +6449,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_low_us_resume && !b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            h->cpu.pc>=0xdb98u && h->cpu.pc<=0xdb9cu &&
+            h->cpu.pc>=0xdb98u && h->cpu.pc<=0xdbc4u &&
             lub_wait_clip_post_frame(&h->bus,&h->cpu)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if (!lub_wait_clip_post_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
-            if (h->cpu.pc==0xdb9eu || h->cpu.pc==0xdbc6u)
+            if (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
+                h->cpu.pc==0xdbb6u || h->cpu.pc==0xdbc6u)
                 b->startup_low_us_resume=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);

@@ -1130,11 +1130,22 @@ bool theron_v1_native_game_command_us_cc85_frame(TheronV1SceneColdMappedBus *b,u
    return false;
  return true;
 }
+/* $D156 is reached through the $C51A far frame. The inline helper
+ * consumes one argument byte, leaving the following instructions live. */
+static bool postwait_helper_frame(TheronV1SceneColdMappedBus *b,bool jp)
+{
+ uint8_t bank;
+ return jp && b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+  b->mpr[6]==0x6eu && word(b,0x21e6u,0x4621u) &&
+  rd(b,0x21e8u,&bank) && bank==0x6eu && word(b,0x21e9u,0xc51eu) &&
+  bytes(b,0xd156u,(const uint8_t[]){0x20,0x3a,0x45,0x06,0x86,0xbb},6);
+}
 bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
     if (!cpu || !cycles || (cpu->p&0x28u) ||
         !theron_v1_native_game_command_helper_owns(b,cpu->pc,jp)) return false;
+    bool postwait=postwait_helper_frame(b,jp);
     int command_far=b && b->mpr[6]==0x6f?command_far_kind(b,jp):-1;
     if (b && b->mpr[6]==0x6f && command_far<0 && !selected_draw_outer(b,jp)) return false;
     uint16_t base=jp?0x453au:0x4540u;
@@ -1321,8 +1332,9 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
                 bytes(b,jp?0x5d85u:0x5d87u,
                       (const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0x41,0xc1},5) &&
                 bytes(b,0xc141u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x18,0x73},5);
+            bool postwait_entry=postwait && c.sp==0xe3u && lo==0x58u && hi==0xd1u;
             if (!draw_scan && !draw_nested && !slot && !cf91 && !visibility && !direction &&
-                !main_init)
+                !main_init && !postwait_entry)
                 return false;
         } else if (lo!=0x89u || hi!=0xcdu) return false;
         W(0x20d8,c.a); c.pc+=2; n=4; break;
@@ -1476,7 +1488,9 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             rd(b,0x21fbu,&v) && v==0x69u && word(b,0x21fcu,0x4204u) &&
             word(b,0x21feu,0x403fu) &&
             bytes(b,0xc12cu,(const uint8_t[]){0x20,0x3a,0x45,0x06},4);
-        if (!low_exit_draw && !low_wait && !slot_next && !low_c63d_return && !jp_selected_return && !us_selected_return && !us_rectangle_return && !jp_rectangle_return && !jp_bitmap_return && !us_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        bool postwait_return=postwait && c.sp==0xe1u && lo==0x59u && hi==0xd1u &&
+            word(b,0x21e4u,0x4577u);
+        if (!postwait_return && !low_exit_draw && !low_wait && !slot_next && !low_c63d_return && !jp_selected_return && !us_selected_return && !us_rectangle_return && !jp_rectangle_return && !jp_bitmap_return && !us_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
@@ -2206,6 +2220,20 @@ static uint16_t pose_stack(uint8_t sp,unsigned off)
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0xc51au && cpu->pc==0xd156u) {
+        uint8_t bank;
+        if ((cpu->p&0x28u) || cpu->sp!=0xe5u || b->mpr[1]!=0xf8u ||
+            b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,1),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,3),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,4),0xc51eu) ||
+            !bytes(b,0xd156u,(const uint8_t[]){0x20,0x3a,0x45,0x06,0x86,0xbb},6))
+            return false;
+        TheronV1ColdCpu c=*cpu;
+        if (!push(b,&c,0xd1u) || !push(b,&c,0x58u)) return false;
+        c.pc=0x453au; *cpu=c; *cycles=7; return true;
+    }
     /* The selected slot's product is shared with the loaded-entry owner. */
     if (cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u)
         return theron_v1_native_loaded_entry_step(b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;

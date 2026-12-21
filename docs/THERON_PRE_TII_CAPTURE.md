@@ -171,3 +171,11 @@ the original JP ISO. The `theron_v1_native_postfar` comparison starts at
 $C1FC with the live $CE07 stack and checks 181 boundaries through $6E:$D156.
 It compares CPU, mapper and main RAM at each boundary, the live instruction
 windows, and physical CD RAM at the final handoff.
+
+## Timed far helper return
+
+Apply the post-$D156 diagnostic patch after the post-far diagnostic.
+Set `FIRESTAFF_THERON_POSTD156_CAPTURE_DIR` to the private directory
+containing `probe3.bin`. The `theron_v1_native_postd156` comparison
+checks 214 transitions through the inline helper and its return to $D15A.
+The final live instruction window and physical CD RAM must also match.

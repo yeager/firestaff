@@ -10,7 +10,7 @@
 #include <string.h>
 #define SIZE 8214u
 #define CD_SIZE 262144u
-#define MAX 192u
+#define MAX 512u
 static unsigned char raw[8+2*CD_SIZE+MAX*SIZE], ram[8192], cd[CD_SIZE], backup[2048];
 static int fail(const char *s) { fprintf(stderr,"%s\n",s); return 1; }
 int main(int argc,char **argv)
@@ -46,7 +46,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -72,6 +72,7 @@ int main(int argc,char **argv)
   unsigned bank=r[7+(pc>>13)], off=pc&8191;
   if(bank<0x68 || bank>0x87 || off>8192-7 ||
      memcmp(cd+(bank-0x68)*8192+off,r+15,7)) return fail("live instruction window mismatch");
+  if(pc==0xd156 && phase==9) phase=10;
   if(pc==0x45dd && phase==8) {
    if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("far begin rejected");
    phase=9;
@@ -88,6 +89,12 @@ int main(int argc,char **argv)
        &main_source,&main_state,&bus,&cpu,&cycles);
    if(result!=THERON_MAIN_INIT_STEP || !cycles) return fail("native main select rejected step");
    boundary=cpu.pc==final_pc;
+  } else if(phase==10) {
+   bool ok=pc==0xd156 ?
+    theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles) :
+    theron_v1_native_game_command_helper_step(&bus,&cpu,true,&cycles);
+   if(!ok || !cycles) return fail("postwait helper rejected");
+   boundary=cpu.pc==0xd15au;
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");
@@ -116,6 +123,11 @@ int main(int argc,char **argv)
   if(boundary && i!=count-2) return fail("premature source boundary");
  }
  if(!boundary) return fail("missing source boundary");
+ r=records+(count-1)*SIZE;
+ unsigned final_bank=r[7+(final_pc>>13)], final_off=final_pc&8191;
+ if(final_bank<0x68 || final_bank>0x87 || final_off>8192-7 ||
+    memcmp(cd+(final_bank-0x68)*8192+final_off,r+15,7))
+  return fail("final live instruction window mismatch");
  if(memcmp(cd,final_cd,CD_SIZE)) return fail("final CD RAM mismatch");
  puts("source boundary reached, CD RAM matches");
  return 0;

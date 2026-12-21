@@ -17364,3 +17364,11 @@ The US startup restores its dynamic mapper frame after $4918 and resumes
 the $DB98 prefix. The JP startup follows the $B8FF stride and $B948 row
 return through the selected pixel writer. Native gameplay beyond the far
 handoff and party movement remain unverified.
+
+## 2026-12-21 — timed helper and US startup continuation
+
+The JP far target executes the source-qualified $D156 helper and returns
+to $D15A. An original-media capture compares 214 transitions with CPU,
+mapper, main RAM and final physical CD RAM. The US $DB98 continuation
+preserves the dynamic frame through the selected branch and JSR handoff.
+Strict replay reaches JP $B9A1 and US $C3F8 with no position changes.

@@ -2764,3 +2764,7 @@ The JP timed scene command now reaches the $6E:$D156 far handoff. The
 regional startup bridges also cover the US $4918 mapper restore and the JP
 $B8FF/$B948 row continuation. Full native dungeon movement remains
 unverified.
+
+The JP $D156 helper now returns to the live $D15A instruction. The US
+startup continuation covers the $DB98 branch and selected JSR handoff.
+The following JP transfer and complete native movement remain open.

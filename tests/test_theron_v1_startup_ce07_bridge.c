@@ -9734,6 +9734,36 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             ram[0x1ef]^=1;
             assert(!lub_wait_clip_post_frame(&ph->bus,&ph->cpu));
             ram[0x1ef]^=1;
+            /* Exercise all source branches after the real gateway restore.
+             * The data inputs select branches without changing the caller frame. */
+            TheronV1ColdCpu post_cpu=ph->cpu;
+            uint8_t post_ram[8192]; memcpy(post_ram,ram,sizeof post_ram);
+            static const struct { uint8_t b9,ba,d05,d03,d2f8; uint16_t end; } paths[]={
+                {0,1,1,1,1,0xdbc6}, {8,0,1,1,1,0xdbc6},
+                {8,1,1,1,1,0xc650}, {8,1,0,0,1,0xc661},
+                {8,1,0,1,0,0xdbc6}, {8,1,0,1,1,0xdbb6}};
+            for(unsigned k=0;k<sizeof paths/sizeof paths[0];k++) {
+                memcpy(ram,post_ram,sizeof post_ram); ph->cpu=post_cpu;
+                probe->startup_low_us_resume=true;
+                assert(lub_w(&ph->bus,0x20b9,paths[k].b9) &&
+                       lub_w(&ph->bus,0x20ba,paths[k].ba) &&
+                       lub_w(&ph->bus,0x2e05,paths[k].d05) &&
+                       lub_w(&ph->bus,0x2e03,paths[k].d03) &&
+                       lub_w(&ph->bus,0x2df8,paths[k].d2f8));
+                unsigned path_steps=0;
+                while(probe->startup_low_us_resume && path_steps++<20u) {
+                    probe->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(path_steps<20u);
+                assert(ph->cpu.pc==paths[k].end);
+                if(paths[k].end==0xc650u || paths[k].end==0xc661u) {
+                    assert(ph->cpu.sp==0xecu);
+                    assert(lub_word(&ph->bus,0x21ed,paths[k].end==0xc650u?0xdba9:0xdbbf));
+                } else assert(ph->cpu.sp==0xeeu);
+            }
+            memcpy(ram,post_ram,sizeof post_ram); ph->cpu=post_cpu;
+            probe->startup_low_us_resume=true;
             steps=0;
             while(ph->cpu.pc!=0xdb9eu && ph->cpu.pc!=0xdbc6u && steps++<8u) {
                 probe->remaining=0;
