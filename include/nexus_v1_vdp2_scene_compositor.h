@@ -42,6 +42,10 @@ int nexus_v1_vdp2_scene_color_ram_control(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t mode,
     uint8_t offset, uint8_t entry);
 
+/* Clear selected bits in the VDP2 VRAM allocation shadows (060859CC). */
+int nexus_v1_vdp2_scene_clear_vram_mask(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

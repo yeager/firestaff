@@ -50,6 +50,21 @@ int nexus_v1_vdp2_scene_color_ram_control(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_vdp2_scene_clear_vram_mask(uint8_t *ram, size_t size,
+    int verified, uint32_t mask)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 060859CC clears the mask in eight allocation words and the
+     * following allocation accumulator. These are SH-2 longwords. */
+    for (size_t i = 0x961acU; i <= 0x961ccU; i += 4U) {
+        ram[i] &= (uint8_t)~(mask >> 24U);
+        ram[i + 1U] &= (uint8_t)~(mask >> 16U);
+        ram[i + 2U] &= (uint8_t)~(mask >> 8U);
+        ram[i + 3U] &= (uint8_t)~mask;
+    }
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

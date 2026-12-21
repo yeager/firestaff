@@ -5020,3 +5020,9 @@ The native color RAM control projection also implements 060858C8.
 The platform initializer calls it with mode 6, offset 1 and entry 1.
 The SH-2 comparison covers that call, individual input bits, and
 preservation of the surrounding work RAM and dirty flags.
+
+The allocation-mask helper implements 060859CC across the eight VRAM
+allocation longwords and the following accumulator. Its SH-2 regression
+checks all 32 individual mask bits and several combined masks against
+original execution. The caller still supplies the mask and owns the
+subsequent allocation decisions.
