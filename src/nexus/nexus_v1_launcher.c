@@ -9451,6 +9451,8 @@ int nexus_v1_launcher_boot_level0_startup_with_debug(
             engine->champions.leader_index = -1;
         }
         free(rlowfix);
+        if (engine->item_ibs_runtime_source.source_bound)
+            (void)nexus_v1_champion_pool_recalc_load(&engine->champions);
     }
     if (engine->mechanics) {
         nexus_mechanics_init(engine->mechanics,

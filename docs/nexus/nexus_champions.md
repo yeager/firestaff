@@ -20,11 +20,17 @@ that byte to index FACE.BIN. Firestaff retains the ordinal as
 `portrait_index`. The BKR loader restores the same runtime byte from each
 saved record. Portrait placement and display timing remain separate work.
 
-Each PLRD row is 64 bytes, with a 40-byte tail after offset 24. The current
-four-byte-stride equipment reads are therefore bounded to ten values; the
-eleventh slot and any separate backpack offsets are not established by that
-row layout and remain empty. Do not read across the next PLRD row or the
-following `CRET` resource to populate runtime inventory.
+Each PLRD row is 64 bytes, with a 40-byte tail after offset 24. Ten
+four-byte pairs fit in the row. The first seven are projected into host
+equipment slots, with the remaining byte-sized item IDs retained in host
+inventory positions. Their original runtime placement remains unbound.
+The host hand roles are provisional. The reader never crosses the next
+PLRD row or the following CRET resource.
+
+After the verified ITEM.IBS bank is bound, the roster's carried weights are
+recalculated from the actual item declarations. The entire roster is checked
+for missing item definitions before any load is changed. New Game repeats
+this calculation after rebuilding the roster.
 
 The Japanese, English and French Track 1 `RLOWFIX.BIN` revisions are
 recognized by exact MD5 identities, with Japanese and English CUE regressions

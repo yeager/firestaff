@@ -132,6 +132,26 @@ void nexus_champion_recalc_load(Nexus_V1_Champion *c) {
     c->load = total;
     c->attributes |= NEXUS_ATTR_LOAD_CHANGED;
 }
+int nexus_v1_champion_pool_recalc_load(Nexus_V1_ChampionPool *pool)
+{
+    if (!pool || pool->champion_count < 0 ||
+        pool->champion_count > NEXUS_MAX_CHAMPIONS || nexus_itemdef_count() <= 0)
+        return 0;
+    for (int i = 0; i < pool->champion_count; ++i) {
+        const Nexus_V1_Champion *c = &pool->champions[i];
+        for (int j = 0; j < NEXUS_INVENTORY_SLOTS; ++j)
+            if (c->inventory[j] != 0xffU && !nexus_itemdef_get(c->inventory[j]))
+                return 0;
+        for (int j = 0; j < NEXUS_SLOT_COUNT; ++j)
+            if (c->slots[j] < -1 ||
+                (c->slots[j] >= 0 && !nexus_itemdef_get(c->slots[j])))
+                return 0;
+    }
+    for (int i = 0; i < pool->champion_count; ++i)
+        nexus_champion_recalc_load(&pool->champions[i]);
+    return 1;
+}
+
 #if defined(FIRESTAFF_NEXUS_TEST_FIXTURE)
 static const struct { const char *ascii; const char *jp; int cls; int hp; int sta; int mp; int str; int dex; int wis; int vit; } g_nexus_roster[] = {
     {"Syra",      "\xe3\x82\xb7\xe3\x83\xa9", NEXUS_CLASS_FIGHTER, 70, 55, 15, 55, 40, 25, 50},

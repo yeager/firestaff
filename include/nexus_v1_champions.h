@@ -114,6 +114,10 @@ void nexus_champion_decrement_stamina(Nexus_V1_Champion *c, int cost);
  * Source: CHAMPION.C load update on inventory change. */
 void nexus_champion_recalc_load(Nexus_V1_Champion *c);
 
+/* Recalculate the entire roster after binding the item catalog.
+ * Reject missing item definitions before modifying any champion. */
+int nexus_v1_champion_pool_recalc_load(Nexus_V1_ChampionPool *pool);
+
 /* Legacy compatibility fixture API.  The implementation is linked only into
  * isolated tests; production uses nexus_v1_champions_init_from_rlowfix(). */
 void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool);
