@@ -3097,10 +3097,12 @@ int main(int argc, char **argv)
                                                                         }
                                                                         if (!nexus_v1_gameplay_session_install_capture(engine, &profile, &seed,
                                                                                 work_ram, (size_t)bytes) ||
+                                                                            !viewport.source_scene->scene->candidates->flat_enabled ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 251;
                                                                         if (!nexus_v1_gameplay_session_install_reallocated_capture(
                                                                                 engine, &profile, &seed, work_ram, (size_t)bytes) ||
+                                                                            !viewport.source_scene->scene->candidates->flat_enabled ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 269;
                                                                         installed = viewport.source_scene;
