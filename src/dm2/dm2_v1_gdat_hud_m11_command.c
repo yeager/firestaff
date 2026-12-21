@@ -1434,6 +1434,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_native(
     const DM2_V1_AssetLoader *loader,
     const DM2_V1_ViewportRect arrow_destinations[6],
     const DM2_V1_HudPartyState *party,
+    int selected_inventory_portrait_only,
     const DM2_V1_ViewportRect portrait_destinations[4],
     uint32_t portrait_table_hash,
     const DM2_V1_ViewportRect status_pane_destinations[4],
@@ -1452,6 +1453,10 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_native(
         if (slot >= party->champion_count || !champion->occupied ||
             (champion->current_hp_source_bound && champion->current_hp == 0))
             continue;
+        /* SKWIN/SkWinCore.cpp:14588,14661 draws the picture only for
+         * glbChampionInventory during REFRESH_PLAYER_STAT_DISP. */
+        if (selected_inventory_portrait_only &&
+            party->status_hero_index != slot) continue;
         if (!champion->portrait_type_source_bound || destination->x < 0 ||
             destination->y < 0 || destination->w <= 0 || destination->h <= 0 ||
             destination->x + destination->w > DM2_VP_WIDTH ||
@@ -1511,7 +1516,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_mac_native(
     DM2_V1_GdatHudM11CommandPlan *out_plan)
 {
     if (!dm2_v1_gdat_hud_m11_command_plan_build_source_native(
-            loader, arrow_destinations, party, portrait_destinations,
+            loader, arrow_destinations, party, 0, portrait_destinations,
             portrait_table_hash, status_pane_destinations,
             status_pane_table_hash, out_plan)) return 0;
     out_plan->mac_native_layout = 1;

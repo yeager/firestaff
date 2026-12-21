@@ -1,3 +1,17 @@
+## DOS normal HUD champion portrait gate (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
+draws `DRAW_CHAMPION_PICTURE` only for the selected inventory hero. The DOS
+source-native command plan and renderer now use the live V1E0976 selection;
+normal gameplay with no inventory hero selected does not paint generic
+CHAMPIONS fallback faces. The authentic DOS-English SKSAVE1 M12 Quick Resume
+capture changed from 1,092 bright-green pixels to zero in the other-hero
+top HUD region. The focused real-media presented-frame test, SKSAVE1
+runtime state test, source HUD plan test, and DOS M11 New Game test passed
+locally. The original executable capture confirms
+the no-portrait condition, but full top HUD/right-panel pixel parity and
+the reported New Game dungeon artifacts remain open.
+
 ## Native pit roofs
 
 The runtime now locates the preceding level at each source coordinate,

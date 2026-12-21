@@ -5377,13 +5377,14 @@ original DOS executable Resume capture selected the second chooser row
 (`TREV 1`); the archive slot header and Firestaff SKSAVE1 loader agree on
 that identity. Firestaff's matching map-11 `(15,10,2)` M12 Quick Resume
 capture paints the full dungeon viewport, but its right action panel is
-mostly black and its normal top HUD includes generic green champion faces.
+mostly black. The normal top HUD originally included generic green champion
+faces; the selected-inventory-hero portrait gate is now corrected and
+verified in DONE-dm2.md.
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
-draws a champion picture only for the selected inventory hero, whereas
-Firestaff's DOS HUD command plan enqueues pictures for every living hero.
+draws a champion picture only for the selected inventory hero.
 SKProject `UPDATE_RIGHT_PANEL` (11421-11563) draws hand icons, spell/leader
 icons and squad position with no command hero selected; the Firestaff DOS
-plan has no equivalent complete pass. Correct the source draw conditions,
-then compare real M11 Resume framebuffer regions against the original DOS
-capture. This saved-game HUD finding does not identify the cause of the
+plan has no equivalent complete pass. Implement that pass, then compare
+real M11 Resume framebuffer regions against the original DOS capture.
+This saved-game HUD finding does not identify the cause of the
 reported New Game dungeon artifacts.

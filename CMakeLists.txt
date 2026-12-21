@@ -67625,6 +67625,15 @@ set_tests_properties(test_dm2_v1_dos_sksave_archive_resume_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
 )
+add_test(NAME dm2_v1_dos_resume_inventory_portrait_real_media
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dos_resume_inventory_portrait_real_media.sh"
+        "$<TARGET_FILE:firestaff>")
+set_tests_properties(dm2_v1_dos_resume_inventory_portrait_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    LABELS "tier2;dm2;dos;resume;hud;real-media;native;cli;skip-safe"
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/dm2-dos-resume-hud"
+    TIMEOUT 30)
 
 add_executable(test_dm2_v1_mac_boot_real_media
     tests/test_dm2_v1_mac_boot_real_media.c)

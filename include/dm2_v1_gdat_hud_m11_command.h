@@ -250,6 +250,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_native(
     const DM2_V1_AssetLoader *loader,
     const DM2_V1_ViewportRect arrow_destinations[6],
     const DM2_V1_HudPartyState *party,
+    int selected_inventory_portrait_only,
     const DM2_V1_ViewportRect portrait_destinations[4],
     uint32_t portrait_table_hash,
     const DM2_V1_ViewportRect status_pane_destinations[4],

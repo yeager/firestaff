@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
+
 - Render DM2 pit roofs using the source level lookup and native roof rectangles.
 
 - Recompute DM1 movement cooldown from post-step stamina.

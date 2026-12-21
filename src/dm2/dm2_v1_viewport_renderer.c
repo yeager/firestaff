@@ -13115,7 +13115,16 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     s->hud_party.champions[slot].current_hp == 0;
                 /* REFRESH_PLAYER_STAT_DISP draws the dead pane and name without
                  * DRAW_CHAMPION_PICTURE or DRAW_PLAYER_3STAT_HEALTH_BAR. */
-                if (!dead) {
+                /* SKWIN/SkWinCore.cpp:14588,14661 keeps the DOS champion
+                 * picture inside the selected inventory hero's panel. */
+                const int dos_inventory_portrait_only =
+                    s->source_materials_required && s->asset_profile &&
+                    (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_EN ||
+                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_FR);
+                if (!dead && (!dos_inventory_portrait_only ||
+                    s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;
                     int portrait_w = 0;
                     int portrait_h = 0;
