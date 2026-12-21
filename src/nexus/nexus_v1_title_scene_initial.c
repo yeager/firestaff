@@ -1282,7 +1282,7 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     initial_store_word(ram + 0x80af0, (uint16_t)(mode == 1U ? 0xff00U | duration :
         mode == 2U ? 0xfff9U : mode == 3U ? (duration == 32U ? 224 : 252) : 7));
     initial_store_word(ram + 0x80af2, (uint16_t)(mode == 2U ? 0xff01U : mode == 4U ? 255 : 0));
-    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? duration :
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? (int)duration :
         mode == 2U || mode == 3U ? -(int)duration : 8));
     initial_store_word(ram + 0x80af6, (uint16_t)mode);
     ram[0x96193] |= 0x47U;
