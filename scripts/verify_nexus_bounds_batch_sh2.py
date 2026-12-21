@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Verify the bounds callback registration and direct-call setup in retail SH-2."""
+import argparse
+import csv
+import ctypes
+import hashlib
+from pathlib import Path
+
+from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, Machine
+
+TRACE_HASHES = {
+    "wram-hi.bin": "68a7162dc7befd35f67d9f9d7e8e929dadcd961a7e9c52fa4a9e618bbdeca702",
+    "sh2-memory-read-register-snapshots.csv": "8716afaa1cd2ae7e9aab7b3dd90db5d8e34b123864c2d73bbf5cbdd2bcf7e7a4",
+    "sh2-memory-read-trace.csv": "bceefa904ceeffe366223e889216eabfaa8e78060e88d73bbb3e2f461a2f75e6",
+    "sh2-memory-read-trace-bundle.txt": "88dbf2fc0bc4e2c1d6438033daf6f3bb7cb203e13aa7ff022b019f9a078d6191",
+}
+
+RAM_HASH = "68a7162dc7befd35f67d9f9d7e8e929dadcd961a7e9c52fa4a9e618bbdeca702"
+
+
+class RegisterMachine(Machine):
+    def __init__(self, ram):
+        super().__init__(ram)
+        self.notifications = []
+
+    def write(self, address, size, value):
+        if address == 0x21000000 and size == 2:
+            self.notifications.append(value & 0xffff)
+        else:
+            super().write(address, size, value)
+
+
+class Batch(ctypes.Structure):
+    _fields_ = [("target", ctypes.c_uint32), ("direct_node", ctypes.c_uint32),
+                ("callback_node", ctypes.c_uint32), ("notification", ctypes.c_uint16)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dm", type=Path)
+    parser.add_argument("ram", type=Path)
+    parser.add_argument("native_library", type=Path)
+    parser.add_argument("--trace", type=Path, help="Pinned Ymir bounds preparation trace")
+    args = parser.parse_args()
+    dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
+    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
+        raise ValueError("Input identity mismatch")
+    for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328)):
+        if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
+            raise ValueError("Retail instructions differ")
+
+    # Inspect the call setup without executing the asynchronous hardware calls.
+    machine = Machine(ram)
+    machine.r[8] = 0x0608d318
+    pc, calls = 0x06089d7c, []
+    while pc < 0x06089da8:
+        op = machine.read(pc, 2)
+        if op & 0xf0ff == 0x400b:
+            calls.append((machine.r[(op >> 8) & 15], machine.r[4], machine.r[5]))
+            machine.plain(pc + 2)
+            pc += 4
+        else:
+            machine.plain(pc)
+            pc += 2
+    expected = [(0x0608d318, 0x0608a308, 0x060968f8),
+                (0x0608a308, 0x060968cc, None),
+                (0x0608d328, None, None),
+                (0x0608d318, 0x0608a376, 0x060968f8),
+                (0x0608a376, 0x060968cc, None),
+                (0x0608d328, None, None)]
+    if len(calls) != len(expected) or any(
+        any(want is not None and got != want for got, want in zip(call, target))
+        for call, target in zip(calls, expected)
+    ):
+        raise ValueError(f"Unexpected call sequence {calls}")
+
+    library = ctypes.CDLL(str(args.native_library.resolve()))
+    native = library.nexus_v1_scene_bounds_register_batch
+    native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                       ctypes.c_uint32, ctypes.c_int, ctypes.POINTER(Batch)]
+    native.restype = ctypes.c_int
+    context = 0x060969ac
+    direct = int.from_bytes(ram[0x969c4:0x969c8], "big")
+    callback = int.from_bytes(ram[0x969c8:0x969cc], "big")
+    for flags, target in ((0, 0x0608a308), (1, 0x0608a376)):
+        machine = RegisterMachine(ram)
+        machine.r[4], machine.r[5], machine.pr = target, callback, 0x060ff000
+        machine.run(0x0608d318, {machine.pr})
+        expected_ram = bytearray(ram)
+        for _, address, width, value in machine.stores:
+            if address == 0x21000000:
+                continue
+            expected_ram[address-BASE:address-BASE+width] = value.to_bytes(width, "big")
+        dest, batch = ctypes.create_string_buffer(ram, len(ram)), Batch()
+        if not native(dest, len(ram), 1, context, flags, ctypes.byref(batch)) or (
+            batch.target, batch.direct_node, batch.callback_node, batch.notification
+        ) != (target, direct, callback, 0xffff) or machine.notifications != [0xffff] or dest.raw != expected_ram:
+            raise ValueError("Native callback registration differs")
+    for context, flags, verified in ((0x060969ad, 0, 1), (0x060ffff0, 0, 1),
+                                     (0x060969ac, 2, 1), (0x060969ac, 0, 0)):
+        dest, batch = ctypes.create_string_buffer(ram, len(ram)), Batch()
+        if native(dest, len(ram), verified, context, flags, ctypes.byref(batch)) or dest.raw != ram:
+            raise ValueError("Invalid registration changed RAM")
+    if args.trace:
+        for name, digest in TRACE_HASHES.items():
+            if hashlib.sha256((args.trace / name).read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Trace identity differs: {name}")
+        if (args.trace / "wram-hi.bin").read_bytes() != ram:
+            raise ValueError("Trace RAM differs")
+        prepare = library.nexus_v1_scene_bounds_prepare
+        prepare.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int] + [ctypes.c_uint32]*4
+        execute = library.nexus_v1_scene_bounds_execute_batch
+        execute.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                            ctypes.POINTER(Batch), ctypes.c_int]
+        project = library.nexus_v1_scene_bounds_project
+        flags_fn = library.nexus_v1_scene_bounds_face_flags
+        for fn in (project, flags_fn):
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                           ctypes.c_uint32, ctypes.c_uint32]
+        with (args.trace / "sh2-memory-read-register-snapshots.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        if len(rows) != 61:
+            raise ValueError("Unexpected trace length")
+        for row in rows:
+            node, a, b, context = (int(row[f"r{i}"], 0) for i in range(4, 8))
+            dest = ctypes.create_string_buffer(ram, len(ram))
+            if not prepare(dest, len(ram), 1, node, context, a, b):
+                raise ValueError("Preparation rejected captured node")
+            for mode, operation in ((0, project), (1, flags_fn)):
+                batch = Batch()
+                if not native(dest, len(ram), 1, context, mode, ctypes.byref(batch)):
+                    raise ValueError("Registration rejected captured context")
+                expected = ctypes.create_string_buffer(dest.raw, len(ram))
+                for is_callback, address in ((0, batch.direct_node), (1, batch.callback_node)):
+                    if not operation(expected, len(ram), 1, address, 0x06096880) or not execute(
+                        dest, len(ram), 1, 0x06096880, ctypes.byref(batch), is_callback
+                    ) or dest.raw != expected.raw:
+                        raise ValueError("Batch execution differs from the direct operation")
+                unchanged = dest.raw
+                batch.target ^= 4
+                if execute(dest, len(ram), 1, 0x06096880, ctypes.byref(batch), 0) or dest.raw != unchanged:
+                    raise ValueError("Invalid batch changed RAM")
+    print("PASS: retail bounds call setup and callback registration")
+
+
+if __name__ == "__main__":
+    main()

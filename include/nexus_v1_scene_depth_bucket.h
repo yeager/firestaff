@@ -20,6 +20,16 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t argument5,
     uint32_t argument6);
+/* Register the second bounds node as the interrupt callback and identify
+ * the first direct call at 06089D7C..06089DA0. The caller delivers the
+ * notification to 21000000 and services the hardware wait before advancing
+ * to the face-flag pass. The callback may run during the direct call. */
+typedef struct Nexus_V1_SceneBoundsBatch {
+    uint32_t target, direct_node, callback_node;
+    uint16_t notification;
+} Nexus_V1_SceneBoundsBatch;
+int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
+    uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch);
 /* Resolve the optional bounds callback at 06089DFE..06089E2C.
  * The frame supplies the R9 record and the word at the caller's stack
  * pointer. A skipped callback is a successful result with invoke == 0. */

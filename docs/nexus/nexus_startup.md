@@ -5402,6 +5402,18 @@ translation with Saturn word wrapping and supports in-place output.
 with the retail instructions using captured matrix and point words.
 The traversal must still populate the bounds records before selection.
 
+At 06089D7C..06089DA6 the retail code registers the second prepared
+node as a callback, calls the first node directly, and waits for the
+hardware boundary. It repeats this sequence for the face-flag pass.
+`nexus_v1_scene_bounds_register_batch` reproduces the callback stores and
+returns the notification for address 21000000. The scheduler can execute
+either call through `nexus_v1_scene_bounds_execute_batch` at the appropriate
+time. It must service the hardware wait before registering the next pass.
+`verify_nexus_bounds_batch_sh2.py` checks the call setup and registration
+against retail instructions. With `--trace` it also compares both native
+passes with the individual operations on all 61 pinned Ymir nodes. The
+test does not establish interrupt timing or the enclosing traversal.
+
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the
 three-record in-place path against captured work RAM. The native API

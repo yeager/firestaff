@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_SCREEN_H
 
 #include "nexus_v1_scene_vertex.h"
+struct Nexus_V1_SceneBoundsBatch;
 
 typedef struct {
     Nexus_V1_SceneVertexResult workspace;
@@ -22,6 +23,13 @@ int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verifi
  * Failure leaves the entire RAM image unchanged. */
 int nexus_v1_scene_bounds_project(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address);
+
+/* Execute the direct call or the registered callback from a bounds batch.
+ * The hardware scheduler chooses when the callback runs. The projection
+ * context is the live record at 06096880 in the retail program. */
+int nexus_v1_scene_bounds_execute_batch(uint8_t *ram, size_t size, int verified,
+    uint32_t projection_context, const struct Nexus_V1_SceneBoundsBatch *batch,
+    int callback);
 /* Reproduce the packed screen words and camera workspace writes at
  * SH-2 0x0608ed00. The dividend high words are the values loaded into
  * DVDNTH for X and Y. Return zero for unsupported division overflow or

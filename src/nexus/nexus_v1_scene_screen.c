@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_screen.h"
+#include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_face_visibility.h"
 #include <limits.h>
 #include <stdlib.h>
@@ -202,4 +203,25 @@ int nexus_v1_scene_bounds_project(uint8_t *ram, size_t size, int verified,
     if (ok) memcpy(ram, staged, size);
     free(staged);
     return ok;
+}
+
+int nexus_v1_scene_bounds_execute_batch(uint8_t *ram, size_t size, int verified,
+    uint32_t projection_context, const Nexus_V1_SceneBoundsBatch *batch, int callback)
+{
+    size_t direct, queued;
+    uint32_t node;
+    if (!ram || size != 0x100000u || !verified || !batch ||
+        (callback != 0 && callback != 1) || batch->notification != 0xffffU ||
+        (batch->target != UINT32_C(0x0608a308) && batch->target != UINT32_C(0x0608a376)) ||
+        !screen_span(batch->direct_node, 1, 44, 4, &(ScreenSpan){0}) ||
+        !screen_span(batch->callback_node, 1, 44, 4, &(ScreenSpan){0})) return 0;
+    direct = batch->direct_node - UINT32_C(0x06000000);
+    queued = batch->callback_node - UINT32_C(0x06000000);
+    if ((direct < queued + 44 && queued < direct + 44) ||
+        screen_read(ram + 0x97460) != batch->target ||
+        screen_read(ram + 0x97468) != batch->callback_node) return 0;
+    node = callback ? batch->callback_node : batch->direct_node;
+    if (batch->target == UINT32_C(0x0608a308))
+        return nexus_v1_scene_bounds_project(ram, size, verified, node, projection_context);
+    return nexus_v1_scene_bounds_face_flags(ram, size, verified, node, projection_context);
 }
