@@ -203,7 +203,7 @@ done:
 static int check_hud_redraw(Nexus_V1_Engine *engine)
 {
     Nexus_V1_Vdp2SceneFrame *before;
-    int index, ok = 0;
+    int index, ok = 0, health_pixels = 0;
     if (!engine || !engine->viewport || !engine->viewport->source_scene ||
         nexus_v1_champion_recruit(&engine->champions, 0) < 0 ||
         !nexus_v1_champion_activate_new_game_party(&engine->champions)) return 0;
@@ -218,9 +218,15 @@ static int check_hud_redraw(Nexus_V1_Engine *engine)
     engine->champions.champions[index].health /= 2;
     if (!nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
     nexus_v1_tick(engine);
-    ok = nexus_viewport_source_scene_ready(engine->viewport) &&
-        !nexus_viewport_hud_changed(engine->viewport, engine) &&
-        memcmp(before, engine->viewport->source_scene->frame, sizeof(*before)) != 0;
+    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+        nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+    for (size_t y = 0; y < NEXUS_FB_H; ++y) for (size_t x = 0; x < NEXUS_FB_W; ++x) {
+        size_t p = y * NEXUS_FB_W + x;
+        if (before->rgba[p] == engine->viewport->source_scene->frame->rgba[p]) continue;
+        if (x < 17U || x >= 21U || y < 18U || y >= 42U) goto done;
+        ++health_pixels;
+    }
+    ok = health_pixels > 0;
 done:
     free(before);
     return ok;
