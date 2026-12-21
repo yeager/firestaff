@@ -102,7 +102,7 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
         !binding->transforms || !binding->transform_capacity || !binding->frame ||
         !binding->hud || !binding->workspace->queue)) return 0;
     vp->source_scene = binding;
-    vp->hud_state_valid = 0;
+    vp->render_state_valid = 0;
     memset(&vp->depth_history, 0, sizeof(vp->depth_history));
     vp->source_scene_frame_valid = 0;
     vp->source_scene_status = binding ? NEXUS_VIEWPORT_SCENE_WAITING : NEXUS_VIEWPORT_SCENE_UNBOUND;
@@ -142,9 +142,28 @@ int nexus_viewport_hud_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *
 {
     Nexus_V1_HudVisualState state;
     if (!vp || !vp->source_scene || !engine) return 0;
-    if (!vp->hud_state_valid) return 1;
+    if (!vp->render_state_valid) return 1;
     viewport_hud_state(&state, engine);
     return memcmp(&state, &vp->hud_state, sizeof(state)) != 0;
+}
+
+static void viewport_pose_state(Nexus_V1_ViewportPoseState *state, const Nexus_V1_Engine *engine)
+{
+    memset(state, 0, sizeof(*state));
+    state->bound = engine->game.saturn_live_pose_bound;
+    if (!state->bound) return;
+    memcpy(state->placement, engine->game.saturn_live_placement, sizeof(state->placement));
+    state->height = engine->game.saturn_live_height;
+    state->heading = engine->game.saturn_live_heading;
+}
+
+int nexus_viewport_pose_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *engine)
+{
+    Nexus_V1_ViewportPoseState state;
+    if (!vp || !vp->source_scene || !engine) return 0;
+    if (!vp->render_state_valid) return 1;
+    viewport_pose_state(&state, engine);
+    return memcmp(&state, &vp->pose_state, sizeof(state)) != 0;
 }
 
 void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp)
@@ -249,7 +268,8 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
     {
         vp->source_scene_frame_valid = 1;
         viewport_hud_state(&vp->hud_state, engine);
-        vp->hud_state_valid = 1;
+        viewport_pose_state(&vp->pose_state, engine);
+        vp->render_state_valid = 1;
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_READY);
     }
     else viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_RENDER_REJECTED);

@@ -232,6 +232,32 @@ done:
     return ok;
 }
 
+static int check_pose_redraw(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_Vdp2SceneFrame *before;
+    Nexus_V1_GameState saved;
+    int ok = 0;
+    if (!engine || !engine->viewport || !engine->viewport->source_scene ||
+        !engine->game.saturn_live_pose_bound ||
+        nexus_viewport_pose_changed(engine->viewport, engine)) return 0;
+    before = malloc(sizeof(*before));
+    if (!before) return 0;
+    *before = *engine->viewport->source_scene->frame;
+    saved = engine->game;
+    if (!nexus_v1_game_bind_saturn_pose(&engine->game, saved.saturn_live_placement, 16,
+            saved.saturn_live_height, (uint16_t)(saved.saturn_live_heading + 0x100U)) ||
+        !nexus_viewport_pose_changed(engine->viewport, engine)) goto done;
+    nexus_v1_tick(engine);
+    ok = nexus_viewport_source_scene_ready(engine->viewport) &&
+        !nexus_viewport_pose_changed(engine->viewport, engine) &&
+        memcmp(before, engine->viewport->source_scene->frame, sizeof(*before)) != 0;
+done:
+    engine->game = saved;
+    nexus_viewport_render(engine->viewport, engine);
+    free(before);
+    return ok && nexus_viewport_source_scene_ready(engine->viewport);
+}
+
 int main(void)
 {
     const char *directory = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -282,6 +308,7 @@ int main(void)
                     nexus_viewport_source_scene_ready(live->viewport) &&
                     check_rebuilt_shade(live, fixture) &&
                     check_raster_update(live, ram, size, fixture) &&
+                    check_pose_redraw(live) &&
                     check_hud_redraw(live);
                 nexus_v1_launcher_shutdown();
                 if (!ok) goto done;

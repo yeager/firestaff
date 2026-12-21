@@ -323,6 +323,10 @@ The game tick requests a redraw when health, stamina, mana, their maxima,
 portrait, liveness, leader, party membership or the dash icon changes. The
 cold-start regression changes health without issuing a movement command and
 checks that the next tick updates the composed frame.
+The viewport also records the live placement, height and heading used for the
+last successful frame. A pose change requests a redraw on the next tick even
+when no movement command was queued. The regression changes the heading and
+checks the resulting frame against the preceding one.
 
 The pinned gameplay profiles also initialize the 224-word back table at
 `0x7f000` using the retail DM.BIN initialization endpoint. Installation and
