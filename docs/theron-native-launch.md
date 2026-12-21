@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP $4505 handoff and US glyph return.
+Strict replay reaches JP $4505 at frame 3380 and US $A319 at frame 3143
+with zero position changes.
+
 Scripted runtime waits use the native gameplay-ready signal. Original-media
 tests cover the JP $48B5 handoff and US glyph return. Strict replay reaches
 JP $48B5 at frame 3380 and US $A319 at frame 3143 with zero position changes.

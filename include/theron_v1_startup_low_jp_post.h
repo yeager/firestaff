@@ -404,4 +404,30 @@ static inline bool gr_low_jp_48b0_frame(TheronV1SceneColdMappedBus *b)
   gr_code(b,0xdb80u,(const uint8_t[]){0x20,0xdd,0x45,0xb0,0x08},5) &&
   gr_code(b,0x48b0u,(const uint8_t[]){0x85,0x8a,0x20,0x26,0x45,0xa9,0x07},7);
 }
+/* The $48B5 continuation runs after the VBlank wait restores P.
+ * Keep the saved X on the real stack at the next local call. */
+static inline bool gr_low_jp_48b5_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa9,0x07,0xc0,0x80,0x90,0x02,0xa9,0x01,
+  0x85,0x07,0xda,0xa9,0x01,0x20,0x05,0x45};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_low_jp_48b0_frame(b) ||
+    !gr_code(b,0x48b5u,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.sp!=(c.pc>=0x48c0u?0xe8u:0xe9u)) return false;
+ switch(c.pc) {
+ case 0x48b5: c.a=7; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x48b7: c.p=(uint8_t)((c.p&~1u)|(c.y>=0x80u));
+  gr_nz(&c,(uint8_t)(c.y-0x80u)); c.pc+=2; n=2; break;
+ case 0x48b9: if(!(c.p&1u)) { c.pc=0x48bdu; n=4; }
+  else { c.pc+=2; n=2; } break;
+ case 0x48bb: c.a=1; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x48bd: if(!lus_w(b,0x2007u,c.a)) return false; c.pc+=2; n=4; break;
+ case 0x48bf: if(!gr_push(b,&c,c.x)) return false; ++c.pc; n=3; break;
+ case 0x48c0: c.a=1; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x48c2: if(!gr_jsr(b,&c,0x4505u)) return false; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

@@ -541,6 +541,30 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                     route->remaining=0;
                     assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
                     assert(rh->cpu.pc==0x4527u && rh->cpu.sp==0xe6u);
+                    /* Finish the real wait by changing the VBlank counter
+                     * between its LDA and CMP. */
+                    for(unsigned k=0;k<8u && rh->cpu.pc!=0x48b5u;k++) {
+                        if(rh->cpu.pc==0x452bu) ram[0x8b7]^=1u;
+                        route->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(rh->cpu.pc==0x48b5u && rh->cpu.sp==0xe9u &&
+                        route->startup_low_jp_resume);
+                    TheronV1ColdCpu after_wait=rh->cpu;
+                    uint8_t wait_ram[8192]; memcpy(wait_ram,ram,sizeof wait_ram);
+                    for(unsigned y=0;y<2;y++) {
+                        rh->cpu=after_wait; memcpy(ram,wait_ram,sizeof wait_ram);
+                        route->startup_low_jp_resume=true; rh->cpu.y=y?0x80u:0x7fu;
+                        unsigned n=0;
+                        while(rh->cpu.pc!=0x4505u && n++<12u) {
+                            route->remaining=0;
+                            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                            assert(route->remaining);
+                        }
+                        assert(n<12u && rh->cpu.pc==0x4505u && rh->cpu.sp==0xe6u &&
+                            ram[7]==(y?1u:7u) && gr_word(&rh->bus,0x21e7u,0x48c4u) &&
+                            !route->startup_low_jp_resume);
+                    }
                     route->startup_phase=START_IDLE;
                     route->startup_wait_next=route->startup_wait_return=0;
                 }
@@ -631,7 +655,19 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                 assert(route->tia.src==0x2e1au && route->tia.dst==0x2036u &&
                                     route->tia.len==2u && route->tia.mode==3u);
                                 route->tia=(TheronV1NativeLoadedTia){0};
-                            } else assert(!route->startup_low_jp_resume && rh->cpu.sp==0xeau);
+                            } else {
+                                assert(route->startup_low_jp_resume && rh->cpu.sp==0xeau);
+                                unsigned n=0;
+                                while(rh->cpu.pc!=0xc640u && n++<30u) {
+                                    route->remaining=0;
+                                    { unsigned pc=rh->cpu.pc; int r=theron_v1_native_boot_bridge_step(route,1000);
+                                      if(r!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"RESTORE FAIL pc=%04x sp=%02x d6=%02x y=%02x a=%02x\n",pc,rh->cpu.sp,ram[0xd6],rh->cpu.y,rh->cpu.a);
+                                      assert(r==THERON_BOOT_BRIDGE_STEP); }
+                                    assert(route->remaining);
+                                }
+                                assert(n<30u && rh->cpu.pc==0xc640u && rh->cpu.sp==0xecu &&
+                                    !route->startup_low_jp_resume);
+                            }
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP mapper and US glyph return coverage.
+
 - Use native Theron gameplay readiness for scripted runtime waits and extend live handoffs.
 
 - Expose native Theron runtime snapshots in the diagnostic probe and extend live glyph coverage.
