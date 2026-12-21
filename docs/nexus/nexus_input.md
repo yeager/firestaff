@@ -762,7 +762,8 @@ camera tilt still allows the pitch to return to neutral on video edges.
 The optional `tests/test_nexus_v1_runtime_pitch_pointer.sh` regression uses
 Xvfb and xdotool to send physical keyboard events to the debug retail scene.
 It requires the same capture variables as the runtime camera input test and
-checks the pitch at both pointer toggles.
+checks the pitch at both pointer toggles. It also sends F twice with the
+hand pointer active and checks both accepted pause actions.
 
 `tests/test_nexus_v1_runtime_mouse_hold.sh` exercises a physical primary-button
 hold on the movement pad and checks that repeats stop after release. With

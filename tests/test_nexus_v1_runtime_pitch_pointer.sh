@@ -43,6 +43,14 @@ xdotool keyup Up keyup shift
 sleep 2
 xdotool key z
 sleep .5
+xdotool key z
+sleep .3
+xdotool key f
+sleep .5
+xdotool key f
+sleep .5
+xdotool key z
+sleep .5
 python3 - "$home/game.log" <<'PY'
 import re
 import sys
@@ -57,5 +65,9 @@ for i, line in enumerate(lines):
             break
 if len(pitches) < 2 or pitches[0] == 0 or pitches[1] != 0:
     raise SystemExit(f"Unexpected pointer-toggle pitches: {pitches}")
+starts = [line for line in lines if "input=freeze-toggle result=1" in line]
+if len(starts) != 2:
+    raise SystemExit(f"Expected two accepted Nexus Start actions, got {len(starts)}")
 print("PASS: Nexus camera returns to neutral while the hand pointer is active")
+print("PASS: Nexus Start pauses and resumes with the hand pointer active")
 PY
