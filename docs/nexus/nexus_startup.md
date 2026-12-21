@@ -4570,6 +4570,11 @@ owned title session after render validation. The real-data M11 test exercises
 confirmation followed by timeout. The source effects and host input loop
 still require runtime integration.
 
+The owned frame dispatcher reports `outer_handoff` when the source writes
+outer state eight at 06064634. Further frame calls preserve RAM and report
+the pending handoff until the host supplies the next source state. The
+platform session regression checks the timeout and repeated dispatch.
+
 The NBG0 title bitmap builder now resolves the four TITL records through
 the authenticated TITLE.BIN directory. Each transfer uses the PP dimensions,
 skips the 512-byte prefix and copies packed rows to the source region's

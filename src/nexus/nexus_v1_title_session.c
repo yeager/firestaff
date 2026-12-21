@@ -967,6 +967,15 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
         probe_result, NULL, NULL, plan);
 }
 
+/* State four and twelve request the outer transition without changing the
+ * inner state. Once requested, the inner dispatcher must not tick it again. */
+static int title_session_outer_handoff(const uint8_t *ram, Nexus_V1_TitleFrameResult *result)
+{
+    result->outer_handoff = ram[0x64634] == 0 && ram[0x64635] == 0 &&
+        ram[0x64636] == 0 && ram[0x64637] == 8;
+    return result->outer_handoff;
+}
+
 int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     int16_t camera_word, Nexus_V1_TitleFrameResult *result)
@@ -979,6 +988,13 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !session->ram ||
         !session->host.dm || !state || !result) return 0;
+    p = session->ram + 0x82d18;
+    output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+    if (title_session_outer_handoff(session->ram, &output)) {
+        *result = output;
+        return 1;
+    }
     ram = malloc(0x100000u);
     if (!ram) return 0;
     memcpy(ram, session->ram, 0x100000u);
@@ -997,6 +1013,7 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     if (output.processed &&
         !nexus_v1_title_session_update_from_work_ram(title, ram, 0x100000u, 1, state))
         goto done;
+    title_session_outer_handoff(session->ram, &output);
     *result = output;
     ok = 1;
 done:
@@ -1034,6 +1051,10 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     p = session->ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
+    if (title_session_outer_handoff(session->ram, &output)) {
+        *result = output;
+        return 1;
+    }
     switch (output.source_state) {
     case 0:
         ok = nexus_v1_title_session_step_state0(title, state, call, context,
@@ -1115,6 +1136,7 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         return 0;
     }
     if (!ok) return 0;
+    title_session_outer_handoff(session->ram, &output);
     *result = output;
     return 1;
 }
@@ -1145,6 +1167,16 @@ int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
     int16_t camera_word = 0;
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !session->ram) return 0;
+    if (state && result) {
+        Nexus_V1_TitleFrameResult pending = {0};
+        const uint8_t *p = session->ram + 0x82d18;
+        pending.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+            ((uint32_t)p[2] << 8) | p[3];
+        if (title_session_outer_handoff(session->ram, &pending)) {
+            *result = pending;
+            return 1;
+        }
+    }
     if (!session->ram[0x82d18] && !session->ram[0x82d19] &&
         !session->ram[0x82d1a] && session->ram[0x82d1b] == 1 &&
         !nexus_v1_title_zoom_camera_word_from_work_ram(session->ram, 0x100000u,

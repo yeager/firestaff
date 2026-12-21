@@ -262,6 +262,28 @@ int main(int argc, char **argv)
         free(before); free(after);
         if (!good) { fprintf(stderr, "Owned title camera dispatch differs\n"); goto done; }
     }
+    {
+        uint8_t *seed = malloc(0x100000u), *after = malloc(0x100000u);
+        Nexus_V1_TitleFrameResult result;
+        int good = seed && after;
+        if (good) {
+            memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            memset(seed + 0x64634, 0, 4);
+            memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 4;
+            memset(seed + 0x82d24, 0, 4); seed[0x82d26] = 7; seed[0x82d27] = 8;
+            good = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0, 0,
+                    NULL, NULL, &result) && result.processed && result.outer_handoff;
+        }
+        if (good) {
+            memcpy(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+            good = nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0, 0,
+                NULL, NULL, &result) && result.outer_handoff && !result.processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        free(seed); free(after);
+        if (!good) { fprintf(stderr, "Outer title handoff was not preserved\n"); goto done; }
+    }
     ok = 1;
 done:
     nexus_v1_platform_bootstrap_destroy(boot);

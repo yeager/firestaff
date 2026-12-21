@@ -238,6 +238,8 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 typedef struct {
     uint32_t source_state;
     int processed, zoom_processed;
+    /* The source requested outer state 8. The host owns the next route. */
+    int outer_handoff;
     Nexus_V1_TitleState2Result state2;
     Nexus_V1_TitleState3Plan state3;
     Nexus_V1_TitleState12Plan state12;
