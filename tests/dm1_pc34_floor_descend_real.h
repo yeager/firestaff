@@ -1488,6 +1488,48 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
                   dm1iron_party_alive(s)&&s->world.things->sensors[282].sensorType==1&&
                   dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
                   "ordinary source movement reaches the original northwest sensor face alive");
+                 if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_NW_SECRET")){
+                  unsigned char *secret=&s->world.dungeon->tiles[map].squareData[
+                   2*s->world.dungeon->maps[map].height+1];
+                  FD_REQUIRE(dm1cavern_face(s,1)&&dm1cavern_wait_step_gate(s)&&
+                   ((*secret>>5)&7)==DUNGEON_ELEMENT_FAKEWALL&&(*secret&4u)==0&&
+                   s->world.things->sensors[282].sensorType==1&&
+                   s->world.things->sensors[282].effect==DM1_EFFECT_SET&&
+                   s->world.things->sensors[282].onceOnly&&
+                   s->world.things->sensors[282].targetMapX==2&&
+                   s->world.things->sensors[282].targetMapY==1,
+                   "the original one-shot northwest wall sensor faces its closed fakewall");
+                  uint32_t clickTick=s->world.gameTick;
+                  FD_REQUIRE(dm1heal_click(s,fb,112,82),
+                   "ordinary rendered wall click activates the original northwest sensor");
+                  int pending=0;
+                  for(int row=0;row<dm1wt_event_rows(s);row++){
+                   struct TimelineEvent_Compat e;
+                   pending+=dm1wt_event_at(s,row,&e)&&
+                    e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==map&&
+                    e.mapX==2&&e.mapY==1&&e.aux1==DM1_EFFECT_SET;
+                  }
+                  fprintf(stderr,"Map8 CHEST_NW_SECRET clickTick%u state%02x sensor%d pending%d GT%u HP%u/%u/%u\n",
+                   clickTick,*secret,s->world.things->sensors[282].sensorType,pending,
+                   s->world.gameTick,s->world.party.champions[0].hp.current,
+                   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+                  FD_REQUIRE(pending||(*secret&4u),
+                   "source wall click queues or completes the exact fakewall SET event");
+                  for(int wait=0;wait<32&&(*secret&4u)==0;wait++){
+                   (void)M11_GameView_AdvanceIdleTick(s);
+                   FD_REQUIRE(pose(s,map,3,2,1)&&dm1iron_party_alive(s),
+                    "native northwest secret-wall event advances with living original party");
+                  }
+                  FD_REQUIRE((*secret&4u)!=0&&pose(s,map,3,2,1)&&
+                   dm1iron_party_alive(s)&&dm1cavern_owners(s,0x2405u)==1&&
+                   dm1cavern_owners(s,0x2848u)==1,
+                   "the original northwest fakewall opens through rendered source input");
+                  fprintf(stderr,"Map8 CHEST_NW_SECRET complete state%02x sensor%d GT%u HP%u/%u/%u\n",
+                   *secret,s->world.things->sensors[282].sensorType,s->world.gameTick,
+                   s->world.party.champions[0].hp.current,
+                   s->world.party.champions[1].hp.current,
+                   s->world.party.champions[2].hp.current);
+                 }
                 }
                }
               }

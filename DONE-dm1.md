@@ -9759,6 +9759,13 @@ northwest sensor face `(3,2,E)` at tick32795. HP stayed `37/46/8`,
 sensor282 retained its source type, and the chest and Green Gem kept
 unique owners. The rendered sensor input and secret opening remain open.
 
+The next opt-in original-media replay clicked sensor282 through the
+rendered viewport at `(3,2,E)`. At tick32798 the one-shot source
+sensor changed type1 to type0 and queued one native SET event for
+fake wall `(2,1)`. At tick32799 the original tile changed `c0→c4`
+and opened. HP remained `37/46/8`; chest and Green Gem ownership
+remained unique. The northwest chamber and Skeleton Stair remain open.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
