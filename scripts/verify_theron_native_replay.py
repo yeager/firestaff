@@ -32,6 +32,14 @@ def verify_build_provenance(executable, source_root):
     return expected
 
 
+def source_unchanged(source_root, provenance):
+    """Reject receipts if source inputs changed while the replay was running."""
+    try:
+        return source_digest(source_root) == provenance
+    except (OSError, ValueError):
+        return False
+
+
 def cold_plan(move):
     events = ["run@240:240", "i@660:240", "i@1020:240"]
     events.extend(f"i@{1500 + 120 * n}:60" for n in range(16))
@@ -311,6 +319,10 @@ def main():
         if not unchanged:
             status = 1
             receipt["error"] = "native executable changed during replay"
+        same_source = source_unchanged(args.source_root, provenance)
+        if not same_source:
+            status = 1
+            receipt["error"] = "native source changed during replay"
         if status == 0 and not valid_receipt(receipt, mode):
             status = 1
             receipt["error"] = "missing or incomplete native verification receipt"
@@ -322,6 +334,8 @@ def main():
         print(f"{region} {mode}: exit={status} frames={probe.get('frames', '?')} "
               f"pc={probe.get('pc', '?')} log={log}", flush=True)
         failed |= status != 0
+        if not same_source:
+            break
     descriptor = os.open(summary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as output:
         json.dump(results, output, indent=2)

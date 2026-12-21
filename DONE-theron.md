@@ -1,3 +1,9 @@
+## 2026-12-21 — validate the JP VBlank wait continuation
+
+Original-media tests cover the source-qualified wait and return to $C63D.
+Strict cold replay reaches JP $C63D frame 3381 and US $B9CB frame 3143 with
+zero position changes. The replay verifier rejects source changes during a run.
+
 ## 2026-12-21 — validate regional dispatch and nested return
 
 Original-media tests cover the JP continuation and the US nested dispatch frame.

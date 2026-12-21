@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+The JP VBlank wait continuation has original-media coverage through $C63D.
+Strict cold replay reaches JP $C63D frame 3381 and US $B9CB frame 3143 with
+zero position changes. The replay verifier rejects source changes during a run.
+
 Original-media tests cover the JP continuation and US nested dispatch frame.
 Strict cold replay reaches JP $4629 frame 3381 and US $B9CB frame 3143 with
 zero position changes.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Validate the native Theron JP VBlank wait continuation and reject changed source during replay. Strict gameplay remains partial.
+
 - Extend native Theron regional dispatch and nested return checks. Strict gameplay remains partial.
 
 - Extend native Theron regional restore continuation checks. Strict gameplay remains partial.

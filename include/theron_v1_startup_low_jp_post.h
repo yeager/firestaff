@@ -1045,4 +1045,57 @@ static inline bool gr_low_jp_d221_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The selected second tile returns to the counter and VBlank wait.
+ * The outer far frame remains live after the mapper frame is consumed. */
+static inline bool gr_low_jp_cab6_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xee,0x26,0x29,0x20,0x26,0x45,0x60};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeau ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_word(b,0x21ebu,0xc6a7u) || !gr_word(b,0x21edu,0xdbacu) ||
+    !gr_code(b,0xcab6u,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; uint8_t v; unsigned n;
+ switch(c.pc) {
+ case 0xcab6:
+  if(!lus_r(b,0x2926u,&v)) return false;
+  ++v; if(!lus_w(b,0x2926u,v)) return false;
+  gr_nz(&c,v); c.pc+=3; n=7; break;
+ case 0xcab9:
+  if(!gr_jsr(b,&c,0x4526u)) return false;
+  n=7; break;
+ case 0xcabc: {
+  uint8_t lo,hi;
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0xc6a7u)
+   return false;
+  c.pc=0xc6a8u; n=7; break;
+ }
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* After the display wait, the enclosing far call returns to this counter
+ * and its local $C63D call. The callee has a distinct caller frame. */
+static inline bool gr_low_jp_after_wait_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xee,0x26,0x29,0x20,0x3d,0xc6};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xecu ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_word(b,0x21edu,0xdbacu) ||
+    !gr_code(b,0xc6a8u,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xc6a8u:
+  if(!lus_r(b,0x2926u,&v)) return false;
+  ++v; if(!lus_w(b,0x2926u,v)) return false;
+  gr_nz(&c,v); c.pc+=3; n=7; break;
+ case 0xc6abu:
+  if(!gr_jsr(b,&c,0xc63du)) return false;
+  n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 #endif
