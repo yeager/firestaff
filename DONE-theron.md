@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP slot and US nested glyph
+
+Original-media tests cover the JP $C242 handoff and US nested glyph entry.
+Strict replay reaches JP $C522 frame 3380 and US $A110 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate US selected glyph continuation
 
 Original-media tests cover the US selected glyph return and nested handoff.

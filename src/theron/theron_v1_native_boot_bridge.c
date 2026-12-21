@@ -5817,7 +5817,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
             !b->startup_far_source.jp && h->cpu.pc==0xa319u &&
             h->cpu.sp==0xdbu && h->bus.mpr[5]==0x71u &&
-            lus_us_caller_outer(&h->bus) && gr_word(&h->bus,0x21dc,0x5e7au) &&
+            lus_us_caller_outer(&h->bus) &&
+            !(gr_word(&h->bus,0x21e6,0xd184u) || gr_word(&h->bus,0x21e6,0xd19eu)) &&
+            gr_word(&h->bus,0x21dc,0x5e7au) &&
             (gr_word(&h->bus,0x2001,0xd1d0u) || gr_word(&h->bus,0x2001,0xd1eau)) &&
             gr_word(&h->bus,0x2003,0x5e63u))
             b->startup_us_display_caller=false;
@@ -5842,6 +5844,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     lus_us_caller_loop_step(&h->bus,&h->cpu,&cycles);
             else if(h->cpu.pc==0x5e78u) {
                 ok=lus_us_caller_second_glyph(&h->bus,&h->cpu,&cycles);
+            } else if (((h->cpu.pc>=0xa319u && h->cpu.pc<=0xa341u) ||
+                        (h->cpu.pc>=0xa2feu && h->cpu.pc<=0xa309u)) &&
+                       (gr_word(&h->bus,0x21e6,0xd184u) ||
+                        gr_word(&h->bus,0x21e6,0xd19eu)) &&
+                       gr_word(&h->bus,0x21dc,0x5e7au) &&
+                       lus_us_caller_outer(&h->bus)) {
+                ok=gr_extra_glyph_step(&h->bus,&h->cpu,&cycles,false,0xdbu);
             } else if(h->cpu.pc==0xa319u && h->cpu.sp==0xdbu) {
                 b->startup_us_display_caller=false;
                 return boundary(b,0); /* next glyph has its own frame */

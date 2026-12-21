@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP $C242 handoff and US nested glyph entry.
+Strict replay reaches JP $C522 frame 3380 and US $A110 frame 3143 with
+zero position changes.
+
 Original-media tests cover the US selected glyph return and nested handoff.
 Strict replay reaches US $D1CE frame 3143 and JP $C522 frame 3380 with
 zero position changes. Debug receipts now identify the rejecting source line.

@@ -2113,6 +2113,52 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
             !push(b,&c,0xc2u) || !push(b,&c,0x40u)) return false;
         c.pc=0x453au; *cpu=c; *cycles=7; return true;
     }
+    /* The second slot's bank-$6D body shares its logical address with
+     * unrelated bank-$6E code. Its inline selector leaves a fixed $4577
+     * frame above the far return. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au && cpu->pc>=0xc242u && cpu->pc<=0xc265u) {
+        static const uint8_t code[]={0x86,0xaf,0x84,0xae,0x73,0x36,0x20,0xa8,
+            0x20,0x02,0x00,0xa5,0x8c,0x85,0xac,0xa5,0xa0,0x85,0xad,
+            0xa9,0xff,0x85,0xbb,0x85,0xba,0xa5,0x36,0xc9,0xff,0xd0,
+            0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0a};
+        uint8_t bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || cpu->sp!=0xe9u ||
+            !word(b,pose_stack(cpu->sp,1),0x4577u) ||
+            !word(b,pose_stack(cpu->sp,3),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,5),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,6),0x5d4eu) ||
+            !word(b,pose_stack(cpu->sp,8),0xc5e2u) ||
+            !bytes(b,0xc242u,code,sizeof code)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0xc242: if (!wr(b,0x20afu,c.x)) return false; c.pc+=2; n=4; break;
+        case 0xc244: if (!wr(b,0x20aeu,c.y)) return false; c.pc+=2; n=4; break;
+        /* $C246 is a clocked TII owned by the timed bridge. */
+        case 0xc24d: case 0xc251: case 0xc25b: case 0xc261: {
+            uint16_t src=c.pc==0xc24du?0x208cu:c.pc==0xc251u?0x20a0u:c.pc==0xc261u?0x2037u:0x2036u;
+            if (!rd(b,src,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        }
+        case 0xc24f: case 0xc253: case 0xc257: case 0xc259: {
+            uint16_t dst=c.pc==0xc24fu?0x20acu:c.pc==0xc253u?0x20adu:
+                c.pc==0xc257u?0x20bbu:0x20bau;
+            if (!wr(b,dst,c.a)) return false;
+            c.pc+=2; n=4; break;
+        }
+        case 0xc255: c.a=0xffu; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xc25d: case 0xc263: cmp(&c,c.a,0xffu); c.pc+=2; n=2; break;
+        case 0xc25f: case 0xc265: {
+            bool take=c.pc==0xc25fu?!(c.p&2u):!!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(c.pc==0xc25fu?4u:10u):0u));
+            n=take?4u:2u; break;
+        }
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The selected slot's far target calls the ordinary square reference.
      * Its enclosing far frame remains live across the reference call. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
