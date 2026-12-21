@@ -4602,16 +4602,16 @@ pixel comparison remain unverified. The DOS inventory tree's selected-owner
 predicate now routes tested other-hero hand clicks through source input zones
 and selected-owner hand clicks through the return header. A saved-media
 fixture also switches between two living hero portraits while the inventory
-stays open. Other portrait states, status bars, chest slots 39..45, and
-complete source-tree priority remain open.
+stays open. Other portrait states, status bars, and complete source-tree
+priority remain open.
 A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;
 the eye-held cursor chest survey is only a preview. The previous eye-selected
 DB9 owner approximation is removed. The action-hand ownership, detach and
-reattach, and slot-38 M11 click are verified below; save/reload, other chest
-slot transactions, and full composition remain open.
+reattach, and all eight DOS-English M11 chest slot clicks are verified below;
+save/reload, other chest state transitions, and full composition remain open.
 
 2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
 from the selected hero's equipped action hand, independently of the cursor
@@ -4625,12 +4625,14 @@ the equipped chest for its accepted HUD frame and closes it when that panel
 is no longer selected. The viewport draws source GDAT category 0x14 field
 0x10 at RAW4 0x5c and child icons at 0xe5..0xec; the authentic test compares
 background and first-child pixels. PC DOS source slot indices 38..45 now
-reach the open chest through the screen hitboxes; the authentic test withdraws
-and replaces its child through slot 38. A separate M11 test clicks the RAW4
-0xe5 screen rectangle twice and checks the same transfer and closed chain.
-That screen point also lies in the inventory pouch hitbox. The modal
-inventory route initially consumed it first; the open chest now takes the
-source-table priority, and the original-media M11 click test passes again.
+reach the open chest through the screen hitboxes; the authentic runtime test
+withdraws and replaces its child through slot 38. The M11 original-media
+fixture now uses the authenticated input zones for events 58..65, transfers
+the saved child through each of the eight DOS-English slots in memory, and checks the
+closed chain. The earlier M11 test used RAW4 drawing rectangles as click
+areas; its slot-38 point was an inventory pouch, and the temporary
+chest-priority workaround was removed. The same fixture now verifies that
+this pouch point cannot withdraw the chest child.
 The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory

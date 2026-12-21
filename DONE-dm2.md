@@ -2465,11 +2465,11 @@ frame. The existing original-media moneybox regression also passes after the
 shared blitter change. Source slot indices 38..45 now map to PC DOS chest
 hitboxes and detached slots; the original-media fixture withdraws and replaces
 its child via slot 38, and rejects index 46 without changing that slot or the
-cursor. A separate original-media M11 pointer test withdraws and replaces
-that child by clicking RAW4 0xe5 and checks the closed chain.
-The open chest now takes priority over an overlapping inventory pouch
-hitbox. The original-media M11 slot-38 pointer test passes its withdrawal,
-replacement and closed-chain checks after this routing correction.
+cursor. A separate DOS-English original-media M11 pointer test transfers
+that child through all eight source input zones 58..65 and checks the closed chain.
+The earlier M11 test used a RAW4 drawing rectangle as a hitbox; its point
+was an inventory pouch. The corrected test also verifies that the pouch
+click does not withdraw the chest child.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns

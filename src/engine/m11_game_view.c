@@ -3385,36 +3385,30 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
 {
-    static const uint16_t chest_rects[8] = {
-        0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
-        0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
-    };
+    uint16_t chest_owner, chest_slots[8];
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
-    /* SPX v4 kskval1.h:100 maps chest events 0x3a..0x41 to RAW4
-     * 0xe5..0xec. Their hitboxes overlap champion inventory rectangles
-     * (chest slot 38 meets the pouch at screen x=6,y=120). The open chest
-     * owns them before the generic inventory branch of the source tree. */
-    for (int slot = 38; slot < 46; ++slot) {
-        DM2_V1_BootExpandedRectReceipt rect;
-        uint16_t chest_owner, chest_slots[8];
-        if (!dm2_v1_runtime_get_open_chest(
-                &chest_owner, chest_slots)) break;
-        memset(&rect, 0, sizeof(rect));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, chest_rects[slot - 38], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
-            rect.rect.h <= 0) continue;
-        rect.rect.x /= 2;
-        rect.rect.y /= 2;
-        if (x >= rect.rect.x && y >= rect.rect.y &&
-            x < rect.rect.x + rect.rect.w &&
-            y < rect.rect.y + rect.rect.h) {
-            *out_source_slot = slot;
-            return 1;
+    /* SPX v4 skval1.h:92,100 maps chest events 0x3a..0x41 to
+     * rect IDs 0xe5..0xec in the input tree. The GDAT input rectangles
+     * have screen positions distinct from the RAW4 drawing rectangles. */
+    if (dm2_v1_runtime_get_open_chest(&chest_owner, chest_slots)) {
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) || zone.commandId < 58u ||
+                zone.commandId > 65u ||
+                !(zone.buttonMask & button_mask)) continue;
+            if (x >= zone.x && y >= zone.y &&
+                x < zone.x + zone.w && y < zone.y + zone.h) {
+                *out_source_slot = (int)zone.commandId - 20;
+                return 1;
+            }
         }
     }
     for (unsigned ordinal = 0;
