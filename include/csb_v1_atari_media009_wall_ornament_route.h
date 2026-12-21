@@ -32,11 +32,12 @@ static inline int csb_v1_atari_media009_random_wall_visible(
     return !is_alcove || ((square >> 5) != 6 && !outside_map);
 }
 
-/* F0107 updates C05 and the facing flags only for D1 wall views.
- * D1C inscriptions take an earlier return path. */
-static inline int csb_v1_atari_media009_wall_updates_click_zone(unsigned view)
+/* DUNVIEW.C F0107 MEDIA009: C05 and facing flags are written only
+ * within the D1C branch. D1C inscriptions jump to T0107031 first. */
+static inline int csb_v1_atari_media009_wall_updates_click_zone(
+    unsigned view, int inscription)
 {
-    return view >= 10u && view <= 12u;
+    return view == 12u && !inscription;
 }
 
 /* Atari ST S20/S21 uses F0107 MEDIA009. DUNVIEW.C 3862-3880 replaces

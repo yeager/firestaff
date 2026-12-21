@@ -72,8 +72,8 @@ int main(void)
             r.flip_horizontal != expected[i][2]) return 1;
     }
     for (unsigned i=0; i<16; ++i) {
-        if (csb_v1_atari_media009_wall_updates_click_zone(i) !=
-            (i >= 10 && i <= 12)) return 4;
+        if (csb_v1_atari_media009_wall_updates_click_zone(i, 0) != (i == 12) ||
+            csb_v1_atari_media009_wall_updates_click_zone(i, 1)) return 4;
     }
     for (unsigned i=10; i<=12; ++i) {
         CSB_V1_AtariWallOrnamentRoute r =

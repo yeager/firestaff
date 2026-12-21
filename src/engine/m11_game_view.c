@@ -10007,8 +10007,11 @@ static int m11_csb_atari_st_draw_wall_ornament(
         }
     }
     /* F0107 copies G0205 to G0291[C05] and updates the facing flags
-     * only inside its D1 branch. D2/D3 ornaments leave C05 untouched. */
-    if (csb_v1_atari_media009_wall_updates_click_zone(view_index)) {
+     * only inside D1C for a non-inscription. Side walls leave C05
+     * untouched, even when they have an alcove or fountain ornament. */
+    if (csb_v1_atari_media009_wall_updates_click_zone(view_index,
+            local_ordinal == (unsigned)dungeon->map_wall_ornament_count[
+                runtime->current_level])) {
         m11_csb_atari_c05_set_zone(
             (int)source_x, (int)(source_x + target_width - 1u),
             (int)source_y, (int)(source_y + target_height - 1u));

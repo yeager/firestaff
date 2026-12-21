@@ -1,3 +1,10 @@
+## Atari front wall click zone
+
+MEDIA009 F0107 writes the C05 click zone and facing flags only for
+non-inscription D1C walls. Side walls now preserve the existing values.
+A focused trv2 test distinguishes the previous predicate. Flag reset
+lifetime remains a separate verification question.
+
 ## Atari inscription plaque clipping
 
 ST20/ST21 use MEDIA009. F0107 now clips plaque output at the
