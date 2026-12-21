@@ -416,6 +416,19 @@ int main(int argc, char **argv)
                     0, title_initial_probe, &probe, &result) &&
                 result.source_state == 1 && !result.processed;
         }
+        if (good) {
+            uint8_t *expected = malloc(0x100000u);
+            good = expected != NULL;
+            if (good) {
+                memcpy(expected, title.scene_binding->scene->work_ram_high, 0x100000u);
+                good = nexus_v1_title_session_update_from_work_ram(&title, seed,
+                    0x100000u, 1, &state) &&
+                    nexus_v1_title_session_step_frame_from_work_ram(&title, &state,
+                        1, 0, 0, 0, NULL, NULL, &result) && result.processed &&
+                    !memcmp(expected, title.scene_binding->scene->work_ram_high, 0x100000u);
+            }
+            free(expected);
+        }
         free(seed);
         if (!good) { fprintf(stderr, "Bootstrap title state zero failed after %u callbacks\n", probe.calls); goto done; }
     }
