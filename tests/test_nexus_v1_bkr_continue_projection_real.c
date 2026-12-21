@@ -483,6 +483,31 @@ static int check_card(const char *root, const Corpus *c)
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
     {
+        uint8_t record[NEXUS_V1_BKR_CHAMPION_RECORD_BYTES];
+        uint8_t previous[sizeof(record)];
+        const uint8_t *saved = bytes + payload.champion_records_offset;
+        memset(record, 0x5a, sizeof(record));
+        memcpy(previous, record, sizeof(record));
+        if (nexus_v1_bkr_continue_project_champion_words(saved, 0x55, record, sizeof(record)) ||
+            memcmp(record, previous, sizeof(record)) ||
+            nexus_v1_bkr_continue_project_champion_words(saved, 0xe0, record, sizeof(record) - 1) ||
+            memcmp(record, previous, sizeof(record)) ||
+            !nexus_v1_bkr_continue_project_champion_words(saved, 0xe0, record, sizeof(record)))
+            return 0;
+        for (unsigned j = 0; j < 6; ++j) {
+            uint16_t word = be16(saved + 0x38U + j * 2U);
+            if (record[j * 4U] != ((word & 0x8000U) ? 0xffU : 0U) ||
+                record[j * 4U + 1U] != record[j * 4U] ||
+                be16(record + j * 4U + 2U) != word) return 0;
+        }
+        if (memcmp(record + 0x18, saved + 0x44, 4) ||
+            memcmp(record + 0x28, saved + 0x4c, 4) ||
+            memcmp(record + 0x44, saved + 0x50, 2) ||
+            memcmp(record + 0x48, saved + 0x52, 4) ||
+            memcmp(record + 0x1c, previous + 0x1c, 4) ||
+            memcmp(record + 0x2c, previous + 0x2c, 0x18)) return 0;
+    }
+    {
         Nexus_V1_BkrContinueWorld world, previous;
         uint8_t damaged[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
         uint32_t checksum = 0;

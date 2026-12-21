@@ -40,6 +40,14 @@ int nexus_v1_bkr_continue_bind_game_pose(struct Nexus_V1_GameState *game,
     const uint8_t *stack_seed, size_t stack_size,
     const Nexus_V1_Level *level, int level_index, const uint8_t *dgn, size_t dgn_size);
 
+/* FUN_0602eb4c copies saved words +0x38..+0x55 into the
+ * Saturn champion record. Only the stores at 0602ee76..0602eed8
+ * from source +0x38..+0x55 are applied. Other destination bytes remain
+ * caller-owned. Failure leaves the record unchanged. */
+#define NEXUS_V1_BKR_CHAMPION_RECORD_BYTES 0x13cU
+int nexus_v1_bkr_continue_project_champion_words(const uint8_t *saved, size_t saved_size,
+    uint8_t *record, size_t record_size);
+
 /* Project the verified health, stamina and mana pairs and leader slot into an already bound
  * roster. The caller must have established that party slots correspond to
  * the retail records in the same order. No other champion fields are changed.

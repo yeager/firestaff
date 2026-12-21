@@ -744,3 +744,19 @@ The projection test also imports these cards through the atomic party and
 pose helper when their paths are supplied. It checks the changed leader,
 the moved and reloaded positions, and the shared saved-level fingerprint.
 The saved-level fingerprint differs from the earlier corpus after gameplay.
+
+### Champion word stores
+
+`nexus_v1_bkr_continue_project_champion_words` reproduces the bounded
+stores at 0602EE76..0602EED8 into a caller-owned Saturn champion record.
+The first six source words are sign-extended to longwords. Two further
+longwords and the direct word stores use their respective runtime offsets.
+Unwritten bytes remain intact. Later instructions and indirect calls are
+outside this projection.
+
+Run `scripts/verify_nexus_bkr_champion_words_sh2.py DM.BIN WRAM CARD
+--native-library LIBRARY` to compare the complete destination record with
+bounded SH-2 execution for both champions in the pinned retail card.
+The four-card C regression also checks the copied words and rejection
+without mutation. The native party still needs the remaining saved fields
+and the world restoration before Continue can enter gameplay.

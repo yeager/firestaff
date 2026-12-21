@@ -579,6 +579,30 @@ int nexus_v1_bkr_continue_resolve_pose(
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_champion_words(const uint8_t *saved, size_t saved_size,
+    uint8_t *record, size_t record_size)
+{
+    static const unsigned offsets[] = {
+        0x00, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1a,
+        0x20, 0x24, 0x28, 0x2a, 0x44, 0x48, 0x4a
+    };
+    uint8_t source[0x1e];
+    if (!saved || saved_size < 0x56U || !record ||
+        record_size < NEXUS_V1_BKR_CHAMPION_RECORD_BYTES) return 0;
+    /* Read first so overlapping source and destination remain safe. */
+    memcpy(source, saved + 0x38U, sizeof(source));
+    for (unsigned i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+        uint16_t word = bkr_word(source + 2U * i);
+        unsigned target = offsets[i];
+        if (i < 6U || i == 8U || i == 9U) {
+            record[target] = record[target + 1U] = (word & 0x8000U) ? 0xffU : 0U;
+            target += 2U;
+        }
+        project_word(record + target, word);
+    }
+    return 1;
+}
+
 static int bkr_continue_party_valid(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_ChampionPool *pool)
