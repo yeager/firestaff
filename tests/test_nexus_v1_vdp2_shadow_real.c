@@ -215,9 +215,12 @@ int main(int argc, char **argv)
                 result = 2;
             }
             Nexus_V1_PlatformFramebufferResult interrupt;
-            if (result != 2 || ++waits > 10 ||
+            int deferred = phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO && ram[0x9743b] != 0;
+            if (result != 2 || (!deferred && ++waits > 10) ||
                 !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1,
-                    phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO ? 2 : 0, &interrupt)) return 1;
+                    deferred ? 2 : 0, &interrupt)) return 1;
+            if (phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO &&
+                (deferred ? !interrupt.control_written : interrupt.control_written)) return 1;
         }
         if (waits != 10 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
