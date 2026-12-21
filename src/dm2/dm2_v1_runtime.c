@@ -20405,6 +20405,18 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     viewport.source_rand24 = dm2_runtime_viewport_rand24;
     viewport.source_randbit = dm2_runtime_viewport_randbit;
     viewport.source_rand_user = &rt->session_rng;
+    /* DISPLAY_VIEWPORT's DRAW_RAIN reads the live global weather flag,
+     * current GRAPHICSSET zone and party direction. The separate cloud
+     * slots do not own this screen-space special-effects pass. */
+    if (rt->weather_chain_started && rt->map_graphics_style >= 0 &&
+        rt->map_graphics_style <= 255) {
+        viewport.source_rain_valid = 1;
+        viewport.source_rain_zone = rt->weather_chain.zone_index;
+        viewport.source_rain_flag = (uint8_t)rt->weather_chain.lightning_flag;
+        viewport.source_rain_wind = (uint8_t)rt->weather_chain.wind_dir;
+        viewport.source_rain_party_direction = (uint8_t)(party_dir & 3);
+        viewport.source_rain_graphicsset = (uint8_t)rt->map_graphics_style;
+    }
     dm2_runtime_populate_visible_terrain(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_projectiles(&viewport, party_dir, party_x, party_y);
     /* skproject DRAW_MAP_CHIP dereferences a DB4 Creature record before it

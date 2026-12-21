@@ -39,6 +39,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_data_tables_pc34_compat.h"
 #include "dm2_v1_weather_gdat.h"
+#include "dm2_v1_update_weather_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_gdat_wall_m11_command.h"
@@ -5695,13 +5696,13 @@ int dm2_v1_viewport_plan_teleporter_tile(
     return 1;
 }
 
-static void dm2_v1_source_teleporter_palette_update(
+static void dm2_v1_source_effect_palette_update(
     void *user, const uint8_t *palette)
 {
     if (user && palette) memcpy(user, palette, 16u);
 }
 
-static const uint8_t *dm2_v1_source_teleporter_palette_get(void *user)
+static const uint8_t *dm2_v1_source_effect_palette_get(void *user)
 {
     return (const uint8_t *)user;
 }
@@ -5790,8 +5791,8 @@ static int dm2_v1_draw_source_teleporter_effect(
         }
     }
     callbacks.ctx = palette;
-    callbacks.update_blit_palette = dm2_v1_source_teleporter_palette_update;
-    callbacks.get_pal16to256 = dm2_v1_source_teleporter_palette_get;
+    callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
     dm2_v1_blit_init(&blitter, NULL, callbacks);
     rect = (DM2_V1_BlitRect){(int16_t)plan->destination.x,
         (int16_t)plan->destination.y, (int16_t)plan->destination.w,
@@ -10792,6 +10793,85 @@ void dm2_v1_render_projectiles(DM2_V1_ViewportState *s)
 
 /* ── Weather overlay ──────────────────────────────────────────────── */
 
+/* SKWINSPX skguivwp.cpp::DM2_DRAW_RAIN, skgdtqdb.cpp::
+ * DM2_QUERY_RAINFALL_PARAM and gfxblit.cpp::DM2_blit_specialeffects.
+ * The rain streaks are a separate RECT_702 pass over the dungeon bitmap.
+ * The source consumes two RAND calls, in order, only after the zone and
+ * rectangle gates. Never synthesize a weather flag or image. */
+void dm2_v1_render_source_rain(DM2_V1_ViewportState *s)
+{
+    DM2_V1_InterfaceRect source_rect;
+    DM2_V1_BlitRect rect;
+    DM2_V1_BlitterState blitter;
+    DM2_V1_BlitCallbacks callbacks = {0};
+    DM2_V1_RainfallParamReceipt rainfall;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *image = NULL, *packed = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, start, end;
+    size_t count;
+
+    if (!s || !s->source_rain_valid || !s->source_rain_flag ||
+        s->source_rain_zone < 0 || s->source_rain_zone > 4 ||
+        !dm2_v1_update_weather_table1d6b76[4 * s->source_rain_zone + 0x72] ||
+        !s->asset_loader || !s->framebuffer || !s->source_rand24 ||
+        s->fb_stride != DM2_GFX_BACKBUFFER_W ||
+        !s->render_dungeon_backbuffer_only ||
+        !dm2_v1_boot_query_blit_rect_from_loader(
+            s->asset_loader, 0x2beu, DM2_GFX_BACKBUFFER_W,
+            DM2_GFX_BACKBUFFER_H, &source_rect, NULL, NULL) ||
+        source_rect.x < 0 || source_rect.y < 0 ||
+        source_rect.w <= 0 || source_rect.h <= 0 ||
+        source_rect.x + source_rect.w > DM2_GFX_BACKBUFFER_W ||
+        source_rect.y + source_rect.h > DM2_GFX_BACKBUFFER_H ||
+        !dm2_v1_weather_query_rainfall_param_receipt(
+            s->source_rain_flag, s->source_rain_wind,
+            s->source_rain_party_direction, &rainfall)) return;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+        rainfall.image_field, &width, &height, &format);
+    if (!image || width <= 0 || height <= 0 || (width & 1) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+            rainfall.image_field, palette, &palette_hash) || !palette_hash)
+        goto done;
+    count = (size_t)width * (size_t)height;
+    if (count < 72u || count > 32767u) goto done;
+    packed = malloc(count / 2u);
+    if (!packed) goto done;
+    for (size_t i = 0; i < count; i += 2u) {
+        size_t a = i, b = i + 1u;
+        if (rainfall.mirror_phase) {
+            size_t row = i / (size_t)width;
+            size_t x = i % (size_t)width;
+            a = row * (size_t)width + (size_t)width - 1u - x;
+            b = a - 1u;
+        }
+        if (image[a] > 15u || image[b] > 15u) goto done;
+        packed[i / 2u] = (uint8_t)((image[a] << 4) | image[b]);
+    }
+    start = (int)(s->source_rand24(s->source_rand_user) & 0xffu);
+    end = (int)count - 40 -
+          (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
+    /* The source blitter requires a positive first span. Retain the RNG
+     * calls but defer an unrepresentable source span rather than read
+     * outside the decoded image. */
+    if (start >= end) goto done;
+    rect = (DM2_V1_BlitRect){(int16_t)source_rect.x, (int16_t)source_rect.y,
+        (int16_t)source_rect.w, (int16_t)source_rect.h};
+    callbacks.ctx = palette;
+    callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
+    dm2_v1_blit_init(&blitter, NULL, callbacks);
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
+        &rect, (int16_t)end, (int16_t)start, (int16_t)s->fb_stride, 0, palette);
+    ++s->source_rain_draw_count;
+done:
+    free(packed);
+    dm2_v1_asset_free_pixels(image);
+}
+
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s)
 {
     const DM2_V1_WeatherRendererReceipt *receipt;
@@ -14221,6 +14301,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     if (s->render_dungeon_backbuffer_only) {
         /* Weather is a dungeon pass on both indoor and outdoor maps. */
         dm2_v1_render_weather_overlay(s);
+        dm2_v1_render_source_rain(s);
         s->dirty = 0;
         return;
     }
@@ -14230,6 +14311,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
     /* 10. Weather overlay (applies to both indoor and outdoor) */
     dm2_v1_render_weather_overlay(s);
+    dm2_v1_render_source_rain(s);
 
     /* 11. UI chrome (always on top) */
     dm2_v1_render_ui_chrome(s);
