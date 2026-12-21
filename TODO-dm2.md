@@ -5418,8 +5418,11 @@ against the original DOS executable capture, including hand actions and
 the spell/leader gray overlays in a source cooldown/sleeping state.
 SKProject `DRAW_SQUAD_POS_INTERFACE` also draws enchantment aura frames,
 speed jitter and a sleeping gray overlay; those DOS effects remain open.
-This saved-game HUD finding does not identify the cause of the
-reported New Game dungeon artifacts.
+The DOS New Game empty-hand images now match all 233 visible source GDAT
+pixels across Torham's two activable hands (DONE-dm2.md). Compare the
+remaining right-panel state and original-executable pixels at an aligned
+New Game tick; the original first-frame capture still has uninstrumented
+panel state. This icon fix does not identify the cave artifacts.
 
 2026-12-21 DOS save-mask audit: SKWINDOS
 `src/dm2data.cpp:201` defines a 263-byte hero suppression mask. The four

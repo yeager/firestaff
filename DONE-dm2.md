@@ -3200,3 +3200,18 @@ SKSAVE0 Resume (216 spell, 12 leader), and a selected-spell New Game state
 (54 spell, 3 leader). The New Game/Resume regression passes. These sampled
 pixels do not establish full HUD frame parity; a live cooldown/sleeping gray
 overlay and complete original-executable frame remain unverified.
+
+## DOS New Game empty-hand icons (2026-12-21)
+
+SKWINDOS `dm2byf.cpp::SKW_REVIVE_PLAYER` clears Torham's inventory, while
+`dm2byh.cpp::SKW_DRAW_ITEM_ON_WOOD_PANEL` uses `INTERFACE_GENERAL/2` fields
+7 and 8 for activable empty hands. Firestaff's packed item asset lookup
+previously admitted only item categories 0x10 and above, so both source
+interface images were omitted. The lookup now admits the interface category
+through the same cached image and local-palette path. The authentic DOS New
+Game test checks Torham's empty, activable hands and matches every visible
+GDAT icon pixel in the presented frame: 117/117 and 116/116. A fresh local
+CLI capture now shows the right-hand icon visible in the original executable
+capture. This verifies the two empty-hand images in the tested New Game
+state; complete right-panel parity and the photographed cave artifacts remain
+open.

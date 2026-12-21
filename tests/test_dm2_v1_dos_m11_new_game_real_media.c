@@ -3210,6 +3210,79 @@ static int dos_squad_hand_items_match_retail_gdat(
     return 1;
 }
 
+static int dos_new_game_empty_hands_match_retail_gdat(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int checked = 0;
+    if (!loader || !framebuffer ||
+        !dm2_v1_runtime_get_source_hero_state(0u, &hero) ||
+        hero.party_position < 0 || hero.party_position > 3) return 0;
+    for (uint8_t hand = 0u; hand < 2u; ++hand) {
+        DM2_V1_InventoryPanelHandSlotBackdropReceipt backdrop;
+        DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette16[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0, matched = 0, opaque = 0;
+        int item_x, item_y;
+        if (dm2_v1_runtime_get_champion_inventory_object(0u, hand) != 0u ||
+            !dm2_v1_runtime_is_item_hand_activable(0u, hand) ||
+            !dm2_v1_inventory_panel_hand_slot_backdrop_receipt(
+                loader, hand, 0u, (uint8_t)hero.party_position,
+                (uint8_t)dm2_v1_runtime_get_party_dir(), &backdrop) ||
+            !backdrop.valid ||
+            !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, backdrop.expanded_rect_index,
+                backdrop.decoded_width, backdrop.decoded_height,
+                &placement) ||
+            !dm2_v1_asset_load_image_local_palette(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2u,
+                (uint8_t)(7u + hand), palette16, &palette_hash) ||
+            palette_hash == 0u) return 0;
+        pixels = dm2_v1_asset_load_image_field(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2u,
+            (uint8_t)(7u + hand), &width, &height, &format);
+        if (!pixels || width != 16 || height != 16 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        item_x = placement.destination.x + (placement.destination.w - 17) / 2;
+        item_y = placement.destination.y + (placement.destination.h - 17) / 2;
+        for (int y = 0; y < 16; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                const uint8_t index = pixels[y * 16 + x];
+                const int screen_x = item_x + x;
+                const int screen_y = item_y + y;
+                if (index >= 16u || index == 12u) continue;
+                ++opaque;
+                if (screen_x >= 0 && screen_x < M11_FB_WIDTH &&
+                    screen_y >= 0 && screen_y < M11_FB_HEIGHT &&
+                    framebuffer[(size_t)screen_y * M11_FB_WIDTH +
+                                (size_t)screen_x] == palette16[index])
+                    ++matched;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        if (opaque == 0 || matched != opaque) {
+            fprintf(stderr,
+                    "DM2 New Game empty hand %u icon mismatch (%d/%d pixels)\n",
+                    (unsigned)hand, matched, opaque);
+            return 0;
+        }
+        printf("PASS: DM2 DOS New Game empty hand %u matches %d/%d source pixels\n",
+               (unsigned)hand, matched, opaque);
+        ++checked;
+    }
+    printf("PASS: DM2 DOS New Game shows %d activable empty-hand GDAT icons\n",
+           checked);
+    return checked == 2;
+}
+
 static int dos_selected_status_material(void)
 {
     const int count = dm2_v1_runtime_last_hud_material_trace_count();
@@ -5392,6 +5465,13 @@ int main(int argc, char **argv)
     if (!dos_squad_icons_match_source(
             (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
         fputs("FAIL: DOS New Game spell/leader icons differ from source GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_new_game_empty_hands_match_retail_gdat(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
+        fputs("FAIL: DOS New Game empty-hand icons differ from source GDAT\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
