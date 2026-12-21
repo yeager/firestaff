@@ -96,11 +96,14 @@ int dm1_v1_champion_top_row_presentation_from_frame_pc34(
                            plan->statusX, plan->statusY, plan->statusWidth,
                            plan->statusHeight, -1)) return 0;
         }
-        if (!append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_CLEAR_NAME_PC34,
+        /* F0292 blits C008 for a dead champion, then calls F0650.
+         * C159 is drawn only for a living champion. */
+        if (plan->alive &&
+            !append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_CLEAR_NAME_PC34,
                        slot, plan->nameClearZoneId, 0, NULL, 0, 0, 0, 0,
                        nameRect.x, nameRect.y, nameRect.w, nameRect.h,
-                       DM1_COLOR_DARK_GRAY) ||
-            !append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_DRAW_NAME_PC34,
+                       DM1_COLOR_DARK_GRAY)) return 0;
+        if (!append_op(outReceipt, DM1_V1_CHAMPION_TOP_ROW_OP_DRAW_NAME_PC34,
                        slot, plan->nameTextZoneId, 0, NULL, 0, 0, 0, 0,
                        nameTextRect.x, nameTextRect.y, nameTextRect.w, nameTextRect.h,
                        plan->nameColor)) return 0;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the PC 3.4 dead champion status bitmap behind the HUD name.
+
 - Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
 
 - Restore saved host key bindings on Windows installations without a HOME environment variable.

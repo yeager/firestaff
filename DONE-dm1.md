@@ -1,3 +1,10 @@
+## PC 3.4 dead champion name background
+
+F0292 leaves C008 intact behind a dead champion's name before F0650
+draws the glyphs. The presentation receipt now clears C159 only for living
+champions. A focused synthetic background test verifies the operation order
+and preserved bitmap pixels. Full glyph raster parity remains unverified.
+
 ## PC 3.4 native floor ornament placement
 
 F0108 now uses the C696 C1502–C1510 anchors and F0635 bitmap centering for
