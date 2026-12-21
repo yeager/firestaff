@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_floor_texture_project.h"
 #include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,6 +183,32 @@ int main(int argc, char **argv)
             unchanged = vertical;
             if (nexus_v1_structure1f12_vertical_cache(controlled, &vertical) ||
                 memcmp(&unchanged, &vertical, sizeof(vertical))) return 22;
+            {
+                Nexus_V1_DgnStructure3Vector v[4], n[1], cam[4];
+                Nexus_V1_DgnStructure3Face f[1];
+                uint16_t screen[4][2], saved_screen[4][2];
+                unsigned masks[4];
+                uint32_t flags[1], saved_flags[1];
+                const int32_t matrix[12] = {65536,0,0,0, 0,65536,0,0, 0,0,-65536,0x50000};
+                const int32_t direction[3] = {0,0,65536};
+                Nexus_V1_SceneNodeProjectionBuffers p = {v,n,f,4,1,1,cam,screen,masks,4,flags,1};
+                controlled[5] = 2;
+                if (!nexus_v1_floor_texture_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p)) return 23;
+                memcpy(saved_screen, screen, sizeof(screen));
+                memcpy(saved_flags, flags, sizeof(flags));
+                controlled[5] = 1;
+                if (!nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p) ||
+                    memcmp(saved_screen, screen, sizeof(screen)) ||
+                    memcmp(saved_flags, flags, sizeof(flags)) || n[0].z != 65536) return 24;
+                controlled[5] = 0;
+                if (!nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p) || n[0].y != 65536 || n[0].z) return 25;
+                controlled[5] = 3;
+                if (nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p)) return 26;
+            }
         }
         puts("Captured type-0x12 position verified");
         return 0;

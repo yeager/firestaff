@@ -23,6 +23,13 @@ int nexus_v1_floor_texture_project(const uint8_t temporary[24],
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
     int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers);
 
+/* Project the generated horizontal or vertical type-0x12 quad. The caller
+ * supplies the bound scene transform and projection state. */
+int nexus_v1_structure1f12_project(const uint8_t temporary[24],
+    const int32_t matrix[12], const int32_t direction[3],
+    int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
+    int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers);
+
 /* Resolve the projected quad against its loaded descriptor bank. A textured
  * result also identifies the original Structure2 image for source decoding.
  * The caller binds the live placement, temporary record and bank to one scene.

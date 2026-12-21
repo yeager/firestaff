@@ -35,6 +35,9 @@ mesh. The kind-one helper reconstructs the vertical quad and its descriptor
 flag. Its SH-2 witness uses controlled kind-one inputs derived from captured
 slot dimensions. The witness executes `0601aec6..0601b004` and checks vertices,
 face words, normal and flags. Scene draw ownership and submission remain unbound.
+`nexus_v1_structure1f12_project` projects either generated quad through the
+shared scene geometry path. The live graph regression checks the vertical
+projection against the matching texture quad and checks the horizontal normal.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
