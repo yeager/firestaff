@@ -10572,6 +10572,49 @@ static int dm2_v1_render_hud_champion_name(
                                           name, leader);
 }
 
+/* skguidr5.cpp:282-287 draws INTERFACE_GENERAL/4/14 at RECT_59
+ * before the active name. The authentic Towns corpus contains this U4
+ * picture; /4/20 from the preceding source call is absent in that corpus. */
+static int dm2_v1_render_fmtowns_command_slot_button(DM2_V1_ViewportState *s)
+{
+    DM2_V1_InterfaceRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int width = 0, height = 0;
+    int16_t source_x = 0, source_y = 0;
+    uint8_t palette[16];
+    uint32_t palette_hash = 0u;
+    uint8_t *pixels;
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, 14, palette,
+            &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, 14, &width, &height, &format);
+    if (!pixels) return 0;
+    if (format != DM2_IMG_FMT_U4 || width != 17 || height != 9 ||
+        !dm2_v1_boot_query_blit_rect_details(
+            (const DM2_V1_BootProfile *)s->asset_profile, 0x3bu,
+            width, height, &rect, &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        source_x + rect.w > width || source_y + rect.h > height ||
+        rect.x < 0 || rect.y < 0 || rect.x + rect.w > DM2_VP_WIDTH ||
+        rect.y + rect.h > dm2_v1_viewport_draw_height(s)) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    /* Towns U4 selectors are physical palette indices. The source call
+     * uses the default opaque blit, including its zero-valued pixels. */
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x)
+            s->framebuffer[(rect.y + y) * s->fb_stride + rect.x + x] =
+                pixels[(source_y + y) * width + source_x + x];
+    dm2_v1_asset_free_pixels(pixels);
+    return 1;
+}
+
 /* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
  * 3-stat rows into the active viewport bitmap. This is separate from the
  * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
@@ -10635,7 +10678,9 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     if (!s || !s->source_materials_required || !s->asset_profile) return 1;
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
-        profile->platform != DM2_PLATFORM_PC_FR) return 1;
+        profile->platform != DM2_PLATFORM_PC_FR &&
+        !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
+          s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
         s->hud_party.status_hero_index < 0) return 1;
     if (s->hud_party.status_hero_index >= s->hud_party.champion_count ||
@@ -12268,6 +12313,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 return;
             }
         }
+        /* skguidr5.cpp:4534-4559 draws the selected living hero's three
+         * local stat strings after the character-sheet background. The
+         * Towns early return must retain that source-owned text pass. */
+        if (!dm2_v1_render_hud_selected_status_text(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         /* skguidr5.cpp:282-287 draws the active hero's name at RECT_61
          * after the squad pass, with the live event hero controlling color. */
         if (s->hud_party.towns_command_slot_name_source_bound) {
@@ -12275,6 +12328,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             if (!s->hud_party.towns_selected_hero_source_bound || slot < 0 ||
                 slot >= s->hud_party.champion_count ||
                 !s->hud_party.champions[slot].occupied ||
+                !dm2_v1_render_fmtowns_command_slot_button(s) ||
                 !dm2_v1_render_hud_name_at_rect(s, 0x3du,
                     s->hud_party.champions[slot].name,
                     s->hud_party.champions[slot].leader)) {

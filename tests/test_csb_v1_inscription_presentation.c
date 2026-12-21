@@ -1085,6 +1085,28 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt) &&
           receipt.selected_text_thing == ((1u << 14) | (2u << 10)),
           "invisible text does not replace the G0290 pointer");
+    /* A visible C02 with an immediate terminator still replaces G0290.
+     * The previous text must not be repeated on the marked faces. */
+    {
+        CSB_V1_VisibleInscriptionReceipt front;
+        make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+        runtime.party_x = 0;
+        runtime.party_y = 2;
+        put16(raw + 68, (unsigned short)((1u << 14) | (2u << 10) | 1u));
+        dungeon.thing_type_counts[2] = 2;
+        put16(raw + 72, 0xfffeu);
+        put16(raw + 74, 9u); /* visible, text word offset one */
+        put16(raw + 98, (unsigned short)(31u << 10));
+        check(csb_v1_visible_front_inscription_receipt(&runtime, &front) &&
+              front.selected_text_thing == ((1u << 14) | (2u << 10) | 1u) &&
+              front.source_text[0] == '\0',
+              "F0172 visible empty C02 replaces earlier front text");
+        check(csb_v1_wall_aspect_inscription_receipt(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt) &&
+              receipt.selected_text_thing == ((1u << 14) | (2u << 10) | 1u) &&
+              receipt.line_count == 1,
+              "F0107 empty inscription retains one empty line");
+    }
     /* Atari MEDIA020 excludes the back face before publishing G0290. */
     {
         CSB_V1_VisibleInscriptionReceipt front;

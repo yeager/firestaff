@@ -417,6 +417,12 @@ int dm2_v1_sksave_game_load_owner_bind_dungeon_layout(
     DM2_V1_SksaveGameLoadOwner *owner,
     const uint8_t *raw_dungeon, size_t raw_dungeon_size);
 
+/* Rebuild the DOS runtime dungeon from the authenticated SKSAVE prefix and
+ * the post-load mutable c_map/c_record owners. Publish only after the full
+ * map-rooted record graph validates. */
+int dm2_v1_sksave_game_load_owner_materialize_dungeon_mirror(
+    DM2_V1_SksaveGameLoadOwner *owner);
+
 /* Resolve the DM2 magic-map selector string from this saved world's map-0
  * start-tile DB2 chain and its authenticated dunTextData span. This is a
  * bounded receipt only; it does not bind or publish a runtime session. */

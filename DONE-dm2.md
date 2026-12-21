@@ -1,3 +1,21 @@
+## FM Towns selected hero statistics (2026-12-21)
+
+SKProject skguidr5.cpp:4534–4559 draws the selected living hero's local
+statistics after the character-sheet background. The Japanese Towns path
+now retains that pass. An original-media test checks the source font
+foreground pixels at RECT_550–552. The baseline failed the glyph check,
+and the corrected probe passed. The focused HUD test passed on trv2.
+Full HUD pixel parity remains open.
+
+## FM Towns command-slot button (2026-12-21)
+
+SKProject skguidr5.cpp:282–287 draws INTERFACE_GENERAL/4/14 before the
+selected champion name. The Towns renderer now places the authentic 17×9
+image at the source rectangle before drawing the name. An original-media
+test checks the button pixels and name region. The focused test passed on
+trv2 and with the local Towns media. The preceding /4/20 image was absent
+from the checked corpus. Complete HUD pixel parity remains open.
+
 ## DM2 native teleporter field presentation (2026-12-20)
 
 The source-owned viewport now resolves the SKProject per-cell RAW4 rectangle,
@@ -2952,5 +2970,26 @@ up the whole chest through the ordinary floor-item route. New DOS EN/FR
 original-media tests verify the click target, image admission failure,
 cursor and session snapshot, source tile-chain cut, unchanged closed/empty
 chest fields and raw/pool record mirror. The map-22 loadable chest tests
-still pass. This does not verify opening a loadable empty chest or DOS
+still pass. That test did not verify opening a loadable empty chest or DOS
 executable pixel parity.
+
+## DOS saved dungeon record mirror (2026-12-21)
+
+SKProject `SKWINSPX/src/v5/sksvgame.cpp:1476-1528` restores the saved
+`File_header`, map roots and DB records together. Firestaff now rebuilds
+the DOS saved dungeon after post-load CAII from the authenticated SKSAVE
+prefix and mutable map/record owners, including expanded record counts,
+then validates it before publishing the runtime candidate. Commit binds
+that dungeon to the live profile. Static creature map-chip animation cursor
+writes keep its raw and pooled DB4 records aligned.
+
+The original DOS EN archive's eight SKSAVE slots each resume and turn with
+every declared DB record matching between the live pool and raw dungeon,
+both before and after the turn. A separate `SKSAVE2.BAK` M11 test verifies
+that saved DB9 `0x2403` at map 15 `(20,6)` is a visible, loadable empty floor
+chest: the first click opens it, and the next click leaves its child list,
+tile root and cursor unchanged. Existing DOS chest and saved consumable
+tests pass. The DOS M11 New Game regression also passes after asserting
+that mouth consumption clears the cursor while preserving an unrelated
+action-hand slot. This proves these in-memory paths, not full saved-game
+or DOS pixel parity.

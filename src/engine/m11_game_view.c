@@ -30121,6 +30121,7 @@ static int m11_end_source_input_phase(M11_GameViewState* state);
 static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs);
 
+static int m11_dm1_native_scent_window_owned(const M11_GameViewState* state);
 static void m11_publish_current_party_scents(M11_GameViewState* state);
 static void m11_source_runtime_context(M11_GameViewState* state,
     struct DM1RuntimeContext_Compat* context);
@@ -35103,12 +35104,12 @@ static void m11_apply_champion_time_effects_pass(
         state, M11_GAMEPLAY_CHEAT_INFINITE_MANA);
     infiniteStamina = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_STAMINA);
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
+    if (m11_dm1_native_scent_window_owned(state)) {
         state->championScents.firstScentIndex = (uint16_t)state->world.magic.firstScentIndex;
         state->championScents.lastScentIndex = (uint16_t)state->world.magic.lastScentIndex;
     }
     DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
+    if (m11_dm1_native_scent_window_owned(state)) {
         state->world.magic.firstScentIndex = state->championScents.firstScentIndex;
         state->world.magic.lastScentIndex = state->championScents.lastScentIndex;
     }
@@ -48585,10 +48586,21 @@ static void m11_source_frame_after_pending_damage(void* context)
     m11_check_party_death((M11_GameViewState*)context);
 }
 
+/* F0267, F0331 and F0108 share G0407/G0408 for both I34E and I34M.
+ * The English input owner is narrower than the admitted PC 3.4 graphics
+ * profiles and must not gate the native scent window for I34M. */
+static int m11_dm1_native_scent_window_owned(const M11_GameViewState* state)
+{
+    return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        (DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
+         m11_is_dm1_media009(state));
+}
+
 static void m11_publish_current_party_scents(M11_GameViewState* state)
 {
     /* F0412 reads G0407.ScentCount when opening the footprint window. */
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))
+    if (m11_dm1_native_scent_window_owned(state))
         state->world.magic.scentCount = state->championScents.count;
     /* A prior fingerprint must not keep an older list alive after F0331
      * decay, or after an empty/invalid frontend source snapshot. */
@@ -48611,7 +48623,7 @@ static void m11_source_party_move_committed(void* context,
     if (!state || world != &state->world || !move ||
         !world->party.championCount) return;
     scents = &state->championScents;
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
+    if (m11_dm1_native_scent_window_owned(state)) {
         scents->firstScentIndex = (uint16_t)world->magic.firstScentIndex;
         scents->lastScentIndex = (uint16_t)world->magic.lastScentIndex;
     }
@@ -48634,7 +48646,7 @@ static void m11_source_party_move_committed(void* context,
     if (world->lifecycle.status.footprintsCount) {
         scents->lastScentIndex = scents->count;
     }
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
+    if (m11_dm1_native_scent_window_owned(state)) {
         world->magic.firstScentIndex = scents->firstScentIndex;
         world->magic.lastScentIndex = scents->lastScentIndex;
     }
@@ -68989,7 +69001,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     }
     /* F0108:4005-4008 recursively draws C15 after the ordinary ornament,
      * including when the square has no ordinary ornament. */
-    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
+    if (m11_dm1_native_scent_window_owned(state)) {
         for (i = 0; i < ornamentCount; ++i) {
             M11_ViewportCell cell;
             M11_DM1ZoneBlit blit;

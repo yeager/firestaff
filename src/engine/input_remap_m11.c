@@ -7,6 +7,7 @@
  */
 
 #include "input_remap_m11.h"
+#include "main_loop_m11.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -249,4 +250,64 @@ int M11_Input_Save(void) {
 
     fclose(f);
     return 1;
+}
+
+int M11_CsbMotionInputForScancode(SDL_Scancode scancode, int amiga,
+                                   M12_MenuInput *outInput) {
+    int action;
+    M12_MenuInput input;
+    if (!outInput) return 0;
+    *outInput = M12_MENU_INPUT_NONE;
+    /* Native modal keys remain owned by the CSB command tables. */
+    switch (scancode) {
+    case SDL_SCANCODE_F1: case SDL_SCANCODE_F2:
+    case SDL_SCANCODE_F3: case SDL_SCANCODE_F4:
+    case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+        return 0;
+    default: break;
+    }
+    action = M11_Input_ActionForScancode(scancode);
+    switch (action) {
+    case M11_ACTION_MOVE_FORWARD: input = M12_MENU_INPUT_UP; break;
+    case M11_ACTION_MOVE_BACKWARD: input = M12_MENU_INPUT_DOWN; break;
+    case M11_ACTION_TURN_LEFT: input = M12_MENU_INPUT_TURN_LEFT; break;
+    case M11_ACTION_TURN_RIGHT: input = M12_MENU_INPUT_TURN_RIGHT; break;
+    case M11_ACTION_STRAFE_LEFT: input = M12_MENU_INPUT_STRAFE_LEFT; break;
+    case M11_ACTION_STRAFE_RIGHT: input = M12_MENU_INPUT_STRAFE_RIGHT; break;
+    default: input = M12_MENU_INPUT_NONE; break;
+    }
+    if (input != M12_MENU_INPUT_NONE) {
+        /* CSB's native Clr/Home turns right. Preserve that source behavior
+         * for the default primary slot; explicit bindings take precedence. */
+        if (scancode == SDL_SCANCODE_HOME && action == M11_ACTION_TURN_LEFT &&
+            M11_Input_GetScancode(action) == SDL_SCANCODE_HOME)
+            input = M12_MENU_INPUT_TURN_RIGHT;
+        *outInput = input;
+        return 1;
+    }
+    switch (scancode) {
+    case SDL_SCANCODE_INSERT: *outInput = M12_MENU_INPUT_TURN_LEFT; return 1;
+    case SDL_SCANCODE_DELETE:
+        if (amiga) *outInput = M12_MENU_INPUT_TURN_LEFT;
+        return amiga != 0;
+    case SDL_SCANCODE_HELP:
+        if (amiga) *outInput = M12_MENU_INPUT_TURN_RIGHT;
+        return amiga != 0;
+    case SDL_SCANCODE_KP_5: *outInput = M12_MENU_INPUT_UP; return 1;
+    case SDL_SCANCODE_KP_2: *outInput = M12_MENU_INPUT_DOWN; return 1;
+    case SDL_SCANCODE_KP_1: *outInput = M12_MENU_INPUT_STRAFE_LEFT; return 1;
+    case SDL_SCANCODE_KP_3: *outInput = M12_MENU_INPUT_STRAFE_RIGHT; return 1;
+    case SDL_SCANCODE_KP_4: *outInput = M12_MENU_INPUT_TURN_LEFT; return 1;
+    case SDL_SCANCODE_KP_6: *outInput = M12_MENU_INPUT_TURN_RIGHT; return 1;
+    /* A removed binding must not fall through to the hard-coded host
+     * aliases below. F1-F4, Ctrl-S and modal keys retain their native path. */
+    case SDL_SCANCODE_UP: case SDL_SCANCODE_DOWN:
+    case SDL_SCANCODE_LEFT: case SDL_SCANCODE_RIGHT:
+    case SDL_SCANCODE_HOME: case SDL_SCANCODE_END:
+    case SDL_SCANCODE_W: case SDL_SCANCODE_A: case SDL_SCANCODE_S:
+    case SDL_SCANCODE_D: case SDL_SCANCODE_Q: case SDL_SCANCODE_E:
+        return 1;
+    default: return 0;
+    }
 }

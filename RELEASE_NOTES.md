@@ -25,6 +25,16 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Honor configured CSB movement keys during keydown and held movement.
+
+- Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.
+- Restore selected hero statistics on the DM2 Japanese FM Towns character sheet.
+- Restore DOS saved dungeon records and floor interactions from the saved world. An original-save regression covers opening an empty chest; broader saved-game and pixel parity remain open.
+
+- Preserve visible empty CSB wall inscriptions when selecting text.
+
+- Restore the DM2 FM Towns command-slot button behind the selected champion name.
+
 - Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
 - Allow CSB footprints on open fake walls without the random ornament bit.

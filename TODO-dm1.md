@@ -1,3 +1,14 @@
+## Normal-resource PC34 after native map 4 arrival (2026-12-21)
+
+The continuous original-media normal-resource replay now reaches map 4
+`(1,8,W)` at tick 30870 with HP 68/27/14, 12 native map 4 groups, 30 retained
+owners and unique key equipment ownership. Bounded controller choices use
+real movement, paid Vi, a native Worm Round and per-tick HP/event ledgers;
+they do not write resources or dungeon state. The map 4 riddle continuation
+still fails at tick 31040: IAIDO is at zero HP, with food -524 and stamina
+zero. Preserve the map 4 arrival as a verified milestone and find a
+source-paid route that keeps the party alive through the riddle and map 5.
+
 ## DM1 wall sensor visual verification
 
 Compare multi-sensor wall ornaments against a matching original-media frame.
@@ -7401,7 +7412,25 @@ The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
 isolated replay also obtains chest `0x2405` through the map7 upper pit,
 extracts Green Gem `0x2848`, opens Door98, and reaches map9 at tick32525.
-Continue from that native arrival without controlled poses or new resource
+An opt-in replay returns from that native map9 arrival to map8 `(9,9,N)`
+through the reciprocal stair and open Door98, then stores the Green Gem
+with both original objects uniquely carried. A later assisted replay
+reaches the six-plate approach at map8 `(16,3,E)` by public movement.
+The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
+distinct carried original items and launch native fireballs while the
+party escapes to the other row. The fourth and fifth plates at
+`(19,4)` and `(20,3)` accept reclaimed weights without a source CLEAR
+on removal. Solve the sixth plate and continue toward the RA Key from
+this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.
+
+PC 3.4 F0108 outer floor ornaments at D3L2/D3R2 are scheduled but
+missing from the nine-slot live floor renderer. ReDMCSB DUNVIEW.C
+F0676:6270/6284 and F0677:6337/6351 call F0108 for these views, including
+the front-door path. Original PC34 C696 C1500/C1501 anchors are (-19,69)
+and (243,69). Implement native-size placement and viewport clipping,
+including the right-side flip and recursive footprints. Check the distinct
+door-front ordinal and draw ordering in a public render-path regression
+before claiming pixel parity.

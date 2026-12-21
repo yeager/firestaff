@@ -1,3 +1,21 @@
+## CSB configured keyboard movement (2026-12-21)
+
+The gameplay keydown and held-key paths now resolve the same configured
+movement bindings, including keys outside the default layout. Native
+modal commands and modified shortcuts retain their dispatch. The default
+Clr/Home exception preserves CSB's right turn. The focused CSB binding
+and cadence checks passed on trv2. The full bridge test still fails two
+unrelated Nexus A/D assertions. Interactive input parity remains open.
+
+## CSB empty wall inscription selection (2026-12-21)
+
+ReDMCSB DUNGEON.C F0172 publishes each visible C02 to G0290 even
+when F0168 immediately encounters the text terminator. F0107 still
+processes the empty first line. Both front and wall-face receipts now
+preserve that selection. A two-C02 synthetic regression failed on the
+previous code and passed on trv2 after the correction. Occurrence in
+original media and interactive pixel parity remain unverified.
+
 ## CSB FM Towns entrance pointer zones (2026-12-21)
 
 COMMAND.C F0673 resolves the entrance mouse boxes from C696.

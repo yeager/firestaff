@@ -1,3 +1,24 @@
+## PC 3.4 multilingual scent window (2026-12-21)
+
+ReDMCSB F0267, F0331 and F0108 share the native scent window for I34E
+and I34M. The runtime now synchronizes this window and draws its C15
+footprints for both authenticated PC profiles. A focused M11 test covers
+I34M transport and decay on trv2. Complete original-frame footprint
+parity remains unverified.
+
+## Normal-resource PC34 map 4 arrival (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive reaches map 4
+`(1,8,W)` at tick 30870 through the native map 3 stair with all three
+champions alive (HP 68/27/14). The map 4 entry census finds 12 native groups,
+30 retained owners, and unique Gold, Ra, Teowand, flask and Throwing Star
+ownership. The final Worm 33 death produces its native Worm Round, which the
+party picks up and eats through public input at tick 27289. The controller
+uses finite, paid Vi casts and drinks, source movement, observed topology and
+one-tick input receipts; it writes no champion resources or dungeon state.
+The subsequent riddle route fails at tick 31040 with IAIDO at zero HP, so
+map 5 and a complete normal-resource campaign remain unverified.
+
 ## Modern DM1 Pain Rat study (2026-12-19)
 
 The [Pain Rat](assets-v2/creatures/modern3d/pain-rat-blender/README.md)
@@ -9594,6 +9615,72 @@ ordinary route inputs. The map9 floor search reports no chest square
 because the chest is carried in CHANI's action hand. This run uses the
 earlier HP, mana and stamina assists and does not establish a continuous
 normal-resource chest route or later map9 completion.
+
+A separate opt-in replay continued from that native map9 arrival. One
+ordinary north input returned through the reciprocal stair to map8
+`(10,4,N)` in one game tick. Live public movement crossed the already
+opened Door98 to `(9,9,N)` at tick32575; ordinary inventory input stowed
+the Green Gem, leaving the leader hand empty. The chest remained in
+CHANI's action hand and both original objects retained exactly one owner.
+No pose or resource write was used in this return. The RA Key route after
+this checkpoint remains unverified in the continuous assisted replay.
+
+A further opt-in original-media replay used public movement from that
+return point to the west approach of the six fireball pressure plates at
+map8 `(16,3,E)`. The live and terrain planners both found the route;
+the party arrived at tick32603 after two ordinary turns, with Door98 open
+and exactly one carried owner for the chest and Green Gem. No pose or
+resource write was used in this approach. The pressure-plate sequence
+itself and the RA Key route remain open in this continuous replay.
+
+A subsequent opt-in replay used ordinary inventory input to retrieve
+uniquely carried original item `0x2802`, stepped to `(17,3,E)`, and used
+the rendered front-floor drop to place it on the empty first plate at
+`(18,3)`. Source sensor261 SET targets launcher `(22,3)` cell3. The
+party immediately strafed south to `(17,4,E)` and observed a native
+fireball while the dropped item, chest and Green Gem each retained one
+owner. At tick32607 all three champions were alive with HP `35/45/8`.
+No pose or resource write was used in this new segment. The other five
+plates and the RA Key route remain open.
+
+The next opt-in original-media replay waited off row 3 for the first
+fireball to retire, retrieved a distinct carried original item `0x1827`,
+and dropped it onto lower plate `(18,4)` through the rendered front-floor
+input at tick32619. Source sensor258 SET targets launcher `(22,4)` cell3.
+An immediate ordinary north strafe reached `(17,3,E)` at tick32621;
+a native lower-row fireball launched while HP stayed `35/45/8`.
+The chest, Gem and both plate weights each retained one owner. No pose
+or resource write was used in this new segment. Four plates remain.
+
+A third opt-in replay selected actually carried original item `0x1810`
+after `0x287b` was unavailable. Once the first two projectiles and pending
+launcher events cleared, ordinary input stepped to `(18,3,E)`, dropped
+the item on `(19,3)` at tick32634, and immediately strafed south to
+`(18,4,E)` at tick32636. Source sensor262 SET targets launcher `(22,3)`
+cell3; its native upper-row fireball launched. HP stayed `35/45/8`, and
+the chest, Gem and all three plate weights retained one owner each.
+No pose or resource write was used in this segment. Three plates remain.
+
+At the fourth plate, the party had no spare item from the original
+candidate list. A further opt-in original-media replay used rendered
+floor input to reclaim `0x1827` from plate `(18,4)`. Source sensor258
+remained SET and queued no CLEAR on removal. Ordinary movement returned
+to `(18,4,E)`, then front-floor input dropped the same uniquely owned
+item on `(19,4)` at tick32652. Sensor259 SET targets lower launcher
+`(22,4)` cell3. An immediate north strafe reached `(18,3,E)` at
+tick32654 and a native lower-row fireball launched. HP was `36/45/8`;
+the +1 arose during ordinary ticks. The chest, Gem and reused weight
+each retained one owner. Plate `(18,4)` is now empty while its prior
+SET persists. No pose or resource write was used. Two plates remain.
+
+A fifth opt-in original-media replay reclaimed item `0x1810` from
+third plate `(19,3)` through rendered floor input. Sensor262 queued
+no CLEAR. The party then dropped the same uniquely owned item on
+fifth plate `(20,3)` at tick32668. Sensor263 SET targets upper launcher
+`(22,3)` cell3. An immediate south strafe reached `(19,4,E)` at
+tick32670 while the native upper fireball launched. HP stayed
+`36/45/8`; the chest and Green Gem retained unique owners. No pose
+or resource write was used. One plate remains.
 
 ## PC 3.4 teleporter field packing
 

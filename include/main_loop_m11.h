@@ -282,6 +282,10 @@ int M11_InputSourceSupportsHeldMotion(const char* sourceId, int active);
 int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
                                    uint32_t elapsedMs, uint32_t intervalMs);
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count);
+/* Resolve CSB gameplay movement through the configured host bindings. Returns
+   1 for a movement key (including a deliberately unbound default key). */
+int M11_CsbMotionInputForScancode(SDL_Scancode scancode, int amiga,
+                                   M12_MenuInput *outInput);
 
 /* V1 original and V2.0 filtered both present the source-locked 320x200 glyph
    layer.  They must stay nearest-neighbor so small original glyphs such as DM1

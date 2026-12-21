@@ -7,8 +7,8 @@ Native English DM1 tests cover Luck during monster attacks, Giggler theft,
 inventory effects, projectile-pool reclamation and source hand/payment order.
 The reclamation tests cover constructed native and paid-caller cases. A
 continuous original-media DOS 3.4 replay with normal resources now reaches
-the map 3 prisoner release and verifies the four resident Worm transports.
-Its map 4 handoff and full normal-resource campaign remain open.
+map 4 through the original prisoner route and verifies the resident Worm
+transports. The later map 4 riddle and full normal-resource campaign remain open.
 In a separate resource-assisted replay, ordinary input now carries the same
 recruited party through the map 8 west doors and original stair into map 9.
 
@@ -41,7 +41,7 @@ verified native handoff. Full campaign, save and visual parity remain active wor
 Start with the edition-specific status below before choosing a campaign.
 A current local DOS PC34 DM1 replay reaches authenticated END from Hall of
 Champions with explicit HP/mana/stamina test assists. The normal-resource
-replay reaches the map 3 prisoner release. Full parity remains open. Other
+replay reaches map 4. Full parity remains open. Other
 campaigns remain bounded routes. Original game files are required; a BIOS or
 emulator is not.
 
@@ -64,9 +64,9 @@ Presentation acknowledgement is headless. Normal-resource loss, physical SDL,
 audible completion and genuine saved-game restart remain unverified. Full
 campaign and game/platform parity remain open.
 
-The normal-resource replay passes the first Gold gate, map 2 puzzles and
-the map 3 prisoner release. Resident Worm combat, the map 4 handoff and
-full campaign remain unverified without resource assistance.
+The normal-resource replay passes the first Gold gate, map 2 puzzles, the
+map 3 prisoner release and the native map 4 stair. The later map 4 riddle
+and full campaign remain unverified without resource assistance.
 
 ## Current status
 
@@ -74,13 +74,13 @@ Original English DM1 input preserves accepted commands in one queue, with
 focused raw keyboard and mouse-hold controls. The assisted original-media
 DOS 3.4 campaign reaches native Chaos FUSE and authenticated END phase 4;
 its resource assists and dummy SDL drivers are recorded separately. The
-normal-resource replay reaches the map 3 prisoner release with all three
-champions alive. Resident combat, the map 4 handoff and unassisted ending
-remain open, as do physical presentation, audio and broader edition parity.
+normal-resource replay reaches map 4 with all three champions alive. The
+later map 4 riddle and unassisted ending remain open, as do physical
+presentation, audio and broader edition parity.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | DOS PC34 normal-resource replay passes the original map 3 Door55/Door54 route and prisoner release with four verified resident transports. A separate assisted Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4. Startup and selected source behavior have focused coverage on other editions. | Resident Worm combat, the map 4 handoff, full unassisted campaign, physical presentation/audio and edition-wide parity remain open. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | DOS PC34 normal-resource replay passes the original map 3 Door55/Door54 route, prisoner release, resident Worm corridor and native map 4 stair. A separate assisted Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4. Startup and selected source behavior have focused coverage on other editions. | The later map 4 riddle, full unassisted campaign, physical presentation/audio and edition-wide parity remain open. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and source-traced bounded title, Continue, saved-state and VDP scene projections. | Playable New Game/Continue dungeon handoff and full scene/gameplay rendering remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -245,9 +245,10 @@ See [the test, evidence and limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Current normal-resource PC34 checkpoint (2026-12-20) | Continuous original-media replay passes map 2 and map 3 west food, kills both generated Door55 Worms by native button input, cures poison with paid potions, and releases the prisoner with an actual Throwing Star. Four resident Worms retain their original HP, possessions, AI owners and source history at map3 `(7,3,S)`, T29049. | The resident fight, map 4 stair handoff and full unassisted ending remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
+| Current normal-resource PC34 checkpoint (2026-12-21) | Continuous original-media replay passes resident Worm combat and reaches map4 `(1,8,W)` at T30870 with HP68/27/14. Native arrival retains 12 map4 groups and 30 owned items. The controller uses paid potions and public input without resource or dungeon-state writes. | IAIDO has zero HP at the later map4 riddle frontier, T31040; map5 and full unassisted completion remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
+| Earlier normal-resource PC34 checkpoint (2026-12-20) | Continuous original-media replay passes map 2 and map 3 west food, kills both generated Door55 Worms by native button input, cures poison with paid potions, and releases the prisoner with an actual Throwing Star. Four resident Worms retain their original HP, possessions, AI owners and source history at map3 `(7,3,S)`, T29049. | The later map 4 handoff is documented in the current checkpoint above. |
 | Assisted PC34 map 9 stair (2026-12-21) | Original-media replay reads the map 8 Lightning Bolt scroll through native inventory eye input, waits for the original Pain Rats to vacate Door122's corridor, opens Doors122 and 132 by rendered clicks, then reaches map 9 through the original stair at T32455. | Earlier HP, mana and stamina assists apply. The chest at map8 `(9,7)` remains on the floor; this does not verify its pickup or a normal-resource map 9 route. |
-| Assisted PC34 chest route (2026-12-21) | A later original-media replay takes the upper stair and original pit onto the map8 chest, extracts its Green Gem, opens Door98 through its source sensor, and reaches map9 by the native stair at T32525. | Earlier resource assists apply. This is a bounded chest-route probe; normal-resource survival and later map9 continuation remain open. |
+| Assisted PC34 chest route (2026-12-21) | A later original-media replay takes the upper stair and original pit onto the map8 chest, extracts its Green Gem, opens Door98 through its source sensor, and reaches map9 by the native stair at T32525. A reciprocal stair input returns to map8; the party activates five pressure plates, reusing original weights without clearing their earlier sensors, and escapes the fireball lanes. | Earlier resource assists apply. This is a bounded probe; normal-resource survival, the sixth plate, and RA Key continuation remain open. |
 | Current assisted PC34 ending (2026-12-20) | The original-media Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4 at T66804; the runner exits 0 and checks unchanged media, profile and binary hashes. | Explicit resource assists and dummy SDL video/audio apply. Physical presentation, unassisted completion and remaining editions are unverified. |
 | Normal-resource diagnostic (2026-12-12) | Avoids the fatal prisoner stair approach and passes the recovery-counter stop through actual F0331 phases; all three remain alive at map3 T31214. | Still exits 1 when retreat is blocked and an artificial stamina reserve refuses a strike; no map4 handoff or complete normal-resource campaign. See [the diagnostic profile](docs/testing/campaign_parity_procedure.md#normal-resource-diagnostic-profile). |
 | Fresh assisted PC34 campaign (2026-12-12) | Continuous HoC-to-END, native phase4 at T69396; 900 frames, 43 queued sounds, completed and uninterrupted. Exit 0; process reaped. | Explicit resource assists; dummy-driver transport. Normal resources, physical presentation/audio, manual UX and remaining editions are unverified. |

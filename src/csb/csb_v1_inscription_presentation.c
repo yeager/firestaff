@@ -81,6 +81,15 @@ int csb_v1_m648_decode_glyphs(const CSB_V1_RuntimeProfile *runtime,
 static int csb_v1_inscription_decode_selected(
     const CSB_V1_RuntimeProfile *runtime, uint16_t thing, char text[256])
 {
+    uint8_t empty_glyphs[2];
+    size_t empty_size = 0u;
+    /* F0172 publishes every visible C02, even when F0168 immediately
+     * encounters code 31. F0107 then draws an empty first line. */
+    if (csb_v1_m648_decode_glyphs(runtime, thing, empty_glyphs,
+            sizeof(empty_glyphs), &empty_size) && empty_size == 1u) {
+        text[0] = '\0';
+        return 1;
+    }
     if (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
         uint8_t glyphs[256];
         size_t size;
@@ -2305,7 +2314,7 @@ int csb_v1_wall_aspect_inscription_receipt(
         lines = 1;
         for (size_t i = 0u; i < count; ++i) if (glyphs[i] == 0x80u) ++lines;
         if (lines > 4) lines = 4;
-    } else lines = csb_v1_text_line_count(decoded);
+    } else lines = decoded[0] ? csb_v1_text_line_count(decoded) : 1;
     if (lines < 1) return 0;
     out->valid = 1;
     out->view_wall_index = view_wall_index;
