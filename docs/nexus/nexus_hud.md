@@ -491,3 +491,11 @@ values before writing any pixels. An invalid final slot leaves the entire
 output unchanged. The full-profile helpers retain their partial-group
 behavior. The real-data test covers both the invalid final slot and the
 pinned partial-health capture.
+
+The verified gameplay capture profile reserves the eight STABG stat colors
+at CRAM indices `0x11/0x13`, `0x21/0x23`, `0x31/0x33` and
+`0x41/0x43`. Session installation and capture refresh restore these words
+from the authenticated STABG palette in the session's private CRAM. Other
+entries remain owned by the display producer. The reservation is opt-in for
+other HUD inputs. The cold-game integration test corrupts the supplied words
+and checks restoration on both paths while preserving the supplied capture.

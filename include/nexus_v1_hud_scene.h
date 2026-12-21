@@ -94,6 +94,8 @@ typedef struct {
     int name_source_verified;
     /* Installation may restore the caller-reserved retail STABG bank. */
     int initialize_stabg_tiles;
+    /* Caller reserves the stat color entries in CRAM. */
+    int initialize_stabg_stat_palette;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

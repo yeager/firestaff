@@ -35,6 +35,10 @@ int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t dm_size,
  * must reserve the 791-tile span for STABG before calling. */
 int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
     uint8_t *vram, size_t vram_size);
+/* Restore the eight source colors used by the four live stat groups.
+ * The caller reserves these CRAM entries. Failure leaves CRAM unchanged. */
+int nexus_v1_stabg_nbg2_initialize_stat_palette(const Nexus_UI_Manager *manager,
+    uint8_t *cram, size_t cram_size);
 /* Borrow the authenticated 791-tile bank while the manager remains alive. */
 const uint8_t *nexus_v1_stabg_nbg2_tiles(const Nexus_UI_Manager *manager);
 

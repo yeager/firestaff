@@ -560,6 +560,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     if (display) {
         Nexus_V1_Vdp2SceneInput hud_display = *display;
         uint8_t *hud_vram = NULL;
+        uint8_t hud_cram[4096];
         if (s->hud.initialize_stabg_tiles &&
             !(stabg_tiles = nexus_v1_stabg_nbg2_tiles(s->hud.ui))) {
             free(owned_lines); return 0;
@@ -578,6 +579,14 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
                 memcpy(back_table, hud_vram + 0x7f000U, sizeof(back_table));
             }
             hud_display.vram = hud_vram;
+        }
+        if (s->hud.initialize_stabg_stat_palette) {
+            memcpy(hud_cram, display->cram, sizeof(hud_cram));
+            if (!nexus_v1_stabg_nbg2_initialize_stat_palette(s->hud.ui,
+                    hud_cram, sizeof(hud_cram))) {
+                free(hud_vram); free(owned_lines); return 0;
+            }
+            hud_display.cram = hud_cram;
         }
         captured_hud = s->hud;
         if (!nexus_v1_hud_scene_bind_capture(&captured_hud, &hud_display)) {
@@ -609,6 +618,9 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         if (stabg_tiles) memcpy(s->display_vram + 0x64000U, stabg_tiles, 791U * 64U);
         if (s->initialize_back_table) memcpy(s->display_vram + 0x7f000U, back_table, sizeof(back_table));
         memmove(s->display_cram, display->cram, sizeof(s->display_cram));
+        if (s->hud.initialize_stabg_stat_palette)
+            (void)nexus_v1_stabg_nbg2_initialize_stat_palette(s->hud.ui,
+                s->display_cram, sizeof(s->display_cram));
         memmove(s->display_registers, display->registers, sizeof(s->display_registers));
         s->hud = captured_hud;
     } else memcpy(s->display_registers, shadow_registers, sizeof(shadow_registers));
@@ -803,6 +815,9 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     if (hud.initialize_stabg_tiles && (!verified_ram || hud.name_page_base != 0x60000U ||
         !nexus_v1_stabg_nbg2_initialize_tiles(hud.ui, session->display_vram,
             sizeof(session->display_vram)))) goto fail;
+    if (hud.initialize_stabg_stat_palette && (!verified_ram ||
+        !nexus_v1_stabg_nbg2_initialize_stat_palette(hud.ui, session->display_cram,
+            sizeof(session->display_cram)))) goto fail;
     session->display.display = &session->display_surface;
     session->display.vram = session->display_vram;
     session->display.cram = session->display_cram;

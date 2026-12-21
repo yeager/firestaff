@@ -79,6 +79,23 @@ int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
     return 1;
 }
 
+int nexus_v1_stabg_nbg2_initialize_stat_palette(const Nexus_UI_Manager *manager,
+    uint8_t *cram, size_t cram_size)
+{
+    const Nexus_UI_Surface *surface;
+    unsigned slot, entry;
+    if (!nexus_v1_stabg_nbg2_tiles(manager) || !cram || cram_size != 4096U)
+        return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    for (slot = 1; slot <= 4; ++slot) for (entry = 1; entry <= 3; entry += 2) {
+        unsigned index = slot * 16U + entry;
+        uint16_t color = surface->source_palette_bgr555[index];
+        cram[index * 2U] = (uint8_t)(color >> 8);
+        cram[index * 2U + 1U] = (uint8_t)color;
+    }
+    return 1;
+}
+
 int nexus_v1_stabg_nbg2_upload_retail(const Nexus_UI_Manager *manager,
     const int *maps, size_t count, uint8_t *vram, size_t vram_size,
     uint8_t *cram, size_t cram_size, uint32_t page)

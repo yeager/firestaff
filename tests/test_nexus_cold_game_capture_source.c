@@ -16,6 +16,8 @@ typedef struct {
     Nexus_V1_GameplayCaptureSource *source;
     uint8_t vram[0x80000];
     uint8_t vdp2[0x80000];
+    uint8_t cram[4096];
+    const uint8_t *original_cram;
     Nexus_V1_Vdp2SceneInput display;
     const uint8_t *original_vdp2;
     int omit_vram;
@@ -31,6 +33,11 @@ static int provide_modified_vram(Nexus_V1_Engine *engine, void *context,
             profile, seed, ram, size)) return 0;
     fixture->display = *profile->display;
     fixture->original_vdp2 = fixture->display.vram;
+    fixture->original_cram = fixture->display.cram;
+    memcpy(fixture->cram, fixture->original_cram, sizeof(fixture->cram));
+    for (unsigned slot = 1; slot <= 4; ++slot) for (unsigned entry = 1; entry <= 3; entry += 2)
+        memset(fixture->cram + (slot * 16U + entry) * 2U, 0x5a, 2);
+    fixture->display.cram = fixture->cram;
     memcpy(fixture->vdp2, fixture->original_vdp2, sizeof(fixture->vdp2));
     memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
     memset(fixture->vdp2 + 0x7f000U, 0x5a, 224U * 2U);
@@ -66,6 +73,11 @@ static int check_rebuilt_shade(Nexus_V1_Engine *engine, const ShadeRebuildFixtur
             fixture->original_vdp2 + 0x7f000u, 224U * 2U) ||
         fixture->vdp2[0x7f000u] != 0x5aU ||
         fixture->vdp2[0x64000u] != 0x5aU) return 0;
+    for (unsigned slot = 1; slot <= 4; ++slot) for (unsigned entry = 1; entry <= 3; entry += 2) {
+        size_t pos = (slot * 16U + entry) * 2U;
+        if (memcmp(engine->viewport->source_scene->scene->display->cram + pos,
+                fixture->original_cram + pos, 2) || fixture->cram[pos] != 0x5a) return 0;
+    }
     for (i = 0; i < 32; ++i)
         if (bank->vram_bus[i] || fixture->vram[i] != 0xa5u) return 0;
     for (i = 0; i < 32; ++i) {
@@ -180,6 +192,8 @@ static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size
     if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
     memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
     memset(fixture->vdp2 + 0x7f000U, 0x5a, 224U * 2U);
+    for (unsigned slot = 1; slot <= 4; ++slot) for (unsigned entry = 1; entry <= 3; entry += 2)
+        memset(fixture->cram + (slot * 16U + entry) * 2U, 0x5a, 2);
     if (!nexus_v1_gameplay_session_update_from_capture(engine, changed, size, 1,
             &fixture->display) ||
         memcmp(engine->viewport->source_scene->scene->display->vram + 0x64000U,
@@ -188,6 +202,11 @@ static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size
             fixture->original_vdp2 + 0x7f000U, 224U * 2U) ||
         fixture->vdp2[0x7f000U] != 0x5aU ||
         fixture->vdp2[0x64040U] != 0x5aU) goto done;
+    for (unsigned slot = 1; slot <= 4; ++slot) for (unsigned entry = 1; entry <= 3; entry += 2) {
+        size_t pos = (slot * 16U + entry) * 2U;
+        if (memcmp(engine->viewport->source_scene->scene->display->cram + pos,
+                fixture->original_cram + pos, 2) || fixture->cram[pos] != 0x5a) goto done;
+    }
     nexus_viewport_render(engine->viewport, engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
     changed[0x972bf] |= 8u;
