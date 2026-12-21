@@ -223,6 +223,11 @@ callback return. The test checks the retail instruction bytes and exercises
 both available and full queues. A live callback invocation has yet to be
 captured in Ymir.
 
+The entry-capture test also resolves the SH-2 allocation call at
+0602a12a. Its arguments include R4=0604b780, R5=0, R6=0602a242 and R7=3.
+The return value is used as the window object. Allocation state remains
+caller-owned, and the argument meanings remain unresolved.
+
 ## Host ring input
 
 `nexus_v1_magic_composer_input` resolves a direction edge or pointer click
