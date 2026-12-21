@@ -499,3 +499,12 @@ from the authenticated STABG palette in the session's private CRAM. Other
 entries remain owned by the display producer. The reservation is opt-in for
 other HUD inputs. The cold-game integration test corrupts the supplied words
 and checks restoration on both paths while preserving the supplied capture.
+
+The verified gameplay session now loads and authenticates FACE.BIN and
+stages the current party's portraits in the reserved VDP2 spans during HUD
+preparation. The HUD workspace caches each decoded slot until its portrait
+index or immutable source changes. The real-media test compares all four
+slots and palettes with the independent batch uploader, checks cache reuse,
+and verifies that an invalid final portrait leaves both memory views intact.
+This establishes staging during gameplay. Visible portrait placement and
+pattern references still require a matching source-bound display trace.

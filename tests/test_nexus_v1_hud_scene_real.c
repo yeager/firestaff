@@ -1,5 +1,6 @@
 #include "nexus_v1_hud_scene.h"
 #include "nexus_v1_stabg_nbg2.h"
+#include "asset_find_by_hash.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,42 @@ static uint64_t fingerprint(const uint8_t *bytes, size_t size)
         hash ^= bytes[i]; hash *= UINT64_C(1099511628211);
     }
     return hash;
+}
+
+static int verify_face_staging(const char *directory, const Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_HudSceneWorkspace *workspace = nexus_v1_hud_scene_workspace_create();
+    Nexus_V1_HudSceneInput hud = {0};
+    Nexus_V1_ChampionPool changed = *pool;
+    uint8_t *face = malloc(45104U), *actual = malloc(0x80000U), *expected = malloc(0x80000U);
+    uint8_t cram[4096], reference[4096];
+    char path[4096];
+    int ok = 0, n;
+    if (!directory || !workspace || !face || !actual || !expected) goto done;
+    changed.leader_index = 0;
+    n = snprintf(path, sizeof(path), "%s/FACE.BIN", directory);
+    if (n < 0 || (size_t)n >= sizeof(path) || !read_file(path, face, 45104U) ||
+        !asset_memory_matches_md5(face, 45104U, "bd9ca16ea68043984e2804067b6cd66f")) goto done;
+    hud.face_source = face; hud.face_source_size = 45104;
+    hud.stat_pool = &changed; hud.party_count = (size_t)changed.party_count;
+    memset(actual, 0x5a, 0x80000U); memset(expected, 0x5a, 0x80000U);
+    memset(cram, 0x5a, sizeof(cram)); memset(reference, 0x5a, sizeof(reference));
+    if (!nexus_v1_hud_scene_upload_party_faces(&changed, face, 45104,
+            expected, 0x80000U, reference, sizeof(reference))) goto done;
+    for (int pass = 0; pass < 2; ++pass) {
+        if (!nexus_v1_hud_scene_stage_faces(&hud, workspace, actual, 0x80000U,
+                cram, sizeof(cram)) || memcmp(actual, expected, 0x80000U) ||
+            memcmp(cram, reference, sizeof(cram))) goto done;
+    }
+    changed.champions[changed.party[changed.party_count - 1]].portrait_index = 20;
+    if (nexus_v1_hud_scene_stage_faces(&hud, workspace, actual, 0x80000U,
+            cram, sizeof(cram)) || memcmp(actual, expected, 0x80000U) ||
+        memcmp(cram, reference, sizeof(cram))) goto done;
+    ok = 1;
+done:
+    nexus_v1_hud_scene_workspace_destroy(workspace);
+    free(face); free(actual); free(expected);
+    return ok;
 }
 
 static int verify_partial_composition(const char *dir, const Nexus_V1_Vdp2SceneInput *base,
@@ -204,6 +241,7 @@ int main(void)
                 pool.party[count++] = row;
         }
         pool.party_count = count;
+        if (ok) ok = count == 4 && verify_face_staging(getenv("FIRESTAFF_NEXUS_DATA_DIR"), &pool);
         if (ok) ok = count == 4 && nexus_v1_hud_build_full_stat_indices(&ui, bars,
             &pool, &scene, indices, NEXUS_FB_W * NEXUS_FB_H) == 4 &&
             indices[18U * NEXUS_FB_W + 17U] == 0x13U;

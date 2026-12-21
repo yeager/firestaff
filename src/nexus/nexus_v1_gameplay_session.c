@@ -6,6 +6,8 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_stabg_nbg2.h"
+#include "nexus_v1_face_bin.h"
+#include "asset_find_by_hash.h"
 #include "nexus_v1_title_nbg0_source.h"
 
 #include <stdlib.h>
@@ -296,6 +298,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_SceneTextureResources *textures;
     Nexus_V1_MagicRingOverlay magic_ring;
     uint8_t *magic_menu;
+    uint8_t *face_source;
     /* A successful join is reusable while the owned menu and display state
      * remain identical. Keep copies independent of the mutable display. */
     uint8_t magic_palette_cram[4096], magic_palette_registers[0x120];
@@ -313,6 +316,7 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     free(session->capture_descriptors);
     free(session->owned_lines);
     free(session->magic_menu);
+    free(session->face_source);
     free(session);
 }
 
@@ -843,6 +847,19 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
     }
     session->hud = hud;
     session->hud.scene = &session->display;
+    if (hud.initialize_face_slots) {
+        if (!verified_ram) goto fail;
+        const char *hash = nexus_v1_known_file_md5("FACE.BIN");
+        Nexus_V1_FaceBinHeader face_header;
+        int face_size = 0;
+        session->face_source = nexus_v1_read_file(engine, "FACE.BIN", &face_size);
+        if (!session->face_source || face_size <= 0 || !hash ||
+            !asset_memory_matches_md5(session->face_source, (size_t)face_size, hash) ||
+            !nexus_v1_face_bin_parse_header(session->face_source, face_size, &face_header) ||
+            face_header.portrait_count != NEXUS_FACE_BIN_PORTRAIT_COUNT) goto fail;
+        session->hud.face_source = session->face_source;
+        session->hud.face_source_size = face_size;
+    }
     if (verified_ram && source->dm) {
         session->hud.name_source_dm = source->dm;
         session->hud.name_source_dm_size = source->dm_size;

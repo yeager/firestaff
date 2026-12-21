@@ -96,7 +96,20 @@ typedef struct {
     int initialize_stabg_tiles;
     /* Caller reserves the stat color entries in CRAM. */
     int initialize_stabg_stat_palette;
+    /* Reserve the four FACE.BIN staging spans and palettes. */
+    int initialize_face_slots;
+    /* Optional immutable, authenticated FACE.BIN. Its four staging spans
+     * and palettes are reserved by the caller. */
+    const uint8_t *face_source;
+    int face_source_size;
 } Nexus_V1_HudSceneInput;
+
+/* Stage the active party's portraits in caller-owned VDP2 memory. The
+ * workspace caches decoded slots. Source bytes must remain immutable.
+ * Failure leaves VRAM and CRAM unchanged. */
+int nexus_v1_hud_scene_stage_faces(const Nexus_V1_HudSceneInput *input,
+    Nexus_V1_HudSceneWorkspace *workspace, uint8_t *vram, size_t vram_size,
+    uint8_t *cram, size_t cram_size);
 
 typedef struct {
     Nexus_V1_Vdp1YmirCaptureReceipt marker;
