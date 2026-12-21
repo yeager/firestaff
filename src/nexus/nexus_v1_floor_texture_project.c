@@ -403,13 +403,16 @@ int nexus_v1_structure1f12_schedule_from_work_ram(const uint8_t *dgn, size_t dgn
             window->x + window->width - 1u, window->z + window->height - 1u,
             slots, rows, grid, placements, n, &n)) goto done;
     for (unsigned pass = 0; pass < (output ? 2u : 1u); ++pass) {
-        size_t node = 1u, written = 0;
+        size_t node = 1u, written = 0, textures = 0;
         for (size_t i = 0; i < n; ++i) {
             const Nexus_V1_ScenePlacement *p = &placements[i];
             if (p->family == NEXUS_V1_PLACEMENT_STRUCTURE1F12) {
-                if (pass) output[written] = (Nexus_V1_Structure1F12Order){p->source_index, (uint32_t)node, p->mesh_index};
+                if (textures > UINT32_MAX) goto done;
+                if (pass) output[written] = (Nexus_V1_Structure1F12Order){p->source_index, (uint32_t)node, p->mesh_index, (uint32_t)textures};
                 ++written;
-            } else if (p->family != NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) {
+            } else if (p->family == NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) {
+                ++textures;
+            } else {
                 const Nexus_V1_TitleSceneNode *model;
                 if (p->family > NEXUS_V1_PLACEMENT_FLOOR_DECORATION || node >= node_count-1u) goto done;
                 model = &nodes[node++].node;
@@ -498,7 +501,10 @@ int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
         !nexus_v1_fixed_compose(view, parent_world, root_world) ||
         memcmp(root_world, nodes[0].view, sizeof(root_world)) ||
         !nexus_v1_floor_texture_schedule_from_work_ram(dgn, dgn_size, ram, ram_size,
-            verified, window, nodes, node_count, order, capacity, &count) || !order) return 0;
+            verified, window, nodes, node_count, order, capacity, &count) || !order ||
+        !nexus_v1_structure1f12_schedule_from_work_ram(dgn, dgn_size, ram, ram_size,
+            verified, window, nodes, node_count, result.procedural_order,
+            NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY, &result.render.procedural_count)) return 0;
     result.render.order = order;
     result.render.count = count;
     result.render.window = *window;
@@ -516,5 +522,6 @@ int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
     *binding = result;
     binding->render.live.parent_world = binding->parent_world;
     binding->render.live.camera_view = binding->camera_view;
+    binding->render.procedural_order = binding->procedural_order;
     return 1;
 }

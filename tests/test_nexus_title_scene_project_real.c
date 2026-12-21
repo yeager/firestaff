@@ -43,6 +43,7 @@
 #include <string.h>
 
 enum { CAP = 8192 };
+static int procedural_capture_tested;
 
 static int verify_title_session_bootstrap(const Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
@@ -4230,6 +4231,76 @@ int main(int argc, char **argv)
                                                             free(moved_ram);
                                                         }
                                                     }
+                                                    {
+                                                        const char *root12 = getenv("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR");
+                                                        if (root12 && *root12) {
+                                                            uint8_t *parts12[5] = {NULL};
+                                                            const char *names12[5] = {"wram-hi.bin", "vdp1-vram.bin",
+                                                                "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+                                                            const int sizes12[5] = {0x100000, 0x80000, 0x80000, 0x1000, 512};
+                                                            Nexus_V1_SceneCamera camera12;
+                                                            Nexus_V1_Structure1F12Order order12[256];
+                                                            int32_t position12[3];
+                                                            size_t n12 = 0, count12 = 0;
+                                                            uint32_t placement12;
+                                                            for (part = 0; part < 5; ++part) {
+                                                                written = snprintf(path, sizeof(path), "%s/%s", root12, names12[part]);
+                                                                if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                    !(parts12[part] = load(path, &vram_bytes)) ||
+                                                                    vram_bytes != sizes12[part]) return 240;
+                                                            }
+                                                            placement12 = longword(parts12[0] + 0x64564);
+                                                            if (placement12 < 0x06000000u || placement12 > 0x060ffff0u ||
+                                                                !nexus_v1_scene_camera_decode(parts12[0] + 0x9707c,
+                                                                    0x100000u - 0x9707cu, &camera12) ||
+                                                                !nexus_v1_saturn_placement_position(parts12[0] +
+                                                                    (placement12 - 0x06000000u), 16, camera12.origin_translation[1],
+                                                                    position12) || !captured_light_direction(parts12[0], dm,
+                                                                    (size_t)dm_size)) return 241;
+                                                            memcpy(level_vram, parts12[1], sizeof(level_vram));
+                                                            for (byte = 0; byte < sizeof(level_vram); byte += 2) {
+                                                                level_vram_le[byte] = level_vram[byte + 1];
+                                                                level_vram_le[byte + 1] = level_vram[byte];
+                                                            }
+                                                            first = (size_t)(parts12[0][0x49b0a] << 8 | parts12[0][0x49b0b]);
+                                                            level_bank.descriptors = parts12[0] + 0x4be44 + first * 10u;
+                                                            level_candidates.bank.descriptors = level_bank.descriptors;
+                                                            level_candidates.remap = parts12[0] + 0x747a8;
+                                                            level_candidates.remap_size = 0x100000u - 0x747a8u;
+                                                            for (part = 0; part < 3; ++part)
+                                                                captured_direction[part] = (int32_t)longword(
+                                                                    parts12[0] + 0x97070 + (size_t)part * 4u);
+                                                            game_display.vram = parts12[2];
+                                                            game_display.cram = parts12[3];
+                                                            game_display.registers = parts12[4];
+                                                            game_scene.work_ram_high = parts12[0];
+                                                            game_scene.work_ram_size = 0x100000u;
+                                                            game_scene.work_ram_scene_verified = 1;
+                                                            game_scene.live_grid_required = 1;
+                                                            game_scene.bind_live_floor_textures = 1;
+                                                            game_scene.near_depth = (int32_t)longword(parts12[0] + 0x96880);
+                                                            game_scene.depth_shift = (int32_t)longword(parts12[0] + 0x96884);
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                    &game_scene, &work, &game, 1, 5, &camera12,
+                                                                    position12, camera12.angles, 0, 0, dm,
+                                                                    (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                                    &live_camera, &live_window, &gameplay)) return 242;
+                                                            while (n12 < 128 && !(n12 && live_nodes[n12].node.mesh_source ==
+                                                                    NEXUS_V1_SCENE_BUILTIN_MESH &&
+                                                                    live_nodes[n12].node.mesh_index == 2u)) ++n12;
+                                                            if (n12 == 128 || !nexus_v1_structure1f12_schedule_from_work_ram(
+                                                                    game_scene.dgn, (size_t)game_scene.dgn_size, parts12[0],
+                                                                    0x100000u, 1, &live_window, live_nodes, n12 + 1u,
+                                                                    order12, 256, &count12) || !count12) return 243;
+                                                            if (order12[0].kind != 0u) return 245;
+                                                            printf("Live procedural scene: %zu kind-zero slots processed\n",
+                                                                count12);
+                                                            procedural_capture_tested = 1;
+                                                            for (part = 0; part < 5; ++part) free(parts12[part]);
+                                                        }
+                                                    }
                                                     game_display = saved_display;
                                                     for (part = 0; part < 3; ++part) free(display_parts[part]);
                                                     free(captured_vram);
@@ -5568,6 +5639,7 @@ int main(int argc, char **argv)
     if (getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") &&
         *getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") && !loader_pose_verified) return 214;
     if (getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR") && !scene_update_tested) return 238;
+    if (getenv("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR") && !procedural_capture_tested) return 244;
     if (getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM") && !moved_scene_update_tested) return 239;
     if (getenv("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR") && !display_update_tested) return 247;
     if (getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR") && !launcher_capture_tested) return 255;

@@ -140,6 +140,21 @@ def main():
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256: {path}")
     moved_capture = os.environ.get("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR")
+    procedural_capture = os.environ.get("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR")
+    if procedural_capture:
+        if not new_game or not os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR"):
+            raise ValueError("Procedural capture requires New Game and frame 300 evidence")
+        hashes = {
+            "wram-hi.bin": "06ccf86adc2cbf1ac89d70f20a61c030fef51e90b97fe100bca63179aa81edf8",
+            "vdp1-vram.bin": "e5ecc531e4b5abf0747db3539ef91d930e9433dfdbd01e546c9b1def8f17322d",
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "519311c6165a6661a552aa0d53625c3e98786862867aac984463477352258a1c",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in hashes.items():
+            path = Path(procedural_capture) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected procedural capture SHA-256: {path}")
     if moved_capture:
         if not new_game:
             raise ValueError("Moved capture requires the New Game capture")

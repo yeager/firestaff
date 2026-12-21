@@ -296,6 +296,18 @@ at fixed addresses until rendering finishes. The LEV08 test checks a valid
 binding and rejects a graph with a modified root matrix. The binding is limited
 to the supported index-zero parent and linked root.
 
+The binding also schedules type-0x12 slots in traversal order. Each entry
+records the number of preceding floor textures, allowing the renderer to
+interleave both families before the corresponding model node. The renderer
+reconstructs and checks this order against work RAM before drawing. Kinds zero
+through two use the procedural quad path and kind three uses the DGN mesh
+projection path. Kind-three selector 255 remains unsupported.
+
+The authenticated geometry capture configured through
+`FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR` exercises the live kind-zero path
+through scene rendering. Its test checks scheduling and successful processing.
+It does not establish pixel parity for that slot.
+
 The gameplay session enables `bind_live_floor_textures` for verified work-RAM
 scenes. Rendering resolves the binding after building the live graph. A root,
 matrix or schedule mismatch rejects the frame. The order workspace supports

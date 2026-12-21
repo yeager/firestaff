@@ -295,6 +295,39 @@ int main(int argc, char **argv)
                         sizeof(ram), 1, &window, transforms, graph_count, order, 256, &order_count)) {
                     free(vram); return 35;
                 }
+                {
+                    uint32_t first, total;
+                    uint32_t context = read_be32(ram + 0x6457c) - 0x06000000u;
+                    const uint8_t *slots = ram + (read_be32(ram + context + 0x28) - 0x06000000u);
+                    const uint8_t *rows = ram + (read_be32(ram + context + 0x24) - 0x06000000u);
+                    const uint8_t *grid = ram + (read_be32(ram + context + 0x14) - 0x06000000u);
+                    Nexus_V1_ScenePlacement *placements = NULL;
+                    size_t n = 0, textures = 0, k = 0, nodes_seen = 1;
+                    if (!nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total) ||
+                        !nexus_v1_scene_placement_list_live_with_procedural(dgn, sizeof(dgn),
+                            window.x, window.z, window.x + window.width - 1u,
+                            window.z + window.height - 1u, slots, rows, grid, NULL, 0, &n) ||
+                        !(placements = malloc(n * sizeof(*placements))) ||
+                        !nexus_v1_scene_placement_list_live_with_procedural(dgn, sizeof(dgn),
+                            window.x, window.z, window.x + window.width - 1u,
+                            window.z + window.height - 1u, slots, rows, grid, placements, n, &n)) {
+                        free(placements); free(vram); return 44;
+                    }
+                    for (size_t j = 0; j < n; ++j) {
+                        const Nexus_V1_ScenePlacement *p = &placements[j];
+                        if (p->family == NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) ++textures;
+                        else if (p->family == NEXUS_V1_PLACEMENT_STRUCTURE1F12) {
+                            if (k >= order_count || order[k].record_index != p->source_index ||
+                                order[k].kind != p->mesh_index || order[k].before_node != nodes_seen ||
+                                order[k].before_texture != textures) {
+                                free(placements); free(vram); return 45;
+                            }
+                            ++k;
+                        } else ++nodes_seen;
+                    }
+                    free(placements);
+                    if (k != order_count || nodes_seen != graph_count - 1u) { free(vram); return 46; }
+                }
                 for (size_t i = 1; i < walked; ++i) {
                     const uint8_t *raw = ram + (walk[i] - 0x06000000u);
                     if (read_be32(raw + 24) == 0x0606a564u) {

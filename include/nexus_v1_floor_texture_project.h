@@ -116,8 +116,10 @@ int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn
     Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count);
 
 typedef struct {
-    uint32_t record_index, before_node, kind;
+    uint32_t record_index, before_node, kind, before_texture;
 } Nexus_V1_Structure1F12Order;
+
+#define NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY 256u
 
 /* Schedule type-0x12 slots alongside the supported model graph. Kinds are
  * retained even when their rendering path is unsupported. */
@@ -133,11 +135,14 @@ typedef struct {
     size_t node_count;
     /* Scene renderer supplies the DGN, RAM, projection and depth state. */
     Nexus_V1_FloorTextureLiveInput live;
+    const Nexus_V1_Structure1F12Order *procedural_order;
+    size_t procedural_count;
 } Nexus_V1_FloorTextureRenderInput;
 
 typedef struct {
     Nexus_V1_FloorTextureRenderInput render;
     int32_t parent_world[12], camera_view[12];
+    Nexus_V1_Structure1F12Order procedural_order[NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY];
 } Nexus_V1_FloorTextureBinding;
 
 /* Check the linked retail scene root and resolve the floor texture parent.
