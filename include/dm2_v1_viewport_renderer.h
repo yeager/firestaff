@@ -1106,6 +1106,10 @@ typedef struct {
     uint8_t amiga_party_position;
     int amiga_absdir_source_bound;
     uint8_t amiga_absdir;
+    int dos_party_position_source_bound;
+    uint8_t dos_party_position;
+    int dos_absdir_source_bound;
+    uint8_t dos_absdir;
     int towns_current_hp_source_bound;
     int16_t towns_current_hp;
     int towns_spell_cooldown_source_bound;
@@ -1121,6 +1125,10 @@ typedef struct DM2_V1_HudPartyState {
     int leader_index;
     int towns_squad_route_valid;
     int amiga_squad_route_valid;
+    int dos_squad_route_valid;
+    uint8_t dos_party_direction;
+    int dos_invisibility_source_bound;
+    uint8_t dos_invisibility;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
     uint8_t amiga_invisibility;

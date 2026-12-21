@@ -3165,5 +3165,20 @@ The original-media M11 test compares nonzero pixels against the GDAT image
 and local palette: all 1,818 match in map-0 New Game (style 2), and all 1,833
 match in map-11 SKSAVE0 Resume (style 3). The DOS M11 regression, SKSAVE1 CLI
 portrait check and Amiga M12 runtime test pass. This proves the unoccluded
-backdrop material and placement, not dynamic formation icons, an aligned
-DOS-executable full frame, or the photographed later dungeon scene.
+backdrop material and placement; the separately verified formation figures
+are recorded below. It does not prove an aligned DOS-executable full frame
+or resolve the photographed later dungeon scene.
+
+## DOS squad formation figures (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:7820-7899,38434-38461` selects each living
+hero's `INTERFACE_GENERAL/6/hero` strip frame from party-relative facing,
+adds four frames for invisibility, and blits at `RECT_53+relative` with
+transparent index 12. The DOS runtime now binds source formation position,
+facing and invisibility, and the renderer draws those original GDAT pixels
+at the source rectangles. The local DOS-English original-media M11 test
+matches all 194 nontransparent pixels for the one-hero New Game view and all
+776 for the four-hero SKSAVE0 Resume view. The Amiga boot test also passes.
+This verifies the source assets and these two runtime frames; spell/leader
+icons, an aligned full-frame retail comparison, other DOS editions, and the
+photographed New Game dungeon scene remain unverified.

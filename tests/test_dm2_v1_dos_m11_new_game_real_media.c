@@ -3254,6 +3254,66 @@ static int dos_squad_backdrop_matches_source(
     return opaque > 1000 && matched == opaque;
 }
 
+static int dos_squad_figures_match_source(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    DM2_V1_HudPartyState party;
+    int total = 0, matched = 0;
+    if (!loader || !framebuffer ||
+        !dm2_v1_runtime_last_hud_party_state(&party) ||
+        !party.dos_squad_route_valid ||
+        !party.dos_invisibility_source_bound) return 0;
+    for (int slot = 0; slot < party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party.champions[slot];
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        DM2_V1_InterfaceRect rect;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0, relative, direction, frame;
+        if (!hero->occupied || !hero->current_hp_source_bound ||
+            hero->current_hp <= 0) continue;
+        if (!hero->dos_party_position_source_bound ||
+            !hero->dos_absdir_source_bound) return 0;
+        relative = (hero->dos_party_position + 4 -
+            party.dos_party_direction) & 3;
+        direction = (hero->dos_absdir + 4 -
+            party.dos_party_direction) & 3;
+        frame = direction + (party.dos_invisibility ? 4 : 0);
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                (uint16_t)(0x53u + relative), 17, 17, &rect) ||
+            rect.w != 17 || rect.h != 17 ||
+            !dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                palette, &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+            &width, &height, &format);
+        if (!pixels || width != 136 || height != 17 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < 17; ++y)
+            for (int x = 0; x < 17; ++x) {
+                uint8_t pixel = pixels[y * 136 + frame * 17 + x];
+                uint8_t expected;
+                if (pixel == 12u) continue;
+                expected = pixel < 16u ? palette[pixel] : pixel;
+                ++total;
+                if (framebuffer[(rect.y + y) * M11_FB_WIDTH + rect.x + x] ==
+                    expected) ++matched;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    printf("DM2 DOS squad figures source pixels %d matched %d\n",
+           total, matched);
+    return total > 100 && matched == total;
+}
+
 static int nonpc_title_resume_rejects_dos_saves(
     const char *platform_archive,
     const char *dos_archive,
@@ -5182,6 +5242,13 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    if (!dos_squad_figures_match_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
+        fputs("FAIL: DOS New Game squad figures differ from source GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     if (!dos_status_pane_runtime_geometry_check(
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DM2 DOS runtime status pane does not use its full RAW4 rectangle\n",
@@ -5510,6 +5577,12 @@ int main(int argc, char **argv)
         }
         if (!dos_squad_backdrop_matches_source(profile, 11, framebuffer)) {
             fputs("FAIL: resumed DOS F5 squad backdrop does not match GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_squad_figures_match_source(profile, framebuffer)) {
+            fputs("FAIL: resumed DOS squad figures differ from source GDAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

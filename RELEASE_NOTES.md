@@ -1,6 +1,10 @@
 # Unreleased development notes
 
-- Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. Dynamic formation icons and the photographed later dungeon artifacts remain open.
+- Draw living DM2 DOS formation figures from each champion's original GDAT
+  strip at the source rectangles in New Game and Resume. Spell and leader
+  icons and the photographed later dungeon artifacts remain open.
+
+- Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
 
 - Preserve the native orientation of the outer DM1 D3 floor ornaments.
 

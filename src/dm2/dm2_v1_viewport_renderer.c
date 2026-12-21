@@ -12797,6 +12797,101 @@ static int dm2_v1_render_amiga_squad_figures(
     return 1;
 }
 
+/* SKProject SkWinCore.cpp:7820-7899 draws each live hero's
+ * INTERFACE_GENERAL/6 strip at RECT_53+relative after GRAPHICSSET/F5.
+ * QUERY_GDAT_SQUAD_ICON (38434-38461) selects one of eight 17-pixel
+ * frames from the hero's own 136x17 strip and uses transparency key 12. */
+static int dm2_v1_render_dos_squad_figures(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride)
+{
+    uint8_t prior_palette[16];
+    uint32_t prior_hash;
+    int prior_ready;
+    uint8_t seen = 0u;
+    if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
+        s->asset_loader->gdat_version != 5u ||
+        s->asset_loader->big_endian || !s->asset_profile ||
+        !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
+        !s->hud_party.dos_invisibility_source_bound ||
+        s->hud_party.dos_party_direction > 3u) return 0;
+    memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
+    prior_hash = s->active_asset_palette_hash;
+    prior_ready = s->active_asset_palette_ready;
+    for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+        DM2_V1_GdatImageMetadata metadata;
+        DM2_V1_BootExpandedRectReceipt formation;
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        int relative, direction, frame;
+        size_t raw_size = 0u;
+        if (!hero->occupied || !hero->current_hp_source_bound) return 0;
+        if (hero->current_hp == 0) continue;
+        if (!hero->dos_party_position_source_bound ||
+            !hero->dos_absdir_source_bound ||
+            hero->dos_party_position > 3u || hero->dos_absdir > 3u) return 0;
+        if (!dm2_v1_asset_load_typed_sized(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &raw_size)) continue;
+        relative = (hero->dos_party_position + 4 -
+                    s->hud_party.dos_party_direction) & 3;
+        direction = (hero->dos_absdir + 4 -
+                     s->hud_party.dos_party_direction) & 3;
+        frame = direction + (s->hud_party.dos_invisibility ? 4 : 0);
+        if ((seen & (uint8_t)(1u << relative)) || raw_size == 0u ||
+            !dm2_v1_asset_load_image_metadata(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot, &metadata) ||
+            metadata.bits_per_pixel != 4u || metadata.width != 136u ||
+            metadata.height != 17u ||
+            !dm2_v1_boot_query_expanded_rect_receipt(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x4fu + relative), &formation) ||
+            !formation.valid || !formation.raw4_hash ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x53u + relative), 17, 17, &rect) ||
+            rect.w != 17 || rect.h != 17 || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > DM2_VP_WIDTH ||
+            rect.y + rect.h > dm2_v1_viewport_draw_height(s) ||
+            !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                palette, &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (width != 136 || height != 17 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        memcpy(s->active_asset_palette16, palette, sizeof(palette));
+        s->active_asset_palette_hash = palette_hash;
+        s->active_asset_palette_ready = 1;
+        for (int y = 0; y < 17; ++y) {
+            for (int x = 0; x < 17; ++x) {
+                uint8_t pixel = pixels[y * 136 + frame * 17 + x];
+                if (pixel == 12u) continue;
+                target[(rect.y + y) * stride + rect.x + x] =
+                    dm2_v1_material_palette_color(s, pixel,
+                        &s->gdat_interface_palette_consumed_count);
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        seen |= (uint8_t)(1u << relative);
+        ++s->asset_hud_core_drawn_count;
+        s->last_hud_core_pixel_count += 17u * 17u;
+    }
+    memcpy(s->active_asset_palette16, prior_palette, sizeof(prior_palette));
+    s->active_asset_palette_hash = prior_hash;
+    s->active_asset_palette_ready = prior_ready;
+    return 1;
+}
+
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
 {
     DM2_V1_HudChromeRenderPlan plan;
@@ -13232,6 +13327,13 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->asset_loader && s->asset_loader->gdat_version == 5u &&
         !s->asset_loader->big_endian &&
         !dm2_v1_render_squad_backdrop(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
+    if (!plan.outdoor && source_native_hud &&
+        s->hud_party_valid && s->hud_party.dos_squad_route_valid &&
+        !dm2_v1_render_dos_squad_figures(s, vp, stride)) {
         dm2_v1_block_source_material(
             s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
         return;
