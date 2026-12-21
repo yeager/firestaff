@@ -40,7 +40,8 @@ int nexus_v1_face_visibility_flags(const int32_t normal[3],
     uint32_t bucket, facing, result;
     if (!normal || !direction || !first || !second || !flags) return 0;
     vertex = first[2] ? first : second;
-    if (!vertex[2]) {
+    /* 0608EF12..0608EF1A also skips the depth marker one. */
+    if (!vertex[2] || vertex[2] == 1) {
         *flags = UINT32_C(0xffff0000);
         return 1;
     }

@@ -31,6 +31,17 @@ int nexus_v1_scene_transform_point(const int32_t matrix[12],
     return 1;
 }
 
+int nexus_v1_scene_normal_code(const int32_t matrix[12], const int32_t position[3],
+    const int32_t direction[3], const int32_t first[3], const int32_t second[3],
+    uint32_t *output)
+{
+    int32_t transformed[3];
+    if (!matrix || !position || !direction || !first || !second || !output) return 0;
+    /* The normal path skips the translation words in the matrix. */
+    if (!nexus_v1_face_transform_normal(matrix, position, transformed)) return 0;
+    return nexus_v1_face_visibility_flags(transformed, direction, first, second, output);
+}
+
 static int point_ranges_overlap(const void *a, size_t an, const void *b, size_t bn)
 {
     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;

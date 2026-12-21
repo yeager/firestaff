@@ -3751,6 +3751,14 @@ pointer. The SH-2 verifier compares the stores against three snapshot nodes
 and exercises the null-base branch. It relocates output buffers into test
 workspace and preserves the source node bytes. Face-group processing and the
 subsequent transforms remain separate traversal steps.
+
+The face flag path applies the matrix rotation without its translation
+before calculating the normal code. The selected vertex depth markers zero
+and one both produce `0xffff0000`. The
+`verify_nexus_scene_normal_code_sh2.py` verifier compares the integrated
+operation against `0608EEf0..0608EF94` using 73 index pairs and matrix,
+vector and vertex data from the authenticated work RAM snapshot. Index
+buffers and output addresses are relocated into test workspace.
 `nexus_v1_scene_context_finalize` copies the completed endpoints or the
 saved override pair at `060970B8/BC` into the renderer bounds. The verifier
 compares both paths against the retail instructions. Invalid depth bounds

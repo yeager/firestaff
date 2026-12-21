@@ -20,6 +20,12 @@ typedef struct {
  * positions may alias. Failure leaves output unchanged. */
 int nexus_v1_scene_transform_point(const int32_t matrix[12],
     const int32_t point[3], int32_t output[3]);
+/* Reproduce one 0608EECE normal-code entry. The first indexed vertex is
+ * used unless its Z word is zero, in which case the second is selected.
+ * The output retains the SH-2 sentinel for Z values zero and one. */
+int nexus_v1_scene_normal_code(const int32_t matrix[12], const int32_t position[3],
+    const int32_t direction[3], const int32_t first[3], const int32_t second[3],
+    uint32_t *output);
 /* Transform consecutive XYZ records as in the loop at 0608EE7C.
  * Input and output may be identical or disjoint. The matrix must be
  * disjoint from the output. Zero points and partial overlaps are rejected. */
