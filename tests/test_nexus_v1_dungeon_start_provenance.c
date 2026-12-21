@@ -952,7 +952,9 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
         nexus_v1_dgn_structure1_layout(&layout, bytes, (int)size) ||
         !layout.structure1c.valid)
         goto done;
-    engine->source = NEXUS_SRC_ISO;
+    /* This grid test exercises the compatibility movement path. Retail movement
+     * requires a bound Saturn pose and is checked separately. */
+    engine->source = NEXUS_SRC_NONE;
     engine->level_loaded = 1;
     for (y = 0; y < engine->current_level.height; ++y) {
         for (x = 0; x < engine->current_level.width; ++x) {
