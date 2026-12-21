@@ -2149,7 +2149,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
              cpu->pc==0x5034u || cpu->pc==0x503bu || cpu->pc==0x4fc2u ||
              (cpu->pc>=0x50c7u && cpu->pc<=0x50f0u) ||
              (cpu->pc>=0x4fa7u && cpu->pc<=0x4fb1u) ||
-             (cpu->pc>=0x4fb2u && cpu->pc<=0x4fcfu))) ||
+             (cpu->pc>=0x4fb2u && cpu->pc<=0x4ff4u))) ||
             (cpu->pc>=0x510cu && cpu->pc<=0x5112u) ||
             (cpu->pc>=0x5bc6u && cpu->pc<=0x5be0u) ||
             (cpu->pc>=0x5259u && cpu->pc<=0x5271u) ||

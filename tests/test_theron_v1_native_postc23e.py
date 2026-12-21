@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 
 
@@ -16,7 +17,9 @@ import unittest
                      os.environ.get("FIRESTAFF_THERON_POST50FD_CAPTURE_DIR") and
                      os.environ.get("FIRESTAFF_THERON_POSTC28D_CAPTURE_DIR") and
                      os.environ.get("FIRESTAFF_THERON_POST4FC6_CAPTURE_DIR") and
-                     os.environ.get("FIRESTAFF_THERON_POST4FD0_CAPTURE_DIR"),
+                     os.environ.get("FIRESTAFF_THERON_POST4FD0_CAPTURE_DIR") and
+                     os.environ.get("FIRESTAFF_THERON_POST4FF1_CAPTURE_DIR") and
+                     os.environ.get("FIRESTAFF_THERON_POST4FF4_CAPTURE_DIR"),
                      "private captures required")
 class NativePostC23EComparison(unittest.TestCase):
     def test_authentic_and_corruptions(self):
@@ -55,6 +58,10 @@ class NativePostC23EComparison(unittest.TestCase):
              660, b"4577 -> 4fc6"),
             ("4FD0", "7e6d5425b6e4eebca98f193a344c6ec7d62cac0a6b944f9fd24110b0b167c43b",
              673, b"4fce -> 4fd0"),
+            ("4FF1", "4939900b4421901a64a0f2a821fce7d967578c83458dc3a687fd4771ff2395bc",
+             742, b"4ff0 -> 4ff1"),
+            ("4FF4", "4b67568c587eedc72984c50898e7a67e8ac86480413bf53fe7034e96928f93e2",
+             788, b"50f0 -> 4ff4"),
         )
         for boundary, digest, count, transition in cases:
             with self.subTest(boundary=boundary):
@@ -76,3 +83,9 @@ class NativePostC23EComparison(unittest.TestCase):
                     with self.subTest(offset=offset):
                         self.assertNotEqual(compare(damaged).returncode, 0)
                 self.assertNotEqual(compare(data[:-1]).returncode, 0)
+
+
+if __name__ == "__main__":
+    if getattr(NativePostC23EComparison, "__unittest_skip__", False):
+        sys.exit(77)
+    unittest.main()

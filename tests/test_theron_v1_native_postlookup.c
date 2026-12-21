@@ -11,7 +11,7 @@
 #include <string.h>
 #define SIZE 8214u
 #define CD_SIZE 262144u
-#define MAX 704u
+#define MAX 832u
 static unsigned char raw[8+2*CD_SIZE+MAX*SIZE], ram[8192], cd[CD_SIZE], backup[2048];
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
@@ -49,14 +49,14 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576 && final_pc!=0xc14e && final_pc!=0x5d4a && final_pc!=0xc23e && final_pc!=0xc24d && final_pc!=0xc282 && final_pc!=0xc28a && final_pc!=0x50f4 && final_pc!=0x4fbb && final_pc!=0x50f9 && final_pc!=0x50fd && final_pc!=0xc28d && final_pc!=0xc2a6 && final_pc!=0x5034 && final_pc!=0x4fc2 && final_pc!=0x453a && final_pc!=0x4fc6 && final_pc!=0x4fd0))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576 && final_pc!=0xc14e && final_pc!=0x5d4a && final_pc!=0xc23e && final_pc!=0xc24d && final_pc!=0xc282 && final_pc!=0xc28a && final_pc!=0x50f4 && final_pc!=0x4fbb && final_pc!=0x50f9 && final_pc!=0x50fd && final_pc!=0xc28d && final_pc!=0xc2a6 && final_pc!=0x5034 && final_pc!=0x4fc2 && final_pc!=0x453a && final_pc!=0x4fc6 && final_pc!=0x4fd0 && final_pc!=0x4ff1 && final_pc!=0x4ff4))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
   unsigned char *r=records+i*SIZE; unsigned pc=r[0]|(r[1]<<8);
   unsigned bank=r[7+(pc>>13)], off=pc&8191;
   if(bank<0x68 || bank>0x87 || off>8192-7 || r[8]!=0xf8 ||
-     (r[13]!=0x6e && !((final_pc==0xc23eu || final_pc==0xc24du || final_pc==0xc282u || final_pc==0xc28au || final_pc==0x50f4u || final_pc==0x4fbbu || final_pc==0x50f9u || final_pc==0x50fdu || final_pc==0xc28du || final_pc==0xc2a6u || final_pc==0x5034u || final_pc==0x4fc2u || final_pc==0x453au || final_pc==0x4fc6u || final_pc==0x4fd0u) && r[13]==0x6d)))
+     (r[13]!=0x6e && !((final_pc==0xc23eu || final_pc==0xc24du || final_pc==0xc282u || final_pc==0xc28au || final_pc==0x50f4u || final_pc==0x4fbbu || final_pc==0x50f9u || final_pc==0x50fdu || final_pc==0xc28du || final_pc==0xc2a6u || final_pc==0x5034u || final_pc==0x4fc2u || final_pc==0x453au || final_pc==0x4fc6u || final_pc==0x4fd0u || final_pc==0x4ff1u || final_pc==0x4ff4u) && r[13]==0x6d)))
    return fail("invalid mapping");
  }
  memcpy(ram,records+22,sizeof ram);
@@ -79,7 +79,7 @@ int main(int argc,char **argv)
   if(phase==10 && pc>=0x4622u && pc<=0x4629u) phase=9;
   if(phase==9 && (pc==0xc51fu || pc==0xc559u) && !far.phase) phase=11;
   if(phase==9 && pc==0xc23eu && far.phase==2 &&
-     (final_pc==0xc24du || final_pc==0xc282u || final_pc==0xc28au || final_pc==0x50f4u || final_pc==0x4fbbu || final_pc==0x50f9u || final_pc==0x50fdu || final_pc==0xc28du || final_pc==0xc2a6u || final_pc==0x5034u || final_pc==0x4fc2u || final_pc==0x453au || final_pc==0x4fc6u || final_pc==0x4fd0u)) phase=12;
+     (final_pc==0xc24du || final_pc==0xc282u || final_pc==0xc28au || final_pc==0x50f4u || final_pc==0x4fbbu || final_pc==0x50f9u || final_pc==0x50fdu || final_pc==0xc28du || final_pc==0xc2a6u || final_pc==0x5034u || final_pc==0x4fc2u || final_pc==0x453au || final_pc==0x4fc6u || final_pc==0x4fd0u || final_pc==0x4ff1u || final_pc==0x4ff4u)) phase=12;
   if(pc==0xd156 && phase==9) phase=10;
   if(pc==0x45dd && phase==8) {
    if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("far begin rejected");
@@ -159,7 +159,8 @@ int main(int argc,char **argv)
     cycles=(slot_copy || gateway_copy)?29:35;
    } else if(phase==12) {
     bool ok=pc==0xc23eu || (pc>=0xc242u && pc<=0xc2a6u) || pc==0x5034u || pc==0x503bu || pc==0x4fc2u || pc==0x50f1u || pc==0x50f4u || pc==0x50f6u || pc==0x50f9u ||
-      (pc>=0x4fb2u && pc<=0x4fcfu) || pc==0x50fbu ||
+      (pc>=0x4fb2u && pc<=0x4ff1u) || pc==0x50fbu ||
+      (pc>=0x50c7u && pc<=0x50f0u) ||
       (pc>=0x50c7u && pc<=0x50f0u) || (pc>=0x50fdu && pc<=0x5100u) || (pc>=0x4fa7u && pc<=0x4fb1u) ||
       (pc>=0x44e7u && pc<=0x44f0u) ?
       theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles) :
@@ -181,7 +182,7 @@ int main(int argc,char **argv)
     phase=9;
    }
    boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u || final_pc==0xc14eu || final_pc==0x5d4au || final_pc==0xc24du || final_pc==0xc282u || final_pc==0xc28au || final_pc==0x50f4u || final_pc==0x4fbbu || final_pc==0x50f9u || final_pc==0x50fdu || final_pc==0xc28du || final_pc==0xc2a6u || final_pc==0x5034u || final_pc==0x4fc2u || (final_pc==0x453au && cpu.sp==0xdau) ||
-     ((final_pc==0x4fc6u || final_pc==0x4fd0u) && cpu.sp==0xdau));
+     ((final_pc==0x4fc6u || final_pc==0x4fd0u || final_pc==0x4ff1u || final_pc==0x4ff4u) && cpu.sp==0xdau));
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");

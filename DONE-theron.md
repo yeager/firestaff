@@ -17440,3 +17440,8 @@ The selected JP slot now follows the nested predicates to $4FD0 against
 authentic captured CPU and RAM state. The US wait continuation routes
 source-qualified mapper calls through the VDC kernel to the tile cursor.
 Native movement and persistent save and reload remain unverified.
+
+The JP square lookup now follows the nested predicate through $4FF4 against
+authentic CPU and RAM captures. The US wait tile sequence retains its
+outer frame while the mapper changes MPR5. Native movement and persistent
+save and reload remain unverified.
