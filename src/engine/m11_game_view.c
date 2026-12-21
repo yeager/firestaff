@@ -16368,11 +16368,11 @@ int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
 {
-    const M11_AssetSlot *panel, *circle;
+    const M11_AssetSlot *panel, *circle, *eye;
     const char *name, *prefix, *decimal, *unit;
     uint16_t thing;
     char weight_text[64], detail_text[64] = {0}, formatted_name[64];
-    int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, english, n;
+    int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, ex, ey, english, n;
     size_t len;
     if (!state || !profile || !fb || width < 224 || height < 169 ||
         !state->inventoryPanelActive || !state->v1EyePressActive ||
@@ -16500,11 +16500,15 @@ int m11_csb_draw_amiga_object_description(
         !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
             506, -1, (int)len*6-1, 5, &nx, &ny) ||
         !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            556, -1, 1, 1, &tx, &ty)) return 0;
+            556, -1, 1, 1, &tx, &ty) ||
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            503, 0, 16, 9, &ex, &ey)) return 0;
     panel = M11_AssetLoader_Load(&state->assetLoader, 20u);
     circle = M11_AssetLoader_Load(&state->assetLoader, 29u);
+    eye = M11_AssetLoader_Load(&state->assetLoader, 19u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
-        !circle || !circle->pixels || circle->width != 26 || circle->height != 26) return 0;
+        !circle || !circle->pixels || circle->width != 26 || circle->height != 26 ||
+        !eye || !eye->pixels || eye->width != 16 || eye->height != 9) return 0;
     M11_AssetLoader_Blit(panel, fb, width, height, 80, 85, 8);
     M11_AssetLoader_Blit(circle, fb, width, height, cx, 33+cy, 12);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, ix, 33+iy, 0);
@@ -16533,6 +16537,9 @@ int m11_csb_draw_amiga_object_description(
         p = next;
       }
     }
+    /* PANEL.C F0342:1472 calls F0339:504-514 after the description.
+     * C019 is the C503 indicator, distinct from the C203 eye button. */
+    M11_AssetLoader_Blit(eye, fb, width, height, ex, 33 + ey, 8);
     return 1;
 }
 

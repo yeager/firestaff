@@ -1,3 +1,10 @@
+## Amiga object-description eye
+
+The object-description panel now draws native C019 at C503 after text.
+Original A33 geometry and raster differences were checked. The focused
+trv2 launcher test passed 198 checks; its original-media C019 frame check
+was skipped because media is not staged there.
+
 ## Amiga food and water panel
 
 An opt-in original-media test checks the native A31 panel, both bars,

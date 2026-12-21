@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Draw the CSB Amiga C019 eye indicator at its native description-panel anchor.
 - Use native Amiga 3.6 ceiling-pit bitmaps and add original-media checks.
 - Verify CSB Amiga food and water panel geometry against original media.
 - Draw DM2 Macintosh inventory and held-chest icons with source color indices.
