@@ -38648,6 +38648,8 @@ typedef struct {
     Nexus_V1_BkrDevicePresenter presenter;
     Nexus_V1_SaturnBkrEntry internal, cartridge[4];
     const Nexus_V1_SaturnBkrEntry *internal_slot, *cartridge_slots[4];
+    uint8_t selected_payload[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
+    Nexus_V1_SaturnBkrNexusFileReceipt selected_receipt;
     uint8_t *menu, *rhifix;
     size_t menu_size, rhifix_size;
     Nexus_V1_Vdp2SceneFrame frame;
@@ -38759,10 +38761,18 @@ static M11_GameInputResult m11_nexus_bkr_menu_result(M11_GameViewState *state, i
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REQUEST) {
-        /* World restoration is still source-gated. Preserve the active title
-         * session and selected card until that importer can admit it. */
+        int readable = nexus_v1_bkr_device_presenter_read_selected(&menu->presenter,
+            menu->internal_slot, menu->cartridge_slots,
+            getenv("FIRESTAFF_NEXUS_INTERNAL_BKR"), getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR"),
+            menu->selected_payload, sizeof(menu->selected_payload), &menu->selected_receipt);
+        if (!readable) {
+            memset(&menu->selected_receipt, 0, sizeof(menu->selected_receipt));
+            memset(menu->selected_payload, 0, sizeof(menu->selected_payload));
+        }
+        /* World restoration remains source-gated. Keep the title session
+         * intact until the complete saved world can be admitted. */
         menu->dirty = 1;
-        m11_set_status(state, "LOAD", "NEXUS SAVE FAILED");
+        m11_set_status(state, "LOAD", readable ? "NEXUS WORLD LOAD UNAVAILABLE" : "NEXUS SAVE FAILED");
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REDRAW) {

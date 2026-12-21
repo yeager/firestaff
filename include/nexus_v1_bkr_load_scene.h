@@ -107,6 +107,15 @@ int nexus_v1_bkr_device_presenter_init(Nexus_V1_BkrDevicePresenter *presenter,
     unsigned device, unsigned cartridge_row, const Nexus_V1_LoadPaletteClock *palette,
     const Nexus_V1_LoadControlPalettePulse *control_pulse);
 int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, int input);
+/* Read the currently selected slot from the explicitly bound card. The card
+ * entry is checked against the one used to display the menu. Outputs remain
+ * unchanged on failure. This operation does not restore gameplay state. */
+int nexus_v1_bkr_device_presenter_read_selected(
+    const Nexus_V1_BkrDevicePresenter *presenter,
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const char *internal_path, const char *cartridge_path,
+    uint8_t *payload, size_t capacity, Nexus_V1_SaturnBkrNexusFileReceipt *receipt);
 /* Host pointer coordinates use the 320x224 display. Hover selects a visible
  * control and activate requests the same action as Accept. Pointer events do
  * not advance the palette clocks. Outside clicks leave the state unchanged. */

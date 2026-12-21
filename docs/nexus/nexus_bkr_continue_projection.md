@@ -5,6 +5,13 @@ validated payload receipt from `nexus_v1_saturn_bkr_nexus_payload_probe`.
 It provides a candidate native pose and applies the verified health, stamina
 and mana pairs and leader slot to a party whose roster order has already been established.
 
+The desktop Load menu now reads the selected internal or cartridge slot through
+`nexus_v1_bkr_device_presenter_read_selected`. The reader validates the card
+again and checks the entry metadata against the displayed selection before
+publishing the payload. A failed read leaves the title session active. Complete
+world restoration remains unavailable until the saved world is bound to the
+live engine state.
+
 The retail Continue transfer copies payload offsets `+0x10..+0x17` to
 WRAM-HI `0x06064544..0x0606454b`. Paired movement traces map `0x8000` to North and `0x4000` to East.
 The vector producer at `0x0601ac24` adds sine to the first horizontal
