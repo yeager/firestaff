@@ -73,6 +73,10 @@
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
+- Preserve source lighting for opaque DM2 floor and ceiling palettes.
+
+- Hide the synthetic DM1 PC34 micro-dungeon preparation frame behind the native entrance curtain.
+
 - Read archived PC graphics through a portable, bounded memory reader on all host platforms.
 
 - Correct CSB FM Towns startup resume dialog hit boxes to the native screen coordinates.

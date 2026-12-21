@@ -5333,6 +5333,15 @@ static int m11_play_redmcsb_entrance_transition_impl(
         DM1_V1_StartupEntranceRenderAudioCommand_PC34 command;
         Uint64 presentationStartedMs = 0U;
         if (!ENTRANCE_Compat_GetSourceAnimationStep(sourceStep, &step)) break;
+        /* F0439's F0797 viewport is already in dungeonFrame. The source
+         * keeps it behind the black curtain until C004 and the doors have
+         * been composed. Do not present the campaign HUD or a bare C255
+         * frame at the synthetic preparation step. */
+        if (!amigaReceiptValid &&
+            mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+            strcmp(gameView->sourceId, "dm1") == 0 &&
+            !ENTRANCE_Compat_SourceStepPresentsPc34(&step))
+            continue;
         memset(&command, 0, sizeof(command));
         if (amigaReceiptValid) {
             command.handled = 1;

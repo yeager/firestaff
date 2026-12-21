@@ -8770,9 +8770,14 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
                 translated_size, &command->palette_translation_hash)) {
             return 0;
         }
-        if (!dm2_v1_interface_action_table_remap_palette(
+        /* SKWIN/SkWinCore.cpp DRAW_DUNGEON_GRAPHIC (48016-48026)
+         * passes -1 for both floor and ceiling color keys. The scene
+         * colorkey is used by other graphics, not by these opaque planes.
+         * _0b36_037e (21830) leaves the palette untouched at zero light. */
+        if (darkness != 0u &&
+            !dm2_v1_interface_action_table_remap_palette(
                 &table, command->palette16, sizeof(command->palette16),
-                darkness, candidate.scene_colorkey, -1)) {
+                darkness, -1, -1)) {
             return 0;
         }
         command->palette_translation_field = translation_field;
