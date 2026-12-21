@@ -225,3 +225,83 @@ int nexus_v1_scene_bounds_execute_batch(uint8_t *ram, size_t size, int verified,
         return nexus_v1_scene_bounds_project(ram, size, verified, node, projection_context);
     return nexus_v1_scene_bounds_face_flags(ram, size, verified, node, projection_context);
 }
+
+static void screen_traversal_batch(const Nexus_V1_SceneBoundsTraversal *t,
+    Nexus_V1_SceneBoundsBatch *batch)
+{
+    batch->target = t->target;
+    batch->direct_node = t->direct_node;
+    batch->callback_node = t->callback_node;
+    batch->notification = t->notification;
+}
+
+static void screen_traversal_register(Nexus_V1_SceneBoundsTraversal *t,
+    const Nexus_V1_SceneBoundsBatch *batch)
+{
+    t->target = batch->target;
+    t->direct_node = batch->direct_node;
+    t->callback_node = batch->callback_node;
+    t->notification = batch->notification;
+}
+
+int nexus_v1_scene_bounds_begin(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t preparation_context, uint32_t projection_context,
+    uint32_t argument5, uint32_t argument6, Nexus_V1_SceneBoundsTraversal *traversal)
+{
+    Nexus_V1_SceneBoundsTraversal result = {0};
+    Nexus_V1_SceneBoundsBatch batch;
+    ScreenSpan projection;
+    uint8_t *staged;
+    int ok;
+    if (!ram || size != 0x100000u || !verified || !traversal ||
+        !screen_span(projection_context, 1, 76, 4, &projection)) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    ok = nexus_v1_scene_bounds_prepare(staged, size, 1, node_address,
+            preparation_context, argument5, argument6) &&
+        nexus_v1_scene_bounds_register_batch(staged, size, 1, preparation_context, 0, &batch);
+    if (ok) {
+        result.preparation_context = preparation_context;
+        result.projection_context = projection_context;
+        screen_traversal_register(&result, &batch);
+        memcpy(ram, staged, size);
+        *traversal = result;
+    }
+    free(staged);
+    return ok;
+}
+
+int nexus_v1_scene_bounds_service(uint8_t *ram, size_t size, int verified,
+    Nexus_V1_SceneBoundsTraversal *traversal, int event)
+{
+    Nexus_V1_SceneBoundsBatch batch;
+    ScreenSpan preparation;
+    if (!ram || size != 0x100000u || !verified || !traversal ||
+        traversal->phase > 1 || traversal->executed > 3 ||
+        !screen_span(traversal->preparation_context, 1, 40, 4, &preparation) ||
+        screen_read(ram + preparation.offset + 24) != traversal->direct_node ||
+        screen_read(ram + preparation.offset + 28) != traversal->callback_node ||
+        traversal->target != (traversal->phase ? UINT32_C(0x0608a376) : UINT32_C(0x0608a308)) ||
+        traversal->notification != 0xffffU ||
+        screen_read(ram + 0x97460) != traversal->target ||
+        screen_read(ram + 0x97468) != traversal->callback_node) return 0;
+    if (event == NEXUS_BOUNDS_DIRECT || event == NEXUS_BOUNDS_CALLBACK) {
+        unsigned bit = 1u << event;
+        if (traversal->executed & bit) return 0;
+        screen_traversal_batch(traversal, &batch);
+        if (!nexus_v1_scene_bounds_execute_batch(ram, size, 1, traversal->projection_context,
+                &batch, event)) return 0;
+        traversal->executed |= bit;
+        return 1;
+    }
+    if (event != NEXUS_BOUNDS_WAIT_COMPLETE || traversal->executed != 3) return 0;
+    if (!traversal->phase) {
+        if (!nexus_v1_scene_bounds_register_batch(ram, size, 1,
+                traversal->preparation_context, 1, &batch)) return 0;
+        screen_traversal_register(traversal, &batch);
+        traversal->executed = 0;
+    }
+    ++traversal->phase;
+    return 1;
+}

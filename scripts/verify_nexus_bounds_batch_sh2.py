@@ -35,6 +35,13 @@ class Batch(ctypes.Structure):
                 ("callback_node", ctypes.c_uint32), ("notification", ctypes.c_uint16)]
 
 
+class Traversal(ctypes.Structure):
+    _fields_ = [("preparation_context", ctypes.c_uint32), ("projection_context", ctypes.c_uint32),
+                ("target", ctypes.c_uint32), ("direct_node", ctypes.c_uint32),
+                ("callback_node", ctypes.c_uint32), ("notification", ctypes.c_uint16),
+                ("phase", ctypes.c_uint), ("executed", ctypes.c_uint)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
@@ -112,6 +119,12 @@ def main():
         execute = library.nexus_v1_scene_bounds_execute_batch
         execute.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                             ctypes.POINTER(Batch), ctypes.c_int]
+        begin = library.nexus_v1_scene_bounds_begin
+        begin.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int] + [
+            ctypes.c_uint32]*5 + [ctypes.POINTER(Traversal)]
+        service = library.nexus_v1_scene_bounds_service
+        service.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                            ctypes.POINTER(Traversal), ctypes.c_int]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -140,6 +153,30 @@ def main():
                 batch.target ^= 4
                 if execute(dest, len(ram), 1, 0x06096880, ctypes.byref(batch), 0) or dest.raw != unchanged:
                     raise ValueError("Invalid batch changed RAM")
+            for order in ((0, 1), (1, 0)):
+                actual, state = ctypes.create_string_buffer(ram, len(ram)), Traversal()
+                if not begin(actual, len(ram), 1, node, context, 0x06096880, a, b, ctypes.byref(state)):
+                    raise ValueError("Traversal rejected captured node")
+                for phase in range(2):
+                    if state.phase != phase or state.executed or state.notification != 0xffff:
+                        raise ValueError("Unexpected traversal boundary")
+                    before, state_before = actual.raw, bytes(state)
+                    if service(actual, len(ram), 1, ctypes.byref(state), 2) or (
+                        actual.raw != before or bytes(state) != state_before
+                    ):
+                        raise ValueError("Premature wait changed traversal")
+                    for event in order:
+                        if not service(actual, len(ram), 1, ctypes.byref(state), event):
+                            raise ValueError("Traversal operation failed")
+                        before, state_before = actual.raw, bytes(state)
+                        if service(actual, len(ram), 1, ctypes.byref(state), event) or (
+                            actual.raw != before or bytes(state) != state_before
+                        ):
+                            raise ValueError("Repeated operation changed traversal")
+                    if not service(actual, len(ram), 1, ctypes.byref(state), 2):
+                        raise ValueError("Traversal wait failed")
+                if state.phase != 2 or actual.raw != dest.raw:
+                    raise ValueError("Traversal result differs from individual operations")
     print("PASS: retail bounds call setup and callback registration")
 
 

@@ -5409,9 +5409,13 @@ hardware boundary. It repeats this sequence for the face-flag pass.
 returns the notification for address 21000000. The scheduler can execute
 either call through `nexus_v1_scene_bounds_execute_batch` at the appropriate
 time. It must service the hardware wait before registering the next pass.
+`nexus_v1_scene_bounds_begin` and `nexus_v1_scene_bounds_service` now own
+that sequence for one source node. The scheduler reports direct calls,
+callbacks and completed waits. Phase 2 indicates both passes have finished.
 `verify_nexus_bounds_batch_sh2.py` checks the call setup and registration
 against retail instructions. With `--trace` it also compares both native
-passes with the individual operations on all 61 pinned Ymir nodes. The
+passes with the individual operations on all 61 pinned Ymir nodes in both
+callback orders. The
 test does not establish interrupt timing or the enclosing traversal.
 
 The point transform also accepts consecutive XYZ records through
