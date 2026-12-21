@@ -5086,3 +5086,8 @@ configuration records and updates the color mode shadow. Four SH-2
 comparisons cover the complete work-RAM effects, including preservation
 of byte 9 in each record. The format calls and subsequent hardware
 transfers remain to be joined.
+
+The first background setup now projects 060846F2, the priority call and
+the VDP1 clear through 06037D90. Four SH-2 comparisons check work RAM
+and the entire VDP1 image. The framebuffer synchronization at 06037D92
+is still a separate boundary.

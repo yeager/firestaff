@@ -95,6 +95,16 @@ int nexus_v1_scene_init_platform(uint8_t *work_ram_high, size_t work_ram_size,
 int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Apply 060846F2(4, 06080AF8) after the platform configuration. */
+int nexus_v1_vdp2_scene_init_platform_format0(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the first background format, priority and VDP1 clear through
+ * 06037D90. The following framebuffer transfer remains pending. */
+int nexus_v1_scene_init_platform_first_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

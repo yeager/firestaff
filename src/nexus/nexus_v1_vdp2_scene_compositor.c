@@ -1,6 +1,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
+#include "nexus_v1_vdp2_normal_maps.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -314,6 +315,43 @@ int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *ram, size_t size,
         config[i] = 0x25; config[i + 1] = 0xe0;
         config[i + 2] = config[i + 3] = 0;
     }
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_init_platform_format0(uint8_t *ram, size_t size,
+    int verified)
+{
+    uint8_t registers[0x120] = {0};
+    static const uint8_t fields[] = {1, 1, 0, 0, 0, 1, 1};
+    if (!ram || size != 0x100000U || !verified ||
+        memcmp(ram + 0x80af8U, fields, sizeof(fields))) return 0;
+    /* 060846F2 selects NBG0 and enables the bitmap configuration. */
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_0(ram, size, verified,
+            registers, sizeof(registers)) ||
+        !nexus_v1_vdp2_normal_maps(ram, size, verified, 0,
+            registers, sizeof(registers))) return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] |= 1U;
+    ram[0x82ea8] = ram[0x82ea9] = 0;
+    ram[0x82eaa] = 4; ram[0x82eab] = 0x4e;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return 1;
+}
+
+int nexus_v1_scene_init_platform_first_background(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    uint32_t priority;
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    priority = bus_long(ram + 0x4b94cU);
+    if (priority > 7U ||
+        !nexus_v1_vdp2_scene_init_platform_format0(ram, size, verified) ||
+        !nexus_v1_vdp2_scene_priority(ram, size, verified, 4, (uint8_t)priority))
+        return 0;
+    /* 06037D88 calls the byte clear at 06041FB0. */
+    memset(vram, 0, 0x20000U);
     return 1;
 }
 
