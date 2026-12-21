@@ -667,6 +667,22 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_vdp2_scene_platform_tail_color(uint8_t *ram, size_t size, int verified)
+{
+    uint16_t color, control;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    color = (uint16_t)((bus_word(ram + 0x96172U) & 0xfff3U) | 4U);
+    ram[0x96172] = (uint8_t)(color >> 8);
+    ram[0x96173] = (uint8_t)color;
+    /* 06085E94(8,16), followed by the two sprite color selections. */
+    control = (uint16_t)((bus_word(ram + 0x96170U) & 0xfcbfU) | 0x0142U);
+    ram[0x96170] = (uint8_t)(control >> 8);
+    ram[0x96171] = (uint8_t)control;
+    ram[0x9618a] = 16;
+    ram[0x961a4] |= 0x88U;
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *ram, size_t size,
     int verified)
 {

@@ -194,6 +194,10 @@ int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *vdp2_vram, size_t vdp2_vram_size, uint16_t *system_control,
     uint8_t *palette_aperture, size_t aperture_size);
 
+/* Apply the color-control updates at 06037F94..06037FD6 after VBlank. */
+int nexus_v1_vdp2_scene_platform_tail_color(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Apply the four color selections at 06037F2C..06037F4A. */
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

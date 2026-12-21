@@ -5150,3 +5150,7 @@ runs the retail decoder and checks the full VDP2 VRAM image and work
 RAM effects. The platform advance sequence now includes this load,
 the display-enable wait and the command-buffer upload. It stops before
 the remaining instructions at 06037F60.
+
+The post-VBlank platform color selection at 06037F94..06037FD6 is
+projected separately. Four retail SH-2 comparisons cover the sprite
+color control, ratio and dirty flags with differing initial values.
