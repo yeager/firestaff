@@ -1098,4 +1098,25 @@ static inline bool gr_low_jp_after_wait_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* The display-wait caller invokes $C63D directly. Its $C12C inline
+ * gateway retains the $C6AD return above the enclosing far frame. */
+static inline bool gr_low_jp_after_wait_call_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_low_jp_return_outer(b) ||
+    b->mpr[5]!=0x70u || !gr_word(b,0x21edu,0xdbacu) ||
+    !gr_word(b,0x21ebu,0xc6adu) ||
+    !gr_code(b,0xc6abu,(const uint8_t[]){0x20,0x3d,0xc6},3) ||
+    !gr_code(b,0xc63du,(const uint8_t[]){0x20,0x2c,0xc1},3) ||
+    !gr_code(b,0xc12cu,(const uint8_t[]){0x20,0x3a,0x45,0x06},4)) return false;
+ TheronV1ColdCpu c=*cpu;
+ if(c.pc==0xc63du && c.sp==0xeau) {
+  if(!gr_jsr(b,&c,0xc12cu)) return false;
+ } else if(c.pc==0xc12cu && c.sp==0xe8u &&
+           gr_word(b,0x21e9u,0xc63fu)) {
+  if(!gr_jsr(b,&c,0x453au)) return false;
+ } else return false;
+ *cpu=c; *cycles=7; return true;
+}
+
 #endif

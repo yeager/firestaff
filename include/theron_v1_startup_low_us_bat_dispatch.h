@@ -58,6 +58,27 @@ static inline bool lub_third_dispatch_frame_at(TheronV1SceneColdMappedBus *b,uin
 static inline bool lub_third_dispatch_frame(TheronV1SceneColdMappedBus *b)
 { return lub_third_dispatch_frame_at(b,0xdb43); }
 
+/* The exit's first JSR enters the resident slot renderer. Its
+ * inline helper has a separate frame; do not admit unrelated $D6AF calls. */
+static inline bool lub_exit_draw_call(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ static const uint8_t code[]={0x20,0x40,0x45,0x07};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    cpu->pc!=0xd6afu || cpu->sp!=0xecu ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lub_eq(b,0x4036,0x50) ||
+    !lub_word(b,0x21ed,0xdbd2) ||
+    !lub_word(b,0xdbd0,0xaf20) || !lub_eq(b,0xdbd2,0xd6)) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!lub_eq(b,0x21ef+i,outer[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!lub_eq(b,0xd6af+i,code[i])) return false;
+ if(!lub_w(b,0x21ec,0xd6) || !lub_w(b,0x21eb,0xb1)) return false;
+ cpu->sp=0xea; cpu->pc=0x4540; *cycles=7; return true;
+}
+
 /* Resume the selected BAT caller after its inline stack restore. The next
  * far JSR and the zero branch remain separate source owners. */
 static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
@@ -69,8 +90,8 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
   0xa2,0x48,0x20,0xe3,0x45,0x99,0x0a};
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
     !((lub_frame(b,0) && lub_word(b,0x21edu,0xdafbu)) ||
-      (cpu->pc>=0xdb68u && cpu->pc<=0xdb9cu &&
-       (lub_third_dispatch_frame(b) ||
+      (cpu->pc>=0xdb68u && cpu->pc<=0xdbe7u &&
+       ((cpu->pc<=0xdb70u && lub_third_dispatch_frame(b)) ||
         (cpu->pc>=0xdb71u && lub_third_dispatch_frame_at(b,0xdb70)))))) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0xdafcu+i),code[i])) return false;
@@ -139,6 +160,12 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
   case 0xdbce: case 0xdbe2:
    if(!lub_r(b,0x20bb,&c.x)) return false;
    lub_nz(&c,c.x); c.pc+=2; n=4; break;
+  case 0xdbd0: case 0xdbd3: {
+   uint16_t raw=(uint16_t)(c.pc+2u);
+   if(!lub_w(b,0x21ee,(uint8_t)(raw>>8)) ||
+      !lub_w(b,0x21ed,(uint8_t)raw)) return false;
+   c.sp=0xec; c.pc=c.pc==0xdbd0u?0xd6afu:0x4540u; n=7; break;
+  }
   case 0xdbd6: if(!lub_w(b,0x206c,c.a)) return false;
    c.pc+=2; n=4; break;
   case 0xdbda: c.pc=(c.p&2u)?0xdbe2u:0xdbdcu; n=(c.p&2u)?4:2; break;

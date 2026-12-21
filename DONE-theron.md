@@ -1,3 +1,9 @@
+## 2026-12-21 — validate regional inline and draw handoffs
+
+Original-media tests cover the JP inline handoff and US draw return.
+Strict cold replay reaches JP $453A frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate the JP VBlank wait continuation
 
 Original-media tests cover the source-qualified wait and return to $C63D.

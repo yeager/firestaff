@@ -1590,8 +1590,21 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                                     route->remaining=0;
                                                     assert(theron_v1_native_boot_bridge_step(route,1000)==
                                                         THERON_BOOT_BRIDGE_STEP && rh->cpu.pc==0xc63du &&
-                                                        rh->cpu.sp==0xeau && !route->startup_low_jp_resume &&
+                                                        rh->cpu.sp==0xeau && route->startup_low_jp_resume &&
                                                         gr_word(&rh->bus,0x21ebu,0xc6adu));
+                                                    ram[0x1ebu]^=1u; route->remaining=0;
+                                                    assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                        THERON_BOOT_BRIDGE_BOUNDARY);
+                                                    ram[0x1ebu]^=1u; route->boundary=false;
+                                                    route->remaining=0;
+                                                    assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                        THERON_BOOT_BRIDGE_STEP && rh->cpu.pc==0xc12cu &&
+                                                        rh->cpu.sp==0xe8u && gr_word(&rh->bus,0x21e9u,0xc63fu));
+                                                    route->remaining=0;
+                                                    assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                        THERON_BOOT_BRIDGE_STEP && rh->cpu.pc==0x453au &&
+                                                        rh->cpu.sp==0xe6u && !route->startup_low_jp_resume &&
+                                                        gr_word(&rh->bus,0x21e7u,0xc12eu));
                                                     assert(lus_w(&rh->bus,0x28b7u,tick));
                                                     /* Restore the fixture's prior phase before
                                                      * testing the independent caller below. */
@@ -8749,6 +8762,33 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         assert(n<4000000u && returns==3 && bsr==2 && second==2 &&
             combined==3 && fall==1 && exit_count==1 && ph->cpu.sp==0xf6 && ram[0xd6]>0 && ph->bus.mpr[6]==0x6a &&
             !probe->startup_low_us_restore && !probe->tia.active);
+        /* Exercise the alternate $DBC6 exit with the real inline frame.
+         * The preceding composed loop proves the same original code bank.
+         * Nonzero $B9 bit 7 selects the $D6AF call. */
+        const uint8_t exit_outer[]={0x70,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,
+            0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(ram+0x1ed,exit_outer,sizeof exit_outer);
+        ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x6a;
+        ram[0xb9]=0x80; ram[0xbb]=0;
+        probe->startup_low_us_resume=true; probe->startup_low_us_restore=false;
+        ph->cpu=(TheronV1ColdCpu){.pc=0xdbc6,.sp=0xee,.p=0};
+        unsigned exit_steps=0;
+        while(ph->cpu.pc!=0x4540u && exit_steps++<20u) {
+            probe->remaining=0;
+            unsigned oldpc=ph->cpu.pc;
+            TheronV1BootBridgeResult res=theron_v1_native_boot_bridge_step(probe,1000);
+            if(res!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"EXIT fail %04x -> %04x sp %02x rr %d step %u\n",oldpc,ph->cpu.pc,ph->cpu.sp,res,exit_steps);
+            assert(res==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(exit_steps<20u && ph->cpu.sp==0xeau &&
+            ram[0x1eb]==0xb1 && ram[0x1ec]==0xd6 &&
+            ram[0x1ed]==0xd2 && ram[0x1ee]==0xdb);
+        /* A corrupted enclosing return must reject the new draw call. */
+        ph->cpu=(TheronV1ColdCpu){.pc=0xd6af,.sp=0xec,.p=0};
+        ram[0x1ed]^=1; probe->remaining=0;
+        unsigned exit_cycles=0;
+        assert(!lub_exit_draw_call(&ph->bus,&ph->cpu,&exit_cycles));
+        ram[0x1ed]^=1;
         /* Alternate $DB93 uses the resident $48B6 target, not the
          * following bytes as opcodes. Exercise the public bridge through
          * the real gateway and the nested wait JSR. The callee completion

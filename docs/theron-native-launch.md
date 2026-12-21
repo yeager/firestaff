@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP inline handoff and US draw return.
+Strict cold replay reaches JP $453A frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
 The JP VBlank wait continuation has original-media coverage through $C63D.
 Strict cold replay reaches JP $C63D frame 3381 and US $B9CB frame 3143 with
 zero position changes. The replay verifier rejects source changes during a run.
