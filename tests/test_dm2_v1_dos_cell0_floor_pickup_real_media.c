@@ -138,6 +138,28 @@ int main(void)
                 (uint8_t)image_field, &material) || !material.valid)
             goto fail;
     }
+    {
+        uint8_t wall_gfx[16] = {0};
+        int count = dm2_v1_dungeon_get_map_wall_gfx_list(
+            dungeon, 0, wall_gfx, 16);
+        int head = dm2_v1_dungeon_get_first_thing(dungeon, 0, 6, 2);
+        int16_t summary[8] = {0}, index = -1, field = -1;
+        DM2_V1_SkprojectQuery0cee1a46Receipt receipt;
+        int cell = -1, pass = -1;
+        /* This right outer wall is visible from floor pose (4,5,north).
+         * DRAW_WALL_TILE cell 15 selects its side-3 ornament. */
+        if (count != 1 || head < 0 || head == 0xfffe ||
+            dm2_v1_dungeon_get_square_type(dungeon, 0, 4, 5) != 1 ||
+            dm2_v1_dungeon_get_square_type(dungeon, 0, 6, 2) != 0 ||
+            !dm2_v1_viewport_static_object_cell_for_map(
+                6, 2, 0, 4, 5, &cell, &pass) || cell != 15 || pass < 0 ||
+            dm2_v1_skproject_query_0cee_1a46_ext_summary(
+                dungeon, (uint16_t)head, 0, 3, 0, wall_gfx, count,
+                dm2_v1_boot_asset_loader(profile), summary, &index,
+                &field, &receipt) != 1 || !receipt.valid || index != 91 ||
+            field != 1 || ((uint16_t)summary[6] & 0x00ffu) != 91u)
+            goto fail;
+    }
     /* SKProject skguivwp.cpp:6932-7163 paints type-0 cells through
      * DRAW_WALL_TILE, without DRAW_STATIC_OBJECT. The original map-0 walls
      * retain DB5..DB10 records, but they must not leak into floor art at
@@ -393,6 +415,40 @@ int main(void)
                     (uint16_t)hit.object_id == 0x1495u) ++hits;
         if (hits == 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
+    }
+    dm2_v1_runtime_set_position(0, 4, 8, 0);
+    view.dm2State.party_x = 4;
+    view.dm2State.party_y = 8;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    /* Cell 10 is the second outer call after the twelve normal squares.
+     * The source-selected material must reach the accepted viewport. */
+    if (!dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        (ownership.wall_ornament_material_required_mask & (1u << 13)) == 0u ||
+        (ownership.wall_ornament_material_consumed_mask & (1u << 13)) == 0u ||
+        ownership.blocked_material_draws != 0)
+        goto fail;
+    dm2_v1_runtime_set_position(0, 4, 5, 0);
+    view.dm2State.party_x = 4;
+    view.dm2State.party_y = 5;
+    view.dm2State.party_dir = 0;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    if (!dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        (ownership.wall_ornament_material_required_mask & (1u << 17)) == 0u ||
+        (ownership.wall_ornament_material_consumed_mask & (1u << 17)) == 0u ||
+        ownership.blocked_material_draws != 0)
+        goto fail;
+    {
+        uint32_t hash = 2166136261u;
+        for (int y = 40; y < 176; ++y)
+            for (int x = 0; x < 224; ++x) {
+                hash ^= frame[y * 320 + x];
+                hash *= 16777619u;
+            }
+        /* Indexed Firestaff viewport baseline: removing the outer calls
+         * changes this authentic-media frame to 0x0a09f95b. The digest is
+         * a visible-pixel regression, not original-executable parity. */
+        if (hash != UINT32_C(0xbed10f6f)) goto fail;
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: original DOS same-square pickup and creature floor-item gate");

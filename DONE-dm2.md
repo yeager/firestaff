@@ -2710,7 +2710,27 @@ outer-lane pixels. The same floor pose projects wall `(6,6)` to source cell
 10; its selected relative side 3 contains WALL_GFX 91 field 1. The authentic
 fixture verifies this source call and that its source-selected right image
 (field 2 when loadable, otherwise mirrored field 0) has a material receipt.
-Its placement and rendered pixels remain open.
+Its placement and rendered pixels were still open at this fixture stage.
+
+## DOS outer-lane wall ornaments (2026-12-21)
+
+The indoor renderer now retains six separate SKProject wall-ornament calls
+for source cells 9, 10, 14 and 15 while leaving the twelve normal view
+squares unchanged. Cells 14/15 keep front-before-side order; the material
+plan and required/consumed masks cover all eighteen possible calls.
+Wholly clipped ordinary outer ornaments contribute no pixels without
+blocking the frame, matching the source blit result. The authentic DOS
+fixture verifies the selected right-side WALL_GFX 91 call at map-0 wall
+`(6,2)` from floor pose `(4,5,north)`. That frame consumes outer call 17
+without a blocked material and its indexed dungeon viewport hashes to
+`0xbed10f6f`; temporarily removing outer calls changes the hash to
+`0x0a09f95b`. The similar cell-10 call at `(4,8,north)` is consumed but
+has no final pixel difference because nearer walls cover it. Focused DOS
+New Game, corridor occlusion, wall-ornament and Mac New Game tests pass.
+The DOS door-button suite also fails at the committed baseline, with the
+same failure when outer drawing is isolated; it does not verify this change.
+Original-executable pixels at these exact poses and other platform views
+remain unverified.
 
 ## DOS live Fireball source pixels, 2026-12-20
 

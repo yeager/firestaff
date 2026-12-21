@@ -1452,10 +1452,9 @@ both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full
 viewports, then isolate any mismatch by source pass.
 
-Outer-lane wall ornaments remain unbound. SKProject draws source cells 9,
-10, 14 and 15 through `DM2_DRAW_WALL_TILE`; Firestaff's wall-panel mask
-covers these cells, but its 12-square ornament summary and material plan do
-not. SKProject v5 `skguivwp.cpp:6119-6139,6703-6739` converts the lateral
+Outer-lane wall ornaments now have six dedicated source calls for cells 9,
+10, 14 and 15, with front-before-side ordering for 14/15. SKProject v5
+`skguivwp.cpp:6119-6139,6703-6739` converts the lateral
 argument to summary slot 4, 5 or 6 before indexing the current cell's
 ornament words. For cell 14 it calls lateral 0 (slot 5, relative side 2),
 then lateral -2 (slot 4, relative side 1). The prior fixture at wall `(2,5)`
@@ -1463,9 +1462,13 @@ and party `(4,8,north)` found WALL_GFX 91 on relative side 0 (slot 3), which
 neither call selects. The authentic fixture now explicitly checks that
 slots 4 and 5 are empty. At the same floor pose, wall `(6,6)` projects to
 source cell 10, whose lateral +2 call selects relative side 3 and WALL_GFX
-91 field 1. Bind that source-selected face with its image and placement,
-then compare captures before claiming visual parity. Do not copy cell 14's
-slot 3 to another face.
+91 field 1. The accepted DOS frame consumes that material, but the final
+indexed image is unchanged when outer calls are removed: nearer walls hide
+it. At `(4,5,north)`, source cell 15 selects a right-side ornament from
+wall `(6,2)`; the accepted indexed viewport does change when outer calls
+are removed. This is a Firestaff regression baseline, not a match to an
+instrumented original DOS frame. Compare that same original pose and other
+outer-wall cases before claiming pixel parity or cross-platform coverage.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with

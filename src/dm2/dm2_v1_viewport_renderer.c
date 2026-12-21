@@ -8092,7 +8092,13 @@ static int dm2_v1_draw_shop_coin_row(
 
 static int dm2_v1_wall_ornament_source_pass(int view_square)
 {
-    int cell = dm2_v1_viewport_skproject_cell_for_square(view_square);
+    static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
+        9, 10, 14, 14, 15, 15
+    };
+    int cell = view_square < DM2_SQ_COUNT
+        ? dm2_v1_viewport_skproject_cell_for_square(view_square)
+        : (view_square < DM2_V1_WALL_ORNAMENT_RENDER_MAX
+            ? outer_cells[view_square - DM2_SQ_COUNT] : -1);
     return cell == 0 ? 20 :
         dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
 }
@@ -8111,7 +8117,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
     const uint8_t *pre_ornaments)
 {
     const DM2_V1_WallOrnamentRenderPlan *plan = NULL;
-    int ordered_squares[DM2_SQ_COUNT];
+    int ordered_squares[DM2_V1_WALL_ORNAMENT_RENDER_MAX];
 
     if (!s || !s->framebuffer || s->is_outdoor) return;
 
@@ -8127,8 +8133,13 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         plan = s->gdat_wall_ornament_material_plan;
     }
 
-    for (int i = 0; i < DM2_SQ_COUNT; ++i) ordered_squares[i] = i;
-    for (int i = 1; replay && pre_ornaments && i < DM2_SQ_COUNT; ++i) {
+    for (int i = 0; i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i)
+        ordered_squares[i] = i;
+    /* table1d7029 has one pass per source cell. The duplicate outer entries
+     * for cells 14/15 stay in insertion order, matching DRAW_WALL_TILE's
+     * front call followed by its side call. */
+    for (int i = 1; replay && pre_ornaments &&
+         i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i) {
         int square = ordered_squares[i];
         int pass = dm2_v1_wall_ornament_source_pass(square);
         int j = i;
@@ -8140,9 +8151,11 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         ordered_squares[j] = square;
     }
 
-    for (int row = 0; row < DM2_SQ_COUNT; ++row) {
+    for (int row = 0; row < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++row) {
         int i = ordered_squares[row];
-        const DM2_ViewSquare *sq = &s->squares[i];
+        const DM2_ViewSquare *sq = i < DM2_SQ_COUNT
+            ? &s->squares[i]
+            : &s->outer_wall_ornament_squares[i - DM2_SQ_COUNT];
         const uint8_t *pixels = NULL;
         int width = 0, height = 0, stride = 0;
         int gdat_index;
@@ -8216,7 +8229,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     }
                 }
                 s->last_wall_ornament_material_required_mask |=
-                    (uint16_t)(1u << (unsigned)i);
+                    (uint32_t)(1u << (unsigned)i);
                 if ((shop_item->shop_item.valid &&
                      !dm2_v1_draw_source_image(s, &shop_item->shop_item, -1)) ||
                     (shop_item->shop_soldout_icon_required &&
@@ -8242,7 +8255,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                 dm2_v1_viewport_append_source_shop_target(s, shop_item);
                 ++s->asset_wall_ornament_drawn_count;
                 s->last_wall_ornament_material_consumed_mask |=
-                    (uint16_t)(1u << (unsigned)i);
+                    (uint32_t)(1u << (unsigned)i);
                 dm2_v1_restore_nearer_walls_after_ornament(
                     s, replay, pre_ornaments, i);
                 continue;
@@ -8252,7 +8265,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         if (sq->wall_ornate_source_image_absent) continue;
 
         s->last_wall_ornament_material_required_mask |=
-            (uint16_t)(1u << (unsigned)i);
+            (uint32_t)(1u << (unsigned)i);
 
         if (s->source_materials_required) {
             if (!plan || !plan->valid) {
@@ -8422,7 +8435,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         if (owned_pixels) dm2_v1_asset_free_pixels((uint8_t *)pixels);
         ++s->asset_wall_ornament_drawn_count;
         s->last_wall_ornament_material_consumed_mask |=
-            (uint16_t)(1u << (unsigned)i);
+            (uint32_t)(1u << (unsigned)i);
         dm2_v1_restore_nearer_walls_after_ornament(
             s, replay, pre_ornaments, i);
     }

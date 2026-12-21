@@ -61,6 +61,8 @@
 
 - Use native MEDIA009 ceiling-pit frames for DM1 Atari and Amiga.
 
+- Render source-selected DM2 outer-lane wall ornaments, including clipped side faces; original-executable pixel parity remains open.
+
 - Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.
 
 - Preserve the DM2 FM Towns normal name color during champion selection.
