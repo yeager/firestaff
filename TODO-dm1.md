@@ -6,6 +6,23 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
+## Normal-resource PC34 map 3 after first Gold (2026-12-21)
+
+The authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retains all
+three original champions and the unique Gold key. The longer original-media
+Worm/Teowand continuation is still blocked. A local per-edge diagnostic of
+the unchanged route recorded WUUF at 464/500 stamina before Worm preparation;
+the living-Worm lure repeatedly circles its four-square corridor, and WUUF
+reaches 0 stamina at T19878 near `(28,22)`. His HP falls from 33 to 0 by
+T19898 at `(30,23,E)` while the public movement gate waits. Food is -520,
+water 1778 and poison dose 0 at that endpoint. This proves an exhausted
+route and a failed normal-resource continuation, not the exact final damage
+source. Shorten the actual-input Worm lure or find original food/recovery
+before claiming Teowand or later-map parity. Rest attempts at `(16,24)` and
+`(16,20)` were interrupted by live groups; reallocating the original Cheese
+to WUUF made IAIDO unable to recover for the first-Gold approach. Those
+experiments were reverted.
+
 ## Normal-resource PC34 map 8 chest route (2026-12-21)
 
 The source-paid original-media route now opens Door97, carries its Lightning
