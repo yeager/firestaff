@@ -92,3 +92,15 @@ It also compares the horizontal coordinates against the corresponding SH-2
 instruction sequences. The witness executes the bound selection and flat
 height branches with captured bytes and signed boundary heights. Invalid
 pointers, out-of-range indices and sloped cells are rejected.
+
+The sloped-cell angle follows the edge selection at `0601393c` and the
+integer arctangent at `0608845e`. Cell flag `0x10` selects bound offset 40
+instead of 16. The near height is at offset 4 and the horizontal run is
+`0x14000`. The helper reads the retail arctangent table from DM.BIN.
+It rejects the signed minimum difference, whose negation overflows.
+The angle alone does not establish sloped height or a projected quad.
+
+Run `python3 scripts/verify_nexus_floor_slope_angle_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` to compare the native angle with the retail instructions,
+including the SH-2 signed divider. The witness covers both edge selections,
+signed boundaries and 500 deterministic differences.

@@ -266,6 +266,35 @@ int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
+    const uint8_t cell[8], const uint8_t bound[48], uint16_t *angle)
+{
+    const size_t table = 0x78510u;
+    const uint32_t run = 0x14000u;
+    uint32_t difference, magnitude, index, value;
+    uint16_t result;
+    if (!dm || size < table + 512u * 2u || !cell || !bound || !angle ||
+        !(cell[1] & 0x20u)) return 0;
+    /* SH-2 0601393c..0601395e selects the far edge and subtracts
+     * bound+4. The arctangent at 0608845e uses a 512-entry table. */
+    difference = read32(bound + ((cell[1] & 0x10u) ? 40 : 16)) - read32(bound + 4);
+    if (difference == UINT32_C(0x80000000)) return 0;
+    magnitude = (difference & UINT32_C(0x80000000)) ? 0u - difference : difference;
+    if (magnitude == run) value = 512u;
+    else {
+        uint32_t smaller = magnitude < run ? magnitude : run;
+        uint32_t larger = magnitude < run ? run : magnitude;
+        index = (uint32_t)((uint64_t)smaller * 512u / larger);
+        value = read16(dm + table + index * 2u);
+        if (value > 1024u) return 0;
+        if (magnitude > run) value = 1024u - value;
+    }
+    if (difference & UINT32_C(0x80000000)) value = 4096u - value;
+    result = (uint16_t)(value << 4);
+    *angle = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],
