@@ -310,7 +310,10 @@ lookup rejects this case until the subsequent traversal behavior is verified.
 The authenticated geometry capture configured through
 `FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR` exercises the live kind-zero path
 through scene rendering. Its test checks scheduling and successful processing.
-It does not establish pixel parity for that slot.
+The same test relocates the captured kind-three slot into the captured bound
+window and updates its linked row entries before rendering. This controlled
+case checks mesh integration. Neither case establishes pixel parity for the
+procedural slots.
 
 The gameplay session enables `bind_live_floor_textures` for verified work-RAM
 scenes. Rendering resolves the binding after building the live graph. A root,

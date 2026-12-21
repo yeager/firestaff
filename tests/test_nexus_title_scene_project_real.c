@@ -220,6 +220,70 @@ static uint8_t *load(const char *path, int *size)
 
 static uint32_t longword(const uint8_t *p);
 
+static unsigned test_word(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static void test_store_word(uint8_t *p, unsigned value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+/* Relocate the captured kind-three slot into the captured bound window.
+ * The linked row lists are updated along with the coordinates. */
+static uint8_t *relocate_test_mesh(const uint8_t *source)
+{
+    uint8_t *ram = malloc(0x100000u), *slots, *rows, *slot, *link;
+    uint32_t context, slot_address, rows_address;
+    unsigned prev, next, cursor, steps = 0;
+    if (!ram) return NULL;
+    memcpy(ram, source, 0x100000u);
+    context = longword(ram + 0x6457c);
+    if (context < 0x06000000u || context > 0x060fffd4u) goto fail;
+    slot_address = longword(ram + (context - 0x06000000u) + 0x28u);
+    rows_address = longword(ram + (context - 0x06000000u) + 0x24u);
+    if (slot_address < 0x06000000u || slot_address > 0x060ff000u ||
+        rows_address < 0x06000000u || rows_address > 0x060fff80u) goto fail;
+    slots = ram + (slot_address - 0x06000000u);
+    rows = ram + (rows_address - 0x06000000u);
+    slot = slots + 36u * 20u;
+    if (slot[0] != 0x12u || slot[2] != 29u || slot[3] != 16u ||
+        (slot[9] & 0x60u) != 0x60u) goto fail;
+    next = test_word(slot + 16); prev = test_word(slot + 18);
+    if ((next != 0xffffu && next >= 100u) || (prev != 0xffffu && prev >= 100u)) goto fail;
+    if (prev == 0xffffu) {
+        if (test_word(rows + 16u * 2u) != 36u) goto fail;
+        test_store_word(rows + 16u * 2u, next);
+    } else {
+        if (test_word(slots + prev * 20u + 16u) != 36u) goto fail;
+        test_store_word(slots + prev * 20u + 16u, next);
+    }
+    if (next != 0xffffu) test_store_word(slots + next * 20u + 18u, prev);
+    link = rows + 40u * 2u;
+    cursor = test_word(link);
+    while (cursor != 0xffffu) {
+        uint8_t *entry;
+        if (cursor >= 100u || ++steps > 100u) goto fail;
+        entry = slots + cursor * 20u;
+        if (entry[3] != 40u) goto fail;
+        if (entry[2] > 25u) break;
+        link = entry + 16;
+        prev = cursor;
+        cursor = test_word(link);
+    }
+    if (link == rows + 40u * 2u) prev = 0xffffu;
+    test_store_word(link, 36u);
+    if (cursor != 0xffffu) test_store_word(slots + cursor * 20u + 18u, 36u);
+    slot[2] = 25; slot[3] = 40;
+    test_store_word(slot + 16, cursor); test_store_word(slot + 18, prev);
+    return ram;
+fail:
+    free(ram);
+    return NULL;
+}
+
 /* Exercise allocator retirement across the retail level corpus. The seed
  * comes from the title capture and is a pipeline fixture for this test. */
 static int verify_texture_level_cycle(const char *level01_path, const uint8_t *loaded_vram,
@@ -4297,6 +4361,33 @@ int main(int argc, char **argv)
                                                             if (order12[0].kind != 0u) return 245;
                                                             printf("Live procedural scene: %zu kind-zero slots processed\n",
                                                                 count12);
+                                                            {
+                                                                uint8_t *relocated = relocate_test_mesh(parts12[0]);
+                                                                int found_mesh = 0;
+                                                                if (!relocated) return 246;
+                                                                game_scene.work_ram_high = relocated;
+                                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                    !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                        &game_scene, &work, &game, 1, 5, &camera12,
+                                                                        position12, camera12.angles, 0, 0, dm, (size_t)dm_size,
+                                                                        parent, parent, live_nodes, 128, &live_camera,
+                                                                        &live_window, &gameplay)) return 247;
+                                                                n12 = 0;
+                                                                while (n12 < 128 && !(n12 && live_nodes[n12].node.mesh_source ==
+                                                                        NEXUS_V1_SCENE_BUILTIN_MESH &&
+                                                                        live_nodes[n12].node.mesh_index == 2u)) ++n12;
+                                                                if (n12 == 128 || !nexus_v1_structure1f12_schedule_from_work_ram(
+                                                                        game_scene.dgn, (size_t)game_scene.dgn_size, relocated,
+                                                                        0x100000u, 1, &live_window, live_nodes, n12 + 1u,
+                                                                        order12, 256, &count12)) return 248;
+                                                                for (size_t j = 0; j < count12; ++j)
+                                                                    found_mesh |= order12[j].kind == 3u;
+                                                                if (!found_mesh) return 249;
+                                                                game_scene.work_ram_high = parts12[0];
+                                                                free(relocated);
+                                                                puts("Live procedural mesh processed after controlled slot relocation");
+                                                            }
                                                             procedural_capture_tested = 1;
                                                             for (part = 0; part < 5; ++part) free(parts12[part]);
                                                         }
