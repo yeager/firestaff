@@ -53,7 +53,7 @@ void theron_v1_scene_physical_pad_disable_mouse(TheronV1ScenePhysicalPad *p)
     if (!p || !p->mouse_clock) return;
     theron_v1_pce_mouse_port_init(&p->mouse);
     p->mouse_clock=NULL; p->mouse_clock_context=NULL; p->held=0;
-    p->mouse_pending=0; p->mouse_key_pending=0;
+    p->mouse_pending=0; p->mouse_key_pending=0; p->mouse_host_buttons=0;
     p->mouse_fraction_x=0; p->mouse_fraction_y=0;
 }
 bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *p,
@@ -94,14 +94,22 @@ bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *p,
         p->mouse.pending_x=0; p->mouse.pending_y=0;
         p->mouse_fraction_x=0; p->mouse_fraction_y=0;
         p->mouse_pending=0;
+        p->mouse_host_buttons=0;
         p->mouse.buttons=0;
     } else if (down) {
         p->mouse.buttons|=bit;
+        p->mouse_host_buttons|=bit;
         p->mouse_pending|=bit;
     } else {
         p->mouse.buttons&=(uint8_t)~bit;
+        p->mouse_host_buttons&=(uint8_t)~bit;
     }
     return true;
+}
+uint8_t theron_v1_scene_physical_pad_mouse_host_buttons(
+    const TheronV1ScenePhysicalPad *p,uint8_t held)
+{
+    return (uint8_t)((held&15u)|(p ? p->mouse_host_buttons : 0u));
 }
 bool theron_v1_scene_physical_pad_mouse_key_make(TheronV1ScenePhysicalPad *p,uint8_t bit)
 {

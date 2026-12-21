@@ -2994,6 +2994,27 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     startup_read(&(StartupBus){&ph->bus,false},0xd1d2)==0x72 &&
                     startup_read(&(StartupBus){&ph->bus,false},0xd1eb)==0x37 &&
                     startup_read(&(StartupBus){&ph->bus,false},0xd1ec)==0x72);
+                /* Follow the mapper and local BSR through the next JSR.
+                 * The mapper reads live $27A1 and writes $2007. */
+                uint8_t mapped=startup_read(&(StartupBus){&ph->bus,false},0x27a1);
+                unsigned mapper_calls=0,local_calls=0;
+                n=0;
+                while(ph->cpu.pc!=0xd0eau && n++<30u) {
+                    if(ph->cpu.pc==0x43bfu) ++mapper_calls;
+                    if(ph->cpu.pc==0xd1e5u) ++local_calls;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP D1C9 stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<30u && mapper_calls==1 && local_calls==1 &&
+                    ph->cpu.sp==0xdfu && ph->cpu.a==mapped &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x2007)==mapped &&
+                    startup_jp_stack_word(&ph->bus,0x21e0,0xd1e7u) &&
+                    startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu) &&
+                    startup_jp_stack_word(&ph->bus,0x21e4,0x4577u));
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
@@ -4703,9 +4724,22 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
         assert(steps<200 && ph->cpu.sp==0xe4 && !probe->tia.active &&
-            !probe->startup_low_us_wait_draw_active &&
+            probe->startup_low_us_wait_draw_active &&
             ram[0x1e5]==0xac && ram[0x1e6]==0xb9 &&
             !memcmp(ram+0xf09,bitmap,sizeof bitmap));
+        uint8_t saved_x=ram[0x1e9];
+        ram[0x1e7]^=1; unsigned helper_ticks=0;
+        assert(!lub_wait_bitmap_helper(&ph->bus,&ph->cpu,&helper_ticks));
+        ram[0x1e7]^=1;
+        steps=0;
+        while(ph->cpu.pc!=0xb9adu && steps++<50u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<50 && ph->cpu.sp==0xe6 &&
+            !probe->startup_low_us_wait_draw_active &&
+            ram[1]==0x04 && ram[2]==0x49 && ram[3]==0xad && ram[4]==0xb9 &&
+            ram[0x1e7]==0 && ram[0x1e8]==0 && ram[0x1e9]==saved_x);
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);

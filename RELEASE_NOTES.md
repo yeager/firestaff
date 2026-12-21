@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
+
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
 
 - Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.

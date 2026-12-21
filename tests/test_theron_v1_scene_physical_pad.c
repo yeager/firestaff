@@ -208,6 +208,36 @@ int main(void)
         assert(theron_v1_scene_physical_pad_write(&focus,0x1ff000u,0));
         assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x3b);
     }
+    /* SDL can still report a held button when focus returns, even
+     * though its make belonged to an overlay or another window. Only an
+     * accepted make may restore a mouse level. Keyboard/gamepad levels
+     * remain independent and a quick accepted click still survives a read. */
+    {
+        TheronV1ScenePhysicalPad q={0};
+        uint64_t now=10001;
+        assert(theron_v1_scene_physical_pad_enable_mouse(&q,mouse_time,&now));
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,2,true,true));
+        assert(theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)==6);
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,1,false,false));
+        /* Host snapshot may still say left is down. No make was
+         * accepted in this focus interval. */
+        assert(theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)==4);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0,0,
+            theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)));
+        assert(theron_v1_scene_physical_pad_read(&q,0x1ff000u,&v) && v==0x3b);
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,1,true,true));
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,1,false,true));
+        assert(theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)==4);
+        assert(theron_v1_scene_physical_pad_mouse_relative(&q,0,0,
+            theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)));
+        assert(theron_v1_scene_physical_pad_read(&q,0x1ff000u,&v) && v==0x3a);
+        assert(theron_v1_scene_physical_pad_read(&q,0x1ff000u,&v) && v==0x3b);
+        assert(theron_v1_scene_physical_pad_mouse_button(&q,1,true,true));
+        assert(theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)==5);
+        theron_v1_scene_physical_pad_disable_mouse(&q);
+        assert(theron_v1_scene_physical_pad_enable_mouse(&q,mouse_time,&now));
+        assert(theron_v1_scene_physical_pad_mouse_host_buttons(&q,4)==4);
+    }
     /* The hardware writes payload bytes before updating its directory
      * checksum. An interrupted open latch must not reach host storage. */
     uint8_t committed[THERON_COLD_BUS_BACKUP_BYTES];

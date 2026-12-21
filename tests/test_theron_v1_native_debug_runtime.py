@@ -184,6 +184,30 @@ def main():
                 print(f"FAIL: {region} direct boot probe exit={run.returncode}", file=sys.stderr)
                 return 1
             print(f"PASS: {region} direct native boot receipt")
+            # The ordinary game launch must enter the native owner without
+            # requiring the explicit regional diagnostic option.
+            media = os.environ.get(f"FIRESTAFF_THERON_{region.upper()}_ZIP")
+            if not media or not Path(media).is_file():
+                media = os.environ.get("FIRESTAFF_THERON_JP_CUE" if region == "jp"
+                                       else "FIRESTAFF_THERON_US_CCD")
+            if media and Path(media).is_file():
+                default_command = [sys.argv[1], "--debug", "--game", "theron",
+                                   "--data-dir", str(Path(media).absolute()),
+                                   "--save", str(home / "default.bram"), "--boot-probe"]
+                try:
+                    run = subprocess.run(default_command, env=env, text=True,
+                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                         timeout=60, check=False)
+                except subprocess.TimeoutExpired:
+                    print(f"FAIL: {region} default boot timed out", file=sys.stderr)
+                    return 1
+                if (run.returncode or "firestaff: theron-native-session active=1" not in run.stdout
+                        or "FIRESTAFF BOOT PROBE READY: gameId=theron" not in run.stdout
+                        or "native session stopped" in run.stdout):
+                    print(run.stdout[-8000:], file=sys.stderr)
+                    print(f"FAIL: {region} default native boot exit={run.returncode}", file=sys.stderr)
+                    return 1
+                print(f"PASS: {region} default native boot receipt")
     return 0
 
 

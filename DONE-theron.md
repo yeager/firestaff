@@ -16846,3 +16846,11 @@ debug startup pass. JP drawing reaches $D1C9 in strict replay at frame 3379.
 US strict replay remains at $BACD at frame 3142. Neither replay moves the party.
 Original-media tests cover the US $B9A3 transfer, JP $D1B2 transfer, repeated
 CDDA STOP and the SAPSP leadout boundary.
+
+## 2026-12-21 — native launch and mouse focus ownership
+
+The focused original-media suite, targeted tests and native debug checks pass.
+The ordinary JP and US launches enter the native owner directly from the
+original ZIPs. The mouse-level regression prevents a rejected press from
+returning after focus loss. JP strict replay reaches $D0EA at frame 3379.
+US remains at $BACD at frame 3142. Neither replay moves the party.

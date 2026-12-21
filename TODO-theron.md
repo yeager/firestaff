@@ -4246,3 +4246,6 @@ movement and game-driven persistent save and reload from a cold launch.
 
 Continue JP $D1C9 and US $5983 source-owned display handoffs. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue JP $D0EA and US $5983 source-owned display handoffs. Verify native
+movement and game-driven persistent save and reload from a cold launch.
