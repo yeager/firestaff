@@ -729,6 +729,7 @@ static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group,
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
 #include "dm1_pc34_map6_pre_stair_storage_real.h"
+#include "dm1_pc34_map7_ghost118_real.h"
 static int dm1fd_report_square_route_blockers(M11_GameViewState *s,
                                                 int map, int goalX, int goalY)
 {
@@ -5478,6 +5479,21 @@ int main(void)
             stored ? "PASS" : "FAIL");
         M11_GameView_Shutdown(&state);
         return stored ? 0 : 1;
+    }
+    REQUIRE(dm1m7_clear_ghost118_real(&state, frame),
+        "normal-resource public Des Ew retires the original Ghost blocking the Solid-key route");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_GHOST_ONLY")) {
+        int ghostDead = state.world.party.mapIndex == 7 &&
+            state.world.party.champions[0].hp.current > 0 &&
+            state.world.party.champions[1].hp.current > 0 &&
+            state.world.party.champions[2].hp.current > 0 &&
+            state.world.things->groups[118].health[0] == 0 &&
+            dm1cavern_owners(&state, (THING_TYPE_GROUP << 10) | 118) == 0 &&
+            dm1fd_plan_square(&state, 7, 20, 2, NULL, 0);
+        printf("%s normal-resource PC34 native Ghost118 death and open Solid-key route\n",
+            ghostDead ? "PASS" : "FAIL");
+        M11_GameView_Shutdown(&state);
+        return ghostDead ? 0 : 1;
     }
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");

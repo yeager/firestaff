@@ -6,7 +6,18 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
-## Normal-resource PC34 map 7 Ghost corridor (2026-12-21)
+## Normal-resource PC34 map 7 needs and Solid Key (2026-12-21)
+
+The original-media opt-in replay pays CHANI's 12-mana Lo Des Ew at T33421
+and verifies native Ghost118 death at T33426 with raw/typed retirement and
+zero owners. The live route to Solid Key `(20,2)` opens with party HP13/10/5.
+An exploratory full continuation then loses IAIDO at T33454 before key
+pickup while his food and water are depleted. Find source-owned food or water,
+or a faster public-input route, before claiming the key. Map 7 floor food
+is currently observed at `(1,8)` twice and `(2,11)`, far from the eastern
+stair. No current poison event permits spending the retained antivenin.
+
+## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
 The continuous original-media replay now stores three native 81-weight
 Boulders through public floor input at map 6 `(25,25)` and moves the original
@@ -14,7 +25,7 @@ chest through public inventory input. All four keep unique owners; party
 loads become 171/163/37. The same source-paid route enters map 7 `(12,20,E)`
 at T33391 with HP24/29/7. Ordinary movement reaches `(17,15,E)` at T33421,
 HP13/10/5, but the live-group-aware route to Solid Key `(20,2)` is blocked
-by the original Ghost corridor. A strict no-adjacent-Ghost planner cannot
+by Ghost118 until the paid cast above. A strict no-adjacent-Ghost planner cannot
 leave the eastern stair landing, and the alternate map 6 stair `(22,29)`
 is not reachable from the live map 6 pose `(25,25)` in this replay. Check
 public-input Ghost avoidance or one paid Lo Des Ew and source-owned food

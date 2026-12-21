@@ -126,6 +126,19 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 native Ghost118 death (2026-12-21)
+
+After the public pre-stair storage below, the original-media party reaches
+map 7 `(17,15,E)` at T33421 with HP13/10/5. The live route to the Solid
+Key is blocked by original non-material Ghost118 at `(17,16)`, HP1.
+CHANI turns south and pays 12 mana for a genuine Lo Des Ew through the rune
+panel, mana14 to 2. Native projectile and C25 processing retire Ghost118
+at T33426: HP0, raw and typed next `FFFF`, zero physical owners. Party HP
+remains 13/10/5 and the live-group-aware route to the original Solid Key
+at `(20,2)` opens. The opt-in original-media checkpoint exits 0. An
+exploratory continuation later loses IAIDO to depleted food and water at
+T33454 before picking up the key; normal-resource completion remains open.
+
 ## Normal-resource PC34 pre-stair storage and map 7 arrival (2026-12-21)
 
 At map 6 `(25,25,N)`, T33362, public inventory and floor input store the
@@ -136,8 +149,8 @@ Loads become 171/163/37; all three remain alive. The continuous original-media
 replay follows the native map 6 stair to map 7 `(12,20,E)` at T33391 with
 HP24/29/7 and 17 live groups. It then uses ordinary movement to `(17,15,E)`
 at T33421, HP13/10/5. The live-group-aware planner has no route from there
-to the original Solid Key at `(20,2)`. No key pickup or map 8 arrival is
-claimed by this normal-resource continuation.
+until the paid Ghost death described above. No key pickup or map 8 arrival
+is claimed by this normal-resource continuation.
 
 ## Earlier normal-resource PC34 map 7 arrival (2026-12-21)
 
