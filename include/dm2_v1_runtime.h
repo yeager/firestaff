@@ -238,6 +238,8 @@ typedef struct {
     uint32_t projectile_gdat_material_evidence_hash;
     int live_missile_picst_gdat_blits;
     uint32_t live_missile_picst_material_hash;
+    int source_teleporter_effect_gdat_blits;
+    uint32_t source_teleporter_effect_material_hash;
     int total_runtime_gdat_blits;
     int total_runtime_fallback_draws;
     int full_gdat_frame_valid;
@@ -299,8 +301,8 @@ typedef struct {
     int floor_ceiling_materials_complete;
     int blocked_material_draws;
     uint32_t blocked_material_mask;
-    uint16_t wall_ornament_material_required_mask;
-    uint16_t wall_ornament_material_consumed_mask;
+    uint32_t wall_ornament_material_required_mask;
+    uint32_t wall_ornament_material_consumed_mask;
     uint8_t wall_ornament_plan_status_code;
     int8_t wall_ornament_plan_status_square;
     uint8_t wall_ornament_plan_status_gdat_index;

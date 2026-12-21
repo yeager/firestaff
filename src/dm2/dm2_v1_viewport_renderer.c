@@ -37,6 +37,8 @@
 
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_data_tables_pc34_compat.h"
+#include "dm2_v1_weather_gdat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_gdat_wall_m11_command.h"
@@ -45,6 +47,8 @@
 #include "dm2_v1_world_model.h"
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_viewport_tables.h"
+#include "dm2_v1_gfx_blit_pc34_compat.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -186,6 +190,7 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class)
     case 0u: return DM2_SQUARE_WALL;
     case 1u: return DM2_SQUARE_FLOOR;
     case 4u: return DM2_SQUARE_DOOR;
+    case 5u: return DM2_SQUARE_TELEPORTER;
     case 7u: return DM2_SQUARE_WALL;
     default: return -1;
     }
@@ -1720,16 +1725,30 @@ static void dm2_v1_fill_rect(DM2_V1_ViewportState *s,
 static void dm2_v1_apply_source_gray_overlay(
     DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
 {
+    DM2_V1_InterfaceRect group;
     uint8_t black;
+    int local_x;
+    int local_y;
+    int phase;
     int x0;
     int y0;
     int x1;
     int y1;
 
-    if (!s || !s->framebuffer || !rect || !s->gdat_interface_palette_ready ||
+    if (!s || !s->framebuffer || !s->asset_profile || !rect ||
+        !s->gdat_interface_palette_ready ||
         rect->w <= 0 || rect->h <= 0) {
         return;
     }
+    /* DRAW_GRAY_OVERLAY offsets the rectangle into button group 2 before
+     * _44c8_1aca computes its initial phase from the group bitmap stride.
+     * QUERY_EXPANDED_RECT(11) follows the scaled RAW4 anchor chain. */
+    if (!dm2_v1_boot_query_scale_rect(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            11u, 10000, 10000, &group) || group.w <= 0) return;
+    local_x = rect->x - group.x;
+    local_y = rect->y - group.y;
+    phase = (local_y ^ (local_y * group.w + local_x)) & 1;
     black = s->gdat_interface_palette16[0];
     x0 = rect->x < 0 ? 0 : rect->x;
     y0 = rect->y < 0 ? 0 : rect->y;
@@ -1739,9 +1758,10 @@ static void dm2_v1_apply_source_gray_overlay(
     if (y1 > dm2_v1_viewport_draw_height(s)) y1 = dm2_v1_viewport_draw_height(s);
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            /* _44c8_1aca starts with 0xf on one row and 0x0f on the
-             * next; with a 320-byte screen stride this is (x+y)&1. */
-            if (((x - rect->x) + (y - rect->y)) % 2 == 0) {
+            /* The source alternates the packed row pattern after each row.
+             * Its phase belongs to the group bitmap, even when the icon
+             * starts at an odd coordinate or is clipped by the framebuffer. */
+            if (((phase + x - rect->x + y - rect->y) & 1) == 0) {
                 s->framebuffer[y * s->fb_stride + x] = black;
             }
         }
@@ -2209,6 +2229,21 @@ void dm2_v1_viewport_set_time(DM2_V1_ViewportState *s, float time_of_day)
     if (!s) return;
     s->time_of_day = (time_of_day < 0) ? 0 : (time_of_day > 1 ? 1 : time_of_day);
     s->dirty = 1;
+}
+
+int dm2_v1_hud_party_bind_towns_event_hero(
+    DM2_V1_HudPartyState *party, int event_hero_index)
+{
+    /* SKWINSPX/v5/skguidr5.cpp:1085,4760 uses eventqueue.event_heroidx.
+     * party.curactevhero is the last-drawn hero, updated later at :5589. */
+    if (!party || party->champion_count <= 0 ||
+        party->champion_count > DM2_V1_HUD_CHAMPION_SLOT_COUNT ||
+        event_hero_index < 0 || event_hero_index >= party->champion_count)
+        return 0;
+    party->leader_index = event_hero_index;
+    for (int slot = 0; slot < party->champion_count; ++slot)
+        party->champions[slot].leader = slot == event_hero_index;
+    return 1;
 }
 
 void dm2_v1_viewport_set_hud_party(DM2_V1_ViewportState *s,
@@ -5086,6 +5121,340 @@ static void dm2_v1_blit_scaled_material_bitmap(DM2_V1_ViewportState *s,
     }
 }
 
+int dm2_v1_viewport_teleporter_source_for_square(
+    int square, DM2_V1_TeleporterSource *out)
+{
+    int cell = dm2_v1_viewport_skproject_cell_for_square(square);
+    const uint8_t *row;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (cell < 0 || cell > 15) return 0;
+    /* SKWINSPX DRAW_TELEPORTER_TILE uses the cell's RAW4 rectangle,
+     * four-byte table and the TELEPORTERS/0/14 haze image. */
+    row = &dm2_v1_table_1d6ce0[cell * 4];
+    out->rect_id = dm2_v1_table_1d6cc0[cell];
+    out->haze_offset = row[0];
+    out->mask_field = row[1] == 0xffu ? -1 : (int)(row[1] & 0x7fu);
+    out->flip_mask = row[1] != 0xffu && (row[1] & 0x80u) != 0u;
+    out->width = row[2];
+    out->height = row[3];
+    return 1;
+}
+
+/* The haze is a wrapping linear texture. Mask pixels are binary and are
+ * copied at their native size, with the source's optional horizontal flip.
+ * The texture advances even where the mask is transparent. */
+int dm2_v1_viewport_blit_teleporter_haze(
+    DM2_V1_ViewportState *s, const DM2_V1_InterfaceRect *rect,
+    const uint8_t *haze, int haze_width, int haze_height,
+    const uint8_t *mask, int mask_width, int mask_height,
+    int flip_mask, uint32_t offset)
+{
+    size_t texture_count, pos;
+    int drawn = 0;
+    if (!s || !s->framebuffer || !rect || !haze || haze_width <= 0 ||
+        haze_height <= 0 || rect->w <= 0 || rect->h <= 0 ||
+        (size_t)haze_width > SIZE_MAX / (size_t)haze_height ||
+        (mask && (mask_width < rect->w || mask_height < rect->h))) return 0;
+    texture_count = (size_t)haze_width * (size_t)haze_height;
+    pos = offset % texture_count;
+    for (int y = 0; y < rect->h; ++y) {
+        for (int x = 0; x < rect->w; ++x) {
+            int dx = rect->x + x, dy = rect->y + y;
+            int visible = !mask || mask[(size_t)y * (size_t)mask_width +
+                (size_t)(flip_mask ? mask_width - 1 - x : x)] != 0u;
+            if (visible && (unsigned)dx < (unsigned)dm2_v1_viewport_draw_width(s) &&
+                (unsigned)dy < (unsigned)dm2_v1_viewport_draw_height(s)) {
+                s->framebuffer[dy * s->fb_stride + dx] =
+                    dm2_v1_material_palette_color(s, haze[pos],
+                        &s->gdat_sprite_palette_consumed_count);
+                ++drawn;
+            }
+            if (++pos == texture_count) pos = 0;
+        }
+    }
+    return drawn;
+}
+
+static int dm2_v1_draw_source_teleporter_effect(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_ViewportTeleporterTilePlan *plan);
+
+static void dm2_v1_render_source_teleporter_square(
+    DM2_V1_ViewportState *s, int square)
+{
+    DM2_V1_TeleporterSource source;
+    DM2_V1_InterfaceRect rect;
+    DM2_ImageFormat format;
+    uint8_t palette[16], saved_palette[16];
+    uint8_t *haze = NULL, *mask = NULL;
+    uint32_t palette_hash, saved_hash, offset;
+    int saved_ready, hw = 0, hh = 0, mw = 0, mh = 0;
+    if (!dm2_v1_viewport_teleporter_source_for_square(square, &source)) return;
+    if (!s->asset_loader ||
+        !dm2_v1_boot_query_blit_rect_from_loader(
+            s->asset_loader, source.rect_id,
+            source.width, source.height, &rect, NULL, NULL)) {
+        dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
+        return;
+    }
+    /* Native PICST masks use the source row pitch and BLITMODE1 mirror. */
+    if (s->source_rand24 && s->source_randbit &&
+        s->render_dungeon_backbuffer_only) {
+        DM2_V1_ViewportTeleporterTilePlan plan;
+        int source_cell = dm2_v1_viewport_skproject_cell_for_square(square);
+        if (dm2_v1_viewport_plan_teleporter_tile(s, source_cell,
+                DM2_GDAT_CATEGORY_TELEPORTERS, 0u, &plan) &&
+            dm2_v1_draw_source_teleporter_effect(s, &plan)) {
+            s->last_source_teleporter_tile_plan = plan;
+            ++s->source_teleporter_effect_drawn_count;
+            ++s->asset_teleporter_drawn_count;
+            return;
+        }
+        dm2_v1_block_source_material(s,
+            DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
+        return;
+    }
+    haze = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_TELEPORTERS, 0, 0x14, &hw, &hh, &format);
+    if (!haze || hw <= 0 || hh <= 0 ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_TELEPORTERS, 0, 0x14, palette, &palette_hash))
+        goto missing;
+    if (source.mask_field >= 0) {
+        mask = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_TELEPORTERS, 0, source.mask_field, &mw, &mh, &format);
+        if (!mask || mw < rect.w || mh < rect.h) goto missing;
+    }
+    /* RAND01 and RAND are separate draws in the source. */
+    offset = 16u * (source.haze_offset +
+        (unsigned)dm2_v1_viewport_cloud_flip_for_seed(&s->random_seed) % 2u);
+    (void)dm2_v1_viewport_cloud_flip_for_seed(&s->random_seed);
+    offset += (s->random_seed >> 8) & 255u;
+    memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
+    saved_hash = s->active_asset_palette_hash;
+    saved_ready = s->active_asset_palette_ready;
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    (void)dm2_v1_viewport_blit_teleporter_haze(s, &rect, haze, hw, hh,
+        mask, mw, mh, source.flip_mask, offset);
+    memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
+    s->active_asset_palette_hash = saved_hash;
+    s->active_asset_palette_ready = saved_ready;
+    ++s->asset_teleporter_drawn_count;
+    goto done;
+missing:
+    dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
+done:
+    dm2_v1_asset_free_pixels(mask);
+    dm2_v1_asset_free_pixels(haze);
+}
+
+static int dm2_v1_render_source_teleporters_at_pass(
+    DM2_V1_ViewportState *s, int pass)
+{
+    int before;
+    if (!s || !s->source_materials_required || !s->gdat_scene_control_ready)
+        return 0;
+    before = s->asset_teleporter_drawn_count;
+    for (int square = 0; square < DM2_SQ_COUNT; ++square) {
+        int cell = dm2_v1_viewport_skproject_cell_for_square(square);
+        int square_pass = cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+        if (square_pass == pass &&
+            s->squares[square].square_type == DM2_SQUARE_TELEPORTER)
+            dm2_v1_render_source_teleporter_square(s, square);
+    }
+    return s->asset_teleporter_drawn_count != before;
+}
+
+
+int dm2_v1_viewport_plan_teleporter_tile(
+    const DM2_V1_ViewportState *s, int source_cell,
+    uint8_t category, uint8_t index,
+    DM2_V1_ViewportTeleporterTilePlan *out_plan)
+{
+    DM2_V1_GdatGfxRawMaterialReceipt effect, mask;
+    DM2_V1_InterfaceRect destination;
+    const DM2_V1_VpTeleporterCell *cell;
+    const uint8_t *raw4;
+    size_t raw4_size = 0u;
+    int16_t source_x = 0, source_y = 0;
+    uint8_t mask_selector;
+    uint16_t rect_id;
+
+    if (out_plan) memset(out_plan, 0, sizeof(*out_plan));
+    if (!s || !out_plan || !s->asset_profile || !s->asset_loader ||
+        source_cell < 0 || source_cell >= 16) return 0;
+    cell = &dm2_v1_vp_teleporter_cell[source_cell];
+    rect_id = (uint16_t)dm2_v1_vp_door_rect[source_cell];
+    mask_selector = cell->mask_field_and_mirror;
+    raw4 = dm2_v1_asset_load_typed_sized(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw4_size);
+    if (rect_id < 0x02beu || rect_id > 0x02cdu ||
+        !cell->input_width || !cell->input_height || !raw4 ||
+        raw4_size < 4u ||
+        !dm2_v1_boot_query_blit_rect_details(
+            (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
+            cell->input_width, cell->input_height, &destination,
+            &source_x, &source_y) ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, category, index, 20, &effect)) return 0;
+    memset(&mask, 0, sizeof(mask));
+    if (mask_selector != 0xffu &&
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, category, index,
+            mask_selector & 0x7fu, &mask)) return 0;
+    if (destination.w <= 0 || destination.h <= 0 ||
+        destination.x < 0 || destination.y < 0 ||
+        destination.x + destination.w > DM2_GFX_BACKBUFFER_W ||
+        destination.y + destination.h > DM2_GFX_BACKBUFFER_H ||
+        source_x < 0 || source_y < 0) return 0;
+
+    out_plan->source_cell = (uint8_t)source_cell;
+    out_plan->category = category;
+    out_plan->index = index;
+    out_plan->effect_base = cell->effect_base;
+    out_plan->effect_field = 20u;
+    out_plan->mask_present = mask_selector != 0xffu;
+    out_plan->mask_field = mask_selector & 0x7fu;
+    out_plan->mask_mirror = mask_selector != 0xffu &&
+        (mask_selector & 0x80u) != 0u;
+    out_plan->input_width = cell->input_width;
+    out_plan->input_height = cell->input_height;
+    out_plan->rect_id = rect_id;
+    out_plan->source_x = source_x;
+    out_plan->source_y = source_y;
+    out_plan->destination = (DM2_V1_ViewportRect){
+        destination.x, destination.y, destination.w, destination.h};
+    out_plan->raw4_hash = dm2_v1_wall_hash_bytes(
+        2166136261u, raw4, raw4_size);
+    out_plan->effect_material_hash = effect.receipt_hash;
+    out_plan->mask_material_hash = mask.receipt_hash;
+    out_plan->valid = 1;
+    return 1;
+}
+
+static void dm2_v1_source_teleporter_palette_update(
+    void *user, const uint8_t *palette)
+{
+    if (user && palette) memcpy(user, palette, 16u);
+}
+
+static const uint8_t *dm2_v1_source_teleporter_palette_get(void *user)
+{
+    return (const uint8_t *)user;
+}
+
+static int dm2_v1_draw_source_teleporter_effect(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_ViewportTeleporterTilePlan *plan)
+{
+    DM2_V1_GdatGfxRawMaterialReceipt source_material;
+    DM2_V1_BlitterState blitter;
+    DM2_V1_BlitCallbacks callbacks = {0};
+    DM2_V1_BlitRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *image = NULL, *packed = NULL;
+    uint8_t *mask_image = NULL, *mask_packed = NULL;
+    DM2_V1_GdatGfxRawMaterialReceipt mask_material;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, mask_width = 0, mask_height = 0, drawn = 0;
+    int mask_pitch = 0;
+    int sequence_length, random_offset;
+    size_t pixel_count;
+
+    if (!s || !plan || !plan->valid || !s->framebuffer ||
+        !s->source_rand24 || !s->source_randbit ||
+        plan->category != DM2_GDAT_CATEGORY_TELEPORTERS ||
+        plan->index != 0u ||
+        plan->source_x != 0 || plan->source_y != 0 ||
+        s->fb_stride != DM2_GFX_BACKBUFFER_W ||
+        !s->render_dungeon_backbuffer_only ||
+        !dm2_v1_gdat_image_raw_material_receipt(
+            s->asset_loader, plan->category, plan->index,
+            plan->effect_field, &source_material) ||
+        source_material.receipt_hash != plan->effect_material_hash)
+        return 0;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        plan->category, plan->index, plan->effect_field,
+        &width, &height, &format);
+    if (!image || width != 32 || height != 32 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            plan->category, plan->index, plan->effect_field,
+            palette, &palette_hash) || !palette_hash) goto done;
+    pixel_count = (size_t)width * (size_t)height;
+    packed = malloc(pixel_count / 2u);
+    if (!packed) goto done;
+    for (size_t i = 0u; i < pixel_count; i += 2u) {
+        if (image[i] > 15u || image[i + 1u] > 15u) goto done;
+        packed[i / 2u] = (uint8_t)((image[i] << 4) | image[i + 1u]);
+    }
+    if (plan->mask_present) {
+        if (!dm2_v1_gdat_image_raw_material_receipt(
+                s->asset_loader, plan->category, plan->index,
+                plan->mask_field, &mask_material) ||
+            mask_material.receipt_hash != plan->mask_material_hash)
+            goto done;
+        mask_image = dm2_v1_asset_load_image_field(s->asset_loader,
+            plan->category, plan->index, plan->mask_field,
+            &mask_width, &mask_height, &format);
+        if (!mask_image || mask_width != plan->destination.w ||
+            mask_height != plan->destination.h)
+            goto done;
+        /* DM2_sub_blit_specialeffects rounds width+1 to an even pixel
+         * pitch, retaining the padded nibble or byte at each row end. */
+        mask_pitch = (mask_width + 2) & ~1;
+        mask_packed = calloc((size_t)mask_pitch * (size_t)mask_height / 2u, 1u);
+        if (!mask_packed) goto done;
+        for (int y = 0; y < mask_height; ++y) {
+            for (int x = 0; x < mask_width; x += 2) {
+                /* SKULLWIN/c_gfx_blit.cpp:167 BLITMODE1 copies w-1
+                 * pixels for odd mirrored source rows, leaving the final
+                 * destination nibble clear. */
+                int visible_width = plan->mask_mirror && (mask_width & 1)
+                    ? mask_width - 1 : mask_width;
+                int left = plan->mask_mirror ? visible_width - 1 - x : x;
+                int right = plan->mask_mirror ? visible_width - 2 - x : x + 1;
+                uint8_t a = x < visible_width
+                    ? mask_image[(size_t)y * mask_width + left] : 0u;
+                uint8_t b = x + 1 < visible_width
+                    ? mask_image[(size_t)y * mask_width + right] : 0u;
+                if (a > 15u || b > 15u) goto done;
+                mask_packed[((size_t)y * mask_pitch + x) / 2u] =
+                    (uint8_t)((a << 4) | b);
+            }
+        }
+    }
+    callbacks.ctx = palette;
+    callbacks.update_blit_palette = dm2_v1_source_teleporter_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_teleporter_palette_get;
+    dm2_v1_blit_init(&blitter, NULL, callbacks);
+    rect = (DM2_V1_BlitRect){(int16_t)plan->destination.x,
+        (int16_t)plan->destination.y, (int16_t)plan->destination.w,
+        (int16_t)plan->destination.h};
+    random_offset = (int)(s->source_rand24(s->source_rand_user) & 0xffu);
+    sequence_length = 16 * ((int)plan->effect_base +
+        (s->source_randbit(s->source_rand_user) ? 1 : 0));
+    if (sequence_length <= random_offset ||
+        sequence_length > (int)pixel_count) goto done;
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, mask_packed,
+        &rect, (int16_t)sequence_length, (int16_t)random_offset,
+        (int16_t)s->fb_stride, 0, palette);
+    drawn = 1;
+done:
+    free(packed);
+    free(mask_packed);
+    dm2_v1_asset_free_pixels(mask_image);
+    dm2_v1_asset_free_pixels(image);
+    return drawn;
+}
+
 void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s)
 {
     static const struct { int x, y, w, h; } placements[DM2_SQ_COUNT] = {
@@ -5109,17 +5478,9 @@ void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s)
     }
     if (!found) return;
 
-    /* SKWINSPX c_gui_vp.cpp::DRAW_TELEPORTER_TILE does not use a fixed
-     * viewport rectangle: tblGraphicsTeleporterWords selects RAW4 rect
-     * 0x2be..0x2cd and tblGraphicsTeleporterBytes4 contributes per-cell
-     * field, copy/flip and X/Y offsets before QUERY_BLIT_RECT.  The compact
-     * placements[] table below predates that source route.  It is not allowed
-     * to stand in for original geometry once an active G1/GDAT scene is
-     * present; wait for the full source command instead of painting a
-     * correctly decoded image at an invented location. */
     if (s->source_materials_required && s->gdat_scene_control_ready) {
-        dm2_v1_block_source_material(
-            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_TELEPORTER);
+        for (int pass = 0; pass <= 20; ++pass)
+            dm2_v1_render_source_teleporters_at_pass(s, pass);
         return;
     }
 
@@ -7731,7 +8092,13 @@ static int dm2_v1_draw_shop_coin_row(
 
 static int dm2_v1_wall_ornament_source_pass(int view_square)
 {
-    int cell = dm2_v1_viewport_skproject_cell_for_square(view_square);
+    static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
+        9, 10, 14, 14, 15, 15
+    };
+    int cell = view_square < DM2_SQ_COUNT
+        ? dm2_v1_viewport_skproject_cell_for_square(view_square)
+        : (view_square < DM2_V1_WALL_ORNAMENT_RENDER_MAX
+            ? outer_cells[view_square - DM2_SQ_COUNT] : -1);
     return cell == 0 ? 20 :
         dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
 }
@@ -7750,7 +8117,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
     const uint8_t *pre_ornaments)
 {
     const DM2_V1_WallOrnamentRenderPlan *plan = NULL;
-    int ordered_squares[DM2_SQ_COUNT];
+    int ordered_squares[DM2_V1_WALL_ORNAMENT_RENDER_MAX];
 
     if (!s || !s->framebuffer || s->is_outdoor) return;
 
@@ -7766,8 +8133,13 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         plan = s->gdat_wall_ornament_material_plan;
     }
 
-    for (int i = 0; i < DM2_SQ_COUNT; ++i) ordered_squares[i] = i;
-    for (int i = 1; replay && pre_ornaments && i < DM2_SQ_COUNT; ++i) {
+    for (int i = 0; i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i)
+        ordered_squares[i] = i;
+    /* table1d7029 has one pass per source cell. The duplicate outer entries
+     * for cells 14/15 stay in insertion order, matching DRAW_WALL_TILE's
+     * front call followed by its side call. */
+    for (int i = 1; replay && pre_ornaments &&
+         i < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++i) {
         int square = ordered_squares[i];
         int pass = dm2_v1_wall_ornament_source_pass(square);
         int j = i;
@@ -7779,9 +8151,11 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         ordered_squares[j] = square;
     }
 
-    for (int row = 0; row < DM2_SQ_COUNT; ++row) {
+    for (int row = 0; row < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++row) {
         int i = ordered_squares[row];
-        const DM2_ViewSquare *sq = &s->squares[i];
+        const DM2_ViewSquare *sq = i < DM2_SQ_COUNT
+            ? &s->squares[i]
+            : &s->outer_wall_ornament_squares[i - DM2_SQ_COUNT];
         const uint8_t *pixels = NULL;
         int width = 0, height = 0, stride = 0;
         int gdat_index;
@@ -7855,7 +8229,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     }
                 }
                 s->last_wall_ornament_material_required_mask |=
-                    (uint16_t)(1u << (unsigned)i);
+                    (uint32_t)(1u << (unsigned)i);
                 if ((shop_item->shop_item.valid &&
                      !dm2_v1_draw_source_image(s, &shop_item->shop_item, -1)) ||
                     (shop_item->shop_soldout_icon_required &&
@@ -7881,7 +8255,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                 dm2_v1_viewport_append_source_shop_target(s, shop_item);
                 ++s->asset_wall_ornament_drawn_count;
                 s->last_wall_ornament_material_consumed_mask |=
-                    (uint16_t)(1u << (unsigned)i);
+                    (uint32_t)(1u << (unsigned)i);
                 dm2_v1_restore_nearer_walls_after_ornament(
                     s, replay, pre_ornaments, i);
                 continue;
@@ -7891,7 +8265,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         if (sq->wall_ornate_source_image_absent) continue;
 
         s->last_wall_ornament_material_required_mask |=
-            (uint16_t)(1u << (unsigned)i);
+            (uint32_t)(1u << (unsigned)i);
 
         if (s->source_materials_required) {
             if (!plan || !plan->valid) {
@@ -8061,7 +8435,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         if (owned_pixels) dm2_v1_asset_free_pixels((uint8_t *)pixels);
         ++s->asset_wall_ornament_drawn_count;
         s->last_wall_ornament_material_consumed_mask |=
-            (uint16_t)(1u << (unsigned)i);
+            (uint32_t)(1u << (unsigned)i);
         dm2_v1_restore_nearer_walls_after_ornament(
             s, replay, pre_ornaments, i);
     }
@@ -9473,6 +9847,43 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+static void dm2_v1_render_current_missiles_through(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_IndoorLiveMissilePlan *missiles,
+    const DM2_V1_IndoorLiveMissileDrawPlan *draws,
+    int *cursor, int pass, int slot,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    int *partial)
+{
+    if (!s || !missiles || !draws || !cursor || !partial) return;
+    while (*cursor < draws->event_count) {
+        const DM2_V1_IndoorLiveMissileDrawEvent *draw =
+            &draws->events[*cursor];
+        DM2_V1_IndoorLiveMissilePicstPlan picst;
+        const DM2_V1_IndoorLiveMissileEvent *missile;
+        if (draw->source_pass > pass ||
+            (draw->source_pass == pass && draw->display_index > slot))
+            break;
+        ++*cursor;
+        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT ||
+            draw->missile_event_index >= missiles->event_count) {
+            *partial = 1;
+            continue;
+        }
+        missile = &missiles->events[draw->missile_event_index];
+        if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
+                                                              &picst) ||
+            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
+            *partial = 1;
+            continue;
+        }
+        s->last_indoor_live_missile_picst_plan = picst;
+        ++s->asset_indoor_live_missile_picst_drawn_count;
+        dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                   draw->source_pass, 0);
+    }
+}
+
 static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
     const uint8_t *pre_objects)
@@ -9481,12 +9892,16 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     DM2_V1_CreatureRenderPlan creature_plan;
     DM2_V1_IndoorDrawOrderReceipt receipt;
     DM2_V1_IndoorLiveMissilePlan live_missile_plan;
+    DM2_V1_IndoorLiveMissileDrawPlan current_missile_draws;
+    int current_missile_cursor = 0;
+    int current_missile_partial = 0;
     uint8_t creature_draw_success[
         DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
         [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT];
 
     if (!s) return;
     memset(&live_missile_plan, 0, sizeof(live_missile_plan));
+    memset(&current_missile_draws, 0, sizeof(current_missile_draws));
     memset(creature_draw_success, 0, sizeof(creature_draw_success));
     memset(&s->last_indoor_live_missile_draw_plan, 0,
            sizeof(s->last_indoor_live_missile_draw_plan));
@@ -9520,8 +9935,34 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     s->last_frame_composition.indoor_draw_order_fallback_creature_count =
         receipt.fallback_creature_count;
 
+    /* With no creature successes yet, the source scheduler yields the
+     * current 5x5 missile slots. Creature-triggered lookback is rebuilt
+     * after the creature walk and remains a separate partial path. */
+    if (!dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+            &live_missile_plan, creature_draw_success,
+            &current_missile_draws)) {
+        memset(&current_missile_draws, 0, sizeof(current_missile_draws));
+        current_missile_partial = 1;
+    }
+
+    int next_teleporter_pass = 0;
     for (int i = 0; i < receipt.event_count; ++i) {
         const DM2_V1_IndoorDrawOrderEvent *event = &receipt.events[i];
+        /* DRAW_TELEPORTER_TILE follows the cell's static objects, including
+         * cells with no object events. Unproven fallback events come last. */
+        while (next_teleporter_pass < 21 &&
+               (!event->source_key_proven ||
+                next_teleporter_pass < event->source_pass)) {
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                next_teleporter_pass,
+                DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+                replay, pre_objects, &current_missile_partial);
+            if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
+                dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                           next_teleporter_pass, 0);
+            ++next_teleporter_pass;
+        }
         if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM &&
             event->plan_index < item_plan.item_count) {
             dm2_v1_render_item_row(s, &item_plan.items[event->plan_index], i);
@@ -9539,42 +9980,62 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                                      [event->display_index] = 1u;
             }
         }
+        if (event->source_key_proven &&
+            (i + 1 == receipt.event_count ||
+             !receipt.events[i + 1].source_key_proven ||
+             receipt.events[i + 1].source_pass != event->source_pass ||
+             receipt.events[i + 1].display_index != event->display_index))
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                event->source_pass, event->display_index,
+                replay, pre_objects, &current_missile_partial);
         if (replay && event->source_key_proven &&
             (i + 1 == receipt.event_count ||
              receipt.events[i + 1].source_pass != event->source_pass))
             dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                        event->source_pass, 1);
+        if (event->source_key_proven && next_teleporter_pass == event->source_pass &&
+            (i + 1 == receipt.event_count ||
+             !receipt.events[i + 1].source_key_proven ||
+             receipt.events[i + 1].source_pass != event->source_pass)) {
+            dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+                &current_missile_draws, &current_missile_cursor,
+                next_teleporter_pass,
+                DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+                replay, pre_objects, &current_missile_partial);
+            if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
+                dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                           next_teleporter_pass, 0);
+            ++next_teleporter_pass;
+        }
+    }
+    while (next_teleporter_pass < 21) {
+        dm2_v1_render_current_missiles_through(s, &live_missile_plan,
+            &current_missile_draws, &current_missile_cursor,
+            next_teleporter_pass,
+            DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
+            replay, pre_objects, &current_missile_partial);
+        if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
+            dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                                       next_teleporter_pass, 0);
+        ++next_teleporter_pass;
     }
     s->last_frame_composition.indoor_live_missile_draw_plan_valid =
         dm2_v1_viewport_build_indoor_live_missile_draw_plan(
             &live_missile_plan, creature_draw_success,
             &s->last_indoor_live_missile_draw_plan);
     s->last_frame_composition.indoor_live_missile_draw_plan_partial =
-        s->last_indoor_live_missile_draw_plan.partial;
+        s->last_indoor_live_missile_draw_plan.partial ||
+        current_missile_partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
     for (int i = 0; i < s->last_indoor_live_missile_draw_plan.event_count;
          ++i) {
         const DM2_V1_IndoorLiveMissileDrawEvent *draw =
             &s->last_indoor_live_missile_draw_plan.events[i];
-        DM2_V1_IndoorLiveMissilePicstPlan picst;
-        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT ||
-            draw->source_pass != 20 ||
-            draw->missile_event_index >= live_missile_plan.event_count) {
+        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT) {
             s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-            continue;
         }
-        const DM2_V1_IndoorLiveMissileEvent *missile =
-            &live_missile_plan.events[draw->missile_event_index];
-        if (missile->source_cell != 0 ||
-            !dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
-                                                             &picst) ||
-            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
-            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-            continue;
-        }
-        s->last_indoor_live_missile_picst_plan = picst;
-        ++s->asset_indoor_live_missile_picst_drawn_count;
     }
 }
 
@@ -9974,6 +10435,23 @@ static uint8_t dm2_v1_hud_palette_color(DM2_V1_ViewportState *s,
     return s->gdat_interface_palette16[logical_color];
 }
 
+/* SKWINSPX skguidrw.cpp:218-228 offsets only the scaled rectangle for
+ * its black shadow. dm2data.cpp:1437-1438 initializes both offsets to 1.
+ * The unfilled part of the source pane must remain visible. */
+static void dm2_v1_draw_hud_stat_fill(DM2_V1_ViewportState *s,
+                                      const DM2_V1_ViewportRect *fill,
+                                      uint8_t color)
+{
+    DM2_V1_ViewportRect shadow;
+    if (!s || !fill || fill->w <= 0 || fill->h <= 0) return;
+    shadow = *fill;
+    ++shadow.x;
+    ++shadow.y;
+    dm2_v1_fill_rect(s, &shadow, dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
+    dm2_v1_fill_rect(s, fill, dm2_v1_hud_palette_color(s, color));
+}
+
+
 static uint8_t dm2_v1_hud_text_palette_color(DM2_V1_ViewportState *s,
                                              uint8_t logical_color)
 {
@@ -10156,8 +10634,12 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
         s->hud_party.status_hero_index >= DM2_V1_HUD_CHAMPION_SLOT_COUNT)
         return 0;
     hero = &s->hud_party.champions[s->hud_party.status_hero_index];
-    if (!hero->occupied || !hero->current_hp_source_bound ||
-        !hero->stats_text_source_bound) return 0;
+    if (!hero->occupied || !hero->current_hp_source_bound) return 0;
+    /* SKWINSPX skguidr5.cpp::DM2_REFRESH_PLAYER_STAT_DISP draws only
+     * the dead name in the zero-HP branch. The selected 3-stat text is
+     * called exclusively in the living branch. */
+    if (hero->current_hp == 0) return 1;
+    if (!hero->stats_text_source_bound) return 0;
     memset(&stats, 0, sizeof(stats));
     stats.cur_hp = hero->current_hp;
     stats.max_hp = hero->max_hp;
@@ -10739,7 +11221,7 @@ static int dm2_v1_viewport_scene_control_command(
  * addressed by the authentic INTERFACE/0 RAW4 layout. The earlier Towns
  * early-return drew the well art but skipped the live bars that the shared
  * PC/Mac path paints after loading that same source-owned table. */
-static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
+int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
 {
     if (!s || !s->framebuffer || !s->hud_party_valid ||
         !s->gdat_interface_hud_layout ||
@@ -10758,6 +11240,11 @@ static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
             hero->hp_pct, hero->stamina_pct, hero->mana_pct
         };
         if (!hero->occupied) continue;
+        /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14684-14692
+         * calls DRAW_PLAYER_3STAT_HEALTH_BAR only for a living champion.
+         * A dead Towns slot retains its source death pane without overlays. */
+        if (!hero->towns_current_hp_source_bound) return 0;
+        if (hero->towns_current_hp == 0) continue;
         if (!hero->state_source_bound ||
             !hero->stat_bar_color_source_bound ||
             hero->stat_bar_color >= 16u ||
@@ -10783,14 +11270,8 @@ static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
             if (bar.w <= 0 || bar.h <= 0) continue;
             if (!dm2_v1_hud_stat_fill(s, slot, stat, &bar,
                                       percentages[stat], &fill)) return 0;
-            dm2_v1_fill_rect(s, &bar,
-                dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
-            if (fill.w > 0 && fill.h > 0) {
-                dm2_v1_fill_rect(s, &fill,
-                    dm2_v1_hud_palette_color(s,
-                        hero->stat_bar_color));
-            }
-            s->last_hud_core_pixel_count += (uint32_t)(bar.w * bar.h);
+            dm2_v1_draw_hud_stat_fill(s, &fill, hero->stat_bar_color);
+            s->last_hud_core_pixel_count += (uint32_t)(2 * fill.w * fill.h);
         }
     }
     return 1;
@@ -10811,6 +11292,11 @@ static int dm2_v1_render_fmtowns_squad_plan(
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
+        (plan->source_push_pull_active != 0 &&
+         plan->source_push_pull_active != 1) ||
+        (plan->source_push_pull_active &&
+         (plan->source_push_pull_selected_arrow < -1 ||
+          plan->source_push_pull_selected_arrow >= 6)) ||
         plan->command_count <= 0 ||
         plan->command_count > DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
         !plan->command_hash ||
@@ -10886,6 +11372,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
         if (command->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW) {
             int arrow = (int)command->destination_rect_id - 40;
+            int field = plan->source_push_pull_active
+                ? 14 + arrow * 2 +
+                    (plan->source_push_pull_selected_arrow == arrow)
+                : 2 + arrow * 2;
             const DM2_V1_BootProfile *profile =
                 (const DM2_V1_BootProfile *)s->asset_profile;
             DM2_V1_BootExpandedRectReceipt rect_receipt;
@@ -10899,7 +11389,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 command->gdat_category !=
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
                 command->gdat_index != 3 ||
-                command->gdat_field != 2 + arrow * 2 ||
+                command->gdat_field != field ||
                 !command->destination_table_hash ||
                 !dm2_v1_boot_query_expanded_rect_receipt(
                     profile, table_identity_rect_id, &rect_receipt) ||
@@ -10953,20 +11443,30 @@ static int dm2_v1_render_fmtowns_squad_plan(
         }
 
         if (fill_command) {
+            DM2_V1_BootExpandedRectReceipt rect_receipt;
             expected_flags = DM2_V1_GDAT_HUD_M11_TOWNS_FORMATION_FILL;
             expected_rect = 0x4f + relative;
             if (command->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
                 command->gdat_index != 0 || command->gdat_field != 0 ||
                 command->source_state_flags != expected_flags ||
                 command->destination_rect_id != (uint16_t)expected_rect ||
-                command->pixels || command->width || command->height) {
+                command->pixels || command->width || command->height ||
+                !dm2_v1_boot_query_expanded_rect_receipt(
+                    (const DM2_V1_BootProfile *)s->asset_profile,
+                    (uint16_t)expected_rect, &rect_receipt) ||
+                !rect_receipt.valid ||
+                rect_receipt.raw4_hash != command->destination_table_hash ||
+                command->destination.x != rect_receipt.rect.x / 2 ||
+                command->destination.y != rect_receipt.rect.y / 2 ||
+                command->destination.w != rect_receipt.rect.w / 2 ||
+                command->destination.h != rect_receipt.rect.h / 2) {
                 return 0;
             }
-            /* SKProject's DRAW_SQUAD_POS_INTERFACE keeps the F5 squad
-             * background intact and overlays champion icons directly. The
-             * formation rect is retained here as a source-layout receipt,
-             * but painting it with palette index 0 erases that authored F5
-             * material behind each occupied slot. */
+            /* SKProject DRAW_SQUAD_SPELL_AND_LEADER_ICON:1053-1060
+             * clears RECT_4F+relative before the zero-HP return. F5 is
+             * drawn first, then this black well and the live icons. */
+            dm2_v1_fill_rect(s, &command->destination,
+                dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
             ++s->gdat_hud_material_plan_consumed_count;
             ++formation_receipts;
             continue;
@@ -11734,6 +12234,31 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, vp, stride, s->gdat_hud_material_plan)) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
+        /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14674,
+         * 14775-14875 draws the first name in RECT_165+player after the
+         * status pane. The inventory-selected living hero's name belongs
+         * to the character sheet instead. Dead heroes retain the top name. */
+        for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+            const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+            if (!hero->occupied) continue;
+            if (!hero->towns_current_hp_source_bound ||
+                !s->hud_party.towns_status_hero_source_bound) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+                return;
+            }
+            if (hero->towns_current_hp != 0 &&
+                s->hud_party.towns_status_hero_index == slot) continue;
+            if (!dm2_v1_render_hud_champion_name(
+                    s, slot, hero->name,
+                    hero->towns_current_hp != 0 && hero->leader &&
+                    s->hud_party.towns_next_champion_number == 0)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+                return;
+            }
         }
         return;
     }
@@ -12237,19 +12762,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         &plan.champion_slots[slot];
                     const DM2_V1_HudChampionState *hero =
                         &s->hud_party.champions[slot];
-                    const DM2_V1_ViewportRect *bars[3] = {
-                        &slot_plan->hp_bar_rect, &slot_plan->stamina_bar_rect,
-                        &slot_plan->mana_bar_rect };
                     const DM2_V1_ViewportRect *fills[3] = {
                         &slot_plan->hp_fill_rect, &slot_plan->stamina_fill_rect,
                         &slot_plan->mana_fill_rect };
                     for (int stat = 0; stat < 3; ++stat) {
                         if (hero->stat_scale_source_bound &&
                             hero->stat_scale[stat] == 0) continue;
-                        dm2_v1_fill_rect(s, bars[stat],
-                            dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
-                        dm2_v1_fill_rect(s, fills[stat],
-                            dm2_v1_hud_palette_color(s, slot_plan->stat_bar_color));
+                        dm2_v1_draw_hud_stat_fill(s, fills[stat],
+                            slot_plan->stat_bar_color);
                     }
                 }
                 if (plan.champion_slots[slot].leader && !s->asset_profile) {
@@ -12478,6 +12998,9 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     s->asset_floor_ceiling_drawn_count = 0;
     s->fallback_floor_ceiling_drawn_count = 0;
     s->asset_teleporter_drawn_count = 0;
+    s->source_teleporter_effect_drawn_count = 0;
+    memset(&s->last_source_teleporter_tile_plan, 0,
+        sizeof(s->last_source_teleporter_tile_plan));
     s->blocked_material_draw_count = 0;
     s->blocked_material_mask = 0u;
     s->asset_outdoor_sky_drawn_count = 0;
@@ -13012,7 +13535,8 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         }
 
         /* 2b. Source-owned TELEPORTERS/0/F9 map-chip fields. */
-        dm2_v1_render_teleporter_fields(s);
+        if (!s->source_materials_required || !s->gdat_scene_control_ready)
+            dm2_v1_render_teleporter_fields(s);
 
         /* 3. Walls — source GRAPHICS.DAT material pass. */
         dm2_v1_render_walls_with_replay(s, &wall_replay);

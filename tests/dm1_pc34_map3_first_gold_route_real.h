@@ -8,7 +8,24 @@ static unsigned short dm1g3_original_katana=THING_NONE;
 static unsigned char dm1g3_katana_payload[2];
 static int dm1g3_events(const M11_GameViewState *s,int kind,int x,int y,int effect,uint32_t due)
 {
- int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];n+=e->kind==kind&&e->mapIndex==3&&e->mapX==x&&e->mapY==y&&(effect<0||e->aux1==effect)&&e->fireAtTick==due;}return n;
+ int n=0,native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+ int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+ for(int i=0;i<rows;i++){struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+  if(native){if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,i,&source,&payload))continue;}
+  else payload=s->world.timeline.events[i];
+  const struct TimelineEvent_Compat *e=&payload;
+  n+=e->kind==kind&&e->mapIndex==3&&e->mapX==x&&e->mapY==y&&(effect<0||e->aux1==effect)&&e->fireAtTick==due;
+ }return n;
+}
+static int dm1g3_reactions(const M11_GameViewState *s,int gi)
+{
+ int n=0,native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+ int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+ for(int i=0;i<rows;i++){struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+  if(native){if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,i,&source,&payload))continue;}
+  else payload=s->world.timeline.events[i];
+  n+=payload.kind==TIMELINE_EVENT_CREATURE_REACTION&&payload.mapIndex==3&&payload.aux0==gi;
+ }return n;
 }
 static int dm1g3_sensor(M11_GameViewState *s,int i,unsigned a,unsigned b,unsigned c,unsigned d)
 {
@@ -108,7 +125,7 @@ static int dm1g3_wasp_with_formation(M11_GameViewState *s,unsigned char *fb,int 
   fprintf(stderr,"actual map3 Wasp25 HP%u->%u party%u/%u/%u tick%u\n",hp,g->health[0],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
  }
  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+25*16;int events=0,active=0;
- for(int i=0;i<s->world.timeline.count;i++)events+=s->world.timeline.events[i].kind==TIMELINE_EVENT_CREATURE_REACTION&&s->world.timeline.events[i].mapIndex==3&&s->world.timeline.events[i].aux0==25;
+ events=dm1g3_reactions(s,25);
  for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==3&&s->world.creatureAI[i].reserved0==25;
  G3_REQUIRE(!g->health[0]&&g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&dm1topaz_word(raw+6)==0&&dm1cavern_owners(s,0x1019)==0&&!events&&!active,
   "genuine original Wasp death frees raw/typed C04, physical ownership, ACTIVE_GROUP and pending native creature events");return 1;
@@ -191,7 +208,7 @@ static int dm1_pc34_map3_first_gold_route_real(M11_GameViewState *s,unsigned cha
   const struct DungeonGroup_Compat *g=&s->world.things->groups[25];const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+25*16;
   int active=0,events=0,items=0;
   for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==3&&s->world.creatureAI[i].reserved0==25;
-  for(int i=0;i<s->world.timeline.count;i++)events+=s->world.timeline.events[i].kind==TIMELINE_EVENT_CREATURE_REACTION&&s->world.timeline.events[i].mapIndex==3&&s->world.timeline.events[i].aux0==25;
+  events=dm1g3_reactions(s,25);
   G3_REQUIRE(g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&g->slot==THING_ENDOFLIST&&dm1topaz_word(raw+2)==THING_ENDOFLIST&&
    dm1cavern_owners(s,0x1019)==0&&!active&&!events,"actual occupied party landing performs source F0188/F0189 native raw/typed Wasp deletion, ACTIVE_GROUP and event cleanup without a combat claim");
   for(int h=0;h<4;h++)G3_REQUIRE(!g->health[h]&&!dm1topaz_word(raw+6+h*2),"actual party telefrag clears every original native Wasp health word");

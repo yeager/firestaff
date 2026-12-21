@@ -13,9 +13,39 @@ spec = importlib.util.spec_from_file_location(
 )
 replay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(replay)
+import theron_native_provenance as provenance
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_source_digest_covers_shared_zip_and_headers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"original")
+            (root / "src/theron").mkdir(parents=True)
+            source = root / "src/theron/example.c"
+            source.write_bytes(b"native")
+            initial = provenance.source_digest(root)
+            for name in ("src/shared/firestaff_zip_extract.c",
+                         "include/firestaff_zip_extract.h",
+                         "include/menu_input_m12.h", "src/theron/example.c"):
+                path = root / name
+                original = path.read_bytes()
+                path.write_bytes(original + b" changed")
+                self.assertNotEqual(provenance.source_digest(root), initial)
+                path.write_bytes(original)
+            self.assertEqual(provenance.source_digest(root), initial)
+            source.with_name("new.c").write_bytes(b"new")
+            self.assertNotEqual(provenance.source_digest(root), initial)
+
+    def test_source_digest_inputs_trigger_cmake_regeneration(self):
+        cmake = (ROOT / "cmake/TheronNativeProvenance.cmake").read_text(encoding="utf-8")
+        for name in provenance.REQUIRED:
+            with self.subTest(name=name):
+                self.assertIn(f"${{CMAKE_CURRENT_SOURCE_DIR}}/{name}", cmake)
+
     def test_executable_digest(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / "binary"
@@ -145,11 +175,12 @@ class ReceiptTests(unittest.TestCase):
     def receipt(self, mode):
         return {
             "probe": {"frames": 4490 if mode == "replay" else 4500, "result": 1,
-                      "position_changes": 1 if mode == "move" else 0,
+                      "position_changes": 1 if mode in ("move", "replay") else 0,
                       "bank_qualified_boundaries": "111111"},
             "replay": {"reads": 8, "mismatches": 0, "observed": "00180000",
                        "required": "00080000" if mode == "control" else "00180000"},
             "motion": {"mode": mode, "matched": True},
+            "us_motion": {"copies": 1, "bad": False, "matched": True},
         }
 
     def test_complete_receipts(self):
@@ -194,6 +225,26 @@ class ReceiptTests(unittest.TestCase):
             receipt = self.receipt(mode)
             receipt["probe"]["position_changes"] = changes
             self.assertFalse(replay.valid_receipt(receipt, mode))
+
+    def test_us_replay_requires_source_qualified_position_copy(self):
+        for field, value in (("copies", 0), ("copies", 2), ("bad", True),
+                             ("matched", False)):
+            receipt = self.receipt("replay")
+            receipt["probe"]["position_changes"] = 1
+            receipt["us_motion"][field] = value
+            self.assertFalse(replay.valid_receipt(receipt, "replay"))
+        receipt = self.receipt("replay")
+        del receipt["us_motion"]
+        self.assertFalse(replay.valid_receipt(receipt, "replay"))
+
+    def test_us_motion_receipt_is_parsed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "probe.log"
+            log.write_text("WORLD us-motion copies=2 bad=0 matched=1\n",
+                           encoding="utf-8")
+            receipt = replay.replay_receipt(log)
+        self.assertEqual(receipt["us_motion"],
+                         {"copies": 2, "bad": False, "matched": True})
 
 
 if __name__ == "__main__":

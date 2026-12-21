@@ -1,3 +1,134 @@
+## 2026-12-20 — extend live outline dispatch and menu initialization
+
+Original-media tests cover the regional startup list return, menu
+initialization and live drawing frames. Strict replay reaches JP $4EB4
+and US $4EB9 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
+## 2026-12-20 — extend regional list returns and drawing frames
+
+Original-media tests cover the regional startup list return and the US
+live outline frame. Strict replay reaches JP $BAB4 and US $59A5 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
+## 2026-12-20 — extend outlines and populated BRAM traversal
+
+Original-media tests cover the second-outline drawing frames, populated
+startup directory enumeration and selected-entry copying. Strict replay
+reaches JP $BAB4 and US $B946 with zero position changes. Native movement
+and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend second-outline drawing frames
+
+Original-media tests cover JP horizontal returns and US $5983 dispatch.
+Strict replay reaches JP $BA86 and US $B946 with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — connect US drawing and qualify input mode
+
+Original-media tests cover the US $4E7A dispatch and source-qualified
+gameplay input mode. Strict replay reaches JP $BACF and US $5983 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
+## 2026-12-20 — extend JP row and horizontal drawing
+
+Original-media bridge tests cover the $B8DF row and $BAE5 horizontal
+paths with the distinct $E5 outer frame and clocked transfers.
+Strict replay reaches JP $BACF and US $4E7A with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — connect regional drawing gateways
+
+Original-media tests cover the JP $4E3B mapper and clocked $B920
+transfer, plus the US $DB15/$DB38/$DB3F far gateways and restored
+callers. Strict replay reaches JP $B8DF and US $4E7A with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend the JP far gateway
+
+The original-media bridge verifies the JP $D9BC far call, mapped entry
+and return with its distinct saved frame. Strict replay reaches JP
+$4E3B and US $4E7A with zero position changes. The pcrecomp converter
+also reproduces both original track projections. Native movement and
+game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend low-bank returns and preserve native input
+
+Original-media tests cover the low-bank division instruction sequence,
+regional quotient returns and the US far gateway. Native gamepad axis
+events retain short excursions, and mouse focus loss drops unlatched
+motion. BRAM persistence retains a valid pending image across interrupted
+writes and host I/O failure. The pad handoff preserves pending input.
+Strict replay reaches JP $D9BA and US $4E7A with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend regional product returns
+
+Original-media bridge tests cover the JP and US product transfers and
+their call handoffs. BRAM tests preserve the writer's six campaign masks
+while checking restore eligibility separately. Keyboard turn bindings
+no longer leak mouse clicks when the physical mouse is selected.
+Strict replay reaches JP $5ABD and US $5ABF with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend regional product and input paths
+
+Original-media bridge tests cover the JP coordinate setup and shared
+product, and the US size and product call handoffs. A differential test
+compares the classification helper against source instructions for all
+256 input bytes. Native mouse and direction chords retain held buttons.
+BRAM saves allocate unique temporary files after interrupted writes.
+Strict replay reaches JP $D9DC and US $59BB with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend regional low-frame and input paths
+
+Original-media bridge tests cover the JP post-glyph dispatch and the US
+collision, list and branch paths. Native key identities now suppress
+duplicate makes and reject untracked identities without changing input.
+Strict replay reaches JP $D961 and US $D974 with zero position changes.
+Native movement and game-driven save and reload remain unverified.
+
+## 2026-12-20 — extend low-frame address and JP object paths
+
+Original-media bridge tests cover the low-US list address and mapper
+and the JP nested lookup, coordinate adjustment and index helper.
+The US inline descriptor is self-modifying. Strict replay reaches
+JP $A4AB and US $DAC1 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
+## 2026-12-20 — clock the low-JP tile transfer
+
+The JP compact caller executes its source-qualified transfer through the
+device clock. Original-media bridge tests cover the transfer and the US
+second glyph copy and return. Strict replay reaches JP $A4AB and US $DABA
+with zero position changes. Native movement and game-driven save and
+reload remain unverified.
+
+## 2026-12-20 — extend low-frame caller returns
+
+The JP low-object gateway returns through its regional trampoline in
+original-media tests. Strict replay reaches JP $A336 and US $DABA with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
+## 2026-12-20 — extend low-frame renderer and row ownership
+
+The source-qualified JP mapper resumes the compact row path.
+The US renderer continues through the second descriptor. Original-media
+bridge tests cover these handoffs. Strict replay reaches JP $A2FE and US
+$5E7B with zero position changes. The US replay verifier requires
+source-qualified position copies before it accepts movement.
+
+## 2026-12-20 — extend the JP low-object direction frame
+
+Original-media tests cover the distinct low-JP bitmap return frame and
+direction helper. Strict native replay reaches JP $A2DA and US $A156 with
+zero position changes. Native movement and game-driven save and reload
+remain unverified.
+
 ## 2026-12-20 — extend composed JP sprite regression
 
 The original-media bridge test now follows the alternate JP draw branch
@@ -16624,3 +16755,86 @@ uses a controlled cursor and does not establish live dungeon interaction.
 Original-media tests cover the JP direct-bank gateway, US bitmap row operations
 and the timed teleporter pose copy with controlled state. Strict replay
 reached JP $4E3B and US $B9DC with zero position changes.
+
+## 2026-12-21 — regional startup and BRAM menu
+
+Original-media tests cover the regional startup handlers and rendering and
+selection of populated BRAM menu entries. Strict replay reached JP $B920
+and US $4F30 with zero position changes.
+
+## 2026-12-21 — regional drawing and selected bitmap continuation
+
+Original-media public bridge tests cover the JP nested drawing return and US
+outline continuation. Strict replay reached JP $4EC3 and US $B9AD with zero
+position changes.
+
+## 2026-12-21 — populated BRAM service and delay dispatch
+
+Original-media tests cover the populated BRAM service handoff and selected
+callback delay. The delay dispatch was compared with the previous implementation
+over 8,192 controlled cases across both regional tracks. Strict replay reached
+JP $4EC3 and US $BA08 with zero position changes.
+
+## 2026-12-21 — BRAM message prefix and regional bitmap returns
+
+Original-media tests cover the populated BRAM message prefix, JP outline
+returns and US outline continuation. Strict replay reached JP $4EFA and US
+$BA08 with zero position changes.
+
+## 2026-12-21 — regional outline continuation
+
+Original-media tests cover the BRAM draw prefix and regional bitmap returns.
+Strict replay reached JP $4EDD and US $4F38 with zero position changes.
+
+## 2026-12-21 — second outline row
+
+Original-media tests cover the second outline descriptor and return in the
+controlled regional fixture. Strict replay reached JP $4EFA and US $B9A3
+with zero position changes. Subsequent audits identified regional address
+and JP draw-prefix register corrections for the next verification.
+
+## 2026-12-21 — direct JP bitmap and BRAM delay
+
+Original-media tests cover the BRAM draw loop, its CLY register effect and
+the direct JP bitmap prefix. Replay source provenance also includes the shared
+ZIP reader and interface headers. Strict replay reached JP $DB02 and US
+$4ECF with zero position changes. The US regional address audit remains open.
+
+## 2026-12-21 — regional outline addresses
+
+Original US media tests traverse the three regional outline descriptors and
+combined setup to $4F0B. Original JP tests cover the direct bitmap prefix.
+Strict replay reached JP $DB02 and US $4F0B with zero position changes.
+
+## 2026-12-21 — JP bitmap and BRAM renderer preflight
+
+Original-media tests cover the JP $BA4A bitmap prefix and the regional
+BRAM renderer preflight. Strict replay reached JP $B8DF and US $4F0B
+with zero position changes.
+
+## 2026-12-21 — regional return and BRAM service
+
+Original-media tests cover the US outline return and its bounded inline
+context through $457E. The BRAM renderer tests cover regional preflight and
+System Card handoffs. Strict replay reached JP $B8DF and US $BACD with
+zero position changes.
+
+## 2026-12-21 — regional drawing and BRAM startup
+
+The composed original-media suite passes 57 focused tests, the targeted input and stage reentry tests, and native debug startup in both regions. Strict cold replay reaches JP $BAB4 at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes. The BRAM directory, selected record copying and regional video initialization have bounded original-media coverage.
+
+## 2026-12-21 — JP outline return and BRAM cursor
+
+The composed original-media suite passes, including the JP outline dispatch and reverse trampoline and both regions’ BRAM cursor save and restore paths. Strict JP replay reaches $DB07 at frame 3379. US reaches $BACD at frame 3142. Both remain partial with zero position changes.
+
+## 2026-12-21 — regional far returns and BRAM persistence
+
+Original-media tests cover the JP outline return through $DB2A, the US alternate $DB93 gateway through its wait entry and restored caller, and selected-slot BRAM readback after writes. Native BRAM save links share the target lock and preserve the link on replacement. POSIX tests pass and the Windows implementation compiles with MinGW and passes a Wine host-link check. Native Windows link creation remains dependent on OS privileges. Strict replay reaches JP $DB2A at frame 3379 and US $BACD at frame 3142, with zero position changes in both.
+
+## 2026-12-21 — regional display continuation and input mode
+
+The composed original-media suite covers the JP dispatch through $D13F and the US alternate wait and mapper through $B9A3. The native mouse-mode input test verifies held keys across mode changes. Strict replay reaches JP $D13F at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes.
+
+## 2026-12-21 — native CD audio boundaries
+
+Original-media tests verify the final CDDA sector and completion interrupt, and preserve the playback position after SILENT. Regional display tests cover JP through $D1A6 and the US alternate bitmap entry. Strict replay remains partial at JP $D1A6 (frame 3379) and US $BACD (frame 3142), with no position changes.

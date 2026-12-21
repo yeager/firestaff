@@ -6064,12 +6064,10 @@ list(REMOVE_ITEM M10_SOURCES
 # surfaces; keep G0212's duplicate only in its direct source-lock test.
 list(REMOVE_ITEM M10_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm1/dm1_v1_g0212_pc34_compat.c")
-# `dm1_v1_g0145_pc34_compat.c` and `dm1_v1_g0196_pc34_compat.c` are
-# source-locked Graphic558 coordinate copies with no production callers.
-# The live pit and door-ornament paths own their source-material zones
-# independently; retain these generated tables only in their direct tests.
+# The live MEDIA009 floor-pit path consumes the G0145 coordinate table.
+# G0196 remains a source-locked Graphic558 coordinate copy with no production
+# caller; retain it only in its direct test.
 list(REMOVE_ITEM M10_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm1/dm1_v1_g0145_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm1/dm1_v1_g0196_pc34_compat.c")
 # `dm1_v1_chest_open_while_another_open_pc34_compat.c` is a source-locked
 # scenario fixture with fixed Thing ordinals and a local Next-array model.
@@ -22440,6 +22438,15 @@ endif()
         NAME dm2_v1_hud_portrait_local_palette_gate
         COMMAND test_dm2_v1_hud_portrait_local_palette_gate
     )
+
+    add_executable(test_dm2_v1_hud_selected_status
+        tests/test_dm2_v1_hud_selected_status.c)
+    target_include_directories(test_dm2_v1_hud_selected_status PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_hud_selected_status PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_hud_selected_status
+        COMMAND test_dm2_v1_hud_selected_status)
 
     add_executable(test_dm2_v1_outdoor_scene_local_palette_gate
         tests/test_dm2_v1_outdoor_scene_local_palette_gate.c
@@ -67659,6 +67666,28 @@ set_tests_properties(dm2_v1_dos_floor_party_move_real_media PROPERTIES
     LABELS "dm2;dos;floor;real-media;in-memory;skip-safe")
 add_executable(test_dm2_v1_dos_large_pile_real_media
     tests/test_dm2_v1_dos_large_pile_real_media.c)
+add_executable(test_dm2_v1_dos_floor_chest_real_media
+    tests/test_dm2_v1_dos_floor_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_floor_chest_real_media
+    COMMAND test_dm2_v1_dos_floor_chest_real_media)
+set_tests_properties(dm2_v1_dos_floor_chest_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+add_test(NAME dm2_v1_dos_fr_floor_chest_real_media
+    COMMAND test_dm2_v1_dos_floor_chest_real_media)
+set_tests_properties(dm2_v1_dos_fr_floor_chest_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+    LABELS "dm2;dos;fr;chest;real-media;in-memory;skip-safe")
 target_include_directories(test_dm2_v1_dos_large_pile_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_large_pile_real_media PRIVATE
@@ -67696,6 +67725,22 @@ set_tests_properties(test_dm2_v1_dos_fr_floor_pickup_real_media PROPERTIES
 
 add_executable(test_dm2_v1_dos_door_button_real_media
     tests/test_dm2_v1_dos_door_button_real_media.c)
+add_executable(test_dm2_v1_dos_alcove_item_placement_real_media
+    tests/test_dm2_v1_dos_alcove_item_placement_real_media.c)
+target_include_directories(test_dm2_v1_dos_alcove_item_placement_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_alcove_item_placement_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_alcove_item_placement_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_alcove_item_placement_real_media
+    COMMAND test_dm2_v1_dos_alcove_item_placement_real_media)
+set_tests_properties(test_dm2_v1_dos_alcove_item_placement_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;alcove;render;real-media;in-memory;skip-safe")
 target_include_directories(test_dm2_v1_dos_door_button_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_door_button_real_media PRIVATE
@@ -72996,6 +73041,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         target_compile_options(test_theron_v1_scene_physical_pad PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME theron_v1_scene_physical_pad COMMAND test_theron_v1_scene_physical_pad)
+    add_executable(test_theron_native_gamepad_axis tests/test_theron_native_gamepad_axis.c)
+    target_include_directories(test_theron_native_gamepad_axis PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/engine")
+    add_test(NAME theron_native_gamepad_axis COMMAND test_theron_native_gamepad_axis)
+
     set_tests_properties(theron_v1_scene_physical_pad PROPERTIES
         LABELS "theron;real_data;disassembly")
     add_executable(test_theron_v1_syscard_bm_write tests/test_theron_v1_syscard_bm_write.c)
@@ -73074,6 +73125,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_native_bm_game_route COMMAND test_theron_v1_native_bm_game_route)
     set_tests_properties(theron_v1_native_bm_game_route PROPERTIES
         LABELS "theron;real_data" )
+    add_executable(test_theron_v1_startup_bram_directory tests/test_theron_v1_startup_bram_directory.c)
+    target_link_libraries(test_theron_v1_startup_bram_directory PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_bram_directory PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_bram_directory PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_bram_directory COMMAND test_theron_v1_startup_bram_directory)
+    set_tests_properties(theron_v1_startup_bram_directory PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_syscard_bm_game_body tests/test_theron_v1_syscard_bm_game_body.c)
     target_link_libraries(test_theron_v1_syscard_bm_game_body PRIVATE firestaff_theron)
     if(MSVC)
@@ -79183,6 +79244,19 @@ if(BUILD_TESTING AND THERON_SOURCES)
     target_link_libraries(test_theron_v1_startup_jp_bios_small_nested PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_jp_bios_small_nested COMMAND test_theron_v1_startup_jp_bios_small_nested)
     set_tests_properties(theron_v1_startup_jp_bios_small_nested PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_startup_bram_list tests/test_theron_v1_startup_bram_list.c)
+    target_link_libraries(test_theron_v1_startup_bram_list PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_startup_bram_list PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_startup_bram_list PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_startup_bram_list COMMAND test_theron_v1_startup_bram_list)
+    set_tests_properties(theron_v1_startup_bram_list PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 

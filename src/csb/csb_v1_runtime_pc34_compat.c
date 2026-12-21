@@ -5607,7 +5607,8 @@ int csb_v1_runtime_bind_amiga_message_font(CSB_V1_RuntimeProfile *profile,
     const uint8_t *font, size_t font_size)
 {
     if (!profile || !font || font_size != sizeof(profile->csb_amiga_message_font) ||
-        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI)) return 0;
@@ -5642,9 +5643,16 @@ static void csb_v1_runtime_amiga_print_fragment(CSB_V1_RuntimeProfile *profile,
     }
     if (prepend_line_feed) source[0] = '\n';
     memcpy(source + (prepend_line_feed ? 1u : 0u), text, length + 1u);
-    if (!csb_amiga_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
-            profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
-            source, color, profile->game_time, &waited)) {
+    /* F31E shares the 320x27 C015 geometry and M653 font with
+     * Amiga, but F0696 uses EGB_partScroll rather than VBlank shifts. */
+    int printed = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN
+        ? csb_fmtowns_en_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
+              profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
+              source, color, profile->game_time)
+        : csb_amiga_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
+              profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
+              source, color, profile->game_time, &waited);
+    if (!printed) {
         /* Do not present stale native pixels when a source fragment cannot
          * be represented. The existing receipt remains available. */
         profile->csb_party_text_rows_receipt.amiga_bound = 0;
@@ -5837,12 +5845,14 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
     length = strlen(text);
     if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS)
         return 0;
-    /* CSBWin PrintWithSubstitution passes embedded line feeds to the
-     * scrolling text owner. S20/S21 F0047 already handles these in the
-     * Atari row formatter. Other presentation routes remain bounded. */
+    /* TEXT.C F0047:1750-1768 and F0646:321-356 handle line feeds
+     * on F31E/J. CSBWin PrintWithSubstitution passes them through.
+     * Other unverified presentation routes remain bounded. */
     if (strchr(text, '\n') != NULL &&
         profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
-        profile->variant_id != CSB_V1_VARIANT_ST21_EN) return 0;
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+        profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return 0;
     {
         CSB_V1_RuntimeTextMessageReceipt message;
         memset(&message, 0, sizeof(message));
@@ -11529,6 +11539,21 @@ static void csb_v1_runtime_mark_champion_dead(
      * checksum/FNV-authenticated pure-stack DSA runner is admitted here. */
     (void)csb_v1_runtime_execute_csbwin_character_death_filter(
         profile, champion_index);
+    /* CHAMPION.C F0319:1568-1571 invokes MENU.C F0388:682-693
+     * before killing the acting champion on MEDIA485. F0300 can also
+     * clear it when dropping an occupied action hand, but an empty
+     * hand must not leave the dead champion as the acting owner. */
+    if (profile->acting_champion_ordinal == champion_index + 1 &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)) {
+        profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+        profile->acting_champion_ordinal = 0;
+        profile->f0388_clear_acting_pending = 1;
+    }
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
     csb_v1_runtime_drop_dead_champion_objects_f0318(profile, champion_index);
@@ -11880,23 +11905,10 @@ static int csb_v1_runtime_apply_explosion_party_action(
                 NULL)) {
             continue;
         }
-        if (scaled_attack <= 0) {
-            /* F0321 wakes after F0030 rounds down to zero. C1 can
-             * instead return before F0030 when antifire/shield cancels
-             * the attack; preserve that distinction. */
-            int reached_scale = action->attackTypeCode == COMBAT_ATTACK_LIGHTNING;
-            if (action->attackTypeCode == COMBAT_ATTACK_FIRE) {
-                int adjusted = 0;
-                reached_scale = F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
-                    defender.statisticAntifire, 255, randomized_attack,
-                    defender.preserveMegamaxF0307Bug, &adjusted) &&
-                    adjusted > defender.partyShieldDefense;
-            }
-            if (reached_scale && profile->csbwin_party_sleeping &&
-                !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
-                profile->csbwin_party_sleeping = 0;
-            continue;
-        }
+        /* CHAMPION.C F0321:1895-1907 jumps to T0321004
+         * when scaling or an elemental shield reduces damage to zero.
+         * F0314 is reached only after the positive-damage wound pass. */
+        if (scaled_attack <= 0) continue;
         /* F0321 bypasses wound selection entirely for C0_ATTACK_NORMAL. */
         if (action->attackTypeCode != COMBAT_ATTACK_NORMAL &&
             !F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
@@ -15430,17 +15442,9 @@ static int csb_v1_runtime_apply_projectile_champion_action(
             NULL)) {
         return 0;
     }
-    if (scaled_attack <= 0) {
-        /* CHAMPION.C F0321 reaches F0314 after F0030 even when
-         * physical projectile damage rounds down to zero. */
-        if ((action->attackTypeCode == COMBAT_ATTACK_SHARP ||
-             action->attackTypeCode == COMBAT_ATTACK_BLUNT ||
-             action->attackTypeCode == COMBAT_ATTACK_LIGHTNING) &&
-            profile->csbwin_party_sleeping &&
-            !csb_v1_runtime_wake_f0314_pc34(profile, NULL, NULL))
-            profile->csbwin_party_sleeping = 0;
-        return 1;
-    }
+    /* F0321 T0321024 returns through T0321004 before F0314
+     * when the scaled projectile damage is zero. */
+    if (scaled_attack <= 0) return 1;
     /* F0321 skips wound selection and waking for C0_ATTACK_NORMAL.
      * Other projectile hits use the source-complete RNG path and F0314
      * wakes the party before F0321 returns to F0217. */

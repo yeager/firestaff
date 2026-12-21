@@ -118,6 +118,8 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
 
 static unsigned char dm1stairs_mummy_killed[2];
 static int dm1stairs_mummy_deaths[2];
+static int dm1stairs_swap_champions(M11_GameViewState *s,unsigned char *fb,int first,int second);
+static int dm1stairs_cooldown_retreat(M11_GameViewState *s,int group);
 static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,int count)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[index];
@@ -133,7 +135,14 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
             return 1;
         } /* Stop chasing while the real corridor is physically open. */
         STAIR_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
-        for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
+        for(int i=0;i<256&&s->actionDisabledTicks[1];i++) {
+            int retreat=index==9&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?
+                dm1stairs_cooldown_retreat(s,index):0;
+            STAIR_REQUIRE(retreat>=0,"ordinary cooldown retreat keeps its projected source edge");
+            if(!retreat)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            STAIR_REQUIRE(dm1iron_party_alive(s),"party survives each genuine Katana cooldown phase");
+        }
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,index,&x,&y,&cells);
         lastTargetMap=map;lastTargetX=x;lastTargetY=y;
         struct ChampionState_Compat *actor=&s->world.party.champions[1];
@@ -151,9 +160,16 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
                 beforeY!=s->world.party.mapY||beforeDirection!=s->world.party.direction;
             continue;
         }
+        if(index==9&&
+            ((actor->cell+4-s->world.party.direction)&3)==1&&
+            ((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==0)
+            STAIR_REQUIRE(dm1stairs_swap_champions(s,fb,1,2),
+                "move Katana to the other front cell by ordinary F0070 drag");
         /* Undertrained Fire casters can spend mana and time without producing
          * a projectile. Use the equipped Katana in the normal-resource run. */
-        int caster=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?-1:
+        int caster=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?
+            (index==9&&s->world.party.champions[0].mana.current>=13&&
+                M11_GameView_GetSkillLevel(s,0,16)>=3&&!s->actionDisabledTicks[0]?0:-1):
             s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
         if(caster>=0) {
@@ -163,6 +179,11 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
             continue;
         }
         int zx,zy,w,h;unsigned char actions[3];unsigned before=g->health[0];int beforeCount=g->count+1;
+        if(index==9)fprintf(stderr,"MUMMY9_AIM party%d,%d,d%d heroCells%u/%u/%u heroDirs%u/%u/%u C04cells%02x count%u HP%u/%u/%u/%u T%u\n",
+            s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+            s->world.party.champions[0].cell,s->world.party.champions[1].cell,s->world.party.champions[2].cell,
+            s->world.party.champions[0].direction,s->world.party.champions[1].direction,s->world.party.champions[2].direction,
+            cells,g->count,g->health[0],g->health[1],g->health[2],g->health[3],s->world.gameTick);
         STAIR_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&
             dm1heal_click(s,fb,zx+w/2,zy+h/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&
             M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
@@ -391,6 +412,53 @@ static int dm1stairs_group_has_approach(M11_GameViewState *s,int group)
     }
     return 0;
 }
+static int dm1stairs_swap_champions(M11_GameViewState *s,unsigned char *fb,int first,int second)
+{
+    int from=(s->world.party.champions[first].cell+4-s->world.party.direction)&3;
+    int to=(s->world.party.champions[second].cell+4-s->world.party.direction)&3;
+    int oldFirst=s->world.party.champions[first].cell,oldSecond=s->world.party.champions[second].cell;
+    int sx,sy,sw,sh,tx,ty,tw,th;
+    STAIR_REQUIRE(M11_GameView_GetV1ChampionIconZone(from,&sx,&sy,&sw,&sh)&&
+        M11_GameView_GetV1ChampionIconZone(to,&tx,&ty,&tw,&th),
+        "actual formation icons expose both selected champions");
+    M11_GameView_Draw(s,fb,320,200);
+    uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
+    STAIR_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+        M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+        M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&
+        M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+        s->world.party.champions[first].cell==oldSecond&&s->world.party.champions[second].cell==oldFirst&&
+        s->world.gameTick==tick&&s->world.masterRng.seed==rng,
+        "ordinary F0070 drag swaps the two actual champions without time or RNG");
+    return 1;
+}
+static int dm1stairs_cooldown_retreat(M11_GameViewState *s,int group)
+{
+    static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+    static const M12_MenuInput commands[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+    int gx=-1,gy=-1,best=-1,bestDistance=-1;
+    if(locate_group(s,group,&gx,&gy,NULL)!=1)return 0;
+    int distance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy);
+    if(distance>1)return 0;
+    struct MovementResult_Compat chosen;
+    for(int k=0;k<4;k++) {
+        struct MovementResult_Compat next;
+        if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[k],&next)||
+            next.newMapIndex!=1||dm1iron_group_on_square(s,next.newMapX,next.newMapY))continue;
+        unsigned char square=dm1gold_square(s,next.newMapX,next.newMapY);
+        int element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+        if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+        int farther=abs(next.newMapX-gx)+abs(next.newMapY-gy);
+        if(farther>distance&&farther>bestDistance){best=k;bestDistance=farther;chosen=next;}
+    }
+    if(best<0)return 0;
+    uint32_t tick=s->world.gameTick;
+    if(!dm1copper_move(s,commands[best])||!pose(s,1,chosen.newMapX,chosen.newMapY,chosen.newDirection))return -1;
+    fprintf(stderr,"MUMMY_COOLDOWN_RETREAT group%d party%d,%d,d%d distance%d->%d T%u->%u\n",
+        group,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,distance,bestDistance,tick,s->world.gameTick);
+    return 1;
+}
 static int dm1stairs_mummy_frontier(M11_GameViewState *s,unsigned char *fb)
 {
     int handled[2]={0,0};
@@ -402,6 +470,31 @@ static int dm1stairs_mummy_frontier(M11_GameViewState *s,unsigned char *fb)
             STAIR_REQUIRE(dm1stairs_mummies(s,fb,8+chosen,s->world.things->groups[8+chosen].count+1),
                 "follow the genuinely source-passable northern Mummy frontier rather than chasing through a different living group");
             handled[chosen]=1;
+            if(chosen==0)fprintf(stderr,"MUMMY8_EXIT party%d,%d,d%d HP%u/%u/%u mana%u/%u/%u T%u\n",
+                s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+                s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+                s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,
+                s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.gameTick);
+            if(chosen==0&&s->world.things->groups[8].health[0]==0&&
+                s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum/2)
+                STAIR_REQUIRE(dm1stairs_swap_champions(s,fb,0,2),
+                    "protect the wounded caster before the second native Mummy group");
+            if(chosen==0&&s->world.party.champions[0].hp.current<
+                s->world.party.champions[0].hp.maximum/2&&
+                s->world.party.champions[1].mana.current>=4) {
+                int gx=-1,gy=-1;
+                if(locate_group(s,9,&gx,&gy,NULL)==1&&
+                    abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy)>=4)
+                    STAIR_REQUIRE(dm1heal_vi_resource_loop_for_recipient(s,fb,0,0)&&dm1iron_party_alive(s),
+                        "ordinary Vi heals the wounded front champion while the second Mummy group is distant");
+                if(s->world.things->groups[8].health[0]==0&&
+                    s->world.party.champions[1].mana.current>=4&&
+                    s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum*3/4&&
+                    locate_group(s,9,&gx,&gy,NULL)==1&&
+                    abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy)>=4)
+                    STAIR_REQUIRE(dm1heal_vi_resource_loop_for_recipient(s,fb,0,1)&&dm1iron_party_alive(s),
+                        "second finite Vi heals the fighter before the still distant Mummy group");
+            }
         } else {
             STAIR_REQUIRE(dm1iron_party_alive(s),"party survives actual waiting while remaining northern Mummy frontiers are physically blocked");
             (void)M11_GameView_AdvanceIdleTick(s);

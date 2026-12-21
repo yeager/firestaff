@@ -1,3 +1,4 @@
+#include "theron_v1_startup_low_us_collision_frame.h"
 #include "theron_v1_startup_glyph_target.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
@@ -107,6 +108,12 @@ static bool bytes(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *v,unsi
  * intentionally opaque; the two enclosing JSR frames are source checked. */
 static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
 {
+ if(!jp && sp==0xdcu) {
+  /* $A291 direct low-list call, with saved Y below the glyph return. */
+  return lus_collision_cold_frame(b) && word(b,sp,1,0x4627u) &&
+         eq(b,stack(sp,3),0x6a) && word(b,sp,4,0x5defu) &&
+         word(b,sp,6,0xa293u);
+ }
  if(sp==(jp?0xdeu:0xdfu)) {
   /* The selected-list nested glyph has its own far wrapper above the
    * original glyph caller. Saved A/X/Y are opaque stack data. */
@@ -156,7 +163,7 @@ static bool glyph_bank(TheronV1SceneColdMappedBus *b)
 {
  return b->mpr[5]==0x71u ||
         (b->mpr[5]>=0x68u && b->mpr[5]<=0x87u &&
-         (frame(b,true,0xdeu) || frame(b,false,0xdfu))) ||
+         (frame(b,true,0xdeu) || frame(b,false,0xdfu) || frame(b,false,0xdcu))) ||
         (b->mpr[5]==0x70u && frame(b,false,0xebu)) ||
         (b->mpr[5]==0x70u && frame(b,true,0xebu));
 }
@@ -223,7 +230,7 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
  }
  uint8_t anchor=(uint8_t)(c.sp+depth);
  if (b->mpr[5]!=0x71u &&
-     !((anchor==0xebu || anchor==(s->jp?0xdeu:0xdfu)) &&
+     !((anchor==0xebu || anchor==(s->jp?0xdeu:0xdfu) || (!s->jp && anchor==0xdcu)) &&
        b->mpr[5]>=0x68u && b->mpr[5]<=0x87u) &&
      !(s->jp && b->mpr[5]==0x70u &&
        ((c.pc>=map+7u && c.pc<=map+9u) || c.pc==base+12u)))
@@ -234,7 +241,7 @@ TheronV1GlyphTargetResult theron_v1_startup_glyph_target_step(
   return THERON_GLYPH_TARGET_INVALID;
  if(s->jp) {
   if(c.pc==base) {
-   if(b->mpr[5]!=0x71 && anchor!=0xebu && anchor!=0xdeu) return THERON_GLYPH_TARGET_INVALID;
+   if(b->mpr[5]!=0x71 && anchor!=0xebu && anchor!=0xdeu && anchor!=0xdcu) return THERON_GLYPH_TARGET_INVALID;
    c.a=b->mpr[5]; c.pc+=2; n=4;
   } else if(c.pc==base+2u) {
    if(!push(b,&c,c.a)) return THERON_GLYPH_TARGET_INVALID;

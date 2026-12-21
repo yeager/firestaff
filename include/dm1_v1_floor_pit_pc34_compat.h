@@ -41,9 +41,18 @@ int dm1_v1_floor_pit_render_plan_pc34(
     int relSide,
     DM1_FloorPitRenderPlanPc34* outPlan);
 
+/* MEDIA009 DUNVIEW.C uses G0140..G0151 frames and a different
+ * bitmap numbering from the later C850..C863 layout. */
+int dm1_v1_floor_pit_media009_plan_pc34(
+    int relForward, int relSide, int square,
+    int* graphicIndex, const int** frame);
+
 int dm1_v1_floor_pit_square_draws_pc34(int square);
 
 int dm1_v1_floor_pit_square_uses_invisible_pc34(int square);
+
+/* F0105 flips the full source bitmap before F0635's viewport crop. */
+int dm1_v1_floor_pit_source_x_pc34(int relSide, int bitmapWidth, int x);
 
 int dm1_v1_floor_pit_original_material_receipt_pc34(
     int relForward,

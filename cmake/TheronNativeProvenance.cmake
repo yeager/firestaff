@@ -15,7 +15,16 @@ function(theron_bind_replay_provenance target)
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/theron_native_provenance.py"
             --source-root "${CMAKE_CURRENT_SOURCE_DIR}"
             --emit-c "${THERON_REPLAY_PROVENANCE_C}"
-        DEPENDS firestaff_theron
+        DEPENDS firestaff_theron firestaff_zip_extract
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/shared/firestaff_zip_extract.c"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/asset_find_by_hash.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/asset_status_m12.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/config_m12.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/firestaff_cp932.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/firestaff_theron_media_classify.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/firestaff_zip_extract.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/fs_portable_compat.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/menu_input_m12.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
             "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TheronNativeProvenance.cmake"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/theron_native_provenance.py"

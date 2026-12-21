@@ -517,7 +517,11 @@ typedef struct DM2_V1_DoorRenderPlan {
     int door_count;
 } DM2_V1_DoorRenderPlan;
 
-#define DM2_V1_WALL_ORNAMENT_RENDER_MAX DM2_SQ_COUNT
+/* SKProject DRAW_WALL_TILE makes six additional ornament calls for the four
+ * outer wall cells. These are source calls, not ordinary view squares. */
+#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 6
+#define DM2_V1_WALL_ORNAMENT_RENDER_MAX \
+    (DM2_SQ_COUNT + DM2_V1_OUTER_WALL_ORNAMENT_COUNT)
 
 typedef struct {
     uint8_t valid;
@@ -908,8 +912,8 @@ typedef struct {
     int wall_ornament_command_consumed;
     uint16_t dungeon_wall_material_required_mask;
     uint16_t dungeon_wall_material_consumed_mask;
-    uint16_t wall_ornament_material_required_mask;
-    uint16_t wall_ornament_material_consumed_mask;
+    uint32_t wall_ornament_material_required_mask;
+    uint32_t wall_ornament_material_consumed_mask;
     int scene_control_command_consumed;
     int creature_command_consumed;
     int item_command_consumed;
@@ -1132,6 +1136,8 @@ typedef struct DM2_V1_HudPartyState {
     uint32_t towns_game_tick;
     int towns_sleeping;
     DM2_V1_HudChampionState champions[DM2_V1_HUD_CHAMPION_SLOT_COUNT];
+    /* SKProject ddat.v1e0288, nonzero while selecting the next champion. */
+    int towns_next_champion_number;
 } DM2_V1_HudPartyState;
 
 typedef struct {
@@ -1772,6 +1778,28 @@ typedef struct {
     uint32_t palette_hash;
 } DM2_V1_IndoorLiveMissilePicstPlan;
 
+/* DRAW_TELEPORTER_TILE source command before special-effects composition. */
+typedef struct {
+    int valid;
+    uint8_t source_cell;
+    uint8_t category;
+    uint8_t index;
+    uint8_t effect_base;
+    uint8_t effect_field;
+    uint8_t mask_field;
+    uint8_t mask_present;
+    uint8_t mask_mirror;
+    uint8_t input_width;
+    uint8_t input_height;
+    uint16_t rect_id;
+    int16_t source_x;
+    int16_t source_y;
+    DM2_V1_ViewportRect destination;
+    uint32_t raw4_hash;
+    uint32_t effect_material_hash;
+    uint32_t mask_material_hash;
+} DM2_V1_ViewportTeleporterTilePlan;
+
 typedef struct {
     DM2_V1_ItemRender item;
     int item_present;
@@ -1926,6 +1954,7 @@ typedef struct {
 
     /* View squares — populated by the world model (Phase 3) */
     DM2_ViewSquare squares[DM2_SQ_COUNT];
+    DM2_ViewSquare outer_wall_ornament_squares[DM2_V1_OUTER_WALL_ORNAMENT_COUNT];
     /* Wall classes for Skproject's complete 23-cell view lattice. */
     uint32_t skproject_wall_cell_mask;
 
@@ -1956,6 +1985,11 @@ typedef struct {
     int dirty;                 /* 1=viewport needs full redraw */
     int tick_count;           /* frame counter for weather animation */
     uint32_t random_seed;      /* skproject RAND02-compatible render seed */
+    uint32_t (*source_rand24)(void *user);
+    int (*source_randbit)(void *user);
+    void *source_rand_user;
+    DM2_V1_ViewportTeleporterTilePlan last_source_teleporter_tile_plan;
+    int source_teleporter_effect_drawn_count;
 
     DM2_V1_ViewportAssetFetch asset_fetch;
     void *asset_user;
@@ -2174,8 +2208,8 @@ typedef struct {
     uint16_t last_dungeon_wall_material_consumed_mask;
     uint32_t last_dungeon_wall_source_cell_required_mask;
     uint32_t last_dungeon_wall_source_cell_consumed_mask;
-    uint16_t last_wall_ornament_material_required_mask;
-    uint16_t last_wall_ornament_material_consumed_mask;
+    uint32_t last_wall_ornament_material_required_mask;
+    uint32_t last_wall_ornament_material_consumed_mask;
     /* --debug runtime-probe reason for a rejected wall plan; 11 means the
      * source-selected GDAT image is absent and correctly resolves to no draw. */
     uint8_t wall_ornament_plan_status_code;
@@ -2407,6 +2441,11 @@ void dm2_v1_viewport_set_g1_map0_teleporter_transition(
     const DM2_V1_G1TeleporterTransitionReceipt *receipt);
 void dm2_v1_viewport_set_level(DM2_V1_ViewportState *s, int level);
 void dm2_v1_viewport_set_time(DM2_V1_ViewportState *s, float time_of_day);
+/* Bind the Towns status-icon/name highlight to the live event hero,
+ * independently of the last-drawn party snapshot. Invalid indices leave
+ * the supplied party unchanged. */
+int dm2_v1_hud_party_bind_towns_event_hero(
+    DM2_V1_HudPartyState *party, int event_hero_index);
 void dm2_v1_viewport_set_hud_party(DM2_V1_ViewportState *s,
                                    const DM2_V1_HudPartyState *party);
 void dm2_v1_viewport_set_hud_hand_action_source(
@@ -2826,6 +2865,10 @@ int dm2_v1_viewport_plan_indoor_live_missile_picst(
     const DM2_V1_ViewportState *s,
     const DM2_V1_IndoorLiveMissileEvent *event,
     DM2_V1_IndoorLiveMissilePicstPlan *out_plan);
+int dm2_v1_viewport_plan_teleporter_tile(
+    const DM2_V1_ViewportState *s, int source_cell,
+    uint8_t category, uint8_t index,
+    DM2_V1_ViewportTeleporterTilePlan *out_plan);
 int dm2_v1_viewport_build_carried_item_render_plan(
     const DM2_V1_ViewportState *s,
     DM2_V1_CarriedItemRenderPlan *out_plan);
@@ -2870,6 +2913,18 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s);
 /* ── Per-pass render functions ────────────────────────────────── */
 void dm2_v1_render_background(DM2_V1_ViewportState *s);
 void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s);
+typedef struct {
+    uint16_t rect_id;
+    int16_t mask_field;
+    uint8_t haze_offset, flip_mask, width, height;
+} DM2_V1_TeleporterSource;
+int dm2_v1_viewport_teleporter_source_for_square(
+    int square, DM2_V1_TeleporterSource *out);
+int dm2_v1_viewport_blit_teleporter_haze(
+    DM2_V1_ViewportState *s, const DM2_V1_InterfaceRect *rect,
+    const uint8_t *haze, int haze_width, int haze_height,
+    const uint8_t *mask, int mask_width, int mask_height,
+    int flip_mask, uint32_t offset);
 void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s);
 void dm2_v1_render_walls(DM2_V1_ViewportState *s);
 void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s);
@@ -2882,6 +2937,8 @@ void dm2_v1_render_carried_item(DM2_V1_ViewportState *s);
 void dm2_v1_render_projectiles(DM2_V1_ViewportState *s);
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s);
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s);
+/* Draw the source-layout Towns status strips for living champions. */
+int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s);
 void dm2_v1_render_dialogue_box(DM2_V1_ViewportState *s);
 void dm2_v1_render_dialogue_open_panel(DM2_V1_ViewportState *s);
 

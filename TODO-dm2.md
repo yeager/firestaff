@@ -5,7 +5,9 @@ action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
 the miss fixture explicitly equips its weapon. Full inventory click routing,
 other editions, and save/reload persistence remain open. Floor placement and
 alcove and keyhole transfers now have separate DOS cursor-ownership tests.
-Failed transaction rollback and other editions still need direct evidence.
+DOS EN/FR authentic floor-placement tests now cover pre-mutation rejection
+at a floor/wall boundary. Rollback after a partially applied append and
+other editions still need direct evidence.
 
 2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
 without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
@@ -51,9 +53,10 @@ is blocked: party pose and body cells remain unchanged after 16 ticks, as
 SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
 An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
 failed lift: the party and body stay put and each eligible hero pays the
-source five-point cost, clamped to zero. Command 4 pull success, unmodified
-retail RNG outcomes, and record-chain integrity outside the verified arrow-1
-source/destination cells remain open.
+source five-point cost, clamped to zero. A successful source command 4 pull
+(arrow 2, which is blocked in this pose), unmodified retail RNG outcomes,
+and record-chain integrity outside the three verified successful arrow
+transactions remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
@@ -1410,15 +1413,64 @@ opaque wall pixels after each ornament. The start and one-step-forward RGB
 crop regressions pass with accepted frames and zero fallback draws. A local
 DOSBox-X original entry capture shows the cave layout without the large
 ornament, but its source map coordinate was not instrumented; this is visual
-corroboration, not a certified pixel-parity pair. Doors, teleporter fields and
-missiles still run in separate whole-frame passes. The complete
+corroboration, not a certified pixel-parity pair. Doors and legacy projectiles
+still run in separate whole-frame passes; source teleporter fields and current
+live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
+
+2026-12-21 wall-tile item follow-up: the remaining small blue/brown corridor
+objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
+`(0,5)`, `(2,5)` and `(3,5)`. SKProject's wall-tile branch does not call
+`DM2_DRAW_STATIC_OBJECT`; Firestaff now excludes those records from floor
+art. At `(1,8,north)` and `(1,7,north)`, the authenticated item material
+trace count is zero and the accepted presented viewport crops are updated.
+A grey wall ornament remains visible at the left edge. A read-only trace
+identifies WALL_GFX 91 on map-0 wall `(0,5)`, source cells 12 and 7; the
+source `DM2_DRAW_WALL_TILE` admits ornaments for both cells. The local
+DOSBox-X entry crop contains a narrow grey sliver. Firestaff previously
+exposed a wider one because the D2/D3 side-wall ornament plan used screen
+lane +/-2 or +/-3 as the source face value. SKProject `table1d6afe` passes
+face +/-1 for these cells; the larger values wrongly selected the special
+wide outer-lane stretch. Corrected source-face values narrow the Firestaff
+shape at both authenticated poses. Establish an instrumented original pose
+before claiming complete corridor pixel parity.
+
+A local RGB diagnostic restricted to near-neutral pixels in the left cave
+region bounded the original entry sliver at viewport x=79..84 and the
+Firestaff entry shape at x=78..93. After one forward move, the bounds were
+x=63..72 and x=63..82 respectively. This is corroborating image evidence,
+not an original-coordinate assertion. The DOS GRAPHICSSET scene color key is
+9, whereas SKProject `DM2_DRAW_WALL` supplies alpha mask 0 at rest through
+`QUERY_TEMP_PICST`; a temporary renderer candidate that used raw index 0
+for wall drawing and replay removed valid cave-wall pixels in both authentic
+Firestaff poses and was reverted. Trace the decoded wall bitmap and source
+alpha transform before changing that key. After the face-value correction,
+the corresponding Firestaff bounds are x=79..86 and x=63..72. The remaining
+pixel differences and exact original-coordinate identity are unverified.
 
 The corridor regression now covers the full 224×136 dungeon viewport at
 both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full
 viewports, then isolate any mismatch by source pass.
+
+Outer-lane wall ornaments now have six dedicated source calls for cells 9,
+10, 14 and 15, with front-before-side ordering for 14/15. SKProject v5
+`skguivwp.cpp:6119-6139,6703-6739` converts the lateral
+argument to summary slot 4, 5 or 6 before indexing the current cell's
+ornament words. For cell 14 it calls lateral 0 (slot 5, relative side 2),
+then lateral -2 (slot 4, relative side 1). The prior fixture at wall `(2,5)`
+and party `(4,8,north)` found WALL_GFX 91 on relative side 0 (slot 3), which
+neither call selects. The authentic fixture now explicitly checks that
+slots 4 and 5 are empty. At the same floor pose, wall `(6,6)` projects to
+source cell 10, whose lateral +2 call selects relative side 3 and WALL_GFX
+91 field 1. The accepted DOS frame consumes that material, but the final
+indexed image is unchanged when outer calls are removed: nearer walls hide
+it. At `(4,5,north)`, source cell 15 selects a right-side ornament from
+wall `(6,2)`; the accepted indexed viewport does change when outer calls
+are removed. This is a Firestaff regression baseline, not a match to an
+instrumented original DOS frame. Compare that same original pose and other
+outer-wall cases before claiming pixel parity or cross-platform coverage.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
@@ -2279,11 +2331,12 @@ without source keys retain their fallback lanes and are reported as partial.
 Reference:
 [SKProject `skguivwp.cpp`](https://github.com/gbsphenx/skproject/blob/2c59a2c5a7978923ff5c822c15c3479e4d448493/SKWINSPX/src/v5/skguivwp.cpp).
 
-2026-10-23 flying-item painter order remains open: SKProject's
+2026-10-23 flying-item painter order remains open (updated 2026-12-20): SKProject's
 `DM2_DRAW_STATIC_OBJECT` draws flying items at their source 5x5 display-order
 slot (including the creature-associated queue immediately after a creature
-draws). Firestaff currently renders its projectile plan after the complete
-indoor item/creature walk. The projectile slot snapshot retains `mapX`,
+draws). Firestaff now renders authenticated current-slot live DB14 PICST
+missiles in the indoor tile/slot walk. Its legacy projectile plan still draws
+after the complete indoor item/creature walk. The projectile slot snapshot retains `mapX`,
 `mapY`, and `cell`. Firestaff now carries those values through
 `DM2_V1_DrainedProjectile`, the runtime viewport handoff, and the projectile
 render plan. DB14's draw slot is derived independently: SKProject
@@ -2295,11 +2348,10 @@ whose source map index differs from the rendered dungeon level. The candidate
 is not source-order proof: Firestaff currently supplies F0810's movement
 direction, and its equivalence to DB14 `ObjectID.Dir()` has not been established.
 F0810's `cell` remains separate movement-state evidence and is not used as the
-5x5 draw slot. The draw rows are not yet merged into the indoor painter walk:
-`DM2_DRAW_STATIC_OBJECT` may redraw missiles from its seven-slot lookback
-after a creature is drawn, so a single sorted projectile event is not a full
-parity implementation. Keep the current pass until that source case is
-represented and tested. `dm2_v1_projectile_step_pc34_compat` verifies the drain
+5x5 draw slot. The authenticated live current-slot rows are merged into the
+indoor painter walk, but `DM2_DRAW_STATIC_OBJECT` may redraw missiles from
+its seven-slot lookback after a creature is drawn; those replay pixels and
+the legacy projectile route remain partial. `dm2_v1_projectile_step_pc34_compat` verifies the drain
 retains source map/cell fields, and
 `dm2_v1_item_projectile_rect14_render_plan` verifies map admission and the
 derived candidate draw key while asserting that source-order validity remains
@@ -2345,10 +2397,11 @@ The viewport now converts authenticated visible DB14 snapshots into a
 source-order draw-call schedule. It validates source cell/pass/display keys,
 records the current-slot call, and records the prior seven-slot calls only
 after a creature's verified material blit succeeds. The HME-242 original-media
-test checks that its live Fireball reaches a current-slot call. This schedule
-does not draw projectile pixels: the TEMP_PICST animation and ordinary item
-material paths still need verified destination transforms before they can be
-consumed. The separate legacy projectile draw-cache count remains unpopulated.
+test checks that its live Fireball reaches a current-slot call. The current
+TEMP_PICST path now draws authenticated pixels at the source slot; the
+creature-triggered lookback and ordinary item material paths still need
+verified destination transforms. The separate legacy projectile draw-cache
+count remains unpopulated.
 
 2026-10-26 SKProject source trace tightened the compositor contract. In
 `DM2_DRAW_STATIC_OBJECT`, `table1d6afe[cell]` selects one of three 25-slot
@@ -4792,25 +4845,22 @@ support.
   against SKProject and original-media captures. Verify outdoor HUD and input
   ownership separately. Scripted DOS arrival and the Amiga stat-bar regression
   cover only the tested paths.
-- Active teleporter fields remain blocked in a source-authenticated scene.
-  SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824+`)
-  selects RAW4 rectangles `0x2be..0x2cd` through `table1d6cc0`, then consumes
-  per-view-cell effect, field/flip and width/height bytes from `table1d6ce0`.
-  The width/height bytes are inputs to `QUERY_BLIT_RECT(NULL, ...)`, whose
-  outputs may become clipped source offsets. Existing Firestaff
-  RAW4 helpers can resolve geometry, but the teleporter renderer currently
-  receives neither the source view selector/state nor the per-cell source
-  values and has no RAW4 loader input. Thread those authenticated inputs and
-  the source effect/palette path through the scene renderer before removing
-  the active-scene gate; the old `placements[]` rectangles are not valid
-  parity evidence. The source also loads image field `0x14` and its palette,
-  then calls `DM2_blit_specialeffects` with a 16-multiple source sequence
-  derived from per-cell byte 0 and source `DM2_RAND`/`DM2_RANDBIT`.
-  Firestaff has a packed-4bpp special-effects blitter, while the active
-  viewport uses decoded 8bpp images; converting that source/mask format and
-  owning the RNG state are required before drawing an authenticated field.
-  The DOS map-41 teleporter at `(6,22)` has an existing movement fixture;
-  use its north neighbor as the first visible-tile geometry and pixel fixture.
+- Verify native teleporter field pixels and interactive visibility against an
+  instrumented original. The source-owned renderer resolves per-cell RAW4
+  geometry, mask and flip. Maskless source cells 0, 3, 6 and 11 now use the
+  packed special-effects blitter and shared source RNG when the original
+  backbuffer is active. Original DOS map 26 `(2,4,north)` verifies active
+  cell 3 and two source RNG draws. The earlier map-3 and map-2 tile-class-5
+  poses are inactive under the source visibility and active-bit gate; they
+  correctly draw no effect and consume no source RNG.
+  All 16 source cells now use the packed blitter when the source RNG and
+  original backbuffer are available. Active map-26 poses verify even-width
+  mirrored and unmirrored masks (cells 5 and 4) and an odd-width mirrored
+  mask (cell 2), each with an accepted frame and two source RNG draws. The
+  decoded-image path remains for synthetic scenes without source RNG. Full
+  framebuffer parity, light/palette behavior, other edition crops and
+  moving/hidden teleporter cases remain open. The DOS map-41 DB1 teleporter
+  has a movement fixture but is not a visible tile-class-5 effect fixture.
 - Amiga inventory graphics are decoded, but pointer-to-slot input remains
   unresolved. SKProject v5 `uiinput.cpp` maps already-decoded events 20..65
   to inventory slots; it does not define Amiga pointer coordinates or their
@@ -5114,6 +5164,43 @@ Find an authentic type-0x32 activation with matching audible-map ownership
 and verify positive queue admission, delayed timer consumption and playback.
 The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
+## DOS dungeon artifact reproduction and alcove visibility
+
+The user supplied two DOS dungeon photos with a large blue and grey graphic
+on the left in one view. The palette appears correct. Local New Game captures
+at map 0 `(1,8,north)` through `(1,1,north)` do not reproduce that scene;
+the photographed save or coordinates are needed to identify its tile pass and
+compare an aligned original frame. The start-corridor occlusion regression
+therefore does not prove this later artifact is fixed.
+
+The former DOS `test_dm2_v1_dos_door_button_real_media` failed at its alcove
+viewport-pixel assertion on the earlier main baseline. Its first DB3
+candidate is outdoor map 16, where the indoor wall-ornament renderer does not
+run. The first indoor DB2 candidate is map 6 wall `(10,3)`: a source-plan
+trace at the facing pose shows alcove item handles `0x687d` and `0x6408`,
+but both `QUERY_BLIT_RECT` placements are wholly clipped by rectangle 3187.
+The click transaction changes the record state, but the selected item need
+not change viewport pixels. The door/alcove test now checks the click and
+inventory transaction separately; DOS EN and FR pass. A focused map-7
+real-media regression covers one already visible alcove item. Neither test
+locates the photographed scene or proves whether its blue graphic comes from
+an ornament or an item pass.
+
+A read-only DOS map-style-2 pose scan found a possible investigation lead at
+map 0 `(1,1,north)`: wall `(0,1)` has DB3 handle `0x4c00`, DB2 handle
+`0x4969` (W2 `0x02e2`), four DB6 records and one DB9 record. A temporary
+ornament trace at that pose included left rectangles `(0,0,31,136)` and
+`(0,0,98,136)`; successive direct-pose frames followed a four-frame cycle.
+A normal walked capture of the same reported pose showed a narrow left strip.
+The probe was removed. It does not identify the user's saved pose or prove a
+renderer defect. SKProject `SkWinCore.cpp:9475-9616` and Firestaff's
+`dm2_v1_skproject_query_0cee_1a46_ext_impl` agree on the tick-based
+resuscitation-actuator frame-selection branch. The authentic DB3 record has
+W2 `0x027e`, W4 `0x1084` (once-only set), and wall-GFX ordinal 1 selects
+GDAT index 91 with animation field `0x0004`; the observed four-frame cadence
+therefore follows the source selector. Compare occlusion and an aligned
+original-executable capture before changing this path.
+
 ## Floor-item creature admission
 
 The live ordinary-item gate now follows SKProject
@@ -5130,12 +5217,19 @@ postconditions remain unverified.
 A read-only census found six additional mixed DB4/item squares: map 20
 `(5,5)` and `(16,4)`, map 39 `(21,8)`, map 40 `(11,9)`, map 42 `(12,3)`,
 and map 43 `(7,8)`. A temporary private-candidate query found a creature
-on the first step at all six; their item visibility and click outcomes
-remain mostly untested. The original-media M11 fixture now verifies map 20
-`(5,5)` from the same-square facing-1 pose: DB4 `0x1126` precedes DB8
-`0xa050`, which has a nonempty item material trace; the source creature gate
-reports a block for cell 0, and no accepted item click zone appears. Pixel
-parity, the other five mixed squares, alternate poses and later tick behavior
+on the first step at all six. Original-media M11 fixtures now verify both
+map-20 squares and map 40 `(11,9)` from same-square facing-1 poses: their
+items have nonempty material traces, the source creature gate blocks cell-0
+clicks, and no accepted item click zone appears. Map 39 `(21,8)` and map 42
+`(12,3)` are floor tiles with direction-0 DB10/DB6 records. From facing east,
+their records resolve to 5×5 position 16, outside SKProject's 15-slot
+center-cell walk; original-media tests confirm the records remain present
+but produce no item traces from facing east and do render from facing north.
+Map 43 `(7,8)` is also an original-media floor square: DB10 `0xe80d`
+precedes DB4 `0x1030`. The item is absent from center-cell material traces
+facing north/east because its direction-3 record resolves outside the
+15-slot source walk, and present facing south/west. The creature blocks
+center-cell pickup in all four facings. Pixel parity and later tick behavior
 remain unverified.
 Macintosh floor-click query: the bounded fallback for `table1d62b0` step-row
 overflow restores original-media direction-2/3 pickup tests, but SKProject
@@ -5155,9 +5249,29 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
+DOS floor-chest interaction is now bound for the tested map-22 DB9 `0xe404`.
+The original-media EN/FR M11 path opens it, withdraws its tail child and
+reinserts that child, preserving its tile root, the cursor/snapshot and
+pool/raw record links. The missing click target came from the bounded
+`DM2_query_1c9a_03cf` creature scan: DOS direction 3 reads two rows in
+the following data-segment table after `table1d62b0`, and each step is
+relative to the input tile. The core helper now models that layout safely.
+Other chest records, an empty-chest click, full-capacity rejection,
+rollback failures, save/reload and original-executable pixel parity remain
+open. The Macintosh adjacent-table bytes remain unverified; its existing
+narrow no-creature fallback is retained. The Mac linked floor-pickup test
+fails to find its final click target even with the core/runtime at the
+preceding `main` baseline, so that separate regression remains open.
 2026-12-20 live missile pixels: extend source-order drawing beyond the
 verified center-cell current-slot Fireball case. The creature replay branch,
 other tile passes, clipping and animation variants remain partial. Compare
 indexed/RGB output with an instrumented original executable before claiming
 full projectile or dungeon pixel parity. The two malformed neighboring DB4
 chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.
+2026-12-21 replay-fixture probe: the authenticated DOS Fireball fixture draws
+one current-slot missile but places its woundable DB4 on the next tile, so it
+cannot verify creature-triggered replay pixels. Casting from the DB4 tile
+failed before missile creation. A test-only candidate move of that DB4 onto
+the caster tile was rejected by the destination-chain guard. No saved media
+was changed. Establish an admitted same-cell live missile/creature pose before
+enabling the recorded seven-slot replay calls in the painter.

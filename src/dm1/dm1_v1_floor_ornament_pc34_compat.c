@@ -1,4 +1,5 @@
 #include "dm1_v1_floor_ornament_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 
 #include "firestaff/dm1/v1/G0195_pc34_compat.h"
 #include "firestaff/dm1/v1/G0206_pc34_compat.h"
@@ -72,6 +73,51 @@ dm1_v1_floor_ornament_fill_source_plan_pc34(
     outPlan->blit.width = x2 - x1 + 1;
     outPlan->blit.height = y2 - y1 + 1;
     return outPlan->blit.width > 0 && outPlan->blit.height > 0;
+}
+
+int dm1_v1_floor_ornament_flip_pc34(int relForward, int relSide,
+                                    int globalOrnamentIndex, int flippedWalls)
+{
+    /* DUNVIEW.C F0108:3977-3985 flips D1R/D2R/D3R unconditionally.
+     * Only C15 footprints also follow G0076 on D1C/D2C/D3C. */
+    if (relForward < 1 || relForward > 3 || relSide < -1 || relSide > 1)
+        return 0;
+    return relSide > 0 ||
+        (relSide == 0 &&
+         globalOrnamentIndex == DM1_FLOOR_ORNAMENT_FOOTPRINTS_INDEX_PC34 &&
+         flippedWalls != 0);
+}
+
+int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
+                                        int flipHorizontal)
+{
+    if (nativeWidth <= 0 || offset < 0 || offset >= nativeWidth) return -1;
+    return flipHorizontal ? nativeWidth - 1 - offset : offset;
+}
+
+int dm1_v1_floor_footprints_visible_pc34(
+    const DM1_V1_NeedsScentListPc34Compat *scents, int mapIndex,
+    int mapX, int mapY, unsigned char square, int firstScent, int lastScent)
+{
+    int allowed, ordinal;
+    if (!scents || scents->count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        mapIndex < 0 || mapIndex > 65535 || mapX < 0 || mapX > 65535 ||
+        mapY < 0 || mapY > 65535 || firstScent < 0 || lastScent < 0 ||
+        firstScent > scents->count || lastScent > scents->count) return 0;
+    /* DUNGEON.C F0172:2625-2719. F0315 searches newest first. */
+    switch ((square >> 5) & 7) {
+    case DUNGEON_ELEMENT_CORRIDOR:
+    case DUNGEON_ELEMENT_TELEPORTER:
+    case DUNGEON_ELEMENT_DOOR: allowed = 1; break;
+    case DUNGEON_ELEMENT_PIT: allowed = !(square & 8) || (square & 1); break;
+    /* Open fake walls fall through to the corridor case in F0172. */
+    case DUNGEON_ELEMENT_FAKEWALL: allowed = (square & 4) != 0; break;
+    default: allowed = 0; break;
+    }
+    if (!allowed) return 0;
+    ordinal = DM1_V1_Needs_GetScentOrdinalPc34Compat(
+        scents, (uint16_t)mapIndex, (uint16_t)mapX, (uint16_t)mapY);
+    return ordinal > 0 && ordinal - 1 >= firstScent && ordinal - 1 < lastScent;
 }
 
 int dm1_v1_floor_ornament_source_zone_pc34(

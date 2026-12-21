@@ -122,6 +122,12 @@ static void test_door_tables(void)
     assert(dm2_v1_vp_door_face[9] == -1);
     assert(dm2_v1_vp_door_flip[2] == 1);
     assert(dm2_v1_vp_door_rect[0] == 0x02be);
+    assert(dm2_v1_vp_teleporter_cell[0].effect_base == 0x3b);
+    assert(dm2_v1_vp_teleporter_cell[0].mask_field_and_mirror == 0xff);
+    assert(dm2_v1_vp_teleporter_cell[0].input_width == 224);
+    assert(dm2_v1_vp_teleporter_cell[0].input_height == 136);
+    assert(dm2_v1_vp_teleporter_cell[2].mask_field_and_mirror == 0x85);
+    assert(dm2_v1_vp_teleporter_cell[15].mask_field_and_mirror == 0x80);
 }
 
 static void test_floor_tables(void)

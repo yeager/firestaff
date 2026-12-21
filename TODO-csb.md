@@ -1,3 +1,7 @@
+## CSB F31J held-bones raster verification
+
+Compare the F0034 held champion name against a matching F31J original capture with the Japanese font ROM. The data-free name-selection test passes, and the original-media handoff test checks the name receipt when media is available. Full raster parity remains unverified.
+
 ## CSB native startup and resume verification
 
 Verify the Amiga ENDA-to-APPB host restart with matching original media
@@ -3157,3 +3161,26 @@ the final image; A31M/A35M and A35E return to APPB.
 Compare the ST20/ST21 title zoom and intermediate fades with matching
 Hatari frames. The initial palette, CPU-dependent bitmap preparation and
 separate FTL boot logo remain unverified.
+
+
+## CSB zero-damage wake-up follow-up
+
+Compare the zero-damage and positive-damage wake transitions against matched
+original interactive captures. The source and synthetic regression cover the
+return boundary without claiming full visual or timing parity.
+
+## CSB FM Towns multiline DSA text
+
+Verify F31E/J multiline message raster and scrolling against matching
+original captures. The DSA transaction and row publication have a
+data-free regression test.
+
+## CSB F31E message raster comparison
+
+Compare the source-owned C015 output with matching original captures.
+The focused synthetic tests cover scroll ordering and expiry.
+
+## CSB FM Towns entrance pointer presentation
+
+Compare native menu hover and click behavior with matching original
+captures. C696 source-zone boundary checks pass for both languages.

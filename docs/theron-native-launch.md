@@ -2,10 +2,51 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $59A3 at frame 3378 and US $DA9E at
-frame 3141. Both remain partial with zero native position changes.
+Strict native replay reaches JP $D1A6 at frame 3379 and US $BACD at
+frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
+
+The JP horizontal return and US $5983 outline dispatch have original-media
+bridge coverage through the next source-owned calls.
+
+A populated authentic US BRAM directory passes bounded startup enumeration.
+Selected-entry copying, regional list return and menu initialization have
+source-qualified tests.
+Game-driven cold reload remains unverified.
+
+Native input retains title-mode bindings until the source-owned main-loop entry.
+The US $4E7A dispatch is covered by original-media bridge tests.
+
+The JP row and horizontal drawing paths have original-media bridge
+coverage through $BACF, including the clocked transfers and frame guards.
+
+The JP $D9BC far gateway and $4E3B dispatch have original-media bridge
+coverage, including the clocked $B920 transfer. The US $DB15/$DB38/$DB3F
+far gateways and restored callers have separate original-media coverage.
+Their callee bodies remain under verification.
+
+The low-bank division and regional quotient returns have original-media
+bridge coverage. The division is compared instruction by instruction against
+source bytes for 120 JP and US cases. Native gamepad axis events retain
+short excursions between held-state samples. Mouse focus loss discards
+unlatched motion while preserving the in-flight packet. A valid pending
+BRAM image survives a subsequent interrupted write and host I/O failure.
+
+The regional product transfers and call handoffs have original-media
+bridge coverage. Keyboard turn bindings preserve physical mouse buttons.
+BRAM tests retain the writer’s campaign masks independently of restore
+eligibility.
+
+The JP coordinate setup and shared product, and the US size and product
+call handoffs have original-media bridge coverage. The classification helper
+is compared against source instructions for all 256 input bytes. Native
+mouse and direction chords retain their held buttons. BRAM temporary files
+use unique names after interrupted saves.
+
+The JP post-glyph dispatch and US collision, list and branch paths have
+original-media bridge coverage. Duplicate native key makes preserve the
+consumed guest input state.
 
 The regional bitmap and inline paths execute their qualified nested
 returns and clocked horizontal and vertical video transfers in original-media
@@ -25,6 +66,27 @@ An isolated Mednafen 1.32.1 capture reached a visible dungeon in both
 regions. Keyboard input changed the JP dungeon position. Debug replay
 receipts retain the bridge mapping, registers, zero-page pointer and
 active startup owners.
+
+## Strict replay verification
+
+Build the `test_theron_v1_native_zip_stage` target with CMake and provide the
+original System Card and regional ZIP paths through
+`FIRESTAFF_THERON_SYSCARD3_RAW`, `FIRESTAFF_THERON_JP_ZIP` and
+`FIRESTAFF_THERON_US_ZIP`. Run the following command with a fresh private
+output directory.
+
+```bash
+python3 scripts/verify_theron_native_replay.py \
+  --executable path/to/test_theron_v1_native_zip_stage \
+  --output-dir path/to/new-private-replay
+```
+
+The verifier checks the executable's source fingerprint before replaying.
+The fingerprint covers Theron sources, the shared ZIP reader and the
+associated interface headers. A partial replay returns a nonzero status and
+retains its diagnostic receipt. JP control and movement cases and the US
+replay require the requested input and position observations to pass.
+Use `--case` to select an individual case for diagnosis.
 
 ## Stage dispatch and current play status
 
@@ -1339,6 +1401,13 @@ against the original Track 02 BINs. The known JP and US projections retain
 224 and 225 leading pregap sectors respectively. The verifier checks the
 original BIN hashes and the canonical ISO hashes after those sectors.
 It creates temporary files and removes them after verification.
+
+The JP and US projections were rechecked on 2026-12-20 with the converter
+from [yeager/pcrecomp](https://github.com/yeager/pcrecomp) at
+`6d55c2b293c657fb37ef3bd559e7e206ee1915b6`. The converter SHA-256 was
+`57ea0f4d47b3f469af85f9bad2057c360175d8611d2235edc28b99e78f0f44b3`.
+Both original track and projected ISO hashes matched. The PC lifters target
+x86 and do not provide a HuC6280 native runtime.
 
 ```sh
 python3 scripts/verify_theron_pcrecomp_projection.py \

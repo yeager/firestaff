@@ -257,6 +257,12 @@ static M11_TheronNativeOwner *m11_theron_native_open(
                 jp ? "theron-native-jp.bram" : "theron-native-us.bram") ||
             !FSP_CreateDirectoryRecursive(save_dir)) goto fail;
     }
+    /* Keep the same physical destination for locking and every later save,
+     * even if a user changes a symlink during the session. */
+    char resolved_save[FSP_PATH_MAX];
+    if (!theron_v1_native_bram_resolve(resolved_save,sizeof resolved_save,o->save_path))
+        goto fail;
+    memcpy(o->save_path,resolved_save,strlen(resolved_save)+1u);
     o->backup_lock=theron_v1_native_bram_lock(o->save_path);
     if (!o->backup_lock ||
         !theron_v1_native_bram_load(o->save_path,o->backup,&o->backup_exists)) goto fail;

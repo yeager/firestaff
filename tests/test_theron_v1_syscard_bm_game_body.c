@@ -11,13 +11,82 @@ static bool wr_io(void *p,uint32_t a,uint8_t v) { (void)p; (void)a; (void)v; ret
 static uint32_t fnv(const uint8_t *p,size_t n) {
     uint32_t h=2166136261u; while(n--) h=(h^*p++)*16777619u; return h;
 }
-static void load(const char *path,uint8_t *p,size_t n) {
+static void load_fixture(const char *path,uint8_t *p,size_t n) {
     FILE *f=fopen(path,"rb"); assert(f && fread(p,1,n,f)==n && fgetc(f)==EOF); fclose(f);
 }
+/* Run the source-translated System Card read instructions independently
+ * of the fast write owner. The bytes are taken from the original save. */
+#define theron_v1_syscard_bm_write_body_step test_write_body_step
+#define theron_v1_syscard_bm_read_body_step test_read_body_step
+#include "../src/theron/theron_v1_syscard_bm_write_body.c"
+#undef theron_v1_syscard_bm_write_body_step
+#undef theron_v1_syscard_bm_read_body_step
+
+static void read_slot(const uint8_t expected[2048],unsigned offset)
+{
+    memcpy(bram,expected,2048);
+    memset(main_ram,0,sizeof main_ram);
+    TheronV1SceneColdBusStorage storage={.main_ram=main_ram,.main_size=sizeof main_ram,
+      .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram,
+      .read_other=rd_io,.write_other=wr_io};
+    uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    memcpy(main_ram+0x400,expected+20,12);
+    memset(main_ram+0x500,0xa5,0x86);
+    uint8_t args[]={0,0x24,0,0x25,0x86,0,(uint8_t)offset,(uint8_t)(offset>>8)};
+    memcpy(main_ram+0xf8,args,sizeof args);
+    memcpy(main_ram+0x2b5,mpr,8);
+    assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0xf7));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x1807,0x80));
+    assert(theron_v1_scene_cold_bus_set_backup(&bus,true));
+    TheronV1ColdCpu cpu={.pc=0xf8e6,.sp=0xff,.p=4};
+    for(unsigned i=0;cpu.pc!=0xfc7f && i<2000000u;i++) {
+        unsigned n=0; assert(execute(&bus,&cpu,&n) && n);
+    }
+    assert(cpu.pc==0xfc7f && cpu.a==0 && cpu.sp==0xff);
+    assert(!memcmp(main_ram+0x500,expected+32+offset,0x86));
+    assert(!memcmp(bram,expected,2048));
+}
+
+static void roundtrip_slots(const char *save)
+{
+    uint8_t original[2048],expected[2048];
+    load_fixture(save,original,sizeof original);
+    assert(original[16]==0xa9 && original[17]==1);
+    for(unsigned slot=0;slot<3;slot++) {
+        unsigned offset=slot*0x88u, donor=((slot+1u)%3u)*0x88u;
+        read_slot(original,offset);
+        memcpy(bram,original,sizeof bram);
+        memset(main_ram,0,sizeof main_ram);
+        TheronV1SceneColdBusStorage storage={.main_ram=main_ram,.main_size=sizeof main_ram,
+          .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram,
+          .read_other=rd_io,.write_other=wr_io};
+        uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x6b,0x6d,0};
+        TheronV1SceneColdMappedBus bus;
+        assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+        memcpy(main_ram+0x400,original+20,12);
+        memcpy(main_ram+0x500,original+32+donor,0x86);
+        uint8_t args[]={0,0x24,0,0x25,0x86,0,(uint8_t)offset,(uint8_t)(offset>>8)};
+        memcpy(main_ram+0xf8,args,sizeof args);
+        TheronV1BmWriteHandoff h={0};
+        assert(theron_v1_syscard_bm_write_begin(0xe051,&bus,&h)==THERON_V1_BM_WRITE_WAIT);
+        assert(!h.return_a && !bus.backup_enabled);
+        memcpy(expected,original,sizeof expected);
+        memcpy(expected+32+offset,original+32+donor,0x86);
+        unsigned sum=0; for(unsigned i=20;i<16+0x1a9u;i++) sum+=expected[i];
+        sum=(0u-sum)&65535u; expected[18]=(uint8_t)sum; expected[19]=(uint8_t)(sum>>8);
+        assert(!memcmp(bram,expected,sizeof bram));
+        read_slot(expected,offset);
+        for(unsigned other=0;other<3;other++)
+            if(other!=slot) read_slot(expected,other*0x88u);
+    }
+}
+
 static void exercise(const char *page,const char *save,bool jp) {
-    load(page,cd+5u*8192u,8192);
+    load_fixture(page,cd+5u*8192u,8192);
     assert(fnv(cd+5u*8192u,8192)==(jp ? 0xe90b6a21u : 0xdaf6d922u));
-    load(save,before,2048);
+    load_fixture(save,before,2048);
     assert(!memcmp(before,"HUBM",4) && before[16]==0xa9 && before[17]==1);
     TheronV1SceneColdBusStorage storage={.main_ram=main_ram,.main_size=sizeof main_ram,
       .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram,
@@ -71,6 +140,7 @@ int main(void) {
     const char *save=getenv("FIRESTAFF_THERON_BRAM_US");
     if(!page || !save) return 77;
     exercise(page,save,false);
+    roundtrip_slots(save);
     if(jp) exercise(jp,save,true);
     puts("DMS-SG.001 selected-body read/write source guards and padding passed");
     return 0;

@@ -29,6 +29,9 @@ int main(void)
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
     uint8_t frame[320 * 200];
     uint16_t water = 0u;
+    uint16_t original_head = 0xfffeu;
+    uint16_t predecessor = 0xfffeu;
+    uint16_t successor = 0xfffeu;
     int x = -1, y = -1;
     int selected_party_x = -1;
     int started = 0;
@@ -61,6 +64,23 @@ int main(void)
     if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) goto fail;
     view.dm2State.startup_menu_active = 0;
     view.dm2State.level_loaded = 1;
+    {
+        int chest_click = 0;
+        dm2_v1_runtime_set_position(22, 3, 6, 3);
+        view.dm2State.party_x = 3;
+        view.dm2State.party_y = 6;
+        view.dm2State.party_dir = 3;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (int sy = 40; sy < 176 && !chest_click; ++sy)
+            for (int sx = 0; sx < 224; ++sx)
+                if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    (uint16_t)hit.object_id == 0xe404u) {
+                    chest_click = 1;
+                    break;
+                }
+        if (!chest_click) goto fail;
+    }
     for (int pose = 0; pose < 2 && x < 0; ++pose) {
         int party_x = pose == 0 ? 3 : 1;
         int direction = pose == 0 ? 3 : 1;
@@ -85,10 +105,25 @@ int main(void)
                     break;
                 }
     }
-    if (x < 0 || !water ||
+    if (x < 0 || !water) goto fail;
+    original_head = dm2_v1_dungeon_get_first_thing(dungeon, 19, 2, 4);
+    successor = dm2_v1_dungeon_get_next_thing(dungeon, water);
+    {
+        uint16_t cursor = original_head;
+        for (int step = 0; step < 256 && cursor != 0xfffeu; ++step) {
+            uint16_t next = dm2_v1_dungeon_get_next_thing(dungeon, cursor);
+            if (next == water) { predecessor = cursor; break; }
+            cursor = next;
+        }
+    }
+    if (predecessor == 0xfffeu || predecessor == water ||
+        original_head == water || successor == 0xfffeu ||
         M11_GameView_HandlePointerButton(&view, x, y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != water ||
+        dm2_v1_dungeon_get_first_thing(dungeon, 19, 2, 4) != original_head ||
+        dm2_v1_dungeon_get_next_thing(dungeon, predecessor) != successor ||
+        dm2_v1_dungeon_get_next_thing(dungeon, water) != 0xfffeu ||
         square_contains(dungeon, water) != 0 ||
         square_contains(dungeon, water == 0x2835u ? 0xe83eu : 0x2835u) != 1 ||
         dm2_v1_runtime_route_viewport_click(x, y, &hit)) goto fail;

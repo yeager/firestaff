@@ -2,6 +2,7 @@
 #include "render_sdl_m11.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_drops.h"
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_skproject_core.h"
@@ -59,6 +60,8 @@ int main(void)
     DM2_V1_StartupMenuPointerLayout menu;
     DM2_V1_ViewportM11FrameReceipt frame;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    DM2_V1_ViewportState teleporter_viewport = {0};
+    DM2_V1_ViewportTeleporterTilePlan teleporter_plan = {0};
     DM2_V1_DungeonInputOwner input;
     DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
     const DM2_V1_DungeonData *dungeon = NULL;
@@ -71,6 +74,7 @@ int main(void)
     uint8_t pixels[M11_FB_WIDTH * M11_FB_HEIGHT];
     int click_x = -1, click_y = -1;
     uint16_t selected = 0;
+    uint32_t source_rng_before = 0u, source_rng_after = 0u;
     int stage = 0, started = 0;
 
     if (!archive || !archive[0]) return 77;
@@ -101,6 +105,161 @@ int main(void)
             menu.new_game.y + menu.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !view.dm2State.level_loaded) goto fail;
+
+    /* Original DOS map 26 has one active, visible tile-class-5
+     * teleporter at (2,3), viewed from (2,4) facing north. */
+    stage = 12;
+    dm2_v1_runtime_set_position(26, 2, 4, 0);
+    teleporter_viewport.asset_profile = view.dm2BootProfile;
+    teleporter_viewport.asset_loader = dm2_v1_boot_asset_loader(
+        (DM2_V1_BootProfile *)view.dm2BootProfile);
+    for (int cell = 0; cell < 16; ++cell) {
+        DM2_V1_ViewportTeleporterTilePlan probe;
+        int w = 0, h = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *image;
+        if (!dm2_v1_viewport_plan_teleporter_tile(
+                &teleporter_viewport, cell, 24u, 0u, &probe)) continue;
+        if (!probe.mask_present) continue;
+        image = dm2_v1_asset_load_image_field(
+            teleporter_viewport.asset_loader, 24u, 0u,
+            probe.mask_field, &w, &h, &format);
+        if (!image || w != probe.destination.w ||
+            h != probe.destination.h || probe.source_x != 0 ||
+            probe.source_y != 0) {
+            dm2_v1_asset_free_pixels(image);
+            goto fail;
+        }
+        for (int i = 0; i < w * h; ++i) {
+            if (image[i] > 15u) {
+                dm2_v1_asset_free_pixels(image);
+                goto fail;
+            }
+        }
+        dm2_v1_asset_free_pixels(image);
+    }
+    for (int cell = 0; cell < 16; ++cell) {
+        DM2_V1_ViewportTeleporterTilePlan other;
+        if (cell != 0 && cell != 6 && cell != 11) continue;
+        if (!dm2_v1_viewport_plan_teleporter_tile(
+                &teleporter_viewport, cell, 24u, 0u, &other) ||
+            !other.valid || other.mask_present ||
+            other.effect_material_hash == 0u) goto fail;
+    }
+    if (!dm2_v1_viewport_plan_teleporter_tile(
+            &teleporter_viewport, 3, 24u, 0u, &teleporter_plan) ||
+        !teleporter_plan.valid || teleporter_plan.rect_id != 0x02c1u ||
+        teleporter_plan.effect_base != 0x3du ||
+        teleporter_plan.effect_field != 20u ||
+        teleporter_plan.mask_present ||
+        teleporter_plan.input_width != 160u ||
+        teleporter_plan.input_height != 111u ||
+        !teleporter_plan.raw4_hash ||
+        !teleporter_plan.effect_material_hash) goto fail;
+    {
+        int w = 0, h = 0, max_pixel = 0;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *image = dm2_v1_asset_load_image_field(
+            teleporter_viewport.asset_loader, 24u, 0u, 20u,
+            &w, &h, &format);
+        if (!image) goto fail;
+        for (int i = 0; i < w * h; ++i)
+            if (image[i] > max_pixel) max_pixel = image[i];
+        dm2_v1_asset_free_pixels(image);
+        if (w != 32 || h != 32 || max_pixel > 15) goto fail;
+    }
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.blocked_material_draws != 0 ||
+        ownership.source_teleporter_effect_gdat_blits != 1 ||
+        ownership.source_teleporter_effect_material_hash !=
+            teleporter_plan.effect_material_hash) goto fail;
+    {
+        DM2_V1_DropRng expected_rng = {0};
+        expected_rng.random = source_rng_before;
+        (void)dm2_v1_drops_rand24(&expected_rng);
+        (void)dm2_v1_drops_randbit(&expected_rng);
+        if (source_rng_after != expected_rng.random) goto fail;
+    }
+
+    /* The active map-26 tile occupies mirrored cell 5, unmirrored cell 4,
+     * and odd-width mirrored cell 2 from these adjacent source poses. */
+    for (int candidate = 0; candidate < 3; ++candidate) {
+        static const int poses[3][3] = {{1,4,0},{3,4,0},{1,3,0}};
+        DM2_V1_DropRng expected_rng = {0};
+        stage = 15 + candidate;
+        dm2_v1_runtime_set_position(26, poses[candidate][0],
+            poses[candidate][1], poses[candidate][2]);
+        if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+        M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+        memset(&ownership, 0, sizeof(ownership));
+        (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+        if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+            ownership.source_teleporter_effect_gdat_blits != 1 ||
+            ownership.source_teleporter_effect_material_hash !=
+                teleporter_plan.effect_material_hash ||
+            ownership.blocked_material_draws != 0) goto fail;
+        expected_rng.random = source_rng_before;
+        (void)dm2_v1_drops_rand24(&expected_rng);
+        (void)dm2_v1_drops_randbit(&expected_rng);
+        if (source_rng_after != expected_rng.random) goto fail;
+    }
+
+    /* Map 2 has tile-class-5 records in view, but their source visibility
+     * and active bits do not admit effects or consume source RNG. */
+    stage = 13;
+    dm2_v1_runtime_set_position(2, 2, 7, 2);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.source_teleporter_effect_gdat_blits != 0 ||
+        ownership.blocked_material_draws != 0) goto fail;
+    if (source_rng_after != source_rng_before) goto fail;
+
+    /* The east-side pose is likewise inactive. */
+    stage = 14;
+    dm2_v1_runtime_set_position(2, 3, 10, 3);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_before)) goto fail;
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dm2_v1_runtime_get_source_rng_seed(&source_rng_after)) goto fail;
+    memset(&ownership, 0, sizeof(ownership));
+    (void)dm2_v1_runtime_last_frame_ownership(&ownership);
+    if (!view.dm2LastRuntimeFrameAccepted || !ownership.valid ||
+        ownership.source_teleporter_effect_gdat_blits != 0 ||
+        ownership.blocked_material_draws != 0) goto fail;
+    if (source_rng_after != source_rng_before) goto fail;
+
+    /* The same source cell is reachable on another map. The original tile
+     * at (26,2,3) is BC, while (41,6,22) is B8 and invisible. */
+    stage = 10;
+    dm2_v1_runtime_set_position(26, 2, 4, 0);
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    memset(&ownership, 0, sizeof(ownership));
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) || !frame.valid ||
+        !frame.teleporter_material_plan_required ||
+        !frame.teleporter_material_plan_consumed ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) || !ownership.valid ||
+        ownership.blocked_material_draws != 0 ||
+        ownership.source_teleporter_effect_gdat_blits != 1 ||
+        ownership.source_teleporter_effect_material_hash !=
+            teleporter_plan.effect_material_hash) goto fail;
+    stage = 11;
+    dm2_v1_runtime_set_position(41, 6, 23, 0);
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) || !frame.valid ||
+        frame.teleporter_material_plan_required) goto fail;
 
     /* DOS original DB1 map41 (6,22) is a party teleporter to map24 (7,1).
      * Only the live party pose is moved to its passable north neighbor. */

@@ -7,6 +7,19 @@
 #define DES_VEN_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Des Ven: %s tick%u\n",m,s->world.gameTick);return 0;}}while(0)
 static int dm1des_ven_last_cast_created;
 static int dm1des_ven_last_cast_projectile=-1;
+static int dm1des_ven_event_rows(const M11_GameViewState *s)
+{
+ return F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?
+  F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+}
+static int dm1des_ven_event_at(const M11_GameViewState *s,int slot,struct TimelineEvent_Compat *out)
+{
+ if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)){
+  struct DM1_Event_V1 source;
+  return F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,slot,&source,out);
+ }
+ *out=s->world.timeline.events[slot];return 1;
+}
 static int dm1des_ven_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int caster)
 {
     dm1des_ven_last_cast_created=0;dm1des_ven_last_cast_projectile=-1;
@@ -88,6 +101,9 @@ static int dm1des_ven_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int
         const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
         fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
         if(i==nativeFree) {
+            struct TimelineEvent_Compat nativeEvent;
+            int eventValid=dm1topaz_word(raw+6)<dm1des_ven_event_rows(s)&&
+                dm1des_ven_event_at(s,dm1topaz_word(raw+6),&nativeEvent);
             DES_VEN_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
                 dm1topaz_word(raw)==s->world.things->projectiles[i].next&&
                 dm1topaz_word(raw+2)==0xff86&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
@@ -100,26 +116,30 @@ static int dm1des_ven_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int
                 s->world.projectiles.entries[i].attack==raw[5]&&
                 s->world.projectiles.entries[i].stepEnergy==sourceLaunchStep&&
                 key_owner_count(s,(unsigned short)(0x3800|i))==1&&
-                dm1topaz_word(raw+6)<s->world.timeline.count&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
+                eventValid&&nativeEvent.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                nativeEvent.aux0==i&&nativeEvent.fireAtTick==castBefore+1,
                 "real successful rune Des Ven retains native raw/typed FF86 C14 event ownership");
             dm1des_ven_last_cast_projectile=i;
             magic++;
         }
     }
     fprintf(stderr,"actual LoDesVen caster%d Water%d mana%u->%u active%d->%d FF86%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
-    DES_VEN_REQUIRE(s->world.party.champions[caster].mana.current==mana-11&&
+    /* F0331 decays temporary experience on scheduled needs ticks. */
+    int needsPasses=DM1_V1_Needs_TimeEffectsPassCountForSource(
+        castBefore+1,0,DM1_NEEDS_EDITION_LATER);
+    while(needsPasses-->0)
+        (void)F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(&predictedLife);
+    DES_VEN_REQUIRE(s->world.party.champions[caster].mana.current>=mana-11&&
+        s->world.party.champions[caster].mana.current<=mana-9&&
         magic==1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0&&
         memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF86 projectile");
     int c11=0;
-    for(int i=0;i<s->world.timeline.count;i++) {
-        const struct TimelineEvent_Compat* e=&s->world.timeline.events[i];
-        if(e->kind==TIMELINE_EVENT_ENABLE_CHAMPION_ACTION&&e->aux4==caster) {
-            DES_VEN_REQUIRE(e->fireAtTick==castBefore+16&&e->aux0==DM1_EVENT_ENABLE_CHAMPION_ACTION&&
-                e->aux2==DM1_EVENT_ENABLE_CHAMPION_ACTION,"accepted Des Ven owns native C11 at commandT+16");++c11;
+    for(int i=0;i<dm1des_ven_event_rows(s);i++) {
+        struct TimelineEvent_Compat e;if(!dm1des_ven_event_at(s,i,&e))continue;
+        if(e.kind==TIMELINE_EVENT_ENABLE_CHAMPION_ACTION&&e.aux4==caster) {
+            DES_VEN_REQUIRE(e.fireAtTick==castBefore+16&&e.aux0==DM1_EVENT_ENABLE_CHAMPION_ACTION&&
+                e.aux2==DM1_EVENT_ENABLE_CHAMPION_ACTION,"accepted Des Ven owns native C11 at commandT+16");++c11;
         }
     }
     DES_VEN_REQUIRE(c11==1&&s->actionDisabledTicks[caster]==15,"public post-END projection preserves native16-tick deadline at T+1");

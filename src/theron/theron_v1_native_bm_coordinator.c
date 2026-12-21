@@ -1,5 +1,7 @@
 #include "theron_v1_syscard_bm_read_empty.h"
 #include "theron_v1_native_bm_coordinator.h"
+#include "theron_v1_native_bram_file.h"
+#include "theron_v1_native_boot_pointer.h"
 #include <string.h>
 
 static bool usable(const TheronV1ColdStage2Timed *t)
@@ -36,6 +38,49 @@ bool theron_v1_native_startup_bm_begin(TheronV1NativeBmCoordinator *c,
     if (!theron_v1_syscard_bm_startup_prefix_begin(&prefix,t->host,speed)) return false;
     *c=(TheronV1NativeBmCoordinator){.stage=t,.prefix=prefix,.active=true};
     t->bm_entry=t->host->cpu; t->bm_active=true;
+    return true;
+}
+
+bool theron_v1_native_loaded_bm_free_begin(TheronV1NativeBmCoordinator *c,
+    TheronV1ColdStage2Timed *t,TheronV1CpuClockSpeed speed)
+{
+    if (!c || c->active || !usable(t) || !t->service_wait || t->busy ||
+        t->audio->busy || t->audio->line->between_frames || t->pending_master ||
+        t->bm_active || t->startup_call_active || t->startup_service_active ||
+        t->cd_exec_active || t->cd_prefix_phase) return false;
+    TheronV1SceneColdHost *h=t->host;
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    if (h->waiting || h->cpu.pc!=0xe04b || b->backup_enabled ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 ||
+        !b->storage.backup_ram || b->storage.backup_size<2048) return false;
+    bool empty;
+    if (!theron_v1_native_bram_formatted(b->storage.backup_ram,&empty)) return false;
+    static const uint8_t call[]={0x20,0x4b,0xe0,0xa5,0xfc,0xc9,0x9b,
+        0xa5,0xfd,0xe9,0x01,0x60};
+    static const uint8_t caller[]={0x20,0x12,0x45,0x10,0x06};
+    uint8_t v;
+    for (unsigned i=0;i<sizeof call;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4512u+i),&v) || v!=call[i]) return false;
+    for (unsigned i=0;i<sizeof caller;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x42b1u+i),&v) || v!=caller[i]) return false;
+    const uint8_t frame[]={0x14,0x45,0xb3,0x42};
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v) || v!=frame[i]) return false;
+    if (!theron_v1_native_stage_root_frame(b,h->cpu.sp,4u)) return false;
+    /* Borrow the cold host external-call receipt only while the live
+     * System Card prefix/body and VBlank return own this JSR frame. */
+    uint16_t old_target=h->external_target,old_resume=h->external_resume;
+    uint8_t old_sp=h->external_sp;
+    h->waiting=true; h->external_target=0xe04b; h->external_resume=0x4515;
+    h->external_sp=(uint8_t)(h->cpu.sp+2u);
+    TheronV1BmPrefix prefix={0};
+    if (!theron_v1_syscard_bm_startup_prefix_begin(&prefix,h,speed)) {
+        h->waiting=false; h->external_target=old_target;
+        h->external_resume=old_resume; h->external_sp=old_sp; return false;
+    }
+    *c=(TheronV1NativeBmCoordinator){.stage=t,.prefix=prefix,.active=true};
+    t->bm_entry=h->cpu; t->bm_active=true;
     return true;
 }
 

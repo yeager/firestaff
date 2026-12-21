@@ -25,7 +25,7 @@ static inline bool theron_v1_startup_low_jp_renderer_step(
   unsigned d=pc-0x44fbu;
   uint8_t sp=d==0?0xe9u:d==1?0xe8u:d<=7?0xe7u: d==8?0xe8u:0xe9u;
   if(c.sp!=sp || !lus_eq(b,0x21ea,0x44) || !lus_eq(b,0x21eb,0x5e) ||
-     !lus_eq(b,0x2001,0xa2) || !lus_eq(b,0x2002,0xda) ||
+     (!lus_eq(b,0x2001,0xa2) && !lus_eq(b,0x2001,0xa9)) || !lus_eq(b,0x2002,0xda) ||
      !lus_eq(b,0x2003,0x3d) || !lus_eq(b,0x2004,0x5e) ||
      b->mpr[5]!=(d>=7?0x71u:0x70u)) return false;
   switch(d) {
@@ -52,12 +52,13 @@ static inline bool theron_v1_startup_low_jp_renderer_step(
   unsigned d=pc-0x5e3au;
   uint8_t sp=d<=5?0xecu:d<=8?0xebu:d<=13?0xebu:d<=17?0xeau:d<=20?0xe9u:0xe8u;
   if(c.sp!=sp || b->mpr[5]!=(d<=8?0x70u:0x71u) ||
-     !lus_eq(b,0x2001,0xa2) || !lus_eq(b,0x2002,0xda) ||
+     (!lus_eq(b,0x2001,0xa2) && !lus_eq(b,0x2001,0xa9)) || !lus_eq(b,0x2002,0xda) ||
      !lus_eq(b,0x2003,0x3d) || !lus_eq(b,0x2004,0x5e)) return false;
   switch(d) {
   case 3: c.a=b->mpr[5]; c.pc+=2; n=4; break;
   case 5: case 13: case 17: case 20:
-   if(!lus_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+   if(!lus_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
   case 6: c.a=9; lus_nz(&c,c.a); c.pc+=2; n=2; break;
   case 8:
    if(!lus_push(b,&c,0x5e) || !lus_push(b,&c,0x44)) return false;

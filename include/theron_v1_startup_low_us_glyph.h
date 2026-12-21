@@ -20,8 +20,8 @@ static inline bool lus_pop(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint
 
 /* The inline helper removes both JSR frames, reads the descriptor from
  * $DAB6/$DAB7, and saves the adjusted caller before jumping to $5E63. */
-static inline bool theron_v1_startup_low_us_glyph_step(
- TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+static inline bool lus_glyph_inline_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool next)
 {
  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
@@ -34,22 +34,25 @@ static inline bool theron_v1_startup_low_us_glyph_step(
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50)) return false;
  for(unsigned i=0;i<sizeof outer;i++) if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
- for(unsigned i=0;i<sizeof call;i++) if(!lus_eq(b,(uint16_t)(0xdab3u+i),call[i])) return false;
+ uint16_t caller=next?0xdabau:0xdab3u, raw=(uint16_t)(caller+2u);
+ /* The second glyph operand is written by the renderer before this call. */
+ for(unsigned i=0;i<sizeof call;i++)
+  if(!(next && i==3u) && !lus_eq(b,(uint16_t)(caller+i),call[i])) return false;
  for(unsigned i=0;i<sizeof wrapper;i++) if(!lus_eq(b,(uint16_t)(0x5e60u+i),wrapper[i])) return false;
  for(unsigned i=0;i<sizeof helper;i++) if(!lus_eq(b,(uint16_t)(0x5983u+i),helper[i])) return false;
  uint16_t pc=cpu->pc;
- uint8_t sp=pc==0xdab3?0xee:pc==0x5e60?0xec:
+ uint8_t sp=pc==caller?0xee:pc==0x5e60?0xec:
   pc==0x5983?0xea:pc==0x5984?0xeb:
   pc<=0x5991?0xec:pc<=0x5994?0xed:
   pc<=0x5997?0xee:pc==0x5998?0xed:0xec;
- if(cpu->sp!=sp || (pc!=0xdab3 && pc<0x5997 &&
-    (!lus_eq(b,0x21ed,0xb5) || !lus_eq(b,0x21ee,0xda)))) return false;
+ if(cpu->sp!=sp || (pc!=caller && pc<0x5997 &&
+    (!lus_eq(b,0x21ed,(uint8_t)raw) || !lus_eq(b,0x21ee,(uint8_t)(raw>>8))))) return false;
  if(pc==0x5983 && (!lus_eq(b,0x21eb,0x62) || !lus_eq(b,0x21ec,0x5e)))
   return false;
- TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
  switch(pc) {
- case 0xdab3:
-  if(!lus_push(b,&c,0xda) || !lus_push(b,&c,0xb5)) return false;
+ case 0xdab3: case 0xdaba:
+  if(pc!=caller || !lus_push(b,&c,(uint8_t)(raw>>8)) || !lus_push(b,&c,(uint8_t)raw)) return false;
   c.pc=0x5e60; n=7; break;
  case 0x5e60:
   if(!lus_push(b,&c,0x5e) || !lus_push(b,&c,0x62)) return false;
@@ -91,4 +94,7 @@ static inline bool theron_v1_startup_low_us_glyph_step(
  }
  *cpu=c; *cycles=n; return true;
 }
+static inline bool theron_v1_startup_low_us_glyph_step(
+ TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return lus_glyph_inline_step(b,cpu,cycles,false); }
 #endif

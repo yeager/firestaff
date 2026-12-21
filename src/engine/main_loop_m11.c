@@ -104,6 +104,7 @@
 #include "theron_v1_native_cold_runtime.h"
 #include "m11_theron_native.h"
 #include "theron_native_sdl_pointer.h"
+#include "theron_native_gamepad_axis.h"
 #include "theron_v1_host_held_direction.h"
 #include "m11_theron_physical_pad.h"
 #include "theron_v1_host_physical_pad.h"
@@ -13638,7 +13639,7 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         (view->theronNativeFrontend && SDL_GetKeyboardFocus()!=M11_Render_GetWindow())) {
         (void)theron_v1_host_physical_pad_publish(port,0,false);
         if (port->mouse_clock)
-            (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
+            (void)theron_v1_scene_physical_pad_mouse_button(port,1u,false,false);
         return false;
     }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -13649,7 +13650,7 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
     if (!keys) {
         (void)theron_v1_host_physical_pad_publish(port,0,false);
         if (port->mouse_clock)
-            (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
+            (void)theron_v1_scene_physical_pad_mouse_button(port,1u,false,false);
         return false;
     }
     bool (*add)(TheronV1HostPadMode,M12_MenuInput,uint8_t,uint8_t *)=
@@ -13665,7 +13666,8 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
          * startup and play, including while Return is used for Button I. */
         if (view->theronNativeFrontend) {
             uint8_t bit=0;
-            if (theron_native_keyboard_motion(sc,mode==THERON_HOST_PAD_DUNGEON,&bit)) {
+            if (theron_native_keyboard_motion_for_device(sc,mode==THERON_HOST_PAD_DUNGEON,
+                port->mouse_clock!=NULL,&bit)) {
                 held|=bit;
                 continue;
             }
@@ -13805,7 +13807,7 @@ static bool m11_theron_native_pointer_button(M11_GameViewState *view,
     /* A gamepad direction may have changed since the last host-motion
      * sample. Capture it at mouse make, before SDL processes a release. */
     if (down && focused && m11_theron_native_pointer_available(view)) {
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
             THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,
             M11_GameView_TheronNativePort(view));
@@ -13827,10 +13829,12 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     if (!m11_theron_native_pointer_available(view)) return false;
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (!native) return false;
-    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     uint8_t bits=0;
-    if (theron_native_keyboard_motion(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
+    TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
+    if (theron_native_keyboard_motion_for_device(scancode,mode==THERON_HOST_PAD_DUNGEON,
+            port && port->mouse_clock,&bits)) {
         if (!bits) return true;
     } else if (theron_native_keyboard_button_i(scancode,mode==THERON_HOST_PAD_DUNGEON,&bits)) {
         if (!bits) return true;
@@ -13842,6 +13846,32 @@ static bool m11_theron_native_key_press(M11_GameViewState *view,int scancode,boo
     /* A mapped key belongs to the native session even before its standard
      * pad attaches. Held state is sampled separately during startup. */
     if (!repeat) (void)theron_v1_native_frontend_key_make(native,(unsigned)scancode,bits);
+    return true;
+}
+
+/* Preserve complete stick excursions between physical pad reads using
+ * the same axis mapping as the held-state sampler. */
+static bool m11_theron_native_gamepad_axis(M11_GameViewState *view,
+    const M12_GamepadStatus *status,const M12_GamepadMap *map,
+    SDL_JoystickID which,SDL_GamepadAxis axis,int value)
+{
+    TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
+    if (!native || !status || !status->handle || status->instanceId!=which ||
+        (int)axis<0 || (unsigned)axis>=SDL_GAMEPAD_AXIS_COUNT) return false;
+    SDL_Window *window=M11_Render_GetWindow();
+    TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
+    if (!m11_theron_native_pointer_available(view) || !window ||
+        SDL_GetKeyboardFocus()!=window || !map || !map->enabled || !port) {
+        (void)theron_native_axis_edge(native,(unsigned)axis,0);
+        return false;
+    }
+    M12_MenuInput input=m11_gamepad_axis_input(map,axis,value,1);
+    uint8_t bits=0;
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
+        THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
+    if (!port->mouse_clock)
+        (void)theron_v1_host_native_pad_add(mode,input,0,&bits);
+    (void)theron_native_axis_edge(native,(unsigned)axis,bits);
     return true;
 }
 
@@ -13860,6 +13890,8 @@ static void m11_theron_native_gamepad_clear(M11_GameViewState *view,
 #endif
     for (int i=0;i<count;i++)
         theron_v1_native_frontend_key_release(native,M11_THERON_GAMEPAD_KEY_BASE+(unsigned)i);
+    for (unsigned i=0;i<SDL_GAMEPAD_AXIS_COUNT;i++)
+        (void)theron_native_axis_edge(native,i,0);
 }
 
 /* SDL's held-state snapshot can already contain the release when both
@@ -13882,7 +13914,7 @@ static bool m11_theron_native_gamepad_edge(M11_GameViewState *view,
         SDL_GetKeyboardFocus()!=window || !map || !map->enabled) return false;
     TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
     if (!port) return false;
-    TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+    TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
         THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
     M12_MenuInput input=m11_gamepad_button_input(map,button,1);
     uint8_t bits=0;
@@ -13906,7 +13938,7 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view,
     TheronV1NativeFrontend *native=M11_GameView_TheronNative(view);
     if (native) {
         TheronV1ScenePhysicalPad *port=M11_GameView_TheronNativePort(view);
-        TheronV1HostPadMode mode=theron_v1_native_frontend_game_started(native) ?
+        TheronV1HostPadMode mode=theron_v1_native_frontend_gameplay_ready(native) ?
             THERON_HOST_PAD_DUNGEON : THERON_HOST_PAD_TITLE_RUN;
         (void)M11_TheronSamplePhysicalPad(view,gamepad,map,mode,port);
         SDL_Window *window=M11_Render_GetWindow();
@@ -14776,6 +14808,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
     g_m11_debug_polled_at_counter = 0;
     while (SDL_PollEvent(&ev)) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (ev.type==SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+            m11_theron_native_gamepad_axis(gameView,gamepadStatus,gamepadMap,
+                (SDL_JoystickID)ev.gaxis.which,(SDL_GamepadAxis)ev.gaxis.axis,
+                ev.gaxis.value)) continue;
         if ((ev.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev.type==SDL_EVENT_GAMEPAD_BUTTON_UP) &&
             m11_theron_native_gamepad_edge(gameView,gamepadStatus,gamepadMap,
                 (SDL_JoystickID)ev.gbutton.which,(SDL_GamepadButton)ev.gbutton.button,
@@ -14798,6 +14834,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         bool native_motion=ev.type==SDL_EVENT_MOUSE_MOTION;
         bool native_leave=ev.type==SDL_EVENT_WINDOW_MOUSE_LEAVE;
 #else
+        if (ev.type==SDL_CONTROLLERAXISMOTION &&
+            m11_theron_native_gamepad_axis(gameView,gamepadStatus,gamepadMap,
+                (SDL_JoystickID)ev.caxis.which,(SDL_GamepadAxis)ev.caxis.axis,
+                ev.caxis.value)) continue;
         if ((ev.type==SDL_CONTROLLERBUTTONDOWN || ev.type==SDL_CONTROLLERBUTTONUP) &&
             m11_theron_native_gamepad_edge(gameView,gamepadStatus,gamepadMap,
                 (SDL_JoystickID)ev.cbutton.which,(SDL_GamepadButton)ev.cbutton.button,

@@ -44,7 +44,7 @@ static int dm1m4_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
  int beforeX=s->world.party.mapX,beforeY=s->world.party.mapY;uint32_t commandT=s->world.gameTick;
  M4_REQUIRE(M11_GameView_HandleInput(s,inputs[k])!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&pose(s,4,expected.newMapX,expected.newMapY,expected.newDirection),"ordinary input reaches its actual edge; blocked input is never passage");
  if((beforeX!=s->world.party.mapX||beforeY!=s->world.party.mapY)&&s->world.party.mapX==8&&s->world.party.mapY==27){
-  int queued=0;for(int e=0;e<s->world.timeline.count;e++){const struct TimelineEvent_Compat *v=&s->world.timeline.events[e];queued+=v->kind==TIMELINE_EVENT_SQUARE_STATE&&v->mapIndex==4&&v->mapX==8&&v->mapY==25&&v->aux0==9&&v->aux1==2&&v->cell==0&&v->fireAtTick==commandT+1;}
+  int queued=0;for(int e=0;e<dm1wt_event_rows(s);e++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,e,&payload))continue;const struct TimelineEvent_Compat *v=&payload;queued+=v->kind==TIMELINE_EVENT_SQUARE_STATE&&v->mapIndex==4&&v->mapX==8&&v->mapY==25&&v->aux0==9&&v->aux1==2&&v->cell==0&&v->fireAtTick==commandT+1;}
   M4_REQUIRE(s->world.gameTick==commandT+1&&queued==1,"the actual translating party input onto547 owns exactly one native C09TOGGLE at sourceT+1 before later turns");
   dm1m4_plate547_entries++;dm1m4_plate547_last_command=commandT;dm1m4_plate547_last_due=commandT+1;
   fprintf(stderr,"Map4 actual plate547 entry%d commandT%u postT%u nativeC09TOGGLEdue%u\n",dm1m4_plate547_entries,commandT,s->world.gameTick,commandT+1);

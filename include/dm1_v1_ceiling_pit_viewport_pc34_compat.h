@@ -51,12 +51,26 @@ extern "C" {
 #define DM1_V1_ZONE_CEILING_PIT_D0C_I34E 871
 #define DM1_V1_ZONE_CEILING_PIT_D0R_I34E 872
 
+/* MEDIA009 uses native Graphic558 frames rather than the later C zones. */
+const int *dm1_v1_ceiling_pit_media009_frame_pc34(int relForward, int relSide);
+
 typedef struct DM1V1CeilingPitViewportRectPc34 {
     int x;
     int y;
     int width;
     int height;
 } DM1V1CeilingPitViewportRectPc34;
+
+typedef struct DM1V1CeilingPitNativeRoutePc34 {
+    int graphic;
+    int zone;
+    int flip;
+    DM1V1CeilingPitViewportRectPc34 rect;
+} DM1V1CeilingPitNativeRoutePc34;
+
+/* I34E uses MEDIA720, with native C696 anchors and bitmap dimensions. */
+int dm1_v1_ceiling_pit_native_pc34_route(
+    int relForward, int relSide, DM1V1CeilingPitNativeRoutePc34 *out);
 
 /* F0112's numeric graphic and zone ids overlap between the MEDIA508 and
  * MEDIA720 families.  Callers that render D1/D0 must identify the decoded

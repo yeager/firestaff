@@ -9,7 +9,15 @@ static inline bool gr_jp_third_tile_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-5u) ||
     !gr_nested_glyph_frame(b,true,sp) ||
-    !((gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa27bu) &&
+    !((gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa2adu) &&
+       gr_code(b,0xa2abu,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa29cu) &&
+       gr_code(b,0xa29au,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa293u) &&
+       gr_code(b,0xa291u,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa29cu) &&
+       gr_code(b,0xa29au,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
+      (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa27bu) &&
        gr_code(b,0xa279u,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
       (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp-4u)),0xa261u) &&
        gr_code(b,0xa25fu,(const uint8_t[]){0x20,0x3e,0xa3},3)) ||
@@ -54,11 +62,25 @@ static inline bool gr_jp_third_tile_step(TheronV1SceneColdMappedBus *b,
  * has returned to $A4AB. */
 static inline bool gr_jp_post_glyph_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
- if(sp!=0xdfu && sp!=0xddu) return false;
- return (sp==0xdfu?gr_outer(b,true):gr_cont_outer(b,true)) &&
+ if(sp!=0xdfu && sp!=0xddu && sp!=0xe6u) return false;
+ if(!b) return false;
+ /* The nested glyph mapper leaves MPR4 mapped to the glyph bank.
+  * Validate the enclosing frame against its saved mapping without changing
+  * the live bus. Only admit the mapping produced by $44F1. */
+ TheronV1SceneColdMappedBus outer=*b;
+ if(sp==0xe6u) {
+  uint8_t bank,saved;
+  if(!theron_v1_scene_cold_bus_read(b,0x2000,&bank) ||
+     !theron_v1_scene_cold_bus_read(b,0x21eb,&saved) ||
+     (b->mpr[4]!=saved && b->mpr[4]!=(uint8_t)(bank+12u))) return false;
+  outer.mpr[4]=saved;
+ }
+ return (sp==0xe6u?gr_low_jp_frame(&outer,false):
+         sp==0xdfu?gr_outer(b,true):gr_cont_outer(b,true)) &&
   b->mpr[5]==0x71u &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),0x5e54u) &&
-  gr_word(b,0x2001u,sp==0xddu?0xc847u:0xc76du) && gr_word(b,0x2003u,0x5e3du) &&
+  (gr_word(b,0x2001u,sp==0xe6u?0xdaa2u:sp==0xddu?0xc847u:0xc76du) ||
+   (sp==0xe6u && gr_word(b,0x2001u,0xdaa9u))) && gr_word(b,0x2003u,0x5e3du) &&
   gr_return_code(b,true) && gr_glyph_hash(b,0xa496,0x45,0x16c2f20au) &&
   gr_glyph_hash(b,0xa3fb,12,0x632dedfeu);
 }

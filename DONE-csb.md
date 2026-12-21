@@ -1,3 +1,31 @@
+## CSB FM Towns entrance pointer zones (2026-12-21)
+
+COMMAND.C F0673 resolves the entrance mouse boxes from C696.
+F31E/J now use the selected layout for Enter, Resume, Quit and Credits,
+including the Japanese edition's different vertical bounds. Synthetic
+boundary tests pass on trv2. Five points per language also passed with
+the original C696 decoded in memory locally.
+
+## CSB F31E native message scrolling (2026-12-21)
+
+TEXT.C F0045–F0047 and DRAWMSGA.C F0696 use a synchronous
+seven-pixel scroll and a six-pixel staged row on F31E. The selected
+GRAPHICS.DAT supplies M653. Focused source and DSA tests cover the
+native C015 bitmap and line-feed ordering on trv2. The original
+English M653 record was checked locally. Full interactive raster
+comparison remains open.
+
+## CSB FM Towns multiline DSA text (2026-12-21)
+
+TEXT.C F0047/F0646 handles embedded line feeds on F31E/J. The DSA text
+adapter now accepts them for both editions, allowing TEXTSAY to complete
+and publish the existing message rows. The focused data-free runtime test
+passes on trv2. This does not establish full original-font raster parity.
+
+## CSB F31J held champion bones (2026-12-20)
+
+OBJECT.C F0034 selects ESC followed by the referenced champion's name for held bones on F31J. The live M11 name accessor now uses the bones' source charge index and the CSB party name. A data-free M11 regression passes on trv2 and covers the F31E and ordinary-name routes. The original-media handoff test also checks the name receipt. Original Japanese font pixel comparison remains dependent on the local ROM.
+
 ## CSB Atari freeze and chest ownership (2026-12-20)
 
 STARTUP2.C F0456/F0457 and PANEL.C F0347 distinguish the normal action-hand chest from the eye overlay. S20 and S21 retain their different close conditions. A synthetic DB9/DB8 test exercises close and reopen across both editions, including the eye overlay. The isolated A/B test on trv2 found four failures before the change and none after it. Original interactive captures and held-eye modal ownership remain unverified.
@@ -6048,3 +6076,36 @@ frozen groups, archenemies and the last creature's death. Interactive
 combat timing remains unverified. A follow-up fixture also exercises the
 real melee action through C31 dispatch, C6 attack entry and the first C38
 event, including the intervening tick and party target.
+
+
+## CSB zero-damage wake-up correction (2026-12-20)
+
+ReDMCSB CHAMPION.C F0321:1895–1907 returns through T0321004 when
+scaled damage is zero, before F0314 wakes the party at 1913–1914.
+The CSB explosion and projectile paths now preserve rest on that return.
+The live explosion regression checks zero damage and continued rest.
+
+
+## CSB acting champion cleanup on death (2026-12-21)
+
+CHAMPION.C F0319:1568–1571 calls MENU.C F0388 before dropping
+possessions when the dying champion owns the action area on MEDIA485.
+The CSB runtime now clears that owner and requests the action-hand redraw
+for Amiga and FM Towns. A synthetic tick regression checks matching and
+nonmatching owners and the Atari ST 2.1 source branch.
+
+## Atari wall ornament source audit (2026-12-21)
+
+ST21 original C558 data confirms the existing set 5 D2R coordinate of 147. The focused test also checks the G0199 D2 palette table. ST20 original media was unavailable for this check.
+
+## Atari footprint coordinate set (2026-12-21)
+
+The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.
+
+## Front inscription presentation (2026-12-21)
+
+F0107 dispatch now bypasses the plaque for a valid D1C inscription, as in DUNVIEW.C. A focused source-plan regression fails on the previous path and passes after the change. Full image comparison remains open.
+
+## Cross-face inscription selection (2026-12-21)
+
+F0107 now honors a face sensor selecting the square-wide inscription slot. A synthetic source-path regression covers the cross-face case and ordinary sensors. The local FM Towns media checked did not contain this combination.

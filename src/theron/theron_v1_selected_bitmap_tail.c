@@ -37,7 +37,7 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     }
     if (b->mpr[5]!=0x70u) return false;
     uint8_t glyph_sp;
-    if (!(s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b)) &&
+    if (!(s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b)) : theron_v1_startup_4e44_pixel_frame(b)) &&
         !theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp) &&
         (b->mpr[6]!=0x6b || !theron_v1_selected_bitmap_frame(b,s->jp))) return false;
     const uint8_t code[]={0xa5,0xad,0x18,0x65,0xb1,0x38,0xe9,0x08,0x90,0x0b,
@@ -62,10 +62,10 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
      * selected far trampoline still at the top of the stack. */
     uint8_t glyph_sp=0;
     bool glyph=theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    bool low=(s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b));
+    bool low=(s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
-    unsigned shift=low?(sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
+    unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     if (glyph && c->pc==(uint16_t)0xda40u) return false;
     if (glyph && (glyph_sp==0xe8u || glyph_sp==0xdbu) &&
@@ -87,7 +87,7 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
         return c->sp==0xe1u+shift && raw(b,c->sp,shift?
             theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u));
     if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdfu+shift;
-    if (c->pc>=hp && c->pc<=hp+19u) return !low || s->jp;
+    if (c->pc>=hp && c->pc<=hp+19u) return !low || s->jp || theron_v1_startup_4e44_outline_pixel_frame(b);
     if (glyph && q>=0xb8a9u && q<=0xb8c2u &&
         c->sp==(uint8_t)(glyph_sp-4u))
         return (raw(b,c->sp,0xb8f4u) || raw(b,c->sp,0xb908u)) &&
@@ -131,12 +131,12 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
         return theron_v1_selected_rect_address_step(r,b,cpu,cycles);
     uint8_t glyph_sp=0;
     bool glyph=theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    bool low=(s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b));
+    bool low=(s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
-    unsigned shift=low?(sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
+    unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
-    uint16_t caller=sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):theron_v1_selected_bitmap_caller(b,s->jp);
+    uint16_t caller=theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):theron_v1_selected_bitmap_caller(b,s->jp);
     unsigned n=0; uint8_t v,lo,hi;
     if (glyph && q>=0xb946u && q<=0xb959u) {
         /* $B952 is a timed TII. The caller must start it separately. */
@@ -180,6 +180,10 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
                     !eq(b,(uint16_t)(target-8u),0x20u) ||
                     !eq(b,(uint16_t)(target-7u),0x20u) ||
                     !eq(b,(uint16_t)(target-6u),0xb9u)) return false;
+            } else if (theron_v1_startup_4e44_outline_pixel_frame(b)) {
+                if (target!=0x4f38u && target!=0x4f40u && target!=0x4f13u) return false;
+            } else if (low && s->jp && theron_v1_startup_jp_shape_frame(b)) {
+                if (target!=0x4f33u && target!=0x4f3bu && target!=0x4f0eu) return false;
             } else if (low && s->jp) {
                 if (target!=0x4e47u && target!=0x4e55u) return false;
             } else if (target!=(uint16_t)(caller+6u)) return false;
@@ -234,11 +238,11 @@ bool theron_v1_selected_bitmap_zero_begin(const TheronV1SelectedBitmapSource *s,
 {
     uint8_t glyph_sp=0;
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
-    bool low=s && (s->jp ? theron_v1_startup_4e2c_pixel_frame(b) : theron_v1_startup_4e44_pixel_frame(b));
+    bool low=s && (s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
-    uint16_t caller=sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
-    unsigned shift=low?(sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
+    uint16_t caller=theron_v1_startup_4e44_outline_pixel_frame(b)?(eq(b,0x2001,0x0d) || eq(b,0x2003,0x13) ? 0x4f0du : eq(b,0x2001,0x3a) || eq(b,0x2003,0x40) ? 0x4f3au:0x4f32u):sprite?sprite:glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):low?(s->jp?(theron_v1_startup_jp_shape_frame(b)?(eq(b,0x2001,0x08)?0x4f08u:eq(b,0x2001,0x2d)?0x4f2du:0x4f35u):(eq(b,0x2001,0x41)?0x4e41u:0x4e4fu)):(eq(b,0x2001,0x46)?0x4e46u:0x4e54u)):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         (b?theron_v1_selected_bitmap_stack_offset(b,s?s->jp:false):0);
     if (!t || t->active || (ratio!=3 && ratio!=12) || !valid(s,b,c) ||
         c->sp!=0xdfu+shift || c->pc!=(s->jp?0xb985u:0xba08u) ||

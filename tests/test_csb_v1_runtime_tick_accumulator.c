@@ -627,6 +627,39 @@ static void test_csb_f0319_death_clears_entry_and_faces_party(void)
           "F0319 clears the symbol entry and faces the party on death");
 }
 
+/* CHAMPION.C F0319:1568-1571 invokes MENU.C F0388 for the
+ * acting champion before dropping possessions. An empty action hand
+ * must not prevent this transition. MEDIA485 includes Amiga/F31. */
+static void test_csb_f0319_clears_dying_acting_champion(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST21_EN
+    };
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int acting = 1; acting <= 2; ++acting) {
+            CSB_V1_RuntimeProfile profile;
+            csb_v1_runtime_init(&profile, NULL);
+            profile.variant_id = variants[v];
+            profile.party_state_valid = 1;
+            profile.party_state.ChampionCount = 2;
+            profile.champion_count = 2;
+            profile.party_state.Champions[0].CurrentHealth = 1;
+            profile.party_state.Champions[0].Attributes = 0;
+            profile.party_state.Champions[1].CurrentHealth = 100;
+            profile.acting_champion_ordinal = acting;
+            profile.champion_pending_damage[0] = 2;
+            (void)csb_v1_runtime_tick_v1(&profile);
+            int clear = acting == 1 && variants[v] != CSB_V1_VARIANT_ST21_EN;
+            CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
+                  profile.acting_champion_ordinal == (clear ? 0 : acting) &&
+                  !!(profile.party_state.Champions[0].Attributes & 0x8000u) == clear &&
+                  !!csb_v1_runtime_take_f0388_clear_acting(&profile) == clear,
+                  "F0319 clears only the dying acting champion on MEDIA485");
+        }
+    }
+}
+
 static void test_csb_f0002_final_damage_stops_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -14808,7 +14841,7 @@ static void test_csb_f0321_normal_poison_cloud_rest(void)
           "F0321 normal damage does not wake the resting party");
 }
 
-static void test_csb_f0321_zero_lightning_wakes(void)
+static void test_csb_f0321_zero_lightning_does_not_wake(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -14840,15 +14873,15 @@ static void test_csb_f0321_zero_lightning_wakes(void)
     input.creatorProjectileSlot = -1;
     CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
               &slot, &first) && slot >= 0,
-          "F0321 normal attack fixture creates poison cloud");
+          "F0321 lightning fixture creates an explosion");
     if (slot < 0) return;
     queue_explosion_advance_event(&profile, &first);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1,
-          "F0321 normal poison cloud dispatches");
+          "F0321 lightning explosion dispatches");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
-              !profile.csbwin_party_sleeping,
-          "F0321 wakes after positive explosion even when armor scaling rounds to zero");
+              profile.csbwin_party_sleeping,
+          "F0321 returns before waking when armor scaling rounds to zero");
 }
 
 static void test_csb_f0321_canceled_fire_does_not_wake(void)
@@ -17526,8 +17559,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.csbwin_party_sleeping = 1;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "second C49 resolves the authenticated C05 champion hit");
-    CHECK(profile.csbwin_party_sleeping == (weapon_owner == 3),
-          "F0217 non-normal projectile damage wakes the sleeping party via F0321");
+    CHECK(profile.csbwin_party_sleeping == (weapon_owner >= 2),
+          "F0217 wakes only after positive F0321 projectile damage");
     CHECK(profile.projectiles.count == 0 &&
               (weapon_owner >= 2 ? profile.party_state.Champions[0].CurrentHealth == 100 :
                profile.party_state.Champions[0].CurrentHealth < 100) &&
@@ -23044,6 +23077,7 @@ int main(void)
     test_csb_f0320_damage_display_and_c12_priority();
     test_csb_f0319_reassigns_dead_caster();
     test_csb_f0319_death_clears_entry_and_faces_party();
+    test_csb_f0319_clears_dying_acting_champion();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_f0319_party_dead_without_leader();
     test_csb_party_scents_decay_on_source_tick_boundaries();
@@ -23240,7 +23274,7 @@ int main(void)
     test_csb_f0324_c25_rejected_slots_advance_rng();
     test_csb_poison_cloud_requests_danger_for_surviving_group();
     test_csb_f0321_normal_poison_cloud_rest();
-    test_csb_f0321_zero_lightning_wakes();
+    test_csb_f0321_zero_lightning_does_not_wake();
     test_csb_f0321_canceled_fire_does_not_wake();
     test_csb_f0307_zero_antifire();
     test_explosion_c25_party_damage_and_group_hp_writeback();

@@ -137,7 +137,24 @@ int main(int argc,char **argv) {
  assert(theron_v1_scene_cold_bus_write(bus,0x8012,target2[18]));
  assert(theron_v1_scene_cold_bus_write(bus,0x8013,target2[19]));
  assert(theron_v1_scene_cold_bus_set_backup(bus,false));
- test_now++; m11_theron_native_save(&owner,true);
+ /* A complete write is observed but still inside the debounce.
+  * A later interrupted transaction must not erase that pending save. */
+ test_now++; m11_theron_native_save(&owner,false);
+ assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists &&
+     !memcmp(bram,target,2048));
+ assert(theron_v1_scene_cold_bus_set_backup(bus,true));
+ assert(theron_v1_scene_cold_bus_write(bus,0x8042,target2[0x42]^1));
+ assert(theron_v1_scene_cold_bus_set_backup(bus,false));
+ assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
+     !theron_v1_native_bram_game_valid(snap));
+ /* A host I/O failure must leave the complete image available to retry. */
+ int bad_path=snprintf(owner.save_path,sizeof owner.save_path,"%s/missing",argv[5]);
+ assert(bad_path>0 && (size_t)bad_path<sizeof owner.save_path);
+ m11_theron_native_save(&owner,true);
+ assert(!memcmp(owner.saved_backup,target,2048) &&
+     !memcmp(owner.observed_backup,target2,2048));
+ assert(strlen(argv[5])<sizeof owner.save_path); strcpy(owner.save_path,argv[5]);
+ m11_theron_native_save(&owner,true);
  theron_v1_native_frontend_close(s);
  assert(theron_v1_native_bram_load(argv[5],bram,&exists) && exists && !memcmp(bram,target2,2048));
  /* The JP file manager can write $0193 bytes into an existing $0199

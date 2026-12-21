@@ -112,6 +112,60 @@ int main(void)
     expect_int("source.null",
                dm1_v1_floor_ornament_source_zone_pc34(1, 0, 0), 0);
 
+    /* A 48-pixel native image clipped to a 32-pixel zone must
+     * retain columns 47..16 when F0108 requests a horizontal flip. */
+    expect_int("clip.flipped.first",
+               dm1_v1_floor_ornament_source_x_pc34(48, 0, 1), 47);
+    expect_int("clip.flipped.last",
+               dm1_v1_floor_ornament_source_x_pc34(48, 31, 1), 16);
+    expect_int("clip.normal.last",
+               dm1_v1_floor_ornament_source_x_pc34(48, 31, 0), 31);
+    expect_int("clip.invalid",
+               dm1_v1_floor_ornament_source_x_pc34(48, 48, 1), -1);
+
+    for (int depth = 1; depth <= 3; ++depth) {
+        expect_int("footprints.center.flipped",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 15, 1), 1);
+        expect_int("footprints.center.normal",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 15, 0), 0);
+        expect_int("ordinary.center",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 0, 1), 0);
+        expect_int("footprints.left",
+                   dm1_v1_floor_ornament_flip_pc34(depth, -1, 15, 1), 0);
+        expect_int("footprints.right",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 1, 15, 0), 1);
+    }
+    expect_int("footprints.invalid.depth",
+               dm1_v1_floor_ornament_flip_pc34(0, 0, 15, 1), 0);
+
+    {
+        DM1_V1_NeedsScentListPc34Compat scents = {0};
+        scents.count = 3;
+        scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){5, 6, 2, 1};
+        scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){7, 6, 2, 1};
+        scents.entries[2] = (DM1_V1_NeedsScentPc34Compat){5, 6, 2, 1};
+        expect_int("footprints.newest", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 1, 3), 1);
+        expect_int("footprints.excluded.newest", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 0, 2), 0);
+        expect_int("footprints.first.inclusive", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 7, 6, 32, 1, 2), 1);
+        expect_int("footprints.other.map", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 1, 5, 6, 32, 0, 3), 0);
+        expect_int("footprints.closed.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 64, 0, 3), 1);
+        expect_int("footprints.open.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 72, 0, 3), 0);
+        expect_int("footprints.imaginary.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 73, 0, 3), 1);
+        expect_int("footprints.closed.fakewall", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 192, 0, 3), 0);
+        expect_int("footprints.open.fakewall", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 196, 0, 3), 1);
+        expect_int("footprints.invalid.window", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 0, 4), 0);
+    }
+
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

@@ -54,6 +54,14 @@ The decompressed DOS FIRES executable confirms the F0311 random draw order: base
 
 Native DM1 throwing now uses the original action-hand wound bit. A public action regression checks kinetic energy with a wounded hand.
 
+## Native PC34 pit hop injury (2026-12-21)
+
+Native pit traversal now applies the source rope stamina cost on the first
+hop and source injury, wounds and scream on later hops. A focused two-hop
+regression and an original-media PC34 A-pit fall passed with newly compiled
+engine objects. The original-media checkpoint uses a test-only approach pose;
+broader campaign and viewport parity remain open.
+
 ## DM1 rope descent capacity (2026-12-17)
 
 CLIMB DOWN now obtains current F0309 capacity before computing rope stamina. A public action regression covers a stale capacity cache.
@@ -9435,3 +9443,154 @@ AI owner, source slot and history preserved. The party is alive at map3
 `(7,3,S)`. The runner reaped its child and checked unchanged archive,
 binary and profile hashes. Resident combat and the map4 stair handoff
 remain open under normal resources.
+
+## PC 3.4 random ornament arithmetic (2026-12-20)
+
+The live floor and wall selectors now use 16-bit unsigned intermediates for
+the authenticated DM1 PC 3.4 graphics identities. ReDMCSB DUNGEON.C F0169
+and the Turbo C build configuration establish the arithmetic width.
+Focused vectors cover wrapping and edition admission. The local PC 3.4
+archive has ornament seed 99 and 14 maps. Exact rendered pixels at a
+matched original pose remain unverified.
+
+## PC 3.4 teleporter field compositing (2026-12-20)
+
+The live DM1 PC 3.4 field pass now preserves the viewport for black source
+pixels, as specified by ReDMCSB BLITMASK.C F0133's final F0132 blit.
+Focused tests cover source transparency, mask rejection and final black
+transparency. Matched original-frame pixel parity remains open.
+
+## PC 3.4 right-side floor pits (2026-12-20)
+
+The live floor-pit pass now mirrors right-side source bitmaps before clipping,
+matching ReDMCSB DUNVIEW.C F0105 and its D3 through D0 callers. Focused
+source-coordinate tests cover right, left, center and clipped source edges.
+Exact matching original-frame pixels remain unverified.
+
+## PC 3.4 right-side stairs (2026-12-21)
+
+The live stair pass now mirrors the full native bitmap for right-side views,
+before clipping, as specified by ReDMCSB DUNVIEW.C F0105 and its callers.
+Focused tests cover right, left and center selection. Matched original-frame
+pixel parity remains open.
+
+
+## PC 3.4 right-side floor ornaments (2026-12-21)
+
+The authenticated PC 3.4 floor ornament pass now flips the complete native
+bitmap before clipping it to the destination zone, as in ReDMCSB
+DUNVIEW.C F0108/F0791. Focused source-coordinate tests cover clipped flipped
+and unflipped edges. Matched original-frame pixel parity remains unverified.
+
+## PC 3.4 signed sound priority (2026-12-21)
+
+The compatibility sound request now preserves F0064's signed volume at the
+soft-distance boundary. A focused regression checks that a negative-volume
+request cannot replace a zero-volume pending sound solely through priority.
+
+## PC 3.4 center footprint orientation (2026-12-21)
+
+The live floor-ornament pass now follows ReDMCSB DUNVIEW.C F0108's
+G0076 parity for center footprints at D1 through D3. Other center ornaments
+remain unflipped. Focused tests cover both parities and all side slots.
+Matched original-frame pixel parity remains unverified.
+
+## PC 3.4 champion name hit zones (2026-12-21)
+
+The source input path now limits inventory-owner selection to the champion name hit zone. Empty status-box gaps no longer select the leader. Focused boundary and input tests cover the distinction.
+
+## PC 3.4 visible footprints (2026-12-21)
+
+The authenticated English PC 3.4 viewport now draws the C15 footprint overlay
+after the ordinary floor ornament, using the F0172/F0315 scent window and
+F0108's native bitmap orientation. Focused tests cover the window, newest
+matching scent, map and square boundaries. Matched original-frame pixels
+remain unverified.
+
+## MEDIA009 floor pits (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now select the source G0140–G0151
+frames and M754–M767 graphics for open floor pits. The later PC34 C-zone
+layout is unchanged. The focused test covers visible and invisible pits at
+all supported depths and sides, including the absent invisible D3 bitmap.
+Matched original viewport pixels remain unverified.
+
+## MEDIA009 ceiling pits (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now use the native G0152–G0160
+frames for F0112 ceiling pits, including the mirrored right lanes. The
+focused test checks all nine source frames. The later C-zone paths remain
+unchanged. Matched original viewport pixels remain unverified.
+
+## MEDIA009 visible footprints (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now retain the F0172/F0315
+scent window through movement and decay and render the F0108 C15 overlay
+with the native G0206/G0191 material route. The existing original-media
+ornament test covers C15 raster material separately. A matched live movement
+capture is still needed to establish complete pixel parity.
+
+## Assisted PC34 map 4 item exit (2026-12-21)
+
+An original-media replay with the explicit early-combat assist reached map 4
+through the native prisoner stair, returned for the original Bow, solved the
+Mirror and Blue Gem routes, and killed Couatl42 with four paid Lo Des Ven
+casts through the closed portcullis. Native C14 projectile ownership and
+Couatl retirement passed. The party carried the original Bow, Blue Gem,
+Mirror and Gold Coin to map 5 `(6,20,E)` at tick 31255. This is an assisted
+checkpoint; the continuous normal-resource campaign still stops after the
+map 3 prisoner release, and the map 5 Riddle Room is not verified here.
+
+## Front stairs under the party (2026-12-21)
+
+The D0C front-stair path now draws both source halves on PC34 and MEDIA009. Focused source-path tests cover both directions and side exceptions. Matched original-image comparison remains open.
+
+## PC 3.4 ceiling-pit source geometry (2026-12-21)
+
+The authenticated PC 3.4 path now selects MEDIA720 graphics 64–69 and the native C696 anchors. A focused UBSan test covers all nine routes and invalid inputs. Local original graphics confirm the dimensions and anchors. Full matched raster parity remains open.
+## Assisted PC34 map 8 scroll and map 9 stair (2026-12-21)
+
+An original-media replay with explicit early-combat resource assistance
+continued the recruited party through the map 5 Riddle Room, map 7 Solid
+key and Arena, and the original stair into map 8. The original Arena Axe
+was stowed through inventory before REST and equipped afterward; an
+ordinary action destroyed Door152. This avoids the observed Giggler theft
+during a prior REST attempt.
+
+At map 8 `(10,23)`, ordinary pickup transferred original scroll `0x9c0d`
+from the floor to the leader's hand. Native inventory C071 eye input held
+LEFT for the source eight VGA edges and displayed the exact scroll text
+`LIGHTNING BOLT\n\nOH KATH RA.`; release closed the panel. Game tick and RNG
+were unchanged by the eye hold. The source mouse route now gives C070/C071
+priority over the overlapping champion status parent, and the test harness
+supplies current mouse state and monotonic host time through public bindings.
+
+The party waited while original Pain Rat group70 moved off map8 `(2,27)`,
+walked to Door122, opened Door122 and Door132 with rendered button clicks,
+and descended the original stair at `(10,5)` through ordinary input. The
+native map9 arrival was `(12,0,S)` at tick32455, with all three champions
+alive. No pose, HP, mana or door-state injection occurred between map8
+arrival and this handoff. Earlier HP, mana and stamina assistance still
+applies to the run. The map8 chest at `(9,7)` remained on the floor, so
+chest pickup and later natural continuation are not established. The
+continuous normal-resource campaign still stops after prisoner release.
+
+## Assisted PC34 original chest, Green Gem and Door98 (2026-12-21)
+
+An isolated replay of the same original DOS 3.4 archive and explicitly
+resource-assisted recruited-party route continued from the native map8
+Door122/Door132 opening. Ordinary movement triggered once-only sensor252
+at `(9,11)` and deposited unique chest `0x2405` at `(9,7)`. The party
+returned by the up stair at `(11,11)` to map7, crossed to the original
+upper pit at `(1,2)`, and fell to the chest square. Ordinary floor input
+picked up the chest; inventory input opened it and extracted its original
+Green Gem `0x2848`. Dropping that Gem on sensor253 opened Door98, and
+the party retrieved it before walking through the door.
+
+The probe asserted one owner each for the chest and Gem after Door98
+opened at tick32477, with the party alive at map8 `(9,9,N)`. It then
+reached map9 `(12,0,S)` through the native stair at tick32525, with 24
+ordinary route inputs. The map9 floor search reports no chest square
+because the chest is carried in CHANI's action hand. This run uses the
+earlier HP, mana and stamina assists and does not establish a continuous
+normal-resource chest route or later map9 completion.

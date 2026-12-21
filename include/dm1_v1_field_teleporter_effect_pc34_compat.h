@@ -175,6 +175,12 @@ int dm1_v1_field_bitmap_pixel_with_phase_pc34(
     int maskStride,
     uint8_t* outPixel);
 
+/* F0133's final F0132 blit treats C00 black as transparent. */
+static inline int dm1_v1_field_final_pixel_visible_pc34(uint8_t pixel)
+{
+    return pixel != 0;
+}
+
 int dm1_v1_field_asset_indices_pc34(
     const DM1_FieldRenderPlanPc34* plan,
     int* outFieldGraphicIndex,

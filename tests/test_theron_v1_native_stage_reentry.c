@@ -1438,6 +1438,18 @@ static void test_empty_slot_wait(const uint8_t *raw,size_t size,bool jp)
     assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
     assert(!memcmp(&c,&before,sizeof c)); cd[bank+(0x6e04u&8191u)]^=1;
     const uint16_t wait=addresses[1];
+    /* A matching byte with unknown provenance must still be rejected. */
+    TheronV1ColdMemoryValidity validity;
+    memset(&validity,0xff,sizeof validity);
+    unsigned bit=bank+(wait&8191u);
+    validity.cd_known[bit>>3]&=(uint8_t)~(1u<<(bit&7u));
+    bus.validity=&validity; before=c;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c));
+    bus.validity=NULL;
+    cd[bit]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    assert(!memcmp(&c,&before,sizeof c)); cd[bit]^=1;
     const uint16_t waiting[]={wait+3u,wait+6u,wait+3u};
     for (unsigned i=0;i<3;i++) {
         assert(theron_v1_native_loaded_entry_step(&bus,&c,&cycles)==THERON_LOADED_ENTRY_STEP);

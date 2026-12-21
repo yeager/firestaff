@@ -4387,14 +4387,22 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         int forward;
         int lateral;
         int source_cell;
+        int face_lateral;
     } visible_cells[] = {
         /* Source table1d6ad0 cells 0..13 map to the D0..D3 center/side rows. */
-        { DM2_SQ_D0C, 0,  0,  0 }, { DM2_SQ_D1C, 1,  0,  3 },
-        { DM2_SQ_D2C, 2,  0,  6 }, { DM2_SQ_D3C, 3,  0, 11 },
-        { DM2_SQ_D0L, 0, -1,  1 }, { DM2_SQ_D0R, 0,  1,  2 },
-        { DM2_SQ_D1L, 1, -1,  4 }, { DM2_SQ_D1R, 1,  1,  5 },
-        { DM2_SQ_D2L, 2, -1,  7 }, { DM2_SQ_D2R, 2,  1,  8 },
-        { DM2_SQ_D3L, 3, -1, 12 }, { DM2_SQ_D3R, 3,  1, 13 },
+        { DM2_SQ_D0C, 0,  0,  0,  0 }, { DM2_SQ_D1C, 1,  0,  3,  0 },
+        { DM2_SQ_D2C, 2,  0,  6,  0 }, { DM2_SQ_D3C, 3,  0, 11,  0 },
+        { DM2_SQ_D0L, 0, -1,  1, -1 }, { DM2_SQ_D0R, 0,  1,  2,  1 },
+        { DM2_SQ_D1L, 1, -1,  4, -1 }, { DM2_SQ_D1R, 1,  1,  5,  1 },
+        { DM2_SQ_D2L, 2, -1,  7, -1 }, { DM2_SQ_D2R, 2,  1,  8,  1 },
+        { DM2_SQ_D3L, 3, -1, 12, -1 }, { DM2_SQ_D3R, 3,  1, 13,  1 },
+        /* Source DRAW_WALL_TILE makes front-before-side calls for 14/15. */
+        { DM2_SQ_COUNT + 0, 2, -2,  9, -2 },
+        { DM2_SQ_COUNT + 1, 2,  2, 10,  2 },
+        { DM2_SQ_COUNT + 2, 3, -2, 14,  0 },
+        { DM2_SQ_COUNT + 3, 3, -2, 14, -2 },
+        { DM2_SQ_COUNT + 4, 3,  2, 15,  0 },
+        { DM2_SQ_COUNT + 5, 3,  2, 15,  2 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -4421,6 +4429,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         &rt->timer_queue);
     dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     viewport->skproject_wall_cell_mask = 0u;
+    memset(viewport->outer_wall_ornament_squares, 0,
+           sizeof(viewport->outer_wall_ornament_squares));
     for (int cell = 0; cell < DM2_V1_SKPROJECT_VIEW_CELL_COUNT; ++cell) {
         int map_x = party_x + dx[dir] * source_forward[cell] -
             dy[dir] * source_lateral[cell];
@@ -4463,15 +4473,19 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         if (raw < 0) continue;
         type = raw & DM2_SQUARE_TYPE_MASK;
         if (dd->square_bytes == 1) {
-            /* G1's tileTypeIndex values are not the renderer enum.  Convert
-             * only the three source-defined classes; every other byte class
-             * remains unavailable instead of becoming a fallback surface. */
+            /* DM2_SUMMARIZE_STONE_ROOM case 5 draws a teleporter only when
+             * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
+                square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
         }
         {
-            DM2_ViewSquare *surface = &viewport->squares[visible_cells[i].square];
+            DM2_ViewSquare *surface = visible_cells[i].square < DM2_SQ_COUNT
+                ? &viewport->squares[visible_cells[i].square]
+                : &viewport->outer_wall_ornament_squares[
+                    visible_cells[i].square - DM2_SQ_COUNT];
             /* Retain the source tile address for dynamic wall owners such as
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
@@ -4514,8 +4528,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                     map_y >= 0 && map_y < dd->level_heights[rt->dungeon_level]) {
                     int first_thing = dm2_v1_dungeon_get_first_thing(
                         dd, rt->dungeon_level, map_x, map_y);
-                    int side_index = visible_cells[i].lateral < 0 ? 1 :
-                        (visible_cells[i].lateral > 0 ? 3 : 2);
+                    int side_index = visible_cells[i].face_lateral < 0 ? 1 :
+                        (visible_cells[i].face_lateral > 0 ? 3 : 2);
                     if (first_thing >= 0 &&
                         first_thing != DM2_THING_END_MARKER) {
                         DM2_V1_SkprojectQuery0cee1a46Receipt decoration;
@@ -4567,7 +4581,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                                 }
                                 if (dm2_v1_wall_ornament_rect_number(
                                         visible_cells[i].source_cell,
-                                        visible_cells[i].lateral,
+                                        visible_cells[i].face_lateral,
                                         position, &rect_number)) {
                                     surface->wall_ornate_rect_number = rect_number;
                                     surface->wall_ornate_ref_point = ref_point;
@@ -7124,12 +7138,18 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
     query.assets = dm2_v1_boot_asset_loader(rt->boot);
     if (!query.ai_source || !query.assets || !query.assets->loaded) return 0;
     query.runtime = rt;
+    /* DOS/SPX use the adjacent data-segment rows after table1d62b0.
+     * Keep the existing Mac fail-closed boundary and its narrow no-creature
+     * fallback until the Macintosh binary's adjacent bytes are verified. */
     (void)dm2_v1_skproject_query_1c9a_03cf(
         &qx, &qy, direction, dm2_runtime_floor_creature_at,
         dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
         dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
         &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
-        dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
+        dm2_v1_table_1d62d0,
+        rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+        rt->boot->platform == DM2_PLATFORM_MAC_FR ? 0u : 4u,
+        dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, &handle, &receipt);
     if (query.failed || !receipt.valid) {
         /* SKProject advances table1d62b0 even after a scan step;
@@ -8278,10 +8298,19 @@ static void dm2_runtime_admit_static_object_draw_item_material(
 }
 
 static int dm2_runtime_project_static_item(
-    int map_x, int map_y, int party_dir, int party_x, int party_y,
+    const DM2_V1_RuntimeState *rt, int map_x, int map_y,
+    int party_dir, int party_x, int party_y,
     DM2_V1_ViewportSpritePlacement *out)
 {
     if (!out) return 0;
+    /* The direct G1 weapon/container projections must obey the same
+     * SKProject DM2_DRAW_DUNGEON_TILES wall branch as the chain material
+     * builder (skguivwp.cpp:6932-7163). */
+    if (rt && rt->boot && rt->boot->dungeon_data &&
+        dm2_v1_dungeon_get_square_type(
+            (const DM2_V1_DungeonData *)rt->boot->dungeon_data,
+            rt->dungeon_level, map_x, map_y) == 0)
+        return 0;
     if (map_x == party_x && map_y == party_y) {
         /* SKProject c_gui_vp.cpp:5416 calls DRAW_STATIC_OBJECT for cell 0
          * after the distant cells. The source plan below owns final DRAW_ITEM
@@ -8322,7 +8351,7 @@ static void dm2_runtime_populate_g1_weapon_map_chip_items(
         int source_pass;
 
         if (!dm2_runtime_project_static_item(
-                material->x, material->y, party_dir, party_x, party_y,
+                rt, material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
         }
@@ -8479,6 +8508,15 @@ static void dm2_runtime_populate_g1_static_object_materials(
             uint8_t chain_item_type = 0u;
             uint8_t chain_image_field = 0u;
             int draw_slot = 0;
+            /* SKProject SKWINSPX/src/v5/skguivwp.cpp:6932-7163
+             * DM2_DRAW_DUNGEON_TILES sends source type-0 cells to
+             * DRAW_WALL_TILE, without a DRAW_STATIC_OBJECT call. Records
+             * on wall tiles belong to wall-side handlers, not floor art. */
+            if (dm2_v1_dungeon_get_square_type(
+                    dungeon, rt->dungeon_level, x, y) == 0) {
+                if (pass == 2) break;
+                continue;
+            }
             if (pass == 2) {
                 int repeated = 0;
                 if (chain_thing < 0 || chain_thing == 0xfffe) break;
@@ -8596,7 +8634,7 @@ static void dm2_runtime_populate_g1_container_map_chip_items(
         int source_pass;
 
         if (!dm2_runtime_project_static_item(
-                material->x, material->y, party_dir, party_x, party_y,
+                rt, material->x, material->y, party_dir, party_x, party_y,
                 &placement)) {
             continue;
         }
@@ -8645,7 +8683,7 @@ static void dm2_runtime_populate_g1_misc_static_items(
         if (material->selector.category < 0x10u ||
             material->selector.category > 0x15u ||
             !dm2_runtime_project_static_item(
-                material->selector.x, material->selector.y,
+                rt, material->selector.x, material->selector.y,
                 party_dir, party_x, party_y, &placement)) continue;
         dst = &viewport->items[viewport->item_count++];
         memset(dst, 0, sizeof(*dst));
@@ -9346,6 +9384,18 @@ static int dm2_runtime_ccm_randbit(void *context)
     DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
     return goal && goal->runtime
         ? (int)dm2_v1_drops_randbit(&goal->runtime->session_rng) : 0;
+}
+
+static uint32_t dm2_runtime_viewport_rand24(void *context)
+{
+    return context
+        ? dm2_v1_drops_rand24((DM2_V1_DropRng *)context) : 0u;
+}
+
+static int dm2_runtime_viewport_randbit(void *context)
+{
+    return context
+        ? (int)dm2_v1_drops_randbit((DM2_V1_DropRng *)context) : 0;
 }
 
 static int16_t dm2_runtime_ccm_rand_full(void *context)
@@ -16781,6 +16831,7 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
      * hero with source global v1e0976 to select INTERFACE_GENERAL/2 state.
      * Zero means no status pane is selected at the initial Towns handoff. */
     hud.towns_status_hero_source_bound = hud.towns_squad_route_valid;
+    hud.towns_next_champion_number = rt->source_next_champion_number;
     hud.towns_status_hero_index = rt->source_v1e0976 > 0 &&
         rt->source_v1e0976 <= rt->source_party.heros_in_party
             ? rt->source_v1e0976 - 1 : -1;
@@ -16954,9 +17005,20 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
             }
         }
         memcpy(dst->name, champ->first_name, DM2_V1_HUD_CHAMPION_NAME_MAX);
+        if (hud.towns_squad_route_valid &&
+            slot < rt->source_party.heros_in_party) {
+            /* REFRESH_PLAYER_STAT_DISP passes c_hero::name1 directly to
+             * DRAW_NAME_STR. Towns c_party owns that live name. */
+            memcpy(dst->name, rt->source_party.hero[slot].name1,
+                   sizeof(rt->source_party.hero[slot].name1));
+        }
         dst->name[DM2_V1_HUD_CHAMPION_NAME_MAX] = '\0';
     }
 
+    }
+    if (hud.towns_squad_route_valid) {
+        dm2_v1_hud_party_bind_towns_event_hero(
+            &hud, rt->source_event_hero_index);
     }
     dm2_v1_viewport_set_hud_party(viewport, &hud);
     g_dm2_last_hud_party = hud;
@@ -17930,10 +17992,14 @@ static void dm2_runtime_bind_alcove_items(
     int party_dir, int stretch_x, int stretch_y, int anchor_x, int anchor_y,
     DM2_V1_WallOrnamentRender *entry)
 {
-    static const uint8_t displacement_y[12] = {
-        7, 0, 1, 2, 3, 3, 5, 6, 7, 0, 1, 2
+    /* SkWinCore.cpp DRAW_ITEM uses skval1.h _4976_41b0/41de for alcove
+     * slots 2..13. It adds each slot's x/y displacement twice before
+     * QUERY_TEMP_PICST stretches the final picture offsets. */
+    static const int8_t displacement[12][2] = {
+        {-3, -1}, { 3,  0}, {-1,  1}, { 1,  2},
+        {-2,  3}, { 3,  3}, {-3, -3}, { 2, -2},
+        {-1, -1}, { 1,  0}, { 3,  1}, {-2,  2}
     };
-    static const int8_t displacement[8] = { 0, 1, 2, 3, 0, -3, -2, -1 };
     /* c_record.cpp resolves the record identity from (handle >> 10) & 0xf
      * and handle & 0x3ff. The two high direction bits do not create another
      * record, so this bitset covers the complete 16×1024 source address
@@ -18005,10 +18071,11 @@ static void dm2_runtime_bind_alcove_items(
             }
             ox = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_x + anchor_x +
-                (int8_t)(wall_offset >> 8), stretch_x);
+                (int8_t)(wall_offset >> 8) +
+                2 * displacement[slot][0], stretch_x);
             oy = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_y + anchor_y + (int8_t)wall_offset +
-                displacement[displacement_y[slot]], stretch_y);
+                2 * displacement[slot][1], stretch_y);
             /* QUERY_GDAT_SUMMARY_IMAGE already includes the image's 0xfe
              * offset. The stack displacement is applied before stretching. */
             width = ((int)image.metadata.width * stretch_x + (stretch_x >> 1)) >> 6;
@@ -18080,11 +18147,14 @@ static void dm2_runtime_bind_wall_ornament_plan(
     viewport->wall_ornament_plan_status_gdat_index = 0u;
     viewport->wall_ornament_plan_status_image_field = 0u;
     viewport->wall_ornament_plan_failure_stage = 0u;
-    for (int square = 0; square < DM2_SQ_COUNT; ++square) {
-        DM2_ViewSquare *surface = &viewport->squares[square];
+    for (int square = 0; square < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++square) {
+        DM2_ViewSquare *surface = square < DM2_SQ_COUNT
+            ? &viewport->squares[square]
+            : &viewport->outer_wall_ornament_squares[square - DM2_SQ_COUNT];
         DM2_V1_WallOrnamentReceipt receipt;
         DM2_V1_QueryGdatSummaryImageReceipt summary_image;
         DM2_V1_WallOrnamentBlitRect blit;
+        DM2_V1_WallOrnamentBlitStatus blit_status;
         DM2_V1_WallOrnamentRender *entry;
         int distance, lateral, stretch_x, stretch_y, mirror_flip = 0;
         int image_field;
@@ -18109,12 +18179,21 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_D1C: distance = 1; lateral = 0; break;
         case DM2_SQ_D1L: distance = 1; lateral = -1; break;
         case DM2_SQ_D1R: distance = 1; lateral = 1; break;
+        /* Side means the wall face passed by table1d6afe, not its screen
+         * lane. D2/D3 L/R faces are still +/-1; +/-2 would enable the
+         * source's wide outer-lane stretch for different cells. */
         case DM2_SQ_D2C: distance = 2; lateral = 0; break;
-        case DM2_SQ_D2L: distance = 2; lateral = -2; break;
-        case DM2_SQ_D2R: distance = 2; lateral = 2; break;
+        case DM2_SQ_D2L: distance = 2; lateral = -1; break;
+        case DM2_SQ_D2R: distance = 2; lateral = 1; break;
         case DM2_SQ_D3C: distance = 3; lateral = 0; break;
-        case DM2_SQ_D3L: distance = 3; lateral = -3; break;
-        case DM2_SQ_D3R: distance = 3; lateral = 3; break;
+        case DM2_SQ_D3L: distance = 3; lateral = -1; break;
+        case DM2_SQ_D3R: distance = 3; lateral = 1; break;
+        case DM2_SQ_COUNT + 0: distance = 2; lateral = -2; break;
+        case DM2_SQ_COUNT + 1: distance = 2; lateral = 2; break;
+        case DM2_SQ_COUNT + 2: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 3: distance = 3; lateral = -2; break;
+        case DM2_SQ_COUNT + 4: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 5: distance = 3; lateral = 2; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;
@@ -18248,12 +18327,24 @@ static void dm2_runtime_bind_wall_ornament_plan(
         picture_offset_y = dm2_v1_viewport_calc_stretched_size(
             summary_image.metadata.query_offset_y, stretch_y);
         if (mirror_flip & 1) picture_offset_x = -picture_offset_x;
-        if (scaled_width <= 0 || scaled_height <= 0 ||
-            !dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset(
+        blit_status = scaled_width > 0 && scaled_height > 0
+            ? dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset_status(
                 loader, surface->wall_ornate_rect_number,
                 surface->wall_ornate_ref_point,
                 scaled_width, scaled_height, picture_offset_x,
-                picture_offset_y, &blit)) {
+                picture_offset_y, &blit)
+            : DM2_V1_WALL_BLIT_INVALID;
+        /* QUERY_BLIT_RECT may reject an otherwise valid outer-lane image
+         * because it lies wholly beyond its parent clip. DRAW_TEMP_PICST
+         * then contributes no pixels, so do not block the frame for it. */
+        if (square >= DM2_SQ_COUNT &&
+            blit_status == DM2_V1_WALL_BLIT_CLIPPED &&
+            receipt.alcove_type != 2u) {
+            surface->wall_ornate_gfx_index = 0u;
+            surface->wall_ornate_gfx_field = 0u;
+            continue;
+        }
+        if (blit_status != DM2_V1_WALL_BLIT_VISIBLE) {
             viewport->wall_ornament_plan_status_code = 4u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;
             return;
@@ -20125,6 +20216,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 (float)DM2_TIME_MINUTES_MAX);
     }
     viewport.random_seed = rt->weather.weather_seed;
+    viewport.source_rand24 = dm2_runtime_viewport_rand24;
+    viewport.source_randbit = dm2_runtime_viewport_randbit;
+    viewport.source_rand_user = &rt->session_rng;
     dm2_runtime_populate_visible_terrain(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_projectiles(&viewport, party_dir, party_x, party_y);
     /* skproject DRAW_MAP_CHIP dereferences a DB4 Creature record before it
@@ -20935,6 +21029,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         viewport.asset_indoor_live_missile_picst_drawn_count;
     g_dm2_frame_ownership.live_missile_picst_material_hash =
         viewport.last_indoor_live_missile_picst_plan.raw_material_hash;
+    g_dm2_frame_ownership.source_teleporter_effect_gdat_blits =
+        viewport.source_teleporter_effect_drawn_count;
+    g_dm2_frame_ownership.source_teleporter_effect_material_hash =
+        viewport.last_source_teleporter_tile_plan.effect_material_hash;
     g_dm2_frame_ownership.total_runtime_gdat_blits =
         g_dm2_frame_ownership.floor_ceiling_gdat_blits +
         g_dm2_frame_ownership.wall_gdat_blits +
@@ -20943,7 +21041,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_frame_ownership.creature_gdat_blits +
         g_dm2_frame_ownership.item_gdat_blits +
         g_dm2_frame_ownership.projectile_gdat_blits +
-        g_dm2_frame_ownership.live_missile_picst_gdat_blits;
+        g_dm2_frame_ownership.live_missile_picst_gdat_blits +
+        g_dm2_frame_ownership.source_teleporter_effect_gdat_blits;
     g_dm2_frame_ownership.total_runtime_fallback_draws =
         viewport.fallback_floor_ceiling_drawn_count +
         viewport.fallback_wall_drawn_count +
@@ -28217,7 +28316,10 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
     uint8_t predecessor_link_before[2];
     int contains = 0, budget;
 
-    if (!rt->boot || rt->boot->platform != DM2_PLATFORM_AMIGA_EN ||
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
         target_index < 0 ||
         (target_index >= rt->source_click_target_count &&
          !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
@@ -28253,6 +28355,15 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         dungeon, (uint16_t)target->object_id, NULL, NULL, NULL);
     if (!pool_chest || !raw_chest ||
         memcmp(pool_chest, raw_chest, 8u) != 0) return -1;
+    /* SKWINDOS dm2byf.cpp::SKW_32cb_03a6 admits the chest overlay only
+     * when its class-specific image field 0x48 is loadable. */
+    if (rt->boot->platform != DM2_PLATFORM_AMIGA_EN) {
+        DM2_V1_GdatEntryQueryReceipt image;
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+        if (!loader || !dm2_v1_query_gdat_entry_if_loadable(
+                loader, 0x14, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x48,
+                &image)) return 0;
+    }
     if (rt->leader_hand_object != 0u &&
         rt->leader_hand_object != 0xffffu) {
         int16_t held = (int16_t)(uint16_t)rt->leader_hand_object;

@@ -2234,6 +2234,7 @@ int csb_v1_wall_aspect_inscription_receipt(
     const CSB_V1_DungeonData *dungeon;
     uint16_t thing, selected = THING_NONE;
     int wall_cell, guard = 0, lines = 0, face_has_text = 0;
+    int face_sensor_ordinal = -1;
     char decoded[256];
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
@@ -2269,10 +2270,24 @@ int csb_v1_wall_aspect_inscription_receipt(
              * the front face (BUG0_76). The face ordinal remains separate. */
             if (!reference_i34 || ((cell - runtime->party_dir) & 3) == 2)
                 selected = thing;
+        } else if (type == THING_TYPE_SENSOR &&
+                   (int)THING_GET_CELL(thing) == wall_cell) {
+            const uint8_t *record;
+            int size = 0;
+            record = csb_v1_dungeon_get_thing_record(
+                dungeon, thing, NULL, NULL, &size);
+            if (record && size >= 6)
+                face_sensor_ordinal =
+                    ((unsigned)record[4] | ((unsigned)record[5] << 8)) >> 12;
         }
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
-    if (!face_has_text || selected == THING_NONE ||
+    /* ReDMCSB DUNGEON.C F0172: C03 can select the inscription slot on
+     * a different face from the C02 that supplied the square's G0290.
+     * DUNVIEW.C F0107 then uses that text for the selected face. */
+    if ((!face_has_text && face_sensor_ordinal !=
+             dungeon->map_wall_ornament_count[runtime->current_level] + 1) ||
+        selected == THING_NONE ||
         !csb_v1_inscription_decode_selected(runtime, selected, decoded)) return 0;
     if (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
         uint8_t glyphs[256];
@@ -2359,13 +2374,18 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
             if (local_ordinal == 0) return 0;
             if (local_ordinal == map_count + 1) {
                 /* F0107 clips by the decoded text whenever the final local
-                 * index is the inscription slot, including a C03 override. */
-                if (out_inscription_line_count &&
-                    (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
-                     view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) &&
-                    csb_v1_wall_aspect_inscription_receipt(
-                        runtime, map_x, map_y, view_wall_index, &receipt))
-                    *out_inscription_line_count = receipt.line_count;
+                 * index is the inscription slot, including a C03 override.
+                 * DUNVIEW.C:3610-3611, 3718-3720 jumps past the plaque
+                 * after drawing the readable D1C inscription. */
+                if (csb_v1_wall_aspect_inscription_receipt(
+                        runtime, map_x, map_y, view_wall_index, &receipt)) {
+                    if (out_inscription_line_count &&
+                        (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+                         view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34))
+                        *out_inscription_line_count = receipt.line_count;
+                    if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34)
+                        return -1;
+                }
                 return 1;
             }
             if (local_ordinal <= map_count &&

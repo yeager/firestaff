@@ -56,6 +56,7 @@ int dm1_v1_champion_status_name_text_zone_id_pc34(int championSlot);
 int dm1_v1_champion_status_name_rect_pc34(
     int championSlot,
     DM1_V1_ChampionStatusRectPc34* out);
+int dm1_v1_champion_status_name_hit_pc34(int championSlot, int x, int y);
 int dm1_v1_champion_status_name_text_rect_pc34(
     int championSlot,
     DM1_V1_ChampionStatusRectPc34* out);

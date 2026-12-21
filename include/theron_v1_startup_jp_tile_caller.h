@@ -34,8 +34,16 @@ static inline bool gr_jp_tile_caller_step(TheronV1SceneColdMappedBus *b,
    return false;
   if(raw==0xa271u && !gr_code(b,0xa26f,(const uint8_t[]){0x20,0xfb,0xa3},3))
    return false;
-  if((c.pc<0xa407 && raw!=0xa23bu && raw!=0xa271u && raw!=0xa264u && raw!=0xa248u && raw!=0xa306u && raw!=0xa32cu) ||
-     (c.pc>=0xa407 && raw!=0xa31au && raw!=0xa257u)) return false;
+  if(raw==0xa286u && !gr_code(b,0xa284,(const uint8_t[]){0x20,0x07,0xa4},3))
+   return false;
+  if(raw==0xa289u && !gr_code(b,0xa287,(const uint8_t[]){0x20,0x07,0xa4},3))
+   return false;
+  if(raw==0xa2a3u && !gr_code(b,0xa2a1,(const uint8_t[]){0x20,0xfb,0xa3},3))
+   return false;
+  if(raw==0xa296u && !gr_code(b,0xa294,(const uint8_t[]){0x20,0xfb,0xa3},3))
+   return false;
+  if((c.pc<0xa407 && raw!=0xa23bu && raw!=0xa2a3u && raw!=0xa296u && raw!=0xa286u && raw!=0xa271u && raw!=0xa264u && raw!=0xa248u && raw!=0xa306u && raw!=0xa32cu) ||
+     (c.pc>=0xa407 && raw!=0xa31au && raw!=0xa289u && raw!=0xa257u && raw!=0xa286u)) return false;
  } else if(c.pc==0xa33du && c.sp==(uint8_t)(sp-5u)) {
   if(!gr_word(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),0xa317u)) return false;
  } else if(c.sp!=(uint8_t)(sp-3u)) return false;
@@ -151,6 +159,7 @@ static inline bool gr_jp_pose_address_frame(TheronV1SceneColdMappedBus *b,uint8_
 {
  return gr_nested_glyph_frame(b,true,sp) &&
   gr_code(b,0xa253,(const uint8_t[]){0x44,0x59,0x20,0x07,0xa4},5) &&
+  gr_code(b,0xa287,(const uint8_t[]){0x20,0x07,0xa4},3) &&
   gr_code(b,0xa2ae,(const uint8_t[]){0x73,0x95,0x20,0x93,0x20,0x02,0x00,0x60},8);
 }
 static inline bool gr_jp_pose_address_step(TheronV1SceneColdMappedBus *b,
@@ -229,6 +238,107 @@ static inline bool gr_jp_pose_fourth_step(TheronV1SceneColdMappedBus *b,
  case 0xa274: if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa118u+c.x),&c.a)) return false;
   gr_nz(&c,c.a); c.pc+=3; n=5; break;
  case 0xa277: c.y=0x28; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* $A27C either tail-calls the copy or calls it after clearing $A2.
+ * The same RTS returns through the enclosing glyph or the local BSR. */
+static inline bool gr_jp_pose_tail_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+ return gr_nested_glyph_frame(b,true,sp) &&
+  gr_code(b,0xa27c,(const uint8_t[]){0xa5,0x9e,0xf0,0x2e,0x64,0xa2,
+                                     0x44,0x2a,0x20,0x07,0xa4},11) &&
+  gr_code(b,0xa287,(const uint8_t[]){0x20,0x07,0xa4},3) &&
+  gr_code(b,0xa2ae,(const uint8_t[]){0x73,0x95,0x20,0x93,0x20,0x02,0x00,0x60},8);
+}
+static inline bool gr_jp_pose_tail_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t sp)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_jp_pose_tail_frame(b,sp))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ if(c.pc==0xa2b5u) {
+  uint16_t at=(uint16_t)(0x2100u|(uint8_t)(c.sp+1u));
+  if(!((c.sp==(uint8_t)(sp-3u) && gr_word(b,at,0xa4aau)) ||
+       (c.sp==(uint8_t)(sp-5u) && gr_word(b,at,0xa283u))) ||
+     !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+  c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+ } else {
+  if(c.sp!=(uint8_t)(sp-3u)) return false;
+  switch(c.pc) {
+  case 0xa27c: if(!theron_v1_scene_cold_bus_read(b,0x209e,&c.a)) return false;
+   gr_nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xa27e: c.pc=(c.p&2u)?0xa2aeu:0xa280u; n=(c.p&2u)?4:2; break;
+  case 0xa280: if(!theron_v1_scene_cold_bus_write(b,0x20a2,0)) return false;
+   c.pc+=2; n=4; break;
+  case 0xa282:
+   if(!gr_push(b,&c,0xa2) || !gr_push(b,&c,0x83)) return false;
+   c.pc=0xa2ae; n=8; break;
+  case 0xa284: case 0xa287: if(!gr_jsr(b,&c,0xa407)) return false; n=7; break;
+  default: return false;
+  }
+ }
+ *cpu=c; *cycles=n; return true;
+}
+static inline bool gr_jp_pose_tail_transfer(TheronV1NativeLoadedTia *t,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,uint8_t sp,unsigned ratio)
+{
+ if(!t || t->active || !c || c->pc!=0xa2aeu || (c->p&0x28u) ||
+    (ratio!=3u && ratio!=12u) || !gr_jp_pose_tail_frame(b,sp)) return false;
+ uint16_t at=(uint16_t)(0x2100u|(uint8_t)(c->sp+1u));
+ if(!((c->sp==(uint8_t)(sp-3u) && gr_word(b,at,0xa4aau)) ||
+      (c->sp==(uint8_t)(sp-5u) && gr_word(b,at,0xa283u)))) return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2095,.dst=0x2093,.mode=3,.len=2,
+                            .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ memcpy(t->mpr,b->mpr,sizeof t->mpr); return true;
+}
+/* Resume the second row group after its address adjustment. */
+static inline bool gr_jp_pose_rest_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t sp)
+{
+ static const uint8_t code[]={0xa6,0x9d,0xbd,0x10,0xa1,0xa0,0x10,
+  0x20,0x3e,0xa3,0x20,0xfb,0xa3,0x62,0xa0,0x20,0x20,0x3e,0xa3};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-3u) ||
+    !gr_nested_glyph_frame(b,true,sp) || !gr_code(b,0xa28a,code,sizeof code))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xa28a: if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xa28c: if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa110u+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xa28f: case 0xa298:
+  c.y=c.pc==0xa28f?0x10u:0x20u; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0xa291: case 0xa294: case 0xa29a:
+  if(!gr_jsr(b,&c,c.pc==0xa294?0xa3fbu:0xa33eu)) return false;
+  n=7; break;
+ case 0xa297: c.a=0; ++c.pc; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* $A29D selects the final tile group before the shared address copy. */
+static inline bool gr_jp_pose_last_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,uint8_t sp)
+{
+ static const uint8_t code[]={0xa5,0x9d,0xf0,0x0d,0x20,0xfb,0xa3,0xa6,
+  0x9d,0xbd,0x18,0xa1,0xa0,0x30,0x20,0x3e,0xa3};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(sp-3u) ||
+    !gr_nested_glyph_frame(b,true,sp) || !gr_code(b,0xa29d,code,sizeof code))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xa29d: if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xa29f: c.pc=(c.p&2u)?0xa2aeu:0xa2a1u; n=(c.p&2u)?4:2; break;
+ case 0xa2a1: if(!gr_jsr(b,&c,0xa3fb)) return false; n=7; break;
+ case 0xa2a4: if(!theron_v1_scene_cold_bus_read(b,0x209d,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xa2a6: if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xa118u+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xa2a9: c.y=0x30; gr_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0xa2ab: if(!gr_jsr(b,&c,0xa33e)) return false; n=7; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

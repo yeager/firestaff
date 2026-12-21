@@ -54,6 +54,14 @@ extern const int8_t dm2_v1_vp_door_flip[16];
 extern const int8_t dm2_v1_vp_door_ornament[16];
 extern const int8_t dm2_v1_vp_door_ornament_alt[16];
 extern const int16_t dm2_v1_vp_door_rect[16];
+/* SKProject table1d6ce0; width/height enter QUERY_BLIT_RECT(NULL, ...). */
+typedef struct {
+    uint8_t effect_base;
+    uint8_t mask_field_and_mirror;
+    uint8_t input_width;
+    uint8_t input_height;
+} DM2_V1_VpTeleporterCell;
+extern const DM2_V1_VpTeleporterCell dm2_v1_vp_teleporter_cell[16];
 
 extern const int8_t dm2_v1_vp_floor_ornament[14][2];
 extern const int8_t dm2_v1_vp_floor_depth[14];

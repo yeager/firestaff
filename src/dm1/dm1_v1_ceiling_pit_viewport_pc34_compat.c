@@ -2,6 +2,17 @@
 
 #include <stddef.h>
 
+#include "firestaff/dm1/v1/G0152_pc34_compat.h"
+#include "firestaff/dm1/v1/G0153_pc34_compat.h"
+#include "firestaff/dm1/v1/G0154_pc34_compat.h"
+#include "firestaff/dm1/v1/G0155_pc34_compat.h"
+#include "firestaff/dm1/v1/G0156_pc34_compat.h"
+#include "firestaff/dm1/v1/G0157_pc34_compat.h"
+#include "firestaff/dm1/v1/G0158_pc34_compat.h"
+#include "firestaff/dm1/v1/G0159_pc34_compat.h"
+#include "firestaff/dm1/v1/G0160_pc34_compat.h"
+
+
 /* ReDMCSB DUNVIEW.C:568-570, Graphic558 frame format:
  * { X1, X2, Y1, Y2, ByteWidth, Height, 0, 0 }.  F0112:4341-4470
  * delegates to F0104/F0105, which skip C10 transparent pixels while blitting
@@ -15,6 +26,40 @@ static const DM1V1CeilingPitViewportRectPc34 s_d1r = {160, 8, 64, 9};
 static const DM1V1CeilingPitViewportRectPc34 s_d0l = {0, 0, 16, 4};
 static const DM1V1CeilingPitViewportRectPc34 s_d0c = {16, 0, 192, 4};
 static const DM1V1CeilingPitViewportRectPc34 s_d0r = {208, 0, 16, 4};
+
+int dm1_v1_ceiling_pit_native_pc34_route(
+    int relForward, int relSide, DM1V1CeilingPitNativeRoutePc34 *out)
+{
+    /* ReDMCSB DUNVIEW.C F0112 and its D2/D1/D0 callers select MEDIA720
+     * C064..C069 and C864..C872 for I34E. C696 records 864..872
+     * anchor left/center/right at y=19/8/0 in the 224x136 viewport.
+     * Widths and heights are the native GRAPHICS.DAT bitmap dimensions. */
+    static const DM1V1CeilingPitNativeRoutePc34 routes[3][3] = {
+        {{64, 864, 0, {0, 19, 70, 5}}, {65, 865, 0, {67, 19, 90, 5}},
+         {64, 866, 1, {154, 19, 70, 5}}},
+        {{66, 867, 0, {0, 8, 52, 9}}, {67, 868, 0, {42, 8, 140, 9}},
+         {66, 869, 1, {172, 8, 52, 9}}},
+        {{68, 870, 0, {0, 0, 16, 4}}, {69, 871, 0, {27, 0, 170, 4}},
+         {68, 872, 1, {208, 0, 16, 4}}}
+    };
+    if (!out || relForward < 0 || relForward > 2 || relSide < -1 || relSide > 1)
+        return 0;
+    *out = routes[2 - relForward][relSide + 1];
+    return 1;
+}
+
+const int *dm1_v1_ceiling_pit_media009_frame_pc34(int relForward, int relSide)
+{
+    typedef const int *(*FrameGetter)(void);
+    static const FrameGetter frames[3][3] = {
+        {dm1_v1_g0152_table_pc34, dm1_v1_g0153_table_pc34, dm1_v1_g0154_table_pc34},
+        {dm1_v1_g0155_table_pc34, dm1_v1_g0156_table_pc34, dm1_v1_g0157_table_pc34},
+        {dm1_v1_g0158_table_pc34, dm1_v1_g0159_table_pc34, dm1_v1_g0160_table_pc34}
+    };
+    if (relForward < 0 || relForward > 2 || relSide < -1 || relSide > 1)
+        return NULL;
+    return frames[2 - relForward][relSide + 1]();
+}
 
 static int graphic_is_d2l(int graphic)
 {

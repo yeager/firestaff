@@ -17,7 +17,7 @@ static inline bool gr_low_jp_frame(TheronV1SceneColdMappedBus *b,bool glyph_retu
     (glyph_return && (!lus_eq(b,0x21e7,0x51) || !lus_eq(b,0x21e8,0x5e))) ||
     !lus_eq(b,0x21eb,b->mpr[4]) || !lus_eq(b,0x21ec,0x70) ||
 
-    !lus_eq(b,0x2001,0xa2) || !lus_eq(b,0x2002,0xda) ||
+    (!lus_eq(b,0x2001,0xa2) && !lus_eq(b,0x2001,0xa9)) || !lus_eq(b,0x2002,0xda) ||
     !lus_eq(b,0x2003,0x3d) || !lus_eq(b,0x2004,0x5e)) return false;
  for(unsigned i=0;i<sizeof outer;i++) if(!lus_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
  for(unsigned i=0;i<sizeof call;i++) if(!lus_eq(b,(uint16_t)(0x5e4fu+i),call[i])) return false;

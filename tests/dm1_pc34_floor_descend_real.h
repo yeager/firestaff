@@ -2,13 +2,19 @@
  * live groups and uses ordinary M11 input; no party pose is installed. */
 #ifndef DM1_PC34_FLOOR_DESCEND_REAL_H
 #define DM1_PC34_FLOOR_DESCEND_REAL_H
+#include <SDL3/SDL.h>
+static struct M11_Dm1CurrentMouseState dm1fd_eye_mouse;
+static int dm1fd_eye_current_mouse(void *user,struct M11_Dm1CurrentMouseState *out)
+{if(!user||!out)return 0;*out=*(const struct M11_Dm1CurrentMouseState *)user;return 1;}
+static int dm1fd_eye_host_clock(void *user,uint64_t *out)
+{if(!user||!out)return 0;*out=SDL_GetTicks();return 1;}
 #define FD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Floor descent: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static int dm1fd_events(const M11_GameViewState *s,int map,int x,int y,uint32_t when,int effect)
-{int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];if(e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==map&&e->mapX==x&&e->mapY==y&&e->fireAtTick==when&&e->aux1==effect)n++;}return n;}
+{int n=0;for(int i=0;i<dm1wt_event_rows(s);i++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,i,&e)&&e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==map&&e.mapX==x&&e.mapY==y&&e.fireAtTick==when&&e.aux1==effect)n++;}return n;}
 static int dm1fd_same_timeline_event(const struct TimelineEvent_Compat *a,const struct TimelineEvent_Compat *b)
 {return a->kind==b->kind&&a->fireAtTick==b->fireAtTick&&a->mapIndex==b->mapIndex&&a->mapX==b->mapX&&a->mapY==b->mapY&&a->cell==b->cell&&a->aux0==b->aux0&&a->aux1==b->aux1&&a->aux2==b->aux2&&a->aux3==b->aux3&&a->aux4==b->aux4;}
-static int dm1fd_timeline_event_is_new(const struct TimelineEvent_Compat *event,int eventIndex,const struct TimelineEvent_Compat *before,int beforeCount,const struct TimelineQueue_Compat *after)
-{int oldMatches=0,currentMatches=0;for(int i=0;i<beforeCount;i++)oldMatches+=dm1fd_same_timeline_event(event,&before[i]);for(int i=0;i<eventIndex;i++)currentMatches+=dm1fd_same_timeline_event(event,&after->events[i]);return currentMatches>=oldMatches;}
+static int dm1fd_timeline_event_is_new(const M11_GameViewState *s,const struct TimelineEvent_Compat *event,int eventIndex,const struct TimelineEvent_Compat *before,int beforeCount)
+{int oldMatches=0,currentMatches=0;for(int i=0;i<beforeCount;i++)oldMatches+=dm1fd_same_timeline_event(event,&before[i]);for(int i=0;i<eventIndex;i++){struct TimelineEvent_Compat prior;if(dm1wt_event_at(s,i,&prior))currentMatches+=dm1fd_same_timeline_event(event,&prior);}return currentMatches>=oldMatches;}
 /* ReDMCSB MOVESENS.C:F0276:1776-1785 resolves HOLD to SET/CLEAR before F0272 queues the square event. */
 static int dm1fd_sensor_event_effect_matches(int sensorEffect,int eventEffect)
 {return sensorEffect==DM1_EFFECT_HOLD?(eventEffect==DM1_EFFECT_SET||eventEffect==DM1_EFFECT_CLEAR):eventEffect==sensorEffect;}
@@ -102,7 +108,7 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
   int fromX=s->world.party.mapX,fromY=s->world.party.mapY,fromDirection=s->world.party.direction;struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=map)return 0;int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;
   if(action<4){p.mapX=nx;p.mapY=ny;p.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)||post.finalMapIndex!=map)return 0;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;}
   unsigned char beforeTiles[32*32];struct TimelineEvent_Compat beforeEvents[TIMELINE_QUEUE_CAPACITY];int beforeEventCount=0;uint32_t beforeTick=s->world.gameTick;
-  if(traceGArea){size_t bytes=(size_t)s->world.dungeon->maps[map].width*s->world.dungeon->maps[map].height;if(bytes>sizeof(beforeTiles))return 0;memcpy(beforeTiles,s->world.dungeon->tiles[map].squareData,bytes);beforeEventCount=s->world.timeline.count;if(beforeEventCount>TIMELINE_QUEUE_CAPACITY)return 0;memcpy(beforeEvents,s->world.timeline.events,(size_t)beforeEventCount*sizeof(beforeEvents[0]));}
+  if(traceGArea){size_t bytes=(size_t)s->world.dungeon->maps[map].width*s->world.dungeon->maps[map].height;if(bytes>sizeof(beforeTiles))return 0;memcpy(beforeTiles,s->world.dungeon->tiles[map].squareData,bytes);for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat event;if(!dm1wt_event_at(s,q,&event))continue;if(beforeEventCount>=TIMELINE_QUEUE_CAPACITY)return 0;beforeEvents[beforeEventCount++]=event;}}
   uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,map,nx,ny,nd)||!dm1wt_poison(s))return 0;
   if(traceGArea){
    const struct DungeonMapDesc_Compat *mapDesc=&s->world.dungeon->maps[map];
@@ -112,7 +118,7 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
     if(THING_GET_TYPE(enteredThing)==THING_TYPE_SENSOR){int si=THING_GET_INDEX(enteredThing);if(si<s->world.things->sensorCount){const struct DungeonSensor_Compat *enteredSensor=&s->world.things->sensors[si];if(enteredSensor->sensorType==3)fprintf(stderr,"Map7 G edge%d entered C001 sensor%d cell%d delay%d effect%d once%d target%d,%d\n",n,si,THING_GET_CELL(enteredThing),enteredSensor->value,enteredSensor->effect,enteredSensor->onceOnly,enteredSensor->targetMapX,enteredSensor->targetMapY);}}
     enteredThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,enteredThing);
    }
-   for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map&&dm1fd_timeline_event_is_new(event,q,beforeEvents,beforeEventCount,&s->world.timeline))fprintf(stderr,"Map7 G edge%d new square event due%u target%d,%d effect%d cell%d aux=%d/%d/%d/%d\n",n,event->fireAtTick,event->mapX,event->mapY,event->aux1,event->cell,event->aux0,event->aux2,event->aux3,event->aux4);}
+   for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat event;if(dm1wt_event_at(s,q,&event)&&event.kind==TIMELINE_EVENT_SQUARE_STATE&&event.mapIndex==map&&dm1fd_timeline_event_is_new(s,&event,q,beforeEvents,beforeEventCount))fprintf(stderr,"Map7 G edge%d new square event due%u target%d,%d effect%d cell%d aux=%d/%d/%d/%d\n",n,event.fireAtTick,event.mapX,event.mapY,event.aux1,event.cell,event.aux0,event.aux2,event.aux3,event.aux4);}
    for(int tx=0;tx<mapDesc->width;tx++)for(int ty=0;ty<mapDesc->height;ty++){size_t offset=(size_t)tx*mapDesc->height+(size_t)ty;unsigned char old=beforeTiles[offset],now=s->world.dungeon->tiles[map].squareData[offset];if(old!=now)fprintf(stderr,"Map7 G edge%d tile%d,%d %02x->%02x\n",n,tx,ty,old,now);}
    int aAction=-1,aReachable=dm1fd_plan_square(s,map,14,20,&aAction,0);fprintf(stderr,"Map7 G edge%d A-plate live reachability%d action%d party%d,%d,d%d\n",n,aReachable,aAction,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
   }
@@ -270,8 +276,9 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
     unsigned char now=s->world.dungeon->tiles[map7].squareData[x*s->world.dungeon->maps[map7].height+y];
     if(old!=now)fprintf(stderr,"Map7 G entry tile%d,%d %02x->%02x\n",x,y,old,now);
    }
-  for(int q=0;q<s->world.timeline.count;q++){
-   const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];
+  for(int q=0;q<dm1wt_event_rows(s);q++){
+   struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
+   const struct TimelineEvent_Compat *event=&payload;
    if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map7)
     fprintf(stderr,"Map7 G entry pending square event due%u target%d,%d effect%d cell%d\n",
      event->fireAtTick,event->mapX,event->mapY,event->aux1,event->cell);
@@ -349,8 +356,9 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
     selected,sx,sy,walked,groupsOnSensor,triggerTick,s->world.gameTick,sensor.value,sensor.effect,sensor.targetMapX,sensor.targetMapY);
    if(!walked)continue;
    int sensorDueWait=0,matchingEvents=0,overBoundEvents=0;
-   for(int q=0;q<s->world.timeline.count;q++){
-    const struct TimelineEvent_Compat *event=&s->world.timeline.events[q];
+   for(int q=0;q<dm1wt_event_rows(s);q++){
+    struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
+    const struct TimelineEvent_Compat *event=&payload;
     if(event->kind==TIMELINE_EVENT_SQUARE_STATE&&event->mapIndex==map7&&
        event->mapX==sensor.targetMapX&&event->mapY==sensor.targetMapY&&
        dm1fd_sensor_event_effect_matches(sensor.effect,event->aux1)){
@@ -484,17 +492,48 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(scrollThing&0x3fff)&&
     !chain_has(s,map,10,23,scrollThing)&&dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary pickup transfers the original Lightning Bolt scroll from the floor into one live party owner");
-   int eyeClick=dm1heal_open_inventory(s,fb,s->world.party.activeChampionIndex)&&
-    M11_GameView_HandlePointer(s,20,54,1)!=M11_GAME_INPUT_IGNORED;
+   int inventoryOpen=dm1heal_open_inventory(s,fb,s->world.party.activeChampionIndex);
+   int eyeCommand=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+    DM1_V1_MOUSE_LIST_INVENTORY_PC34,20,54,M11_DM1_MOUSE_MASK_LEFT,NULL,NULL);
+   const struct M11_Dm1CurrentMouseProvider mouseProvider={dm1fd_eye_current_mouse,&dm1fd_eye_mouse};
+   const struct M11_Dm1SourceHoldClockProvider clockProvider={dm1fd_eye_host_clock,&dm1fd_eye_mouse};
+   dm1fd_eye_mouse=(struct M11_Dm1CurrentMouseState){20,54,M11_DM1_MOUSE_MASK_LEFT};
+   M11_GameView_BindDm1CurrentMouse(s,&mouseProvider);
+   int clockBound=M11_GameView_BindDm1SourceHoldClock(s,&clockProvider);
+   M11_GameView_Draw(s,fb,320,200);
+   uint32_t eyeTick=s->world.gameTick;
+   uint32_t eyeRng=s->world.masterRng.seed;
+   int eyeClick=inventoryOpen&&
+    M11_GameView_HandlePointerButton(s,20,54,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED;
+   if(M11_GameView_UsesDm1SourceCommandQueue(s))
+    for(int q=0;q<64&&s->dm1V1MovementPipeline.commandQueue.count;q++)
+     (void)M11_GameView_PollDm1SourceCommands(s);
+   fprintf(stderr,"Map8 eye hold setup bound%d current%d clock%d click%d inventory%d command%d queue%d pending%d remaining%u\n",
+    clockBound,s->dm1CurrentMouse.readCurrent!=NULL,s->dm1SourceHoldClockValid,eyeClick,
+    s->inventoryPanelActive,eyeCommand,s->dm1V1MovementPipeline.commandQueue.count,
+    s->dm1EyeDelayPending,s->dm1EyeDelayRemaining);
+   FD_REQUIRE(clockBound&&eyeClick&&s->dm1EyeDelayPending&&s->dm1EyeDelayRemaining==8,
+    "the real inventory eye press begins its eight-edge source VGA hold");
+   Uint64 eyeStart=SDL_GetTicks();
+   while(s->dm1EyeDelayPending&&SDL_GetTicks()-eyeStart<500u){
+    SDL_Delay(2u);
+    (void)M11_GameView_PollDm1SourceHoldClock(s);
+   }
    int panelDecode=DM1_V1_M11Runtime_DecodeInventoryActionHandScrollTextPc34Compat(s,text,sizeof(text));
-   fprintf(stderr,"Map8 scroll read click%d panel%d thing%04x decode%d text[%s] detail[%s]\n",
-    eyeClick,s->v1ScrollPanelActive,s->v1ScrollPanelThing,panelDecode,
-    panelDecode?text:"<none>",s->inspectDetail);
-   FD_REQUIRE(eyeClick&&s->v1ScrollPanelActive&&s->v1ScrollPanelThing==scrollThing&&
+   fprintf(stderr,"Map8 scroll read inventory%d command%d click%d queue%d delay%d/%u panel%d thing%04x decode%d text[%s] detail[%s]\n",
+    s->inventoryPanelActive,eyeCommand,eyeClick,s->dm1V1MovementPipeline.commandQueue.count,
+    s->dm1EyeDelayPending,s->dm1EyeDelayRemaining,
+    s->v1ScrollPanelActive,s->v1ScrollPanelThing,panelDecode,panelDecode?text:"<none>",s->inspectDetail);
+   FD_REQUIRE(!s->dm1EyeDelayPending&&s->world.gameTick==eyeTick&&s->world.masterRng.seed==eyeRng&&
+    s->v1ScrollPanelActive&&s->v1ScrollPanelThing==scrollThing&&
     panelDecode&&strcmp(text,"LIGHTNING BOLT\n\nOH KATH RA.")==0,
     "the ordinary inventory eye opens this scroll's native text panel without casting a spell");
-   M11_GameView_Draw(s,fb,320,200);
+   dm1fd_eye_mouse.buttons=0;
    (void)M11_GameView_HandlePointerButtonRelease(s,20,54,M11_DM1_MOUSE_MASK_LEFT);
+   if(M11_GameView_UsesDm1SourceCommandQueue(s))
+    for(int q=0;q<64&&s->dm1V1MovementPipeline.commandQueue.count;q++)
+     (void)M11_GameView_PollDm1SourceCommands(s);
+   M11_GameView_BindDm1CurrentMouse(s,NULL);
    FD_REQUIRE(!s->v1ScrollPanelActive&&
     (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(scrollThing&0x3fff),
     "releasing the eye closes its temporary text panel and keeps the scroll in hand");
@@ -533,12 +572,45 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     int approach=dm1fd_walk_to_square(s,map,3,23);
     if(!approach&&(getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")||
                    getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE"))){
-     s->world.party.mapIndex=map;s->world.party.mapX=3;s->world.party.mapY=23;s->world.party.direction=0;
-     for(int h=0;h<s->world.party.championCount;h++){
-      s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
-      s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
+     int terrainAction=-1,liveAction=-1,g70x=-1,g70y=-1;
+     int terrain=dm1fd_plan_square(s,map,3,23,&terrainAction,1);
+     int live=dm1fd_plan_square(s,map,3,23,&liveAction,0);
+     int g70map=locate_group(s,70,&g70x,&g70y,NULL);
+     fprintf(stderr,"Map8 Door122 natural approach blocked terrain%d first%d live%d first%d group70 map%d at%d,%d HP%u party%d,%d,d%d GT%u\n",
+      terrain,terrainAction,live,liveAction,g70map,g70x,g70y,
+      s->world.things->groups[70].health[0],s->world.party.mapX,s->world.party.mapY,
+      s->world.party.direction,s->world.gameTick);
+     /* Group70 patrols the single-file west passage. Wait outside its
+      * sector, then use ordinary movement only when the live path clears. */
+     struct DM1CreatureInfo_Compat groupInfo;
+     int hasGroupInfo=F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world,
+      s->world.things->groups[70].creatureType,&groupInfo);
+     int cadence=hasGroupInfo?groupInfo.movementTicks:32;
+     int waitLimit=cadence>0&&cadence<255?cadence*16:0;
+     if(waitLimit>512)waitLimit=512;
+     if(waitLimit<64&&cadence<255)waitLimit=64;
+     int lastGroupX=g70x,lastGroupY=g70y,lastGroupMap=g70map;
+     fprintf(stderr,"Map8 Door122 group70 source movement cadence%d waitLimit%d\n",cadence,waitLimit);
+     for(int wait=0;terrain&&wait<waitLimit&&!approach&&dm1iron_party_alive(s)&&dm1wt_poison(s);wait++){
+      if(dm1fd_plan_square(s,map,3,23,NULL,0))
+       approach=dm1fd_walk_to_square(s,map,3,23);
+      else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+      {
+       int px=-1,py=-1,pm=locate_group(s,70,&px,&py,NULL);
+       if(px!=lastGroupX||py!=lastGroupY||pm!=lastGroupMap||wait%64==63){
+       fprintf(stderr,"Map8 Door122 patrol wait%d group70 map%d at%d,%d party%d,%d GT%u HP%u/%u/%u\n",
+        wait+1,pm,px,py,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,
+        s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+        s->world.party.champions[2].hp.current);
+       }
+       lastGroupX=px;lastGroupY=py;lastGroupMap=pm;
+      }
      }
-     approach=1;fprintf(stderr,"Map8 GEM_ROUTE test cheat places party at Door122 south button and restores HP/mana\n");
+     g70map=locate_group(s,70,&g70x,&g70y,NULL);
+     fprintf(stderr,"Map8 Door122 natural approach result%d group70 map%d at%d,%d party%d,%d,d%d GT%u HP%u/%u/%u\n",
+      approach,g70map,g70x,g70y,s->world.party.mapX,s->world.party.mapY,
+      s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,
+      s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
     }
     int opened=0;
     fprintf(stderr,"Map8 alternate stair route Door122 south approach=%d party%d,%d,d%d DoorState%d group70map%d group71map%d group73map%d\n",
@@ -563,6 +635,13 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       edgeForward?northEdge.newMapX:-1,edgeForward?northEdge.newMapY:-1,*door122&7);
      int northOf122=dm1fd_walk_to_square(s,map,3,21);
      int eastOf132=northOf122&&dm1fd_walk_to_square(s,map,8,12);
+     if(northOf122&&!eastOf132){
+      for(int wait=0;wait<128&&!eastOf132&&dm1iron_party_alive(s)&&dm1wt_poison(s);wait++){
+       if(dm1fd_plan_square(s,map,8,12,NULL,0))
+        eastOf132=dm1fd_walk_to_square(s,map,8,12);
+       else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+      }
+     }
      int g70x=-1,g70y=-1,g71x=-1,g71y=-1,g73x=-1,g73y=-1;
      int g70m=locate_group(s,70,&g70x,&g70y,NULL),g71m=locate_group(s,71,&g71x,&g71y,NULL),g73m=locate_group(s,73,&g73x,&g73y,NULL);
      int freeAction=-1,liveAction=-1;
@@ -582,22 +661,12 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
       fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
      }
-     if(!secondOpen&&(*door132&7)==4&&s->world.things->doors[132].button==1){
-      s->world.party.mapIndex=map;s->world.party.mapX=8;s->world.party.mapY=12;s->world.party.direction=3;
-      for(int h=0;h<s->world.party.championCount;h++){
-       s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
-       s->world.party.champions[h].mana.current=s->world.party.champions[h].mana.maximum;
-      }
-      fprintf(stderr,"Map8 CHEAT resources restored and party placed east of Door132 at8,12 facing west\n");
-      M11_GameView_Draw(s,fb,320,200);
-      secondOpen=dm1heal_click(s,fb,167,81);
-      for(int wait=0;secondOpen&&wait<64&&(*door132&7);wait++)
-       if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
-      fprintf(stderr,"Map8 CHEAT pose then original Door132 button click%d state%d HP%u/%u/%u mana%u/%u/%u\n",
-       secondOpen,*door132&7,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
-       s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,
-       s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current);
-     }
+     if(!secondOpen)fprintf(stderr,"Map8 Door132 natural obstruction party%d,%d,d%d terrain%d live%d group73map%d at%d,%d doorState%d HP%u/%u/%u\n",
+      s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+      dm1fd_plan_square(s,map,8,12,NULL,1),dm1fd_plan_square(s,map,8,12,NULL,0),
+      locate_group(s,73,&g73x,&g73y,NULL),g73x,g73y,*door132&7,
+      s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,
+      s->world.party.champions[2].hp.current);
      if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")&&secondOpen&&(*door132&7)==0){
       unsigned char *door133=&s->world.dungeon->tiles[map].squareData[18*s->world.dungeon->maps[map].height+31];
       s->world.party.mapX=17;s->world.party.mapY=31;s->world.party.direction=1;
@@ -632,18 +701,64 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       for(int wait=0;stepped&&wait<4;wait++)
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
       int chestAtPit=chain_has(s,map,9,7,0x2405u);
-      int walkedToChest=chestAtPit&&dm1fd_walk_to_square(s,map,9,7);
-      int chestPickup=walkedToChest&&
-       M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
-       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
       fprintf(stderr,"Map8 after Door122/132 chest-route pose%d,%d,d%d terrainToSensor252=%d live=%d walked=%d stepped=%d sensor=%d pit28,0=%02x chest-at-pit=%d\n",
        s->world.party.mapX,s->world.party.mapY,s->world.party.direction,terrainToSensor,liveToSensor,walked,stepped,
        s->world.things->sensors[252].value,
        s->world.dungeon->tiles[map].squareData[28*s->world.dungeon->maps[map].height],
        chestAtPit);
-      fprintf(stderr,"Map8 after sensor252 natural movement to chest walked=%d picked=%d pose%d,%d,d%d hand%04x\n",
-       walkedToChest,chestPickup,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
-       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
+      FD_REQUIRE(chestAtPit&&s->world.things->sensors[252].sensorType==0,
+       "the original floor sensor deposits the unique chest above the lower pit");
+      if(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)
+       FD_REQUIRE(dm1gem_store(s,fb),"ordinary inventory input frees the leader hand for the chest");
+      FD_REQUIRE(dm1fd_walk_to_square(s,map,11,12)&&dm1cavern_face(s,0)&&
+       M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+       pose(s,7,3,5,0),"ordinary up stair returns to the original upper pit level");
+      FD_REQUIRE(dm1fd_walk_to_square(s,7,1,2)&&dm1cavern_face(s,0),
+       "ordinary movement reaches the upper pit above the chest");
+      FD_REQUIRE(dm1cavern_wait_step_gate(s)&&
+       M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+       pose(s,map,9,7,0),"ordinary upper-pit fall lands on the original chest square");
+      int chestPickup=0;
+      for(int item=0;item<16&&!chestPickup;item++){
+       M11_GameView_Draw(s,fb,320,200);
+       FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,
+        "ordinary floor input removes the chest pile's visible top item");
+       unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+       chestPickup=(held&0x3fffu)==0x2405u;
+       if(!chestPickup)FD_REQUIRE(held!=THING_NONE&&dm1gem_store(s,fb),
+        "ordinary inventory input stores an item above the chest");
+      }
+      FD_REQUIRE(chestPickup&&!chain_has(s,map,9,7,0x2405u)&&dm1cavern_owners(s,0x2405u)==1,
+       "ordinary floor input picks up the unique original chest");
+      if(s->inventoryPanelActive)
+       FD_REQUIRE(dm1heal_close_inventory(s,fb,s->dm1InventoryChampionOrdinal-1),
+        "ordinary input closes the prior inventory panel");
+      if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE)
+       FD_REQUIRE(dm1heal_open_inventory(s,fb,0)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+        dm1gem_store(s,fb),"ordinary inventory input clears the chest action hand");
+      FD_REQUIRE(dm1heal_open_inventory(s,fb,0)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+       s->v1OpenChestSlotsValid&&(s->v1OpenChestThing&0x3fffu)==0x2405u,
+       "ordinary inventory input places and opens the original chest");
+      int gemSlot=-1;
+      for(int n=0;n<8;n++)if((s->v1OpenChestSlots[n]&0x3fffu)==0x2848u)gemSlot=n;
+      int gemX=0,gemY=0,gemW=0,gemH=0;
+      FD_REQUIRE(gemSlot>=0&&M11_GameView_GetV1ChestSlotBoxZone(gemSlot,&gemX,&gemY,&gemW,&gemH)&&
+       dm1heal_click(s,fb,gemX+gemW/2,33+gemY+gemH/2)&&dm1heal_close_inventory(s,fb,0)&&
+       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+       dm1cavern_owners(s,0x2848u)==1,"ordinary chest input extracts its unique Green Gem");
+      FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_DROP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+       chain_has(s,map,9,7,0x2848u)&&s->world.things->sensors[253].sensorType==0,
+       "ordinary floor drop activates the Green Gem sensor at the lower pit");
+      unsigned char *door98=&s->world.dungeon->tiles[map].squareData[9*s->world.dungeon->maps[map].height+8];
+      for(int wait=0;wait<64&&(*door98&7);wait++)
+       FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
+        "native Door98 timer advances with the party alive");
+      FD_REQUIRE((*door98&7)==0&&M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+       dm1fd_walk_to_square(s,map,9,9),"ordinary pickup retrieves the Gem and crosses open Door98");
+      fprintf(stderr,"Map8 original upper-pit chest pickup succeeded; Door98 open pose%d,%d,d%d GT%u chestOwners%d gemOwners%d\n",
+       s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,
+       dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
       int action=-1,stairX=-1,stairY=-1;
       int stairReachable=dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);
       fprintf(stderr,"Map8 CHEST_ROUTE down stair reachable%d at%d,%d action%d party%d,%d,d%d\n",
@@ -658,203 +773,27 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
        fprintf(stderr,"Map9 CHEST_ROUTE arrival%d,%d,d%d chest%04x map%d at%d,%d\n",
         s->world.party.mapX,s->world.party.mapY,s->world.party.direction,0x2405,chestMap,chestX,chestY);
        dm1fd_report_frontier(s,9);
-      }else if(stairReachable){
-       struct PartyState_Compat approach=s->world.party,edgeParty;
-       struct MovementResult_Compat edge;struct StairsTransitionResult_Compat stairs;
-       approach.mapIndex=map;approach.mapX=9;approach.mapY=5;approach.direction=1;
-       s->world.party.mapIndex=approach.mapIndex;s->world.party.mapX=approach.mapX;
-       s->world.party.mapY=approach.mapY;s->world.party.direction=approach.direction;
-       fprintf(stderr,"Map8 CHEST_ROUTE CHEAT pose adjacent to stair at9,5,d1; final edge uses ordinary M11 input\n");
-       edgeParty=approach;
-       int entered=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&edgeParty,MOVE_FORWARD,&edge)&&
-        edge.newMapIndex==map&&edge.newMapX==stairX&&edge.newMapY==stairY;
-       if(entered){
-        edgeParty.mapX=edge.newMapX;edgeParty.mapY=edge.newMapY;edgeParty.direction=edge.newDirection;
-        entered=F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&edgeParty,&stairs)&&
-         stairs.transitioned&&!stairs.stairUp&&stairs.toMapIndex==9;
-       }
-       int handed=entered&&M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
-        s->world.party.mapIndex==9&&s->world.party.mapX==stairs.newMapX&&s->world.party.mapY==stairs.newMapY;
-       fprintf(stderr,"Map8 CHEST_ROUTE cheated approach, authentic stair edge and M11 handoff=%d arrival%d,%d,d%d\n",
-        handed,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
-       if(handed){
-        int chestMap=-1,chestX=-1,chestY=-1;
-        for(int mi=0;mi<s->world.dungeon->header.mapCount;mi++)
-         for(int yy=0;yy<s->world.dungeon->maps[mi].height;yy++)
-          for(int xx=0;xx<s->world.dungeon->maps[mi].width;xx++)
-           if(chain_has(s,mi,xx,yy,0x2405u)){chestMap=mi;chestX=xx;chestY=yy;}
-        fprintf(stderr,"Map9 CHEST_ROUTE arrival%d,%d,d%d chest%04x map%d at%d,%d\n",
-         s->world.party.mapX,s->world.party.mapY,s->world.party.direction,0x2405,chestMap,chestX,chestY);
-        dm1fd_report_frontier(s,9);
-        static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-        const struct DungeonMapDesc_Compat *m9=&s->world.dungeon->maps[9];
-        for(int sx=0;sx<m9->width;sx++)for(int sy=0;sy<m9->height;sy++){
-         if(((s->world.dungeon->tiles[9].squareData[sx*m9->height+sy]>>5)&7)!=DUNGEON_ELEMENT_STAIRS)continue;
-         struct PartyState_Compat on=s->world.party;struct StairsTransitionResult_Compat up;
-         on.mapIndex=9;on.mapX=sx;on.mapY=sy;
-         if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&on,&up)||!up.transitioned||!up.stairUp||up.toMapIndex!=8)continue;
-         for(int d=0;d<4;d++){
-          int ax=sx-dx[d],ay=sy-dy[d],first=-1;
-          int route=ax>=0&&ay>=0&&ax<m9->width&&ay<m9->height&&dm1fd_plan_square(s,9,ax,ay,&first,0);
-          fprintf(stderr,"Map9 CHEST_ROUTE up stair%d,%d approach%d at%d,%d liveReachable%d first%d target8:%d,%d,d%d\n",
-           sx,sy,d,ax,ay,route,first,up.newMapX,up.newMapY,up.newDirection);
-         }
-         if(up.newMapX>=0&&up.newMapY>=0&&up.newMapX<s->world.dungeon->maps[8].width&&
-            up.newMapY<s->world.dungeon->maps[8].height){
-          static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};
-          struct PartyState_Compat saved=s->world.party;int reach[4]={0},terrain[4]={0};
-          s->world.party.mapIndex=8;s->world.party.mapX=up.newMapX;
-          s->world.party.mapY=up.newMapY;s->world.party.direction=up.newDirection;
-          for(int side=0;side<4;side++){
-           reach[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,0);
-           terrain[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,1);
-          }
-          fprintf(stderr,"Map9 CHEST_ROUTE return landing8:%d,%d,d%d pocketLive%d/%d/%d/%d terrain%d/%d/%d/%d\n",
-           up.newMapX,up.newMapY,up.newDirection,reach[0],reach[1],reach[2],reach[3],
-           terrain[0],terrain[1],terrain[2],terrain[3]);
-          s->world.party=saved;
-         }
-        }
-        /* First try the hintbook's F return stair, which lands beside the
-         * dropped chest at map8 (10,5). */
-        int fApproach=dm1fd_walk_to_square(s,9,12,1)&&dm1cavern_face(s,0);
-        int fReturn=fApproach&&M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
-         s->world.party.mapIndex==8&&s->world.party.mapX==10&&s->world.party.mapY==5;
-        int fLandingMap=s->world.party.mapIndex,fLandingX=s->world.party.mapX;
-        int fLandingY=s->world.party.mapY,fLandingDirection=s->world.party.direction;
-        int adjacentReachable[4]={0},adjacentTerrain[4]={0},adjacentWalked[4]={0},chestPick=0;
-        int neighborX[4]={9,10,9,8},neighborY[4]={6,7,8,7};
-        for(int side=0;fReturn&&side<4;side++){
-         adjacentReachable[side]=dm1fd_plan_square(s,8,neighborX[side],neighborY[side],NULL,0);
-         adjacentTerrain[side]=dm1fd_plan_square(s,8,neighborX[side],neighborY[side],NULL,1);
-         adjacentWalked[side]=adjacentReachable[side]&&dm1fd_walk_to_square(s,8,neighborX[side],neighborY[side]);
-         if(adjacentWalked[side]&&chain_has(s,8,9,7,0x2405u)&&dm1cavern_face(s,side)){
-          M11_Dm1FloorItemHostPresentationReceipt floorReceipt;
-          M11_GameView_Draw(s,fb,320,200);
-          M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorReceipt);
-          if(floorReceipt.valid&&floorReceipt.floorItemLane&&
-             dm1heal_click(s,fb,floorReceipt.destinationX+floorReceipt.destinationW/2,
-              floorReceipt.destinationY+floorReceipt.destinationH/2)&&
-             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u)chestPick=1;
-         }
-         fprintf(stderr,"Map9 CHEST_ROUTE adjacent%d at%d,%d reachable%d walked%d party%d,%d,d%d tile%02x pick%d\n",
-          side,neighborX[side],neighborY[side],adjacentReachable[side],adjacentWalked[side],
-          s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
-          s->world.dungeon->tiles[8].squareData[neighborX[side]*s->world.dungeon->maps[8].height+neighborY[side]],chestPick);
-         if(chestPick)break;
-        }
-        int tpApproachX[4]={12,13,12,11},tpApproachY[4]={4,5,6,5},tpFacing[4]={2,3,0,1};
-        unsigned short tpThing=fReturn?F0511_DUNGEON_GetSquareFirstThing_Compat(
-         s->world.dungeon,s->world.things,8,12,5):THING_NONE;
-        int tpIndex=THING_GET_INDEX(tpThing);struct DungeonTeleporter_Compat *tp=NULL;
-        if(fReturn&&THING_GET_TYPE(tpThing)==THING_TYPE_TELEPORTER&&tpIndex<s->world.things->teleporterCount)
-         tp=&s->world.things->teleporters[tpIndex];
-        fprintf(stderr,"Map9 CHEST_ROUTE teleporter165 tile%02x rawThing%04x scope%d target%d:%d,%d rotation%d absolute%d\n",
-         s->world.dungeon->tiles[8].squareData[12*s->world.dungeon->maps[8].height+5],tpThing,
-         tp?tp->scope:-1,tp?tp->targetMapIndex:-1,tp?tp->targetMapX:-1,tp?tp->targetMapY:-1,
-         tp?tp->rotation:-1,tp?tp->absoluteRotation:-1);
-        for(int side=0;fReturn&&side<4;side++){
-         int approach=dm1fd_plan_square(s,8,tpApproachX[side],tpApproachY[side],NULL,0);
-         int walked=approach&&dm1fd_walk_to_square(s,8,tpApproachX[side],tpApproachY[side]);
-         int entered=0;
-         if(walked&&dm1cavern_face(s,tpFacing[side]))
-          entered=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
-         fprintf(stderr,"Map9 CHEST_ROUTE teleporter approach%d at%d,%d reachable%d walked%d entered%d arrival%d:%d,%d,d%d\n",
-          side,tpApproachX[side],tpApproachY[side],approach,walked,entered,
-          s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
-         if(entered&&(s->world.party.mapIndex!=8||s->world.party.mapX==12&&s->world.party.mapY==5))break;
-        }
-        int cheatAdjacentPick=0;
-        if(fReturn&&!chestPick&&chain_has(s,8,9,7,0x2405u)){
-         s->world.party.mapIndex=s->world.partyMapIndex=s->world.newPartyMapIndex=8;
-         s->world.party.mapX=8;s->world.party.mapY=7;s->world.party.direction=0;
-         int faced=dm1cavern_face(s,1);
-         M11_Dm1FloorItemHostPresentationReceipt floorReceipt;
-         M11_GameView_Draw(s,fb,320,200);
-         M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorReceipt);
-         int clicked=faced&&floorReceipt.valid&&floorReceipt.floorItemLane&&
-          dm1heal_click(s,fb,floorReceipt.destinationX+floorReceipt.destinationW/2,
-           floorReceipt.destinationY+floorReceipt.destinationH/2);
-         cheatAdjacentPick=clicked&&
-          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
-         fprintf(stderr,"Map9 CHEST_ROUTE TEST_CHEAT pose8,7 faceEast%d floorReceipt%d graphics%d click%d pick%d hand%04x\n",
-          faced,floorReceipt.valid&&floorReceipt.floorItemLane,floorReceipt.graphicsId,
-          clicked,cheatAdjacentPick,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
-        }
-        fprintf(stderr,"Map9 CHEST_ROUTE normal F return approach%d handoff%d arrival%d:%d,%d,d%d adjacentLive%d/%d/%d/%d terrain%d/%d/%d/%d pick%d hand%04x\n",
-         fApproach,fReturn,fLandingMap,fLandingX,fLandingY,fLandingDirection,
-         adjacentReachable[0],adjacentReachable[1],adjacentReachable[2],adjacentReachable[3],
-         adjacentTerrain[0],adjacentTerrain[1],adjacentTerrain[2],adjacentTerrain[3],chestPick,
-         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
-        /* Hintbook route uses the other return stair after the lower-floor gem.
-         * Skip map9 encounters only for this diagnostic, then retain the real
-         * F0702/F0705 and M11 stair handoff. */
-        s->world.party.mapIndex=s->world.partyMapIndex=s->world.newPartyMapIndex=9;
-        s->world.party.mapX=16;s->world.party.mapY=13;s->world.party.direction=0;
-        struct PartyState_Compat gemApproach=s->world.party,gemOn;struct MovementResult_Compat gemEdge;
-        struct StairsTransitionResult_Compat gemUp;
-        int gemReturn=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&gemApproach,MOVE_FORWARD,&gemEdge)&&
-         gemEdge.newMapIndex==9&&gemEdge.newMapX==16&&gemEdge.newMapY==12;
-        if(gemReturn){gemApproach.mapX=16;gemApproach.mapY=12;gemApproach.direction=gemEdge.newDirection;
-         gemReturn=F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&gemApproach,&gemUp)&&
-          gemUp.transitioned&&gemUp.stairUp&&gemUp.toMapIndex==8&&gemUp.newMapX==14&&gemUp.newMapY==17;}
-        if(gemReturn){
-         int stairInput=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
-          s->world.party.mapIndex==8&&s->world.party.mapX==14&&s->world.party.mapY==17;
-         if(stairInput){
-          unsigned char *door98=&s->world.dungeon->tiles[8].squareData[
-           9*s->world.dungeon->maps[8].height+8];
-          unsigned char *door100=&s->world.dungeon->tiles[8].squareData[
-           22*s->world.dungeon->maps[8].height+15];
-          unsigned char saved98=*door98,saved100=*door100;
-          static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};
-          for(int open100=0;open100<=1;open100++){
-           *door98=(unsigned char)(*door98&0xf8u);
-           *door100=open100?(unsigned char)(*door100&0xf8u):saved100;
-           int live[4]={0},terrain[4]={0};
-           for(int side=0;side<4;side++){
-            live[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,0);
-            terrain[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,1);
-           }
-           int sensorLive=dm1fd_plan_square(s,8,23,16,NULL,0);
-           int sensorTerrain=dm1fd_plan_square(s,8,23,16,NULL,1);
-           fprintf(stderr,"Map9 test-state G-return Door98=open Door100=%s party%d,%d,d%d adjacentLive%d/%d/%d/%d terrain%d/%d/%d/%d sensor283Live%d terrain%d sensorType%d value%d\n",
-            open100?"open":"closed",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
-            live[0],live[1],live[2],live[3],terrain[0],terrain[1],terrain[2],terrain[3],
-            sensorLive,sensorTerrain,s->world.things->sensors[283].sensorType,
-            s->world.things->sensors[283].value);
-          }
-          *door98=saved98;*door100=saved100;
-         }
-         int chestRoute=stairInput&&dm1fd_plan_square(s,8,9,7,NULL,0);
-         int chestWalk=chestRoute&&dm1fd_walk_to_square(s,8,9,7);
-         static const int pocketX[4]={9,10,9,8},pocketY[4]={6,7,8,7};
-         int pocketReach[4]={0},pocketTerrain[4]={0};
-         for(int side=0;stairInput&&side<4;side++){
-          pocketReach[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,0);
-          pocketTerrain[side]=dm1fd_plan_square(s,8,pocketX[side],pocketY[side],NULL,1);
-         }
-         int chestPick=chestWalk&&chain_has(s,8,9,7,0x2405u)&&
-          M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
-          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
-         fprintf(stderr,"Map9 CHEST_ROUTE CHEAT pose16,13 then authentic up stair=%d map8 arrival%d,%d,d%d chestRoute%d adjacentLive%d/%d/%d/%d terrain%d/%d/%d/%d walk%d pick%d hand%04x\n",
-          stairInput,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,chestRoute,
-          pocketReach[0],pocketReach[1],pocketReach[2],pocketReach[3],
-          pocketTerrain[0],pocketTerrain[1],pocketTerrain[2],pocketTerrain[3],chestWalk,chestPick,
-          DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
-        }
-       }
       }
+      FD_REQUIRE(stairReachable&&s->world.party.mapIndex==9,
+       "ordinary map8 movement and the original down stair reach map9 without a pose override");
       return 1;
      }
      int action=-1,stairX=-1,stairY=-1;
      int stairReachable=secondOpen&&(*door132&7)==0&&dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);
-     fprintf(stderr,"Map8 alternate stair route live-group stairReachable%d stair%d,%d firstAction%d party%d,%d,d%d group73map%d HP%u/%u/%u\n",
-      stairReachable,stairX,stairY,action,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
-      locate_group(s,73,NULL,NULL,NULL),s->world.party.champions[0].hp.current,
+     for(int wait=0;secondOpen&&(*door132&7)==0&&!stairReachable&&wait<128&&
+         dm1iron_party_alive(s)&&dm1wt_poison(s);wait++){
+      if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+      stairReachable=dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);
+     }
+     int staticAction=-1,staticStairX=-1,staticStairY=-1;
+     int staticStair=dm1fd_plan_down_stair(s,map,9,&staticAction,&staticStairX,&staticStairY,1);
+     fprintf(stderr,"Map8 alternate stair route live%d stair%d,%d first%d static%d stair%d,%d first%d party%d,%d,d%d group73map%d at%d,%d HP%u/%u/%u\n",
+      stairReachable,stairX,stairY,action,staticStair,staticStairX,staticStairY,staticAction,
+      s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+      locate_group(s,73,&g73x,&g73y,NULL),g73x,g73y,s->world.party.champions[0].hp.current,
       s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
      if(stairReachable&&dm1_pc34_floor_descend_real(s,map)){
-      fprintf(stderr,"Map8 CHEAT-assisted Door132 route reaches map9 by ordinary movement and native stair handoff\n");
+      fprintf(stderr,"Map8 assisted campaign reaches map9 through original Door132 and native stair input\n");
       return 1;
      }
     }
@@ -1061,6 +1000,24 @@ static int dm1_pc34_map7_solid_key_real(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"Map7 actual Solid178 Thing%04x collected at%d,%d GT%u\n",key,x,y,s->world.gameTick);return 1;
 }
 /* Door 152 is the buttonless exit from the Arena's northern key chamber. */
+static int dm1fd_arena_stow_action_hand(M11_GameViewState *s,unsigned char *fb,unsigned short weapon)
+{
+ return weapon!=THING_NONE&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==weapon&&
+  dm1cavern_owners(s,weapon)==1&&dm1heal_open_inventory(s,fb,1)&&
+  dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+  (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(weapon&0x3fff)&&
+  s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&
+  dm1heal_close_inventory(s,fb,1)&&dm1gem_store(s,fb)&&dm1cavern_owners(s,weapon)==1;
+}
+static int dm1fd_arena_equip_axe(M11_GameViewState *s,unsigned char *fb)
+{
+ return s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&
+  dm1cavern_owners(s,0x141e)==1&&dm1gem_retrieve(s,fb,0x141e)&&
+  dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+  (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==0x141e&&
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+  dm1heal_close_inventory(s,fb,1)&&dm1cavern_owners(s,0x141e)==1;
+}
 static int dm1fd_open_arena_exit(M11_GameViewState *s,unsigned char *fb)
 {
  const int map=7,xDoor=16,yDoor=5,index=152;
@@ -1072,27 +1029,46 @@ static int dm1fd_open_arena_exit(M11_GameViewState *s,unsigned char *fb)
   !s->world.things->doors[index].button&&s->world.things->doors[index].meleeDestructible&&
   s->world.things->doors[index].magicDestructible,"original Arena exit is a destructible buttonless door");
  memcpy(before,raw,4);
- FD_REQUIRE(dm1fd_walk_to_square(s,map,16,4)&&dm1cavern_face(s,2)&&
-  dm1g3_equip(s,fb,katana,0x141e),"ordinary movement and equipment put the original Axe at the Arena exit");
+ FD_REQUIRE(dm1fd_walk_to_square(s,map,16,4)&&dm1cavern_face(s,2),
+  "ordinary movement reaches and faces the original Arena exit");
  for(int attempt=0;attempt<32&&(*tile&7)==4;attempt++){
   if(s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/2){
+   unsigned short hand=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+   FD_REQUIRE(dm1fd_arena_stow_action_hand(s,fb,hand)&&
+    s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE,
+    "ordinary inventory input stows the original action-hand weapon before native REST");
    FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
-    "ordinary rest prepares Axe stamina");
+    "ordinary rest prepares Axe stamina with the action hand empty");
    for(int wait=0;wait<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4;wait++)
     (void)M11_GameView_AdvanceIdleTick(s);
    if(s->resting)(void)M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE);
+   FD_REQUIRE(!s->resting&&s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&
+    dm1cavern_owners(s,0x141e)==1,"ordinary REST ends with the original Axe still uniquely owned");
   }
   for(int wait=0;wait<128&&s->actionDisabledTicks[1];wait++)
    (void)M11_GameView_AdvanceIdleTick(s);
+  unsigned short hand=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+  FD_REQUIRE((hand==THING_NONE?dm1fd_arena_equip_axe(s,fb):
+   (hand&0x3fff)==0x141e?1:dm1g3_equip(s,fb,hand,0x141e))&&
+   (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==0x141e&&
+   dm1cavern_owners(s,0x141e)==1,
+   "ordinary inventory input equips the unique original Axe only after recovery");
   int x,y,w,h,row=-1;unsigned char actions[3];
-  FD_REQUIRE(dm1iron_party_alive(s)&&dm1gem_formation(s,fb)&&dm1iron_actor_can_reach(s)&&
-   M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&
+  FD_REQUIRE(dm1iron_party_alive(s)&&dm1gem_formation(s,fb)&&dm1iron_actor_can_reach(s),
+   "ordinary Axe fighter remains alive and source-reachable after formation");
+  FD_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&
    M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),
    "ordinary Axe action menu is available at the door");
   for(int a=0;a<3;a++)if(actions[a]==DM1_ACTION_CHOP||actions[a]==DM1_ACTION_SWING){row=a;break;}
   uint32_t tick=s->world.gameTick;
-  FD_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h)&&
-   dm1heal_click(s,fb,x+w/2,y+h/2)&&s->lastTickResult.closedDoorMelee.valid&&
+  int zone=row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h);
+  int click=zone?dm1heal_click(s,fb,x+w/2,y+h/2):0;
+  fprintf(stderr,"Map7 Door152 strike attempt%d actions%u,%u,%u row%d zone%d click%d tick%u->%u queue%d receiptValid%d receiptDoor%d receiptActor%d receiptAction%d\n",
+   attempt,actions[0],actions[1],actions[2],row,zone,click,tick,s->world.gameTick,
+   s->dm1V1MovementPipeline.commandQueue.count,s->lastTickResult.closedDoorMelee.valid,
+   s->lastTickResult.closedDoorMelee.doorThingIndex,s->lastTickResult.closedDoorMelee.championIndex,
+   s->lastTickResult.closedDoorMelee.actionIndex);
+  FD_REQUIRE(row>=0&&zone&&click&&s->lastTickResult.closedDoorMelee.valid&&
    s->lastTickResult.closedDoorMelee.doorThingIndex==index,"actual Axe strike targets Door152");
   int queued=dm1g3_events(s,TIMELINE_EVENT_DOOR_DESTRUCTION,xDoor,yDoor,-1,tick+2);
   fprintf(stderr,"Map7 Door152 attempt%d action%d tick%u queued%d stamina%u tile%02x\n",

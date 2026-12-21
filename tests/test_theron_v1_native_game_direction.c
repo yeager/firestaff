@@ -295,6 +295,39 @@ static void check(const char *path,const char *md5)
         assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
             &vector)==THERON_NATIVE_GAME_TIMED_STEP);
         assert(host.cpu.pc==0xc328);
+        /* Exercise both authentic post-pose dispatch branches. */
+        for (unsigned a6=0;a6<2;a6++) {
+            ram[0xa6]=(uint8_t)a6;
+            host.cpu.pc=0xc328;
+            const unsigned cc[]={4,a6?2u:4u,4};
+            for (unsigned j=0;j<3;j++) {
+                uint64_t start=line.master.elapsed_master;
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                    10000,&vector)==THERON_NATIVE_GAME_TIMED_STEP);
+                assert(line.master.elapsed_master==start+3u*cc[j]);
+            }
+            assert(host.cpu.pc==(a6?0xc446u:0xc435u));
+        }
+        /* Count adjustment can wrap the low byte, borrow from the
+         * high byte, and select either the draw or next command path. */
+        for (unsigned sample=0;sample<4;sample++) {
+            const uint8_t low[]={0,1,2,0}, high[]={0,0,1,1};
+            ram[0xb8]=low[sample]; ram[0xb9]=high[sample];
+            host.cpu.pc=0xc435;
+            const unsigned steps=low[sample]?6u:7u;
+            for (unsigned j=0;j<steps;j++) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                    10000,&vector)==THERON_NATIVE_GAME_TIMED_STEP);
+            }
+            assert(host.cpu.pc==(sample==1?0xc446u:0xc443u));
+            if (sample!=1) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,
+                    10000,&vector)==THERON_NATIVE_GAME_TIMED_STEP);
+                assert(host.cpu.pc==0xc23bu);
+            }
+            assert(ram[0xb8]==(uint8_t)(low[sample]-1u));
+            assert(ram[0xb9]==(uint8_t)(high[sample]-(low[sample]==0u)));
+        }
         host.cpu=(TheronV1ColdCpu){0xc2c1,0x11,0,0,0x04,0xeb};
         const uint16_t ground_pcs[]={0xc2c1,0xc70c,0xc70e,0xc710,0xc712};
         const unsigned ground_clocks[]={7,4,4,4,7};
@@ -1256,8 +1289,15 @@ static void check(const char *path,const char *md5)
         /* JP natural motion receipt observed 02/03 -> 01/03 with
          * staged bytes 01/03. Other CPU fields are test fixtures. */
         ram[0xb4]=1; ram[0xb5]=3; ram[0x40]=2; ram[0x41]=3;
+        uint64_t commit_start=line.master.elapsed_master;
         assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
             &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(game.scene_tii.active && host.cpu.pc==0xc1fc &&
+            ram[0x40]==2 && line.master.elapsed_master==commit_start);
+        for (unsigned j=0;j<10 && game.scene_tii.active;j++)
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,
+                &vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(!game.scene_tii.active && line.master.elapsed_master==commit_start+87u);
         assert(host.cpu.pc==0xc203 && host.cpu.sp==0xf0 && host.cpu.a==3 &&
             host.cpu.x==7 && host.cpu.y==9 && host.cpu.p==4 &&
             ram[0x40]==1 && ram[0x41]==3 && ram[0x1f0]==9 &&

@@ -1,5 +1,135 @@
 # Unreleased development notes
 
+- Preserve CSB inscription dispatch when a wall sensor selects text from another face.
+
+- Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.
+
+- Correct DM2 DOS alcove item offsets using the original slot displacement table. An authentic-media viewport regression covers one visible alcove pose; full DOS pixel parity remains open.
+
+- Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.
+
+- Preserve held native Theron input across mode changes and extend regional display continuation. Strict gameplay remains partial.
+
+- Preserve native Theron BRAM save targets through links and extend regional startup returns. Strict gameplay remains partial.
+
+- Extend native Theron outline returns and BRAM cursor handling. Strict gameplay remains partial.
+
+- Extend native Theron regional startup drawing and replay provenance. Dungeon play remains unverified.
+
+- Extend native Theron populated BRAM service and regional drawing paths. Strict gameplay remains partial.
+
+- Extend native Theron live outline dispatch and BRAM menu initialization. Strict gameplay remains partial.
+
+- Extend native Theron regional startup list returns and US outline frame handling. Strict gameplay remains partial.
+
+- Extend native Theron outline frames and populated BRAM startup directory handling. Strict gameplay remains partial.
+
+- Extend native Theron second-outline drawing frame handling. Strict gameplay remains partial.
+
+- Extend native Theron US drawing dispatch and qualify gameplay input mode. Strict gameplay remains partial.
+
+- Extend native Theron JP row and horizontal drawing returns. Strict gameplay remains partial.
+
+- Extend native Theron regional drawing gateways and their clocked returns. Strict gameplay remains partial.
+
+- Extend the native Theron JP far gateway and its saved-frame return. Strict gameplay remains partial.
+
+- Extend native Theron low-bank returns, preserve short controller input and retain valid pending BRAM saves after interrupted writes. Strict gameplay remains partial.
+
+- Extend native Theron product returns and prevent keyboard turns from triggering mouse clicks. Strict gameplay remains partial.
+
+- Extend native Theron product handoffs, held mouse input and BRAM temporary-file recovery. Strict gameplay remains partial.
+
+- Extend native Theron regional startup paths and guard duplicate input events. Strict gameplay remains partial.
+
+- Extend native Theron low-frame address and JP object paths. Strict gameplay remains partial.
+
+- Extend native Theron tile transfers and US glyph copy returns. Strict gameplay remains partial.
+
+- Extend native Theron low-frame caller returns. Strict gameplay remains partial.
+
+- Extend native Theron row and renderer handoffs and require source-qualified US movement evidence. Strict gameplay remains partial.
+
+- Extend the native Theron low-JP object direction frame. Strict gameplay remains partial.
+
+- Correct native Theron low-frame handoffs. Strict gameplay remains partial.
+
+- Extend native Theron regional descriptor loops. Strict gameplay remains partial.
+
+- Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+
+- Preserve the CSB front inscription when selecting its viewport presentation.
+
+- Draw both native halves of DM1 front stairs under the party.
+
+- Allow the DM2 HUD plan to retain all four champions and active arrow commands.
+
+- Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
+
+- Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.
+
+- Align DM2 FM Towns disabled HUD overlay phase to the source button group.
+
+- Render DM1 MEDIA009 magic footprints from the active scent window.
+
+- Use native MEDIA009 ceiling-pit frames for DM1 Atari and Amiga.
+
+- Render source-selected DM2 outer-lane wall ornaments, including clipped side faces; original-executable pixel parity remains open.
+
+- Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.
+
+- Preserve the DM2 FM Towns normal name color during champion selection.
+
+- Bind the DM2 FM Towns HUD selection to the source event hero.
+
+- Render DM1 PC magic footprints from the active scent window.
+
+- Restore source-font champion names in the DM2 FM Towns HUD.
+
+- Resolve CSB FM Towns entrance clicks from the selected language layout.
+
+- Match DM1 PC champion-name selection hit zones to ReDMCSB.
+
+- Clear DM2 FM Towns squad wells using the source rectangle before drawing icons.
+
+- Restore native CSB FM Towns English message scrolling and staged text.
+
+- Match center footprint orientation to DM1 PC 3.4 source parity.
+
+- Allow CSB FM Towns English and Japanese DSA messages to contain line feeds.
+
+- Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.
+
+- Preserve DM2 HUD pane pixels outside the source-scaled stat fill and its shadow.
+
+- Correct native bitmap clipping for right-side DM1 PC 3.4 floor ornaments.
+
+- Stop drawing floor items stored on DM2 DOS wall tiles in the opening corridor. Original-media tests cover the item receipts and both presented viewport poses; wall ornaments and full original-frame parity remain open.
+
+- Preserve the FM Towns dead champion pane without live status strips.
+
+- Clear the dying CSB acting champion on Amiga and FM Towns, including when the action hand is empty.
+
+- Correct right-side DM1 PC 3.4 stair mirroring.
+
+- Match the DM2 PC selected champion HUD to the source dead-champion branch.
+
+- Correct right-side DM1 PC 3.4 floor-pit mirroring.
+
+- Show the source champion name for held CSB F31J bones, using the Japanese text mode.
+
+- Preserve the underlying viewport through black DM1 PC 3.4 teleporter field pixels.
+
+- Correct DM1 PC 3.4 random wall and floor ornament arithmetic.
+
+- Restore DM2 source-owned teleporter haze and per-cell placement, honoring active and visible tile flags. Retail DOS render checks cover visible and invisible tiles. Full original-frame parity remains unverified.
+
+- Use SKProject's packed special-effects blitter and shared RNG for maskless DM2 DOS teleporter fields. Original-frame pixel parity remains unverified.
+
+- Extend the packed DM2 teleporter effect to original PICST masks and mirrors, including odd-width mask crops.
+
+- Draw authenticated live DM2 Fireball pixels at their indoor source slot beyond the player tile.
+
 - Restore CSB monster reactions to physical hits and misses, including Freeze Life handling.
 
 - Restore the native CSB Atari foreground stair halves.
@@ -41,6 +171,16 @@
 ---
 
 # Firestaff v3.0.600
+
+- Extend native Theron low-frame glyph and renderer returns. Strict gameplay remains partial.
+
+- Extend native Theron pose and glyph returns. Strict gameplay remains partial.
+
+- Correct native Theron JP bridge dispatch. Strict replay remains partial.
+
+- Extend native Theron regional pose paths and correct shared transfer routing. Strict gameplay remains partial.
+
+- Extend native Theron pose tails and clock the position transfer. Strict gameplay remains partial.
 
 - Extend native Theron JP tile branches and US tile adjustment. Strict gameplay remains partial.
 
@@ -113,6 +253,8 @@ This release covers the changes since v3.0.500. Original game media, saves and f
 - Extend native Theron timed pose tile transfers. Strict gameplay remains partial.
 
 ## User-facing changes
+
+- CSB now remains resting when an explosion or projectile deals zero scaled damage, following the original damage routine.
 
 - `Dungeon Master DOS`: Extend the normal-resource original-media replay through the map 3 Door55/Door54 route and prisoner release. Native input retires the generated Worms, uses paid potions, and transports four source-owned resident groups. A separate resource-assisted Hall-of-Champions replay reaches authenticated END phase 4.
 - `DM1 Modern creature studies`: Add editable Pain Rat, animated armour and stalking Giant Scorpion 3D studies with exported meshes and animation checks. These assets are studies and do not establish native runtime integration.

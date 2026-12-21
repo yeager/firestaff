@@ -794,6 +794,29 @@ static int joy_step(TheronV1NativeGameTimed *g,TheronV1CpuClockSpeed speed,uint6
 
 /* Two-byte command copies use the same resumable RAM transfer clock
  * as the outline. The CPU remains at the TII until the transfer completes. */
+/* The position commit copies the staged coordinates to the live actor.
+ * The CPU remains at $C1FC until all memory-transfer clocks have elapsed. */
+static bool scene_pose_commit_tii_begin(TheronV1NativeGameTimed *g,
+    TheronV1CpuClockSpeed speed)
+{
+    TheronV1ColdStage2Timed *t=g->timed;
+    TheronV1SceneColdMappedBus *b=&t->host->bus;
+    const TheronV1ColdCpu *cpu=&t->host->cpu;
+    static const uint8_t code[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
+    uint8_t v;
+    if (!g->direction_enabled || g->scene_tii.active || g->irq.entered ||
+        cpu->pc!=0xc1fcu || (cpu->p&0x28u) || b->mpr[1]!=0xf8u ||
+        b->mpr[6]!=0x6eu) return false;
+    for (unsigned j=0;j<sizeof code;j++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(cpu->pc+j),&v) ||
+            v!=code[j]) return false;
+    unsigned ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
+    g->scene_tii=(TheronV1NativeLoadedTia){.src=0x20b4u,.dst=0x2040u,.mode=3,
+        .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+    memcpy(g->scene_tii.mpr,b->mpr,sizeof g->scene_tii.mpr);
+    return true;
+}
+
 static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
     TheronV1CpuClockSpeed speed)
 {
@@ -875,7 +898,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if ((!g->scene_main_active &&
              !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
              !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
-             g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc2d5u)) ||
+             g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc2d5u) &&
+             !(g->direction_enabled && cpu->pc==0xc1fcu &&
+               g->scene_tii.mode==3u && g->scene_tii.src==0x20b4u &&
+               g->scene_tii.dst==0x2040u && g->scene_tii.len==2u &&
+               t->host->bus.mpr[6]==0x6eu)) ||
             g->irq.entered || g->scene_tii.ratio!=(speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u)) goto fault;
         TheronV1NativeTiaResult r=theron_v1_native_loaded_tia_step(
             &g->scene_tii,&t->host->bus,cpu,t->audio,budget);
@@ -2790,6 +2817,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         uint16_t at=cpu->pc;
+        if (at==0xc1fcu) {
+            if (!scene_pose_commit_tii_begin(g,speed)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         /* This block is entered only after the qualified tile return. */
         if (at>=0xc242u && at<=0xc258u) goto fault;
         if (at==0xc23fu && (!g->scene_chain_enabled ||

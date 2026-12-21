@@ -93,6 +93,27 @@ static void test_request_play(void)
     assert(sys.totalSoundRequests == 1);
 }
 
+static void test_signed_distance_volume(void)
+{
+    DM1_SoundSystem sys;
+    DM1_Sound_Init(&sys);
+    DM1_Sound_SetPartyPosition(&sys, 10, 10, 0, 0);
+    /* F0064: switch at distance 3 has volume 0. The higher-priority
+     * horn at distance 4 has volume -1 and must not replace it. */
+    DM1_Sound_RequestPlay(&sys, DM1_SND_SWITCH, 13, 10,
+                          DM1_MODE_PLAY_IF_PRIORITIZED);
+    assert(sys.pending.pendingSoundIndex == DM1_SND_SWITCH);
+    assert(sys.pending.pendingSoundVolume == 0);
+    DM1_Sound_RequestPlay(&sys, DM1_SND_BLOW_HORN, 14, 10,
+                          DM1_MODE_PLAY_IF_PRIORITIZED);
+    assert(sys.pending.pendingSoundIndex == DM1_SND_SWITCH);
+    DM1_Sound_PlayPending(&sys);
+    DM1_Sound_RequestPlay(&sys, DM1_SND_BLOW_HORN, 14, 10,
+                          DM1_MODE_PLAY_IF_PRIORITIZED);
+    assert(sys.pending.pendingSoundIndex == DM1_SND_BLOW_HORN);
+    assert(sys.pending.pendingSoundVolume == -1);
+}
+
 int main(void)
 {
     test_sound_constants();
@@ -105,7 +126,8 @@ int main(void)
     test_sound_name();
     test_sound_data();
     test_request_play();
+    test_signed_distance_volume();
 
-    puts("ok: DM1 sound system (Q-DM1-08) 10 tests passed");
+    puts("ok: DM1 sound system tests passed");
     return 0;
 }

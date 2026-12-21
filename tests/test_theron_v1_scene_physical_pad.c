@@ -93,13 +93,14 @@ int main(void)
         assert(q.mouse_fraction_x==0.25 && q.mouse_fraction_y==-0.25);
         assert(theron_v1_scene_physical_pad_mouse_button(&q,1,false,false));
         assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
+        assert(q.mouse.pending_x==0 && q.mouse.pending_y==0);
         assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.75f,-0.75f,0));
-        assert(q.mouse.pending_x==1 && q.mouse.pending_y==-1);
+        assert(q.mouse.pending_x==0 && q.mouse.pending_y==0);
         assert(theron_v1_scene_physical_pad_mouse_relative(&q,40000.0f,-40000.0f,0));
-        assert(q.mouse.pending_x==32768 && q.mouse.pending_y==-32769);
+        assert(q.mouse.pending_x==32767 && q.mouse.pending_y==-32768);
         assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
         assert(theron_v1_scene_physical_pad_mouse_relative(&q,NAN,INFINITY,0));
-        assert(q.mouse.pending_x==32768 && q.mouse.pending_y==-32769);
+        assert(q.mouse.pending_x==32767 && q.mouse.pending_y==-32768);
         assert(theron_v1_scene_physical_pad_mouse_relative(&q,0.5f,-0.5f,0));
         theron_v1_scene_physical_pad_disable_mouse(&q);
         assert(q.mouse_fraction_x==0 && q.mouse_fraction_y==0);
@@ -181,6 +182,32 @@ int main(void)
     theron_v1_scene_physical_pad_disable_mouse(&mouse);
     assert(!mouse.mouse_pending);
     assert(!theron_v1_scene_physical_pad_mouse_button(&mouse,1,true,true));
+    /* Focus loss drops unlatched host motion and mouse makes. A packet
+     * already latched on SEL-high and independent keyboard makes survive. */
+    {
+        TheronV1ScenePhysicalPad focus={0};
+        uint64_t now=10001;
+        assert(theron_v1_scene_physical_pad_enable_mouse(&focus,mouse_time,&now));
+        assert(theron_v1_scene_physical_pad_mouse_update(&focus,200,-200,1));
+        assert(theron_v1_scene_physical_pad_write(&focus,0x1ff000u,3));
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x38);
+        assert(focus.mouse.pending_x==73 && focus.mouse.pending_y==-73);
+        uint16_t packet=focus.mouse.shift;
+        assert(theron_v1_scene_physical_pad_mouse_button(&focus,2,true,true));
+        assert(theron_v1_scene_physical_pad_mouse_key_make(&focus,4));
+        assert(theron_v1_scene_physical_pad_mouse_button(&focus,1,false,false));
+        assert(!focus.mouse.pending_x && !focus.mouse.pending_y &&
+            !focus.mouse.buttons && !focus.mouse_pending && focus.mouse_key_pending==4 &&
+            focus.mouse.shift==packet);
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x31);
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x37);
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x3f);
+        now=20002;
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x30);
+        assert(!focus.mouse.shift && focus.mouse_key_pending==4);
+        assert(theron_v1_scene_physical_pad_write(&focus,0x1ff000u,0));
+        assert(theron_v1_scene_physical_pad_read(&focus,0x1ff000u,&v) && v==0x3b);
+    }
     /* The hardware writes payload bytes before updating its directory
      * checksum. An interrupted open latch must not reach host storage. */
     uint8_t committed[THERON_COLD_BUS_BACKUP_BYTES];

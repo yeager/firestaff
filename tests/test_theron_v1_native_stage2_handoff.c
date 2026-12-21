@@ -9,6 +9,8 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a!=0x1ff803u) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)a; (void)v; return true; }
+static uint8_t sample_held(void *context,uint8_t held)
+{ (void)held; return *(const uint8_t *)context; }
 static bool speed(void *c,bool h) { (void)c; (void)h; return true; }
 static bool scan(void *c,TheronV1HostScanEvent e,unsigned l,int f)
 { (void)c; (void)e; (void)l; (void)f; return true; }
@@ -97,6 +99,10 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_physical_pad_enable_master_mouse(&pad,&line.master.elapsed_master));
     assert(theron_v1_scene_physical_pad_mouse_update(&pad,20,-35,0x0a));
     assert(theron_v1_scene_physical_pad_write(&pad,0x1ff000u,3));
+    uint8_t sample_bits=1;
+    pad.held=0x91; pad.read_index=2; pad.mouse_pending=2; pad.mouse_key_pending=4;
+    pad.sample_held=sample_held; pad.sample_context=&sample_bits;
+    assert(theron_v1_scene_physical_pad_mouse_relative(&pad,0.5f,-0.5f,0x0a));
     assert(!theron_v1_native_stage2_handoff(out,p,&bus,&cpu,&storage,&pad,&clock,&vce,&control,speed,NULL,THERON_CPU_CLOCK_HIGH));
     assert(line.bound && !clock.faulted);
     cpu.pc=0x4002;
@@ -108,12 +114,22 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_set_backup(&out->runtime.host.bus,false));
     assert(!out->runtime.host.bus.backup_dirty && committed[8]==backup[0]);
     assert(out->runtime.line.timer==&timer && out->runtime.line.adpcm_dma==&dma);
-    assert(out->runtime.pad_attached && out->runtime.pad.held==0 && out->runtime.pad.select==3);
+    assert(out->runtime.pad_attached && out->runtime.pad.held==0x91 &&
+        out->runtime.pad.select==3 && out->runtime.pad.read_index==2 &&
+        out->runtime.pad.mouse_pending==2 && out->runtime.pad.mouse_key_pending==4 &&
+        out->runtime.pad.mouse_fraction_x==0.5 && out->runtime.pad.mouse_fraction_y==-0.5 &&
+        out->runtime.pad.sample_held==sample_held && out->runtime.pad.sample_context==&sample_bits);
     uint8_t mouse_value=0;
+    assert(theron_v1_scene_physical_pad_read(&out->runtime.pad,0x1ff000u,&mouse_value) &&
+        mouse_value==0x3f && out->runtime.pad.read_index==2);
+    out->runtime.pad.read_index=0;
     assert(theron_v1_scene_physical_pad_read(&out->runtime.pad,0x1ff000u,&mouse_value));
     assert(mouse_value==0x30 &&
         out->runtime.pad.mouse_clock_context==&out->runtime.line.master.elapsed_master);
     assert(out->runtime.pad.mouse.pending_x==20 && out->runtime.pad.mouse.pending_y==-35);
+    assert(theron_v1_scene_physical_pad_write(&out->runtime.pad,0x1ff000u,0));
+    assert(theron_v1_scene_physical_pad_read(&out->runtime.pad,0x1ff000u,&mouse_value) &&
+        mouse_value==0x30 && !out->runtime.pad.mouse_pending && !out->runtime.pad.mouse_key_pending);
     assert(out->runtime.host.cpu.pc==0x4002 && out->runtime.audio.audio==&audio);
     assert(theron_v1_host_audio_clock_advance(&out->runtime.audio,300,1,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
     assert(drive.now==1200);

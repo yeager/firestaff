@@ -44,6 +44,12 @@ unsigned csb_amiga_message_expire(CSB_AmigaMessageArea *area, uint32_t game_time
  * MSB-first). Source waits at F0045 are advanced synchronously; the caller
  * receives the number of VBlanks consumed to account for them in its clock.
  * Failure leaves the area unchanged. ASCII only. */
+/* F31E uses the same C015 dimensions but F0696 scrolls the complete
+ * seven-pixel row synchronously, without Amiga's VBlank animation. */
+int csb_fmtowns_en_message_print(CSB_AmigaMessageArea *area,
+    const uint8_t *font, size_t font_size, const char *text, uint8_t color,
+    uint32_t game_time);
+
 int csb_amiga_message_print(CSB_AmigaMessageArea *area,
     const uint8_t *font, size_t font_size, const char *text, uint8_t color,
     uint32_t game_time, unsigned *waited_vblanks);

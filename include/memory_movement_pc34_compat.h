@@ -65,6 +65,12 @@ struct PostMoveResolution_Compat {
     int partyKilledByFall;
 };
 
+/* Called after each pit level change, before the next chain hop. A native
+ * owner can apply F0324 damage or one rope-stamina payment in source order. */
+typedef int (*F0704_PitHopEffect_Compat)(void* context,
+    const struct PartyState_Compat* party, int mapIndex, int mapX, int mapY,
+    int hopOrdinal, struct PostMoveResolution_Compat* resolution);
+
 /*
  * Compute next direction after a turn.
  * Pure function, no side effects.
@@ -157,6 +163,13 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
     const struct DungeonThings_Compat* things,
     const struct PartyState_Compat* party,
     uint32_t gameTick,
+    struct PostMoveResolution_Compat* outResolution);
+
+int F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    const struct PartyState_Compat* party, uint32_t gameTick,
+    F0704_PitHopEffect_Compat pitEffect, void* pitContext,
     struct PostMoveResolution_Compat* outResolution);
 
 /* ---- Stairs transition resolution ---- */

@@ -1273,6 +1273,19 @@ static int csb_v1_boot_load_amiga_language_texts(CSB_V1_BootProfile *profile)
 
 /* M653 is the raw 1024x6 interface font. Bind the selected disk's item
  * before runtime text operations, including when GRAPHICS.DAT is loose. */
+/* TEXT.C loads M653 without expansion. F31E item 695 is a raw
+ * 768-byte bitmap in the selected GRAPHICS.DAT. */
+static int csb_v1_boot_bind_fmtowns_en_message_font(CSB_V1_BootProfile *profile)
+{
+    uint8_t font[768];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!profile || !profile->fmtowns_graphics_bytes ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(profile->fmtowns_graphics_bytes,
+            profile->fmtowns_graphics_size, 695u, font, sizeof(font), &receipt))
+        return 0;
+    return csb_v1_runtime_bind_amiga_message_font(&profile->runtime, font, sizeof(font));
+}
+
 static int csb_v1_boot_bind_amiga_message_font(CSB_V1_BootProfile *profile)
 {
     const uint8_t *graphics;
@@ -8203,12 +8216,19 @@ static int csb_v1_boot_runtime_execute_startup_entrance_pointer_from_snapshot_pc
             out_receipt);
         return 0;
     }
-    if (!csb_v1_startup_entrance_command_for_pointer_pc34(
-            facts.credits_active,
-            x,
-            y,
-            button_mask,
-            &command)) {
+    /* F31 C696 owns the native entrance boxes, including the shifted
+     * Japanese labels. Other editions retain their existing route. */
+    const CSB_V1_BootProfile *profile = snapshot->boot_profile;
+    int is_fmtowns = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+    int hit = is_fmtowns
+        ? csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+              profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+              facts.credits_active, x, y, button_mask, &command)
+        : csb_v1_startup_entrance_command_for_pointer_pc34(
+              facts.credits_active, x, y, button_mask, &command);
+    if (!hit) {
         csb_v1_startup_entrance_host_action_receipt_init_pc34(
             out_receipt);
         return 1;
@@ -10350,11 +10370,13 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     profile->runtime.utility_search_dir = profile->utility_search_root[0]
         ? profile->utility_search_root : profile->asset_root;
     profile->runtime.variant_id = profile->variant_id;
-    if ((profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
-        !csb_v1_boot_bind_amiga_message_font(profile)) {
+    if ((profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+         !csb_v1_boot_bind_fmtowns_en_message_font(profile)) ||
+        ((profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+          profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+          profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+          profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
+         !csb_v1_boot_bind_amiga_message_font(profile))) {
         csb_v1_runtime_cleanup(&profile->runtime);
         profile->state = CSB_V1_BOOT_STATE_ASSETS_READY;
         return -1;

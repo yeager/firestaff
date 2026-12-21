@@ -526,10 +526,12 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
                 if (!event(c,e)) return false;
             } else {
                 if (!bound_audio_range(c,toc,e.start,lba)) return false;
-                if (e.mode==THERON_CDDA_PAUSED || e.mode==THERON_CDDA_SEEK_PAUSE) {
-                    /* SAPEP resumes the current sector and sample position.
-                     * Shift its clock by the time paused. A still-pending
-                     * physical seek retains its original completion time. */
+                if (e.mode==THERON_CDDA_PAUSED || e.mode==THERON_CDDA_SEEK_PAUSE ||
+                    e.mode==THERON_CDDA_STOPPED) {
+                    /* SAPEP changes the mode without resetting read_sec
+                     * or CDDAReadPos, including after SILENT or a natural
+                     * endpoint. Shift the clock by the stopped interval.
+                     * A pending physical seek retains its completion time. */
                     uint64_t origin;
                     if (!playback_sector_tick(e,e.sector,&origin)) return false;
                     if (tick<origin) {
@@ -659,9 +661,10 @@ bool theron_v1_native_cdda_advance(TheronV1NativeCdda *c,uint64_t tick,bool *com
         uint64_t target=e.sector;
         if (e.mode==THERON_CDDA_PLAYING) {
             if (e.end<=e.start) return false;
-            /* Drive::read makes the drive inactive on reading end-1. */
-            if ((uint64_t)(e.end-e.start-1u)>UINT64_MAX-target) return false;
-            target+=e.end-e.start-1u;
+            /* PCE RunCDDA checks read_sec against the exclusive end
+             * only when all 588 samples of the current sector have played. */
+            if ((uint64_t)(e.end-e.start)>UINT64_MAX-target) return false;
+            target+=e.end-e.start;
         }
         if (e.mode==THERON_CDDA_PLAYING && e.finish_tick) at=e.finish_tick;
         else if (!playback_sector_tick(e,target,&at)) return false;
@@ -744,7 +747,7 @@ void theron_v1_native_cdda_sample(TheronV1NativeCdda *c,uint64_t tick,
     if (e.sector>UINT64_MAX/588u || sample<e.sector*588u) return;
     uint64_t offset=sample-e.sector*588u;
     uint64_t lba=(uint64_t)e.start+offset/588u;
-    if (!e.finish_tick && lba>=e.end-1u) return;
+    if (lba>=e.end && !e.finish_tick) return;
     for (unsigned i=0;i<2;i++) if (lba>=c->start[i] && lba<c->end[i]) {
         uint64_t pos=(lba-c->start[i])*2352u+(offset%588u)*4u;
         if (pos+4u>c->bytes[i]) return;

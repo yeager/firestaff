@@ -1,7 +1,6 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $59A3 and US $DA9E. Verify native movement.
-- Extend the qualified regional pose tile callers after JP $A27C and US $A1E9.
+- Continue strict cold replay at JP $D1A6 and US $BACD.
 - Verify native dungeon movement with keyboard and mouse using original media.
 - Verify automatic stage-completion saves and cold reload using original media.
 
@@ -4212,3 +4211,35 @@ save and reload.
 
 Continue direct startup at $4CA3/$3C59 and the second regional
 inline glyph calls at JP $DA40 and US $DA1E.
+
+Continue the JP $B920 and US $4F30 strict replay boundaries. Verify native
+dungeon movement and a game-driven persistent save and reload.
+
+Continue strict replay at JP $4EC3 and US $B9AD. Verify interactive native
+movement and game-driven persistent save and reload.
+
+Continue strict replay at JP $4EC3 and US $BA08. Verify interactive native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue strict replay at JP $4EFA and US $BA08. Verify interactive native
+movement and game-driven persistent save and reload.
+
+Continue strict replay at JP $4EDD and US $4F38. Verify interactive native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $4EFA and US $B9A3 boundaries. Reverify the corrected JP
+BRAM draw prefix before publication. Verify native movement and persistent
+game-driven save and reload from a cold launch.
+
+Continue the JP $DB02 and US $4ECF boundaries using region-specific
+original bytes and stack frames. Verify native movement and persistent
+game-driven save and reload from a cold launch.
+
+Continue the JP $DB02 and US $4F0B source handoffs. Verify interactive
+native movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $B8DF and US $4F0B boundaries. Verify interactive native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $B8DF and US $BACD strict boundaries. Verify native
+movement and game-driven persistent save and reload from a cold launch.

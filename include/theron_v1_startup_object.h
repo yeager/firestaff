@@ -15,6 +15,8 @@ typedef enum {
  * Dispatch the inline-copy helper at $453A/$4540 using its own owner. */
 TheronV1StartupObjectResult theron_v1_startup_object_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Validate the low-JP direction frame while the inline helper executes. */
+bool theron_v1_startup_object_low_jp_frame(TheronV1SceneColdMappedBus *);
 /* Validate the $D2ED inline-copy trampoline frame after its JSR. */
 bool theron_v1_startup_object_direction_helper_frame(
     TheronV1SceneColdMappedBus *,uint8_t sp,bool jp);

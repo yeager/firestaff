@@ -7,12 +7,21 @@ import json
 from pathlib import Path
 
 
-SCHEMA = 1
+SCHEMA = 2
 REQUIRED = (
     "CMakeLists.txt",
     "cmake/TheronNativeProvenance.cmake",
     "scripts/theron_native_provenance.py",
     "tests/test_theron_v1_native_frontend.c",
+    "src/shared/firestaff_zip_extract.c",
+    "include/asset_find_by_hash.h",
+    "include/asset_status_m12.h",
+    "include/config_m12.h",
+    "include/firestaff_cp932.h",
+    "include/firestaff_theron_media_classify.h",
+    "include/firestaff_zip_extract.h",
+    "include/fs_portable_compat.h",
+    "include/menu_input_m12.h",
 )
 
 

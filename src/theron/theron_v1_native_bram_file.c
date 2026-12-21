@@ -1,3 +1,7 @@
+#if defined(_WIN32) && (!defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
@@ -11,10 +15,14 @@
 #include "fs_portable_compat.h"
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#include <fcntl.h>
+#include <share.h>
+#include <sys/stat.h>
 #else
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -108,11 +116,52 @@ bool theron_v1_native_bram_game_valid(const uint8_t backup[THERON_NATIVE_BRAM_BY
 }
 
 
+bool theron_v1_native_bram_resolve(char *out,size_t size,const char *path)
+{
+    if (!out || !size || !path || !*path) return false;
+#ifdef _WIN32
+    /* Opening without FILE_FLAG_OPEN_REPARSE_POINT follows the link.
+     * Resolve before opening the lock or replacing the destination. */
+    DWORD attributes=GetFileAttributesA(path);
+    if (attributes!=INVALID_FILE_ATTRIBUTES) {
+        HANDLE h=CreateFileA(path,FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,
+            OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
+        if (h==INVALID_HANDLE_VALUE) return false;
+        char resolved[FSP_PATH_MAX];
+        DWORD n=GetFinalPathNameByHandleA(h,resolved,sizeof resolved,0);
+        CloseHandle(h);
+        if (!n || n>=sizeof resolved || n>=size) return false;
+        memcpy(out,resolved,(size_t)n+1u);
+        return true;
+    }
+    DWORD error=GetLastError();
+    if (error!=ERROR_FILE_NOT_FOUND && error!=ERROR_PATH_NOT_FOUND) return false;
+#else
+    struct stat st;
+    if (lstat(path,&st)==0) {
+        char *resolved=realpath(path,NULL);
+        if (!resolved) return false;
+        size_t n=strlen(resolved);
+        bool ok=n<size;
+        if (ok) memcpy(out,resolved,n+1u);
+        free(resolved);
+        return ok;
+    }
+    if (errno!=ENOENT) return false;
+#endif
+    size_t n=strlen(path);
+    if (n>=size) return false;
+    memmove(out,path,n+1u);
+    return true;
+}
+
+
 FILE *theron_v1_native_bram_lock(const char *path)
 {
-    char name[FSP_PATH_MAX];
-    if (!path || !*path) return NULL;
-    int n=snprintf(name,sizeof name,"%s.lock",path);
+    char name[FSP_PATH_MAX],resolved[FSP_PATH_MAX];
+    if (!theron_v1_native_bram_resolve(resolved,sizeof resolved,path)) return NULL;
+    int n=snprintf(name,sizeof name,"%s.lock",resolved);
     if (n<0 || (size_t)n>=sizeof name) return NULL;
     FILE *f=fopen(name,"ab");
     if (!f) return NULL;
@@ -133,7 +182,9 @@ bool theron_v1_native_bram_load(const char *path,
 {
     if (!path || !*path || !bytes || !exists) return false;
     *exists=false;
-    FILE *f=fopen(path,"rb");
+    char resolved[FSP_PATH_MAX];
+    if (!theron_v1_native_bram_resolve(resolved,sizeof resolved,path)) return false;
+    FILE *f=fopen(resolved,"rb");
     if (!f) return errno==ENOENT;
     uint8_t buffer[THERON_NATIVE_BRAM_BYTES];
     bool ok=fread(buffer,1,sizeof buffer,f)==sizeof buffer &&
@@ -145,6 +196,28 @@ bool theron_v1_native_bram_load(const char *path,
     return true;
 }
 
+/* Allocate a new file beside the destination. Old temporary files from
+ * interrupted saves must not exhaust a fixed sequence of filenames. */
+static FILE *open_backup_temp(const char *destination,char *path,size_t capacity)
+{
+    int n=snprintf(path,capacity,"%s.tmp.XXXXXX",destination);
+    if (n<0 || (size_t)n>=capacity) return NULL;
+#ifdef _WIN32
+    int fd;
+    if (_mktemp_s(path,capacity)!=0 ||
+        _sopen_s(&fd,path,_O_CREAT|_O_EXCL|_O_WRONLY|_O_BINARY,
+            _SH_DENYRW,_S_IREAD|_S_IWRITE)!=0) return NULL;
+    FILE *f=_fdopen(fd,"wb");
+    if (!f) { _close(fd); (void)remove(path); }
+#else
+    int fd=mkstemp(path);
+    if (fd<0) return NULL;
+    FILE *f=fdopen(fd,"wb");
+    if (!f) { close(fd); (void)remove(path); }
+#endif
+    return f;
+}
+
 bool theron_v1_native_bram_store(const char *path,
     const uint8_t bytes[THERON_NATIVE_BRAM_BYTES])
 {
@@ -153,17 +226,14 @@ bool theron_v1_native_bram_store(const char *path,
      * after a failed guest write. Never replace a good save with it. */
     if (!path || !*path || !bytes ||
         !theron_v1_native_bram_game_valid(bytes)) return false;
+    char resolved[FSP_PATH_MAX];
+    if (!theron_v1_native_bram_resolve(resolved,sizeof resolved,path)) return false;
+    path=resolved;
     uint8_t previous[THERON_NATIVE_BRAM_BYTES];
     if (!theron_v1_native_bram_load(path,previous,&exists) ||
         (exists && !theron_v1_native_bram_game_valid(previous))) return false;
     char temporary[FSP_PATH_MAX];
-    FILE *f=NULL;
-    for (unsigned i=0;i<32 && !f;i++) {
-        int n=snprintf(temporary,sizeof temporary,"%s.tmp-%u",path,i);
-        if (n<0 || (size_t)n>=sizeof temporary) return false;
-        f=fopen(temporary,"wbx");
-        if (!f && errno!=EEXIST) return false;
-    }
+    FILE *f=open_backup_temp(path,temporary,sizeof temporary);
     if (!f) return false;
 #ifndef _WIN32
     if (fchmod(fileno(f),0600)!=0) {

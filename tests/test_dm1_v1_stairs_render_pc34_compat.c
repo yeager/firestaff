@@ -61,6 +61,10 @@ static void expect_plan(const char *name,
 
 int main(void)
 {
+    expect_int("flip.left", dm1_v1_stairs_is_flipped_pc34(-2), 0);
+    expect_int("flip.center", dm1_v1_stairs_is_flipped_pc34(0), 0);
+    expect_int("flip.right", dm1_v1_stairs_is_flipped_pc34(1), 1);
+    expect_int("flip.outer_right", dm1_v1_stairs_is_flipped_pc34(2), 1);
     DM1_StairsRenderPlanPc34 plan;
 
     expect_int("plan.count", dm1_v1_stairs_render_plan_count_pc34(), 19);

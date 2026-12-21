@@ -590,6 +590,21 @@ int main(int argc,char **argv)
         assert(theron_v1_native_frontend_pad(s,0,false));
         assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
         assert(theron_v1_native_frontend_pad(s,0,true));
+        assert(!theron_v1_native_frontend_key_make(NULL,100,THERON_PAD_I));
+        assert(!theron_v1_native_frontend_key_make(s,100,0));
+        /* Duplicate host makes cannot re-arm a consumed button. */
+        assert(theron_v1_native_frontend_key_make(s,100,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3e);
+        assert(theron_v1_native_frontend_key_make(s,100,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        theron_v1_native_frontend_key_release(s,100);
+        /* Capacity exhaustion must leave the guest input latch untouched. */
+        for(unsigned i=0;i<32u;i++)
+            assert(theron_v1_native_frontend_key_make(s,200u+i,THERON_PAD_I));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3e);
+        assert(!theron_v1_native_frontend_key_make(s,999,THERON_PAD_II));
+        assert(theron_v1_scene_physical_pad_read(p,0x1ff000u,&value) && value==0x3f);
+        for(unsigned i=0;i<32u;i++) theron_v1_native_frontend_key_release(s,200u+i);
         *p=saved;
     }
     free(subchannel);
@@ -1549,6 +1564,15 @@ int main(int argc,char **argv)
             stop=4500u;
         }
         bool motion_baseline=false,motion_copy=false,motion_bad=false;
+        bool us_copy_bad=false;
+        unsigned us_copies=0;
+        bool us_motion=getenv("FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION")!=NULL;
+        if (us_motion && (!scripted || jp ||
+            !getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY"))) {
+            theron_v1_native_frontend_close(s);
+            free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
         bool motion_store[4]={false,false,false,false};
         static const uint16_t motion_pc[]={0xc490,0xc495,0xc49a,0xc4a0};
         const char *choice_check=getenv("FIRESTAFF_THERON_WORLD_VERIFY_CHOICE_OUTPUT");
@@ -1829,6 +1853,17 @@ int main(int argc,char **argv)
                 }
             }
             result=theron_v1_native_frontend_step(s,200);
+            if (us_motion && frames>=stimulus &&
+                (ram[0x40]!=x || ram[0x41]!=y)) {
+                const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
+                size_t bank=(0x6eu-0x68u)*8192u;
+                bool source_copy=valid && !snap.irq_active && snap.mpr[6]==0x6eu &&
+                    snap.cpu.pc==0xc1fcu &&
+                    !memcmp(cd+bank+0x1fcu,copy,sizeof copy) &&
+                    ram[0x40]==ram[0xb4] && ram[0x41]==ram[0xb5];
+                if (source_copy) ++us_copies;
+                else us_copy_bad=true;
+            }
             if (motion && frames>=4399u) {
                 if (ram[0x40]!=x || ram[0x41]!=y) {
                     if (!valid || snap.irq_active || snap.mpr[6]!=0x6eu || snap.cpu.pc!=0xc1fcu ||
@@ -2030,6 +2065,12 @@ int main(int argc,char **argv)
                 motion,motion_baseline,motion_copy,motion_store[0],motion_store[1],
                 motion_store[2],motion_store[3],motion_bad,ram[0x40],ram[0x41],
                 ram[0x7ee],ram[0x7ef],ram[0x7f0],ram[0x7f1],matched);
+            ok=ok && matched;
+        }
+        if (us_motion) {
+            bool matched=frames>=stop && us_copies>0 && !us_copy_bad;
+            fprintf(stderr,"WORLD us-motion copies=%u bad=%u matched=%u\n",
+                us_copies,us_copy_bad,matched);
             ok=ok && matched;
         }
         if (choice_check)
@@ -3544,6 +3585,49 @@ panel_continue:
                         chord=pointer_probe.sample(pointer_probe.context,0);
                         assert(!(chord&0x0fu));
                         theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* A held mouse button remains combined with a
+                         * physical direction after the first button read. */
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        port->select=1;
+                        chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                        assert((chord&0xf0u)==THERON_PAD_UP);
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                            assert((chord&15u)==THERON_PAD_II);
+                        }
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        chord=pointer_probe.sample(pointer_probe.context,0);
+                        assert(!(chord&15u)); /* No retargeted click. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* The opposite order is also a held chord. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+                        assert(theron_v1_native_frontend_key_make(s,321,THERON_PAD_LEFT));
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_LEFT);
+                            assert((chord&15u)==THERON_PAD_I);
+                        }
+                        theron_v1_native_frontend_key_release(s,321);
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+                        (void)pointer_probe.sample(pointer_probe.context,0);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
+                        /* The SDL held-state sampler may publish the
+                         * gamepad direction before frontend_pad is called. */
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+                        port->held=THERON_PAD_UP;
+                        assert(theron_v1_native_frontend_pad(s,THERON_PAD_UP,true));
+                        port->select=0;
+                        for(unsigned i=0;i<3;i++) {
+                            chord=pointer_probe.sample(pointer_probe.context,THERON_PAD_UP);
+                            assert((chord&15u)==THERON_PAD_II);
+                        }
+                        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+                        assert(theron_v1_native_frontend_pad(s,0,true));
+                        (void)pointer_probe.sample(pointer_probe.context,0);
+                        theron_v1_native_frontend_pointer(s,-1,-1,false,false,false);
                         vp.native_vdc_frame_ready=ready; vp.native_vdc_frame_current=current;
                         port->select=select;
                     }
@@ -3721,14 +3805,27 @@ panel_continue:
                     assert(theron_v1_native_frontend_key_make(s,11,THERON_PAD_I));
                     assert(theron_v1_native_frontend_key_make(s,12,THERON_PAD_I));
                     assert(theron_v1_native_frontend_key_make(s,13,THERON_PAD_II));
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_I|THERON_PAD_II,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     theron_v1_native_frontend_key_release(s,11);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     theron_v1_native_frontend_key_release(s,12);
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_II,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3d);
                     theron_v1_native_frontend_key_release(s,13);
+                    assert(theron_v1_native_frontend_pad(s,0,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    /* A held key can acquire a different binding when the
+                     * host enters the dungeon. Do not retain its title Run
+                     * mapping alongside the newly published Button I. */
+                    assert(theron_v1_native_frontend_key_make(s,16,THERON_PAD_RUN));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x37);
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_I,true));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3e);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3e);
+                    theron_v1_native_frontend_key_release(s,16);
+                    assert(theron_v1_native_frontend_pad(s,0,true));
                     /* Run and Select are also present in the low nibble
                      * forwarded by the host while held. Preserve short
                      * keyboard taps in mouse mode until a guest read. */

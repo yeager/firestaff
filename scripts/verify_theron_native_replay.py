@@ -48,6 +48,7 @@ def replay_receipt(log):
     replay = re.compile(r"WORLD replay reads=(\d+) mismatches=(\d+) "
                         r"observed=([0-9a-fA-F]+) required=([0-9a-fA-F]+)")
     motion = re.compile(r"WORLD motion=(control|move) .*matched=(\d+)")
+    us_motion = re.compile(r"WORLD us-motion copies=(\d+) bad=(\d+) matched=(\d+)")
     stopped = re.compile(r"WORLD stopped frame=(\d+) result=(-?\d+) pc=([0-9a-fA-F]+) "
                          r"sp=([0-9a-fA-F]+) p=([0-9a-fA-F]+) "
                          r"mpr3=([0-9a-fA-F]+) mpr6=([0-9a-fA-F]+)"
@@ -106,6 +107,10 @@ def replay_receipt(log):
             match = motion.search(line)
             if match:
                 receipt["motion"] = {"mode": match[1], "matched": bool(int(match[2]))}
+            match = us_motion.search(line)
+            if match:
+                receipt["us_motion"] = {"copies": int(match[1]), "bad": bool(int(match[2])),
+                                        "matched": bool(int(match[3]))}
             match = stopped.search(line)
             if match:
                 receipt["stop"] = {"frame": int(match[1]), "result": int(match[2]),
@@ -206,7 +211,11 @@ def valid_receipt(receipt, mode):
             or observed & required != required):
         return False
     if mode == "replay":
-        return True
+        changes = probe.get("position_changes")
+        motion = receipt.get("us_motion", {})
+        return (isinstance(changes, int) and changes > 0 and
+                isinstance(motion, dict) and motion.get("copies") == changes and
+                motion.get("bad") is False and motion.get("matched") is True)
     if probe.get("bank_qualified_boundaries") != "111111":
         return False
     if receipt.get("motion") != {"mode": mode, "matched": True}:
@@ -276,6 +285,8 @@ def main():
         })
         if region == "jp":
             env["FIRESTAFF_THERON_WORLD_VERIFY_MOTION"] = mode
+        else:
+            env["FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION"] = "1"
         descriptor = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             try:

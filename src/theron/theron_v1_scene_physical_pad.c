@@ -89,6 +89,9 @@ bool theron_v1_scene_physical_pad_mouse_button(TheronV1ScenePhysicalPad *p,
 {
     if (!p || !p->mouse_clock || (bit!=1u && bit!=2u)) return false;
     if (!focused) {
+        /* Drop host motion that has not yet been latched. An already
+         * latched packet remains on the wire until the guest shifts it. */
+        p->mouse.pending_x=0; p->mouse.pending_y=0;
         p->mouse_fraction_x=0; p->mouse_fraction_y=0;
         p->mouse_pending=0;
         p->mouse.buttons=0;

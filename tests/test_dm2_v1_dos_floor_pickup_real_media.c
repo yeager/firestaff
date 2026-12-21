@@ -83,6 +83,50 @@ int main(void)
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
             equipped_before) goto fail;
+    /* A rejected front-floor click must retain the detached item and the
+     * occupied action hand. Find an original floor/wall pair in this map. */
+    {
+        DM2_V1_BootExpandedRectReceipt scene, zone;
+        int rejected = 0;
+        for (int cy = 1; cy + 1 < dungeon->level_heights[9] && !rejected; ++cy)
+            for (int cx = 1; cx + 1 < dungeon->level_widths[9] && !rejected; ++cx)
+                for (int dir = 0; dir < 4 && !rejected; ++dir) {
+                    static const int dx[4] = {0, 1, 0, -1};
+                    static const int dy[4] = {-1, 0, 1, 0};
+                    int tx = cx + dx[dir], ty = cy + dy[dir];
+                    uint16_t target_head;
+                    if (dm2_v1_dungeon_get_square_type(dungeon, 9, cx, cy) != 1 ||
+                        dm2_v1_dungeon_get_square_type(dungeon, 9, tx, ty) != 0)
+                        continue;
+                    dm2_v1_runtime_set_position(9, cx, cy, dir);
+                    view.dm2State.party_x = cx;
+                    view.dm2State.party_y = cy;
+                    view.dm2State.party_dir = dir;
+                    M11_GameView_Draw(&view, frame, 320, 200);
+                    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 7u, &scene) ||
+                        !dm2_v1_boot_query_expanded_rect_receipt(profile, 0x2fau, &zone))
+                        goto fail;
+                    target_head = dm2_v1_dungeon_get_first_thing(dungeon, 9, tx, ty);
+                    for (int sy = zone.rect.y; sy < zone.rect.y + zone.rect.h && !rejected; ++sy)
+                        for (int sx = zone.rect.x; sx < zone.rect.x + zone.rect.w; ++sx) {
+                            int px = sx + scene.rect.x, py = sy + scene.rect.y;
+                            if (dm2_v1_runtime_route_viewport_click(px, py, &hit)) continue;
+                            (void)M11_GameView_HandlePointerButton(&view, px, py,
+                                DM1_V1_MOUSE_MASK_LEFT_PC34);
+                            if (dm2_v1_runtime_get_leader_hand_object() != 0x2831u ||
+                                dm2_v1_dungeon_get_first_thing(dungeon, 9, tx, ty) != target_head ||
+                                dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                                    equipped_before ||
+                                !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                                snapshot.original_leader_hand_object != 0x2831u ||
+                                ((const DM2_ChampionRecord *)snapshot.champion_data[0])->inventory[0] !=
+                                    equipped_before) goto fail;
+                            rejected = 1;
+                            break;
+                        }
+                }
+        if (!rejected) goto fail;
+    }
     dm2_v1_runtime_set_position(9, 1, 7, 0);
     view.dm2State.party_x = 1;
     view.dm2State.party_y = 7;

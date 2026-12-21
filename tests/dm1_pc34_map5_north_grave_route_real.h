@@ -16,11 +16,11 @@ static int dm1grave_enter(M11_GameViewState *s,unsigned char *fb)
    continue;
   }
   int x=-1,y=-1;unsigned cells;int map=locate_group(s,44,&x,&y,&cells),pending=0;
-  for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];pending+=e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapIndex==5&&e->mapX==16&&e->mapY==17;}
+  for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))pending+=e.kind==TIMELINE_EVENT_DOOR_ANIMATE&&e.mapIndex==5&&e.mapX==16&&e.mapY==17;}
   if(phase%16==0)fprintf(stderr,"Grave actual bounded Door73 phase%d GT%u Skeleton44 map%d pose%d,%d count%d HP%u/%u door%d pending%d party%u/%u/%u\n",phase,s->world.gameTick,map,x,y,g->count+1,g->health[0],g->health[1],*door&7,pending,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
   if(((*door&7)==0&&map==5&&x==16&&y==17&&!pending)||((*door&7)==4&&!pending)){
    MK_REQUIRE(dm1heal_click(s,fb,167,81),"only the actual visible button closes on a real door-square occupant or reopens the truly closed barrier");
-  }else MK_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"ordinary source AI/door phases move or crush the genuine blocker without installing a pose or guaranteed damage");
+  }else {uint32_t before=s->world.gameTick;(void)M11_GameView_AdvanceIdleTick(s);MK_REQUIRE(s->world.gameTick==before+1&&dm1wt_poison(s)&&s->world.party.mapIndex==5,"ordinary source AI/door phases advance one actual living-party tick without installing a pose or guaranteed damage");}
  }
  dm1m4_frontier(s);return 0;
 }
@@ -34,7 +34,7 @@ static int dm1_pc34_map5_north_grave_route_real(M11_GameViewState *s,unsigned ch
  MK_REQUIRE(chain_has(s,5,16,17,0x0049)&&s->world.things->doors[73].button&&dm1topaz_word(doorRaw+2)==0x0061&&(*door&7)==4,"actual Door73 has its real original button and wooden source properties");
  MK_REQUIRE(dm1heal_click(s,fb,167,81),"actual rendered Door73 button begins native C01 animation");
  for(int n=0;n<64&&(*door&7);n++)MK_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native door/creature/projectile phases stay live during the actual button animation");
- if((*door&7)!=0){int pending=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];pending+=e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapIndex==5&&e->mapX==16&&e->mapY==17;}fprintf(stderr,"North grave: Door73 did not open after button state%d pending%d byte%02x GT%u\n",*door&7,pending,*door,s->world.gameTick);}
+ if((*door&7)!=0){int pending=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))pending+=e.kind==TIMELINE_EVENT_DOOR_ANIMATE&&e.mapIndex==5&&e.mapX==16&&e.mapY==17;}fprintf(stderr,"North grave: Door73 did not open after button state%d pending%d byte%02x GT%u\n",*door&7,pending,*door,s->world.gameTick);}
  MK_REQUIRE((*door&7)==0&&dm1grave_enter(s,fb),"real north grave is reached only through its actually open door and current free edges");
  dm1m4_frontier(s);
  MK_REQUIRE(chain_has(s,5,17,19,0x0ca4)&&dm1g3_sensor(s,164,0xfffe,0x3f84,0x30c4,0x8500)&&dm1gem_retrieve(s,fb,0x282d)&&M11_GameView_GetObjectIconIndexForThing(s,0x282d)==127,"genuine once-only GoldCoin127 crack164 receives the actual recovered riddle coin");
@@ -42,7 +42,7 @@ static int dm1_pc34_map5_north_grave_route_real(M11_GameViewState *s,unsigned ch
  M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
  MK_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"the real crack consumes the actual coin and ends one source input phase");
  MK_REQUIRE(s->world.things->sensors[164].sensorType==0&&dm1topaz_word(lock+2)==0x3f80&&dm1cavern_owners(s,0x282d)==0&&s->world.things->junks[45].next==THING_NONE&&dm1topaz_word(coin)==THING_NONE&&memcmp(coinPayload,coin+2,2)==0,"native OnceOnly disables only the lock type and retires the unique real coin without changing its payload");
- int queued=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==20&&e->mapY==16&&e->aux0==DM1_EVENT_FAKEWALL&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}
+ int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==20&&e.mapY==16&&e.aux0==DM1_EVENT_FAKEWALL&&e.aux1==0&&e.cell==0&&e.fireAtTick==t+1;}
  MK_REQUIRE(queued==1,"the actual spent coin owns one C07SET fakewall20,16 at sourceT+1");
  MK_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(s->world.dungeon->tiles[5].squareData[20*s->world.dungeon->maps[5].height+16]&4)&&dm1rr_walk(s,21,16,0),"native C07 opens the real key passage before ordinary fresh-C04-aware crossing");
  MK_REQUIRE(chain_has(s,5,21,16,0x282f)&&dm1cavern_owners(s,0x282f)==1&&s->world.things->junks[47].type==9&&dm1topaz_word(s->world.things->rawThingData[10]+47*4+2)==0x0089,"original second Iron282F has its actual subtype9 payload and one floor owner");

@@ -2606,8 +2606,7 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
     uint16_t thing = THING_NONE;
     uint8_t *record = NULL;
     int index = -1, vx, vy;
-    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
-        !getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) return;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
     d = bp->runtime.dungeon_handle;
     if (!d || !bp->runtime.party_state_valid ||
         !csb_v1_media720_f0635_f31_face_rectangles(
@@ -2653,6 +2652,22 @@ static void check_f31_japanese_champion_bones(M11_GameViewState *view)
         csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
         CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
               "F31J bones fixture sets native hand");
+        {
+            char held_name[32] = {0};
+            CHECK(DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
+                      view, held_name, sizeof(held_name)) &&
+                  (unsigned char)held_name[0] == 0x1bu &&
+                  strcmp(held_name + 1, (const char *)name) == 0,
+                  "F31J F0034 names held bones with ESC and the source champion name");
+        }
+        /* The name receipt is independent of the optional Japanese ROM.
+         * Pixel comparison below requires that ROM. */
+        if (!getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+            DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+            record[2] = lo;
+            record[3] = hi;
+            return;
+        }
         CHECK(f31_test_press_eye(view, vx + face[1].x + 1,
                   vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&

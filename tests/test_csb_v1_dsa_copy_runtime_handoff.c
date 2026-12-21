@@ -847,6 +847,48 @@ static void test_textfetch_textsay_runtime_binding(void)
               strcmp(profile.csb_party_text_rows_receipt.rows[3], "O") == 0,
           "Atari TEXTSAY publishes source-decoded embedded line feeds");
 
+    /* F31E/J F0047 also consumes code 28 as a line feed. */
+    for (int variant = CSB_V1_VARIANT_FMTOWNS_EN;
+         variant <= CSB_V1_VARIANT_FMTOWNS_JA; ++variant) {
+        memset(&profile.csb_party_text_rows_receipt, 0,
+               sizeof(profile.csb_party_text_rows_receipt));
+        profile.variant_id = (CSB_V1_VariantId)variant;
+        configure_action(&action, text_words,
+                         (int)(sizeof(text_words) / sizeof(text_words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csb_party_text_rows_receipt.valid &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[3], "O") == 0 &&
+                  profile.csb_party_text_row_colors[3] == 4u,
+              "FM Towns TEXTSAY publishes source-decoded embedded line feeds");
+    }
+
+    {
+        /* Bind a synthetic M653 to exercise the live F31E C015 owner.
+         * F0047 prints HEL after creating the row for its line feed,
+         * then prints O at column zero. */
+        uint8_t font[768] = {0};
+        const unsigned chars[] = {'H', 'E', 'L', 'O'};
+        for (size_t i = 0; i < sizeof(chars) / sizeof(chars[0]); ++i) {
+            unsigned bit = chars[i] * 8u + 3u;
+            font[bit / 8u] |= (uint8_t)(0x80u >> (bit % 8u));
+        }
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        check(csb_v1_runtime_bind_amiga_message_font(&profile, font, sizeof(font)),
+              "F31E binds the source M653 bitmap");
+        configure_action(&action, text_words,
+                         (int)(sizeof(text_words) / sizeof(text_words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csb_party_text_rows_receipt.amiga_bound &&
+                  !profile.csb_party_text_rows_receipt.amiga_area.scroll_pending &&
+                  profile.csb_party_text_rows_receipt.amiga_area.screen[21][0] == 4 &&
+                  profile.csb_party_text_rows_receipt.amiga_area.screen[21][6] == 4,
+              "F31E TEXTSAY publishes the synchronous native C015 bitmap");
+        profile.csb_party_text_rows_receipt.amiga_bound = 0;
+    }
+
     {
         uint16_t name_words[] = {
             0x0686u, 0x33u, 0x0686u, 1u, 0x1e8bu,

@@ -17,14 +17,28 @@
 #define DM1_PC34_MAP3_WORMS_TEOWAND_ROUTE_REAL_H
 #include "dm1_v1_event_timer_pc34_compat.h"
 #define WT_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 Worms/Teowand: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1wt_event_rows(const M11_GameViewState *s)
+{
+ return F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?
+  F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+}
+static int dm1wt_event_at(const M11_GameViewState *s,int slot,struct TimelineEvent_Compat *payload)
+{
+ if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)){
+  struct DM1_Event_V1 source;
+  return F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,slot,&source,payload);
+ }
+ *payload=s->world.timeline.events[slot];return 1;
+}
 static int dm1wt_poison(M11_GameViewState *s)
 {
  if(getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
   if(s->world.party.mapIndex==9&&s->world.things->groups[126].health[0]&&
      s->world.things->groups[126].next!=THING_NONE&&locate_group(s,126,NULL,NULL,NULL)<0) {
    int deferred=0;
-   for(int e=0;e<s->world.timeline.count;e++) {
-    const struct TimelineEvent_Compat *v=&s->world.timeline.events[e];
+   for(int e=0;e<dm1wt_event_rows(s);e++) {
+    struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,e,&payload))continue;
+    const struct TimelineEvent_Compat *v=&payload;
     if((v->kind==TIMELINE_EVENT_MOVE_GROUP_SILENT||v->kind==TIMELINE_EVENT_MOVE_GROUP_AUDIBLE)&&v->aux0==126) {
      deferred++;
      if(deferred==1)fprintf(stderr,"SKELETON_DEFERRED_OWNER tick%u target%d:%d,%d fire%u\n",s->world.gameTick,v->mapIndex,v->mapX,v->mapY,v->fireAtTick);
@@ -50,8 +64,9 @@ static int dm1wt_poison(M11_GameViewState *s)
  WT_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s),"real native AI, poison and projectile lifetimes preserve the living original party");
  for(int h=0;h<3;h++) {
   int events=0;
-  for(int e=0;e<s->world.timeline.count;e++) {
-   const struct TimelineEvent_Compat *v=&s->world.timeline.events[e];
+  for(int e=0;e<dm1wt_event_rows(s);e++) {
+   struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,e,&payload))continue;
+   const struct TimelineEvent_Compat *v=&payload;
    if(v->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&v->aux0==DM1_EVENT_POISON_CHAMPION&&v->aux4==h) {
     WT_REQUIRE(v->aux2==DM1_EVENT_POISON_CHAMPION&&v->aux1>0,"actual native C75 retains positive source attack and its native export discriminator");++events;
    }
@@ -68,7 +83,7 @@ static int dm1wt_dead(M11_GameViewState *s,int gi)
  const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
  int events=0,active=0;
- for(int i=0;i<s->world.timeline.count;i++)events+=s->world.timeline.events[i].kind==TIMELINE_EVENT_CREATURE_REACTION&&s->world.timeline.events[i].mapIndex==3&&s->world.timeline.events[i].aux0==gi;
+ events=dm1g3_reactions(s,gi);
  for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==3&&s->world.creatureAI[i].reserved0==gi;
  WT_REQUIRE(!g->health[0]&&g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&g->slot==THING_ENDOFLIST&&
   dm1topaz_word(raw+2)==THING_ENDOFLIST&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==0&&!events&&!active,
@@ -207,7 +222,7 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
   "actual non-material frontier is the genuinely owned single Ghost32, with no fabricated physical pose or loot");
  for(int turn=0;turn<128&&g->health[0];turn++) {
   WT_REQUIRE(dm1wt_poison(s),"native poison and all genuine projectile lifetimes continue during non-material combat");
-  if(turn&&dm1wt_ghost_c25_death_proved&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,32);
+  if(turn&&dm1wt_ghost_c25_death_proved&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1wt_dead(s,32);
   int x,y;unsigned cells;WT_REQUIRE(locate_group(s,32,&x,&y,&cells)==3,"Des Ew aim follows the actual physical Ghost owner rather than its original27,17 location");
   if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)!=1) {
    int approach=0;for(int d=0;d<4&&!approach;d++){int ax=x-dx[d],ay=y-dy[d];if(ax>=0&&ay>=0&&ax<32&&ay<32&&dm1m3_walk_one(s,ax,ay,d,0))approach=dm1m3_walk_one(s,ax,ay,d,1);}

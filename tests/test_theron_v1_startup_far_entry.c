@@ -984,6 +984,48 @@ static void check(const char *path,const char *md5,bool jp)
             memory[0x21db]==0x5d && memory[0x21dc]==0x66 &&
             memory[0x21dd]==0x5d && memory[0x21de]==0x78 && memory[0x21df]==0xd1);
     }
+    if (!jp) {
+        /* $D9CF is reached after the inline BAT helper, retaining its
+         * $457D and $DAFB frames below the new far call. */
+        memset(memory,0,sizeof memory); memory[0x2000]=0x68; memory[0x4036]=0x50;
+        assert(scene_media_copy_user(raw,(size_t)len,md5,base+2u*8192u+
+            (0xd9cfu&8191u),memory+0xd9cf,8));
+        assert(scene_media_copy_user(raw,(size_t)len,md5,base+(0x4e31u&8191u),
+            memory+0x4e31,8));
+        memcpy(memory+0x45e3,far.wrapper,sizeof far.wrapper);
+        const uint8_t frame[]={0x7d,0x45,0xfb,0xda,0x7d,0x45,0x6f,0xce,
+            0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(memory+0x21eb,frame,sizeof frame);
+        cpu=(TheronV1SystemIrq1Cpu){.core={.pc=0xd9cf,.sp=0xea,.p=1}};
+        mpr[0]=0xff; mpr[1]=0xf8; mpr[2]=0x68; mpr[3]=0x75;
+        mpr[5]=0x70; mpr[6]=0x6a; mpr[7]=0; write_count=0;
+        entry=(TheronV1StartupFarEntry){0};
+        for(unsigned i=0;i<sizeof frame;i++) {
+            memory[0x21eb+i]^=1;
+            assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+            memory[0x21eb+i]^=1;
+        }
+        memory[0xd9d2]^=1;
+        assert(theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus)==THERON_START_FAR_INVALID);
+        memory[0xd9d2]^=1;
+        unsigned n=0;
+        do {
+            route=theron_v1_startup_far_entry_step(&far,&entry,&cpu,mpr,&bus);
+            assert(route!=THERON_START_FAR_INVALID && ++n<50);
+        } while(route==THERON_START_FAR_STEP);
+        assert(route==THERON_START_FAR_CALLEE && cpu.core.pc==0x4e31 &&
+            cpu.core.sp==0xe5 && mpr[6]==0x6a);
+        assert(memory[0x21e6]==0x27 && memory[0x21e7]==0x46 &&
+            memory[0x21e8]==0x6a && memory[0x21e9]==0xd3 && memory[0x21ea]==0xd9);
+        /* Model only the callee RTS; execute the real restore instructions. */
+        cpu.core.pc=0x4628; cpu.core.sp=0xe7; mpr[6]=0x69; write_count=0;
+        TheronV1StartupFarReturn rr;
+        do {
+            rr=theron_v1_startup_far_return_step(&far,0x6a,&cpu,mpr,&bus);
+            assert(rr!=THERON_START_FRET_INVALID && ++n<70);
+        } while(rr==THERON_START_FRET_STEP);
+        assert(cpu.core.pc==0xd9d4 && cpu.core.sp==0xea && mpr[6]==0x6a);
+    }
     /* Direct US selected $DA35 invokes the $68:$4E31 direct target. */
     if (!jp) {
         assert(scene_media_copy_user(raw,(size_t)len,md5,base+2u*8192u+
