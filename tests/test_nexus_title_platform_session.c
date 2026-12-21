@@ -286,20 +286,18 @@ int main(int argc, char **argv)
         }
         if (good) {
             TitleSoundProbe probe = {0, 0, 0};
-            /* Supply the two retail normal-layer descriptors used by state two. */
+            /* The platform bootstrap supplies the retail normal-layer descriptors. */
             static const uint8_t configs[2][32] = {
                 {[1]=1,[5]=1,[6]=1,[12]=0x25,[13]=0xe0,[16]=0x25,[17]=0xe0,
                  [20]=0x25,[21]=0xe0,[24]=0x25,[25]=0xe0},
-                {[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
+                {[5]=1,[12]=0x25,[13]=0xe5,[14]=0xc0,[16]=0x25,[17]=0xe5,[18]=0xc0,
                  [20]=0x25,[21]=0xe5,[22]=0xc0,[24]=0x25,[25]=0xe5,[26]=0xc0}
             };
             for (unsigned layer = 0; layer < 2; ++layer) {
-                memcpy(before + 0x80af8 + layer * 0x4c, configs[layer], 32);
-                memset(before + 0x4b94c + layer * 4, 0, 4);
-                before[0x4b94f + layer * 4] = 4;
+                if (memcmp(before + 0x80af9 + layer * 0x4c, configs[layer] + 1, 31))
+                    good = 0;
             }
-            before[0x96148] = before[0x96149] = 0;
-            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+            good = good && nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
                 !nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 1, 32,
                     0, 0, title_sound_probe, &probe, &owned_result) &&
                 probe.calls == 1 && probe.valid &&

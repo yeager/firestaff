@@ -5694,3 +5694,8 @@ sound callback runs at the same staged boundary as a direct state-two
 dispatch. A rejected callback preserves the previous session. The platform
 regression checks both the general zoom path and callback acceptance using
 the retail normal-layer descriptors.
+
+The NBG1 display operation now admits byte five of the descriptor as
+initialized by 06037D98 and observed in the retail work-RAM captures.
+The platform-to-title test uses the bootstrap's own descriptors when
+exercising the immediate zoom-to-sound transition.
