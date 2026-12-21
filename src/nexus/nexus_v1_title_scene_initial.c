@@ -1197,6 +1197,25 @@ failed:
     return 0;
 }
 
+int nexus_v1_title_initial_vram_descriptor(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    uint8_t *record;
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* 0602273E writes the NBG0 rectangle and selects it at 060795B0. */
+    record = ram + 0x7965c;
+    initial_store_long(record, 0x25e00000u);
+    initial_store_long(record + 4, 512);
+    initial_store_long(record + 8, 320);
+    initial_store_long(record + 12, 224);
+    initial_store_word(record + 16, 0);
+    initial_store_word(record + 18, 0);
+    initial_store_long(ram + 0x795b0, 0x0607965cu);
+    return 1;
+}
+
 int nexus_v1_title_initial_vram_clear(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *vram, size_t vram_size)
 {

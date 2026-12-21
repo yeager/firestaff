@@ -5699,3 +5699,18 @@ The NBG1 display operation now admits byte five of the descriptor as
 initialized by 06037D98 and observed in the retail work-RAM captures.
 The platform-to-title test uses the bootstrap's own descriptors when
 exercising the immediate zoom-to-sound transition.
+
+The bootstrap-backed title installer allocates the authenticated TITLE.BIN
+in the high work-RAM arena and registers its category-four resource pointer.
+The allocation is checked against the level, directory, scene pool and
+position storage before the session is published. The original loader sets
+the resource header flag at offset ten to one. The installer also supplies
+the NBG0 rectangle and pointer from 0602273E when the platform has no active
+descriptor. State zero resolves TITL through the live directory and checks
+the first record's palette against the retained CRAM bank.
+
+The platform regression exercises the resource lookups and state-zero
+transition using the bootstrapped work RAM. It also checks that rejecting
+the resource boundary leaves the owned RAM unchanged. Clear and resource
+callbacks can observe the staged operations. Sound diagnostics and other
+external services still require a host callback when reached.

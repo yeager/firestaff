@@ -25,6 +25,23 @@ static int title_sound_probe(void *context, const Nexus_V1_TitleState0Event *eve
     return probe->accept && probe->valid;
 }
 
+typedef struct {
+    unsigned calls;
+    int reject_resource;
+} TitleInitialProbe;
+
+static int title_initial_probe(void *context, const Nexus_V1_TitleState0Event *event,
+    uint8_t *ram, size_t size)
+{
+    TitleInitialProbe *probe = context;
+    (void)ram;
+    if (size != 0x100000u) return 0;
+    ++probe->calls;
+    if (event->call == 0x0603f644u) return !probe->reject_resource;
+    return event->call == 0x06023080u || event->call == 0x06024248u ||
+        (event->call == 0x06024084u && event->r4 == 0x06046a64u && event->r5 == 0x2b3u);
+}
+
 /* Supply hardware responses to the owned platform bootstrap. */
 static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
     const uint8_t *rlow, uint8_t *ram, uint8_t *vram, uint8_t *low,
@@ -104,6 +121,7 @@ int main(int argc, char **argv)
     int bootstrapped = argc == 2 && !strcmp(argv[1], "--bootstrapped");
     if (argc != 1 && !bootstrapped) return 1;
     static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
+    static uint8_t bootstrap_high[0x100000u];
     static uint8_t pixels[NEXUS_FB_W * NEXUS_FB_H * 4U], previous_pixels[sizeof(pixels)];
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
     const Nexus_V1_TitleGridMeshLayout expected_layout = {0x0606a514, 0x0606a53c,
@@ -194,6 +212,35 @@ int main(int argc, char **argv)
     }
     if (bootstrapped && !nexus_v1_title_session_render_scene(&title,
             previous_pixels, sizeof(previous_pixels))) goto done;
+    if (bootstrapped) {
+        const uint8_t *high = title.scene_binding->scene->work_ram_high;
+        memcpy(bootstrap_high, high, sizeof(bootstrap_high));
+        uint32_t resource = ((uint32_t)high[0x798d4] << 24) |
+            ((uint32_t)high[0x798d5] << 16) | ((uint32_t)high[0x798d6] << 8) | high[0x798d7];
+        if (resource < 0x06000008u || resource > 0x06100000u - sizeof(title_bin) ||
+            high[resource - 0x06000000u + 10] != 0 ||
+            high[resource - 0x06000000u + 11] != 1) {
+            fprintf(stderr, "Missing title resource allocation\n"); goto done;
+        }
+        for (unsigned id = 0; id < 4; ++id) {
+            uint32_t address;
+            if (!nexus_v1_title_resource_lookup(high, 0x100000u, 1, 0x5449544cu,
+                    id, 4, &address) || address < 0x06000008u || address > 0x06100000u ||
+                !nexus_v1_title_nbg0_titl_record_matches(title_bin, sizeof(title_bin),
+                    id, high + (address - 0x06000008u), 0x06100000u - address + 8u)) {
+                fprintf(stderr, "Title resource lookup failed for TITL %u\n", id); goto done;
+            }
+        }
+        struct Nexus_V1_TitleSession *prior = title.owned_scene_session;
+        title_bin[0] ^= 1;
+        int accepted = nexus_v1_title_session_install_from_bootstrap(boot, &title,
+            dgn, sizeof(dgn), dm, sizeof(dm), 0, 0x060c8000, 0x060ff200,
+            &depth, &hw, parent, parent, &state, capacity);
+        title_bin[0] ^= 1;
+        if (accepted || title.owned_scene_session != prior) {
+            fprintf(stderr, "Corrupt title resource was admitted\n"); goto done;
+        }
+    }
     if (bootstrapped && getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR")) {
         Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
         const char *root = getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR");
@@ -316,7 +363,7 @@ int main(int argc, char **argv)
         Nexus_V1_TitleFrameResult result;
         int good = seed && after;
         if (good) {
-            memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            memcpy(seed, bootstrap_high, 0x100000u);
             memset(seed + 0x64634, 0, 4);
             memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 4;
             memset(seed + 0x82d24, 0, 4); seed[0x82d26] = 7; seed[0x82d27] = 8;
@@ -332,6 +379,30 @@ int main(int argc, char **argv)
         }
         free(seed); free(after);
         if (!good) { fprintf(stderr, "Outer title handoff was not preserved\n"); goto done; }
+    }
+    if (bootstrapped) {
+        uint8_t *seed = malloc(0x100000u);
+        TitleInitialProbe probe = {0, 1};
+        Nexus_V1_TitleFrameResult result;
+        int good = seed != NULL;
+        if (good) {
+            memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            memset(seed + 0x82d18, 0, 4);
+            memset(seed + 0x64634, 0, 4);
+            int updated = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state);
+            good = updated &&
+                !nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
+                    0, title_initial_probe, &probe, &result) && probe.calls >= 2 &&
+                !memcmp(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            if (!updated) fprintf(stderr, "Initial seed publication failed\n");
+        }
+        if (good) {
+            probe = (TitleInitialProbe){0, 0};
+            good = nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0, 0,
+                0, title_initial_probe, &probe, &result) && result.processed;
+        }
+        free(seed);
+        if (!good) { fprintf(stderr, "Bootstrap title state zero failed after %u callbacks\n", probe.calls); goto done; }
     }
     ok = 1;
 done:
