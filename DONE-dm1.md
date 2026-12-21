@@ -1,3 +1,23 @@
+## Post-step movement timing
+
+After a successful F0267 step, the DM1 runtime now refreshes F0309
+maximum load before F0310 computes the movement cooldown. The public
+M11 test covers both F0306 operand orders at a stamina boundary.
+A/B verification passed on trv2 after reproducing the old timing error.
+
+## PC 3.4 D0 side-square dispatch
+
+F0125/F0126 now skip C19 and F0108 for D0L/R, following the source
+branches to F0112/F0115. F0127 retains both D0C stair halves.
+The trv2 scheduler and M11 wiring checks passed, with one media skip.
+
+## PC 3.4 wall-face rotation coverage
+
+The public F0107 raster fixture now rotates the map and party through all
+four directions. The focused test passed on trv2 against the current M11
+object. This synthetic check covers sensor-face selection, while original
+interactive frame comparison remains open.
+
 ## PC 3.4 wall face selection
 
 F0107 now samples the actual front or side face for each panel, using
@@ -84,6 +104,18 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 map 7 arrival (2026-12-21)
+
+At native map 6 entry `(25,25,N)`, T33361, IAIDO has HP 16, mana 6,
+stamina 0 and food -533. A public power-two Lo Vi cast spends his six mana
+and transforms the original empty flask; the native mouth raises IAIDO HP
+from 16 to 38 at T33362, restores the same empty flask, and preserves unique
+item ownership. The continuous original-media replay then follows ordinary
+movement into the original map 7 stair: map 7 `(12,20,E)` at T33404 with
+17 live native groups. The following Solid-key approach stops at map 7
+`(15,19,E)`, T33421, HP 0/3/3. The key and later normal-resource campaign
+remain unverified.
+
 ## Normal-resource PC34 map 6 arrival (2026-12-21)
 
 At the original Corn2890 mouth decision, WUUF has HP 23, stamina 16/525
@@ -92,9 +124,9 @@ the same finite Corn to WUUF; native F0349 raises only his food from -275 to
 325, retires the unique Corn owner, and leaves dungeon time at T33103. The
 continuous original-media replay then traverses map 5 and enters the
 original map 6 stair at `(25,25,N)`, T33361, with all three alive and five
-initial live map 6 groups. The subsequent map 6 route stops at `(28,26,N)`,
-T33397, HP 17/0/7 when IAIDO dies. Map 7 and full normal-resource completion
-remain unverified.
+initial live map 6 groups. A later source-paid Vi and map 7 arrival are
+verified in the newer checkpoint above. Full normal-resource completion
+remains unverified.
 
 ## Normal-resource PC34 Timed Solid and Corn (2026-12-21)
 

@@ -8964,7 +8964,7 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                 status_pane_table_hash, out_plan);
         }
         return dm2_v1_gdat_hud_m11_command_plan_build_source_native(
-            &gfx->loader, arrow_destinations, party,
+            &gfx->loader, arrow_destinations, party, 1,
             portrait_destinations, table_hash, status_pane_destinations,
             status_pane_table_hash, out_plan);
     }

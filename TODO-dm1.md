@@ -1,11 +1,20 @@
+## Normal-resource PC34 map 7 Solid-key approach (2026-12-21)
+
+A source-paid IAIDO power-two Lo Vi at the actual map 6 stair raises HP
+16 to 38, spends mana 6 to 0 and restores the original flask. The continuous
+original-media route then enters map 7 `(12,20,E)` at T33404 with 17 live
+groups. The Solid-key approach fails at `(15,19,E)`, T33421, HP 0/3/3.
+Inspect native needs and nearby group timing before choosing an ordinary
+map 7 route or further paid recovery. No Solid key is claimed by this
+normal-resource run.
+
 ## Normal-resource PC34 map 6 live-group survival (2026-12-21)
 
 Feeding the original Corn2890 to depleted WUUF raises his native food from
 -275 to 325 at T33103. The continuous original-media run reaches the map 6
 stair at `(25,25,N)`, T33361, with all three alive and five initial live
 groups. The next route stops at `(28,26,N)`, T33397, HP 17/0/7 when IAIDO
-dies. Identify the exact native damage and a source-paid route or combat
-response before claiming map 7.
+dies. The later paid Vi and map 7 arrival are verified above.
 
 ## Normal-resource PC34 map 5 descent survival (2026-12-21)
 

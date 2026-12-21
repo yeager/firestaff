@@ -54,6 +54,27 @@ int main(int argc, char **argv)
     for (i=0;i<32;++i) if (texture_flags.flags[i]!=word(ram+0x64588+2*i)) return 8;
     base=word(ram+0x49b0a);
     {
+        static uint8_t live_grid[32768];
+        size_t start=(size_t)word(dgn+12)*2048u;
+        size_t grid=start+(((uint32_t)word(dgn+start+0x14)<<16)|word(dgn+start+0x16));
+        memcpy(live_grid,dgn+grid,sizeof(live_grid));
+        memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+        bind(&a,&buffers);
+        if (!nexus_v1_grid_project(dgn,sizeof(dgn),27,26,11,11,base,texture_flags.flags,
+                matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,256,256,
+                &buffers,&receipt)) return 12;
+        bind(&b,&buffers);
+        if (!nexus_v1_grid_project_live(live_grid,sizeof(live_grid),dgn+start+8,0,
+                27,26,11,11,base,texture_flags.flags,matrix,direction,
+                -0x140000,-0x1999,-0x3e800,-0x3e800,256,256,&buffers,&receipt) ||
+            memcmp(&a,&b,sizeof(a))) return 13;
+        live_grid[(26u*64u+27u)*8u+3u]^=1u;
+        if (!nexus_v1_grid_project_live(live_grid,sizeof(live_grid),dgn+start+8,0,
+                27,26,11,11,base,texture_flags.flags,matrix,direction,
+                -0x140000,-0x1999,-0x3e800,-0x3e800,256,256,&buffers,&receipt) ||
+            a.vertices[0].y == b.vertices[0].y) return 14;
+    }
+    {
         Nexus_V1_GridTextureFlags before=texture_flags;
         uint8_t original[4];
         memcpy(original,dgn+0x18,4);
@@ -101,6 +122,29 @@ int main(int argc, char **argv)
                 matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,256,256,
                 &buffers,&receipt) || receipt.vertex_count!=123) return 7;
         dgn[cell+3]=old;
+    }
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_CEILING_LEVEL");
+        if (path) {
+            static uint8_t level[272384];
+            uint64_t hash = UINT64_C(1469598103934665603);
+            size_t start, grid;
+            if (!load(path,level,sizeof(level))) return 15;
+            for (i=0;i<sizeof(level);++i) { hash ^= level[i]; hash *= UINT64_C(1099511628211); }
+            if (hash != UINT64_C(0xb821ceec23676e93)) return 15;
+            start=(size_t)word(level+12)*2048u;
+            grid=start+(((uint32_t)word(level+start+0x14)<<16)|word(level+start+0x16));
+            memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+            bind(&a,&buffers);
+            if (!nexus_v1_grid_ceiling_project(level,sizeof(level),27,26,11,11,base,
+                    texture_flags.flags,matrix,direction,-0x140000,-0x1999,-0x3e800,-0x3e800,
+                    256,256,&buffers,&receipt) || receipt.face_count!=NF) return 16;
+            bind(&b,&buffers);
+            if (!nexus_v1_grid_project_live(level+grid,32768,level+start+8,1,27,26,11,11,
+                    base,texture_flags.flags,matrix,direction,-0x140000,-0x1999,-0x3e800,
+                    -0x3e800,256,256,&buffers,&receipt) || receipt.face_count!=NF ||
+                memcmp(&a,&b,sizeof(a))) return 17;
+        }
     }
     if (argc == 4) {
         static uint8_t level[280576];

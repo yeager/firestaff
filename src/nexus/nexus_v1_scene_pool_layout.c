@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_pool_layout.h"
 #include <limits.h>
+#include <string.h>
 
 static uint16_t pool_word(const uint8_t *p)
 {
@@ -186,6 +187,47 @@ int nexus_v1_scene_pool_initialize(const uint8_t *header, size_t header_size,
     return nexus_v1_scene_pool_layout(header, header_size,
         UINT32_C(0x25c00000), &layout) &&
         pool_initialize_layout(&layout, vram, vram_size, head);
+}
+
+static int pool_work_span(uint32_t address, size_t length, size_t *offset)
+{
+    if (address < UINT32_C(0x06000000) || address > UINT32_C(0x060fffff))
+        return 0;
+    *offset = (size_t)(address - UINT32_C(0x06000000));
+    return length <= 0x100000u - *offset;
+}
+
+int nexus_v1_scene_title_pool_prepare_tables(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, int verified)
+{
+    Nexus_V1_ScenePoolLayout layout;
+    size_t records, first, second;
+    uint32_t head;
+    if (!verified || !ram || ram_size != 0x100000u || !vram || vram_size != 0x80000u ||
+        ((uintptr_t)ram <= (uintptr_t)vram &&
+         (uintptr_t)vram - (uintptr_t)ram < ram_size) ||
+        ((uintptr_t)vram < (uintptr_t)ram &&
+         (uintptr_t)ram - (uintptr_t)vram < vram_size) ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, ram_size, verified, &layout))
+        return 0;
+    uint32_t count = pool_long(ram + 0x951b8);
+    uint32_t fill_count = pool_long(ram + 0x951bc);
+    if (count > 0x10000u || fill_count > 0x10000u ||
+        !pool_work_span(pool_long(ram + 0x951b4), (size_t)count * 10u, &records) ||
+        !pool_work_span(pool_long(ram + 0x951d4), (size_t)fill_count * 4u, &first) ||
+        !pool_work_span(pool_long(ram + 0x951e0), (size_t)fill_count * 16u, &second))
+        return 0;
+    if (!pool_initialize_layout(&layout, vram, vram_size, &head)) return 0;
+    /* 0608345A clears only the first word of each ten-byte record.
+     * 060831E8 and 060831FA fill the two byte arrays with FF. */
+    for (uint32_t i = 0; i < count; ++i)
+        pool_store_word(ram + records + (size_t)i * 10u, 0);
+    memset(ram + first, 0xff, (size_t)fill_count * 4u);
+    memset(ram + second, 0xff, (size_t)fill_count * 16u);
+    pool_store_long(ram + 0x95248, head);
+    pool_store_word(ram + 0x951ec, pool_word(ram + 0x9521c));
+    pool_store_long(ram + 0x95204, 0);
+    return 1;
 }
 
 int nexus_v1_scene_pool_initialize_from_work_ram(const uint8_t *ram, size_t size,

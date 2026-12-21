@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_PLACEMENT_LIST_H
 #include <stddef.h>
 #include <stdint.h>
+#include "nexus_v1_floor_decoration_placement.h"
 
 typedef enum {
     NEXUS_V1_PLACEMENT_FLAT = 0,
@@ -28,6 +29,22 @@ typedef struct {
 int nexus_v1_scene_placement_list(const uint8_t *dgn, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);
+/* Resolve the first three linked placement groups and the floor group offset. */
+int nexus_v1_scene_slot_layout(const uint8_t *dgn, size_t size,
+    uint32_t *floor_offset, uint32_t *slot_count);
+/* Use live S1F slots, 64 row heads and a 64-by-64 grid.
+ * The caller validates the spans in work RAM. */
+int nexus_v1_scene_placement_list_live(const uint8_t *dgn, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);
+/* Enumerate texture-backed floor slots in live row order. The caller
+ * validates all RAM spans and keeps them stable during the call. Query with
+ * NULL output and zero capacity. Insufficient capacity leaves output unchanged. */
+int nexus_v1_scene_floor_texture_list_live(const uint8_t *dgn, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_FloorTexturePlacement *output, size_t capacity, size_t *count);
 /* Compose a supported placement with the supplied parent matrix using the
  * source node's rotation order. The caller supplies the retail DM.BIN trig
  * table. Output is unchanged on failure. */

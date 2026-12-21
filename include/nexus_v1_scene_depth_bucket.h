@@ -17,6 +17,10 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
  * candidates and the two upper candidates from the live traversal. */
 int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified,
     int32_t lower_a, int32_t lower_b, int32_t upper_a, int32_t upper_b);
+/* Read the two live transformed bounds records at 06096924 and 06096954
+ * and execute the endpoint selection. The caller establishes the traversal
+ * boundary at which these records have been populated. */
+int nexus_v1_scene_depth_store_node_endpoints(uint8_t *ram, size_t size, int verified);
 /* Reproduce the renderer context stores at 060899BC..06089A40.
  * The caller supplies live SH-2 working values in the RAM image.
  * Unwritten context fields are preserved. Failure leaves RAM unchanged. */

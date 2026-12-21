@@ -80,7 +80,22 @@ def main():
     def read(address, fmt):
         return struct.unpack_from(">" + fmt, ram, address - 0x06000000)
 
-    directory = 0x060d0564
+    directory_base = lib.nexus_v1_title_scene_directory_base
+    directory_base.argtypes = [C.c_void_p, C.c_size_t, C.c_uint32, C.POINTER(C.c_uint32)]
+    directory_base.restype = C.c_int
+    level, = read(0x0606457c, "I")
+    resolved = C.c_uint32()
+    if not directory_base(dgn, len(dgn), level, C.byref(resolved)):
+        raise ValueError("Retail directory placement rejected")
+    directory = resolved.value
+    if directory != 0x060d0564:
+        raise ValueError("Directory placement differs from the captured title")
+    source = int.from_bytes(dgn[0x1c:0x1e], "big") * 2048
+    count = int.from_bytes(dgn[source:source+4], "big")
+    for i in range(count):
+        relative = int.from_bytes(dgn[source+4+4*i:source+8+4*i], "big")
+        if read(directory+4+4*i, "I")[0] != directory + relative:
+            raise ValueError("Relocated directory differs from the captured title")
     count, = read(directory, "I")
     meshes = {read(directory + 4 + 4*i, "I")[0]: i for i in range(count)}
     builtin = {1: 0x0606a514, 2: 0x0606a53c}

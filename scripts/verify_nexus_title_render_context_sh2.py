@@ -85,6 +85,9 @@ def main():
         endpoints = library.nexus_v1_scene_depth_store_endpoints
         endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int] + [ctypes.c_int32] * 4
         endpoints.restype = ctypes.c_int
+        node_endpoints = library.nexus_v1_scene_depth_store_node_endpoints
+        node_endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        node_endpoints.restype = ctypes.c_int
         finalize = library.nexus_v1_scene_context_finalize
         finalize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         finalize.restype = ctypes.c_int
@@ -92,7 +95,7 @@ def main():
         begin.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         begin.restype = ctypes.c_int
     verify_begin(ram, begin if native else None)
-    verify_endpoints(ram, endpoints if native else None)
+    verify_endpoints(ram, endpoints if native else None, node_endpoints if native else None)
     verify_finalize(ram, finalize if native else None)
     # Change only the live depth inputs. All other fields come from the capture.
     for low, high, base in ((-450677, -65433, 5), (0, 0, 0),
@@ -126,7 +129,7 @@ def main():
     print("PASS: renderer context stores and depth shifts match retail SH-2")
 
 
-def verify_endpoints(ram, native):
+def verify_endpoints(ram, native, node_native):
     start, stop = 0x06089e32, 0x06089e8e
     a = int.from_bytes(ram[0x970c8:0x970cc], "big", signed=True)
     b = int.from_bytes(ram[0x970cc:0x970d0], "big", signed=True)
@@ -135,11 +138,14 @@ def verify_endpoints(ram, native):
             (-2147483648, 2147483647, -2147483648, 2147483647)):
         machine = ContextMachine(ram)
         machine.r[4], machine.r[5] = lower_a & 0xffffffff, lower_b & 0xffffffff
-        machine.r[12], machine.r[13] = 0x060ff100, 0x060ff200
+        machine.r[12], machine.r[13] = 0x06096924, 0x06096954
+        machine.write(machine.r[12] + 12, 4, lower_b)
+        machine.write(machine.r[13] + 12, 4, lower_a)
         machine.write(machine.r[12] + 16, 4, upper_a)
         machine.write(machine.r[13] + 16, 4, upper_b)
         seed = bytearray(ram)
-        for addr, value in ((machine.r[12] + 16, upper_a), (machine.r[13] + 16, upper_b)):
+        for addr, value in ((machine.r[12] + 12, lower_b), (machine.r[13] + 12, lower_a),
+                            (machine.r[12] + 16, upper_a), (machine.r[13] + 16, upper_b)):
             seed[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
         machine.run(start, {stop})
         expected = bytearray(seed)
@@ -152,6 +158,9 @@ def verify_endpoints(ram, native):
             dest = ctypes.create_string_buffer(bytes(seed), len(seed))
             if not native(dest, len(seed), 1, lower_a, lower_b, upper_a, upper_b) or dest.raw != expected:
                 raise ValueError("Native endpoint selection differs from SH-2")
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if not node_native(dest, len(seed), 1) or dest.raw != expected:
+                raise ValueError("Native node endpoint records differ from SH-2")
     print("PASS: signed depth endpoints match retail SH-2")
 
 

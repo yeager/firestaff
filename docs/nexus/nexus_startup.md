@@ -3653,10 +3653,13 @@ and their face rows are compared with the captured RAM. Built-in mesh
 construction remains a separate initialization step.
 
 `nexus_v1_title_scene_publish_grid_meshes` generates the two built-in mesh
-headers, floor vertices, face material words and normals from the retail grid
-and loaded material flags. The supported title window has no ceiling faces.
-The caller supplies the allocations. The real-data test compares both headers,
-484 vertices, 121 faces and 121 normals against Ymir.
+headers, floor vertices, face material words and normals from the live grid
+and loaded material flags. It emits selected ceiling faces with reversed
+winding and normals into the caller's ceiling allocations. The initial title
+window has no ceiling faces. The real-data test compares both headers,
+484 vertices, 121 faces and 121 normals against Ymir. Set
+`FIRESTAFF_NEXUS_CEILING_LEVEL` to the authenticated retail LEV02.DGN to
+also verify the 121 ceiling faces and normals from its live grid data.
 
 `nexus_v1_title_scene_publish_live_graph` combines the mesh and traversal
 publication in one transaction. It derives the radius-five window from the
@@ -3920,13 +3923,27 @@ the Continue call path.
 
 `nexus_v1_title_initial_boot_program` loads the authenticated DM.BIN at
 `0x06010000` and applies the entry-time BSS clear.
-`nexus_v1_title_initial_stage_terrain` stages the title header's first
-24 bytes and the original LEV00 grid at a caller-owned address. It binds
-the current-level pointer for the existing pose initializer. The remaining
-level sections and runtime state still require initialization. The real-data
-test checks the header against the Ymir capture and runs the pose and scene
-initializers from the reconstructed program and terrain. It also checks the
-resulting projection state.
+`nexus_v1_title_initial_stage_terrain` stages the complete LEV00 work
+section at a caller-owned address. It relocates the header pointers,
+reconstructs the 34 S1F slots and their sorted row links, marks the
+corresponding grid cells and binds the current-level pointer for the
+pose initializer. The model and placement records retain their source
+bytes. The real-data test compares the header, grid, row links and slots
+with Ymir, checks the source records and runs the pose and scene initializers.
+Scene publication rejects allocations overlapping the whole work section.
+The live title graph reads floor decorations from the S1F slots, row links
+and current grid. It validates link order and rejects corrupt chains before
+publishing. The real-data test changes one slot and checks the corresponding
+scene node, then checks that a cyclic link leaves RAM unchanged. Other
+placement families still use their source decoders.
+Title terrain vertices, face normals, material selectors and ceiling admission
+now read the live grid and level header. The real-data test changes a live
+height and material and verifies their published mesh values. It also checks
+that invalid ceiling textures and overlapping allocations prevent publication.
+The bound title renderer projects both surfaces from the current work-RAM
+grid and ceiling IDs. The source and live projectors are compared using
+LEV00 and, with `FIRESTAFF_NEXUS_CEILING_LEVEL`, retail LEV02. A changed
+live height is also checked in the projection workspace.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates
@@ -4946,3 +4963,409 @@ offset from the captured faces. Pass `--native-library PATH` to compare
 the native directory relocation against the captured headers, vertex streams
 and faces. The comparison excludes unused trailing payload space, which the
 game has reused for other allocations by capture time.
+
+### Title resource lookup
+
+The native lookup for SH-2 `060285DC` scans the selected high-WRAM
+resource table through its `LAST` marker. It returns the table base plus
+the record offset and eight. The helper rejects tables outside the
+supplied high-WRAM image and leaves the output unchanged on failure.
+
+`scripts/verify_nexus_title_resource_lookup_sh2.py` executes the captured
+routine under QEMU and compares the native result for four TITL entries,
+palette entries and missing records. The verifier also compares each
+resolved TITL payload with the authenticated retail TITLE.BIN. It requires
+the retained high-WRAM capture, the retail file, SH binutils and QEMU.
+The allocator and sound transport remain separate operations.
+
+Title bitmap transfers now find each TITL record by scanning the
+authenticated RES* directory and checking its LAST marker. The record's
+range comes from the adjacent directory entry. The Japanese frame-8037
+regression checks all 131,072 NBG0 bytes against Ymir, and the SH-2
+transfer comparison checks the first TITL copy.
+
+The owned title session resolves each TITL through the live resource table
+before transferring it. It compares the complete record with the
+authenticated regional TITLE.BIN and rejects changed or truncated records.
+State zero checks the record again after the allocator callback. The M11
+test accepts `--title-session-only` for the title session regression with
+the retail launcher fixture and title capture configured. The full test
+continues into the gameplay startup path.
+
+For the full M11 regression, point `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR`
+at a complete extracted retail directory, including `STABG.BIN` and
+`FACE.BIN`. A reduced title-only directory can pass the title regression
+while failing HUD binding at New Game. Set `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR`
+to the pinned title capture and `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` to
+the verified gameplay capture. The full regression passed on trv2 with the
+complete Japanese retail directory. This exercises the debug capture-backed
+path and does not establish a capture-independent cold boot.
+
+### Installing the initialized title scene
+
+`nexus_v1_title_session_install_bootstrap_loaded` stages the source program,
+level texture loader and live graph before installing an owned title session.
+It loads the Gouraud tables from DM.BIN, finalizes the renderer context from
+the supplied traversal bounds and publishes the camera-space light direction.
+The caller supplies the earlier allocator state, allocation addresses,
+initialized VDP2 shadows and hardware state for the same title boundary.
+The input images remain unchanged and a failed installation preserves the
+previous session.
+
+The retail scene regression exercises installation and rejection with source
+assets and retained VDP2 and depth inputs. The reconstructed initial pose
+differs from the retained traversal pose, so this test establishes composition
+and session ownership. Computing live traversal bounds and initializing VDP2
+from the platform startup path remain necessary for capture-independent boot.
+
+### VDP2 shadow initialization
+
+The native `nexus_v1_vdp2_scene_init_shadow` implements the work-RAM
+writes of retail SH-2 routine 06085060. It initializes the primary
+register shadow and its hardware pointer, preserves the untouched words
+and sets the dirty flag only when it was zero. The SH-2 comparison runs
+the original routine after the retail memory initializer and checks all
+256 bytes around the shadow plus the dirty word. Two diagnostic seeds
+exercise reserved bytes and dirty flag preservation.
+
+The platform bootstrap now calls this initializer after copying and
+clearing the retail program image. This establishes the VDP2 hardware
+address before the platform updates the register shadow. The retail
+handoff regression checks the primary and secondary hardware addresses.
+The title session still requires the later title display configuration
+and traversal bounds from the caller.
+
+The native color RAM control projection also implements 060858C8.
+The platform initializer calls it with mode 6, offset 1 and entry 1.
+The SH-2 comparison covers that call, individual input bits, and
+preservation of the surrounding work RAM and dirty flags.
+
+The allocation-mask helper implements 060859CC across the eight VRAM
+allocation longwords and the following accumulator. Its SH-2 regression
+checks all 32 individual mask bits and several combined masks against
+original execution. The caller still supplies the mask and owns the
+subsequent allocation decisions.
+
+The native VRAM bank allocator now follows 060859F6 for the single
+allocation masks and the platform's combined 4013C mask. It updates the
+register shadows through the effects of 0608D904. The SH-2 comparison
+covers 108 allocation cases across three display modes, including
+occupied slots and the combined platform request. Exhaustion is exposed
+as a zero address by the native API. The retail function can leave a
+small slot offset in its return register on exhaustion.
+
+The priority helper implements the writes of 06085B04. The title normal
+background operation uses it to update the selected priority byte and
+dirty flags. The SH-2 comparison covers 105 cases, including individual
+selector bits and overlapping masks.
+
+The platform video helper executes the display-mode selection and
+subsequent allocation, sprite priorities and color RAM setup from
+06037C2A through 06037C74. The display-only helper starts at 06037C30.
+Both require the work-RAM state at the corresponding retail boundary.
+The SH-2 regression compares the complete work-RAM effects in 18 cases,
+covering three input display modes and three allocation states. The
+priority sequence is also checked independently.
+
+The remaining platform configuration calls before 06037C2A and the
+later title transitions still need to be joined into a source-only
+startup path. The current title session continues to accept the
+initialized state described above.
+
+The platform startup helper extends the video sequence back to 06037C0C.
+It applies the configuration clear and the layout writes through 06084274
+before selecting the display mode. Four SH-2 comparisons cover the layout
+and 27 comparisons cover the combined startup and its component sequences.
+The preceding 060840B4 setup remains a separate startup dependency.
+
+The platform startup helper now starts at 06037C02 and includes
+060840B4 with zero arguments. The helper requires the callback vector
+at 06000324 to be empty and rejects other states. Four additional SH-2
+comparisons cover the TV mode shadow and dirty flag. Earlier calls
+at 06037BEE and 06037BFC remain to be reconstructed.
+
+The platform calls preceding 06037C02 now have independent projections.
+The VDP2 VRAM initializer at 06038108 checks the retail address and
+value tables before applying the fills. Four SH-2 comparisons check
+the complete 512 KiB VRAM image. The 06086ECC(1) projection updates
+system state and returns the hardware word for 25D00002. Four SH-2
+comparisons check work RAM and that word. The remaining platform
+setup and transfer sequencing still need integration at the title boundary.
+
+The platform scene initializer now joins the verified block from
+06037BEE through 06037C74. It applies the VDP2 VRAM fills, initial
+work-RAM stores, system control projection and VDP2 setup in source
+order. Four SH-2 comparisons check work RAM, the full VDP2 VRAM image
+and the hardware control word. The caller must supply the state at
+the entry boundary. The preceding 06037BD8 prologue and subsequent
+hardware transfers remain separate.
+
+The next block, 06037C76..06037D06, prepares four normal-background
+configuration records and updates the color mode shadow. Four SH-2
+comparisons cover the complete work-RAM effects, including preservation
+of byte 9 in each record. The format calls and subsequent hardware
+transfers remain to be joined.
+
+The first background setup now projects 060846F2, the priority call and
+the VDP2 clear through 06037D90. Four SH-2 comparisons check work RAM
+and the entire VDP2 image. The framebuffer synchronization at 06037D92
+is still a separate boundary.
+
+The framebuffer request exposes the retail wait as a pending result.
+The second and third background setup projections cover the format,
+priority and VRAM map fills through 06037DE4 and 06037E38 respectively.
+Their SH-2 comparisons bypass the interrupt wait with the system disabled.
+The fourth background and subsequent transfer setup remain separate.
+
+The fourth background setup is projected through 06037EDC, including
+its VRAM clears, priority and cycle-pattern table copy. Four SH-2
+comparisons cover the combined second through fourth setup. The remaining
+color, display and transfer calls follow this boundary.
+
+The platform color selections and interrupt initialization have separate
+SH-2 comparisons. The color projection preserves unrelated ratio bytes.
+The interrupt projection initializes the bookkeeping and the VDP2 command
+area. The intervening command-table initialization remains to be joined.
+
+The platform palette entry clears display enable and marks the VDP2
+shadow dirty before the framebuffer wait. After that wait, the native
+projection enumerates nonzero entries in the retail palette table in
+source order. A SH-2 comparison checks the shadow and upload requests
+with the original table and two additional table patterns. The upload
+function is intercepted in this comparison. Palette hardware writes
+and the remainder of 0603851C remain separate integration work.
+
+The platform palette uploader now projects 06085928 into a raw bus
+aperture beginning at 25F00000. Five SH-2 comparisons cover color modes
+and sprite palette banks. The 32-bit mode case uses aligned source
+entries. The comparison uses ordinary mapped memory, so hardware
+mirroring and the transfer into the runtime CRAM image remain separate
+integration steps.
+
+The command-buffer initializer projects 06038C02 and 06084034.
+The configured 224-word buffer is cleared and uploaded to VDP2 VRAM
+when the configured width matches. The address shadow stores the
+word-addressed offset with its dirty bit. Three SH-2 comparisons cover
+matching and mismatching widths and pre-existing dirty state.
+
+The platform advance helper sequences the verified setup through palette
+uploads and exposes each framebuffer wait to its caller. The caller
+must service the interrupt flags before resuming. A sequencing test
+uses the retail program tables and compares the resulting state with
+the individual projections. PRS3 loading and command-buffer setup
+follow the palette boundary and remain separate.
+
+The mode-zero platform framebuffer interrupt projection services pending
+requests and reports any VDP1 framebuffer control write. Three SH-2
+comparisons cover the control-register and EDSR branches. The platform
+sequence test uses this projection to resume each pending wait. Runtime
+integration still needs to deliver the emulated VBlank event and apply
+the reported hardware write.
+
+The embedded platform PRS3 resource at 060488F4 is decoded into a
+4 KiB VDP2 texture. The loader checks the source fingerprint before
+writing the texture and initializing the back table. The SH-2 comparison
+runs the retail decoder and checks the full VDP2 VRAM image and work
+RAM effects. The platform advance sequence now includes this load,
+the display-enable wait and the command-buffer upload. It stops before
+the remaining instructions at 06037F60.
+
+The post-VBlank platform color selection at 06037F94..06037FD6 is
+projected separately. Four retail SH-2 comparisons cover the sprite
+color control, ratio and dirty flags with differing initial values.
+
+The platform tail now prepares the VDP1 register shadow, clears the
+associated work areas and waits for VBlank before applying the color
+selection. Four retail SH-2 comparisons verify the preparation. The
+advance sequence stops after 06037FD6, before the resource requests.
+
+Resource lookup now accepts both high and low work RAM. The platform
+requests PALT index zero from category one and index one from category
+zero. Category one can reside in low work RAM. The lookup scans the
+selected directory after its 12-byte header and bounds the returned
+address to its bank. Eight SH-2 comparisons use hash-verified Ymir work
+RAM captures. Set FIRESTAFF_NEXUS_SCENE_LOOKUP_HIGH and
+FIRESTAFF_NEXUS_SCENE_LOOKUP_LOW to those captures for the regression.
+The captured game state establishes lookup behavior. The platform
+startup still needs the original resource loading and ownership.
+
+The separate platform palette binding resolves both PALT records and
+projects the stores and 12-byte clear through 06038012. The comparison
+runs the original instructions on captured RAM and checks rejection of
+a missing table. The advance sequence still stops before binding because
+the cold-start resource tables have yet to be loaded and owned.
+
+The fixed-resource loader now copies the authentic Japanese RHIFIX.BIN
+and RLOWFIX.BIN into caller-owned allocations and registers categories
+zero and one. The retail startup calls at 060281E2..060281F2 select
+allocation flags one and zero. The first file's header flag is updated
+accordingly. A regression compares both entire allocations against
+captured Ymir RAM and rejects a modified source. The allocation addresses
+in the regression come from that capture. The allocator and CD transfer
+timing remain separate. The loader can supply the two PALT records to
+the platform binding once the owning runtime provides both RAM banks.
+
+The work RAM allocator now supports both physical RAM banks. The
+Japanese startup uses the high bank for RHIFIX and the low bank for
+RLOWFIX. The SH regression includes a mixed-bank layout and checks
+allocation, freeing and the high-bank contents against the retail code.
+
+The fixed-resource bootstrap now allocates RHIFIX from arena one and
+RLOWFIX from arena zero before copying the verified files. A staged
+transaction preserves both RAM images on failure. The captured
+allocations and both bound PALT pointers match the Japanese Ymir
+snapshot when initialized with its corresponding arena layout.
+
+The bootstrap API joins the authenticated Japanese DM program, work RAM
+arenas, fixed resource allocations, platform sequence and PALT binding.
+The caller supplies the low arena base and services each framebuffer
+request. The regression uses the captured arena layout, checks nine
+interrupt waits and verifies both allocated files and PALT addresses.
+It rejects a modified DM program. The bootstrap then disables NBG3 at 060388A0 and exposes a sixth
+framebuffer wait. Four SH-2 comparisons verify the register shadow and
+priority changes using the platform's NBG3 configuration. The sequence continues through text binding and background transitions.
+Subsequent title rendering and runtime integration remain open.
+
+The caller at 06011646 invokes resource initialization and the CD
+status check before restoring NBG3 at 06038848. The standalone NBG3
+restore projection uses the configured priority at 0604B958. Eight SH-2
+comparisons cover enabling and disabling with the platform configuration.
+The restore is called after the bootstrap receives the CD status results.
+
+The caller also disables NBG0, NBG1 and NBG2 through 060388A0
+after restoring NBG3. The background-disable projection preserves the
+NBG0 bitmap control writes. Twelve SH-2 comparisons cover the three
+layers with different initial register shadows. Each call requests a
+framebuffer wait. The bootstrap advances these calls across framebuffer waits.
+
+The text initialization at 06039378 resolves TEXT records zero through
+four and TABL zero from category one. The binding projection initializes
+the display descriptor and preserves its unused word. Four SH-2
+comparisons use the authenticated RLOWFIX directory relocated into
+work RAM. The bootstrap invokes the binding before the CD status check.
+
+The CD status caller at 0601E780 reports the first driver error and
+classifies the second result. Status values six, seven and ten clear
+the retry flag. Six SH-2 comparisons exercise the caller with supplied
+driver results. The driver calls are stubbed in this regression, and
+their hardware behavior remains the responsibility of the CD runtime.
+
+The bootstrap now binds TEXT and TABL after the sixth wait. It returns
+three when the caller must supply the two CD status results. The
+completion API records their classification, restores NBG3 and disables
+NBG0 through NBG2 across three further waits. The bootstrap regression
+uses an accepted status from the SH-2 caller test and checks the real
+resource addresses and final layer selection. CD hardware operations,
+CPU interrupt vector setup and the title renderer still require runtime
+integration.
+
+After the ninth wait, the bootstrap projects 06038A24(0,0,0).
+The sprite window reset sets the control fields, clears the paired fields
+and marks the sprite shadow dirty. Four SH-2 comparisons verify the
+result with different initial register values.
+
+
+After the sprite window reset, the bootstrap requests the authenticated
+DM program for the title pool layout. The pool initializer writes the
+retail dimensions and pointer slots using the VDP1 bus base. The
+bootstrap regression checks the dimensions against the program header.
+The bootstrap also prepares the title work records and the VDP1 free
+head. The first word of each ten-byte record is cleared and the two
+associated byte arrays are filled with FF. The caller supplies the VDP1
+VRAM image. The SH-2 regression compares the work tables and free head
+with the retail routines using poisoned initial records.
+
+The pool transition also projects the VDP1 reset at 0608D388 and the
+following 0608329C(8000). It initializes the command terminator, register
+image, framebuffer bounds and end-flag wait. The SH-2 regression compares
+the resulting RAM, VDP1 VRAM and register image. Its user-mode harness
+replaces privileged interrupt-mask instructions. The runtime scheduler
+still owns interrupt delivery.
+
+The title pool is followed by the counter clear and interrupt wait at
+06011676..06011680. The bootstrap exposes this as result five. The
+scheduler supplies its observed counter through the VBlank API. The
+regression checks that a zero counter leaves the wait pending and that
+the supplied counter is recorded.
+
+The next bootstrap transition projects the title video setup at
+06011682. It applies the TVMR clock selection, erase bounds and
+framebuffer control writes, clears the two title globals and disables
+NBG3. Result six requests the transition. The caller supplies the VDP1
+register image and services the framebuffer wait before bootstrap
+becomes ready. The bootstrap regression now covers ten framebuffer waits.
+
+The TVMR, title video and framebuffer interrupt regressions compare
+work RAM and VDP1 writes against the authenticated retail SH-2 program.
+The interrupt projection handles the mode-two end flag and preserves
+the pending state when the flag is clear. Hardware scheduling, CD
+operations and the subsequent title renderer still require runtime
+integration.
+
+
+The completed platform state can now be passed to
+`nexus_v1_title_scene_bootstrap_loaded_from_platform`. This path retains
+the initialized work RAM and VDP1 allocations while loading the retail
+level, textures and title graph. The matching session installer is
+`nexus_v1_title_session_install_from_platform`. It accepts the same
+hardware and traversal bounds as the existing bootstrap installer.
+
+The retail handoff regression checks the video shadows, fixed resources,
+title graph and VDP1 texture data. It also checks that a damaged level
+and an incomplete platform phase leave the seed images unchanged.
+The caller still supplies the hardware state and traversal bounds.
+
+The title priority compositor also accepts sprite type six with the
+sprite-window enable bit clear. The platform handoff retains this value
+until the title changes the register. The retail session regression
+installs and renders from the completed platform state and checks that
+failed installation preserves both seeds and the previous session.
+Its retained depth bounds and raster profile exercise composition.
+Pixel parity for the newly bootstrapped pose remains unverified.
+
+The title raster prefix can be derived from the live work RAM with
+`nexus_v1_title_raster_from_work_ram`. It checks the viewport against
+the retail DM and applies the user clip record at 0604B95C through
+the same control-packet writer used by the title scene. Invalid clip
+coordinates leave the output unchanged. The retail session regression
+uses this path and checks rejection of a damaged clip. Register values
+and traversal bounds still come from the caller.
+
+The endpoint selector also accepts the transformed records in live work
+RAM through `nexus_v1_scene_depth_store_node_endpoints`. It reads the
+signed values at offsets 12 and 16 of records 06096924 and 06096954.
+The SH-2 regression compares the complete RAM result for varied signed
+values. Producing these transformed records during title traversal is
+still required before the session can derive its own depth bounds.
+
+The shared point transform now exposes the fixed-point matrix operation
+used by the title bounds routines and vertex projection. It includes
+translation with Saturn word wrapping and supports in-place output.
+`verify_nexus_scene_transform_point_sh2.py` compares the native result
+with the retail instructions using captured matrix and point words.
+The traversal must still populate the bounds records before selection.
+
+The point transform also accepts consecutive XYZ records through
+`nexus_v1_scene_transform_points`. The SH-2 regression checks the
+three-record in-place path against captured work RAM. The native API
+rejects partial overlaps before changing the destination.
+
+The title bootstrap and session installer accept a null grid layout to
+derive the fixed geometry addresses from authenticated DM.BIN. The
+literal words at 06017264..06017278 supply the floor header and geometry
+arrays, and the retail code places the ceiling header 40 bytes after the
+floor header. The platform session regression uses this path and checks
+the extracted addresses and rejection of a modified program image.
+
+A zero pool base resolves the static title traversal pool from the
+authenticated program literal at 0601697C. Scene publication also
+protects the live level header and grid from overlapping pool, directory
+or geometry writes. The platform session regression rejects a directory
+placed inside the live grid and verifies that the previous session remains
+usable. The directory allocation address is still supplied by the caller.
+
+A zero directory base now resolves the Structure3 directory immediately
+after the DGN work-RAM section. The section length is the longword at
+DGN header offset 0x10. The retail capture places the level at 060C8000
+and the directory at 060D0564. The graph regression checks the resolved
+address and every relocated directory entry against that capture.

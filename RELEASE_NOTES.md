@@ -34,6 +34,22 @@
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
 
+- Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
+
+- Defer DM1 and CSB movement stamina underflow damage to the source pending-damage boundary, including blocked movement.
+
+- Draw the native DM2 open pit beneath the player before its roof and static objects, using the source flip rule.
+
+- Render DM2 pit roofs using the source level lookup and native roof rectangles.
+
+- Recompute DM1 movement cooldown from post-step stamina.
+
+- Correct native DM2 pit transparency and horizontal mirroring.
+
+- Correct DM1 PC 3.4 D0 side-square stair and ornament dispatch.
+
+- Correct native DM2 pit image selection and distant-cell visibility.
+
 - Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.
 
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.

@@ -2,6 +2,7 @@
 #define NEXUS_V1_TITLE_CAMERA_SEED_H
 
 #include "nexus_v1_scene_camera.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
 
 /* Reproduce the replacement path at 06010cce..06010d46 and
@@ -46,6 +47,14 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
     uint8_t *work_ram_high, size_t ram_size, uint32_t level_address,
     uint32_t position_address);
 
+/* Continue from the completed platform bootstrap without reloading the
+ * program or replacing the live VDP1/VDP2 state. The caller owns the level
+ * allocation and stack address. Failure leaves RAM unchanged. */
+int nexus_v1_title_scene_bootstrap_from_platform(Nexus_V1_PlatformPhase phase,
+    const uint8_t *dm, size_t dm_size, const uint8_t *dgn, size_t dgn_size,
+    uint32_t entry_state, uint8_t *ram, size_t ram_size,
+    uint32_t level_address, uint32_t position_address);
+
 /* Compose title initialization with the scene texture and graph loaders.
  * The caller supplies the live allocator state in RAM and VDP1 VRAM, and
  * owns the allocation addresses. Earlier title allocations must already be
@@ -53,6 +62,14 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
     uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
+    uint32_t level_address, uint32_t position_address, uint32_t pool_base,
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout);
+
+/* Load textures and publish the scene graph from the completed platform
+ * state. Both images remain unchanged on failure. */
+int nexus_v1_title_scene_bootstrap_loaded_from_platform(Nexus_V1_PlatformPhase phase,
+    const uint8_t *dm, size_t dm_size, const uint8_t *dgn, size_t dgn_size,
+    uint32_t entry_state, uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
     uint32_t level_address, uint32_t position_address, uint32_t pool_base,
     uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout);
 

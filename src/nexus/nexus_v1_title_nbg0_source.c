@@ -52,22 +52,53 @@ typedef struct {
     size_t source, destination, width, height;
 } TitleTitlTransfer;
 
+static int title_resource_range(const uint8_t *data, size_t size, uint32_t tag,
+    uint32_t index, uint32_t *start, uint32_t *end)
+{
+    size_t count, i;
+    if (!data || size < 24u || memcmp(data, "RES*", 4)) return 0;
+    count = title_be16(data + 8);
+    if (count > (size - 24u) / 12u || memcmp(data + 12u + count * 12u, "LAST", 4))
+        return 0;
+    for (i = 0; i < count; ++i) {
+        const uint8_t *entry = data + 12u + i * 12u;
+        if (title_be32(entry) == tag && title_be32(entry + 4) == index) {
+            uint32_t first = title_be32(entry + 8);
+            uint32_t next = i + 1u < count ? title_be32(entry + 20) : (uint32_t)size;
+            if (first < 12u + (count + 1u) * 12u || first >= next || next > size)
+                return 0;
+            *start = first;
+            *end = next;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int nexus_v1_title_nbg0_titl_record_matches(const uint8_t *title_bin, size_t title_size,
+    unsigned titl_id, const uint8_t *record, size_t available)
+{
+    uint32_t start, end;
+    if (!record || titl_id >= 4u || !title_menu_source_valid(title_bin, title_size) ||
+        !title_resource_range(title_bin, title_size, UINT32_C(0x5449544c),
+            titl_id, &start, &end) || end - start > available) return 0;
+    return !memcmp(record, title_bin + start, end - start);
+}
+
 static int title_titl_transfer(const uint8_t *title_bin, size_t title_size,
     unsigned titl_id, unsigned x, unsigned y, TitleTitlTransfer *transfer)
 {
     static const unsigned widths[] = {304,160,304,256};
     static const unsigned heights[] = {104,28,22,16};
-    const uint8_t *entry, *record;
+    const uint8_t *record;
     uint32_t offset, next;
     size_t width, height;
     if (titl_id >= 4) return 0;
     width = widths[titl_id];
     height = heights[titl_id];
     if (x > 512U - width || y > 256U - height) return 0;
-    entry = title_bin + 12U + (22U + titl_id) * 12U;
-    if (memcmp(entry, "TITL", 4) || title_be32(entry + 4) != titl_id) return 0;
-    offset = title_be32(entry + 8);
-    next = title_be32(entry + 20);
+    if (!title_resource_range(title_bin, title_size, UINT32_C(0x5449544c),
+            titl_id, &offset, &next)) return 0;
     if (offset > title_size || next > title_size || next < offset ||
         next - offset != 14U + 512U + width * height + 2U) return 0;
     record = title_bin + offset;

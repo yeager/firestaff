@@ -1,11 +1,13 @@
 #include "m11_game_view.h"
 #include "nexus_v1_champions.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_title.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_viewport.h"
 
 #include <stdio.h>
@@ -240,8 +242,34 @@ static int verify_title_state2_session(Nexus_TitleScreen *title,
                         1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
                     calls.count != 2 ||
                     memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) {
-                    fprintf(stderr, "Nexus state-zero failure published staged RAM\n");
+                    fprintf(stderr, "Nexus state-zero failure changed RAM or callback count=%zu\n",
+                        calls.count);
                     free(saved); goto done;
+                }
+                {
+                    uint32_t address;
+                    size_t pixel;
+                    if (!nexus_v1_title_resource_lookup(seed, 0x100000u, 1,
+                            UINT32_C(0x5449544c), 0, 4, &address) ||
+                        address < 0x06000000u || address > 0x060ffde0u) {
+                        free(saved); goto done;
+                    }
+                    pixel = address - 0x06000000u + 518u;
+                    seed[pixel] ^= 1u;
+                    calls.count = 0;
+                    calls.fail_transfer = 0;
+                    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,
+                            1, &scene_state) ||
+                        nexus_v1_title_session_step_frame_with_calls(title, &scene_state,
+                            1, 0, 0, 0, title_state0_test_call, &calls, &frame_result) ||
+                        calls.count != 1 ||
+                        memcmp(title->scene_binding->scene->work_ram_high, seed, 0x100000u)) {
+                        fprintf(stderr, "Nexus accepted a changed live TITL record\n");
+                        free(saved); goto done;
+                    }
+                    seed[pixel] ^= 1u;
+                    if (!nexus_v1_title_session_update_from_work_ram(title, seed, 0x100000u,
+                            1, &scene_state)) { free(saved); goto done; }
                 }
                 calls.count = 0;
                 calls.fail_transfer = 0;
@@ -762,7 +790,7 @@ done:
     return ok;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     static M11_GameViewState view;
     static unsigned char pixels[320 * 224 * 4];
@@ -772,7 +800,9 @@ int main(void)
     unsigned heading;
     int click_x = -1, click_y = -1;
     int frame;
-    if (!directory || !*directory || !capture || !*capture) return 77;
+    int title_only = argc == 2 && !strcmp(argv[1], "--title-session-only");
+    if (!directory || !*directory || (!title_only && (!capture || !*capture))) return 77;
+    if (title_only && !getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) return 77;
     spec.title = "Dungeon Master Nexus";
     spec.gameId = "nexus";
     spec.dataDir = directory;
@@ -841,6 +871,11 @@ int main(void)
             fprintf(stderr, "Nexus title state-two session update failed\n");
             M11_GameView_Shutdown(&view);
             return 23;
+        }
+        if (title_only) {
+            puts("PASS: Nexus owned title session and live resource checks");
+            M11_GameView_Shutdown(&view);
+            return 0;
         }
         {
             Nexus_V1_RetailTitleMenuState same_frame = view.nexusState.retail_title_menu;
@@ -975,6 +1010,15 @@ int main(void)
             fprintf(stderr, "Nexus source New Game hit target unavailable\n");
             M11_GameView_Shutdown(&view);
             return 11;
+        }
+    }
+    {
+        Nexus_V1_HudSceneInput hud = {0};
+        if (!nexus_v1_engine_hud_bind_resources(view.nexusEngine, &hud)) {
+            fprintf(stderr, "Nexus retail HUD resources unavailable. Use a complete "
+                "retail directory with verified STABG.BIN and FACE.BIN.\n");
+            M11_GameView_Shutdown(&view);
+            return 24;
         }
     }
     if ((click_x >= 0 ? M11_GameView_HandlePointer(&view, click_x, click_y, 1) :

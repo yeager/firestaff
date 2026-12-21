@@ -5804,6 +5804,28 @@ int dm2_v1_skproject_locate_other_level(
     return -1;
 }
 
+int dm2_v1_skproject_locate_pit_roof(
+    const DM2_V1_SkprojectMapDescriptor *maps, uint16_t map_count,
+    int16_t source_map, int16_t *x, int16_t *y)
+{
+    uint8_t candidates[256];
+    uint16_t count = 0u;
+    int selected;
+    if (!maps || !x || !y || map_count > 255u || source_map < 0 ||
+        source_map >= (int16_t)map_count || maps[source_map].level == 0u)
+        return -1;
+    for (uint16_t map = 0u; map < map_count; ++map)
+        if ((unsigned)maps[map].level + 1u == maps[source_map].level)
+            candidates[count++] = (uint8_t)map;
+    if (!count) return -1;
+    candidates[count] = 0xffu;
+    selected = dm2_v1_skproject_locate_other_level(maps, map_count,
+        source_map, -1, x, y, candidates, (uint16_t)(count + 1u), 0u,
+        NULL, NULL);
+    return selected >= 0 && maps[selected].tile_type_at_local == 2u
+        ? selected : -1;
+}
+
 int dm2_v1_skproject_map_3bf83(
     int16_t x,
     int16_t y,

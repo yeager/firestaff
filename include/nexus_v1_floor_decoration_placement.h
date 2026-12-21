@@ -16,6 +16,92 @@ int nexus_v1_floor_decoration_placement(
     const uint8_t *dgn, size_t size, uint32_t record_index,
     Nexus_V1_FloorDecorationPlacement *output);
 
+/* Decode a live 20-byte S1F slot and its 8-byte grid cell. The caller
+ * supplies the slot index and authenticates the work RAM. */
+int nexus_v1_floor_decoration_live(const uint8_t slot[20], const uint8_t cell[8],
+    uint32_t index, Nexus_V1_FloorDecorationPlacement *output);
+
+typedef struct {
+    uint32_t record_index;
+    uint8_t grid_x, grid_z, offset_x, offset_z;
+    uint8_t image_id, rotation, width, height;
+} Nexus_V1_FloorTexturePlacement;
+
+/* Read a texture-backed Structure1Fb record. Offsets and rotation retain
+ * their source bytes. The image ID refers to the Structure2 descriptor.
+ * This does not establish a projected quad or draw command. */
+int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
+    uint32_t record_index, Nexus_V1_FloorTexturePlacement *output);
+
+/* Read placement, image selection and extents from a live S1F slot.
+ * The caller validates slot ownership and the live RAM snapshot. */
+int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
+    uint32_t record_index, const uint8_t slot[20],
+    Nexus_V1_FloorTexturePlacement *output);
+
+/* Initialize the retail 24-byte temporary texture record from an S1F slot.
+ * The two signed offsets come from the live resource and texture bases.
+ * The destination's word at +20 must be zero. Failure preserves it. */
+int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+/* Resolve the slot and resource offsets in an authenticated 1 MiB high
+ * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
+int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24]);
+/* Resolve the horizontal 16.16 coordinates of a type-two temporary record.
+ * The caller supplies the owning grid cell. Height is resolved separately. */
+int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, int32_t xz[2]);
+/* Resolve the flat branch of the node builder. The caller supplies the
+ * selected 48-byte terrain bound and must establish that the alternate
+ * height mode is clear. Sloped cells are rejected. Coordinates are 16.16. */
+int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, const uint8_t cell[8],
+    const uint8_t bound[48], int32_t xyz[3]);
+/* Follow the retail scene parent's terrain-bound table in verified high RAM.
+ * The caller supplies the parent address and linear grid cell index. */
+int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48]);
+/* Resolve the builder's signed slope angle from a selected terrain bound.
+ * The retail DM.BIN supplies the integer arctangent table. Only sloped cells
+ * are accepted. The caller authenticates the binary and the bound. */
+int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
+    const uint8_t cell[8], const uint8_t bound[48], uint16_t *angle);
+/* Resolve the sloped builder position and its rotation word. The caller
+ * establishes that the alternate height flag is clear. Flag 0x10 selects
+ * rotation at node offset 4 and the Z coordinate, otherwise offset 8 and X. */
+int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle);
+/* Resolve the special terrain height tested before the ordinary builder
+ * path. A successful lookup reports whether the cell has such a height.
+ * The caller supplies the cell address in the authenticated RAM snapshot. */
+int nexus_v1_floor_cell_special_height(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *present, int32_t *height);
+/* Apply the builder's camera-height proximity gate to the special height.
+ * The returned height is meaningful when active is set. */
+int nexus_v1_floor_height_override(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *active, int32_t *height);
+
+typedef struct {
+    int32_t xyz[3];
+    uint16_t rotation;
+    uint8_t rotation_offset;
+} Nexus_V1_FloorTexturePosition;
+
+/* Resolve the builder's grid lookup, bound, height gate and position from
+ * one authenticated snapshot. The caller supplies the scene parent and the
+ * initialized temporary node. rotation_offset is 4 or 8 for a slope, zero
+ * when no slope rotation is stored. Failure leaves output unchanged. */
+int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output);
+/* Encode bytes 4 through 23 of the scene node. The scene allocator owns
+ * the header, auxiliary record and resource binding. */
+int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

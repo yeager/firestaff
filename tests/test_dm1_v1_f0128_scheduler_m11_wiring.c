@@ -191,6 +191,39 @@ static void test_corridor_scene_matches_contract_plan(void)
     M11_GameView_Shutdown(&state);
 }
 
+static void test_lateral_front_stairs_scene(void)
+{
+    M11_GameViewState state;
+    TestDungeonFixture fixture;
+    M11_Dm1F0128PerSquareSchedulerReceipt receipt;
+    DM1_V1_F0128SchedulerSquarePc34 squares[DM1_V1_F0128_VIEW_SQUARE_COUNT];
+    DM1_V1_F0128SchedulerPlanPc34 expected;
+    unsigned char framebuffer[320 * 200];
+
+    seed_fixture(&fixture);
+    /* F0125/F0126 have no C19 case for these side squares. The same
+     * orientation at D0C is drawn by F0127, which owns both halves. */
+    for (int x = 4; x <= 6; ++x)
+        fixture.squareData[x * TEST_MAP_H + 5] =
+            square_for_test(DUNGEON_ELEMENT_STAIRS, 0x08 | 0x04);
+    seed_state(&state, &fixture);
+    memset(framebuffer, 0, sizeof(framebuffer));
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&receipt);
+    expected_corridor_input(squares);
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0L].element = DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0R].element = DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0C].element = DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    expect_int("d0.stairs.expected_builds",
+               DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(squares, &expected),
+               1, "F0125-F0127 stair schedule");
+    expect_int("d0.stairs.live_ready", receipt.planReady, 1,
+               "M11 accepts the three front-facing stair squares");
+    expect_int("d0.stairs.live_hash", (long)receipt.scheduleHash,
+               (long)expected.scheduleHash, "M11 dispatches the source-owned D0 schedule");
+    M11_GameView_Shutdown(&state);
+}
+
 static void test_door_front_scene_matches_contract_plan(void)
 {
     M11_GameViewState state;
@@ -328,6 +361,7 @@ int main(void)
     test_authentic_atari_st_view_receipt();
     test_inactive_frame_publishes_no_plan();
     test_corridor_scene_matches_contract_plan();
+    test_lateral_front_stairs_scene();
     test_door_front_scene_matches_contract_plan();
     test_wall_scene_gates_center_content();
 

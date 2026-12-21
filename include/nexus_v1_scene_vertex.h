@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_VERTEX_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 enum {
     NEXUS_V1_VERTEX_X_WRITTEN = 1,
@@ -13,6 +14,17 @@ typedef struct {
     int32_t xyz[3];
     unsigned written;
 } Nexus_V1_SceneVertexResult;
+
+/* Transform a position with a 16.16 matrix, including translation.
+ * Matches the point transform at SH-2 0608EE78. The input and output
+ * positions may alias. Failure leaves output unchanged. */
+int nexus_v1_scene_transform_point(const int32_t matrix[12],
+    const int32_t point[3], int32_t output[3]);
+/* Transform consecutive XYZ records as in the loop at 0608EE7C.
+ * Input and output may be identical or disjoint. The matrix must be
+ * disjoint from the output. Zero points and partial overlaps are rejected. */
+int nexus_v1_scene_transform_points(const int32_t matrix[12],
+    const int32_t (*points)[3], size_t count, int32_t (*output)[3]);
 
 /* Reproduce the camera-space workspace writes in SH-2 0x0608ed00.
  * Bounds are the signed depth limits and X/Y projection scales passed to

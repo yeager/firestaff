@@ -15,4 +15,9 @@ typedef struct {
 int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
                                    unsigned x, unsigned z,
                                    Nexus_V1_Structure1EPlacement output[2]);
+
+/* Use live cell flags and heights with the DGN's Structure1E records. */
+int nexus_v1_structure1e_placement_live(const uint8_t *dgn, size_t size,
+    const uint8_t *grid, size_t grid_size, unsigned x, unsigned z,
+    Nexus_V1_Structure1EPlacement output[2]);
 #endif

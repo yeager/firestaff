@@ -1,3 +1,40 @@
+## DOS normal HUD champion portrait gate (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
+draws `DRAW_CHAMPION_PICTURE` only for the selected inventory hero. The DOS
+source-native command plan and renderer now use the live V1E0976 selection;
+normal gameplay with no inventory hero selected does not paint generic
+CHAMPIONS fallback faces. The authentic DOS-English SKSAVE1 M12 Quick Resume
+capture changed from 1,092 bright-green pixels to zero in the other-hero
+top HUD region. The focused real-media presented-frame test, SKSAVE1
+runtime state test, source HUD plan test, and DOS M11 New Game test passed
+locally. The original executable capture confirms
+the no-portrait condition, but full top HUD/right-panel pixel parity and
+the reported New Game dungeon artifacts remain open.
+
+## Native pit roofs
+
+The runtime now locates the preceding level at each source coordinate,
+checks its open-pit bit and binds the source roof raster pass. The focused
+trv2 tests cover overlapping levels, active teleporter rejection and all
+nine roof rectangles. A DOS original-data census found 18 qualifying
+positions across seven maps. Original executable pixel comparison and
+full live door replay remain unverified.
+
+## Native pit blit mode
+
+The pit renderer now uses the scene colorkey for transparency and the
+source BLITMODE for horizontal mirroring. An asymmetric trv2 painter
+fixture passed after the correction and failed against the previous code.
+Original-pixel parity remains open.
+
+## Native pit state selection
+
+DRAW_PIT_TILE now selects ca0 or cb0 from the source tile's bit 2 and
+applies the distant-cell cutoff only for the ca0 branch. A focused trv2
+painter test covers both states, occlusion and material failure. Original
+Amiga GRAPHICSSET fields were checked in memory. Pixel parity remains open.
+
 ## Native open pit rendering
 
 Towns and Amiga G1 terrain now binds open pits and renders source-table

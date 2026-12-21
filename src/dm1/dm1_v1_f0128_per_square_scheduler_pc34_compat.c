@@ -160,7 +160,8 @@ static int square_reaches_f0112(const DM1_V1_F0128SquareClassPc34 *cls,
         return element == DM1_V1_F0128_ELEMENT_CORRIDOR ||
                element == DM1_V1_F0128_ELEMENT_PIT ||
                element == DM1_V1_F0128_ELEMENT_DOOR_SIDE ||
-               element == DM1_V1_F0128_ELEMENT_TELEPORTER;
+               element == DM1_V1_F0128_ELEMENT_TELEPORTER ||
+               element == DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
     }
     if (element == DM1_V1_F0128_ELEMENT_DOOR_FRONT) {
         return 0;
@@ -171,6 +172,16 @@ static int square_reaches_f0112(const DM1_V1_F0128SquareClassPc34 *cls,
     return frontAlcove &&
            (cls->square == DM1_V1_F0128_VIEW_SQUARE_D2L ||
             cls->square == DM1_V1_F0128_VIEW_SQUARE_D2R);
+}
+
+/* F0125/F0126 contain no F0108 call, and F0127 likewise has none.
+ * Only D0L/R side stairs return from their switch. Front stairs have
+ * no case there and continue through the ceiling/thing tail. */
+static int square_has_floor_ornament(int square)
+{
+    return square != DM1_V1_F0128_VIEW_SQUARE_D0L &&
+           square != DM1_V1_F0128_VIEW_SQUARE_D0R &&
+           square != DM1_V1_F0128_VIEW_SQUARE_D0C;
 }
 
 /* Only these wall functions test the front F0107 return and branch into an
@@ -313,9 +324,11 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
              * :6470-6473).  F0108 is still called when its ordinal is
              * empty; that is an authentic no-draw, not a reason to skip
              * the source operation. */
-            if (!push_step(outPlan, cls->square, DM1_V1_F0128_STEP_F0104_STAIRS,
-                           0, 0, 0, 0) ||
-                (cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if (((cls->square != DM1_V1_F0128_VIEW_SQUARE_D0L &&
+                  cls->square != DM1_V1_F0128_VIEW_SQUARE_D0R) &&
+                 !push_step(outPlan, cls->square, DM1_V1_F0128_STEP_F0104_STAIRS,
+                            0, 0, 0, 0)) ||
+                (square_has_floor_ornament(cls->square) &&
                  !push_step(outPlan, cls->square,
                             DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                             0, 0, 0, 0)) ||
@@ -338,7 +351,7 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
             }
             /* F0127 D0C draws its door frame and then enters F0112
              * directly; its F0108 route belongs only to D1/D2 lanes. */
-            if ((cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if ((square_has_floor_ornament(cls->square) &&
                  !push_step(outPlan, cls->square,
                             DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                             0, 0, 0, 0)) ||
@@ -363,7 +376,7 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
                            0, 0, 0, 0)) {
                 return 0;
             }
-            if (cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if (square_has_floor_ornament(cls->square) &&
                 !push_step(outPlan, cls->square,
                            DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                            0, 0, 0, 0)) {
@@ -424,7 +437,7 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
                     return 0;
                 }
             }
-            if ((cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if ((square_has_floor_ornament(cls->square) &&
                  !push_step(outPlan, cls->square,
                             DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                             0, 0, 0, 0)) ||
@@ -441,7 +454,7 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
              * D0C has no wall-zone field route in F0127's teleporter
              * tail... F0127:8315-8317 does draw it, so every
              * field-capable square is admitted. */
-            if ((cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if ((square_has_floor_ornament(cls->square) &&
                  !push_step(outPlan, cls->square,
                             DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                             0, 0, 0, 0)) ||
@@ -466,7 +479,7 @@ int DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(
             /* Corridor-like squares run F0108 before the main thing pass
              * with the square's corridor order word (F0116:6470-6473).
              * Keep the F0108 call even for an empty ordinal. */
-            if ((cls->square != DM1_V1_F0128_VIEW_SQUARE_D0C &&
+            if ((square_has_floor_ornament(cls->square) &&
                  !push_step(outPlan, cls->square,
                             DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT,
                             0, 0, 0, 0)) ||

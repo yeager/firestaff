@@ -18,21 +18,26 @@ static int32_t cell_height(const uint8_t *cell)
     return value * 4096;
 }
 
-int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
-    uint32_t x, uint32_t z, Nexus_V1_GridVertex out[4])
+static const uint8_t *source_grid(const uint8_t *d, size_t size)
 {
     uint64_t start, bytes, offset;
-    const uint8_t *grid, *cell;
-    Nexus_V1_GridVertex v[4];
-    int32_t h, next, xx, zz;
-    if (!d || size < 20 || !out || x >= 64 || z >= 64) return 0;
+    if (!d || size < 20) return NULL;
     start = (uint64_t)word(d + 12) * 2048;
     bytes = longword(d + 16);
     if (!start || start > size || bytes > size - start || bytes < 0x38 ||
-        d[start + 2] != 64 || d[start + 3] != 64) return 0;
+        d[start + 2] != 64 || d[start + 3] != 64) return NULL;
     offset = longword(d + start + 0x14);
-    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
-    grid = d + start + offset;
+    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return NULL;
+    return d + start + offset;
+}
+
+static int grid_cell_vertices(const uint8_t *grid, uint32_t x, uint32_t z,
+    Nexus_V1_GridVertex out[4])
+{
+    const uint8_t *cell;
+    Nexus_V1_GridVertex v[4];
+    int32_t h, next, xx, zz;
+    if (!grid || !out || x >= 64 || z >= 64) return 0;
     cell = grid + 8u * (z * 64u + x);
     h = cell_height(cell);
     next = h;
@@ -56,13 +61,19 @@ int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
     return 1;
 }
 
-int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
+int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, Nexus_V1_GridVertex out[4])
+{
+    return grid_cell_vertices(source_grid(d, size), x, z, out);
+}
+
+static int grid_center_position(const uint8_t *grid,
     uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
 {
     Nexus_V1_GridVertex corners[4];
     uint32_t y;
     int32_t result[3];
-    if (!position || !nexus_v1_grid_cell_vertices(d, size, x, z, corners))
+    if (!position || !grid_cell_vertices(grid, x, z, corners))
         return 0;
     /* SH-2 0601ac8c..0601acb4 scales the signed ten-bit actor height
      * by 2048. Terrain vertices use 4096. The interpolation at
@@ -75,6 +86,19 @@ int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
         (int32_t)((int64_t)y - INT64_C(4294967296));
     memcpy(position, result, sizeof(result));
     return 1;
+}
+
+int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
+{
+    return grid_center_position(source_grid(d, size), x, z, vertical_offset, position);
+}
+
+int nexus_v1_grid_center_position_live(const uint8_t *grid, size_t grid_size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
+{
+    if (!grid || grid_size != 32768u) return 0;
+    return grid_center_position(grid, x, z, vertical_offset, position);
 }
 
 int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
@@ -263,30 +287,21 @@ static int terrain_normal(const Nexus_V1_GridVertex v[4], int32_t normal[3])
     return 1;
 }
 
-int nexus_v1_grid_geometry(const uint8_t *d, size_t size,
+int nexus_v1_grid_geometry_live(const uint8_t *grid, size_t size,
     uint32_t x0, uint32_t z0, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vc, Nexus_V1_GridFace *faces, size_t fc)
 {
-    uint64_t start, bytes, offset;
-    const uint8_t *grid;
     uint32_t x, z, k = 0;
-    if (!d || size < 20 || !vertices || !faces || !width || !height ||
+    if (!grid || size < 64u * 64u * 8u || !vertices || !faces || !width || !height ||
         x0 >= 64 || z0 >= 64 || width > 64 - x0 || height > 64 - z0 ||
         (uint64_t)width * height > 16383 || vc < (uint64_t)width * height * 4 ||
         fc < (uint64_t)width * height) return 0;
-    start = (uint64_t)word(d + 12) * 2048;
-    bytes = longword(d + 16);
-    if (!start || start > size || bytes > size - start || bytes < 0x38 ||
-        d[start + 2] != 64 || d[start + 3] != 64) return 0;
-    offset = longword(d + start + 0x14);
-    if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
-    grid = d + start + offset;
     for (z = z0; z < z0 + height; ++z) {
         for (x = x0; x < x0 + width; ++x, ++k) {
             const uint8_t *cell = grid + 8u * (z * 64u + x);
             Nexus_V1_GridVertex *v = vertices + 4u * k;
             unsigned j, rotation = cell[0] >> 6;
-            if (!nexus_v1_grid_cell_vertices(d, size, x, z, v)) return 0;
+            if (!grid_cell_vertices(grid, x, z, v)) return 0;
             if (cell[1] & 0x20u) {
                 if (!terrain_normal(v, faces[k].normal)) return 0;
             } else {
@@ -299,6 +314,14 @@ int nexus_v1_grid_geometry(const uint8_t *d, size_t size,
         }
     }
     return 1;
+}
+
+int nexus_v1_grid_geometry(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    Nexus_V1_GridVertex *vertices, size_t vc, Nexus_V1_GridFace *faces, size_t fc)
+{
+    return nexus_v1_grid_geometry_live(source_grid(d, size), 64u * 64u * 8u,
+        x, z, width, height, vertices, vc, faces, fc);
 }
 
 int nexus_v1_grid_empty_ceiling(const uint8_t *d, size_t size,

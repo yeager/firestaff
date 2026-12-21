@@ -22,6 +22,11 @@ int nexus_v1_title_nbg0_copy_source(const uint8_t *title_bin, size_t title_size,
 int nexus_v1_title_nbg0_copy_titl(const uint8_t *title_bin, size_t title_size,
     unsigned titl_id, unsigned x, unsigned y, uint8_t *bitmap, size_t bitmap_size);
 
+/* Compare a loaded TITL record with its complete authenticated source range.
+ * The supplied span starts at the record header. */
+int nexus_v1_title_nbg0_titl_record_matches(const uint8_t *title_bin, size_t title_size,
+    unsigned titl_id, const uint8_t *record, size_t available);
+
 /* Build the regional title's 512x256 NBG0 bitmap using the retained
  * frame-8037 endpoint. The bitmap is cleared and populated from the retail
  * TITLE.BIN transfer spans in their observed order. This reconstructs the

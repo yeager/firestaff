@@ -35,6 +35,34 @@ static int floor_rows(const uint8_t *d, size_t size, const uint8_t **rows,
     return 1;
 }
 
+int nexus_v1_scene_slot_layout(const uint8_t *d, size_t size,
+    uint32_t *floor_offset, uint32_t *slot_count)
+{
+    static const unsigned strides[3] = {8u, 12u, 16u};
+    uint64_t start, length, table, cursor;
+    uint32_t counts[3];
+    if (!d || size < 20 || !floor_offset || !slot_count) return 0;
+    start = (uint64_t)word(d + 12) * 2048u;
+    length = longword(d + 16);
+    if (!start || start > size || length > size - start || length < 0x38) return 0;
+    table = longword(d + start + 0x34);
+    if (table > length || length - table < 16) return 0;
+    cursor = table + 16u;
+    for (unsigned group = 0; group < 3u; ++group) {
+        counts[group] = word(d + start + table + 4u + group * 2u);
+        if (cursor > length || (uint64_t)counts[group] * strides[group] > length - cursor)
+            return 0;
+        for (uint32_t i = 0; i < counts[group]; ++i)
+            if (d[start + cursor + (uint64_t)i * strides[group]] != 0x10u + group)
+                return 0;
+        cursor += (uint64_t)counts[group] * strides[group];
+    }
+    if (counts[0] + counts[1] + counts[2] > 0xffffu) return 0;
+    *floor_offset = counts[0];
+    *slot_count = counts[0] + counts[1] + counts[2];
+    return 1;
+}
+
 static void append(Nexus_V1_ScenePlacement *out, size_t *count,
     Nexus_V1_PlacementFamily family, uint32_t index, uint32_t mesh,
     unsigned x, unsigned z, uint32_t rotation, const int32_t position[3],
@@ -57,13 +85,15 @@ static void append(Nexus_V1_ScenePlacement *out, size_t *count,
     ++*count;
 }
 
-int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
+static int placement_list(const uint8_t *d, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
     Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
 {
     const uint8_t *floor;
-    uint32_t floor_count, i;
+    uint32_t floor_count, i, floor_offset = 0, slot_count = 0;
     uint32_t floor_heads[64 * 64], *floor_next = NULL;
+    uint8_t *seen = NULL;
     size_t n = 0;
     unsigned pass, x, z;
     int ok = 0;
@@ -74,9 +104,42 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
         if (!floor_next) return 0;
     }
     for (i = 0; i < 64u * 64u; ++i) floor_heads[i] = UINT32_MAX;
-    /* Preserve source record order within each cell while avoiding a full
-     * table scan for every cell in the visible window. */
-    for (i = floor_count; i > 0; --i) {
+    if (slots) {
+        if (!rows || !grid || !nexus_v1_scene_slot_layout(d, size,
+                &floor_offset, &slot_count) || floor_offset > slot_count ||
+            floor_count > slot_count - floor_offset) goto done;
+        if (slot_count && !(seen = calloc(slot_count, 1))) goto done;
+        for (z = 0; z < 64u; ++z) {
+            uint32_t previous = UINT32_MAX;
+            i = word(rows + z * 2u);
+            while (i != 0xffffu) {
+                const uint8_t *slot;
+                unsigned x;
+                uint32_t next, prev;
+                if (i >= slot_count || seen[i]++) goto done;
+                slot = slots + i * 20u;
+                x = slot[2];
+                next = word(slot + 16); prev = word(slot + 18);
+                if ((i < floor_offset ? slot[0] != 0x10 :
+                     i < floor_offset + floor_count ? slot[0] != 0x11 :
+                     slot[0] != 0x12) ||
+                    (i >= floor_offset && i < floor_offset + floor_count &&
+                        slot[1] != 3 && slot[1] != 0x82) ||
+                    x >= 64u || slot[3] != z ||
+                    prev != (previous == UINT32_MAX ? 0xffffu : previous) ||
+                    (previous != UINT32_MAX && slots[previous * 20u + 2u] > x)) goto done;
+                if (i >= floor_offset && i < floor_offset + floor_count &&
+                    x >= x0 && x <= x1 && z >= z0 && z <= z1) {
+                    uint32_t index = i - floor_offset, *link = &floor_heads[z * 64u + x];
+                    while (*link != UINT32_MAX) link = &floor_next[*link];
+                    *link = index;
+                    floor_next[index] = UINT32_MAX;
+                }
+                previous = i; i = next;
+            }
+        }
+        for (i = 0; i < slot_count; ++i) if (!seen[i]) goto done;
+    } else for (i = floor_count; i > 0; --i) {
         uint32_t index = i - 1u;
         unsigned fx = floor[12u * index + 1], fz = floor[12u * index + 2];
         if (fx >= x0 && fx <= x1 && fz >= z0 && fz <= z1) {
@@ -93,19 +156,24 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
                 Nexus_V1_FlatScenePlacement flat;
                 Nexus_V1_Structure1EPlacement pair[2];
                 uint16_t key;
-                if (nexus_v1_flat_scene_placement_keyed(d, size, x, z, &flat, &key)) {
+                if (grid ? nexus_v1_flat_scene_placement_live(d, size, grid, 32768,
+                        x, z, &flat, &key) :
+                        nexus_v1_flat_scene_placement_keyed(d, size, x, z, &flat, &key)) {
                     append(dst, &n, NEXUS_V1_PLACEMENT_FLAT, flat.structure1a_index,
                         flat.structure3_index,
                         x, z, flat.grid_rotation, flat.position, flat.angles);
                     if (dst) dst[n - 1].resource_key = key;
                 }
-                if (nexus_v1_structure1e_placement(d, size, x, z, pair))
+                if (grid ? nexus_v1_structure1e_placement_live(d, size, grid, 32768,
+                        x, z, pair) : nexus_v1_structure1e_placement(d, size, x, z, pair))
                     for (i = 0; i < 2; ++i)
                         append(dst, &n, NEXUS_V1_PLACEMENT_STRUCTURE1E, pair[i].record_index,
                             pair[i].structure3_index, x, z, 0, pair[i].position, pair[i].angles);
                 for (i = floor_heads[z * 64u + x]; i != UINT32_MAX; i = floor_next[i]) {
                     Nexus_V1_FloorDecorationPlacement p;
-                    if (nexus_v1_floor_decoration_placement(d, size, i, &p))
+                    if (slots ? nexus_v1_floor_decoration_live(slots + (i + floor_offset) * 20u,
+                            grid + (z * 64u + x) * 8u, i, &p) :
+                            nexus_v1_floor_decoration_placement(d, size, i, &p))
                         append(dst, &n, NEXUS_V1_PLACEMENT_FLOOR_DECORATION, p.record_index,
                             p.structure3_index, x, z, 0, p.position, p.angles);
                 }
@@ -118,8 +186,64 @@ int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
     }
     ok = 1;
 done:
+    free(seen);
     free(floor_next);
     return ok;
+}
+
+int nexus_v1_scene_placement_list(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
+{
+    return placement_list(d, size, x0, z0, x1, z1, NULL, NULL, NULL, out, capacity, count);
+}
+
+int nexus_v1_scene_placement_list_live(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
+{
+    if (!slots || !rows || !grid) return 0;
+    return placement_list(d, size, x0, z0, x1, z1, slots, rows, grid, out, capacity, count);
+}
+
+int nexus_v1_scene_floor_texture_list_live(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_FloorTexturePlacement *out, size_t capacity, size_t *count)
+{
+    uint32_t first, total;
+    size_t ignored, n;
+    if (!slots || !rows || !grid || !count || (!out && capacity) ||
+        x0 > x1 || z0 > z1 || x1 >= 64 || z1 >= 64 ||
+        !nexus_v1_scene_slot_layout(d, size, &first, &total) ||
+        !placement_list(d, size, 0, 0, 0, 0, slots, rows, grid, NULL, 0, &ignored))
+        return 0;
+    /* The shared placement validator checks every row, link and slot before
+     * this traversal. Read the same stable snapshot for both passes. */
+    for (unsigned pass = 0; pass < (out ? 2u : 1u); ++pass) {
+        n = 0;
+        for (unsigned z = z0; z <= z1; ++z) {
+            uint32_t index = word(rows + z * 2u);
+            while (index != UINT16_MAX) {
+                const uint8_t *slot = slots + index * 20u;
+                if (index >= first && slot[0] == 0x11 && slot[1] == 0x82 &&
+                    slot[2] >= x0 && slot[2] <= x1) {
+                    Nexus_V1_FloorTexturePlacement p;
+                    if (!nexus_v1_floor_texture_live(d, size, index - first, slot, &p))
+                        return 0;
+                    if (pass) out[n] = p;
+                    ++n;
+                }
+                index = word(slot + 16);
+            }
+        }
+        if (!pass) {
+            *count = n;
+            if (out && capacity < n) return 0;
+        }
+    }
+    return 1;
 }
 
 int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,

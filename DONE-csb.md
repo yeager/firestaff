@@ -1,3 +1,13 @@
+## FM Towns original media checks
+
+The F31 English and Japanese executables contain the same 10,240-byte
+game music table as ReDMCSB (SHA-256
+63e34c17d85288f77a0f42c2d3bc40f43c7cf3f905623958dbb4968cbb65da27).
+The original ZIP range probe matched independent SHA-256 values for CDDA
+tracks 2 and 31. The graphics probe passed 387 checks and decoded 673
+entries per language. These checks cover media access and decoding;
+full live handoff and music timing remain unverified.
+
 ## FM Towns side stairs
 
 C826–C833 now resolve their native C14–C17 origins through F0635.

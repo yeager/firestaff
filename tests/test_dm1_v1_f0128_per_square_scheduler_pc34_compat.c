@@ -727,6 +727,43 @@ static void test_wall_alcove_and_far_lanes(void)
                count_op_for_square(&plan, DM1_V1_F0128_VIEW_SQUARE_D0R,
                                    DM1_V1_F0128_STEP_F0115_MAIN),
                0, "ReDMCSB DUNVIEW.C:8078-8093 F0126 side-stairs return");
+
+    /* F0125/F0126 have no C19 case. A front-facing stair in a lateral
+     * D0 square falls through the switch to F0112/F0115 without a stair
+     * bitmap or F0108. F0127 owns both halves only for the party square. */
+    all_corridor(squares);
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0L].element =
+        DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0R].element =
+        DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    squares[DM1_V1_F0128_VIEW_SQUARE_D0C].element =
+        DM1_V1_F0128_ELEMENT_STAIRS_FRONT;
+    expect_int("build.d0_front_stairs.ok",
+               DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(squares, &plan),
+               1, "F0125-F0127 front-stair views build");
+    for (int square = DM1_V1_F0128_VIEW_SQUARE_D0L;
+         square <= DM1_V1_F0128_VIEW_SQUARE_D0C; ++square) {
+        expect_int("d0.front_stairs.bitmap",
+                   count_op_for_square(&plan, square, DM1_V1_F0128_STEP_F0104_STAIRS),
+                   square == DM1_V1_F0128_VIEW_SQUARE_D0C,
+                   "ReDMCSB DUNVIEW.C:7978-8317 only F0127 has C19");
+        expect_int("d0.front_stairs.no_ornament",
+                   count_op_for_square(&plan, square, DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT),
+                   0, "F0125-F0127 have no F0108");
+        expect_int("d0.front_stairs.ceiling_and_things",
+                   count_op_for_square(&plan, square, DM1_V1_F0128_STEP_F0112_CEILING_PIT) +
+                   count_op_for_square(&plan, square, DM1_V1_F0128_STEP_F0115_MAIN),
+                   2, "F0125-F0127 continue to F0112/F0115");
+    }
+    all_corridor(squares);
+    expect_int("build.d0_corridor.ok",
+               DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(squares, &plan),
+               1, "D0 corridor views build");
+    for (int square = DM1_V1_F0128_VIEW_SQUARE_D0L;
+         square <= DM1_V1_F0128_VIEW_SQUARE_D0C; ++square)
+        expect_int("d0.corridor.no_ornament",
+                   count_op_for_square(&plan, square, DM1_V1_F0128_STEP_F0108_FLOOR_ORNAMENT),
+                   0, "F0125-F0127 have no F0108");
 }
 
 static void test_fail_closed_and_hash(void)

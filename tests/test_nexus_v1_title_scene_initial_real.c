@@ -8,6 +8,8 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_flat_scene_placement.h"
+#include "nexus_v1_structure1e_placement.h"
 #include "nexus_v1_relocated_scene_directory.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -212,6 +214,123 @@ done:
     return ok;
 }
 
+static int verify_retail_ceiling(const uint8_t *dgn, const uint8_t *captured)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_CEILING_LEVEL");
+    const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+        0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+    Nexus_V1_GridVertex vertices[484];
+    Nexus_V1_GridFace faces[121];
+    uint8_t *level = NULL, *ram = NULL;
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t start, grid, count = 0;
+    FILE *f;
+    int ok = 0;
+    if (!path) return 1;
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    level = malloc(272384); ram = malloc(0x100000);
+    if (!level || !ram || fread(level, 1, 272384, f) != 272384 || fgetc(f) != EOF) {
+        fclose(f); goto done;
+    }
+    fclose(f);
+    for (size_t i = 0; i < 272384; ++i) { hash ^= level[i]; hash *= UINT64_C(1099511628211); }
+    if (hash != UINT64_C(0xb821ceec23676e93)) goto done;
+    start = (((unsigned)level[12] << 8) | level[13]) * 2048u;
+    if (start > 272384u - 0x38u) goto done;
+    grid = start + longword(level + start + 0x14);
+    if (grid > 272384u - 32768u ||
+        !nexus_v1_grid_geometry(level, 272384, 27, 26, 11, 11, vertices, 484, faces, 121)) goto done;
+    memcpy(ram, captured, 0x100000);
+    memcpy(ram + 0xc8008, level + start + 8, 4);
+    memcpy(ram + 0xc8308, level + grid, 32768);
+    if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+            &layout, ram, 0x100000)) goto done;
+    for (size_t i = 0; i < 121; ++i) {
+        size_t cell = (26u + i / 11u) * 64u + 27u + i % 11u;
+        unsigned texture = level[start + 8u + ((level[grid + cell * 8u + 1u] >> 1) & 3u)];
+        const uint8_t *face, *normal;
+        if (!texture || texture == 0xffu) continue;
+        if (texture >= 32u) goto done;
+        face = ram + 0x71320 + count * 12u;
+        normal = ram + 0x7267c + count * 12u;
+        for (size_t j = 0; j < 4; ++j)
+            if ((((unsigned)face[j*2] << 8) | face[j*2+1]) != 4u*i + ((4u-j)&3u)) goto done;
+        if ((((unsigned)face[8] << 8) | face[9]) !=
+                (((unsigned)ram[0x64588 + texture*2] << 8) | ram[0x64589 + texture*2]) ||
+            (((unsigned)face[10] << 8) | face[11]) !=
+                ((((unsigned)ram[0x49b0a] << 8) | ram[0x49b0b]) + texture)) goto done;
+        for (size_t j = 0; j < 3; ++j)
+            if (longword(normal + j*4) != 0u - (uint32_t)faces[i].normal[j]) goto done;
+        ++count;
+    }
+    ok = count == 121 && (((unsigned)ram[0x6a53c + 6] << 8) | ram[0x6a53c + 7]) == count;
+done:
+    free(ram); free(level);
+    return ok;
+}
+
+static int verify_live_placements(const uint8_t *dgn, const uint8_t *captured)
+{
+    uint8_t *ram = malloc(0x100000), *grid;
+    uint32_t level, address;
+    unsigned flat_count = 0, pair_count = 0;
+    int ok = 0;
+    size_t count = 0;
+    if (!ram) return 0;
+    memcpy(ram, captured, 0x100000);
+    level = longword(ram + 0x6457c);
+    if (level < 0x06000000u || level > 0x060fffc8u) goto done;
+    address = longword(ram + (level - 0x06000000u) + 0x14);
+    if (address < 0x06000000u || address > 0x060f8000u) goto done;
+    grid = ram + (address - 0x06000000u);
+    if (nexus_v1_title_scene_graph_from_work_ram(dgn, 147456, ram, 0x100000, 0,
+            32, 31, 5, NULL, 0, &count) ||
+        !nexus_v1_title_scene_graph_from_work_ram(dgn, 147456, ram, 0x100000, 1,
+            32, 31, 5, NULL, 0, &count) || count != 61) goto done;
+    {
+        int32_t a[3], b[3];
+        uint8_t *cell = grid + (31u * 64u + 32u) * 8u;
+        if (!nexus_v1_grid_center_position_live(grid, 32768, 32, 31, 0, a)) goto done;
+        cell[3] ^= 1u;
+        if (!nexus_v1_grid_center_position_live(grid, 32768, 32, 31, 0, b) ||
+            a[0] != b[0] || a[2] != b[2] || a[1] == b[1]) goto done;
+        cell[3] ^= 1u;
+        if (nexus_v1_grid_center_position_live(grid, 32767, 32, 31, 0, b)) goto done;
+    }
+    for (unsigned z = 0; z < 64; ++z) for (unsigned x = 0; x < 64; ++x) {
+        uint8_t *cell = grid + (z * 64u + x) * 8u;
+        Nexus_V1_FlatScenePlacement a, b;
+        Nexus_V1_Structure1EPlacement p[2], q[2];
+        uint16_t ka, kb;
+        if (nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32768,
+                x, z, &a, &ka)) {
+            ++flat_count;
+            cell[3] ^= 1u;
+            if (!nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32768,
+                    x, z, &b, &kb) || ka != kb || a.position[1] == b.position[1])
+                goto done;
+            cell[3] ^= 1u;
+            if (nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32767,
+                    x, z, &b, &kb)) goto done;
+        }
+        if (nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32768, x, z, p)) {
+            ++pair_count;
+            cell[3] ^= 1u;
+            if (!nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32768,
+                    x, z, q) || p[0].position[1] == q[0].position[1] ||
+                    p[1].position[1] == q[1].position[1]) goto done;
+            cell[3] ^= 1u;
+            if (nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32767, x, z, q))
+                goto done;
+        }
+    }
+    ok = flat_count && pair_count;
+done:
+    free(ram);
+    return ok;
+}
+
 static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8_t *captured)
 {
     const uint32_t builtin[2] = {UINT32_C(0x0606a514), UINT32_C(0x0606a53c)};
@@ -220,7 +339,8 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
     Nexus_V1_TitleGridMeshLayout invalid = layout;
     uint8_t *ram = malloc(0x100000), *before = malloc(0x100000);
     int ok = 0;
-    if (!ram || !before) goto done;
+    if (!ram || !before || !verify_retail_ceiling(dgn, captured) ||
+        !verify_live_placements(dgn, captured)) goto done;
     memcpy(ram, captured, 0x100000);
     memset(ram + 0x67634, 0xa5, 61 * 0x34);
     memset(ram + 0x49b10, 0xa5, 36);
@@ -229,12 +349,35 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
             0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
         nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
             0x06067634, 0x06067634, builtin, ram, 0x100000) ||
+        nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+            0x06064dd4, 0x060d0564, builtin, ram, 0x100000) ||
         memcmp(ram, before, 0x100000) ||
         !nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
             0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
         memcmp(ram + 0x49b10, captured + 0x49b10, 36)) goto done;
     for (size_t i = 0; i < 61; ++i)
         if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
+    {
+        uint8_t pool[61 * 0x34];
+        size_t changed = 0;
+        memcpy(pool, ram + 0x67634, sizeof(pool));
+        ram[0x64dd4 + 4] ^= 1;
+        if (!nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000)) goto done;
+        for (size_t i = 0; i < 61; ++i)
+            changed += memcmp(pool + i * 0x34, ram + 0x67634 + i * 0x34, 36) != 0;
+        if (changed != 1) goto done;
+        ram[0x64dd4 + 4] ^= 1;
+        ram[0x64dd4 + 16] = ram[0x64dd4 + 17] = 0;
+        memcpy(before, ram, 0x100000);
+        if (nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+            memcmp(before, ram, 0x100000)) goto done;
+        memcpy(ram + 0x64dd4, captured + 0x64dd4, 20);
+        if (!nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+            memcmp(pool, ram + 0x67634, sizeof(pool))) goto done;
+    }
     memset(ram + 0x6a514, 0xa5, 24);
     memset(ram + 0x6a53c, 0xa5, 24);
     memset(ram + 0x6ce38, 0xa5, 484 * 12);
@@ -251,6 +394,45 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
         memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
         memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12) ||
         memcmp(ram + 0x700b4, captured + 0x700b4, 121 * 12)) goto done;
+    {
+        size_t cell = 0xc8308u + (31u * 64u + 32u) * 8u;
+        size_t index = 5u * 11u + 5u;
+        uint32_t old_y = longword(ram + 0x6ce38 + index * 48u + 4u);
+        uint16_t old_selector = (uint16_t)(((unsigned)ram[0x6ee48 + index * 12u + 10u] << 8) |
+            ram[0x6ee48 + index * 12u + 11u]);
+        ram[cell + 3] ^= 1u;
+        ram[cell] ^= 1u;
+        if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+        {
+            uint32_t new_y = longword(ram + 0x6ce38 + index * 48u + 4u);
+            uint16_t selector = (uint16_t)(((unsigned)ram[0x6ee48 + index * 12u + 10u] << 8) |
+                ram[0x6ee48 + index * 12u + 11u]);
+            if ((new_y != old_y + 4096u && new_y != old_y - 4096u) || selector == old_selector)
+                goto done;
+        }
+        ram[cell + 3] ^= 1u;
+        ram[cell] ^= 1u;
+        memset(ram + 0xc8008, 1, 4);
+        {
+            Nexus_V1_TitleGridMeshLayout overlap = layout;
+            overlap.ceiling_faces = layout.faces;
+            if (nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                    &overlap, ram, 0x100000)) goto done;
+        }
+        if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000) ||
+            (((unsigned)ram[0x6a53c + 6] << 8) | ram[0x6a53c + 7]) != 121u ||
+            ram[0x71320 + 1] != 0 || ram[0x71320 + 3] != 3 ||
+            ram[0x71320 + 5] != 2 || ram[0x71320 + 7] != 1 ||
+            longword(ram + 0x7267c + 4) != 0xffff0000u) goto done;
+        memset(ram + 0xc8008, 32, 4);
+        if (nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+        memcpy(ram + 0xc8008, captured + 0xc8008, 4);
+        if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+    }
     memcpy(ram, before, 0x100000);
     invalid = layout;
     invalid.normals = 0x06067634;
@@ -334,8 +516,11 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         memcmp(ram, before, 0x100000) ||
         !nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8000))
         goto done;
-    if (memcmp(ram + 0xc8000, captured + 0xc8000, 24) ||
-        memcmp(ram + 0xc8308, level + grid, 32768) ||
+    if (memcmp(ram + 0xc8000, captured + 0xc8000, 56) ||
+        memcmp(ram + 0xc8308, captured + 0xc8308, 32768) ||
+        memcmp(ram + 0xd030c, captured + 0xd030c, 128) ||
+        memcmp(ram + 0x64dd4, captured + 0x64dd4, 34 * 20) ||
+        memcmp(ram + 0xd038c, level + 0x800 + 0x838c, 0x8564 - 0x838c) ||
         longword(ram + 0x6457c) != 0x060c8000 ||
         !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,
                                            1, 0x060ff200)) goto done;
@@ -417,6 +602,18 @@ static int verify_loaded_bootstrap(const uint8_t *dm, const uint8_t *dgn,
     memcpy(ram + 0x4be44, saved_ram + 0x4be44,
         (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u);
     memcpy(ram + 0x64588, saved_ram + 0x64588, 64);
+    memcpy(expected, ram, 0x100000);
+    {
+        Nexus_V1_TitleGridMeshLayout overlapping = layout;
+        overlapping.normals = 0x060d038c;
+        if (nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x060d030c, 0x060d0564, &layout, ram, 0x100000) ||
+            nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x06067634, 0x060d030c, &layout, ram, 0x100000) ||
+            nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x06067634, 0x060d0564, &overlapping, ram, 0x100000) ||
+            memcmp(expected, ram, 0x100000)) goto done;
+    }
     if (!nexus_v1_scene_load_work_ram(dgn, 147456, 1, ram, 0x100000, vram, 0x80000) ||
         !nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
             0x06067634, 0x060d0564, &layout, ram, 0x100000)) goto done;

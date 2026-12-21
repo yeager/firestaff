@@ -1,0 +1,141 @@
+# Live scene placements
+
+The title renderer uses the verified high work-RAM grid and S1F row links
+when `live_grid_required` is set. Flat placements use the live cell flags,
+rotation and heights, including the adjacent cell for directional steps.
+The supported two-part Structure1E placements also use live cell heights.
+Their model records and resource identities still come from the DGN.
+
+The work-RAM graph entry point validates the level, slot, row and grid spans
+before building nodes. The first three source table counts determine the
+linked slot range and the floor-decoration group within it. Row links can
+include other placement types and multiple slots at the same cell.
+The source-only entry point remains available for callers
+without a live scene. Both use the same fixed-point transform pipeline.
+The floor group also permits texture-backed records with type `0x82`.
+These remain outside the model graph. LEV08 contains two such source records
+whose texture draw path still needs binding.
+
+The retail title regression checks the captured graph and mutates real
+placement cells to verify that heights follow work RAM. The platform handoff
+regression exercises the rendered title with authenticated retail assets.
+These checks do not establish gameplay or pixel parity for every level.
+
+The gameplay session owns a copy of verified high work RAM when live-grid
+rendering is enabled. Accepted capture updates replace that copy after
+validation. Actor cell centers and scene placements read from the same
+snapshot.
+
+The mixed-slot regression uses Japanese `LEV01.DGN` and the retained
+`camera-up-evidence/wram-hi.bin` capture. Set
+`FIRESTAFF_NEXUS_LIVE_LEVEL01` and `FIRESTAFF_NEXUS_LIVE_LEVEL01_RAM`
+to their paths when running `nexus_live_scene_placements_real`. The test
+checks both file hashes, a live angle change and rejection of a row cycle.
+Set `FIRESTAFF_NEXUS_SLOT_LEVEL08` to the retail LEV08 file to also verify
+the texture-backed record count and rejection of a damaged group tag.
+The floor texture upload helper resolves each record's Structure2 image and
+CLUT through the existing VDP1 upload path. LEV08 records 4 and 5 both
+select image 22. Its 32×32 source image and palette are checked byte for byte
+against the uploaded data. The records retain their separate 28×28 fields.
+Projection, allocation lifetime and draw submission remain unbound.
+
+The live texture placement decoder reads coordinates, offsets, image selection,
+rotation and extents from the S1F slot prefix.
+The live upload helper uses that slot's image selector for the Structure2
+upload. Its caller owns the verified snapshot and slot association.
+An isolated Ymir run redirected the disc's LEV01 directory entry to the
+unaltered retail LEV08 extent. The resulting high work-RAM dump has SHA-256
+`e395e3eae867b650afd0021563794abbf914902a056bcac1f45c64fc1d78086f`.
+Ymir reported heap corruption after writing the dump. The dump confirms slots
+23 and 24, including their 28×28 extents. Set
+`FIRESTAFF_NEXUS_SLOT_LEVEL08_RAM` to that dump for the pinned regression.
+The test also changes the live image selector and checks the corresponding
+retail image and palette upload. Projection and draw submission remain
+unverified.
+
+To reproduce the diagnostic disc routing, run
+`python3 scripts/prepare_nexus_level_replay.py RETAIL.cue NEW_DIRECTORY`.
+The script checks the LEV08 identity and copies the first track before
+changing the LEV01 directory entry. Other tracks are linked read-only by
+convention. The copy is intended for diagnostic Ymir runs only. Its sector
+error-correction bytes are unchanged. The original media remains untouched.
+
+The live floor texture list enumerates these slots in row order within an
+inclusive grid rectangle. It validates the complete slot links before
+publishing results. The captured LEV08 test covers both records, a single-cell
+window, insufficient capacity and a cyclic link.
+
+The temporary texture record initializer follows the type-`0x82` path at
+SH-2 `060160ac` through `060162b0`. It preserves signed placement offsets,
+the wrapped resource index, rotation, extents and command flags. The two
+resource offsets come from the live words at `06049b0a` and the address
+pointed to by `06064630`. The output is a 24-byte temporary record. It has
+yet to be submitted for drawing.
+The work-RAM entry point resolves both offsets and validates the slot and
+pointer spans against the supplied authenticated snapshot.
+
+The horizontal position helper applies the retail cell-center and signed
+offset arithmetic at `060139f8` and `06013ac0`. It returns 16.16 X and Z.
+The flat position helper also resolves Y from the selected terrain bound at
+offset 4. The builder copies that word when its alternate height flag is clear
+and the cell has no slope flag. The bound lookup follows the parent pointer
+at offset 24 and the table pointer at offset 8, using a 48-byte cell stride.
+The caller supplies the scene parent and cell index from the same verified
+snapshot. The alternate height path remains unsupported. Camera projection,
+clipping and draw submission remain separate.
+
+Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library
+containing the initializer. The witness executes the retail instructions for
+both captured slots and checks signed offsets and wrapping with altered inputs.
+It also compares the horizontal coordinates against the corresponding SH-2
+instruction sequences. The witness executes the bound selection and flat
+height branches with captured bytes and signed boundary heights. Invalid
+pointers, out-of-range indices and sloped cells are rejected.
+
+The sloped-cell angle follows the edge selection at `0601393c` and the
+integer arctangent at `0608845e`. Cell flag `0x10` selects bound offset 40
+instead of 16. The near height is at offset 4 and the horizontal run is
+`0x14000`. The helper reads the retail arctangent table from DM.BIN.
+It rejects the signed minimum difference, whose negation overflows.
+The sloped position helper uses the retail sine and cosine tables and signed
+division to obtain the tangent. The selected local coordinate is multiplied
+before the grid translation is added. Flag `0x10` selects local Z and the
+rotation word at node offset 4. The other branch selects local X and offset 8.
+Zero cosine and overflowing division results are rejected.
+
+Run `python3 scripts/verify_nexus_floor_slope_angle_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` to compare the native angle with the retail instructions,
+including the SH-2 signed divider. The witness covers both edge selections,
+signed boundaries and 500 deterministic differences.
+
+Run `python3 scripts/verify_nexus_floor_slope_position_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` with the floor placement and SH-2 trig sources linked into the
+library. The witness executes the retail trigonometry, division and multiply
+instructions for both slope axes and compares the final node positions.
+This covers the ordinary height path and does not establish draw submission.
+
+The special terrain height lookup at `06019898` follows the live terrain
+context and its height table. The camera proximity gate at `060138c4` selects
+this height when the wrapped signed difference is below `0x3333`.
+When active, the builder skips the ordinary slope height and rotation stores.
+The witness `scripts/verify_nexus_floor_special_height_sh2.py` accepts the
+same three paths as the slope witness and executes both retail routines.
+
+`nexus_v1_floor_texture_position_from_work_ram` combines the grid address,
+scene-window index, bound lookup and height selection. It returns the position
+and the rotation word's destination offset. The scene parent and initialized
+temporary node must belong to the supplied verified snapshot. Coordinates
+outside the active scene window are rejected.
+`scripts/verify_nexus_floor_position_live_sh2.py` checks the combined path
+against the retail grid and scene-index routines and the node builder using
+120 controlled terrain configurations. It covers both slopes and both outcomes
+of the special height gate. The position is ready for subsequent scene
+projection. Allocation and draw submission still require their own evidence.
+
+`nexus_v1_floor_texture_scene_node_fields` encodes node bytes 4 through 23
+from the initialized texture record and resolved position. It preserves the
+texture rotation at offset 6 and stores a slope rotation at offset 4 or 8.
+The allocator owns the header and auxiliary resource binding. The combined
+SH-2 witness compares the position and rotation fields with the builder for
+all 120 configurations.

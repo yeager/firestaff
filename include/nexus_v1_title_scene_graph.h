@@ -36,6 +36,12 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     int32_t center_x, int32_t center_z, uint32_t radius,
     Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
 
+/* Build placements from verified high work RAM, retaining DGN model records. */
+int nexus_v1_title_scene_graph_from_work_ram(const uint8_t *dgn, size_t size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    int32_t center_x, int32_t center_z, uint32_t radius,
+    Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
+
 /* Materialize the supported fresh title hierarchy in 0x34-byte traversal
  * records. Mesh addresses must be resolved by the caller in graph order,
  * including the two built-in meshes. The observed fresh allocation uses
@@ -64,9 +70,22 @@ typedef struct {
     uint32_t ceiling_faces, ceiling_normals;
 } Nexus_V1_TitleGridMeshLayout;
 
-/* Generate the title's floor and empty-ceiling mesh headers and geometry.
+/* Read the title's fixed grid geometry addresses from authenticated DM.BIN.
+ * The ceiling header follows the floor header by 40 bytes. */
+int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t dm_size,
+    Nexus_V1_TitleGridMeshLayout *output);
+/* Resolve the static traversal pool used by 0601690E from retail DM.BIN. */
+int nexus_v1_title_scene_pool_base(const uint8_t *dm, size_t dm_size,
+    uint32_t *output);
+/* Resolve the relocated mesh directory immediately after the level's
+ * work-RAM section, using the authenticated DGN header. */
+int nexus_v1_title_scene_directory_base(const uint8_t *dgn, size_t size,
+    uint32_t level_address, uint32_t *output);
+
+/* Generate the title's floor and ceiling mesh headers and geometry.
  * The caller owns the listed allocations and has loaded the material flags
- * and material base into work RAM. Windows containing ceiling faces fail.
+ * and material base into work RAM. Ceiling allocations are required when
+ * the live level selects ceiling faces.
  * Failure leaves RAM unchanged. */
 int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size,
     int verified, int32_t center_x, int32_t center_z,

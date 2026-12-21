@@ -33,4 +33,13 @@ int nexus_v1_grid_ceiling_project(const uint8_t *dgn, size_t size,
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
     int32_t dividend_x, int32_t dividend_y,
     Nexus_V1_SceneNodeProjectionBuffers *buffers, Nexus_V1_FlatGridProjection *receipt);
+/* Project the current work-RAM grid and its four ceiling texture IDs. */
+int nexus_v1_grid_project_live(const uint8_t *grid, size_t grid_size,
+    const uint8_t ceiling_ids[4], int ceiling,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    const int32_t matrix[12], const int32_t direction[3],
+    int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
+    int32_t dividend_x, int32_t dividend_y,
+    Nexus_V1_SceneNodeProjectionBuffers *buffers, Nexus_V1_FlatGridProjection *receipt);
 #endif

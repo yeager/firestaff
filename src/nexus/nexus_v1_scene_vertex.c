@@ -19,6 +19,40 @@ static int outside_x(int32_t value, int32_t limit)
     return limit && (value > limit || value <= negative);
 }
 
+int nexus_v1_scene_transform_point(const int32_t matrix[12],
+    const int32_t point[3], int32_t output[3])
+{
+    int32_t rotated[3], result[3];
+    if (!matrix || !point || !output ||
+        !nexus_v1_face_transform_normal(matrix, point, rotated)) return 0;
+    for (unsigned i = 0; i < 3; ++i)
+        result[i] = signed_bits((uint32_t)rotated[i] + (uint32_t)matrix[4 * i + 3]);
+    for (unsigned i = 0; i < 3; ++i) output[i] = result[i];
+    return 1;
+}
+
+static int point_ranges_overlap(const void *a, size_t an, const void *b, size_t bn)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < an : x - y < bn;
+}
+
+int nexus_v1_scene_transform_points(const int32_t matrix[12],
+    const int32_t (*points)[3], size_t count, int32_t (*output)[3])
+{
+    size_t bytes;
+    if (!matrix || !points || !output || !count || count > INT32_MAX ||
+        count > SIZE_MAX / sizeof(*points)) return 0;
+    bytes = count * sizeof(*points);
+    if ((points != (const int32_t (*)[3])output &&
+         point_ranges_overlap(points, bytes, output, bytes)) ||
+        point_ranges_overlap(matrix, 12 * sizeof(*matrix), output, bytes)) return 0;
+    /* After validation each point transform is infallible. The SH-2
+     * advances the source and destination by one XYZ record per iteration. */
+    for (size_t i = 0; i < count; ++i)
+        nexus_v1_scene_transform_point(matrix, points[i], output[i]);
+    return 1;
+}
 
 int nexus_v1_scene_vertex_transform(const int32_t matrix[12],
                                       const int32_t vertex[3],
@@ -27,12 +61,9 @@ int nexus_v1_scene_vertex_transform(const int32_t matrix[12],
                                       Nexus_V1_SceneVertexResult *output)
 {
     Nexus_V1_SceneVertexResult result = {{0, 0, 0}, NEXUS_V1_VERTEX_Z_WRITTEN};
-    int32_t rotated[3], position[3], depth_limit;
-    unsigned i;
+    int32_t position[3], depth_limit;
     if (!matrix || !vertex || !output) return 0;
-    if (!nexus_v1_face_transform_normal(matrix, vertex, rotated)) return 0;
-    for (i = 0; i < 3; ++i)
-        position[i] = signed_bits((uint32_t)rotated[i] + (uint32_t)matrix[4 * i + 3]);
+    if (!nexus_v1_scene_transform_point(matrix, vertex, position)) return 0;
 
     /* The depth branch can leave the prior X/Y workspace words untouched. */
     result.xyz[2] = position[2];

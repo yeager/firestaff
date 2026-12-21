@@ -43,7 +43,8 @@ def main():
         release.restype = ctypes.c_int
         for a, n, b, m, order in [
                 (0x200000, 0x48000, 0x280000, 0x28000, (0, 1, 2, 3)),
-                (0x201000, 0x12347, 0x2a0000, 0x10000, (3, 0, 2, 1))]:
+                (0x201000, 0x12347, 0x2a0000, 0x10000, (3, 0, 2, 1)),
+                (0x200000, 0x48000, 0x60a0000, 0x28000, (0, 1, 2, 3))]:
             exact = ((n >> 3) - 3 - 33 - 1) * 8
             requests = [(0, 16), (1, 31), (0, 0x100), (1, 0x200),
                         (0, 16), (1, 31), (0, 0x100), (1, 0x200),
@@ -120,8 +121,8 @@ low_dump: .long 0x00200000
             low = bytearray(0x100000)
             high = bytearray(0x100000)
             for base in (a, b):
-                offset = base - 0x200000
-                low[offset:offset+8] = b"\x5a" * 8
+                bank, offset = (high, base - 0x6000000) if base >= 0x6000000 else (low, base - 0x200000)
+                bank[offset:offset+8] = b"\x5a" * 8
             high[0x798bc:0x798d0] = b"\x5a" * 20
             low_buf = (ctypes.c_ubyte * len(low)).from_buffer(low)
             high_buf = (ctypes.c_ubyte * len(high)).from_buffer(high)
@@ -143,7 +144,8 @@ low_dump: .long 0x00200000
                     for old in order:
                         if not release(low_buf, len(low), high_buf, len(high), requests[old][0], results[old]):
                             raise ValueError("Native free failed")
-            if low != original[:0x100000] or high[0x798bc:0x798d0] != original[0x1798bc:0x1798d0]:
+            high_arena_matches = b < 0x6000000 or high[b-0x6000000:b-0x6000000+m] == original[0x100000+b-0x6000000:0x100000+b-0x6000000+m]
+            if not high_arena_matches or low != original[:0x100000] or high[0x798bc:0x798d0] != original[0x1798bc:0x1798d0]:
                 raise ValueError("Native arena prefix differs from SH")
             before_low, before_high = bytes(low), bytes(high)
             for arena, size in [(2, 8), (0, 0), (1, 0xffffffff)]:

@@ -1,4 +1,6 @@
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_sh2_trig.h"
+#include <string.h>
 
 static uint32_t read16(const uint8_t *p)
 {
@@ -20,6 +22,25 @@ static const uint8_t *span(const uint8_t *p, size_t size, uint64_t offset,
 static int signed_byte(uint8_t value)
 {
     return value < 128 ? (int)value : (int)value - 256;
+}
+
+int nexus_v1_floor_decoration_live(const uint8_t slot[20], const uint8_t cell[8],
+    uint32_t index, Nexus_V1_FloorDecorationPlacement *output)
+{
+    Nexus_V1_FloorDecorationPlacement result;
+    if (!slot || !cell || !output || slot[0] != 0x11 || slot[1] != 3 ||
+        slot[2] >= 64 || slot[3] >= 64 || (cell[1] & 0x30u)) return 0;
+    result.record_index = index;
+    result.structure3_index = slot[6];
+    result.position[0] = (int32_t)(slot[2] * 0x14000u + 0xa000u) + signed_byte(slot[4]) * 1024;
+    result.position[2] = (int32_t)(slot[3] * 0x14000u + 0xa000u) + signed_byte(slot[5]) * 1024;
+    result.position[1] = (int32_t)(read16(cell + 2) & 0x3ffu);
+    if (result.position[1] & 0x200) result.position[1] -= 0x400;
+    result.position[1] *= 4096;
+    result.angles[0] = result.angles[2] = 0;
+    result.angles[1] = (uint16_t)((uint16_t)slot[7] << 8);
+    *output = result;
+    return 1;
 }
 
 static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
@@ -60,13 +81,15 @@ static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
         cursor += bytes;
     }
     /* Other levels retain additional data after these six bounded tables. */
-    mesh_block = read16(header + 0x1c);
-    mesh_blocks = read16(header + 0x1e);
-    mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
-    if (!mesh || !mesh_block || !mesh_blocks || mesh_blocks * 2048u < 4)
-        return 0;
-    *mesh_count = read32(mesh);
-    if (!*mesh_count || *mesh_count > (mesh_blocks * 2048u - 4) / 4) return 0;
+    if (mesh_count) {
+        mesh_block = read16(header + 0x1c);
+        mesh_blocks = read16(header + 0x1e);
+        mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
+        if (!mesh || !mesh_block || !mesh_blocks || mesh_blocks * 2048u < 4)
+            return 0;
+        *mesh_count = read32(mesh);
+        if (!*mesh_count || *mesh_count > (mesh_blocks * 2048u - 4) / 4) return 0;
+    }
     *grid_data = structure + grid_offset;
     return 1;
 }
@@ -78,7 +101,7 @@ int nexus_v1_floor_decoration_placement(
     const uint8_t *data, *grid, *record;
     uint32_t count, meshes;
     unsigned x, z;
-    Nexus_V1_FloorDecorationPlacement result;
+    uint8_t slot[20] = {0};
     if (!output || !records(dgn, size, &data, &count, &meshes, &grid) || index >= count)
         return 0;
     record = data + (size_t)index * 12;
@@ -86,23 +109,371 @@ int nexus_v1_floor_decoration_placement(
     x = record[1];
     z = record[2];
     if (x >= 64 || z >= 64) return 0;
-    {
-        const uint8_t *cell = grid + 8 * (z * 64 + x);
-        /* 06013a32..06013a3e uses the first vertex height for
-         * cells without the directional slope flag. */
-        if (cell[1] & 0x30u) return 0;
-        result.position[1] = (int32_t)(read16(cell + 2) & 0x3ffu);
-        if (result.position[1] & 0x200) result.position[1] -= 0x400;
-        result.position[1] *= 4096;
-    }
+    slot[0] = record[0]; slot[1] = record[7];
+    slot[2] = record[1]; slot[3] = record[2];
+    for (unsigned i = 0; i < 4; ++i) slot[4 + i] = record[3 + i];
+    return nexus_v1_floor_decoration_live(slot, grid + 8 * (z * 64 + x), index, output);
+}
+
+int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
+    uint32_t index, Nexus_V1_FloorTexturePlacement *output)
+{
+    const uint8_t *data, *grid, *record;
+    uint32_t count;
+    Nexus_V1_FloorTexturePlacement result;
+    if (!output || !records(dgn, size, &data, &count, NULL, &grid) || index >= count)
+        return 0;
+    record = data + (size_t)index * 12u;
+    if (record[0] != 0x11 || record[1] >= 64 || record[2] >= 64 ||
+        record[7] != 0x82 || !record[8] || !record[9]) return 0;
     result.record_index = index;
-    result.structure3_index = record[5];
-    result.position[0] = (int32_t)(x * 0x14000u + 0xa000u) + signed_byte(record[3]) * 1024;
-    result.position[2] = (int32_t)(z * 0x14000u + 0xa000u) + signed_byte(record[4]) * 1024;
-    result.angles[0] = 0;
-    result.angles[1] = (uint16_t)((uint16_t)record[6] << 8);
-    result.angles[2] = 0;
+    result.grid_x = record[1];
+    result.grid_z = record[2];
+    result.offset_x = record[3];
+    result.offset_z = record[4];
+    result.image_id = record[5];
+    result.rotation = record[6];
+    result.width = record[8];
+    result.height = record[9];
     *output = result;
+    return 1;
+}
+
+int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
+    uint32_t index, const uint8_t slot[20], Nexus_V1_FloorTexturePlacement *output)
+{
+    Nexus_V1_FloorTexturePlacement result;
+    if (!slot || !output || slot[0] != 0x11 || slot[1] != 0x82 ||
+        slot[2] >= 64 || slot[3] >= 64 || !slot[8] || !slot[9] ||
+        !nexus_v1_floor_texture_placement(dgn, size, index, &result)) return 0;
+    result.grid_x = slot[2];
+    result.grid_z = slot[3];
+    result.offset_x = slot[4];
+    result.offset_z = slot[5];
+    result.image_id = slot[6];
+    result.rotation = slot[7];
+    result.width = slot[8];
+    result.height = slot[9];
+    *output = result;
+    return 1;
+}
+
+static void store16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
+{
+    uint8_t result[24] = {0};
+    if (!slot || !node || slot[0] != 0x11 || slot[1] != 0x82 ||
+        node[20] || node[21]) return 0;
+    /* SH-2 06016192..060162b0 constructs the type-two temporary
+     * record. Offsets are signed bytes, while the resource sum wraps. */
+    store16(result, (uint16_t)signed_byte(slot[4]));
+    store16(result + 2, (uint16_t)signed_byte(slot[5]));
+    store16(result + 4, 2);
+    store16(result + 6, (uint16_t)((int32_t)slot[6] + resource_offset + texture_offset));
+    store16(result + 8, 0x6088);
+    store16(result + 10, (uint16_t)((uint16_t)slot[7] << 8));
+    store16(result + 12, slot[8]);
+    store16(result + 14, slot[9]);
+    store16(result + 22, UINT16_MAX);
+    memcpy(node, result, sizeof(result));
+    return 1;
+}
+
+static int16_t signed_word(const uint8_t *p)
+{
+    uint32_t value = read16(p);
+    return (int16_t)(value < 0x8000u ? (int32_t)value : (int32_t)value - 0x10000);
+}
+
+int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24])
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t texture_address;
+    if (!verified || !ram || size != 0x100000u || !node ||
+        (slot_address & 3u) || slot_address < base ||
+        slot_address - base > size - 20u) return 0;
+    texture_address = read32(ram + 0x64630u);
+    if ((texture_address & 1u) || texture_address < base ||
+        texture_address - base > size - 2u) return 0;
+    return nexus_v1_floor_texture_node_initialize(ram + (slot_address - base),
+        signed_word(ram + 0x49b0au), signed_word(ram + (texture_address - base)), node);
+}
+
+int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, int32_t xz[2])
+{
+    int32_t x, z;
+    if (!node || !xz || read16(node + 4) != 2u || grid_x >= 64u || grid_z >= 64u)
+        return 0;
+    /* SH-2 060139f8..06013a16 and 06013ac0..06013aea. */
+    x = (int32_t)grid_x * 0x14000 + 0xa000 + (int32_t)signed_word(node) * 1024;
+    z = (int32_t)grid_z * 0x14000 + 0xa000 + (int32_t)signed_word(node + 2) * 1024;
+    xz[0] = x;
+    xz[1] = z;
+    return 1;
+}
+
+int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, const uint8_t cell[8],
+    const uint8_t bound[48], int32_t xyz[3])
+{
+    int32_t xz[2], result[3];
+    uint32_t height;
+    if (!cell || !bound || !xyz || (cell[1] & 0x20u) ||
+        !nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz))
+        return 0;
+    /* SH-2 06013a32..06013a3e copies bound+4 to the temporary
+     * position. The caller has selected the branch with stack flag +52 clear. */
+    height = read32(bound + 4);
+    result[0] = xz[0];
+    result[1] = (int32_t)(height <= INT32_MAX ? (int64_t)height :
+                          (int64_t)height - INT64_C(4294967296));
+    result[2] = xz[1];
+    memcpy(xyz, result, sizeof(result));
+    return 1;
+}
+
+static const uint8_t *ram_span(const uint8_t *ram, uint32_t address, size_t length)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    if (!ram || (address & 3u) || address < base ||
+        length > 0x100000u || address - base > 0x100000u - length) return NULL;
+    return ram + (address - base);
+}
+
+int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48])
+{
+    const uint8_t *parent, *directory, *entry;
+    uint32_t table_address;
+    uint64_t address;
+    if (!verified || size != 0x100000u || !bound || cell_index >= 64u * 64u ||
+        !(parent = ram_span(ram, parent_address, 28)) ||
+        !(directory = ram_span(ram, read32(parent + 24), 12))) return 0;
+    table_address = read32(directory + 8);
+    address = (uint64_t)table_address + (uint64_t)cell_index * 48u;
+    if (address > UINT32_MAX || !(entry = ram_span(ram, (uint32_t)address, 48)))
+        return 0;
+    /* SH-2 0601391c..0601393a follows parent+24, directory+8
+     * and indexes 48-byte records using the incoming cell index. */
+    memmove(bound, entry, 48);
+    return 1;
+}
+
+int nexus_v1_floor_texture_slope_angle(const uint8_t *dm, size_t size,
+    const uint8_t cell[8], const uint8_t bound[48], uint16_t *angle)
+{
+    const size_t table = 0x78510u;
+    const uint32_t run = 0x14000u;
+    uint32_t difference, magnitude, index, value;
+    uint16_t result;
+    if (!dm || size < table + 512u * 2u || !cell || !bound || !angle ||
+        !(cell[1] & 0x20u)) return 0;
+    /* SH-2 0601393c..0601395e selects the far edge and subtracts
+     * bound+4. The arctangent at 0608845e uses a 512-entry table. */
+    difference = read32(bound + ((cell[1] & 0x10u) ? 40 : 16)) - read32(bound + 4);
+    if (difference == UINT32_C(0x80000000)) return 0;
+    magnitude = (difference & UINT32_C(0x80000000)) ? 0u - difference : difference;
+    if (magnitude == run) value = 512u;
+    else {
+        uint32_t smaller = magnitude < run ? magnitude : run;
+        uint32_t larger = magnitude < run ? run : magnitude;
+        index = (uint32_t)((uint64_t)smaller * 512u / larger);
+        value = read16(dm + table + index * 2u);
+        if (value > 1024u) return 0;
+        if (magnitude > run) value = 1024u - value;
+    }
+    if (difference & UINT32_C(0x80000000)) value = 4096u - value;
+    result = (uint16_t)(value << 4);
+    *angle = result;
+    return 1;
+}
+
+static int32_t signed_longword(uint32_t value)
+{
+    return value <= INT32_MAX ? (int32_t)value :
+        -1 - (int32_t)(UINT32_MAX - value);
+}
+
+static const uint8_t *ram_offset(const uint8_t *ram, uint32_t base,
+                                 uint32_t offset, size_t length)
+{
+    uint64_t address = (uint64_t)base + offset;
+    return address <= UINT32_MAX ? ram_span(ram, (uint32_t)address, length) : NULL;
+}
+
+int nexus_v1_floor_cell_special_height(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *present, int32_t *height)
+{
+    const uint8_t *cell, *context, *entry;
+    uint32_t index, value;
+    int32_t result;
+    if (!verified || size != 0x100000u || !present || !height ||
+        !(cell = ram_span(ram, cell_address, 8))) return 0;
+    if (!(cell[4] & 0x40u) || ((cell[4] >> 4) & 3u) != 2u) {
+        *present = 0;
+        *height = 0;
+        return 1;
+    }
+    context = ram_span(ram, read32(ram + 0x6457cu), 24);
+    if (!context) return 0;
+    if (!(cell[4] & 0x80u)) {
+        index = (read32(cell + 4) >> 12) & 0xfffu;
+        entry = ram_offset(ram, read32(context + 20), index * 8u, 8);
+        if (!entry) return 0;
+        cell = entry;
+    }
+    index = (read32(cell + 4) >> 12) & 0xfffu;
+    entry = ram_offset(ram, read32(context + 16), index * 24u, 12);
+    if (!entry) return 0;
+    value = read16(cell + 2) & 0x3ffu;
+    result = (value & 0x200u) ? (int32_t)value - 0x400 : (int32_t)value;
+    /* SH-2 06019898..0601991c adds the signed ten-bit cell height
+     * to the selected table's height, with eleven fractional shifts. */
+    result = signed_longword(read32(entry + 8) + (uint32_t)(result * 2048));
+    *present = 1;
+    *height = result;
+    return 1;
+}
+
+int nexus_v1_floor_height_override(const uint8_t *ram, size_t size, int verified,
+    uint32_t cell_address, int *active, int32_t *height)
+{
+    const uint8_t *camera;
+    int present;
+    int32_t special;
+    uint32_t difference;
+    if (!active || !height ||
+        !nexus_v1_floor_cell_special_height(ram, size, verified, cell_address,
+                                            &present, &special)) return 0;
+    if (!present) {
+        *active = 0;
+        *height = 0;
+        return 1;
+    }
+    camera = ram_span(ram, read32(ram + 0x64564u), 20);
+    if (!camera) return 0;
+    difference = read32(camera + 16) - (uint32_t)special;
+    if (difference & UINT32_C(0x80000000)) difference = 0u - difference;
+    /* SH-2 060138c4..060138ea compares the wrapped signed difference
+     * with 0x3333. The minimum signed word remains negative on negation. */
+    if (signed_longword(difference) < 0x3333) {
+        *active = 1;
+        *height = special;
+    } else {
+        *active = 0;
+        *height = 0;
+    }
+    return 1;
+}
+
+int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    const uint8_t cell[8], const uint8_t bound[48], int32_t xyz[3], uint16_t *angle)
+{
+    int32_t xz[2], cosine, sine, result[3];
+    int64_t tangent, product, shifted;
+    uint16_t rotation;
+    unsigned axis;
+    if (!xyz || !angle ||
+        !nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz) ||
+        !nexus_v1_floor_texture_slope_angle(dm, size, cell, bound, &rotation) ||
+        !nexus_v1_sh2_trig(dm, size, rotation, &cosine, &sine) || !cosine) return 0;
+    /* 06013a48..06013abe divides sine by cosine using the SH-2
+     * divider, then multiplies the selected coordinate in 16.16. */
+    tangent = (int64_t)sine * 65536 / cosine;
+    if (tangent < INT32_MIN || tangent > INT32_MAX) return 0;
+    axis = (cell[1] & 0x10u) ? 1u : 0u;
+    /* The builder evaluates height before adding the grid translation. */
+    product = tangent * (xz[axis] - (int32_t)(axis ? grid_z : grid_x) * 0x14000);
+    shifted = product >= 0 ? product / 65536 : -((-product + 65535) / 65536);
+    result[0] = xz[0];
+    result[1] = signed_longword(read32(bound + 4) + (uint32_t)shifted);
+    result[2] = xz[1];
+    memcpy(xyz, result, sizeof(result));
+    *angle = rotation;
+    return 1;
+}
+
+int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output)
+{
+    Nexus_V1_FloorTexturePosition result = {{0}, 0, 0};
+    const uint8_t *context, *cell;
+    uint32_t origin_x, origin_z, width, rows, cell_address, index;
+    uint8_t bound[48];
+    int active;
+    int32_t height, xz[2];
+    if (!verified || !ram || size != 0x100000u || !output || !node ||
+        grid_x >= 64u || grid_z >= 64u ||
+        !(context = ram_span(ram, read32(ram + 0x6457cu), 24))) return 0;
+    origin_x = read32(ram + 0x64640u);
+    origin_z = read32(ram + 0x64644u);
+    width = read32(ram + 0x64648u);
+    rows = read32(ram + 0x6464cu);
+    if (!context[2] || context[2] > 64u || grid_x >= context[2] ||
+        origin_x >= 64u || origin_z >= 64u || !width || !rows ||
+        width > 64u - origin_x || rows > 64u - origin_z ||
+        grid_x < origin_x || grid_z < origin_z ||
+        grid_x - origin_x >= width || grid_z - origin_z >= rows) return 0;
+    /* 0601aba2 uses the terrain grid width. 0601adda uses the
+     * scene window's origin and width to index the bound table. */
+    index = (grid_z - origin_z) * width + grid_x - origin_x;
+    {
+        uint64_t address = (uint64_t)read32(context + 20) +
+            ((uint64_t)grid_z * context[2] + grid_x) * 8u;
+        if (address > UINT32_MAX || !(cell = ram_span(ram, (uint32_t)address, 8))) return 0;
+        cell_address = (uint32_t)address;
+    }
+    if (!nexus_v1_floor_texture_bound_from_work_ram(ram, size, verified,
+            parent_address, index, bound) ||
+        !nexus_v1_floor_height_override(ram, size, verified, cell_address, &active, &height))
+        return 0;
+    if (active) {
+        if (!nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz)) return 0;
+        result.xyz[0] = xz[0];
+        result.xyz[1] = height;
+        result.xyz[2] = xz[1];
+    } else if (cell[1] & 0x20u) {
+        if (!nexus_v1_floor_texture_node_position_slope(dm, dm_size, node, grid_x,
+                grid_z, cell, bound, result.xyz, &result.rotation)) return 0;
+        result.rotation_offset = (cell[1] & 0x10u) ? 4u : 8u;
+    } else if (!nexus_v1_floor_texture_node_position_flat(node, grid_x, grid_z,
+                   cell, bound, result.xyz)) return 0;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
+{
+    uint8_t result[20] = {0};
+    unsigned i;
+    if (!temporary || !position || !fields || read16(temporary + 4) != 2u ||
+        (position->rotation_offset != 0u && position->rotation_offset != 4u &&
+         position->rotation_offset != 8u) ||
+        (!position->rotation_offset && position->rotation)) return 0;
+    /* 06013a18..06013a70 retains the texture rotation at +6 and
+     * writes the slope rotation at +4 or +8 when the ordinary path is used. */
+    store16(result + 2, (uint16_t)read16(temporary + 10));
+    if (position->rotation_offset)
+        store16(result + position->rotation_offset - 4u, position->rotation);
+    for (i = 0; i < 3u; ++i) {
+        uint32_t value = (uint32_t)position->xyz[i];
+        uint8_t *dest = result + 8u + i * 4u;
+        store16(dest, (uint16_t)(value >> 16));
+        store16(dest + 2, (uint16_t)value);
+    }
+    memcpy(fields, result, sizeof(result));
     return 1;
 }
 

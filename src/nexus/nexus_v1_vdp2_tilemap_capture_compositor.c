@@ -1363,7 +1363,7 @@ static int compose_verified_priority_stack(
                STACK_REG(0xf6U) != 0x0706U)) ||
         (!title_profile && STACK_REG(0xfaU) != 0x0004U) || sfprmd != 0x0015U ||
         (ccctl & ~0x0347U) || (STACK_REG(0xeeU) & ~0x003fU) ||
-        spctl != 0x1536U ||
+        (spctl & ~0x1000U) != 0x0536U ||
         (STACK_REG(0x90U) & 0xf800U) || (STACK_REG(0x92U) & 0xf800U)) {
         goto cleanup;
     }
@@ -1528,7 +1528,7 @@ static int compose_verified_priority_stack(
                         register_byte_order)));
             }
         }
-        /* SPCTL=0x1536 selects type 6 with sprite-window handling.
+        /* SPCTL selects type 6 with an optional sprite window.
          * Ymir VDP2DrawSpritePixel treats 0x8000 as transparent here. */
         if ((sprite & 0x8000U) != 0U && sprite != 0x8000U) {
             ymir_stack_consider(plane, below, pixel,

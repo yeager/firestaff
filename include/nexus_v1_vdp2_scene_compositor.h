@@ -30,6 +30,316 @@ typedef struct {
     unsigned int direct_pixels, palette_pixels, nbg0_pixels, nbg1_pixels, nbg2_pixels;
 } Nexus_V1_Vdp2SceneReceipt;
 
+/* Execute the shadow initialization at 06085060 on the game's work RAM.
+ * The caller supplies the live, verified RAM image. Hardware registers are
+ * unchanged until the game transfers the shadows. */
+int nexus_v1_vdp2_scene_init_shadow(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply 060858C8 to the VDP2 color RAM control shadow and dirty flags.
+ * Arguments are the three byte-sized SH-2 inputs. */
+int nexus_v1_vdp2_scene_color_ram_control(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t mode,
+    uint8_t offset, uint8_t entry);
+
+/* Clear selected bits in the VDP2 VRAM allocation shadows (060859CC). */
+int nexus_v1_vdp2_scene_clear_vram_mask(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask);
+
+/* Allocate a VRAM bank for a single mask from 0100 through 8000 or
+ * the platform's combined mask 4013C.
+ * Returns its Saturn bus address, or zero when no bank is available.
+ * In display modes 0 through 2, the retail routine clears the old allocation
+ * for the mask even when no slot is available. Unsupported inputs leave RAM
+ * unchanged. Exhaustion is reported as zero. */
+uint32_t nexus_v1_vdp2_scene_allocate_vram_bank(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask);
+
+/* Apply the selected priority fields with the byte value from 06085B04. */
+int nexus_v1_vdp2_scene_priority(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint32_t mask, uint8_t priority);
+
+/* Execute the eight sprite-priority assignments at 06037C3A..06037C6A. */
+int nexus_v1_vdp2_scene_init_sprite_priorities(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Execute the platform display setup block at 06037C30..06037C74.
+ * The caller supplies the shadows and allocation state at that boundary. */
+int nexus_v1_vdp2_scene_init_platform_display(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Set the display mode bits and request a shadow transfer (060856FA). */
+int nexus_v1_vdp2_scene_set_display_mode(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, unsigned mode);
+
+/* Execute the mode selection and display setup at 06037C2A..06037C74. */
+int nexus_v1_vdp2_scene_init_platform_video(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the VDP2 VRAM fills performed by 06038108. */
+int nexus_v1_vdp2_init_platform_vram(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vram, size_t vram_size);
+
+/* Apply the 06086ECC platform call with argument 1. The caller receives
+ * the word written to system control address 25D00002. */
+int nexus_v1_vdp2_scene_init_platform_system(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint16_t *system_control);
+
+/* Execute the platform block at 06037BEE..06037C74. */
+int nexus_v1_scene_init_platform(uint8_t *work_ram_high, size_t work_ram_size,
+    int scene_verified, uint8_t *vdp2_vram, size_t vdp2_vram_size,
+    uint16_t *system_control);
+
+/* Prepare the four normal-background configuration records at
+ * 06037C76..06037D06, before the first format call. */
+int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply 060846F2(4, 06080AF8) after the platform configuration. */
+int nexus_v1_vdp2_scene_init_platform_format0(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the first background format, priority and VDP2 clear through
+ * 06037D90. The following framebuffer transfer remains pending. */
+int nexus_v1_scene_init_platform_first_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Project 06086F52 through its wait boundary. Returns 1 when complete,
+ * 2 when the framebuffer request awaits an interrupt, and 0 on invalid input. */
+int nexus_v1_scene_request_framebuffer(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Check the two flags waited on by 06086F52 after a pending request. */
+int nexus_v1_scene_poll_framebuffer(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Service a pending platform request in system mode zero at VBlank.
+ * A written control word belongs to VDP1 register 25D00002. */
+typedef struct {
+    int control_written;
+    uint16_t control_word;
+} Nexus_V1_PlatformFramebufferResult;
+
+int nexus_v1_scene_platform_framebuffer_interrupt(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint16_t edsr,
+    Nexus_V1_PlatformFramebufferResult *result);
+
+/* Apply the second background and its VRAM initialization through
+ * 06037DE4. The following framebuffer request is separate. */
+int nexus_v1_scene_init_platform_second_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Apply the third background and its VRAM initialization through
+ * 06037E38. The following framebuffer request is separate. */
+int nexus_v1_scene_init_platform_third_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Apply the fourth background and cycle-pattern setup through 06037EDC. */
+int nexus_v1_scene_init_platform_fourth_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Palette uploads requested by 0603851C after its framebuffer wait.
+ * Source addresses refer to the original high work RAM table. */
+typedef struct {
+    uint32_t source_address;
+    uint16_t color_index;
+} Nexus_V1_PlatformPaletteRequest;
+
+int nexus_v1_scene_begin_platform_palette(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Returns the number of nonzero entries, or -1 on invalid input.
+ * The caller must complete the framebuffer wait before submitting uploads. */
+int nexus_v1_scene_platform_palette_requests(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified,
+    Nexus_V1_PlatformPaletteRequest *requests, size_t capacity);
+
+/* Execute the retail 06085928 uploads into a raw bus aperture beginning
+ * at 25F00000. The aperture preserves bus addresses before hardware mirroring. */
+int nexus_v1_scene_upload_platform_palette(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *bus_aperture,
+    size_t aperture_size);
+
+/* Decode the embedded PRS3 resource and apply 060385D8..060385F2.
+ * This precedes the command-buffer upload. */
+int nexus_v1_scene_load_platform_command_texture(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Apply 06038C02 and its 06084034 command-buffer upload. */
+int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Resume the verified platform sequence at its framebuffer boundaries.
+ * The caller services pending framebuffer requests through the emulated
+ * interrupt path before calling again. Returns 2 while waiting, 1 when
+ * the platform tail color selection is ready, and 0 on invalid input.
+ * Completion stops before the resource requests. */
+typedef enum {
+    NEXUS_PLATFORM_START = 0,
+    NEXUS_PLATFORM_WAIT_FIRST,
+    NEXUS_PLATFORM_WAIT_SECOND,
+    NEXUS_PLATFORM_WAIT_PALETTE,
+    NEXUS_PLATFORM_WAIT_DISPLAY,
+    NEXUS_PLATFORM_COMMAND_BUFFER_READY,
+    NEXUS_PLATFORM_WAIT_TAIL,
+    NEXUS_PLATFORM_TAIL_COLOR_READY,
+    NEXUS_PLATFORM_PALETTES_BOUND,
+    NEXUS_PLATFORM_WAIT_NBG3,
+    NEXUS_PLATFORM_BOOTSTRAP_READY,
+    NEXUS_PLATFORM_WAIT_CD_STATUS,
+    NEXUS_PLATFORM_WAIT_NBG0_DISABLED,
+    NEXUS_PLATFORM_WAIT_NBG1_DISABLED,
+    NEXUS_PLATFORM_WAIT_NBG2_DISABLED,
+    NEXUS_PLATFORM_WAIT_TITLE_POOL,
+    NEXUS_PLATFORM_WAIT_TITLE_VBLANK,
+    NEXUS_PLATFORM_TITLE_VBLANK_READY,
+    NEXUS_PLATFORM_WAIT_TITLE_VIDEO
+} Nexus_V1_PlatformPhase;
+
+int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
+    uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    uint8_t *vdp2_vram, size_t vdp2_vram_size, uint16_t *system_control,
+    uint8_t *palette_aperture, size_t aperture_size);
+
+/* Copy the authenticated Japanese fixed resources into caller-owned
+ * allocations and register categories zero and one. Allocation and disc I/O
+ * remain the caller's responsibility. */
+int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t high_address, uint32_t low_address,
+    const uint8_t *rhi, size_t rhi_size, const uint8_t *rlow, size_t rlow_size,
+    int scene_verified);
+
+/* Initialize the Japanese boot program and its fixed resource arenas.
+ * The low arena base comes from the caller's Saturn memory layout. */
+int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t low_arena_base,
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size);
+
+/* Advance startup. Service framebuffer interrupts on result 2, supply
+ * CD status results on result 3, initialize the title pool on result 4,
+ * and continue until result 1. Result 5 waits for the title VBlank counter.
+ * Result 6 applies the title video setup with the VDP1 register image. */
+int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
+    uint8_t *vram, size_t vram_size, uint16_t *system_control,
+    uint8_t *aperture, size_t aperture_size);
+
+/* Allocate the two fixed resources from the live work RAM arenas, then
+ * load and register them. Failure leaves both work RAM banks unchanged. */
+int nexus_v1_scene_allocate_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, int scene_verified);
+
+/* Resolve 060285DC records in either work RAM bank. Missing or invalid
+ * records leave address unchanged. */
+int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
+    uint32_t entry_index, uint32_t *address);
+
+typedef struct {
+    int first_status_error;
+    int retry_required;
+} Nexus_V1_PlatformCdStatus;
+
+/* Deliver the scheduler's observed VBlank counter after result 5.
+ * A zero counter leaves the startup wait pending. */
+int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, uint32_t counter);
+
+/* Initialize the title pool and its work tables after result 4. */
+int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, const uint8_t *dm, size_t dm_size,
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size);
+
+/* Supply the actual CD driver results after advance returns 3.
+ * The next result follows the same convention as bootstrap_advance. */
+int nexus_v1_scene_bootstrap_cd_complete(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, int32_t first_status, int32_t second_status,
+    Nexus_V1_PlatformCdStatus *result);
+
+/* Project the startup bookkeeping after the two CD status calls at
+ * 0601E780. The caller supplies the actual CD driver results. */
+int nexus_v1_scene_platform_cd_status(uint8_t *high, size_t high_size,
+    int scene_verified, int32_t first_status, int32_t second_status,
+    Nexus_V1_PlatformCdStatus *result);
+
+/* Resolve the five TEXT records and TABL, then initialize the display
+ * descriptor used by the retail startup at 06039378. */
+int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int scene_verified);
+
+/* Bind both platform PALT records and clear their work area.
+ * No state changes occur if either record is unavailable. */
+int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int scene_verified);
+
+/* Disable NBG3 and set its priority at 060388A0 before its VBlank wait. */
+int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the title pool's VDP1 reset and framebuffer bounds. */
+int nexus_v1_scene_title_pool_video_initialize(uint8_t *high, size_t high_size,
+    uint8_t *vdp1, size_t vdp1_size, uint8_t *registers, size_t registers_size);
+
+/* Project the VDP1 and framebuffer setup after the title VBlank.
+ * registers is the 12-byte VDP1 register image in bus order. */
+int nexus_v1_scene_bootstrap_title_video(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, uint8_t *registers, size_t registers_size);
+
+/* Project 0608D41C and return its TVMR hardware write. */
+int nexus_v1_scene_platform_tvmr(uint8_t *high, size_t size, int verified,
+    uint16_t mode, uint16_t clock_index, uint16_t double_clock,
+    uint16_t *tvmr_write);
+
+/* Apply the startup sprite window reset at 06038A24(0,0,0). */
+int nexus_v1_scene_reset_platform_sprite_window(uint8_t *high, size_t size, int verified);
+
+/* Disable NBG0, NBG1 or NBG2 at 060388A0 before its VBlank wait. */
+int nexus_v1_scene_disable_platform_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, unsigned layer);
+
+/* Restore NBG3 using its configured priority at 06038848. */
+int nexus_v1_scene_enable_platform_nbg3(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Prepare the VBlank request at 06037F60..06037F92. */
+int nexus_v1_scene_prepare_platform_tail(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the color-control updates at 06037F94..06037FD6 after VBlank. */
+int nexus_v1_vdp2_scene_platform_tail_color(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the four color selections at 06037F2C..06037F4A. */
+int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the two platform interrupt and VDP2 command setup calls at
+ * 06037F4C..06037F56. */
+int nexus_v1_scene_init_platform_interrupts(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
+/* Apply 060840B4 with zero arguments and no installed callback. */
+int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply 06084274 with the startup configuration prepared at 06037C0C.
+ * The preceding 060840B4 setup remains the caller's responsibility. */
+int nexus_v1_vdp2_scene_init_platform_layout(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Execute 06037C02..06037C74 with no installed TV mode callback. */
+int nexus_v1_vdp2_scene_init_platform_startup(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

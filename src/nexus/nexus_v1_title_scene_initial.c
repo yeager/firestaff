@@ -4,6 +4,7 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_scene_vdp1_packet.h"
 #include "nexus_v1_vdp1_raster_state.h"
 
@@ -46,6 +47,33 @@ static void initial_store_long(uint8_t *p, uint32_t v)
 static void initial_store_word(uint8_t *p, uint16_t value)
 {
     p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_resource_lookup(const uint8_t *ram, size_t ram_size,
+    int verified, uint32_t tag, uint32_t index, uint32_t category,
+    uint32_t *address_out)
+{
+    uint32_t address;
+    size_t cursor;
+    if (!verified || ram_size != 0x100000u || category >= 6u ||
+        !initial_separate(ram, ram_size, (const uint8_t *)address_out, sizeof(*address_out)))
+        return 0;
+    address = (uint32_t)initial_long(ram + 0x798c4u + category * 4u);
+    if ((address & 3u) || address < 0x06000000u || address > 0x060ffff4u)
+        return 0;
+    cursor = address - 0x06000000u + 12u;
+    /* 060285F8..06028638 skips the table header and scans 12-byte
+     * records until LAST. Reject a missing terminator at the RAM boundary. */
+    while (cursor <= ram_size - 12u) {
+        uint32_t record_tag = (uint32_t)initial_long(ram + cursor);
+        if (record_tag == UINT32_C(0x4c415354)) return 0;
+        if (record_tag == tag && (uint32_t)initial_long(ram + cursor + 4u) == index) {
+            *address_out = address + (uint32_t)initial_long(ram + cursor + 8u) + 8u;
+            return 1;
+        }
+        cursor += 12u;
+    }
+    return 0;
 }
 
 int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
@@ -306,12 +334,53 @@ static int initial_title_level_verified(const uint8_t *dgn, size_t size)
     return hash == UINT64_C(0xe715281f66445610);
 }
 
+/* Reconstruct the fresh S1F slot table and its per-row links. The retail
+ * insertion routine at 060159E8 sorts each row by the X coordinate. */
+static int initial_title_placements(const uint8_t *records, size_t count,
+    uint8_t slots[34 * 20], uint8_t rows[128])
+{
+    if (count != 34u) return 0;
+    memset(slots, 0, count * 20u);
+    memset(rows, 0xff, 128);
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *source = records + i * 12u;
+        uint8_t *slot = slots + i * 20u, *link;
+        uint16_t current;
+        if ((source[0] & 0xf0u) != 0x10u || source[1] >= 64u || source[2] >= 64u)
+            return 0;
+        slot[0] = source[0]; slot[1] = source[7];
+        slot[2] = source[1]; slot[3] = source[2];
+        memcpy(slot + 4, source + 3, 4);
+        memset(slot + 16, 0xff, 4);
+        link = rows + (size_t)source[2] * 2u;
+        current = (uint16_t)(((unsigned)link[0] << 8) | link[1]);
+        while (current != UINT16_MAX) {
+            uint8_t *next;
+            if (current >= i) return 0;
+            next = slots + (size_t)current * 20u;
+            if (next[2] == slot[2]) return 0;
+            if (next[2] > slot[2]) break;
+            link = next + 16;
+            current = (uint16_t)(((unsigned)link[0] << 8) | link[1]);
+        }
+        initial_store_word(slot + 16, current);
+        if (link != rows + (size_t)source[2] * 2u)
+            initial_store_word(slot + 18, (uint16_t)((link - slots - 16) / 20));
+        initial_store_word(link, (uint16_t)i);
+        if (current != UINT16_MAX)
+            initial_store_word(slots + (size_t)current * 20u + 18, (uint16_t)i);
+    }
+    return 1;
+}
+
 int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
     uint32_t level_address)
 {
     const uint32_t base = UINT32_C(0x06000000);
-    uint32_t header, grid_offset, data_offset, destination;
+    uint32_t header, grid_offset, section_offset, rows, models, records;
+    uint32_t work_size, destination;
+    uint8_t slots[34 * 20], row_links[128];
     if (!ram || ram_size != 0x100000u ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dgn, dgn_size, ram, ram_size) ||
@@ -322,25 +391,47 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
         memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
         memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
     header = (((uint32_t)dgn[12] << 8) | dgn[13]) * 2048u;
-    if (header > dgn_size || 24u > dgn_size - header ||
+    if (header > dgn_size || 28u > dgn_size - header ||
         dgn[header + 2] != 64 || dgn[header + 3] != 64) return 0;
     grid_offset = (uint32_t)initial_long(dgn + header + 0x14);
-    if (grid_offset < 24u || grid_offset > dgn_size - header) return 0;
-    data_offset = header + grid_offset;
+    section_offset = (uint32_t)initial_long(dgn + header + 0x18);
+    rows = (uint32_t)initial_long(dgn + header + 0x24);
+    models = (uint32_t)initial_long(dgn + header + 0x30);
+    records = (uint32_t)initial_long(dgn + header + 0x34);
+    work_size = (uint32_t)initial_long(dgn + 0x10);
+    if (grid_offset < 28u || grid_offset > dgn_size - header ||
+        section_offset < grid_offset + 32768u || section_offset > dgn_size - header ||
+        rows < section_offset || rows > work_size || 128u > work_size - rows ||
+        models < rows + 128u || models >= work_size || records < models ||
+        records > work_size || 16u + 34u * 12u > work_size - records ||
+        !work_size || work_size > dgn_size - header ||
+        work_size > 0xf0000u - (level_address - base) ||
+        (uint32_t)initial_long(dm + 0x5a3c) != UINT32_C(0x06064dd4)) return 0;
     destination = level_address - base;
-    if (32768u > dgn_size - data_offset || grid_offset > 0xf0000u - destination ||
-        32768u > 0xf0000u - destination - grid_offset) return 0;
-    /* The captured title header stores the grid and first section as
-     * level-relative pointers. Only the terrain-facing header is staged. */
+    if ((uint32_t)initial_long(dgn + header + records + 4u) != 34u ||
+        !initial_title_placements(dgn + header + records + 16u, 34u, slots, row_links)) return 0;
+    /* Preserve the entire source section, including the model and placement
+     * records. The row table is cleared by the retail loop at 06015970. */
     {
         uint32_t first = (uint32_t)initial_long(dgn + header + 0x10);
-        if (first < 24u || first >= dgn_size - header ||
-            first > 0xf0000u - destination) return 0;
-        memcpy(ram + destination, dgn + header, 24);
+        if (first < 56u || first >= work_size || grid_offset + 32768u > work_size) return 0;
+        memcpy(ram + destination, dgn + header, work_size);
         initial_store_long(ram + destination + 0x10, level_address + first);
     }
     initial_store_long(ram + destination + 0x14, level_address + grid_offset);
-    memcpy(ram + destination + grid_offset, dgn + data_offset, 32768u);
+    initial_store_long(ram + destination + 0x18, level_address + section_offset);
+    initial_store_long(ram + destination + 0x24, level_address + rows);
+    initial_store_long(ram + destination + 0x28, UINT32_C(0x06064dd4));
+    initial_store_long(ram + destination + 0x30, level_address + models);
+    /* The placement records follow their 16-byte source header. */
+    initial_store_long(ram + destination + 0x34, level_address + records + 16u);
+    memcpy(ram + destination + rows, row_links, sizeof(row_links));
+    memcpy(ram + 0x64dd4u, slots, sizeof(slots));
+    for (size_t i = 0; i < 34u; ++i) {
+        const uint8_t *slot = slots + i * 20u;
+        size_t cell = (size_t)slot[3] * 64u + slot[2];
+        ram[destination + grid_offset + cell * 8u + 1u] |= 0x40u;
+    }
     initial_store_long(ram + 0x6457c, level_address);
     return 1;
 }
@@ -1426,10 +1517,9 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     else ram[0x95299] &= (uint8_t)~(1U << layer);
     /* Publish the selected format and map fields to the register shadow. */
     memcpy(ram + 0x952a0, map_registers + 0x28, 0x28);
-    /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
-    ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
-        (uint8_t)(enabled ? priority : 0);
-    ram[0x961a4] |= 0x20U;
+    /* 06085B04 selects the normal-background priority byte. */
+    if (!nexus_v1_vdp2_scene_priority(ram, ram_size, verified, 4U << layer,
+                                      (uint8_t)(enabled ? priority : 0))) return 0;
     if (layer == 0U && !ram[0x97404] && !ram[0x97405])
         initial_store_word(ram + 0x97404, 1);
     return 1;
@@ -1883,6 +1973,35 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     if (!nexus_v1_vdp1_raster_apply_control(system_packet, sizeof(system_packet), &raster) ||
         !nexus_v1_vdp1_raster_apply_control(local_packet, sizeof(local_packet), &raster)) return 0;
     raster.command_index = command_index;
+    *output = raster;
+    return 1;
+}
+
+int nexus_v1_title_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmr,
+    uint16_t fbcr, uint16_t tvmd, uint16_t command_index,
+    Nexus_V1_SceneVdp1RasterState *output)
+{
+    Nexus_V1_TitleSceneInitialConstants constants;
+    Nexus_V1_SceneVdp1RasterState raster;
+    uint16_t coordinates[4];
+    uint8_t packet[32] = {0};
+    if (!verified || !ram || ram_size != 0x100000u || !output ||
+        !nexus_v1_title_scene_initial_constants(dm, dm_size, &constants) ||
+        memcmp(ram + 0x97450, dm + 0x87450, 16) ||
+        !nexus_v1_title_raster_from_viewport(dm, dm_size, &constants.bounds,
+            tvmr, fbcr, tvmd, command_index, &raster)) return 0;
+    /* 06031B82..06031B88 passes 0604B95C to the user-clip
+     * command writer at 060837BC. */
+    for (size_t i = 0; i < 4; ++i)
+        coordinates[i] = (uint16_t)(((unsigned)ram[0x4b95c + i * 2] << 8) |
+                                    ram[0x4b95d + i * 2]);
+    if (coordinates[0] > coordinates[2] || coordinates[1] > coordinates[3] ||
+        coordinates[2] > (unsigned)raster.sys_clip_h ||
+        coordinates[3] > (unsigned)raster.sys_clip_v ||
+        !nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_USER_CLIP,
+            coordinates, packet, sizeof(packet)) ||
+        !nexus_v1_vdp1_raster_apply_control(packet, sizeof(packet), &raster)) return 0;
     *output = raster;
     return 1;
 }
