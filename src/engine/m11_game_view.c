@@ -48419,6 +48419,15 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         return 0;
     }
 
+    /* F0325 runs before the movement decision, including blocked steps.
+     * Keep its F0321 damage pending until the F0320 source boundary. */
+    if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(&state->world,
+            state->lastDm1V1MovementPipelineResult.core.staminaDamage)) {
+        m11_set_status(state, actionLabel, "STAMINA DAMAGE REJECTED");
+        m11_publish_dm1_v1_movement_outcome(state);
+        return 0;
+    }
+
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core.stepApplied) {
         /* CLIKMENU.C:237-255 spends stamina before F0267. At 330-346

@@ -237,7 +237,8 @@ static void dm1_v1_apply_pre_step_stamina_plan(
         outResult->staminaAppliedAttributeMask[i] =
             plan->staminaAppliedAttributeMask[i];
         champion->stamina.current = (unsigned short)plan->staminaAfter[i];
-        champion->hp.current = (unsigned short)plan->healthAfter[i];
+        /* F0325 queues underflow damage through F0321. F0320 owns HP
+         * mutation at the source game-loop boundary, even for blocked steps. */
     }
     outResult->staminaAffectedCount = plan->affectedCount;
 }

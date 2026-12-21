@@ -59,6 +59,8 @@ static uint32_t dm2_v1_viewport_indexed_pixel_hash(const uint8_t *pixels,
                                                     int width,
                                                     int height,
                                                     int stride);
+static int dm2_v1_scene_plane_flip_from_position(
+    const DM2_V1_ViewportState *s, uint8_t kind);
 static int dm2_v1_render_hud_source_font(
     DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
     const char *text, uint8_t foreground, uint8_t background,
@@ -5402,15 +5404,17 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     int width = 0, height = 0, saved_ready;
     uint8_t field;
     if (!s || !s->framebuffer || !s->source_materials_required ||
-        cell <= 0 || cell >= 16 || dm2_v1_table_1d6c70[cell] == 0xffffu)
+        cell < 0 || cell >= 16 || dm2_v1_table_1d6c70[cell] == 0xffffu)
         return 0;
-    square = dm2_v1_towns_stair_square(s, cell);
+    square = cell == 0 ? &s->squares[DM2_SQ_D0C] :
+                         dm2_v1_towns_stair_square(s, cell);
     if (!square || square->square_type != DM2_SQUARE_PIT) return 0;
     if ((square->g1_terrain_source_tile & 4u) && cell >= 11) return 0;
     /* Without a captured door pass, drawing over a nearer door would leak
      * the pit through its panel. Match the stair path's fail-closed guard. */
     if (!door_replay || !door_replay->passes) {
-        int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+        int pass = cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
         for (int i = 0; i < DM2_SQ_COUNT; ++i) {
             int other = dm2_v1_viewport_skproject_cell_for_square(i);
             int other_pass = other == 0 ? 20 :
@@ -5448,7 +5452,8 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
         rect.x, rect.y, rect.w, rect.h, pixels, source_x, source_y,
         rect.w, rect.h, width, (int)s->gdat_scene_colorkey,
-        dm2_v1_table_1d6c90[cell],
+        cell == 0 ? dm2_v1_scene_plane_flip_from_position(s, 1u) :
+                    dm2_v1_table_1d6c90[cell],
         &s->gdat_material_palette_wall_consumed_count);
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;
@@ -10232,6 +10237,9 @@ static void dm2_v1_render_towns_stair_at_pass(
         /* DRAW_PLAYER_TILE owns source cell zero after DUNGEON_TILES. */
         if (!(*done & (UINT32_C(1) << 20))) {
             *done |= UINT32_C(1) << 20;
+            /* DRAW_PLAYER_TILE calls DRAW_PIT_TILE(0) before the roof
+             * and static objects (skguivwp.cpp:5309, 5413). */
+            (void)dm2_v1_render_source_pit(s, 0, door_replay);
             (void)dm2_v1_render_source_pit_roof(s, 0, door_replay);
         }
         return;
