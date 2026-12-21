@@ -9574,3 +9574,23 @@ arrival and this handoff. Earlier HP, mana and stamina assistance still
 applies to the run. The map8 chest at `(9,7)` remained on the floor, so
 chest pickup and later natural continuation are not established. The
 continuous normal-resource campaign still stops after prisoner release.
+
+## Assisted PC34 original chest, Green Gem and Door98 (2026-12-21)
+
+An isolated replay of the same original DOS 3.4 archive and explicitly
+resource-assisted recruited-party route continued from the native map8
+Door122/Door132 opening. Ordinary movement triggered once-only sensor252
+at `(9,11)` and deposited unique chest `0x2405` at `(9,7)`. The party
+returned by the up stair at `(11,11)` to map7, crossed to the original
+upper pit at `(1,2)`, and fell to the chest square. Ordinary floor input
+picked up the chest; inventory input opened it and extracted its original
+Green Gem `0x2848`. Dropping that Gem on sensor253 opened Door98, and
+the party retrieved it before walking through the door.
+
+The probe asserted one owner each for the chest and Gem after Door98
+opened at tick32477, with the party alive at map8 `(9,9,N)`. It then
+reached map9 `(12,0,S)` through the native stair at tick32525, with 24
+ordinary route inputs. The map9 floor search reports no chest square
+because the chest is carried in CHANI's action hand. This run uses the
+earlier HP, mana and stamina assists and does not establish a continuous
+normal-resource chest route or later map9 completion.

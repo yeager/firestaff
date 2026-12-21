@@ -7398,9 +7398,10 @@ their full composition against a matched original frame.
 ## PC34 map 9 continuation after the assisted native stair (2026-12-21)
 
 The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
-map8 Door122/Door132 input and the original stair at tick32455. The map8
-chest `0x2405` still lies at `(9,7)`: the attempted route did not reach or
-pick it up. Establish an actual chest pickup, then continue from the same
-native map9 arrival without controlled poses or resource refills. Keep this
-assisted checkpoint separate from the continuous normal-resource route,
-which still needs to survive the four resident Worms after prisoner release.
+map8 Door122/Door132 input and the original stair at tick32455. A later
+isolated replay also obtains chest `0x2405` through the map7 upper pit,
+extracts Green Gem `0x2848`, opens Door98, and reaches map9 at tick32525.
+Continue from that native arrival without controlled poses or new resource
+refills. Keep this assisted checkpoint separate from the continuous
+normal-resource route, which still needs to survive the four resident
+Worms after prisoner release.

@@ -701,18 +701,64 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       for(int wait=0;stepped&&wait<4;wait++)
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
       int chestAtPit=chain_has(s,map,9,7,0x2405u);
-      int walkedToChest=chestAtPit&&dm1fd_walk_to_square(s,map,9,7);
-      int chestPickup=walkedToChest&&
-       M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
-       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x2405u;
       fprintf(stderr,"Map8 after Door122/132 chest-route pose%d,%d,d%d terrainToSensor252=%d live=%d walked=%d stepped=%d sensor=%d pit28,0=%02x chest-at-pit=%d\n",
        s->world.party.mapX,s->world.party.mapY,s->world.party.direction,terrainToSensor,liveToSensor,walked,stepped,
        s->world.things->sensors[252].value,
        s->world.dungeon->tiles[map].squareData[28*s->world.dungeon->maps[map].height],
        chestAtPit);
-      fprintf(stderr,"Map8 after sensor252 natural movement to chest walked=%d picked=%d pose%d,%d,d%d hand%04x\n",
-       walkedToChest,chestPickup,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
-       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
+      FD_REQUIRE(chestAtPit&&s->world.things->sensors[252].sensorType==0,
+       "the original floor sensor deposits the unique chest above the lower pit");
+      if(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)
+       FD_REQUIRE(dm1gem_store(s,fb),"ordinary inventory input frees the leader hand for the chest");
+      FD_REQUIRE(dm1fd_walk_to_square(s,map,11,12)&&dm1cavern_face(s,0)&&
+       M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+       pose(s,7,3,5,0),"ordinary up stair returns to the original upper pit level");
+      FD_REQUIRE(dm1fd_walk_to_square(s,7,1,2)&&dm1cavern_face(s,0),
+       "ordinary movement reaches the upper pit above the chest");
+      FD_REQUIRE(dm1cavern_wait_step_gate(s)&&
+       M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+       pose(s,map,9,7,0),"ordinary upper-pit fall lands on the original chest square");
+      int chestPickup=0;
+      for(int item=0;item<16&&!chestPickup;item++){
+       M11_GameView_Draw(s,fb,320,200);
+       FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED,
+        "ordinary floor input removes the chest pile's visible top item");
+       unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+       chestPickup=(held&0x3fffu)==0x2405u;
+       if(!chestPickup)FD_REQUIRE(held!=THING_NONE&&dm1gem_store(s,fb),
+        "ordinary inventory input stores an item above the chest");
+      }
+      FD_REQUIRE(chestPickup&&!chain_has(s,map,9,7,0x2405u)&&dm1cavern_owners(s,0x2405u)==1,
+       "ordinary floor input picks up the unique original chest");
+      if(s->inventoryPanelActive)
+       FD_REQUIRE(dm1heal_close_inventory(s,fb,s->dm1InventoryChampionOrdinal-1),
+        "ordinary input closes the prior inventory panel");
+      if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE)
+       FD_REQUIRE(dm1heal_open_inventory(s,fb,0)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+        dm1gem_store(s,fb),"ordinary inventory input clears the chest action hand");
+      FD_REQUIRE(dm1heal_open_inventory(s,fb,0)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+       s->v1OpenChestSlotsValid&&(s->v1OpenChestThing&0x3fffu)==0x2405u,
+       "ordinary inventory input places and opens the original chest");
+      int gemSlot=-1;
+      for(int n=0;n<8;n++)if((s->v1OpenChestSlots[n]&0x3fffu)==0x2848u)gemSlot=n;
+      int gemX=0,gemY=0,gemW=0,gemH=0;
+      FD_REQUIRE(gemSlot>=0&&M11_GameView_GetV1ChestSlotBoxZone(gemSlot,&gemX,&gemY,&gemW,&gemH)&&
+       dm1heal_click(s,fb,gemX+gemW/2,33+gemY+gemH/2)&&dm1heal_close_inventory(s,fb,0)&&
+       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+       dm1cavern_owners(s,0x2848u)==1,"ordinary chest input extracts its unique Green Gem");
+      FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_DROP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+       chain_has(s,map,9,7,0x2848u)&&s->world.things->sensors[253].sensorType==0,
+       "ordinary floor drop activates the Green Gem sensor at the lower pit");
+      unsigned char *door98=&s->world.dungeon->tiles[map].squareData[9*s->world.dungeon->maps[map].height+8];
+      for(int wait=0;wait<64&&(*door98&7);wait++)
+       FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
+        "native Door98 timer advances with the party alive");
+      FD_REQUIRE((*door98&7)==0&&M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+       dm1fd_walk_to_square(s,map,9,9),"ordinary pickup retrieves the Gem and crosses open Door98");
+      fprintf(stderr,"Map8 original upper-pit chest pickup succeeded; Door98 open pose%d,%d,d%d GT%u chestOwners%d gemOwners%d\n",
+       s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,
+       dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
       int action=-1,stairX=-1,stairY=-1;
       int stairReachable=dm1fd_plan_down_stair(s,map,9,&action,&stairX,&stairY,0);
       fprintf(stderr,"Map8 CHEST_ROUTE down stair reachable%d at%d,%d action%d party%d,%d,d%d\n",
