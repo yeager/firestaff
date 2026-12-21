@@ -109,7 +109,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     uint8_t chain_before[8192], chain_after[8192];
     int chain_count_before = 0, chain_count_after = 0;
     int source_contains = 0, destination_contains = 0;
-    int verify_chain = requested_arrow == 1 && !pull_fixture &&
+    int verify_chain = ((requested_arrow == 1 && !pull_fixture) ||
+        ((requested_arrow == 3 || requested_arrow == 4) && pull_fixture)) &&
         !expect_blocked && !stale_pose && !failed_lift_fixture;
     M11_GameInputResult target_click_result = M11_GAME_INPUT_IGNORED;
     uint16_t pc_parent_event = 0u;

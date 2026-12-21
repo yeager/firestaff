@@ -51,9 +51,10 @@ is blocked: party pose and body cells remain unchanged after 16 ticks, as
 SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
 An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
 failed lift: the party and body stay put and each eligible hero pays the
-source five-point cost, clamped to zero. Command 4 pull success, unmodified
-retail RNG outcomes, and record-chain integrity outside the verified arrow-1
-source/destination cells remain open.
+source five-point cost, clamped to zero. A successful source command 4 pull
+(arrow 2, which is blocked in this pose), unmodified retail RNG outcomes,
+and record-chain integrity outside the three verified successful arrow
+transactions remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,

@@ -1685,17 +1685,18 @@ an unchanged-retail-seed failure rate or full RNG parity.
 
 ## DM2 DOS push/pull two-cell chain ownership (2026-12-20)
 
-The authentic SKSAVE0 arrow-1 transaction checks the source and destination
-tile chains before and after the eight-tick move. Starting from each dungeon
+The authentic SKSAVE0 push arrow 1 and pull arrows 3 and 4 check the source
+and destination tile chains before and after their eight-tick moves. Starting
+from each dungeon
 tile root, the live decoded-pool and raw-dungeon next links agree when their
 terminal NULL and END markers are interpreted as exhausted links. The fixture
 contains both terminal forms. The DB4 handle leaves the source and enters the
 destination, and the complete set of handles in those two cells is conserved.
 An in-memory nonterminal link mismatch is rejected, and the original bytes
 are restored before the click.
-All eleven push/pull original-media tests and three nearby DOS floor/chest
-checks pass. This does not prove other cells, save/reload persistence or a
-command-4 pull success.
+The three successful arrow tests pass with their expanded chain checks.
+This does not prove other cells, save/reload persistence or a successful
+source command 4 pull (arrow 2).
 
 ## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
 
