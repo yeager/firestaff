@@ -2201,8 +2201,10 @@ They retain hand and original-chain postconditions; placement is exercised
 from the original adjacent pose. The Macintosh linked-chain fixture verifies
 that the old map-10 `(4,8)` facing-south click cannot reach tail `0xe813`,
 then picks it from passable `(3,9)` facing east and checks the middle-chain
-cut. The DOS large-pile water fixture still passes from its admitted east
-pose. These tests do not establish the creature occupancy gate, every pile
+cut. The DOS large-pile water fixture now asserts that its clicked original
+item is non-head, and verifies that the predecessor bypasses it while the
+tile head stays unchanged and the detached item ends its chain. This passes
+from the admitted east pose. These tests do not establish the creature occupancy gate, every pile
 pixel overlap, natural navigation or all editions.
 
 ## DM2 DOS floor-item creature admission (2026-12-19)
