@@ -243,6 +243,10 @@ int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
 int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Disable NBG0, NBG1 or NBG2 at 060388A0 before its VBlank wait. */
+int nexus_v1_scene_disable_platform_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, unsigned layer);
+
 /* Restore NBG3 using its configured priority at 06038848. */
 int nexus_v1_scene_enable_platform_nbg3(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

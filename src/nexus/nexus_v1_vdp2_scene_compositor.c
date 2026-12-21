@@ -889,6 +889,30 @@ int nexus_v1_scene_disable_platform_nbg3(uint8_t *ram, size_t size, int verified
     return 1;
 }
 
+int nexus_v1_scene_disable_platform_background(uint8_t *ram, size_t size,
+    int verified, unsigned layer)
+{
+    uint8_t registers[0x120] = {0};
+    static const unsigned masks[] = {4, 8, 16};
+    if (!ram || size != 0x100000U || !verified || layer > 2U) return 0;
+    ram[0x80af8U + layer * 0x4cU] = 0;
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    int ok = layer == 0 ? nexus_v1_vdp2_normal_format_0(ram, size, verified, registers, sizeof(registers)) :
+             layer == 1 ? nexus_v1_vdp2_normal_format_1(ram, size, verified, registers, sizeof(registers)) :
+                          nexus_v1_vdp2_normal_format_2(ram, size, verified, registers, sizeof(registers));
+    if (!ok || (layer < 2 && !nexus_v1_vdp2_normal_maps(ram, size, verified,
+            layer, registers, sizeof(registers)))) return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] &= (uint8_t)~(1U << layer);
+    if (layer == 0) {
+        ram[0x82ea8] = ram[0x82ea9] = 0;
+        ram[0x82eaa] = 4; ram[0x82eab] = 0x4e;
+    }
+    if (!nexus_v1_vdp2_scene_priority(ram, size, verified, masks[layer], 0)) return 0;
+    ram[0x97404] = 0; ram[0x97405] = 1;
+    return 1;
+}
+
 int nexus_v1_scene_enable_platform_nbg3(uint8_t *ram, size_t size, int verified)
 {
     uint8_t registers[0x120] = {0};

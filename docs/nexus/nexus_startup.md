@@ -5214,3 +5214,10 @@ restore projection uses the configured priority at 0604B958. Eight SH-2
 comparisons cover enabling and disabling with the platform configuration.
 The restore remains separate from bootstrap advancement until the
 intervening resource and CD operations have been integrated.
+
+The caller also disables NBG0, NBG1 and NBG2 through 060388A0
+after restoring NBG3. The background-disable projection preserves the
+NBG0 bitmap control writes. Twelve SH-2 comparisons cover the three
+layers with different initial register shadows. Each call requests a
+framebuffer wait. The calls remain separate from bootstrap advancement
+while the intervening resource initialization is being integrated.
