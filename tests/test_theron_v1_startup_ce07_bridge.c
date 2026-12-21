@@ -3015,6 +3015,63 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     startup_jp_stack_word(&ph->bus,0x21e0,0xd1e7u) &&
                     startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu) &&
                     startup_jp_stack_word(&ph->bus,0x21e4,0x4577u));
+                uint16_t value=(uint16_t)(
+                    startup_read(&(StartupBus){&ph->bus,false},0x208a) |
+                    ((unsigned)startup_read(&(StartupBus){&ph->bus,false},0x208b)<<8));
+                n=0;
+                while(ph->cpu.pc!=0xd12au && ph->cpu.pc!=0xd13eu && n++<200u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP D0EA stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                if(value>9999u) value=9999u;
+                assert(n<200u && startup_jp_stack_word(&ph->bus,0x21e0,0xd1e7u) &&
+                    startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu));
+                if(value) {
+                    assert(ph->cpu.pc==0xd12au && ph->cpu.sp==0xdeu &&
+                        ph->cpu.a==10u && ph->cpu.x==(uint8_t)value &&
+                        ph->cpu.y==(uint8_t)(value>>8));
+                } else {
+                    assert(ph->cpu.pc==0xd13eu && ph->cpu.sp==0xdfu &&
+                        startup_read(&(StartupBus){&ph->bus,false},0x27f6)==0x30u);
+                }
+                unsigned divides=0;
+                n=0;
+                while(ph->cpu.pc!=0xd13eu && n++<20000u) {
+                    if(ph->cpu.pc==0x5a74u) ++divides;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP divide stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<20000u && ph->cpu.sp==0xdfu &&
+                    (value?divides>0u:divides==0u));
+                char digits[5];
+                snprintf(digits,sizeof digits,"%4u",(unsigned)value);
+                for(unsigned j=0;j<4;j++)
+                    assert(startup_read(&(StartupBus){&ph->bus,false},
+                        (uint16_t)(0x27f3u+j))==(uint8_t)digits[j]);
+                assert(startup_read(&(StartupBus){&ph->bus,false},0x27f7)==0);
+                /* Return through the real BSR frame, then enter the
+                 * next wrapper with its inline descriptor intact. */
+                n=0;
+                while(ph->cpu.pc!=0x5e3au && n++<4u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP D13E stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n==2u && ph->cpu.sp==0xdfu &&
+                    startup_jp_stack_word(&ph->bus,0x21e0,0xd1eau) &&
+                    startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu) &&
+                    startup_jp_stack_word(&ph->bus,0x21e4,0x4577u));
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
@@ -4737,9 +4794,32 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
         assert(steps<50 && ph->cpu.sp==0xe6 &&
-            !probe->startup_low_us_wait_draw_active &&
+            probe->startup_low_us_wait_draw_active &&
             ram[1]==0x04 && ram[2]==0x49 && ram[3]==0xad && ram[4]==0xb9 &&
             ram[0x1e7]==0 && ram[0x1e8]==0 && ram[0x1e9]==saved_x);
+        /* Run the real bitmap prefix through the public bridge. A damaged
+         * outer frame must be rejected before the first store. */
+        unsigned body_ticks=0;
+        ram[0x1ed]^=1;
+        assert(!lub_wait_bitmap_body_step(&ph->bus,&ph->cpu,&body_ticks));
+        ram[0x1ed]^=1;
+        steps=0;
+        while(ph->cpu.pc!=0xb946u && ph->cpu.pc!=0xba08u && steps++<30u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<30 && probe->startup_low_us_wait_draw_active &&
+            ph->cpu.pc==0xb946u && ph->cpu.sp==0xe4 &&
+            ram[0x1e5]==0xc8 && ram[0x1e6]==0xb9);
+        ram[0x1e5]^=1; assert(!lub_wait_rectangle_step(&ph->bus,&ph->cpu,&body_ticks));
+        ram[0x1e5]^=1;
+        steps=0;
+        while(ph->cpu.pc!=0xb962u && steps++<30u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<30 && ph->cpu.sp==0xe4 && !probe->startup_low_us_wait_draw_active &&
+            ram[0x1e5]==0xca && ram[0x1e6]==0xb9);
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);

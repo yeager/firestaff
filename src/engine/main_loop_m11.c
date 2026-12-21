@@ -13738,15 +13738,13 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         return theron_v1_scene_physical_pad_mouse_update(port,
             m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
-    unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (view->theronNativeFrontend && mode==THERON_HOST_PAD_DUNGEON) {
-        /* Pointer steering yields to held directions. Keep mouse buttons
-         * available as physical buttons alongside keyboard/gamepad motion. */
-        held=theron_v1_host_native_direction_chord(held,
-            (mouse&SDL_BUTTON_LMASK)!=0,(mouse&SDL_BUTTON_RMASK)!=0,
-            SDL_GetMouseFocus()!=NULL && SDL_GetMouseFocus()==M11_Render_GetWindow());
+        /* The native frontend owns ordered pointer edges and combines
+         * accepted button chords at the guest pad read. SDL's final mouse
+         * snapshot may include a make rejected during focus or an overlay. */
         return theron_v1_host_physical_pad_publish(port,held,true);
     }
+    unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (view->theronNativeFrontend) {
         uint8_t panel=view->pointerPositionKnown ?
             M11_GameView_TheronNativePanelBitsAt(view->pointerX,view->pointerY) : 0;

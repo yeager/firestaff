@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve native Theron dungeon pointer chord ownership and extend the JP display continuation. Strict gameplay remains partial.
+
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.

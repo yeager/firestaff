@@ -16854,3 +16854,11 @@ The ordinary JP and US launches enter the native owner directly from the
 original ZIPs. The mouse-level regression prevents a rejected press from
 returning after focus loss. JP strict replay reaches $D0EA at frame 3379.
 US remains at $BACD at frame 3142. Neither replay moves the party.
+
+## 2026-12-21 — regional drawing and pointer chord ownership
+
+The focused original-media suite, targeted tests and native debug checks pass.
+The native dungeon pointer uses accepted edges for button chords, preventing
+SDL snapshots from restoring a rejected press after focus loss. The JP
+display continuation reaches $5A74 in strict replay at frame 3379. US remains
+at $BACD at frame 3142. Neither replay moves the party.
