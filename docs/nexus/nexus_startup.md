@@ -5910,3 +5910,17 @@ may have occurred. Renderer mode 0x300 is unsupported. The helper requires
 verified work RAM and does not yet schedule faces in the startup renderer.
 The composed path is tested against its individual operations for flat and
 textured faces in modes zero, 0x100 and 0x200.
+
+`nexus_v1_scene_projection_workspace_load` imports the camera, screen and
+visibility arrays referenced by a verified renderer processing node.
+Load before projecting so partially written vertices retain their prior values.
+The corresponding store checks the face indices and unwritten components,
+then writes only the projected components indicated by the masks and the
+computed visibility words. The caller must establish the relationship between
+the scene graph node and the renderer processing node. The binding does not
+establish that relationship or schedule rendering.
+
+`scripts/verify_nexus_projection_workspace.py` checks the binding with
+relocated rows from the pinned Ymir capture. Controlled changes exercise masked
+stores and rejection without modifying the image. This checks serialization,
+not the correctness of the projection or a complete frame.
