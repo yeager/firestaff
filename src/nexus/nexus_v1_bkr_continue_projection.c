@@ -498,7 +498,25 @@ int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
                 &next.objects[i])) return 0;
         next.level_mask |= 1U << i;
     }
+    memcpy(next.source, payload, sizeof(next.source));
     *world = next;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_world_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, const uint8_t **section, size_t *size)
+{
+    const Nexus_V1_SaturnBkrSection *part;
+    size_t limit;
+    if (!world || !section || !size || index >= 8U ||
+        !(world->level_mask & (1U << index))) return 0;
+    part = &world->payload.level_sections[index];
+    limit = world->payload.declared_payload_span;
+    if (!part->bytes || limit > sizeof(world->source) || part->offset > limit ||
+        part->bytes > limit - part->offset ||
+        part->bytes != world->levels[index].section_bytes) return 0;
+    *section = world->source + part->offset;
+    *size = part->bytes;
     return 1;
 }
 

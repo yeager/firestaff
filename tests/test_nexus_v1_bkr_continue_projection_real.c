@@ -583,6 +583,18 @@ static int check_card(const char *root, const Corpus *c)
             world.level_mask != 1U || world.timeline_count != 0U ||
             world.levels[0].section_bytes != payload.level_sections[0].bytes ||
             world.objects[0].object_count != 4U) return 0;
+        {
+            const uint8_t *section = NULL, *sentinel;
+            size_t section_size = 0;
+            if (memcmp(world.source, bytes, sizeof(world.source)) ||
+                !nexus_v1_bkr_continue_world_level(&world, 0, &section, &section_size) ||
+                section != world.source + offset || section_size != payload.level_sections[0].bytes ||
+                memcmp(section, bytes + offset, section_size)) return 0;
+            sentinel = section;
+            if (nexus_v1_bkr_continue_world_level(&world, 1, &section, &section_size) ||
+                nexus_v1_bkr_continue_world_level(&world, 8, &section, &section_size) ||
+                section != sentinel || section_size != payload.level_sections[0].bytes) return 0;
+        }
         previous = world;
         memcpy(damaged, bytes, sizeof(damaged));
         damaged[offset] ^= 0x80U;

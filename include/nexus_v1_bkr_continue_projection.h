@@ -257,12 +257,19 @@ typedef struct {
     Nexus_V1_BkrLevelObjects objects[8];
     unsigned level_mask, timeline_count;
     uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+    /* Own the validated source for later level and runtime consumers. */
+    uint8_t source[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
 } Nexus_V1_BkrContinueWorld;
 
 /* Validate all present level sections and the global and timeline records.
  * Failure leaves the destination unchanged. No live world state is modified. */
 int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, Nexus_V1_BkrContinueWorld *world);
+
+/* Return a borrowed section from the prepared world. Its lifetime is that of
+ * the world. Failure leaves both output arguments unchanged. */
+int nexus_v1_bkr_continue_world_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, const uint8_t **section, size_t *size);
 
 /* FUN_0602d650 called by the flagged object path appends an eight-byte
  * event to the first free timeline slot. object_flags is the source pointer

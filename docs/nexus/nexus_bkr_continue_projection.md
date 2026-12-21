@@ -823,3 +823,13 @@ The optional `FIRESTAFF_NEXUS_BKR_TABLE_SEED_WRAM` regression uses a
 hash-verified Ymir WorkRAM capture to check the composed stores against the
 individual projections and the observed level and slot values. It also
 checks failure atomicity and rejects overlapping destination tables.
+
+### Prepared source lifetime
+
+The prepared world owns a copy of the validated 20 KiB payload.
+`nexus_v1_bkr_continue_world_level` returns a borrowed, bounded level
+section from that copy. The pointer remains valid while the prepared
+world remains at its current address. This allows later runtime consumers
+to read the exact saved bytes after the menu releases its input buffer.
+The four-card test checks source equality, section bounds and unchanged
+outputs for missing levels.
