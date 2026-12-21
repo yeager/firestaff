@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $48FC/$48A8/$B920 and US glyph
+continuations. Strict replay stops at JP $44FB frame 3378 and US $A319
+frame 3143 with zero position changes.
+
 Original-media tests cover the JP $48A8 caller handoff and US glyph
 return. Strict replay reaches JP $48A8 at frame 3380 and US $A319 at
 frame 3143 with zero position changes.

@@ -183,6 +183,8 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
     (gr_word(b,0x21e6,0xd184u) || gr_word(b,0x21e6,0xd19eu))) ||
    (jp && entry_sp==0xdbu && gr_word(b,0x2001u,0xd1eau) &&
     gr_code(b,0xd1e8u,(const uint8_t[]){0x20,0x3a,0x5e},3)) ||
+   (!jp && entry_sp==0xdbu && gr_us_display_live_outer(b) &&
+    gr_word(b,0x2001u,0xd1eau)) ||
    (!jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdabcu)) ||
    (jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdaa9u))) &&
   /* The live bitmap's inline helper replaces $2003 with $DA48.

@@ -4423,6 +4423,22 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The first display's indirect dispatcher reaches the RTS at
+         * $D1EF with the original $D1CD caller still on the stack. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xd1efu && h->cpu.sp==0xe3u &&
+            lus_live_finish_outer(&h->bus) && h->bus.mpr[5]==0x70u &&
+            gr_word(&h->bus,0x2003u,0xd1efu) && gr_eq(&h->bus,0xd1efu,0x60u)) {
+            uint8_t prior=h->cpu.p,lo,hi;
+            if(!gr_pop(&h->bus,&h->cpu,&lo) || !gr_pop(&h->bus,&h->cpu,&hi))
+                return boundary(b,0);
+            h->cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+            b->previous=prior;
+            b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Restore the first display wrapper's saved video and mapper
          * state before its inline dispatcher consumes the saved pointer. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
@@ -6326,10 +6342,18 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
+            if ((h->cpu.pc>=0x48a8u && h->cpu.pc<=0x48adu) ||
+                (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u)) {
+                if (!gr_low_jp_48a8_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                    return boundary(b,0);
+                if (h->cpu.pc==0xb920u) b->startup_low_jp_resume=false;
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (h->cpu.pc>=0x48c5u && h->cpu.pc<=0x48fcu) {
                 if (!gr_low_jp_48c5_step(&h->bus,&h->cpu,&cycles) || !cycles)
                     return boundary(b,0);
-                if (h->cpu.pc==0x48a8u) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;

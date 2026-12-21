@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional startup continuations
+
+Original-media tests cover JP $48FC/$48A8/$B920 and US glyph
+continuations. Strict replay stops at JP $44FB frame 3378 and US $A319
+frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate the JP live caller
 
 Original-media tests cover the JP $48A8 caller handoff and US glyph

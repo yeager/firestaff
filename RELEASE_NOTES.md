@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup continuations. Strict gameplay remains partial.
+
 - Extend native Theron JP live caller and US glyph return coverage.
 
 - Extend native Theron JP mapper and US glyph return coverage.
