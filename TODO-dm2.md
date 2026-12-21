@@ -1419,6 +1419,11 @@ still run in separate whole-frame passes; source teleporter fields and current
 live missiles now enter the static-object tile walk. The complete
 `DM2_DRAW_DUNGEON_TILES` painter order and original-executable pixel parity
 remain open.
+At `93220c5221`, fresh local DOS-English 320x200 captures at map 0
+`(1,8,north)` and `(1,7,north)` showed none of the large blue foreground
+objects in the user photos; the original-media full-viewport regression passed.
+The photographed save, map position, direction and build are unknown, so
+these captures do not establish that the exact reported scene is fixed.
 
 2026-12-21 wall-tile item follow-up: the remaining small blue/brown corridor
 objects traced to 13 DB5..DB10 records on original map-0 type-0 wall tiles at
@@ -4597,15 +4602,16 @@ pixel comparison remain unverified. The DOS inventory tree's selected-owner
 predicate now routes tested other-hero hand clicks through source input zones
 and selected-owner hand clicks through the return header. A saved-media
 fixture also switches between two living hero portraits while the inventory
-stays open. Other portrait states, status bars, chest slot input and complete
-source-tree priority remain open.
+stays open. Other portrait states, status bars, chest slots 39..45, and
+complete source-tree priority remain open.
 A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;
 the eye-held cursor chest survey is only a preview. The previous eye-selected
-DB9 owner approximation is removed. Action-hand panel ownership, detach and
-reattach, slot clicks 38..45, save/reload and full composition remain open.
+DB9 owner approximation is removed. The action-hand ownership, detach and
+reattach, and slot-38 M11 click are verified below; save/reload, other chest
+slot transactions, and full composition remain open.
 
 2026-12-19 action-hand chest owner receipt: the runtime now resolves a chest
 from the selected hero's equipped action hand, independently of the cursor
