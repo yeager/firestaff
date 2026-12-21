@@ -72591,8 +72591,10 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
     if (!m11_sample_viewport_cell(state, 3, 1, &cell)) {
         return;
     }
+    /* F0117 draws F0110 for a button regardless of door state. F0111
+     * independently skips the open panel, leaving the button visible. */
     if (!cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR ||
-        m11_viewport_cell_is_open(&cell) || !cell.hasDoorThing ||
+        !cell.hasDoorThing ||
         !state->world.things || !state->world.things->doors) {
         return;
     }
