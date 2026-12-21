@@ -5584,6 +5584,28 @@ int main(void)
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")) {
+        unsigned start = state.world.gameTick;
+        unsigned mana1 = state.world.party.champions[1].mana.current;
+        unsigned mana2 = state.world.party.champions[2].mana.current;
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED &&
+                state.resting, "ordinary REST starts at the original map8 stair");
+        for (int tick = 0; tick < 160; ++tick)
+            REQUIRE(state.resting && dm1iron_party_alive(&state) &&
+                    M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "bounded native REST preserves the original party");
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED &&
+                !state.resting && state.world.gameTick == start + 160 &&
+                state.world.party.champions[1].mana.current > mana1 &&
+                state.world.party.champions[2].mana.current > mana2,
+                "160 native REST ticks pay time and regenerate finite mana");
+        fprintf(stderr, "Map8 normal native REST T%u->%u mana IAIDO%u->%u WUUF%u->%u HP%u/%u/%u\n",
+                start, state.world.gameTick, mana1, state.world.party.champions[1].mana.current,
+                mana2, state.world.party.champions[2].mana.current,
+                state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current);
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_STAIR_ONLY")) {
         unsigned char door = state.world.dungeon->tiles[7].squareData[
             2 * state.world.dungeon->maps[7].height + 12];
@@ -5711,6 +5733,26 @@ int main(void)
                    locate_group(&state, 57, NULL, NULL, NULL) == 8)
                 : dm1fd_map8_open_west_button_door(&state, frame),
             level9RouteRequirement);
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")) {
+        unsigned char door122 = state.world.dungeon->tiles[8].squareData[
+            3 * state.world.dungeon->maps[8].height + 22];
+        unsigned char door132 = state.world.dungeon->tiles[8].squareData[
+            7 * state.world.dungeon->maps[8].height + 12];
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            pose(&state, 8, 8, 12, 3) && dm1iron_party_alive(&state) &&
+            (door122 & 7) == 0 && (door132 & 7) == 0 &&
+            dm1cavern_owners(&state, 0x1c0d) == 1 &&
+            dm1fd_inventory_has_thing(&state, 0x1c0d);
+        fprintf(stderr, "Map8 normal Door132 endpoint T%u pose%d,%d,d%d HP%u/%u/%u Door122=%d Door132=%d scrollOwner%d\n",
+            state.world.gameTick, state.world.party.mapX, state.world.party.mapY,
+            state.world.party.direction, state.world.party.champions[0].hp.current,
+            state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
+            door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
+        puts(verified ? "PASS normal-resource PC34 map8 Door122 and Door132" :
+                        "FAIL normal-resource PC34 map8 Door122 and Door132");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY")) {
         unsigned char door = state.world.dungeon->tiles[8].squareData[
             8 * state.world.dungeon->maps[8].height + 23];

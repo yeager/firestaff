@@ -591,6 +591,16 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
+   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")){
+    unsigned hp=s->world.party.champions[0].hp.current;
+    FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
+     dm1cavern_drink_ready_vi(s,fb,0)&&
+     s->world.party.champions[0].hp.current>hp,
+     "WUUF pays for one original-flask Vi dose after the scroll");
+    fprintf(stderr,"Map8 normal post-scroll Vi CHANI HP%u->%u WUUF mana%u T%u\n",
+     hp,s->world.party.champions[0].hp.current,
+     s->world.party.champions[2].mana.current,s->world.gameTick);
+   }
    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY"))return 1;
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")){
     int action=-1;
@@ -708,6 +718,9 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
       fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
      }
+     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY"))
+      return foundScroll&&secondOpen&&(*door122&7)==0&&(*door132&7)==0&&
+       dm1iron_party_alive(s)&&dm1wt_poison(s);
      if(!secondOpen)fprintf(stderr,"Map8 Door132 natural obstruction party%d,%d,d%d terrain%d live%d group73map%d at%d,%d doorState%d HP%u/%u/%u\n",
       s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
       dm1fd_plan_square(s,map,8,12,NULL,1),dm1fd_plan_square(s,map,8,12,NULL,0),

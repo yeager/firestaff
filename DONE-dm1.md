@@ -10251,3 +10251,17 @@ already selected C346 and suppressed the side/depth portrait as the test
 requires; the previous failure came from an expected C345 in those two rows.
 The separate original-media mirror skills/equipment test also passes. These
 checks do not establish exact rendered pixels for every mirror pose.
+## Normal PC34 map8 Door122 and Door132 checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY=1` exits 0. At native map8
+arrival `(12,26,S)`, T33878, public REST input runs 160 source ticks to
+T34038; IAIDO mana rises 6→10 and WUUF mana 4→8 while all original
+champions stay alive. After Door97 and the authentic Lightning Bolt scroll,
+WUUF pays 4 mana to brew Lo Vi in the carried original flask, and CHANI
+heals 26→37 at T34123. Ordinary movement reaches Door122 `(3,22)` and
+Door132 `(7,12)`; rendered button clicks open both original doors. The
+endpoint is `(8,12,W)`, T34231, HP28/44/30, with both doors open, scroll
+owner count one, and no new resource or pose writes. The upper pit chest,
+Green Gem and map9 stair remain outside this normal-resource proof.
