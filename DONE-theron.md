@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend regional startup frame ownership
+
+Original-media tests cover the JP startup frame and US display continuation.
+Strict cold replay reaches JP $53EF frame 3381 and US $D1EF frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — extend regional startup continuations
 
 Original-media tests cover the JP startup continuation and US display return.

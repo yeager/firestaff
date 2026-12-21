@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup frame ownership. Strict gameplay remains partial.
+
 - Extend native Theron regional startup continuation checks. Strict gameplay remains partial.
 
 - Extend native Theron tile-address and regional return checks against original media. Strict gameplay remains partial.

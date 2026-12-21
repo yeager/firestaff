@@ -7,21 +7,28 @@
 
 /* The display wrapper's second glyph has a deeper frame than the low-US
  * wrapper. The first glyph has already returned and restored its caller. */
+/* The third display retains the same wrapper saves two slots higher. */
+static inline bool lus_display_second_live(TheronV1SceneColdMappedBus *b)
+{
+ return lus_live_finish_outer(b) ||
+  (lus_third_glyph_frame(b) && lub_eq(b,0x21e1,0x70u) &&
+   (lub_word(b,0x21dc,0x5e77u) || lub_word(b,0x21dc,0x5e7au)));
+}
 static inline bool lus_display_second_frame(TheronV1SceneColdMappedBus *b)
 {
  return lus_display_glyph_frame(b) && b->mpr[5]==0x71u &&
-  lub_eq(b,lus_live_finish_outer(b)?0x21e1:0x21df,0x70u) &&
+  lub_eq(b,lus_display_second_live(b)?0x21e1:0x21df,0x70u) &&
   gr_code(b,0x5e78,(const uint8_t[]){0x20,0x19,0xa3},3);
 }
 static inline bool lus_display_second_owns(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {
  if(!c || (c->p&0x28u) || !lus_display_second_frame(b)) return false;
- if(c->pc==0x5e78u) return c->sp==(lus_live_finish_outer(b)?0xddu:0xdbu);
+ if(c->pc==0x5e78u) return c->sp==(lus_display_second_live(b)?0xddu:0xdbu);
  bool glyph=(c->pc>=0xa319u && c->pc<0xa332u) ||
             (c->pc>=0xa338u && c->pc<=0xa341u) ||
             (c->pc>=0xa2feu && c->pc<=0xa309u);
- return glyph && gr_word(b,lus_live_finish_outer(b)?0x21dc:0x21da,0x5e7au);
+ return glyph && gr_word(b,lus_display_second_live(b)?0x21dc:0x21da,0x5e7au);
 }
 static inline bool lus_display_second_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *c,unsigned *cycles)
@@ -31,7 +38,7 @@ static inline bool lus_display_second_step(TheronV1SceneColdMappedBus *b,
   if(!lusdt_jsr(b,c,0xa319u)) return false;
   *cycles=7; return true;
  }
- return gr_extra_glyph_step(b,c,cycles,false,lus_live_finish_outer(b)?0xdbu:0xd9u);
+ return gr_extra_glyph_step(b,c,cycles,false,lus_display_second_live(b)?0xdbu:0xd9u);
 }
 static inline bool lus_display_second_loop_owns(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
@@ -43,8 +50,9 @@ static inline bool lus_display_second_loop_owns(TheronV1SceneColdMappedBus *b,
 static inline bool lus_display_second_list_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles)
 {
- if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=((cpu->pc==0xa335u || cpu->pc==0xa336u)?0xd9u:0xd8u) ||
-    !lus_display_second_frame(b) || !gr_word(b,0x21da,0x5e7a) ||
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(((cpu->pc==0xa335u || cpu->pc==0xa336u)?0xd9u:0xd8u)
+        +(lus_display_second_live(b)?2u:0u)) ||
+    !lus_display_second_frame(b) || !gr_word(b,lus_display_second_live(b)?0x21dc:0x21da,0x5e7a) ||
     !gr_glyph_hash(b,0xa319u,39u,0xb896d208u)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
  switch(c.pc) {

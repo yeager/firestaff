@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP startup frame and US display continuation.
+Strict cold replay reaches JP $53EF frame 3381 and US $D1EF frame 3143 with
+zero position changes.
+
 Original-media tests cover the JP startup continuation and US display return.
 Strict cold replay reaches JP $5BE9 frame 3381 and US $5E78 frame 3143 with
 zero position changes.
