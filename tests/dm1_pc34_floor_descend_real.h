@@ -802,6 +802,26 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         "ordinary return across Door98 stows the Gem and preserves both unique originals");
        fprintf(stderr,"Map8 CHEST_RETURN complete at9,9 GT%u chestOwners%d gemOwners%d\n",
         s->world.gameTick,dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
+       if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_PLATES_ENTRY")){
+        int plateLive=dm1fd_plan_square(s,map,16,3,NULL,0);
+        int plateTerrain=dm1fd_plan_square(s,map,16,3,NULL,1);
+        int plateWalked=plateLive&&dm1fd_walk_to_square(s,map,16,3);
+        fprintf(stderr,"Map8 CHEST_PLATES_ENTRY live%d terrain%d walked%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+         plateLive,plateTerrain,plateWalked,s->world.party.mapX,s->world.party.mapY,
+         s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,
+         s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+        int gemCarried=0;
+        for(int hero=0;hero<s->world.party.championCount;hero++)
+         for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)
+          gemCarried+=(s->world.party.champions[hero].inventory[slot]&0x3fffu)==0x2848u;
+        FD_REQUIRE(plateWalked&&dm1cavern_face(s,1)&&pose(s,map,16,3,1)&&
+         (*door98&7)==0&&
+         (s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x2405u&&
+         gemCarried==1&&dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+         "ordinary map8 movement reaches the original six-plate entry carrying chest and Green Gem");
+        fprintf(stderr,"Map8 CHEST_PLATES_ENTRY complete at16,3,E GT%u chestOwners%d gemOwners%d\n",
+         s->world.gameTick,dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
+       }
       }
       return 1;
      }

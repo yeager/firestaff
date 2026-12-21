@@ -9617,3 +9617,11 @@ the Green Gem, leaving the leader hand empty. The chest remained in
 CHANI's action hand and both original objects retained exactly one owner.
 No pose or resource write was used in this return. The RA Key route after
 this checkpoint remains unverified in the continuous assisted replay.
+
+A further opt-in original-media replay used public movement from that
+return point to the west approach of the six fireball pressure plates at
+map8 `(16,3,E)`. The live and terrain planners both found the route;
+the party arrived at tick32603 after two ordinary turns, with Door98 open
+and exactly one carried owner for the chest and Green Gem. No pose or
+resource write was used in this approach. The pressure-plate sequence
+itself and the RA Key route remain open in this continuous replay.

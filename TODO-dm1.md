@@ -7403,8 +7403,10 @@ isolated replay also obtains chest `0x2405` through the map7 upper pit,
 extracts Green Gem `0x2848`, opens Door98, and reaches map9 at tick32525.
 An opt-in replay returns from that native map9 arrival to map8 `(9,9,N)`
 through the reciprocal stair and open Door98, then stores the Green Gem
-with both original objects uniquely carried. Continue toward the RA Key
-from this live checkpoint without controlled poses or new resource
+with both original objects uniquely carried. A later assisted replay
+reaches the six-plate approach at map8 `(16,3,E)` by public movement.
+Solve the original fireball plates and continue toward the RA Key from
+this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.
