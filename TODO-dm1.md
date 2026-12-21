@@ -7401,7 +7401,10 @@ The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
 isolated replay also obtains chest `0x2405` through the map7 upper pit,
 extracts Green Gem `0x2848`, opens Door98, and reaches map9 at tick32525.
-Continue from that native arrival without controlled poses or new resource
+An opt-in replay returns from that native map9 arrival to map8 `(9,9,N)`
+through the reciprocal stair and open Door98, then stores the Green Gem
+with both original objects uniquely carried. Continue toward the RA Key
+from this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.

@@ -9609,3 +9609,11 @@ F0133 now samples the continuous packed destination rows and overlays the
 reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
 checks, including all 16 planes and four phases. Matching original-frame
 pixel comparison remains open.
+A separate opt-in replay continued from that native map9 arrival. One
+ordinary north input returned through the reciprocal stair to map8
+`(10,4,N)` in one game tick. Live public movement crossed the already
+opened Door98 to `(9,9,N)` at tick32575; ordinary inventory input stowed
+the Green Gem, leaving the leader hand empty. The chest remained in
+CHANI's action hand and both original objects retained exactly one owner.
+No pose or resource write was used in this return. The RA Key route after
+this checkpoint remains unverified in the continuous assisted replay.

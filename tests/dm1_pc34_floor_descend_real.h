@@ -776,6 +776,33 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       }
       FD_REQUIRE(stairReachable&&s->world.party.mapIndex==9,
        "ordinary map8 movement and the original down stair reach map9 without a pose override");
+      if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_RETURN")){
+       FD_REQUIRE(pose(s,9,12,0,2)&&
+        (s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x2405u&&
+        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+        dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+        "the isolated map9 landing retains the unique carried chest and Green Gem");
+       FD_REQUIRE(dm1cavern_face(s,0),"ordinary turns face the reciprocal map9 stair");
+       FD_REQUIRE(dm1cavern_wait_step_gate(s),"native movement cooldown expires before returning up the stair");
+       uint32_t returnTick=s->world.gameTick;
+       FD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+        pose(s,map,10,4,0)&&s->world.gameTick==returnTick+1,
+        "ordinary north input crosses the map edge beside the reciprocal stair without a pose override");
+       int liveToDoor=dm1fd_plan_square(s,map,9,9,NULL,0);
+       int terrainToDoor=dm1fd_plan_square(s,map,9,9,NULL,1);
+       int reachedDoor=liveToDoor&&dm1fd_walk_to_square(s,map,9,9);
+       fprintf(stderr,"Map8 CHEST_RETURN Door98 route live%d terrain%d walked%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+        liveToDoor,terrainToDoor,reachedDoor,s->world.party.mapX,s->world.party.mapY,
+        s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,
+        s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+       FD_REQUIRE(reachedDoor&&(*door98&7)==0&&dm1gem_store(s,fb)&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+        (s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x2405u&&
+        dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+        "ordinary return across Door98 stows the Gem and preserves both unique originals");
+       fprintf(stderr,"Map8 CHEST_RETURN complete at9,9 GT%u chestOwners%d gemOwners%d\n",
+        s->world.gameTick,dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
+      }
       return 1;
      }
      int action=-1,stairX=-1,stairY=-1;
