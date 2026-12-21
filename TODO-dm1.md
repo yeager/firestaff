@@ -6,15 +6,16 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
-## Normal-resource PC34 map 8 route (2026-12-21)
+## Normal-resource PC34 map 8 Door122 and chest route (2026-12-21)
 
-The continuous original-media replay now carries and consumes both original
-Arena keys, opens the Solid lock and shortcut, and enters map 8 through the
-native down stair at T33878 with HP15/35/21. Continue from map 8 `(12,26,S)`
-with ten live groups and finite source-paid mana. Establish a public-input
-route through its doors, pressure plates, and surviving creatures before
-claiming the map 9 stair. The separate no-rest Ghost118 checkpoint remains
-verified but is no longer the furthest normal-resource result.
+The source-paid original-media route now opens Door97 and carries its
+Lightning Bolt scroll at `(10,23,E)`, T33962, HP8/36/21. Continue through
+the patrol corridor to Door122 and Door132, then reach the original upper
+pit chest and Green Gem. In the current exploratory continuation CHANI
+dies by T33977 during the Door122 approach. Survey reachable food or
+water and spend finite original mana on recovery before that corridor.
+The assisted chest route establishes topology and public-input controls,
+but its resource and pose assists do not prove this normal continuation.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 

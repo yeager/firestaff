@@ -139,6 +139,21 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+## Normal-resource PC34 map 8 Door97 and original scroll (2026-12-21)
+
+The continuous original-media replay enters map 8 from the native stair,
+uses a paid IAIDO Lo Vi from the original flask to heal CHANI 15 to 26,
+then walks through the original imaginary fake wall. Rendered button input
+opens Door97 at `(8,23)` by T33956 with HP11/36/21. Ordinary movement
+crosses to `(10,23,E)` at T33961, HP8/36/21. Public floor pickup and
+inventory eye input read the original scroll `0x9c0d` as
+`LIGHTNING BOLT / OH KATH RA.` The native hold keeps the same GameTime;
+public inventory input stores the scroll with one physical owner. The
+focused full original DOS 3.4 replay exits 0 at T33962, HP8/36/21,
+with Door97 open and the same scroll carried. No resource refills or
+state writes occur. CHANI later dies during the Door122 patrol approach
+in the exploratory continuation; that corridor remains open work.
+
 ## Normal-resource PC34 Arena keys, Solid lock and map 8 stair (2026-12-21)
 
 From the verified Arena exit at T33759, WUUF pays eight total mana for two

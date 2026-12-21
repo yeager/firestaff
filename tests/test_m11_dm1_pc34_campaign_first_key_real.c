@@ -5711,6 +5711,26 @@ int main(void)
                    locate_group(&state, 57, NULL, NULL, NULL) == 8)
                 : dm1fd_map8_open_west_button_door(&state, frame),
             level9RouteRequirement);
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY")) {
+        unsigned char door = state.world.dungeon->tiles[8].squareData[
+            8 * state.world.dungeon->maps[8].height + 23];
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            pose(&state, 8, 10, 23, 1) && dm1iron_party_alive(&state) &&
+            (door & 7) == 0 && dm1cavern_owners(&state, 0x1c0d) == 1 &&
+            dm1fd_inventory_has_thing(&state, 0x1c0d);
+        fprintf(stderr, "Map8 normal Door97 scroll endpoint T%u pose%d,%d,d%d HP%u/%u/%u door%d scrollOwner%d carried%d\n",
+            state.world.gameTick, state.world.party.mapX, state.world.party.mapY,
+            state.world.party.direction,
+            state.world.party.champions[0].hp.current,
+            state.world.party.champions[1].hp.current,
+            state.world.party.champions[2].hp.current,
+            door & 7, dm1cavern_owners(&state, 0x1c0d),
+            dm1fd_inventory_has_thing(&state, 0x1c0d));
+        puts(verified ? "PASS normal-resource PC34 Door97 and original scroll" :
+                        "FAIL normal-resource PC34 Door97 and original scroll");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER")) {
         /* Probe the original map3 Axe at the live Level 9 frontier, before
          * the Door132 stair transition. Keep inventory and combat input

@@ -591,6 +591,7 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
+   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY"))return 1;
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")){
     int action=-1;
     int terrainRoute=dm1fd_plan_square(s,map,9,10,&action,1);
