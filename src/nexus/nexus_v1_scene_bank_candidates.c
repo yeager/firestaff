@@ -71,6 +71,10 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
         for (i = 0; i < 4; ++i)
             fields.descriptor[i] = word(state->bank.descriptors + offset * 10u + i * 2u);
         if (!nexus_v1_scene_texture_command(&fields, &result.texture.words)) return 0;
+        /* The unlit 0608F83C path preserves the source PMOD bit 2. */
+        if (!(state->bank.context_mode & 0x300u))
+            result.texture.words.pmod = (uint16_t)((fields.state_pmod & ~UINT32_C(0x38)) |
+                fields.descriptor[2] | fields.context_pmod);
         result.path = NEXUS_V1_FACE_TEXTURED;
     }
     *out = result;

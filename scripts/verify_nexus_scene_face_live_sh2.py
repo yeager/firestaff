@@ -304,7 +304,7 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
             raise ValueError("Texture seed has no bucket")
         if not texture(native, len(changed), 1, ctypes.byref(b), ctypes.byref(result)):
             raise ValueError("Texture resolution failed")
-        if bool(result.textured) != (mode == 0x100 and material_mode == 1):
+        if bool(result.textured) != (mode in (0, 0x100) and material_mode == 1):
             raise ValueError("Texture branch differs")
         if not result.textured:
             continue
@@ -354,10 +354,10 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
                         fields.source, fields.size]
             for corner in result.command.corners:
                 expected.extend((corner >> 16, corner & 65535))
-            reserved = 0x1234 if workspace else (1 + int.from_bytes(staged[0x96880+56:0x96880+60], "big")) & 65535
-            if words != expected + [reserved, state.reserved]:
+            gouraud = (0x1234 if workspace else (1 + int.from_bytes(staged[0x96880+56:0x96880+60], "big")) & 65535) if mode else 0
+            if words != expected + [gouraud, state.reserved]:
                 raise ValueError("Composed packet differs")
-            if workspace:
+            if workspace and mode:
                 store(0x96880+32, BASE-4)
                 buf = ctypes.create_string_buffer(bytes(staged), len(staged))
                 before = bytes(output)

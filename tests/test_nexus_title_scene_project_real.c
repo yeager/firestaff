@@ -1305,6 +1305,7 @@ int main(int argc, char **argv)
     bank_state.bank.descriptors = descriptors;
     bank_state.bank.first = bases.material_base;
     bank_state.bank.count = 82;
+    bank_state.bank.context_mode = longword(ram + 0x968b0);
     count = 61;
     if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails, 512,
             queue_links, queued_faces, 8192)) return 36;
@@ -1370,6 +1371,25 @@ int main(int argc, char **argv)
                       x->texture.words.size != y->texture.words.size))) return 27;
             }
             if (!textured || !skipped) return 29;
+            {
+                Nexus_V1_SceneBankCandidateState unlit = ground_state;
+                unlit.bank.context_mode &= ~0x300u;
+                if (!nexus_v1_scene_ground_bank_candidates(&ga, &ba, &unlit,
+                        reference_candidates, CAP, &nb) || nb != na) return 223;
+                for (j = 0; j < na; ++j) {
+                    const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j];
+                    const Nexus_V1_SceneFaceCandidate *y = &reference_candidates[j];
+                    if (x->path != y->path) return 224;
+                    if (y->path == NEXUS_V1_FACE_TEXTURED) {
+                        size_t off = (size_t)(y->texture.descriptor_index - unlit.bank.first) * 10u;
+                        uint16_t descriptor_pmod = (uint16_t)((unlit.bank.descriptors[off+4] << 8) |
+                            unlit.bank.descriptors[off+5]);
+                        uint16_t expected = (uint16_t)((y->material.state_pmod & ~0x38u) |
+                            descriptor_pmod | unlit.bank.context_pmod);
+                        if (y->texture.words.pmod != expected) return 225;
+                    }
+                }
+            }
             queue.capacity = 1;
             if (nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
                     &ba, bank_candidates, 0, 0, (int32_t)longword(ram + 0x96880), 10) || queue.count) return 37;

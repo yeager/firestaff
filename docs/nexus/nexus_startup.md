@@ -5834,16 +5834,19 @@ each captured face.
 
 `nexus_v1_scene_face_texture_live` resolves the textured command fields
 from a live bucket result and its renderer context. The source selects this
-path when the material mode is 1 and the renderer mode bits are 0x100.
+paths when the material mode is 1 and the renderer mode bits are 0 or 0x100.
 It clips and reorders the corners, resolves the descriptor through the live
 table pointer and assembles the five texture command words. Other paths
-return `textured == 0`. The caller must handle palette and lighting side
+return `textured == 0`. The mode-zero path omits the forced PMOD bit and
+leaves Gouraud at zero. The caller must handle palette and lighting side
 effects, command allocation, linking and submission separately.
 
 The gate replay also checks the texture selection and command words against
 the SH-2 instructions using controlled mode changes to a captured face.
 The clipping operation has its own Ymir store comparison. The texture replay
 uses the source path with the renderer's optional palette workspace disabled.
+The unlit branch is also replayed against the retail instructions. The
+production bank candidate follows its PMOD mask when the renderer mode is zero.
 
 `nexus_v1_scene_face_palette_live` handles the textured path's optional
 palette workspace at 0608F4F2..0608F522. With a workspace it advances the

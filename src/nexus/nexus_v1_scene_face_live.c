@@ -159,10 +159,11 @@ int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verifi
     uint32_t control, table_address;
     size_t table;
     if (!verified || !ram || size != 0x100000u || !bucket || !output) return 0;
-    /* 0608F4DA and 0608F4EC select the textured branch. */
+    /* 0608F4DA and 0608F808 select the two textured branches. */
+    uint32_t mode = live_long(ram + 0x96880 + 48) & 0x300u;
     if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
         bucket->face.material.projection_mode != 1 ||
-        (live_long(ram + 0x96880 + 48) & 0x300u) != 0x100u) {
+        (mode != 0 && mode != 0x100u)) {
         *output = result;
         return 1;
     }
@@ -183,6 +184,9 @@ int nexus_v1_scene_face_texture_live(const uint8_t *ram, size_t size, int verifi
             ram + table, size - table, table_address, control,
             bucket->face.material.state_pmod, bucket->face.material.palette_mode, &fields) ||
         !nexus_v1_scene_texture_command(&fields, &result.command.words)) return 0;
+    /* The unlit 0608F83C path does not force the PMOD bit at 0608F550. */
+    if (!mode) result.command.words.pmod = (uint16_t)((fields.state_pmod & ~UINT32_C(0x38)) |
+        fields.descriptor[2] | fields.context_pmod);
     result.command.descriptor_index = (uint16_t)(control & 0x7ffu);
     result.textured = 1;
     *output = result;
@@ -236,23 +240,26 @@ int nexus_v1_scene_face_packet_live(uint8_t *ram, size_t size, int verified,
     Nexus_V1_SceneVdp1PacketState packet_state;
     uint8_t node_before[8], destination_before[8] = {0};
     size_t node, destination = 0;
-    int workspace;
+    int workspace, lighting;
     if (!verified || !ram || size != 0x100000u || !bucket || !state || !output ||
         !live_span(node_address, 0, 40, 4, &node)) return 0;
+    uint32_t mode = live_long(ram + 0x96880 + 48) & 0x300u;
     if (!bucket->has_bucket || bucket->face.stage != NEXUS_V1_LIVE_FACE_MATERIAL ||
         bucket->face.material.projection_mode != 1 ||
-        (live_long(ram + 0x96880 + 48) & 0x300u) != 0x100u) {
+        (mode != 0 && mode != 0x100u)) {
         *output = result;
         return 1;
     }
-    workspace = live_long(ram + 0x96880 + 52) != 0;
+    lighting = mode == 0x100u;
+    workspace = lighting && live_long(ram + 0x96880 + 52) != 0;
     memcpy(node_before, ram + node + 32, sizeof(node_before));
     if (workspace) {
         if (!live_span(live_long(ram + node + 32), 0, 8, 2, &destination)) return 0;
         memcpy(destination_before, ram + destination, sizeof(destination_before));
     }
-    if (!nexus_v1_scene_face_palette_live(ram, size, 1, node_address, shade_index, &palette))
+    if (lighting && !nexus_v1_scene_face_palette_live(ram, size, 1, node_address, shade_index, &palette))
         return 0;
+    if (!lighting) palette.gouraud = 0;
     packet_state = *state;
     packet_state.gouraud = palette.gouraud;
     if (!nexus_v1_scene_face_texture_live(ram, size, 1, bucket, &texture) ||
