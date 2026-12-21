@@ -20,10 +20,6 @@ def main():
                         help="require matching geometry, shading and VDP1 packet fields")
     parser.add_argument("--require-bucket-order", action="store_true",
                         help="require unique matches and no inversions across depth buckets")
-    parser.add_argument("--ignore-clipped-capture", action="store_true",
-                        help="exclude captured commands with four clip sentinel corners")
-    parser.add_argument("--require-clipped-capture", type=int,
-                        help="require this many excluded captured commands")
     parser.add_argument("--details", action="store_true",
                         help="report unmatched commands with source ownership")
     args = parser.parse_args()
@@ -47,31 +43,31 @@ def main():
     source_shading = collections.Counter(
         (*key, shade(int(row["gouraud"]))) for key, row in zip(source_order, rows)
         if "gouraud" in row)
-    source_packets = collections.Counter(
+    source_packet_order = [
         (*key, int(row["control"]) & 0x0fff, int(row["pmod"]),
          int(row["colour"]), shade(int(row["gouraud"])))
         for key, row in zip(source_order, rows)
-        if all(field in row for field in ("control", "pmod", "colour", "gouraud")))
+        if all(field in row for field in ("control", "pmod", "colour", "gouraud"))]
+    source_packets = collections.Counter(source_packet_order)
     captured_order = []
-    clipped = 0
     captured_indices = []
     captured_shading = collections.Counter()
     captured_packets = collections.Counter()
+    captured_packet_order = []
     with open(args.trace, newline="") as f:
         for row in csv.DictReader(f):
             if int(row["frame"]) != args.frame or int(row["word0"], 0) & 15 != 2:
                 continue
             key = (int(row["word4"], 0), int(row["word5"], 0),
                    *(int(row[f"word{i}"], 0) for i in range(6, 14)))
-            if args.ignore_clipped_capture and key[2:] == (0xffff, 0xff80) * 4:
-                clipped += 1
-                continue
             captured_order.append(key)
             captured_indices.append(int(row["index"], 0))
             captured_shading[(*key, shade(int(row["word14"], 0)))] += 1
-            captured_packets[(*key, int(row["word0"], 0) & 0x0fff,
-                              int(row["word2"], 0), int(row["word3"], 0),
-                              shade(int(row["word14"], 0)))] += 1
+            packet = (*key, int(row["word0"], 0) & 0x0fff,
+                      int(row["word2"], 0), int(row["word3"], 0),
+                      shade(int(row["word14"], 0)))
+            captured_packets[packet] += 1
+            captured_packet_order.append(packet)
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
     # Longest common subsequence also accounts for duplicate commands.
@@ -87,6 +83,10 @@ def main():
     ranked = [(int(row["bucket"]), positions[key])
               for key, row in zip(source_order, rows)
               if source[key] == 1 and key in positions]
+    # Identical clipped commands are distinguishable by occurrence when the
+    # complete ordered geometry sequence agrees with the capture.
+    if source_order == captured_order:
+        ranked = [(int(row["bucket"]), i) for i, row in enumerate(rows)]
     cross = within = 0
     for i, (bucket, position) in enumerate(ranked):
         for other_bucket, other_position in ranked[i + 1:]:
@@ -96,13 +96,11 @@ def main():
                 else:
                     cross += 1
     if args.require_bucket_order or args.details:
-        print(f"Unique ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
+        print(f"Ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
               f"within-bucket inversions: {within}")
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
           f"Gouraud matches: {shading}, full packet matches: {packets}")
-    if args.ignore_clipped_capture:
-        print(f"Excluded clipped capture commands: {clipped}")
     if args.details:
         remaining = captured.copy()
         for key, row in zip(source_order, rows):
@@ -130,11 +128,11 @@ def main():
                           f"corners={candidate[2:]} distance={distance((candidate, row))}")
     bucket_order_ok = (len(ranked) == len(source_order) == len(captured_order) and
                        cross == 0 and all(a[0] <= b[0] for a, b in zip(ranked, ranked[1:])))
+    if source_order == captured_order and source_packet_order:
+        bucket_order_ok = bucket_order_ok and source_packet_order == captured_packet_order
     return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
                  and shading >= args.require_shading
                  and packets >= args.require_packet
-                 and (args.require_clipped_capture is None or
-                      (args.ignore_clipped_capture and clipped == args.require_clipped_capture))
                  and (not args.require_bucket_order or bucket_order_ok)) else 1
 
 

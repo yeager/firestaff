@@ -316,10 +316,12 @@ case checks mesh integration. Neither case establishes pixel parity for the
 procedural slots.
 
 The geometry capture's frame 208 also provides a VDP1 command trace.
-The regression compares all 73 submitted source commands with the captured
-texture, corners, material and Gouraud bytes in order. Four additional
-captured commands have four identical clip sentinel corners. The comparison
-counts and excludes those commands, which the host queue currently omits.
+The regression compares all 77 submitted source commands with the captured
+texture, corners, material and Gouraud bytes in order. Four commands have
+four identical clip sentinel corners. The verified gameplay path retains
+these commands and resolves their descriptors from the global work-RAM table.
+The raster path advances the command index without drawing when the sentinel
+is outside the system clip. It rejects the bypass if the sentinel can be visible.
 The capture has no queued procedural faces, so this comparison does not
 establish procedural pixel parity.
 

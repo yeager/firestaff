@@ -411,11 +411,12 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
         for (i = 0; i < faces; ++i) {
             if (candidates[i].path != NEXUS_V1_FACE_TEXTURED &&
                 candidates[i].path != NEXUS_V1_FACE_FLAT) continue;
-            /* Four clip sentinel corners have zero raster area. */
+            /* Keep zero-area commands only when the source resolver requests them. */
             if (candidates[i].texture.corners[0] == UINT32_C(0xffffff80) &&
                 candidates[i].texture.corners[1] == UINT32_C(0xffffff80) &&
                 candidates[i].texture.corners[2] == UINT32_C(0xffffff80) &&
-                candidates[i].texture.corners[3] == UINT32_C(0xffffff80)) continue;
+                candidates[i].texture.corners[3] == UINT32_C(0xffffff80) &&
+                !candidates[i].clipped_submission) continue;
             for (j = 0; j < 4; ++j)
                 if (p->faces[i].vertex_indexes[j] >= vertices) return 0;
             if (!nexus_v1_scene_face_depth_bucket(&p->faces[i], p->camera, vertices,
@@ -434,6 +435,7 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 entry->generated_grid = 0;
                 entry->floor_texture = 0;
                 entry->flat = candidates[i].path == NEXUS_V1_FACE_FLAT;
+                entry->clipped_submission = candidates[i].clipped_submission;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];
                 for (j = 0; j < 4; ++j)

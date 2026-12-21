@@ -16,6 +16,7 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
     Nexus_V1_SceneTextureCommandFields fields;
     uint32_t gathered[4], control;
     size_t offset;
+    const uint8_t *descriptor;
     unsigned i;
     if ((visibility & UINT32_C(0x80000000)) && !(state->bank.context_mode & 0x1000u)) {
         result.path = NEXUS_V1_FACE_CULLED;
@@ -48,28 +49,37 @@ static int resolve(const Nexus_V1_DgnStructure3Face *face,
     else {
         if (!nexus_v1_scene_face_gather(face, screen, vertices, gathered) ||
             !nexus_v1_scene_clip_face(gathered, state->bounds, result.texture.corners, &control)) return 0;
-        /* The clipper replaces wholly offscreen faces with four identical
-         * sentinel corners. They have zero raster area for meshes and ground. */
+        /* The clipper can still submit a zero-area command to VDP1. */
         if (result.texture.corners[0] == UINT32_C(0xffffff80) &&
             result.texture.corners[1] == UINT32_C(0xffffff80) &&
             result.texture.corners[2] == UINT32_C(0xffffff80) &&
             result.texture.corners[3] == UINT32_C(0xffffff80)) {
-            result.path = NEXUS_V1_FACE_SKIPPED;
-            *out = result;
-            return 1;
+            if (!state->retain_clipped) {
+                result.path = NEXUS_V1_FACE_SKIPPED;
+                *out = result;
+                return 1;
+            }
+            result.clipped_submission = 1;
         }
         control ^= result.material.material_control;
         result.texture.descriptor_index = (uint16_t)(control & 0x7ffu);
-        if (!state->bank.descriptors || result.texture.descriptor_index < state->bank.first) return 0;
-        offset = (size_t)result.texture.descriptor_index - state->bank.first;
-        if (offset >= state->bank.count || offset > SIZE_MAX / 10u) return 0;
+        if (result.clipped_submission && state->global_descriptors) {
+            offset = result.texture.descriptor_index;
+            if (offset >= state->global_descriptor_count || offset > SIZE_MAX / 10u) return 0;
+            descriptor = state->global_descriptors + offset * 10u;
+        } else {
+            if (!state->bank.descriptors || result.texture.descriptor_index < state->bank.first) return 0;
+            offset = (size_t)result.texture.descriptor_index - state->bank.first;
+            if (offset >= state->bank.count || offset > SIZE_MAX / 10u) return 0;
+            descriptor = state->bank.descriptors + offset * 10u;
+        }
         fields.rotation_control = control;
         fields.state_pmod = result.material.state_pmod;
         fields.context_pmod = state->bank.context_pmod;
         fields.palette_mode = result.material.palette_mode;
         fields.colour_base = state->bank.colour_base;
         for (i = 0; i < 4; ++i)
-            fields.descriptor[i] = word(state->bank.descriptors + offset * 10u + i * 2u);
+            fields.descriptor[i] = word(descriptor + i * 2u);
         if (!nexus_v1_scene_texture_command(&fields, &result.texture.words)) return 0;
         /* The unlit 0608F83C path preserves the source PMOD bit 2. */
         if (!(state->bank.context_mode & 0x300u))

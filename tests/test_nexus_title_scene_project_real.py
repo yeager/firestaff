@@ -248,9 +248,8 @@ def main():
                 sys.executable, "-B", str(comparison), procedural_queue,
                 str(Path(procedural_capture) / "vdp1-command-trace.csv"),
                 "--frame", "208", "--vdp1-vram", str(Path(procedural_capture) / "vdp1-vram.bin"),
-                "--ignore-clipped-capture", "--require-clipped-capture", "4",
-                "--require-matches", "73", "--require-ordered", "73",
-                "--require-shading", "73", "--require-packet", "73", "--require-bucket-order"
+                "--require-matches", "77", "--require-ordered", "77",
+                "--require-shading", "77", "--require-packet", "77", "--require-bucket-order"
             ], check=False)
             if result.returncode:
                 return result.returncode

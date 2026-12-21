@@ -354,6 +354,26 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             if (entry->submission_pass > 1 ||
                 (last >= 0 && entry->submission_pass < q->faces[last].submission_pass)) return 0;
             face = &entry->face;
+            if (entry->clipped_submission) {
+                /* The retail command advances the VDP1 list without drawing.
+                 * Reject any non-sentinel geometry before bypassing texture rasterization. */
+                unsigned corner;
+                for (corner = 0; corner < 4; ++corner)
+                    if (entry->texture.corners[corner] != UINT32_C(0xffffff80)) return 0;
+                if (entry->flat || !state->state_verified || !state->single_density ||
+                    ((int64_t)state->local_x - 1 >= 0 &&
+                     (int64_t)state->local_x - 1 <= state->sys_clip_h &&
+                     (int64_t)state->local_y - 128 >= 0 &&
+                     (int64_t)state->local_y - 128 <= state->sys_clip_v)) return 0;
+                if (insert && !inserted && result.commands == before) {
+                    if (!insert(scratch, context)) return 0;
+                    inserted = 1;
+                }
+                ++result.commands;
+                last = index;
+                index = q->links[index];
+                continue;
+            }
             if (!entry->flat && entry->floor_texture) {
                 size_t base, offset;
                 /* The queued face names its original Structure2 image. Rebase

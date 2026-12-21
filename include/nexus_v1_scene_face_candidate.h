@@ -28,6 +28,7 @@ typedef struct {
     Nexus_V1_SceneFaceMaterial material;
     Nexus_V1_SceneFacePath path;
     Nexus_V1_SceneTextureFace texture;
+    int clipped_submission;
 } Nexus_V1_SceneFaceCandidate;
 
 /* Resolve material and assemble the textured branch when selected.

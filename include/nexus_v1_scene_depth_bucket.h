@@ -107,7 +107,7 @@ int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
 
 typedef struct {
     uint32_t node_index, face_index, visibility;
-    int generated_grid, floor_texture, flat;
+    int generated_grid, floor_texture, flat, clipped_submission;
     unsigned submission_pass;
     int32_t camera_depths[4];
     Nexus_V1_DgnStructure3Face face;

@@ -121,6 +121,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderReceipt result = {0};
     Nexus_V1_Vdp2SceneInput display, shadow_display;
     Nexus_V1_TitleSceneRenderInput shadow_scene;
+    Nexus_V1_SceneBankCandidateState shadow_candidates;
     uint8_t shadow_registers[0x120];
     uint32_t live_addresses[256];
     int live_nodes_bound = 0;
@@ -174,6 +175,20 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
+    if (gameplay_receipt && in->floor_textures && in->work_ram_scene_verified) {
+        /* Retail gameplay can submit zero-area clipped commands. Retaining
+         * them preserves command order for the HUD and VDP1 receipts. */
+        if (!in->work_ram_high || in->work_ram_size != 0x100000u ||
+            in->bank->first > 0x7ffu || in->bank->count > 0x800u - in->bank->first ||
+            0x4be44u + ((size_t)in->bank->first + in->bank->count) * 10u > in->work_ram_size) return 0;
+        shadow_candidates = *in->candidates;
+        shadow_candidates.retain_clipped = 1;
+        shadow_candidates.global_descriptors = in->work_ram_high + 0x4be44u;
+        shadow_candidates.global_descriptor_count = (size_t)in->bank->first + in->bank->count;
+        shadow_scene = *in;
+        shadow_scene.candidates = &shadow_candidates;
+        in = &shadow_scene;
+    }
     if (in->live_grid_required && !render_live_grid(in, &live_grid, &ceiling_ids)) return 0;
     if (in->live_scene_root || in->live_scene_directory) {
         Nexus_V1_TitleSceneNode nodes[256];
