@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C200 and US $D15D with the corrected JP
+return test. Strict replay reaches both addresses at frames 3380 and 3143
+respectively, with zero position changes.
+
 Original-media tests cover JP $C1DF through the nested transfer and US
 second-frame returns. Strict replay reaches JP $C200 frame 3380 and US
 $457E frame 3143 with zero position changes.

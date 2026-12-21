@@ -1,5 +1,6 @@
 # Theron current priorities
 
+- Continue strict cold replay at JP $C200 and US $D15D.
 - Continue strict cold replay at JP $C200 and US $457E.
 - Continue strict cold replay at JP $C1DF and US $5A76.
 - Continue strict cold replay at JP $C1DF and US $5A76.

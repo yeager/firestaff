@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron nested regional returns and correct the JP return test. Strict gameplay remains partial.
+
 - Extend native Theron nested drawing and regional return paths. Strict gameplay remains partial.
 
 - Extend native Theron JP visibility selection. Strict gameplay remains partial.

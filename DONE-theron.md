@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate nested regional returns
+
+Original-media tests cover JP $C200 and US $D15D with the corrected JP
+return test. Strict replay reaches both addresses at frames 3380 and 3143
+respectively, with zero position changes.
+
 ## 2026-12-21 — validate JP nested drawing and US return paths
 
 Original-media tests cover JP $C1DF through the nested transfer and US

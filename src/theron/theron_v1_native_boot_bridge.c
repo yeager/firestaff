@@ -4454,6 +4454,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The second display's RTS consumes $457D. Restore the saved
+         * context with its remaining $D15C caller still on the stack. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.sp==0xe5u && h->cpu.pc>=0x457eu && h->cpu.pc<=0x45a4u &&
+            theron_v1_native_game_command_us_second_restore_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,false,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Restore the first display wrapper's saved video and mapper
          * state before its inline dispatcher consumes the saved pointer. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&

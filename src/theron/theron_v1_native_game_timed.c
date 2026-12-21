@@ -1771,10 +1771,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_main_resume_sp=cpu->sp;
             } else if (r==THERON_MAIN_INIT_STEP && initial_pc==0xc157u &&
                 cpu->pc==0xc48eu && g->scene_init.target==0xc141u) {
-                /* The live $C48B call has returned through its clocked copy. */
-                g->scene_main_waiting=true;
-                g->scene_main_resume_pc=cpu->pc;
-                g->scene_main_resume_sp=cpu->sp;
+                /* Resume the caller's coordinate stores and facing helper. */
+                g->scene_init_active=false;
+                g->scene_command_reference_active=true;
+                g->scene_phase=78u;
             } else if (r==THERON_MAIN_INIT_STEP &&
                 cpu->pc>=g->scene_tile_helper.trampoline_pc+0x3eu &&
                 cpu->pc<g->scene_tile_helper.trampoline_pc+sizeof g->scene_tile_helper.trampoline) {
@@ -2979,6 +2979,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (cpu->pc==0xc474u) g->scene_phase=76;
             break;
         }
+        /* $C48E follows the empty-tile copy. The facing JSR and its
+         * return retain the scene's live frame. */
+        case 78:
+            if (!g->direction_source.jp || !g->scene_command_reference_active ||
+                bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
+                !theron_v1_native_game_command_step(bus,cpu,true,&cycles)) goto fault;
+            if (cpu->pc==0xc4a3u) g->scene_phase=74u;
+            else if (!((cpu->pc>=0xc48eu && cpu->pc<=0xc4a0u) ||
+                       (cpu->pc>=0x5104u && cpu->pc<=0x510bu))) goto fault;
+            break;
         case 76:
             /* The previous instruction's device debt has drained. */
             return THERON_NATIVE_GAME_TIMED_SCENE_CALL;

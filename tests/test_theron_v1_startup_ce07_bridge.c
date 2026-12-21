@@ -1238,6 +1238,8 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     assert(theron_v1_native_scene_tile_gate_read(raw,len,md5,&route->game.scene_gate));
     assert(theron_v1_native_scene_tile_lookup_read(raw,len,md5,&route->game.scene_lookup));
     route->game.scene_chain_enabled=true;
+    assert(theron_v1_native_game_direction_source(raw,len,md5,&route->game.direction_source));
+    assert(route->game.direction_source.jp);
     assert(theron_v1_native_scene_tile_helper_read(raw,len,md5,&route->game.scene_tile_helper));
     route->game.scene_subcalls_enabled=true;
     uint8_t xy[2]={ram[0x40],ram[0x41]};
@@ -1389,7 +1391,11 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         !route->startup_scene_game.scene_main_waiting);
     n=0;
     bool saw_select=false,saw_copy=false,saw_copy_return=false;
-    while(!route->startup_scene_game.scene_main_waiting && n++<1000u) {
+    bool saw_store=false,saw_facing=false,saw_facing_return=false;
+    while(!(route->startup_scene_game.scene_phase==74u && rh->cpu.pc==0xc4a3u) && n++<1000u) {
+        if(rh->cpu.pc==0xc48eu) saw_store=true;
+        if(rh->cpu.pc==0x5104u) saw_facing=true;
+        if(rh->cpu.pc==0xc4a0u) saw_facing_return=true;
         if(rh->cpu.pc==0xc446u) saw_select=true;
         if(rh->cpu.pc==0xc14fu) saw_copy=true;
         if(rh->cpu.pc==0xc157u) saw_copy_return=true;
@@ -1403,7 +1409,7 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         assert(result==THERON_BOOT_BRIDGE_STEP);
     }
     assert(n<1000u && saw_select && saw_copy && saw_copy_return &&
-        route->startup_scene_game.scene_main_waiting && rh->cpu.pc==0xc48eu &&
+        saw_store && saw_facing && saw_facing_return && rh->cpu.pc==0xc4a3u &&
         rh->cpu.sp==0xf2u && !route->startup_scene_game.scene_tii.active);
     *route=*saved; memcpy(ram,saved_ram,sizeof saved_ram); free(saved);
     /* The ordinary mode enters the bounds gate and the source lookup.
@@ -1411,7 +1417,9 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     ram[0xb4]=1u; ram[0xb5]=2u; ram[0x2d]=0x40u; ram[0x2e]=0x40u;
     bool saw_gate=false,saw_lookup=false;
     n=0;
-    while(!route->startup_scene_game.scene_main_waiting && n++<1000u) {
+    while(!route->startup_scene_game.scene_main_waiting &&
+          !(route->startup_scene_game.scene_phase==74u && rh->cpu.pc==0xc4a3u) &&
+          n++<1000u) {
         if(rh->cpu.pc==0x50f1u) saw_gate=true;
         if(rh->cpu.pc==0x50c7u) saw_lookup=true;
         route->remaining=0;
@@ -1424,7 +1432,7 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         assert(result==THERON_BOOT_BRIDGE_STEP);
     }
     assert(n<1000u && saw_gate && saw_lookup && rh->cpu.sp==0xf2u &&
-        (rh->cpu.pc==0xc258u || rh->cpu.pc==0xc48eu || rh->cpu.pc==0xc44cu ||
+        (rh->cpu.pc==0xc258u || rh->cpu.pc==0xc4a3u || rh->cpu.pc==0xc48eu || rh->cpu.pc==0xc44cu ||
          rh->cpu.pc==0xc347u || rh->cpu.pc==0xc3e7u));
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
@@ -1879,6 +1887,15 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
         assert(rh->cpu.pc==0xa2feu && rh->cpu.sp==0xd9u &&
             !route->startup_us_display_caller);
+        TheronV1NativeBootBridge *saved_route=malloc(sizeof *route);
+        Theron_V1_VdcDevice *saved_vdc=malloc(sizeof *vdc);
+        uint8_t *saved_cd=malloc(THERON_COLD_BUS_CD_BYTES);
+        assert(saved_route && saved_vdc && saved_cd);
+        *saved_route=*route; *saved_vdc=*vdc; memcpy(saved_cd,cd,THERON_COLD_BUS_CD_BYTES);
+        TheronV1HostLineClock saved_line=line;
+        TheronV1HostAudioClockBridge saved_clock=clock;
+        TheronV1AdpcmSchedule saved_audio=audio;
+        TheronV1VdcDisplayClock saved_display=display;
         /* Follow the actual second display through its indirect RTS.
          * The saved caller is $457D, with the $D15C outer frame. */
         n=0;
@@ -1897,8 +1914,39 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
         assert(rh->cpu.pc==0x457eu && rh->cpu.sp==0xe5u &&
             (route->remaining==21u || route->remaining==84u));
+        /* Continue the actual second wrapper through the saved $D15C
+         * return. The consumed $457D slot may be overwritten by TDD. */
+        uint8_t old_restore_lo,old_restore_len;
+        assert(theron_v1_scene_cold_bus_read(&rh->bus,0x459a,&old_restore_lo));
+        assert(theron_v1_scene_cold_bus_read(&rh->bus,0x459e,&old_restore_len));
+        assert(theron_v1_native_game_command_us_second_restore_frame(&rh->bus));
+        ram[0x1e6]^=1u;
+        assert(!theron_v1_native_game_command_us_second_restore_frame(&rh->bus));
+        ram[0x1e6]^=1u;
+        n=0;
+        while(rh->cpu.pc!=0x4599u && n++<1000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"second restore stop %04x sp %02x",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<1000u && rh->cpu.sp==0xe5u && rh->cpu.a==0xffu &&
+            gr_eq(&rh->bus,0x459eu,0u));
+        /* A zero TDD length denotes 65536 bytes. This bounded RAM
+         * restoration owner must leave that device-wide transfer unclaimed. */
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_BOUNDARY);
+        assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459a,old_restore_lo));
+        assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459e,old_restore_len));
         rh->cpu=saved_cpu; memcpy(ram,saved_all,sizeof saved_all);
+        *route=*saved_route; *vdc=*saved_vdc; memcpy(cd,saved_cd,THERON_COLD_BUS_CD_BYTES);
+        line=saved_line; clock=saved_clock; audio=saved_audio; display=saved_display;
+        free(saved_route); free(saved_vdc); free(saved_cd);
         route->remaining=0; route->startup_us_display_caller=false;
+        /* Independently check the wrapper epilogue after the glyph returns.
+         * The gateway above remains a separate ownership boundary. */
         /* Independently check the wrapper epilogue after the glyph returns.
          * The gateway above remains a separate ownership boundary. */
         ram[0x1e2]=0xcd; ram[0x1e3]=0xd1;
