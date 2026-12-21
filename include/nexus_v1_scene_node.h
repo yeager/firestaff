@@ -58,6 +58,12 @@ int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
 int nexus_v1_scene_node_transform_sh2(const Nexus_V1_SceneNode *node,
     const uint8_t *dm_bin, size_t size, const int32_t parent[12], int32_t output[12]);
 
+/* Publish a traversal node's world matrix and its camera-space composition
+ * at 06089CA2..06089CD8. The active stack slot is taken from 060971D4,
+ * then toggled. The camera matrix is read from 060969D4. */
+int nexus_v1_scene_node_publish_bounds(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const int32_t world[12]);
+
 typedef struct {
     uint32_t address, mesh_address, parent_address;
     int32_t matrix[12];

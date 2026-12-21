@@ -5402,6 +5402,14 @@ translation with Saturn word wrapping and supports in-place output.
 with the retail instructions using captured matrix and point words.
 The traversal must still populate the bounds records before selection.
 
+`nexus_v1_scene_node_publish_bounds` publishes a source node's world
+matrix and camera-space composition to the alternating traversal slots.
+It also updates the current node, slot and busy flag. The camera matrix
+comes from 060969D4 in work RAM. `verify_nexus_bounds_node_publish_sh2.py`
+compares the matrix composition, copy and global stores against retail SH-2
+using matrices from the pinned Ymir snapshot. The caller still owns the
+hardware scheduling and the traversal's current world matrix.
+
 At 06089D7C..06089DA6 the retail code registers the second prepared
 node as a callback, calls the first node directly, and waits for the
 hardware boundary. It repeats this sequence for the face-flag pass.
