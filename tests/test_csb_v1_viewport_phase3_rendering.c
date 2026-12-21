@@ -11671,6 +11671,22 @@ static void test_f31_d1_wall_material(void)
         check_int("f31.d1r.side_bitmap", receipt.graphic[13], 261);
         check_int("f31.d1c.front_bitmap", receipt.graphic[14], 262);
     }
+    /* ReDMCSB DUNVIEW.C F0107, MEDIA720: A31/A35 use the same
+     * native D1 side/front bitmap selection as F31. Scaling remains
+     * platform-specific. */
+    for (int edition = 0; edition < 4; ++edition) {
+        static const int variants[4] = {
+            CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+            CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
+        };
+        runtime.variant_id = variants[edition];
+        memset(&receipt, 0, sizeof(receipt));
+        receipt.view = -1;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("amiga.d1l.side_bitmap", receipt.graphic[12], 261);
+        check_int("amiga.d1r.side_bitmap", receipt.graphic[13], 261);
+        check_int("amiga.d1c.front_bitmap", receipt.graphic[14], 262);
+    }
     cfg.runtime_profile = NULL;
     memset(&receipt, 0, sizeof(receipt));
     receipt.view = -1;

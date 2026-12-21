@@ -1,3 +1,10 @@
+## Amiga D1 wall ornament bitmap selection
+
+ReDMCSB F0107 selects the side bitmap for D1L/D1R and the front bitmap
+for D1C. The native Amiga path now follows that selection while retaining
+its own scaling. The focused viewport test covers all four Amiga variants,
+F31 and the legacy path. Full original-frame parity remains unverified.
+
 ## CSB saved movement bindings at startup (2026-12-21)
 
 M11 now loads ~/.firestaff/keybinds.ini after setting its default bindings

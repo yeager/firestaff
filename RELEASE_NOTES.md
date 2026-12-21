@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Amiga D1 side-wall ornament bitmap selection.
+
 - Preserve the PC 3.4 dead champion status bitmap behind the HUD name.
 
 - Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
