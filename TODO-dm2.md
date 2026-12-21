@@ -5249,6 +5249,18 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
+DOS floor-chest interaction remains unbound: `SKWINDOS/dm2byf.cpp`'s
+`SKW_32cb_03a6` opens a closed chest and withdraws or inserts children when
+its class-specific GDAT image `0x48` is loadable, while the live Firestaff
+`dm2_v1_runtime_click_floor_chest` currently admits only Amiga. A read-only
+retail DOS census found floor DB9 chest candidates at map 15 `(15,6)`
+`0xa415`, map 22 `(3,6)` `0xe404`, and map 36 `(13,4)` `0xa414`, each
+with loadable image `0x48` and a nonempty child chain. A temporary New Game
+M11 scan of their same-square and neighboring floor poses exposed no accepted
+chest click target, so simply opening the platform gate did not pass an
+end-to-end test and was reverted. Locate a naturally clickable DOS chest
+pose or establish its missing renderer admission before binding the source
+transaction; verify open, withdrawal, insertion and record mirrors there.
 2026-12-20 live missile pixels: extend source-order drawing beyond the
 verified center-cell current-slot Fireball case. The creature replay branch,
 other tile passes, clipping and animation variants remain partial. Compare
