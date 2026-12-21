@@ -283,7 +283,7 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 }
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
-    if ((jp && pc==0xdb02u) || (!jp && (pc==0xdb15u || pc==0xdb38u || pc==0xdb3fu)) || (!jp && pc==0xd9cfu) || (jp && pc==0xd9bcu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
+    if ((jp && (pc==0xdb02u || pc==0xdb25u)) || (!jp && (pc==0xdb15u || pc==0xdb38u || pc==0xdb3fu || pc==0xdb93u)) || (!jp && pc==0xd9cfu) || (jp && pc==0xd9bcu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
@@ -325,10 +325,10 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
     bool low_bat=!s->jp && caller==0xd9cfu;
-    bool low_loop=(s->jp && caller==0xdb02u) ||
-        (!s->jp && (caller==0xdb15u || caller==0xdb38u || caller==0xdb3fu));
+    bool low_loop=(s->jp && (caller==0xdb02u || caller==0xdb25u)) ||
+        (!s->jp && (caller==0xdb15u || caller==0xdb38u || caller==0xdb3fu || caller==0xdb93u));
     const uint8_t low_loop_call[]={0x20,s->jp?0xdd:0xe3,0x45,
-        s->jp?0x93:caller==0xdb3fu?0x3f:0x99,caller==0xdb3fu?0x91:0x0a};
+        s->jp?0x93:caller==0xdb3fu?0x3f:caller==0xdb93u?0xb6:0x99,caller==0xdb3fu?0x91:caller==0xdb93u?0x08:0x0a};
     bool low_jp_next=s->jp && caller==0xd9bcu;
     bool selected_direct=low_bat || low_jp_next || caller==(s->jp?0xda22u:0xda35u) ||
         (s->jp && caller==0xda2fu) || (!s->jp && caller==0xda42u);
@@ -807,7 +807,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     case 0x40:
         c->a=b->read(b->context,0x20d8u); nz(c,c->a); len=2; break;
     case 0x42: {
-        uint16_t target=low_loop?(caller==0xdb3fu?0xd13fu:s->jp?0x4a93u:0x4a99u):selected_direct?(s->jp?0x4e2cu:0x4e31u):glyph_far?(s->jp?0xda2cu:0xda67u):command_collision?0xd12fu:command_draw?0xce24u:command>=0?(command==2?0xd0b0u:command?0xd07fu:0xdac3u):child_c7?(s->jp?0xc7f5u:0xc803u):zero_c7?(s->jp?0x4927u:0x492du):nested==16?(s->jp?0xc7c6u:0xc7d4u):reference?0xcf91u:bat?(s->jp?0xd868u:0xd8a3u):
+        uint16_t target=low_loop?(caller==0xdb3fu?0xd13fu:caller==0xdb93u?0x48b6u:s->jp?0x4a93u:0x4a99u):selected_direct?(s->jp?0x4e2cu:0x4e31u):glyph_far?(s->jp?0xda2cu:0xda67u):command_collision?0xd12fu:command_draw?0xce24u:command>=0?(command==2?0xd0b0u:command?0xd07fu:0xdac3u):child_c7?(s->jp?0xc7f5u:0xc803u):zero_c7?(s->jp?0x4927u:0x492du):nested==16?(s->jp?0xc7c6u:0xc7d4u):reference?0xcf91u:bat?(s->jp?0xd868u:0xd8a3u):
             sprite?(s->jp?0x49b4u:0x49bau):
             sprite_child==0?(s->jp?0xd909u:0xd944u):
             sprite_child==1?0xd70cu:scene?(s->jp?0xd9b5u:0xd9f0u):
@@ -829,7 +829,13 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
                     return THERON_START_FAR_INVALID;
         }
-        if (low_loop) {
+        if (low_loop && caller==0xdb93u) {
+            const uint8_t expected[]={0x85,0x8a,0x20,0x2c,0x45};
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
+        if (low_loop && caller!=0xdb93u) {
             const uint8_t first[]={0x5a,0x8d,s->jp?0xa6:0xac,0x4a,0x8e,s->jp?0xa7:0xad,0x4a,0x20};
             const uint8_t third[]={0x20,0x40,0x45,0x01,0x86,0xbb,0xbd,0x78};
             const uint8_t *expected=caller==0xdb3fu?third:first;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve native Theron BRAM save targets through links and extend regional startup returns. Strict gameplay remains partial.
+
 - Extend native Theron outline returns and BRAM cursor handling. Strict gameplay remains partial.
 
 - Extend native Theron regional startup drawing and replay provenance. Dungeon play remains unverified.

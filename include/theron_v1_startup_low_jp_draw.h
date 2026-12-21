@@ -12,7 +12,7 @@ static inline bool ljdt_frame(TheronV1SceneColdMappedBus *b)
     b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[6]!=0x6a ||
     b->mpr[7]!=0 || !lub_eq(b,0x4036,0x4a) ||
     !lub_word(b,0x21ea,0x4621) || !lub_eq(b,0x21ec,0x6a) ||
-    !lub_word(b,0x21ed,0xdb06)) return false;
+    (!lub_word(b,0x21ed,0xdb06) && !lub_word(b,0x21ed,0xdb29))) return false;
  for(unsigned i=0;i<sizeof outer;i++)
   if(!lub_eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
  return true;

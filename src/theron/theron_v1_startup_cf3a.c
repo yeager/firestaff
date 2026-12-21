@@ -545,10 +545,11 @@ static bool jp_ba_direct_frame(TheronV1SceneColdMappedBus *b)
     b->mpr[2]!=0x68 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
     !eq(b,0x4036,0x4a) || !eq(b,0x4aa3,0x20) ||
     !word(b,0x4aa4,0xba4a)) return false;
+ bool second=word(b,0x21edu,0xdb29u);
  for(unsigned i=0;i<sizeof frame;i++)
-  if(!eq(b,(uint16_t)(0x21ea+i),frame[i])) return false;
+  if(!eq(b,(uint16_t)(0x21ea+i),second && i==3u?0x29u:frame[i])) return false;
  for(unsigned i=0;i<sizeof call;i++)
-  if(!eq(b,(uint16_t)(0xdb02+i),call[i])) return false;
+  if(!eq(b,(uint16_t)((second?0xdb25u:0xdb02u)+i),call[i])) return false;
  return true;
 }
 /* The two JP startup JSRs carry distinct inline descriptor addresses. */

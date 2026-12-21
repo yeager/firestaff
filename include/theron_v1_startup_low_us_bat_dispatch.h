@@ -2,6 +2,39 @@
 #define THERON_V1_STARTUP_LOW_US_BAT_DISPATCH_H
 #include "theron_v1_startup_low_us_bat.h"
 
+/* $DB93 uses a two-byte inline target. The gateway preserves MPR6
+ * because the target lies in the resident $68 window. */
+static inline bool lub_db93_target_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t frame[]={0x27,0x46,0x6a,0x97,0xdb,0x7d,0x45,
+  0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,
+  0x07,0x42,0x3f,0x40};
+ static const uint8_t code[]={0x85,0x8a,0x20,0x2c,0x45};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+    cpu->sp!=0xe9u || (cpu->pc!=0x48b6u && cpu->pc!=0x48b8u) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x6a || b->mpr[7]!=0 || !lub_eq(b,0x4036,0x50))
+  return false;
+ for(unsigned i=0;i<sizeof frame;i++)
+  if(!lub_eq(b,(uint16_t)(0x21ea+i),frame[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lub_eq(b,(uint16_t)(0x48b6u+i),code[i])) return false;
+ for(unsigned i=0;i<5;i++)
+  if(!lub_eq(b,(uint16_t)(0xdb93u+i),(const uint8_t[]){0x20,0xe3,0x45,0xb6,0x08}[i]))
+   return false;
+ TheronV1ColdCpu c=*cpu;
+ if(c.pc==0x48b6u) {
+  if(!lub_w(b,0x208a,c.a)) return false;
+  c.pc=0x48b8u; *cycles=4;
+ } else {
+  if(!lub_w(b,0x21e9u,0x48) || !lub_w(b,0x21e8u,0xba)) return false;
+  c.sp=0xe7; c.pc=0x452c; *cycles=7;
+ }
+ *cpu=c; return true;
+}
+
 /* Resume the selected BAT caller after its inline stack restore. The next
  * far JSR and the zero branch remain separate source owners. */
 static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,

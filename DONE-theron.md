@@ -16826,3 +16826,7 @@ The composed original-media suite passes 57 focused tests, the targeted input an
 ## 2026-12-21 — JP outline return and BRAM cursor
 
 The composed original-media suite passes, including the JP outline dispatch and reverse trampoline and both regions’ BRAM cursor save and restore paths. Strict JP replay reaches $DB07 at frame 3379. US reaches $BACD at frame 3142. Both remain partial with zero position changes.
+
+## 2026-12-21 — regional far returns and BRAM persistence
+
+Original-media tests cover the JP outline return through $DB2A, the US alternate $DB93 gateway through its wait entry and restored caller, and selected-slot BRAM readback after writes. Native BRAM save links share the target lock and preserve the link on replacement. POSIX tests pass and the Windows implementation compiles with MinGW and passes a Wine host-link check. Native Windows link creation remains dependent on OS privileges. Strict replay reaches JP $DB2A at frame 3379 and US $BACD at frame 3142, with zero position changes in both.

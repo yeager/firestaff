@@ -1256,6 +1256,7 @@ static void check_region(const char *path,const char *md5,bool jp)
             ph->cpu=at_target;
             /* The callee's RTS is the next independent owner. */
             ph->cpu.pc=0x4628; ph->cpu.sp=0xeb;
+        probe->startup_phase=START_IDLE; /* fixture completed wait and target RTS */
             n=0;
             while(ph->cpu.pc!=call+5u && n++<8u) {
                 probe->remaining=0;
@@ -2860,6 +2861,48 @@ static void check_region(const char *path,const char *md5,bool jp)
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
                 }
                 assert(n<20u && ph->cpu.sp==0xeeu && ph->bus.mpr[6]==0x6au);
+                /* The next bitmap selects a descriptor from the live
+                 * coordinate table before its far JSR at $DB25. */
+                unsigned select=0;
+                n=0;
+                while(ph->cpu.pc!=0xdb25u && n++<1000u) {
+                    if(ph->cpu.pc==0xdb0fu) ++select;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP repeat stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<1000u && select>=1 && ph->cpu.sp==0xeeu &&
+                    ph->bus.mpr[6]==0x6au && ph->cpu.a==0x0bu && ph->cpu.x==0x1cu);
+                /* The next descriptor uses the same bitmap gateway but
+                 * retains a distinct adjusted return at $DB29. */
+                unsigned second_gateway=0,second_bitmap=0,second_return=0;
+                n=0;
+                while(ph->cpu.pc!=0xdb2au && n++<4000000u) {
+                    if(ph->cpu.pc==0xdb25u) ++second_gateway;
+                    if(ph->cpu.pc==0x4a93u) ++second_bitmap;
+                    if(ph->cpu.pc==0x4622u) {
+                        ++second_return;
+                        assert(ph->cpu.sp==0xebu &&
+                            startup_jp_stack_word(&ph->bus,0x21edu,0xdb29u));
+                    }
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP second bitmap stop pc=%04x sp=%02x n=%u rr=%d mpr6=%02x\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr,ph->bus.mpr[6]);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) {
+                        for(unsigned k=1;k<=4;k++) fprintf(stderr,"zp%u=%02x ",k,startup_read(&(StartupBus){&ph->bus,false},0x2000+k));
+                        fprintf(stderr,"\n");
+                        for(unsigned k=0xea;k<=0xff;k++) fprintf(stderr,"%02x ",startup_read(&(StartupBus){&ph->bus,false},0x2100+k));
+                        fprintf(stderr,"\n");
+                    }
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<4000000u && second_gateway==1 && second_bitmap==1 &&
+                    second_return==1 && ph->cpu.sp==0xeeu && ph->bus.mpr[6]==0x6au);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
@@ -4463,6 +4506,44 @@ static void check_region(const char *path,const char *md5,bool jp)
         assert(n<4000000u && returns==3 && bsr==2 && second==2 &&
             combined==3 && fall==1 && exit_count==1 && ph->cpu.sp==0xf6 && ram[0xd6]>0 && ph->bus.mpr[6]==0x6a &&
             !probe->startup_low_us_restore && !probe->tia.active);
+        /* Alternate $DB93 uses the resident $48B6 target, not the
+         * following bytes as opcodes. Exercise the public bridge through
+         * the real gateway and the nested wait JSR. The callee completion
+         * below is an explicit RTS-frame fixture. */
+        memset(ram,0,8192);
+        memcpy(ram+0x1ef,outer+9,sizeof outer-9);
+        ram[0]=0x68;
+        ph->bus.mpr[2]=0x68; ph->bus.mpr[3]=0x6f;
+        ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x6a;
+        ph->cpu=(TheronV1ColdCpu){.pc=0xdb93,.sp=0xee,.a=0x5a,.p=0};
+        probe->startup_low_us_resume=true; probe->startup_low_us_restore=false;
+        probe->startup_phase=START_IDLE;
+        unsigned steps=0;
+        while(ph->cpu.pc!=0x48b6u && steps++<100u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<100 && ph->cpu.sp==0xe9 && ph->bus.mpr[6]==0x6a &&
+            ram[0x1ea]==0x27 && ram[0x1eb]==0x46 && ram[0x1ed]==0x97 &&
+            ram[0x1ee]==0xdb);
+        ram[0x1ee]^=1; unsigned ticks=0;
+        assert(!lub_db93_target_step(&ph->bus,&ph->cpu,&ticks)); ram[0x1ee]^=1;
+        probe->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(ph->cpu.pc==0x48b8 && ram[0x8a]==0x5a);
+        probe->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(ph->cpu.pc==0x452c && ph->cpu.sp==0xe7 &&
+            ram[0x1e8]==0xba && ram[0x1e9]==0x48);
+        /* Complete the target with the authenticated gateway's RTS frame. */
+        ph->cpu.pc=0x4628; ph->cpu.sp=0xeb;
+        probe->startup_phase=START_IDLE; /* fixture completed wait and target RTS */
+        steps=0;
+        while(ph->cpu.pc!=0xdb98u && steps++<20u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<20 && ph->cpu.sp==0xee && ph->bus.mpr[6]==0x6a);
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);
