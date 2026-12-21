@@ -4966,3 +4966,11 @@ authenticated RES* directory and checking its LAST marker. The record's
 range comes from the adjacent directory entry. The Japanese frame-8037
 regression checks all 131,072 NBG0 bytes against Ymir, and the SH-2
 transfer comparison checks the first TITL copy.
+
+The owned title session resolves each TITL through the live resource table
+before transferring it. It compares the complete record with the
+authenticated regional TITLE.BIN and rejects changed or truncated records.
+State zero checks the record again after the allocator callback. The M11
+test accepts `--title-session-only` for the title session regression with
+the retail launcher fixture and title capture configured. The full test
+continues into the gameplay startup path.

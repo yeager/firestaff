@@ -75,6 +75,16 @@ static int title_resource_range(const uint8_t *data, size_t size, uint32_t tag,
     return 0;
 }
 
+int nexus_v1_title_nbg0_titl_record_matches(const uint8_t *title_bin, size_t title_size,
+    unsigned titl_id, const uint8_t *record, size_t available)
+{
+    uint32_t start, end;
+    if (!record || titl_id >= 4u || !title_menu_source_valid(title_bin, title_size) ||
+        !title_resource_range(title_bin, title_size, UINT32_C(0x5449544c),
+            titl_id, &start, &end) || end - start > available) return 0;
+    return !memcmp(record, title_bin + start, end - start);
+}
+
 static int title_titl_transfer(const uint8_t *title_bin, size_t title_size,
     unsigned titl_id, unsigned x, unsigned y, TitleTitlTransfer *transfer)
 {

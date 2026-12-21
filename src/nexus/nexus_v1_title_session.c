@@ -498,6 +498,20 @@ typedef struct {
     uint8_t *vram;
 } TitleState0SessionCalls;
 
+static int title_session_live_titl(const struct Nexus_V1_TitleSession *session,
+    const uint8_t *ram, size_t size, unsigned id)
+{
+    uint32_t address;
+    size_t offset;
+    if (!nexus_v1_title_resource_lookup(ram, size, 1, UINT32_C(0x5449544c),
+            id, 4, &address) || address < 0x06000008u) return 0;
+    /* The lookup returns the data following the eight-byte TITL header. */
+    offset = address - 0x06000008u;
+    return offset < size &&
+        nexus_v1_title_nbg0_titl_record_matches(session->menu.title_bin,
+            session->menu.title_size, id, ram + offset, size - offset);
+}
+
 static int title_session_state0_call(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *ram, size_t size)
 {
@@ -527,8 +541,10 @@ static int title_session_state0_call(void *context,
     }
     case 0x0603f644:
         /* The callback owns allocator bookkeeping. The transfer itself
-         * is applied to the staged display image. */
-        return calls->call && calls->call(calls->context, event, ram, size) &&
+         * uses the live resource identified by 060285DC. */
+        return title_session_live_titl(calls->session, ram, size, 0) && calls->call &&
+            calls->call(calls->context, event, ram, size) &&
+            title_session_live_titl(calls->session, ram, size, 0) &&
             nexus_v1_title_initial_titl_load(calls->dm, calls->dm_size,
                 calls->session->menu.title_bin, calls->session->menu.title_size,
                 ram, size, 1, calls->vram, 0x80000U);
@@ -703,6 +719,7 @@ static int title_session_step_state3_with_calls(Nexus_TitleScreen *title,
         for (size_t i = 0; i < 3; ++i) {
             Nexus_V1_TitleState3Event event = plan.events[i];
             if (event.call != 0x5449544cU ||
+                !title_session_live_titl(session, ram, 0x100000u, event.r4) ||
                 !nexus_v1_title_nbg0_copy_titl(session->menu.title_bin,
                     session->menu.title_size, event.r4, event.r5, event.r6,
                     bitmap, sizeof(session->title_bitmap))) goto done;

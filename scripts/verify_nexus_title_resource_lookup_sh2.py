@@ -42,18 +42,29 @@ def main():
         (work / "link.ld").write_text(LINKER)
         (work / "native.c").write_text(
             '#include "nexus_v1_title_scene_initial.h"\n'
+            '#include "nexus_v1_title_nbg0_source.h"\n'
             '__attribute__((visibility("default"))) int run(const uint8_t *r, size_t n, '
             'int v, uint32_t t, uint32_t i, uint32_t c, uint32_t *o) { '
-            'return nexus_v1_title_resource_lookup(r,n,v,t,i,c,o); }\n')
+            'return nexus_v1_title_resource_lookup(r,n,v,t,i,c,o); }\n'
+            '__attribute__((visibility("default"))) int match(const uint8_t *t, size_t n, '
+            'unsigned i, const uint8_t *r, size_t s) { '
+            'return nexus_v1_title_nbg0_titl_record_matches(t,n,i,r,s); }\n')
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"), str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
+                        str(root / "src/nexus/nexus_v1_title_nbg0_source.c"),
                         "-o", str(work / "native.so")], check=True)
-        native = ctypes.CDLL(str(work / "native.so")).run
+        library = ctypes.CDLL(str(work / "native.so"))
+        native = library.run
         native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                            ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32,
                            ctypes.POINTER(ctypes.c_uint32)]
         native.restype = ctypes.c_int
+        match = library.match
+        match.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint,
+                          ctypes.c_void_p, ctypes.c_size_t]
+        match.restype = ctypes.c_int
+        ram_buffer = (ctypes.c_uint8 * len(data)).from_buffer_copy(data)
         cases = [(0x5449544c, i, 4) for i in range(5)]
         cases += [(0x50414c54, i, 2) for i in range(3)]
         cases += [(0x4e4f4e45, 0, 4)]
@@ -116,6 +127,16 @@ result: .long 0x060ff000
                 if expected != 0x06000000 + base + start + 8 or (
                         data[base + start + 8:base + end] != title[start + 8:end]):
                     raise ValueError(f"TITL {index} does not match the loaded resource")
+                record = base + start
+                ptr = ctypes.byref(ram_buffer, record)
+                length = end - start
+                if not match(title, len(title), index, ptr, length) or match(
+                        title, len(title), index, ptr, length - 1):
+                    raise ValueError(f"TITL {index} native record validation failed")
+                ram_buffer[record + 526] ^= 1
+                if match(title, len(title), index, ptr, length):
+                    raise ValueError(f"TITL {index} accepted a changed pixel")
+                ram_buffer[record + 526] ^= 1
             print(f"PASS: {tag:08x} index={index} category={category} result={expected:08x}")
 
 
