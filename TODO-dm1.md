@@ -1,3 +1,16 @@
+## Normal-resource PC34 Bow return after paid map 4 Vi (2026-12-21)
+
+Two source-paid arrival Vi doses raise IAIDO HP 27 to 57 and permit the
+original Bow pickup. The ordinary upper-shortcut return reaches map 4
+`(0,13)` at T31235, but IAIDO has zero HP. At arrival CHANI has Healing
+skill 1, IAIDO and WUUF skill 4; CHANI's 30 mana cannot fund another native
+Lo Vi at her current skill. The nearest original map 4 floor ration is at
+`(11,8)` with 990 nutrition, but the live F0702 planner cannot reach it from
+`(1,8,W)`. A lower-stair return from the Bow floor was also blocked by live
+map 3 topology at `(10,9)` before any return input. Find source-owned food
+or a shorter safe route while preserving all three living champions; the
+map 5 handoff remains unverified with normal resources.
+
 ## Normal-resource PC34 after native map 4 arrival (2026-12-21)
 
 The continuous original-media normal-resource replay now reaches map 4

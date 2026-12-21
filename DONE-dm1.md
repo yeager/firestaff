@@ -23,6 +23,17 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 paid map 4 recovery (2026-12-21)
+
+After the verified native map 4 stair, two actual Lo Vi doses use the same
+original empty flask through public inventory and rune input. WUUF pays mana
+6 to 2 and raises IAIDO HP 27 to 42 at T30870–30871; IAIDO pays mana 4 to 0
+and raises HP 42 to 57 at T30871–30872. Native ownership and poison ledgers
+pass after both drinks. The original Bow is then picked up at map 3 `(10,9)`
+and the party returns through the upper stair to map 4 `(0,13)` at T31235.
+IAIDO reaches zero HP on that return, so this is a bounded recovery receipt,
+not a living Bow/Mirror or map 5 handoff.
+
 ## Normal-resource PC34 map 4 arrival (2026-12-21)
 
 A continuous replay on the original DOS English 3.4 archive reaches map 4
