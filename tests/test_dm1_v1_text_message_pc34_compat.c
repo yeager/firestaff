@@ -214,6 +214,52 @@ static void test_message_wrap_source_columns(void) {
     ASSERT_EQ(row->startX, 18, "explicit cursor position retained");
 }
 
+static void test_message_wrap_boundaries(void) {
+    DM1_V1_TextMessageState state;
+    const DM1_V1_MessageRow* row;
+    char word[61];
+
+    memset(word, 'A', sizeof(word) - 1);
+    word[sizeof(word) - 1] = '\0';
+    dm1_v1_text_init(&state);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, word);
+    row = dm1_v1_text_get_row(&state, 2);
+    ASSERT_EQ(strlen(row->text), 53, "F20E width 320 fits 53 glyphs");
+    row = dm1_v1_text_get_row(&state, 3);
+    ASSERT_EQ(strlen(row->text), 7, "oversized word continues without loss");
+    ASSERT_EQ(row->startX, 12, "oversized word continuation origin");
+    ASSERT_EQ(state.cursorColumn, 54, "oversized word final cursor");
+
+    dm1_v1_text_init(&state);
+    state.messageAreaWidth = 318;
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, word);
+    ASSERT_EQ(strlen(dm1_v1_text_get_row(&state, 2)->text), 52,
+              "F20E stops when next glyph reaches width");
+    ASSERT_EQ(strlen(dm1_v1_text_get_row(&state, 3)->text), 8,
+              "remaining glyphs continue");
+
+    dm1_v1_text_init(&state);
+    dm1_v1_text_move_cursor(&state, 46, 0);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "AB CDEFG");
+    row = dm1_v1_text_get_row(&state, 0);
+    ASSERT_STR_EQ(row->text, "AB CDEF", "F20E scanned prefix is printed");
+    ASSERT_EQ(row->startX, 276, "prefix retains cursor origin");
+    row = dm1_v1_text_get_row(&state, 1);
+    ASSERT_STR_EQ(row->text, "CDEFG", "wrap resumes after last space");
+    ASSERT_EQ(row->startX, 12, "wrapped word uses continuation origin");
+    ASSERT_EQ(state.cursorColumn, 42, "wrapped word final cursor");
+
+    /* F20E has no defined last-space result for an oversized single word.
+     * The port guarantees progress even with a non-native narrow width. */
+    dm1_v1_text_init(&state);
+    state.messageAreaWidth = 18;
+    state.cursorColumn = 12;
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "Å");
+    ASSERT_STR_EQ(dm1_v1_text_get_row(&state, 3)->text, "Å",
+                  "narrow fallback keeps the complete UTF-8 glyph");
+    ASSERT_EQ(state.cursorColumn, 18, "narrow fallback advances one glyph");
+}
+
 static void test_message_segment_colors(void) {
     DM1_V1_TextMessageState state;
     const DM1_V1_MessageRow* row;
@@ -369,6 +415,18 @@ static void test_scroll_layout_source_lock(void) {
      * the logical line count by one. */
     ASSERT_EQ(dm1_v1_text_scroll_measure_layout("ONE\nTWO\n\n", &layout),
               2, "scroll layout double trailing newline quirk");
+    ASSERT_EQ(dm1_v1_text_scroll_measure_layout("ONE\n\n", &layout),
+              1, "first separator is part of the double terminator");
+    ASSERT_EQ(layout.storedLineCount, 1, "double terminator stores one line");
+    ASSERT_STR_EQ(layout.lines[0], "ONE", "double terminator first line");
+    ASSERT_EQ(layout.firstLineY,
+              DM1_V1_SCROLL_TEXT_CENTER_Y - DM1_V1_TEXT_LINE_HEIGHT / 2,
+              "double terminator centers one line");
+    ASSERT_EQ(dm1_v1_text_scroll_measure_layout("ONE\n\n\n", &layout),
+              2, "triple terminator retains one empty line");
+    ASSERT_STR_EQ(layout.lines[1], "", "retained empty line");
+    ASSERT_EQ(dm1_v1_text_scroll_measure_layout("ONE\n", &layout),
+              1, "single terminator retains one line");
 
     /* ReDMCSB F0340 / CSBWin DisplayScrollText_OneLine scroll-glyph remap. */
     ASSERT_EQ(dm1_v1_text_scroll_encode_line("AZ{a", encoded, sizeof(encoded)),
@@ -688,6 +746,7 @@ int main(void) {
     test_print_message_newline();
     test_print_message_word_wrap();
     test_message_wrap_source_columns();
+    test_message_wrap_boundaries();
     test_message_segment_colors();
     test_print_character();
     test_linefeed();

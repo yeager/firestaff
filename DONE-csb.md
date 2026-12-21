@@ -1,3 +1,10 @@
+## FM Towns English message right edge
+
+F0047 now wraps and retries when F0646 returns an empty fragment at
+the right edge of a previous message. The focused trv2 test reproduces
+the previous failure and passes after the fix. Live frame comparison
+remains open.
+
 ## FM Towns original media checks
 
 The F31 English and Japanese executables contain the same 10,240-byte

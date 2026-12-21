@@ -1,3 +1,12 @@
+## PC message wrapping and scroll centering
+
+F20E message scanning now uses the available pixel width and preserves
+the source's last-space continuation behavior. Double trailing newlines
+no longer add an extra centered scroll line. The focused trv2 UBSan test
+passed 205 checks, including width and UTF-8 boundaries. Oversized words
+without a space use a safe glyph split where the F20E source leaves the
+result undefined. Interactive frame comparison remains open.
+
 ## Post-step movement timing
 
 After a successful F0267 step, the DM1 runtime now refreshes F0309

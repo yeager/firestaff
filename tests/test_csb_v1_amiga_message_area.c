@@ -98,6 +98,20 @@ int main(void)
         CHECK(a.screen[14][0] == 5 && a.screen[14][6] == 5);
         CHECK(a.screen[21][0] == 0 && a.screen[21][1] == 5 &&
               a.screen[21][6] == 0 && !a.scroll_pending);
+
+        /* F0646 can return an empty fragment when a previous call
+         * left only two pixels on the row. F0047 then wraps and retries. */
+        {
+            char full[54];
+            memset(full, 'A', 53);
+            full[53] = '\0';
+            csb_amiga_message_init(&a);
+            csb_amiga_message_move(&a, 0, 0);
+            CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), full, 5, 10));
+            CHECK(a.column == 318 && a.row == 0);
+            CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), "B", 5, 10));
+            CHECK(a.column == 18 && a.row == 1 && a.screen[7][13] == 5);
+        }
     }
     csb_amiga_message_init(&a);
     CHECK(a.row == 3 && a.scrolling_lines == -1 && !a.scroll_pending);
