@@ -17354,3 +17354,13 @@ pointer-short tests pass. The CDDA suite verifies JP subchannel symbols and
 FIFO timing against the original disc layout. The selected display wrappers
 have composed original-media coverage. Strict replay remains at JP $5A74
 (frame 3379) and US $BACD (frame 3142), with zero position changes.
+
+## 2026-12-21 — native scene far handoff and regional startup returns
+
+The JP scene command carries the timed collision path into the $6E:$D156
+far handoff. Two original-media captures compare 181 instruction boundaries,
+including CPU, mapper and main RAM, with physical CD RAM at the handoff.
+The US startup restores its dynamic mapper frame after $4918 and resumes
+the $DB98 prefix. The JP startup follows the $B8FF stride and $B948 row
+return through the selected pixel writer. Native gameplay beyond the far
+handoff and party movement remain unverified.

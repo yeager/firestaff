@@ -161,3 +161,13 @@ The facing selection comparison covers 121 transitions to $C4DC.
 The collision gate covers 123 transitions to $C4E0. Both compare CPU,
 MPR and main RAM at every boundary and physical CD RAM at the end.
 The latter reaches the timed scene handoff.
+
+## Timed scene far handoff
+
+Apply the post-far diagnostic patch after the collision-gate diagnostic.
+Set `FIRESTAFF_THERON_POSTFAR_CAPTURE_DIR` to a private directory containing
+`probe2.bin` and `probe3.bin`. Set `FIRESTAFF_THERON_TRACK02_JP_ISO` to
+the original JP ISO. The `theron_v1_native_postfar` comparison starts at
+$C1FC with the live $CE07 stack and checks 181 boundaries through $6E:$D156.
+It compares CPU, mapper and main RAM at each boundary, the live instruction
+windows, and physical CD RAM at the final handoff.

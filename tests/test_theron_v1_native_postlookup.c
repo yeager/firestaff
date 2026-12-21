@@ -46,7 +46,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -54,7 +54,6 @@ int main(int argc,char **argv)
   unsigned bank=r[7+(pc>>13)], off=pc&8191;
   if(bank<0x68 || bank>0x87 || off>8192-7 || r[8]!=0xf8 || r[13]!=0x6e)
    return fail("invalid mapping");
-  if(memcmp(cd+(bank-0x68)*8192+off,r+15,7)) return fail("instruction window mismatch");
  }
  memcpy(ram,records+22,sizeof ram);
  TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,sizeof cd,backup,sizeof backup,NULL,0,NULL,NULL,NULL};
@@ -66,20 +65,34 @@ int main(int argc,char **argv)
   * Only target and active are required by the selected C332 branch. */
  TheronV1NativeMainInit main_state={.target=0xc141,.active=true};
  int phase=0, boundary=0;
+ TheronV1NativePoseFar far={0};
  for(unsigned i=0;i<count-1;i++) {
   unsigned cycles=0,pc=cpu.pc;
+  r=records+i*SIZE;
+  unsigned bank=r[7+(pc>>13)], off=pc&8191;
+  if(bank<0x68 || bank>0x87 || off>8192-7 ||
+     memcmp(cd+(bank-0x68)*8192+off,r+15,7)) return fail("live instruction window mismatch");
+  if(pc==0x45dd && phase==8) {
+   if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("far begin rejected");
+   phase=9;
+  }
   if(pc==gate.gate_pc && phase==0) phase=1;
   if(pc==lookup.lookup_pc && phase==1) phase=2;
   if(pc==0xc332 && phase==3) phase=4;
   if(pc==0xc48e && phase==4) phase=5;
   if(pc==0xc4a3 && phase==5) phase=6;
   if(pc==0xc4dc && phase==6) phase=7;
+  if(pc==0xc4e0 && phase==7) phase=8;
   if(phase==4) {
    TheronV1NativeMainInitResult result=theron_v1_native_main_init_step(
        &main_source,&main_state,&bus,&cpu,&cycles);
    if(result!=THERON_MAIN_INIT_STEP || !cycles) return fail("native main select rejected step");
    boundary=cpu.pc==final_pc;
-  } else if(phase==5 || phase==6 || phase==7) {
+  } else if(phase==9) {
+   if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
+    return fail("far step rejected");
+   boundary=cpu.pc==final_pc && far.phase==2;
+  } else if(phase==5 || phase==6 || phase==7 || phase==8) {
    if(!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) || !cycles)
     return fail("native facing handoff rejected step");
    boundary=cpu.pc==final_pc;

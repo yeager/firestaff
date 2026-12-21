@@ -212,8 +212,12 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         const uint8_t code[]={0x20,0xe3,0x45,call==0xdbd3u?0x85:call==0xdb3fu?0x3f:call==0xdb93u?0xb6:0x99,
             call==0xdbd3u?0x6c:call==0xdb3fu?0x91:call==0xdb93u?0x08:0x0a};
         if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
-           mpr[3]<0x68 || mpr[3]>0x87 || mpr[7]!=0 ||
-           mpr[6]!=(off<=3?(call==0xdb3fu?0x6cu:call==0xdbd3u?0x6bu:0x6au):0x6au) ||
+           ((mpr[3]<0x68 || mpr[3]>0x87) &&
+            (call!=0xdb93u || mpr[3]!=(uint8_t)(
+                b->peek(b->context,0x2000)+b->peek(b->context,0x209f)) ||
+             mpr[4]!=(uint8_t)(mpr[3]+1u))) || mpr[7]!=0 ||
+           (mpr[6]!=(off<=3?(call==0xdb3fu?0x6cu:call==0xdbd3u?0x6bu:0x6au):0x6au) &&
+            !(off<=3 && call==0xdb93u && mpr[6]==0x69u)) ||
            c->core.sp!=(off<=2?0xebu:0xecu) ||
            (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6a))
             return THERON_START_FRET_INVALID;

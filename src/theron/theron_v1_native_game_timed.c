@@ -3112,7 +3112,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_command_reference_active=false;
                 g->scene_phase=0;
             } else if (cpu->pc==0x4f72u || cpu->pc==0xc562u || cpu->pc==0xc568u ||
-                cpu->pc==0xc599u || cpu->pc==0xc5a8u || cpu->pc==0xc4e0u) {
+                cpu->pc==0xc599u || cpu->pc==0xc5a8u) {
                 g->scene_main_waiting=true;
                 g->scene_main_resume_pc=cpu->pc;
                 g->scene_main_resume_sp=cpu->sp;

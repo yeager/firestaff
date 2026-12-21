@@ -79638,6 +79638,11 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_facing_select.py")
     set_tests_properties(theron_v1_native_facing_select PROPERTIES
         LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postfar COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postfar.py")
+    set_tests_properties(theron_v1_native_postfar PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_collision_gate COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_collision_gate.py")

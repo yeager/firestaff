@@ -2759,3 +2759,8 @@ and the US empty-slot helper accept their source-qualified frames.
 
 The $4CA3 mapper and $3B86/$3B90 prefix preserve the live bank stack
 through the $3BAD handoff. Composed tests use both original tracks.
+
+The JP timed scene command now reaches the $6E:$D156 far handoff. The
+regional startup bridges also cover the US $4918 mapper restore and the JP
+$B8FF/$B948 row continuation. Full native dungeon movement remains
+unverified.

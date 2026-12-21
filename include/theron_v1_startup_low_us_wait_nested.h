@@ -271,4 +271,39 @@ static inline bool lub_wait_clip_caller_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* $4918 returns to the far wrapper, which restores $6A and resumes
+ * the $DB93 caller. The mapper may contain a wrapped bank number. */
+static inline bool lub_wait_clip_post_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ static const uint8_t code[]={0x20,0xe3,0x45,0xb6,0x08,0xa5,0xb9,0x29,0x08,0xf0,0x28};
+ uint8_t base,index;
+ if(!b || !b->bound || !c || (c->p&0x28u) || c->sp!=0xeeu ||
+    (c->pc!=0xdb98u && c->pc!=0xdb9au && c->pc!=0xdb9cu) ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[5]!=0x70 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
+    !lub_r(b,0x2000,&base) || !lub_r(b,0x209f,&index) ||
+    b->mpr[3]!=(uint8_t)(base+index) || b->mpr[4]!=(uint8_t)(base+index+1u) ||
+    !lub_eq(b,0x4036,0x50)) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!lub_eq(b,(uint16_t)(0x21efu+i),outer[i])) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!lub_eq(b,(uint16_t)(0xdb93u+i),code[i])) return false;
+ return true;
+}
+static inline bool lub_wait_clip_post_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !lub_wait_clip_post_frame(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.pc==0xdb98u) {
+  if(!lub_r(b,0x20b9,&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=2; n=4;
+ } else if(c.pc==0xdb9au) {
+  c.a&=8u; lub_nz(&c,c.a); c.pc+=2; n=2;
+ } else {
+  c.pc=(c.p&2u)?0xdbc6u:0xdb9eu; n=(c.p&2u)?4:2;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif
