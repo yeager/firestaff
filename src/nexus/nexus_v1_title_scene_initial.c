@@ -48,6 +48,33 @@ static void initial_store_word(uint8_t *p, uint16_t value)
     p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
+int nexus_v1_title_resource_lookup(const uint8_t *ram, size_t ram_size,
+    int verified, uint32_t tag, uint32_t index, uint32_t category,
+    uint32_t *address_out)
+{
+    uint32_t address;
+    size_t cursor;
+    if (!verified || ram_size != 0x100000u || category >= 6u ||
+        !initial_separate(ram, ram_size, (const uint8_t *)address_out, sizeof(*address_out)))
+        return 0;
+    address = (uint32_t)initial_long(ram + 0x798c4u + category * 4u);
+    if ((address & 3u) || address < 0x06000000u || address > 0x060ffff4u)
+        return 0;
+    cursor = address - 0x06000000u + 12u;
+    /* 060285F8..06028638 skips the table header and scans 12-byte
+     * records until LAST. Reject a missing terminator at the RAM boundary. */
+    while (cursor <= ram_size - 12u) {
+        uint32_t record_tag = (uint32_t)initial_long(ram + cursor);
+        if (record_tag == UINT32_C(0x4c415354)) return 0;
+        if (record_tag == tag && (uint32_t)initial_long(ram + cursor + 4u) == index) {
+            *address_out = address + (uint32_t)initial_long(ram + cursor + 8u) + 8u;
+            return 1;
+        }
+        cursor += 12u;
+    }
+    return 0;
+}
+
 int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size)
 {

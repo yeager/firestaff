@@ -253,6 +253,14 @@ int nexus_v1_title_state0_step(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_event_queue_reset(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
 
+/* Resolve the resource table entry searched by 060285DC. The result is
+ * the table base plus the entry offset and eight, with 32-bit wrapping.
+ * The table must reside in the supplied high WRAM. A missing entry or
+ * invalid table leaves the output unchanged. */
+int nexus_v1_title_resource_lookup(const uint8_t *ram, size_t ram_size,
+    int verified, uint32_t tag, uint32_t index, uint32_t category,
+    uint32_t *address_out);
+
 /* Apply the title's 06085E94 color-ratio call with mask 0x104 and
  * value 31 to the VDP2 shadow. */
 int nexus_v1_title_initial_color_ratio(const uint8_t *dm, size_t dm_size,

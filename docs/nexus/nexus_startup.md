@@ -4946,3 +4946,17 @@ offset from the captured faces. Pass `--native-library PATH` to compare
 the native directory relocation against the captured headers, vertex streams
 and faces. The comparison excludes unused trailing payload space, which the
 game has reused for other allocations by capture time.
+
+### Title resource lookup
+
+The native lookup for SH-2 `060285DC` scans the selected high-WRAM
+resource table through its `LAST` marker. It returns the table base plus
+the record offset and eight. The helper rejects tables outside the
+supplied high-WRAM image and leaves the output unchanged on failure.
+
+`scripts/verify_nexus_title_resource_lookup_sh2.py` executes the captured
+routine under QEMU and compares the native result for four TITL entries,
+palette entries and missing records. The verifier also compares each
+resolved TITL payload with the authenticated retail TITLE.BIN. It requires
+the retained high-WRAM capture, the retail file, SH binutils and QEMU.
+The allocator and sound transport remain separate operations.
