@@ -10057,3 +10057,24 @@ static path failed four checks. Matched original frames remain to be compared.
 Explicit F0047 line feeds now create a row even at the origin and reset the
 cursor to column zero. The 12-pixel indent remains reserved for implicit
 wrapping. The focused trv2 test passed 185 checks, including empty lines.
+
+## PC entrance selector switch sound
+
+The PC34 selector now requests the native switch sample after the selection
+loop, at source volume 3. Authentic PC boot media use the existing Sound
+Blaster bank path. A focused production-path check covers the PC request
+and the separate Atari ownership. Physical audio timing remains unmeasured.
+
+## PC entrance door sound gain
+
+The PC selector's door rattle now uses Sound Blaster volume 3 through the
+resident sample bank. The focused production probe covered 11 audible and
+20 silent steps, with separate Atari volume ownership. Physical playback
+timing remains unmeasured.
+
+## I34E selector sound ownership
+
+The authenticated PC selector submits switch and door samples through its
+resident Sound Blaster bank at volume 3. Quit now plays and drains the switch
+before leaving, as SELECTOR.C:1026–1038 requires. Focused branch tests and
+the main-loop syntax check passed. Full SDL integration remains unverified.

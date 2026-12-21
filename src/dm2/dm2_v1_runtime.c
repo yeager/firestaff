@@ -17062,7 +17062,8 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.towns_savegames1_b02 = rt->source_savegames1[2];
     hud.towns_party_direction = (uint8_t)(party_direction & 3);
     hud.towns_game_tick_source_bound =
-        hud.towns_squad_route_valid || hud.amiga_squad_route_valid;
+        hud.towns_squad_route_valid || hud.amiga_squad_route_valid ||
+        hud.dos_squad_route_valid;
     hud.towns_game_tick = (uint32_t)rt->tick_count;
     hud.towns_sleeping = rt->source_sleeping != 0;
 
@@ -17203,6 +17204,11 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         if (hud.dos_squad_route_valid &&
             slot < rt->source_party.heros_in_party) {
             const DM2_V1_Hero *source_hero = &rt->source_party.hero[slot];
+            /* SKWINDOS/dm2bya.cpp:2494-2505 draws the live hero's
+             * enchantment aura immediately after the squad figure. */
+            dst->towns_ench_aura_source_bound = 1;
+            dst->towns_ench_aura = (uint8_t)source_hero->ench_aura;
+            dst->towns_ench_power = source_hero->ench_power;
             dst->occupied = 1;
             if (source_hero->partypos >= 0 && source_hero->partypos <= 3) {
                 dst->dos_party_position = (uint8_t)source_hero->partypos;

@@ -11412,6 +11412,7 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
         profile->platform != DM2_PLATFORM_PC_FR &&
+        profile->platform != DM2_PLATFORM_PC_JEWEL &&
         !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
           s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
@@ -11444,7 +11445,8 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
                                               draw.mana.text)) return 0;
     /* Towns' native panel has a different presentation path. */
     if ((profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR) &&
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
         !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
@@ -12070,7 +12072,7 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
 /* SKWINSPX v5 skguidrw.cpp:5126-5147 draws an enchanted hero's
  * aura immediately after that hero's formation figure. This is separate
  * from DRAW_PLAYER_ATTACK_DIR's selected-hero aura at offset 94. */
-static int dm2_v1_render_fmtowns_formation_aura(
+static int dm2_v1_render_formation_aura(
     DM2_V1_ViewportState *s, uint8_t *target, int stride,
     const DM2_V1_HudChampionState *hero, int relative)
 {
@@ -12086,11 +12088,18 @@ static int dm2_v1_render_fmtowns_formation_aura(
     if (!hero->towns_ench_aura_source_bound) return 0;
     if (!hero->towns_ench_power) return 1;
     if (!s->hud_party.towns_game_tick_source_bound ||
-        !hero->towns_absdir_source_bound || hero->towns_absdir > 3u ||
-        s->hud_party.towns_party_direction > 3u ||
         relative < 0 || relative > 3) return 0;
-    direction = (hero->towns_absdir + 4 -
-        s->hud_party.towns_party_direction) & 3;
+    if (s->hud_party.dos_squad_route_valid) {
+        if (!hero->dos_absdir_source_bound || hero->dos_absdir > 3u ||
+            s->hud_party.dos_party_direction > 3u) return 0;
+        direction = (hero->dos_absdir + 4 -
+            s->hud_party.dos_party_direction) & 3;
+    } else {
+        if (!hero->towns_absdir_source_bound || hero->towns_absdir > 3u ||
+            s->hud_party.towns_party_direction > 3u) return 0;
+        direction = (hero->towns_absdir + 4 -
+            s->hud_party.towns_party_direction) & 3;
+    }
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (!dm2_v1_asset_load_image_metadata(s->asset_loader,
             DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
@@ -12106,7 +12115,11 @@ static int dm2_v1_render_fmtowns_formation_aura(
     pixels = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
         &width, &height, &format);
-    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_U4) {
+    /* Towns stores U4; DOS stores the same 4-by-4 sheet as IMG3/IMG9.
+     * Each edition supplies its own palette and source rectangle. */
+    if (!pixels || width != 84 || height != 84 ||
+        (format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+         format != DM2_IMG_FMT_IMG9)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -12413,7 +12426,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                         &s->gdat_interface_palette_consumed_count);
                 }
             }
-            if (!dm2_v1_render_fmtowns_formation_aura(
+            if (!dm2_v1_render_formation_aura(
                     s, target, stride, hero, relative)) return 0;
             ++s->gdat_hud_material_plan_consumed_count;
             ++s->asset_hud_portrait_drawn_count;
@@ -13330,6 +13343,10 @@ static int dm2_v1_render_dos_squad_figures(
             }
         }
         dm2_v1_asset_free_pixels(pixels);
+        /* SKWINDOS/dm2bya.cpp:2494-2505 overlays the aura after
+         * each visible figure, before the next figure is painted. */
+        if (!dm2_v1_render_formation_aura(s, target, stride, hero, relative))
+            return 0;
         seen |= (uint8_t)(1u << relative);
         ++s->asset_hud_core_drawn_count;
         s->last_hud_core_pixel_count += 17u * 17u;
@@ -13885,7 +13902,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
                          DM2_PLATFORM_PC_EN ||
                      ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_FR);
+                         DM2_PLATFORM_PC_FR ||
+                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_JEWEL);
                 if (!dead && (!dos_inventory_portrait_only ||
                     s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;

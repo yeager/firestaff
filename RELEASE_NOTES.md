@@ -43,6 +43,18 @@
 
 - Extend native Theron nested regional handoff checks. Strict gameplay remains partial.
 - Bind the DM2 HUD highlight to the source event hero.
+- Preserve the native DM1 PC selector switch and door sounds, including the Quit sound wait.
+
+- Enable source-native DM2 JewelCase HUD presentation.
+
+- Use the original Sound Blaster gain for DM1 PC entrance door rattles.
+
+- Include JewelCase in the DM2 DOS selected-status presentation gates.
+
+- Play the DM1 PC entrance selector switch through its native sound bank.
+
+- Draw source-backed enchantment auras for DM2 DOS squad figures.
+
 - Draw the DM2 DOS character-sheet option pictures in their source positions.
 
 - Preserve the previous DM1 PC message row lifetime on an explicit line feed.

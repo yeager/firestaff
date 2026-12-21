@@ -3282,3 +3282,31 @@ The indoor status panel now draws the source food, water, poison and ability
 indicators from the selected hero. A focused original SKSAVE3 probe passed
 for healthy and depleted states and failed before the change. The trv2
 syntax checks passed. Other platform presentation remains to be verified.
+
+## DOS squad formation auras
+
+The DOS squad pass now draws each enchanted hero's source aura immediately
+after the figure, using the live direction and game tick. Original EN and
+FR media probes verified the aura materials and clipped rectangles. The
+focused checks do not establish full live-frame raster parity.
+
+## JewelCase selected-status ownership
+
+JewelCase now uses the DOS selected-hero text, indicator and inventory
+portrait gates shared with the English and French PC editions. A focused
+test passed on trv2. Native HUD plan activation and matched-frame raster
+parity remain unverified for JewelCase.
+
+## DOS formation aura raster probe
+
+An isolated production-renderer probe compared all seven original DOS EN
+and FR aura sheets across four positions, directions and tick frames.
+All 448 cases per edition matched the source crop, palette and transparent
+pixels. The probe does not establish full live-frame composition parity.
+
+## JewelCase native HUD plan
+
+JewelCase now uses the DOS source-native HUD plan. The original-media HUD
+command test passed for DOS EN, FR and German JewelCase using an incremental
+local link. The test now binds the source scene-control receipt required by
+the live backdrop. Full interactive JewelCase frame parity remains open.

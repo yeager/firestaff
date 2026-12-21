@@ -8896,6 +8896,9 @@ static int dm2_v1_boot_gdat_hud_source_native_platform(DM2_Platform platform)
 {
     return platform == DM2_PLATFORM_PC_EN ||
         platform == DM2_PLATFORM_PC_FR ||
+        /* JewelCase uses the DOS HUD layout. Its original GRAPHICS.DAT
+         * has the same RAW4 and matching status/arrow dimensions and palettes. */
+        platform == DM2_PLATFORM_PC_JEWEL ||
         platform == DM2_PLATFORM_MAC_EN ||
         platform == DM2_PLATFORM_MAC_FR;
 }

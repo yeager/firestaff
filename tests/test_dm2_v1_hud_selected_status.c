@@ -7,7 +7,7 @@
 
 /* No font or stats receipt is supplied. The live selected hero must request
  * the missing text, while the dead selected hero must not request it. */
-static int selected_status_block_count(int selected, int hp)
+static int selected_status_block_count(DM2_Platform platform, int selected, int hp)
 {
     static DM2_V1_BootProfile profile;
     static DM2_V1_ViewportState viewport;
@@ -16,7 +16,7 @@ static int selected_status_block_count(int selected, int hp)
 
     memset(&party, 0, sizeof(party));
     memset(&profile, 0, sizeof(profile));
-    profile.platform = DM2_PLATFORM_PC_EN;
+    profile.platform = platform;
     party.champion_count = 1;
     party.status_hero_source_bound = 1;
     party.status_hero_index = selected ? 0 : -1;
@@ -146,10 +146,18 @@ static int test_source_gray_overlay(void)
 
 int main(void)
 {
-    int unselected = selected_status_block_count(0, 0);
-    if (selected_status_block_count(1, 0) != unselected ||
-        selected_status_block_count(1, 1) != unselected + 1 ||
-        !test_towns_status_strips() || !test_towns_live_event_hero()) {
+    const DM2_Platform platforms[] = {
+        DM2_PLATFORM_PC_EN, DM2_PLATFORM_PC_FR, DM2_PLATFORM_PC_JEWEL
+    };
+    for (size_t i = 0; i < sizeof(platforms) / sizeof(platforms[0]); ++i) {
+        int unselected = selected_status_block_count(platforms[i], 0, 0);
+        if (selected_status_block_count(platforms[i], 1, 0) != unselected ||
+            selected_status_block_count(platforms[i], 1, 1) != unselected + 1) {
+            fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
+            return 1;
+        }
+    }
+    if (!test_towns_status_strips() || !test_towns_live_event_hero()) {
         fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
         return 1;
     }

@@ -12,6 +12,18 @@
 
 static int unexpected_fetches;
 
+/* A scene plan is retained only with the matching source control receipt. */
+static void bind_test_scene(DM2_V1_ViewportState *viewport,
+                            const DM2_V1_GdatSceneM11CommandPlan *scene)
+{
+    if (!scene || !scene->valid) return;
+    dm2_v1_viewport_set_gdat_scene_control(viewport, 1, scene->graphicsset,
+        scene->command_hash, scene->scene_colorkey, scene->scene_flags,
+        scene->ambient_light, scene->highest_light_level, 0u, 0u, 0u, 0u,
+        0u, scene->ambient_darkness);
+    dm2_v1_viewport_set_gdat_scene_material_plan(viewport, scene);
+}
+
 static int unexpected_asset_fetch(void *user, int index,
                                   const uint8_t **pixels, int *width,
                                   int *height, int *stride)
@@ -32,7 +44,8 @@ static int unexpected_palette_fetch(void *user, int index, uint8_t palette[16],
 
 /* Exercise the same boot-owned geometry, palette and font as the live HUD.
  * Compare the actual portrait pixels at the source-defined clipped position. */
-static int check_boot_portrait(DM2_V1_BootProfile *boot)
+static int check_boot_portrait(DM2_V1_BootProfile *boot,
+                               const DM2_V1_GdatSceneM11CommandPlan *scene)
 {
     DM2_V1_GdatHudM11CommandPlan plan = {0};
     DM2_V1_HudPartyState party = {0};
@@ -98,6 +111,7 @@ static int check_boot_portrait(DM2_V1_BootProfile *boot)
     dm2_v1_viewport_set_hud_party(&viewport, &party);
     dm2_v1_viewport_set_source_materials_required(&viewport, 1);
     dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    bind_test_scene(&viewport, scene);
     dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
     dm2_v1_viewport_set_gdat_interface_palette(
         &viewport, 1, palette.hash, palette.palette16);
@@ -123,7 +137,8 @@ static int check_boot_portrait(DM2_V1_BootProfile *boot)
                 viewport.asset_hud_portrait_drawn_count,
                 viewport.gdat_local_palette_consumed_count);
     if (ok && (boot->platform == DM2_PLATFORM_PC_EN ||
-               boot->platform == DM2_PLATFORM_PC_FR)) {
+               boot->platform == DM2_PLATFORM_PC_FR ||
+               boot->platform == DM2_PLATFORM_PC_JEWEL)) {
         /* In the same source party, close the inventory. Normal DOS play
          * must not paint the generic CHAMPIONS fallback over the HUD. */
         dm2_v1_gdat_hud_m11_command_plan_free(&plan);
@@ -143,6 +158,7 @@ static int check_boot_portrait(DM2_V1_BootProfile *boot)
             dm2_v1_viewport_set_hud_party(&viewport, &party);
             dm2_v1_viewport_set_source_materials_required(&viewport, 1);
             dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+            bind_test_scene(&viewport, scene);
             dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
             dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1,
                 palette.hash, palette.palette16);
@@ -181,6 +197,7 @@ int main(void)
     DM2_V1_GdatHudM11CommandPlan plan;
     DM2_V1_GdatHudM11CommandPlan portrait_plan;
     DM2_V1_GdatHudM11CommandPlan push_pull_plan;
+    static DM2_V1_GdatSceneM11CommandPlan scene;
     DM2_V1_BootStartupMenuHudGdatReceipt menu_hud_gdat;
     DM2_V1_HudPartyState party;
     DM2_V1_ViewportState viewport;
@@ -232,8 +249,19 @@ int main(void)
     }
     source_native_hud = boot.platform == DM2_PLATFORM_PC_EN ||
         boot.platform == DM2_PLATFORM_PC_FR ||
+        boot.platform == DM2_PLATFORM_PC_JEWEL ||
         boot.platform == DM2_PLATFORM_MAC_EN ||
         boot.platform == DM2_PLATFORM_MAC_FR;
+    if ((boot.platform == DM2_PLATFORM_PC_EN ||
+         boot.platform == DM2_PLATFORM_PC_FR ||
+         boot.platform == DM2_PLATFORM_PC_JEWEL) &&
+        !dm2_v1_boot_gdat_scene_m11_command_plan(&boot, 0, &scene)) {
+        fputs("FAIL: source scene for DOS squad backdrop\n", stderr);
+        dm2_v1_boot_cleanup(&boot);
+        dm2_v1_asset_loader_free(&loader);
+        free(graphics);
+        return 1;
+    }
     expected_static_command_count = source_native_hud ? 6
         : DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT;
     if (!dm2_v1_boot_gdat_hud_static_m11_command_plan(&boot, 0, &plan)) {
@@ -272,7 +300,8 @@ int main(void)
         ++failures;
     }
     if (boot.platform == DM2_PLATFORM_PC_EN ||
-        boot.platform == DM2_PLATFORM_PC_FR) {
+        boot.platform == DM2_PLATFORM_PC_FR ||
+        boot.platform == DM2_PLATFORM_PC_JEWEL) {
         if (!dm2_v1_boot_gdat_hud_static_m11_command_plan(
                 &boot, 0, &push_pull_plan) ||
             !dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
@@ -450,7 +479,7 @@ int main(void)
               stderr);
         ++failures;
     }
-    if (!check_boot_portrait(&boot)) {
+    if (!check_boot_portrait(&boot, scene.valid ? &scene : NULL)) {
         fputs("FAIL: boot-owned portrait geometry and palette rendering\n", stderr);
         ++failures;
     }
@@ -577,7 +606,8 @@ int main(void)
                 &viewport, dm2_v1_boot_asset_loader(&boot));
             dm2_v1_viewport_set_source_materials_required(&viewport, 1);
             dm2_v1_viewport_set_scene_map_load_token(&viewport, 42u);
-            dm2_v1_viewport_set_gdat_scene_control(
+            if (scene.valid) bind_test_scene(&viewport, &scene);
+            else dm2_v1_viewport_set_gdat_scene_control(
                 &viewport, 1, 0, 0x48414e44u, 0u, 0u, 0u, 0u, 0u,
                 0u, 0u, 0u, 0u, 0u);
             dm2_v1_viewport_set_gdat_interface_palette(
@@ -600,7 +630,7 @@ int main(void)
             source.item_charge = 3u;
             source.item_charge_required = 1u;
             source.map_load_token = 42u;
-            source.scene_control_hash = 0x48414e44u;
+            source.scene_control_hash = viewport.gdat_scene_control_hash;
             source.palette_hash = interface_palette.hash;
             source.raw4_hash = raw4_receipt.raw4_hash;
             source.source_rect = (DM2_V1_ViewportRect){
@@ -717,6 +747,7 @@ int main(void)
     }
     dm2_v1_gdat_hud_m11_command_plan_free(&push_pull_plan);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    dm2_v1_gdat_scene_m11_command_plan_free(&scene);
     dm2_v1_boot_cleanup(&boot);
     dm2_v1_asset_loader_free(&loader);
     free(graphics);
