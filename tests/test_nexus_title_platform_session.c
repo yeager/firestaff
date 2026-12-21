@@ -8,7 +8,8 @@
 
 /* Supply hardware responses to the owned platform bootstrap. */
 static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
-    const uint8_t *rlow, uint8_t *ram, uint8_t *vram, uint8_t *low)
+    const uint8_t *rlow, uint8_t *ram, uint8_t *vram, uint8_t *low,
+    Nexus_V1_PlatformBootstrap **owner)
 {
     Nexus_V1_PlatformBootstrap *boot = nexus_v1_platform_bootstrap_create(
         dm, 555144, rhi, 5448, rlow, 72332, 0x0020c000U);
@@ -42,6 +43,10 @@ static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
             memcpy(ram, view.high, 0x100000);
             memcpy(vram, view.vdp1, 0x80000);
             if (low) memcpy(low, view.low, 0x100000);
+            if (owner) {
+                *owner = boot;
+                boot = NULL;
+            }
             ok = 1;
             break;
         }
@@ -68,11 +73,12 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], saved[0x100000], vram[0x80000], saved_vram[0x80000];
     static uint8_t dm[555144], dgn[147456], title_bin[112216], title_cg[167968];
     static uint8_t rhi[5448], rlow[72332], low[0x100000];
+    Nexus_V1_PlatformBootstrap *boot = NULL;
     if (argc == 2 && !strcmp(argv[1], "--bootstrap-ram")) {
         if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
             fread(rhi, 1, sizeof(rhi), stdin) != sizeof(rhi) ||
             fread(rlow, 1, sizeof(rlow), stdin) != sizeof(rlow) || fgetc(stdin) != EOF ||
-            !bootstrap_title_platform(dm, rhi, rlow, ram, vram, low)) return 1;
+            !bootstrap_title_platform(dm, rhi, rlow, ram, vram, low, NULL)) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
             fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
     }
@@ -104,7 +110,7 @@ int main(int argc, char **argv)
         fread(title_bin, 1, sizeof(title_bin), stdin) != sizeof(title_bin) ||
         fread(title_cg, 1, sizeof(title_cg), stdin) != sizeof(title_cg) ||
         fgetc(stdin) != EOF ||
-        !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram, NULL) :
+        !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram, NULL, &boot) :
             nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
                 vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
@@ -159,7 +165,14 @@ int main(int argc, char **argv)
     parent, parent, &state, capacity)
 #define INSTALL(phase, bounds) INSTALL_AT(phase, bounds, 0)
     if (INSTALL(NEXUS_PLATFORM_WAIT_TITLE_VIDEO, &depth)) { fprintf(stderr, "Unexpected early admission\n"); goto done; }
-    if (!INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth)) { fprintf(stderr, "Platform session installation failed\n"); goto done; }
+    if (!(bootstrapped ? nexus_v1_title_session_install_from_bootstrap(boot, &title,
+            dgn, sizeof(dgn), dm, sizeof(dm), 0, 0x060c8000, 0x060ff200,
+            &depth, &hw, parent, parent, &state, capacity)
+            : INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth))) {
+        fprintf(stderr, "Platform session installation failed\n"); goto done;
+    }
+    nexus_v1_platform_bootstrap_destroy(boot);
+    boot = NULL;
     previous = title.owned_scene_session;
     if (!previous || !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels))) goto done;
     {
@@ -178,6 +191,7 @@ int main(int argc, char **argv)
         memcmp(ram, saved, sizeof(ram)) || memcmp(vram, saved_vram, sizeof(vram))) goto done;
     ok = 1;
 done:
+    nexus_v1_platform_bootstrap_destroy(boot);
     nexus_v1_title_session_clear(&title);
     if (!ok) return 1;
     puts("PASS: platform title session renders and preserves seeds and prior session");

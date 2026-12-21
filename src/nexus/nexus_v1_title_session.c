@@ -1236,6 +1236,32 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
         layout, depth, hardware, camera_parent, scene_parent, state, capacity, 0, NEXUS_PLATFORM_START);
 }
 
+int nexus_v1_title_session_install_from_bootstrap(
+    const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, uint32_t level_address, uint32_t position_address,
+    const Nexus_V1_TitleDepthBounds *depth, const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    Nexus_V1_PlatformBootstrapView view;
+    Nexus_V1_TitleSceneHardware bound;
+    uint16_t tvmr, fbcr, tvmd;
+    if (!hardware || !nexus_v1_platform_bootstrap_view(boot, &view)) return 0;
+    bound = *hardware;
+    bound.vdp1_vram = view.vdp1;
+    bound.vdp1_vram_size = 0x80000U;
+    tvmr = (uint16_t)(((unsigned)view.high[0x972bc] << 8) | view.high[0x972bd]);
+    fbcr = (uint16_t)((((unsigned)view.high[0x972be] << 8) | view.high[0x972bf]) | 3U);
+    tvmd = (uint16_t)(((unsigned)view.high[0x95278] << 8) | view.high[0x95279]);
+    if (!nexus_v1_title_raster_from_work_ram(dm, dm_size, view.high, 0x100000U,
+            1, tvmr, fbcr, tvmd, 0, &bound.raster)) return 0;
+    return nexus_v1_title_session_install_from_platform(NEXUS_PLATFORM_BOOTSTRAP_READY,
+        title, dgn, dgn_size, dm, dm_size, entry_state, view.high, 0x100000U,
+        view.vdp1, 0x80000U, level_address, position_address, 0, 0, NULL,
+        depth, &bound, camera_parent, scene_parent, state, capacity);
+}
+
 int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,
     Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,

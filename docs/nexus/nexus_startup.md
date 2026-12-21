@@ -5443,3 +5443,10 @@ existing platform sequence and renders the title from the owned view.
 It also checks rejected resources and out-of-order hardware responses.
 The desktop startup still needs to own and schedule this platform state
 and derive traversal depth and display state for interactive use.
+
+The title installer also accepts a completed platform owner through
+`nexus_v1_title_session_install_from_bootstrap`. It resolves the scene
+raster from the owned work RAM and binds the matching VDP1 image.
+The regression destroys the bootstrap after installation and renders
+the independently owned title session. Traversal bounds and the remaining
+hardware facts still come from the caller.
