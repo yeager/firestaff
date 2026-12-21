@@ -5543,3 +5543,11 @@ path for four combinations of optional batches. It uses retail vertices,
 normals and matrices, with depth limits set to exercise the clipped path
 without a hardware divider. Unclipped vertex arithmetic is covered
 separately by the Ymir screen-write comparison.
+
+`verify_nexus_geometry_face_flags.py` compares the typed geometry projection
+with the bounds-memory implementation using 484 vertices and 121 face rows
+from the pinned retail WRAM snapshot. It also checks face flags independently
+with transformed camera vertices. The projection comparison forces the clipped
+branch and initializes both output workspaces with sentinel values to check
+preservation of unwritten fields. It does not establish traversal ownership
+or validate the hardware divider path.
