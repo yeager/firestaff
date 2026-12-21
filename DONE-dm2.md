@@ -2803,3 +2803,15 @@ Full original-frame parity remains open.
 ## FM Towns squad wells (2026-12-21)
 
 SKProject DRAW_SQUAD_SPELL_AND_LEADER_ICON clears RECT_4F plus the slot index before drawing the champion icon. An original-media raster check verifies 30/30 exposed well pixels and preserves 33/33 overlapping opaque icon pixels. The dead-slot check covers all 108 pixels. Full frame parity remains unverified.
+
+## FM Towns champion names (2026-12-21)
+
+The Towns HUD now draws the first champion name after the squad plan, following SKProject REFRESH_PLAYER_STAT_DISP. The local original-media comparison found 47/47 expected foreground pixels after the change, versus 0/47 before. Full-frame parity remains open.
+
+## FM Towns event hero selection (2026-12-21)
+
+The Towns HUD uses the source event hero for selection before the last-drawn hero state catches up. The focused test covers both directions and invalid indices. A separate runtime comparison passed on trv2.
+
+## FM Towns champion selection color (2026-12-21)
+
+The source selection state suppresses the orange leader-name color while choosing the next champion. A local original-media comparison verifies 47/47 expected white glyph pixels after the fix.

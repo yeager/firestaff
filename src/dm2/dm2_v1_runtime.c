@@ -16812,6 +16812,7 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
      * hero with source global v1e0976 to select INTERFACE_GENERAL/2 state.
      * Zero means no status pane is selected at the initial Towns handoff. */
     hud.towns_status_hero_source_bound = hud.towns_squad_route_valid;
+    hud.towns_next_champion_number = rt->source_next_champion_number;
     hud.towns_status_hero_index = rt->source_v1e0976 > 0 &&
         rt->source_v1e0976 <= rt->source_party.heros_in_party
             ? rt->source_v1e0976 - 1 : -1;
@@ -16985,9 +16986,20 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
             }
         }
         memcpy(dst->name, champ->first_name, DM2_V1_HUD_CHAMPION_NAME_MAX);
+        if (hud.towns_squad_route_valid &&
+            slot < rt->source_party.heros_in_party) {
+            /* REFRESH_PLAYER_STAT_DISP passes c_hero::name1 directly to
+             * DRAW_NAME_STR. Towns c_party owns that live name. */
+            memcpy(dst->name, rt->source_party.hero[slot].name1,
+                   sizeof(rt->source_party.hero[slot].name1));
+        }
         dst->name[DM2_V1_HUD_CHAMPION_NAME_MAX] = '\0';
     }
 
+    }
+    if (hud.towns_squad_route_valid) {
+        dm2_v1_hud_party_bind_towns_event_hero(
+            &hud, rt->source_event_hero_index);
     }
     dm2_v1_viewport_set_hud_party(viewport, &hud);
     g_dm2_last_hud_party = hud;

@@ -2216,6 +2216,21 @@ void dm2_v1_viewport_set_time(DM2_V1_ViewportState *s, float time_of_day)
     s->dirty = 1;
 }
 
+int dm2_v1_hud_party_bind_towns_event_hero(
+    DM2_V1_HudPartyState *party, int event_hero_index)
+{
+    /* SKWINSPX/v5/skguidr5.cpp:1085,4760 uses eventqueue.event_heroidx.
+     * party.curactevhero is the last-drawn hero, updated later at :5589. */
+    if (!party || party->champion_count <= 0 ||
+        party->champion_count > DM2_V1_HUD_CHAMPION_SLOT_COUNT ||
+        event_hero_index < 0 || event_hero_index >= party->champion_count)
+        return 0;
+    party->leader_index = event_hero_index;
+    for (int slot = 0; slot < party->champion_count; ++slot)
+        party->champions[slot].leader = slot == event_hero_index;
+    return 1;
+}
+
 void dm2_v1_viewport_set_hud_party(DM2_V1_ViewportState *s,
                                    const DM2_V1_HudPartyState *party)
 {
@@ -12182,6 +12197,31 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, vp, stride, s->gdat_hud_material_plan)) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
+        /* SKProject SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP:14674,
+         * 14775-14875 draws the first name in RECT_165+player after the
+         * status pane. The inventory-selected living hero's name belongs
+         * to the character sheet instead. Dead heroes retain the top name. */
+        for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+            const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+            if (!hero->occupied) continue;
+            if (!hero->towns_current_hp_source_bound ||
+                !s->hud_party.towns_status_hero_source_bound) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+                return;
+            }
+            if (hero->towns_current_hp != 0 &&
+                s->hud_party.towns_status_hero_index == slot) continue;
+            if (!dm2_v1_render_hud_champion_name(
+                    s, slot, hero->name,
+                    hero->towns_current_hp != 0 && hero->leader &&
+                    s->hud_party.towns_next_champion_number == 0)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+                return;
+            }
         }
         return;
     }

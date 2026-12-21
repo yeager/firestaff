@@ -6,6 +6,22 @@
 #include <stdio.h>
 #include <string.h>
 
+static void put_f31_word(unsigned char *p, unsigned value)
+{
+    p[0] = (unsigned char)value;
+    p[1] = (unsigned char)(value >> 8);
+}
+
+static void put_f31_record(unsigned char *layout, unsigned index,
+                           unsigned type, unsigned parent, unsigned x, unsigned y)
+{
+    unsigned char *p = layout + 8u + (index - 1u) * 8u;
+    put_f31_word(p, type);
+    put_f31_word(p + 2, parent);
+    put_f31_word(p + 4, x);
+    put_f31_word(p + 6, y);
+}
+
 static int g_passed;
 static int g_failed;
 
@@ -2146,6 +2162,55 @@ int main(void)
                   presentation_receipt.render_plan.opening_composite_right_source_x == 0,
                   "F31 doors use the native source offsets");
         }
+    }
+    {
+        /* Synthetic C696 records reproduce the F31E/J source anchors.
+         * COMMAND.C F0673 uses inclusive zone edges. */
+        unsigned char layout[8 + 434 * 8] = {0};
+        put_f31_word(layout, 0xfc0d);
+        put_f31_word(layout + 2, 1);
+        put_f31_word(layout + 4, 1);
+        put_f31_word(layout + 6, 434);
+        put_f31_record(layout, 1, 9, 0, 320, 200);
+        put_f31_record(layout, 2, 1, 1, 0, 0);
+        put_f31_record(layout, 406, 9, 2, 55, 16);
+        put_f31_record(layout, 407, 1, 406, 244, 42);
+        put_f31_record(layout, 408, 9, 2, 55, 18);
+        put_f31_record(layout, 409, 1, 408, 244, 74);
+        put_f31_record(layout, 410, 9, 2, 46, 14);
+        put_f31_record(layout, 411, 4, 410, 248, 199);
+        put_f31_record(layout, 433, 9, 2, 50, 17);
+        put_f31_record(layout, 434, 1, 433, 243, 107);
+        const struct { int x, y, mask, command; } cases[] = {
+            {244, 42, 2, 200}, {298, 57, 2, 200}, {244, 42, 16, 201},
+            {244, 74, 2, 202}, {298, 91, 2, 202},
+            {243, 107, 2, 216}, {292, 123, 2, 216},
+            {248, 186, 2, 203}, {293, 199, 2, 203},
+            {244, 41, 2, 0}, {299, 42, 2, 0}, {244, 92, 2, 0},
+            {243, 124, 2, 0}, {244, 42, 0, 0}
+        };
+        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            command = -1;
+            int hit = csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+                layout, sizeof(layout), 0, cases[i].x, cases[i].y,
+                (unsigned)cases[i].mask, &command);
+            check(command == cases[i].command && hit == (cases[i].command != 0),
+                  "F31J source entrance bounds and masks");
+        }
+        put_f31_record(layout, 406, 9, 2, 55, 14);
+        put_f31_record(layout, 407, 1, 406, 244, 45);
+        put_f31_record(layout, 409, 1, 408, 244, 76);
+        put_f31_record(layout, 433, 9, 2, 50, 15);
+        put_f31_record(layout, 434, 1, 433, 243, 110);
+        check(csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+                  layout, sizeof(layout), 0, 298, 58, 2, &command) && command == 200,
+              "F31E source entrance bounds");
+        check(!csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+                  layout, sizeof(layout) - 1, 0, 244, 45, 2, &command) && !command,
+              "Truncated C696 is rejected");
+        check(csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+                  layout, sizeof(layout), 1, 244, 45, 2, &command) && !command,
+              "Credits owns input before entrance hit testing");
     }
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed ? 1 : 0;

@@ -138,6 +138,34 @@ int main(void)
     expect_int("footprints.invalid.depth",
                dm1_v1_floor_ornament_flip_pc34(0, 0, 15, 1), 0);
 
+    {
+        DM1_V1_NeedsScentListPc34Compat scents = {0};
+        scents.count = 3;
+        scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){5, 6, 2, 1};
+        scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){7, 6, 2, 1};
+        scents.entries[2] = (DM1_V1_NeedsScentPc34Compat){5, 6, 2, 1};
+        expect_int("footprints.newest", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 1, 3), 1);
+        expect_int("footprints.excluded.newest", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 0, 2), 0);
+        expect_int("footprints.first.inclusive", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 7, 6, 32, 1, 2), 1);
+        expect_int("footprints.other.map", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 1, 5, 6, 32, 0, 3), 0);
+        expect_int("footprints.closed.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 64, 0, 3), 1);
+        expect_int("footprints.open.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 72, 0, 3), 0);
+        expect_int("footprints.imaginary.pit", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 73, 0, 3), 1);
+        expect_int("footprints.closed.fakewall", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 192, 0, 3), 0);
+        expect_int("footprints.open.fakewall", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 196, 0, 3), 1);
+        expect_int("footprints.invalid.window", dm1_v1_floor_footprints_visible_pc34(
+            &scents, 2, 5, 6, 32, 0, 4), 0);
+    }
+
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

@@ -35103,7 +35103,15 @@ static void m11_apply_champion_time_effects_pass(
         state, M11_GAMEPLAY_CHEAT_INFINITE_MANA);
     infiniteStamina = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_STAMINA);
+    if (m11_dm1_english_input_identity(state)) {
+        state->championScents.firstScentIndex = (uint16_t)state->world.magic.firstScentIndex;
+        state->championScents.lastScentIndex = (uint16_t)state->world.magic.lastScentIndex;
+    }
     DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
+    if (m11_dm1_english_input_identity(state)) {
+        state->world.magic.firstScentIndex = state->championScents.firstScentIndex;
+        state->world.magic.lastScentIndex = state->championScents.lastScentIndex;
+    }
     m11_publish_current_party_scents(state);
     for (i = 0; i < state->world.party.championCount; ++i) {
         struct ChampionState_Compat* champ = &state->world.party.champions[i];
@@ -48560,6 +48568,9 @@ static void m11_source_frame_after_pending_damage(void* context)
 
 static void m11_publish_current_party_scents(M11_GameViewState* state)
 {
+    /* F0412 reads G0407.ScentCount when opening the footprint window. */
+    if (m11_dm1_english_input_identity(state))
+        state->world.magic.scentCount = state->championScents.count;
     /* A prior fingerprint must not keep an older list alive after F0331
      * decay, or after an empty/invalid frontend source snapshot. */
     if (!F0890d_ORCH_PublishCurrentPartyScents_Compat(
@@ -48581,6 +48592,10 @@ static void m11_source_party_move_committed(void* context,
     if (!state || world != &state->world || !move ||
         !world->party.championCount) return;
     scents = &state->championScents;
+    if (m11_dm1_english_input_identity(state)) {
+        scents->firstScentIndex = (uint16_t)world->magic.firstScentIndex;
+        scents->lastScentIndex = (uint16_t)world->magic.lastScentIndex;
+    }
     if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY ||
         scents->firstScentIndex > scents->count ||
         scents->lastScentIndex > scents->count) return;
@@ -48597,8 +48612,13 @@ static void m11_source_party_move_committed(void* context,
     destination->mapX = (uint16_t)move->destinationX;
     destination->mapY = (uint16_t)move->destinationY;
     destination->strength = 0;
-    if (world->lifecycle.status.footprintsCount)
+    if (world->lifecycle.status.footprintsCount) {
         scents->lastScentIndex = scents->count;
+    }
+    if (m11_dm1_english_input_identity(state)) {
+        world->magic.firstScentIndex = scents->firstScentIndex;
+        world->magic.lastScentIndex = scents->lastScentIndex;
+    }
     (void)DM1_V1_Needs_AddScentStrengthPc34Compat(scents,
         (uint16_t)move->destinationMapIndex,
         (uint16_t)move->destinationX, (uint16_t)move->destinationY,
@@ -68554,6 +68574,17 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         if (!dm1_v1_floor_pit_square_draws_pc34(cell.square)) {
             continue;
         }
+        if (m11_is_dm1_media009(state)) {
+            int graphic;
+            const int* frame;
+            /* MEDIA009 F0116..F0127 select G0140..G0151 and M754..M767.
+             * The later PC34 C-zone plan has an extra D3 outer lane. */
+            if (dm1_v1_floor_pit_media009_plan_pc34(
+                    plan.relForward, plan.relSide, cell.square, &graphic, &frame))
+                (void)m11_dm1_media009_blit(state, (unsigned)graphic, frame,
+                    plan.relSide > 0, framebuffer, fbW, fbH);
+            continue;
+        }
         if (dm1_v1_floor_pit_square_uses_invisible_pc34(cell.square)) {
             if (!plan.hasInvisibleBlit) {
                 continue;
@@ -68878,6 +68909,41 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
                 m11_draw_dm1_floor_ornament_native_clipped(
                     slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
             }
+        }
+    }
+    /* F0108:4005-4008 recursively draws C15 after the ordinary ornament,
+     * including when the square has no ordinary ornament. */
+    if (m11_dm1_english_input_identity(state)) {
+        for (i = 0; i < ornamentCount; ++i) {
+            M11_ViewportCell cell;
+            M11_DM1ZoneBlit blit;
+            DM1_FloorOrnamentRenderPlanPc34 plan;
+            unsigned int graphicIndex;
+            const M11_AssetSlot* slot;
+            if (!dm1_v1_floor_ornament_render_plan_at_pc34(i, 15, &plan) ||
+                plan.relForward < minVisibleForward || plan.relForward > maxVisibleForward ||
+                (onlyRelForward >= 0 && plan.relForward != onlyRelForward) ||
+                (onlyRelSide >= -2 && onlyRelSide <= 2 && plan.relSide != onlyRelSide) ||
+                !m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell) ||
+                !cell.valid || !dm1_v1_floor_footprints_visible_pc34(
+                    &state->championScents, state->world.party.mapIndex,
+                    cell.mapX, cell.mapY, cell.square,
+                    state->world.magic.firstScentIndex, state->world.magic.lastScentIndex))
+                continue;
+            plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
+                plan.relForward, plan.relSide, 15, m11_dm1_use_flipped_walls(state));
+            blit.graphicIndex = plan.blit.graphicIndex;
+            blit.srcX = plan.blit.srcX;
+            blit.srcY = plan.blit.srcY;
+            blit.dstX = plan.blit.dstX;
+            blit.dstY = plan.blit.dstY;
+            blit.width = plan.blit.width;
+            blit.height = plan.blit.height;
+            graphicIndex = m11_wallset_graphic_index_for_state(state, (unsigned int)blit.graphicIndex);
+            slot = graphicIndex == M11_GFX_UNAVAILABLE ? NULL : M11_AssetLoader_Load(
+                (M11_AssetLoader*)&state->assetLoader, graphicIndex);
+            m11_draw_dm1_floor_ornament_native_clipped(
+                slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
         }
     }
 }

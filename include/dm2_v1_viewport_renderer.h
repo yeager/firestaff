@@ -1132,6 +1132,8 @@ typedef struct DM2_V1_HudPartyState {
     uint32_t towns_game_tick;
     int towns_sleeping;
     DM2_V1_HudChampionState champions[DM2_V1_HUD_CHAMPION_SLOT_COUNT];
+    /* SKProject ddat.v1e0288, nonzero while selecting the next champion. */
+    int towns_next_champion_number;
 } DM2_V1_HudPartyState;
 
 typedef struct {
@@ -2434,6 +2436,11 @@ void dm2_v1_viewport_set_g1_map0_teleporter_transition(
     const DM2_V1_G1TeleporterTransitionReceipt *receipt);
 void dm2_v1_viewport_set_level(DM2_V1_ViewportState *s, int level);
 void dm2_v1_viewport_set_time(DM2_V1_ViewportState *s, float time_of_day);
+/* Bind the Towns status-icon/name highlight to the live event hero,
+ * independently of the last-drawn party snapshot. Invalid indices leave
+ * the supplied party unchanged. */
+int dm2_v1_hud_party_bind_towns_event_hero(
+    DM2_V1_HudPartyState *party, int event_hero_index);
 void dm2_v1_viewport_set_hud_party(DM2_V1_ViewportState *s,
                                    const DM2_V1_HudPartyState *party);
 void dm2_v1_viewport_set_hud_hand_action_source(

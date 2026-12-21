@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V1_STARTUP_ENTRANCE_POINTER_PC34_COMPAT_H
 
 #include "entrance_mouse_routes_pc34_compat.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,11 @@ int csb_v1_startup_entrance_pointer_action_pc34(
     int y,
     unsigned int button_mask,
     CSB_V1_StartupEntrancePointerAction_PC34 *out_action);
+
+/* Resolve F31E/J entrance boxes from the selected GRAPHICS.DAT C696. */
+int csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+    const unsigned char *layout, size_t size, int credits_active,
+    int x, int y, unsigned int button_mask, int *out_command);
 
 int csb_v1_startup_entrance_command_for_pointer_action_pc34(
     CSB_V1_StartupEntrancePointerAction_PC34 action);

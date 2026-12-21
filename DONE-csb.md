@@ -1,3 +1,11 @@
+## CSB FM Towns entrance pointer zones (2026-12-21)
+
+COMMAND.C F0673 resolves the entrance mouse boxes from C696.
+F31E/J now use the selected layout for Enter, Resume, Quit and Credits,
+including the Japanese edition's different vertical bounds. Synthetic
+boundary tests pass on trv2. Five points per language also passed with
+the original C696 decoded in memory locally.
+
 ## CSB F31E native message scrolling (2026-12-21)
 
 TEXT.C F0045–F0047 and DRAWMSGA.C F0696 use a synchronous

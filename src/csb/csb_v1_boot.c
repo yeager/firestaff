@@ -8216,12 +8216,19 @@ static int csb_v1_boot_runtime_execute_startup_entrance_pointer_from_snapshot_pc
             out_receipt);
         return 0;
     }
-    if (!csb_v1_startup_entrance_command_for_pointer_pc34(
-            facts.credits_active,
-            x,
-            y,
-            button_mask,
-            &command)) {
+    /* F31 C696 owns the native entrance boxes, including the shifted
+     * Japanese labels. Other editions retain their existing route. */
+    const CSB_V1_BootProfile *profile = snapshot->boot_profile;
+    int is_fmtowns = profile &&
+        (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+    int hit = is_fmtowns
+        ? csb_v1_startup_entrance_command_for_fmtowns_pointer_pc34(
+              profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+              facts.credits_active, x, y, button_mask, &command)
+        : csb_v1_startup_entrance_command_for_pointer_pc34(
+              facts.credits_active, x, y, button_mask, &command);
+    if (!hit) {
         csb_v1_startup_entrance_host_action_receipt_init_pc34(
             out_receipt);
         return 1;

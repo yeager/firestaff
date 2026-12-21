@@ -1,6 +1,8 @@
 #ifndef FIRESTAFF_DM1_V1_FLOOR_ORNAMENT_PC34_COMPAT_H
 #define FIRESTAFF_DM1_V1_FLOOR_ORNAMENT_PC34_COMPAT_H
 
+#include "dm1_v1_champion_needs_pc34_compat.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -30,6 +32,11 @@ int dm1_v1_floor_ornament_flip_pc34(int relForward, int relSide,
 /* F0791 clips a horizontally flipped native bitmap from its right edge. */
 int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
                                         int flipHorizontal);
+
+/* F0172/F0315: source scent window and square determine the C15 overlay. */
+int dm1_v1_floor_footprints_visible_pc34(
+    const DM1_V1_NeedsScentListPc34Compat *scents, int mapIndex,
+    int mapX, int mapY, unsigned char square, int firstScent, int lastScent);
 
 int dm1_v1_floor_ornament_source_zone_pc34(
     int relForward,

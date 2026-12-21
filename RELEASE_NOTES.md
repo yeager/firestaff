@@ -43,6 +43,18 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.
+
+- Preserve the DM2 FM Towns normal name color during champion selection.
+
+- Bind the DM2 FM Towns HUD selection to the source event hero.
+
+- Render DM1 PC magic footprints from the active scent window.
+
+- Restore source-font champion names in the DM2 FM Towns HUD.
+
+- Resolve CSB FM Towns entrance clicks from the selected language layout.
+
 - Match DM1 PC champion-name selection hit zones to ReDMCSB.
 
 - Clear DM2 FM Towns squad wells using the source rectangle before drawing icons.
