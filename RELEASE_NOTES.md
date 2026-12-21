@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected display and direct US glyph execution. Strict gameplay remains partial.
+
 - Extend native Theron nested glyph, presentation and direct US gateway coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected tile and US second-wrapper return coverage. Strict gameplay remains partial.

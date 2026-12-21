@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_main_init.h"
+#include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
 
@@ -36,6 +37,18 @@ static void nested_present_code(uint8_t *p,bool jp)
 {
     memcpy(p,nested_present_jp,sizeof nested_present_jp);
     if (!jp) { p[1]=0x40; p[49]=0x63; p[50]=0x7f; p[51]=0x03; }
+}
+/* $D647 saves the selected position, then formats it through the
+ * $D0EA display routine and calls the inline glyph renderer. */
+static const uint8_t nested_display_jp[]={
+    0x8e,0x68,0xd6,0x8c,0x69,0xd6,0xa5,0xb8,0x85,0x8a,0x64,0x8b,
+    0x20,0xdd,0x45,0xea,0x90,0x8a,0x18,0x69,0xf3,0x8d,0x6a,0xd6,
+    0x62,0x69,0x27,0x8d,0x6b,0xd6,0x20,0x3a,0x5e
+};
+static void nested_display_code(uint8_t *p,bool jp)
+{
+    memcpy(p,nested_display_jp,sizeof nested_display_jp);
+    if (!jp) { p[13]=0xe3; p[31]=0x60; }
 }
 static void present_position_code(uint8_t *p,bool jp)
 {
@@ -111,6 +124,10 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
     uint8_t mapper_actual[sizeof mapper_code];
     if (!code(t,n,md5,base,0x68,jp?0x5de3u:0x5de5u,mapper_actual,sizeof mapper_actual) ||
         memcmp(mapper_code,mapper_actual,sizeof mapper_actual)) return false;
+    uint8_t display_code[sizeof nested_display_jp], display_actual[sizeof nested_display_jp];
+    nested_display_code(display_code,jp);
+    if (!code(t,n,md5,base,0x6e,0xd647,display_actual,sizeof display_actual) ||
+        memcmp(display_code,display_actual,sizeof display_actual)) return false;
     uint8_t nested_code[sizeof nested_present_jp], nested_actual[sizeof nested_present_jp];
     nested_present_code(nested_code,jp);
     if (!code(t,n,md5,base,0x69,0xc14a,nested_actual,sizeof nested_actual) ||
@@ -637,6 +654,43 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         default: return THERON_MAIN_INIT_INVALID;
         }
 
+    } else if (f.inner && f.target==0xd0eau &&
+               ((c.pc>=0xd0eau && c.pc<=0xd13eu) ||
+                (c.pc>=(s->wrapper_pc==0x45ddu?0x5a74u:0x5a76u) &&
+                 c.pc<=(s->wrapper_pc==0x45ddu?0x5abcu:0x5abeu)))) {
+        unsigned used=0;
+        NEED(theron_v1_native_selected_display_step(b,&c,&used,s->wrapper_pc==0x45ddu));
+        n=used;
+    } else if (f.target==0xd5c7u && c.pc>=0xd647u && c.pc<=0xd665u) {
+        bool jp=s->wrapper_pc==0x45ddu;
+        uint8_t bytes[sizeof nested_display_jp];
+        nested_display_code(bytes,jp);
+        NEED(f.active && !f.inner && b->mpr[6]==0x6eu &&
+             match(b,0xd647,bytes,sizeof bytes));
+        const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,0x7e,0x40};
+        for(unsigned j=0;j<sizeof frame;j++)
+            NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+j+1u)),&v) && v==frame[j]);
+        switch(c.pc) {
+        case 0xd647: NEED(wr(b,0xd668,c.x)); c.pc+=3; n=5; break;
+        case 0xd64a: NEED(wr(b,0xd669,c.y)); c.pc+=3; n=5; break;
+        case 0xd64d: NEED(rd(b,0x20b8,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xd64f: NEED(wr(b,0x208a,c.a)); c.pc+=2; n=4; break;
+        case 0xd651: NEED(wr(b,0x208b,0)); c.pc+=2; n=4; break;
+        case 0xd653:
+            NEED(call(b,&c,s->wrapper_pc)); f.inner=true; f.inner_saved_mpr=b->mpr[6]; n=7; break;
+        case 0xd658: c.a=c.x; nz(&c,c.a); ++c.pc; n=2; break;
+        case 0xd659: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 0xd65a: adc(&c,0xf3); c.pc+=2; n=2; break;
+        case 0xd65c: NEED(wr(b,0xd66a,c.a)); c.pc+=3; n=5; break;
+        case 0xd65f: c.a=0; /* CLA preserves flags */ ++c.pc; n=2; break;
+        case 0xd660: adc(&c,0x27); c.pc+=2; n=2; break;
+        case 0xd662: NEED(wr(b,0xd66b,c.a)); c.pc+=3; n=5; break;
+        case 0xd665:
+            NEED(call(b,&c,jp?0x5e3au:0x5e60u)); n=7;
+            f.external_resume_pc=jp?0x5e3au:0x5e60u;
+            result=THERON_MAIN_INIT_FAR_CHILD; break;
+        default: return THERON_MAIN_INIT_INVALID;
+        }
     } else if (f.inner && f.target==0xc14au && b->mpr[6]==0x69u &&
                c.pc>=0xc14au && c.pc<=0xc187u) {
         bool jp=s->wrapper_pc==0x45ddu;
@@ -1051,6 +1105,8 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
                  (uint16_t)(lo|((unsigned)hi<<8))==f.target && call(b,&c,f.target)); n=7;
             if (f.startup) {
                 NEED(f.target==0xdd99u && b->mpr[6]==0x6eu);
+            } else if(f.inner && f.target==0xd0eau && b->mpr[6]==0x6cu) {
+                /* The selected display call remains under main init. */
             } else if(f.inner && f.target==0xc14au && b->mpr[6]==0x69u) {
                 /*  calls the nested bank-9 presentation target. */
             } else if(f.target!=0xd570u && f.target!=s->upload_pc && f.target!=s->draw_pc) {
@@ -1067,8 +1123,10 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
             if(f.inner && f.target==0xc14au) {
                 NEED(c.pc==0xd647u && b->mpr[6]==0x6eu);
                 f.inner=false; f.target=0xd5c7u;
-                f.external_resume_pc=c.pc;
-                result=THERON_MAIN_INIT_FAR_CHILD;
+                /* Continue with the next selected display call. */
+            } else if(f.inner && f.target==0xd0eau) {
+                NEED(c.pc==0xd658u && b->mpr[6]==0x6eu);
+                f.inner=false; f.target=0xd5c7u;
             } else if(f.inner) f.inner=false; else {
                 f.active=false;
                 if (f.startup) {

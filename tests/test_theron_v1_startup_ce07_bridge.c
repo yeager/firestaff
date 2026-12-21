@@ -264,6 +264,87 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
         jp?0x04:0x07,0x42,0x3f,0x40};
     memcpy(ram+0x1f3,frame,sizeof frame);
+    if(!jp && !poison_tii) {
+        uint8_t saved_ram[8192], saved_mpr[8];
+        memcpy(saved_ram,ram,sizeof saved_ram); memcpy(saved_mpr,host.bus.mpr,8);
+        const uint8_t live[]={0xe7,0xd1,0xcd,0xd1,0x7d,0x45,0x5c,0xd1,
+          0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,
+          0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        ram[0x1dd]=0x2c; ram[0x1de]=0xd1; ram[0x1df]=3;
+        memcpy(ram+0x1e0,live,sizeof live);
+        host.bus.mpr[3]=0x6f; host.bus.mpr[4]=0x70;
+        host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x6c;
+        TheronV1NativeBootBridge *route=calloc(1,sizeof *route); assert(route);
+        TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={.line=&line};
+        TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+        assert(vdc); theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+        route->stage.runtime.host=host;
+        TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+        route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
+        route->phase=BOOT_LOADED; route->startup_ready=true;
+        route->startup_far_source.jp=false; route->speed=THERON_CPU_CLOCK_HIGH;
+        rh->cpu=(TheronV1ColdCpu){.pc=0x5a76,.sp=0xdc,.p=1,.a=0x0a,.x=0xaf};
+        assert(startup_us_display_divide_frame(&rh->bus));
+        ram[0x1ed]^=1u;
+        assert(!startup_us_display_divide_frame(&rh->bus));
+        ram[0x1ed]^=1u;
+        unsigned n=0;
+        while(rh->cpu.pc!=0xd12du && n++<20000u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(route->remaining);
+        }
+        assert(n<20000u && rh->cpu.sp==0xde && route->startup_low_us_draw_active);
+        free(vdc); free(route);
+        memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
+    }
+    if(!jp && !poison_tii) {
+        uint8_t saved_ram[8192],saved_mpr[8];
+        memcpy(saved_ram,ram,sizeof saved_ram); memcpy(saved_mpr,host.bus.mpr,8);
+        const uint8_t outer[]={0xab,0x4e,0xcd,0xd1,0x7d,0x45,0x5c,0xd1,
+          0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,
+          0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(ram+0x1e0,outer,sizeof outer);
+        ram[0x1df]=0x70;
+        host.bus.mpr[3]=0x6f; host.bus.mpr[4]=0x70;
+        host.bus.mpr[5]=0x71; host.bus.mpr[6]=0x6c;
+        TheronV1NativeBootBridge *route=calloc(1,sizeof *route); assert(route);
+        TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={.line=&line};
+        TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+        assert(vdc); theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+        route->stage.runtime.host=host;
+        TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+        route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
+        route->phase=BOOT_LOADED; route->startup_ready=true;
+        route->startup_far_source.jp=false; route->speed=THERON_CPU_CLOCK_HIGH;
+        rh->cpu=(TheronV1ColdCpu){.pc=0x5e78,.sp=0xdb,.p=0};
+        assert(lus_display_second_owns(&rh->bus,&rh->cpu));
+        ram[0x1e2]^=1; assert(!lus_display_second_owns(&rh->bus,&rh->cpu)); ram[0x1e2]^=1;
+        size_t codeoff=0x1e78u;
+        cd[codeoff]^=1; assert(!lus_display_second_owns(&rh->bus,&rh->cpu)); cd[codeoff]^=1;
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(rh->cpu.pc==0xa319 && rh->cpu.sp==0xd9 && route->remaining==21 &&
+          ram[0x1da]==0x7a && ram[0x1db]==0x5e);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(rh->cpu.pc==0xa2fe && rh->cpu.sp==0xd7 && route->remaining==24);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(rh->cpu.pc==0xa300 && rh->cpu.y==3 && route->remaining==6);
+        free(vdc); free(route);
+        memcpy(ram,saved_ram,sizeof saved_ram); memcpy(host.bus.mpr,saved_mpr,8);
+    }
     if(jp) {
         /* Actual second-outline frame observed at the horizontal return.
          * Exercise both exit and another row through the public bridge. */
@@ -3170,10 +3251,10 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 startup_jp_display_wrapper_frame(&ph->bus));
                             TheronV1ColdCpu copy=ph->cpu; unsigned cycles=0;
                             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21ec,0x68));
-                            assert(!startup_jp_display_divide_step(&ph->bus,&copy,&cycles));
+                            assert(!startup_jp_display_divide_step(&ph->bus,&copy,&cycles,false));
                             assert(theron_v1_scene_cold_bus_write(&ph->bus,0x21ec,0x69));
                             assert(startup_jp_display_divide_frame(&ph->bus));
-                            assert(startup_jp_display_divide_step(&ph->bus,&copy,&cycles) &&
+                            assert(startup_jp_display_divide_step(&ph->bus,&copy,&cycles,false) &&
                                 copy.pc==0x5a76u && cycles==2u);
                         }
                     }

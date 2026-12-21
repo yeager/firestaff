@@ -7,6 +7,12 @@
 #include "theron_v1_host_pointer_pad.h"
 #include "theron_v1_host_inventory_view.h"
 
+/* Execute the authenticated $D0EA display routine and its decimal helper
+ * under the selected scene's nested far-call frame. The caller clocks each
+ * instruction and owns the enclosing far return. */
+bool theron_v1_native_selected_display_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+
 typedef struct TheronV1NativeBootBridge TheronV1NativeBootBridge;
 enum { THERON_NATIVE_LOADED_TRACE_MAX = 64 };
 /* One attempted instruction in the loaded source executor. */

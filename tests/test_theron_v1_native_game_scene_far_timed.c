@@ -283,20 +283,37 @@ static void run(const char *path,const char *md5,unsigned mode)
         assert(host.bus.mpr[6]==0x69 && game.scene_init_active && game.scene_init.inner);
         assert(host.cpu.pc==((mode&2u)?0xc17fu:0xc174u));
         assert(ram[0xba]==((mode&1u)?0x0f:0x15));
-        for(unsigned j=0;j<100;j++) {
+        bool display=false,decimal=false,display_return=false;
+        bool display_empty=false,display_nonempty=false;
+        for(unsigned j=0;j<4000;j++) {
+            if(host.cpu.pc==0xd653u) {
+                ram[0x8a]=mode==26?0:(mode&1u)?0x23:0x07;
+                ram[0x8b]=mode==26?0:(mode&1u)?1:0;
+            }
+            if(host.cpu.pc==0xd115u) display_empty=true;
+            if(host.cpu.pc==0xd123u) display_nonempty=true;
+            if(host.cpu.pc==0xd0eau && host.bus.mpr[6]==0x6c) display=true;
+            if(host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5a74u:0x5a76u)) decimal=true;
+            if(host.cpu.pc==0xd658u && host.bus.mpr[6]==0x6e) display_return=true;
             r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
             if(r==THERON_NATIVE_GAME_TIMED_FRAME)
                 assert(theron_v1_host_audio_clock_next_frame(&bridge));
             else if(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL) break;
             else if(r!=THERON_NATIVE_GAME_TIMED_STEP) {
                 fprintf(stderr,"after dispatch r=%d pc=%04x sp=%02x sub=%u phase=%u m6=%02x inner=%u target=%04x j=%u\n",
-                  r,host.cpu.pc,host.cpu.sp,game.scene_init_subphase,game.scene_phase,host.bus.mpr[6],game.scene_init.inner,game.scene_init.target,j); assert(0);
+                  r,host.cpu.pc,host.cpu.sp,game.scene_init_subphase,game.scene_phase,host.bus.mpr[6],game.scene_init.inner,game.scene_init.target,j);
+                for(unsigned z=1;z<=16;z++) fprintf(stderr,"%02x ",ram[0x100u+(uint8_t)(host.cpu.sp+z)]);
+                fputc(10,stderr); assert(0);
             }
             int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
             while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         }
-        assert(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL && host.cpu.pc==0xd647u && host.bus.mpr[6]==0x6eu);
+        assert(r==THERON_NATIVE_GAME_TIMED_MAIN_CALL && host.bus.mpr[6]==0x6eu);
         assert(!game.scene_init.inner && game.scene_init.target==0xd5c7u);
+        assert(display && display_return);
+        if(mode==26) assert(display_empty && !display_nonempty && !decimal);
+        else assert(display_nonempty && !display_empty && decimal);
+        assert(host.cpu.pc==(init.wrapper_pc==0x45ddu?0x5e3au:0x5e60u));
         free(track); free(ram); free(cd); free(vdc);
         puts("Timed native nested presentation: original dispatcher handoff"); return;
     }

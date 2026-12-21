@@ -322,6 +322,40 @@ static bool run(const char *path,const char *md5,bool jp)
      } else CHECK(gr_jp_selected_return_step(&x,&a,&cycles) && cycles);
     }
     CHECK(a.pc==0xd1d5u && a.sp==0xe3u && x.mpr[5]==0x70u);
+    /* The descriptor byte is writable. Preserve it and poison the
+     * destination independently of the original source bytes. */
+    {
+     uint8_t prior=rd(&x,0xd1ebu), lo=rd(&x,0x20bau), hi=rd(&x,0x20bbu);
+     uint8_t before=rd(&x,0x2089u), after=rd(&x,0x208cu);
+     uint8_t sum=(uint8_t)(prior+0x18u);
+     wr(&x,0x208au,(uint8_t)~lo); wr(&x,0x208bu,(uint8_t)~hi);
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==5 && a.pc==0xd1d8u);
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==2 && a.pc==0xd1d9u);
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==2 && a.pc==0xd1dbu && a.a==sum);
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==5 && a.pc==0xd1deu &&
+           rd(&x,0xd1ebu)==sum);
+     CHECK(gr_jp_selected_caller_tii(&tia,&x,&a,3u));
+     do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+     while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+     CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xd1e5u &&
+           rd(&x,0x208au)==lo && rd(&x,0x208bu)==hi &&
+           rd(&x,0x2089u)==before && rd(&x,0x208cu)==after);
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==7 &&
+           a.pc==0xd0eau && a.sp==0xe1u && rd(&x,0x21e2u)==0xe7u &&
+           rd(&x,0x21e3u)==0xd1u);
+     /* Return the actual JSR frame, then enter the next selected glyph
+      * wrapper with its distinct $D1EA return word. */
+     {uint8_t l=pop(&x,&a),h=pop(&x,&a);
+      CHECK((l|((unsigned)h<<8))==0xd1e7u);
+      a.pc=0xd1e8u;}
+     CHECK(gr_jp_selected_caller_step(&x,&a,&cycles) && cycles==7 &&
+           a.pc==0x5e3au && a.sp==0xe1u && rd(&x,0x21e2u)==0xeau);
+     {unsigned n=0;
+      while(a.pc!=0xa47du && n++<100u)
+       CHECK(gr_jp_selected_wrapper_step(&x,&a,&cycles) && cycles);
+      CHECK(a.pc==0xa47du && gr_jp_selected_tile_frame(&x,&a));}
+     wr(&x,0xd1ebu,prior);
+    }
     wr(&x,0xd1d2u,prior_inline);
    }
    free(vdc);
