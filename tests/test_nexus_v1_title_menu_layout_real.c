@@ -576,6 +576,7 @@ int main(void)
         Nexus_V1_RetailTitleMenuState state;
         for (row = 0; row < 3; ++row) {
             unsigned target;
+            int marker_tested = 0;
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, 0, sprites, 5))
                 return 1;
             for (target = 0; target < 3; ++target) {
@@ -605,6 +606,43 @@ int main(void)
                     &state, sprites, 5, label_x[0], label_y[0]) !=
                 NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT ||
                 state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+            if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, 0, sprites, 5))
+                return 1;
+            for (i = 0; i < 5; ++i) {
+                if (sprites[i].sprite_id >= 0x336U && sprites[i].sprite_id <= 0x344U &&
+                    sprites[i].control_flags == 0x10U) {
+                    Nexus_V1_TitleMenuLayoutSprite saved = sprites[i];
+                    sprites[i].control_flags = 0;
+                    if (nexus_v1_retail_title_menu_select_layout_pointer(
+                            &state, sprites, 5, label_x[0], label_y[0]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT ||
+                        state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+                    sprites[i] = saved;
+                    sprites[i].sprite_id = saved.sprite_id == 0x344U ? 0x343U : saved.sprite_id + 1U;
+                    if (nexus_v1_retail_title_menu_select_layout_pointer(
+                            &state, sprites, 5, label_x[0], label_y[0]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT) return 1;
+                    sprites[i] = saved;
+                    sprites[i].width = 23;
+                    if (nexus_v1_retail_title_menu_select_layout_pointer(
+                            &state, sprites, 5, label_x[0], label_y[0]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT) return 1;
+                    marker_tested = 1;
+                }
+            }
+            if (!marker_tested) return 1;
+        }
+        for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
+            for (row = 0; row < 3; ++row) {
+                nexus_v1_retail_title_menu_init(&state);
+                state.menu_active = 1;
+                state.selection = (Nexus_V1_RetailTitleMenuSelection)row;
+                if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5) ||
+                    nexus_v1_retail_title_menu_select_layout_pointer(
+                        &state, sprites, 5, label_x[row], label_y[row]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED ||
+                    state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+            }
         }
     }
     {

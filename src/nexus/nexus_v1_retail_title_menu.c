@@ -286,6 +286,8 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
     const Nexus_V1_TitleMenuLayoutSprite *labels[3] = {NULL, NULL, NULL};
     size_t i;
     int row, hit = -1;
+    unsigned marker_flags = 0;
+    uint16_t marker_id = 0;
     if (!retail_title_menu_state_valid(state) || !layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
         state->menu_active != 1 || state->configuration_active != 0 ||
         state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
@@ -294,8 +296,19 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
     for (i = 0; i < count; ++i) {
         const Nexus_V1_TitleMenuLayoutSprite *sprite = &layout[i];
-        if (sprite->sprite_id >= 0x336U && sprite->sprite_id <= 0x344U)
+        if (sprite->sprite_id >= 0x336U && sprite->sprite_id <= 0x344U) {
+            unsigned flag;
+            if (sprite->width != 24U || sprite->height != 24U ||
+                (sprite->control_flags != 0 && sprite->control_flags != 0x10U) ||
+                (marker_id && marker_id != sprite->sprite_id))
+                return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+            flag = sprite->control_flags ? 2U : 1U;
+            if (marker_flags & flag)
+                return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
+            marker_flags |= flag;
+            marker_id = sprite->sprite_id;
             continue;
+        }
         if (sprite->sprite_id < 0x330U || sprite->sprite_id > 0x335U)
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
         row = (sprite->sprite_id - 0x330U) / 2U;
@@ -305,6 +318,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
         labels[row] = sprite;
     }
+    if (marker_flags != 3U) return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
     for (row = 0; row < 3; ++row) {
         const Nexus_V1_TitleMenuLayoutSprite *a = labels[row];
         int other;

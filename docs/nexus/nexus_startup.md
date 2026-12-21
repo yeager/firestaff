@@ -2536,6 +2536,12 @@ the admitted layout's sprite IDs. It checks the selected label, dimensions
 and control flags before drawing. The real-media test also verifies that an
 invalid control flag leaves the framebuffer unchanged.
 
+Pointer selection checks both marker sprites for matching frame IDs,
+24-by-24 dimensions and complementary control flags. The retail layout
+test covers all three selections across all 15 marker frames and rejects
+damaged marker pairs. The title pointer cannot change the underlying
+selection while Configuration is active.
+
 ### Committed retail start and runtime handoff
 
 A loaded New Game with a ready dungeon-start receipt proceeds to the DGN
