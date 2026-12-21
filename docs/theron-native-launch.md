@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the selected JP bank restoration to $DB31 and
+the US glyph continuation through $D1E8. Strict replay reaches JP $DB31
+at frame 3380 and US $A319 at frame 3143 with zero position changes.
+
 Original-media tests cover the second JP coordinate and US glyph return
 through $5E7B. Strict replay reaches JP $4578 at frame 3380 and US $A319
 at frame 3143 with zero position changes.

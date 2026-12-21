@@ -241,7 +241,8 @@ static void lowdiv_bridge_test(TheronV1SceneColdHost *host,bool jp)
 
 /* Compare public bridge routing with the selected display owner using
  * the actual post-reverse frame and original regional code. */
-static void selected_display_bridge_test(TheronV1SceneColdHost *host)
+static void selected_display_bridge_test(TheronV1SceneColdHost *host,
+    const uint8_t *raw,size_t len,const char *md5)
 {
     uint8_t *ram=host->bus.storage.main_ram, original[8192], reference[8192];
     memcpy(original,ram,sizeof original);
@@ -264,7 +265,8 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host)
     TheronV1SceneColdHost *rh=&route->stage.runtime.host;
     route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
     route->phase=BOOT_LOADED; route->startup_ready=true;
-    route->startup_far_source.jp=true; route->speed=THERON_CPU_CLOCK_HIGH;
+    assert(theron_v1_startup_far_source_read(raw,len,md5,&route->startup_far_source));
+    route->speed=THERON_CPU_CLOCK_HIGH;
     rh->bus.mpr[0]=0xff; rh->bus.mpr[1]=0xf8; rh->bus.mpr[2]=0x68;
     rh->bus.mpr[3]=0x6f; rh->bus.mpr[4]=0x70; rh->bus.mpr[5]=0x70;
     rh->bus.mpr[6]=0x6c; rh->bus.mpr[7]=0;
@@ -299,6 +301,7 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host)
      * outer-frame predicate. $D1A2/$D1A4 belong to the selected
      * continuation in that case, not to the $D15B caller. */
     for(unsigned variant=0;variant<2;variant++) {
+        rh->bus.mpr[6]=0x6cu;
         memcpy(ram,original,sizeof original);
         rh->bus.mpr[5]=0x70;
         memcpy(ram+0x1e8,frame+6,sizeof frame-6);
@@ -432,6 +435,50 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host)
         }
         assert(steps<20000u && rh->cpu.sp==0xe5u && rh->bus.mpr[5]==0x70u &&
                gr_word(&rh->bus,0x21e6,variant?0xd19eu:0xd184u));
+        /* The composed fixture starts after the outer far call. Seed its
+         * saved-context length, which normally comes from the gateway's
+         * RAM length table before this fixture begins. */
+        ram[0x2ffu]=7u;
+        /* Restore the live selected mapper frame and resume the second
+         * coordinate setup. The helper uses the authentic saved context. */
+        steps=0;
+        uint16_t resume=variant?0xd19fu:0xd185u;
+        while(rh->cpu.pc!=resume && steps++<200u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+            if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "live restore pc=%04x sp=%02x result=%d step=%u\n",
+                rh->cpu.pc,rh->cpu.sp,result,steps);
+            assert(result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<200u && rh->cpu.sp==0xe7u && rh->bus.mpr[5]==0x70u &&
+               gr_word(&rh->bus,0x21e8,0x4577u));
+        steps=0;
+        while(rh->cpu.pc!=0x4622u && steps++<20000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+            if(result!=THERON_BOOT_BRIDGE_STEP) {
+            }
+            if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "live setup pc=%04x sp=%02x result=%d step=%u\n",
+                rh->cpu.pc,rh->cpu.sp,result,steps);
+            assert(result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<20000u && rh->cpu.sp==0xebu && rh->bus.mpr[6]==0x6cu);
+        steps=0;
+        while(rh->cpu.pc!=0xdb31u && steps++<30u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+            if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "live bank restore pc=%04x sp=%02x result=%d step=%u\n",
+                rh->cpu.pc,rh->cpu.sp,result,steps);
+            assert(result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<30u && rh->cpu.sp==0xeeu && rh->bus.mpr[6]==0x6au &&
+               route->startup_phase==START_IDLE);
+
+
+
     }
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
@@ -670,7 +717,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     host.bus.storage.write_other=test_write_io;
     lowdiv_bridge_test(&host,jp);
     cd[0x36]=jp?0x4a:0x50;
-    if(jp) selected_display_bridge_test(&host);
+    if(jp) selected_display_bridge_test(&host,raw,(size_t)len,md5);
     assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
     cd[0x36]=jp?0x4a:0x50;
     if(jp) {
@@ -814,7 +861,11 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             TheronV1AdpcmSchedule saved_audio=audio;
             TheronV1VdcDisplayClock saved_display=display;
             steps=0;
-            while(rh->cpu.pc!=0x5e7bu && steps++<20000u) {
+            while(rh->cpu.pc!=0xd1d5u && steps++<20000u) {
+                if(rh->cpu.pc==0x5e7bu) {
+                    assert(rh->cpu.sp==0xddu && lus_live_finish_outer(&rh->bus));
+                    ram[0x1e4]^=1; assert(!lus_live_finish_outer(&rh->bus)); ram[0x1e4]^=1;
+                }
                 route->remaining=0;
                 TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
                 if(rr==THERON_BOOT_BRIDGE_FRAME) {
@@ -822,7 +873,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 }
                 assert(rr==THERON_BOOT_BRIDGE_STEP);
             }
-            assert(steps<20000u && rh->bus.mpr[6]==0x6cu);
+            assert(steps<20000u && rh->bus.mpr[5]==0x70u && rh->bus.mpr[6]==0x6cu && rh->cpu.sp==0xe3u);
             *route=*saved_route; *vdc=*saved_vdc;
             line=saved_line; clock=saved_clock; audio=saved_audio; display=saved_display;
             free(saved_vdc); free(saved_route);

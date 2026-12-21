@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron live regional bank and glyph return coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected regional handoff coverage. Strict gameplay remains partial.
 
 - Extend native Theron regional live glyph return coverage. Strict gameplay remains partial.
