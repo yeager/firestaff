@@ -3742,6 +3742,9 @@ inputs. The caller still owns traversal and the bounds-copy boundary.
 upper selections at `06089E32..06089E8C`. The same verifier checks both
 stores against SH-2 using captured bounds and signed edge cases. The live
 traversal still supplies the four candidate endpoints.
+The verifier also replays the unmodified retail snapshot's two node records
+and compares the complete resulting RAM with the native node-endpoint
+operation when a native library is supplied.
 `nexus_v1_scene_context_finalize` copies the completed endpoints or the
 saved override pair at `060970B8/BC` into the renderer bounds. The verifier
 compares both paths against the retail instructions. Invalid depth bounds
