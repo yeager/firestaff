@@ -5,8 +5,11 @@
   icons and the photographed later dungeon artifacts remain open.
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
+- Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
 
-- Preserve the native orientation of the outer DM1 D3 floor ornaments.
+- Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.
+
+- Restore the PC34 D3R2 floor-ornament flip required by the I34E source branch.
 
 - Draw the native DM2 DOS inventory mouth glyph before the eye glyph.
 

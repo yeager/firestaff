@@ -57344,10 +57344,8 @@ static int m11_csb_amiga_top_row_pointer(
                 return 1;
             }
         }
-        /* G0448 C083 and G0449 C011 both cover C002_SCREEN.
-         * Leave unmatched primary boxes to the shared secondary dispatch,
-         * which toggles the leader in movement mode or closes inventory.
-         * MEDIA720 selects this table for A31/A33/A35 (COMMAND.C:375-412). */
+        /* G0449 C011 closes inventory anywhere on C002_SCREEN.
+         * MEDIA720 has no G0448 C083 row in movement mode. */
     }
     return 0;
 }
@@ -57430,8 +57428,8 @@ static int m11_csb_fmtowns_top_row_pointer(
             }
         }
         /* G0447 has no right-button entry beyond C151..C154.
-         * Let G0448 C083 or G0449 C011 own the remaining screen
-         * (COMMAND.C:404,412), including the formation-icon area. */
+         * G0449 C011 owns the remaining screen only with inventory open;
+         * MEDIA730/731 omit G0448 C083 (COMMAND.C:396-412). */
     }
     return 0;
 }
@@ -58617,23 +58615,28 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             return amiga_top_row_result;
         }
     }
-    /* COMMAND.C G0448 has no C083 secondary right-click row for
-     * MEDIA720 Amiga CSB. G0447 still owns the status boxes above,
-     * and G0449 owns C011 when the inventory is open. Do not let the
-     * remaining movement-page clicks reach the PC34 C002 route. */
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        !state->inventoryPanelActive &&
-        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
-        !(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
-        return M11_GAME_INPUT_IGNORED;
-    }
     {
         M11_GameInputResult fmtowns_top_row_result;
         if (m11_csb_fmtowns_top_row_pointer(state, x, y, buttonMask,
                                             &fmtowns_top_row_result)) {
             return fmtowns_top_row_result;
         }
+    }
+    /* COMMAND.C G0448 omits C083 for MEDIA720 and MEDIA730/731.
+     * G0447 status boxes were resolved above; G0449 C011 closes the
+     * inventory anywhere on C002_SCREEN. Do not reinterpret a remaining
+     * movement-page right click through the PC34 C083 table. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        (m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+         m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) &&
+        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
+        !(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        if (state->inventoryPanelActive && x >= 0 && x < 320 && y >= 0 && y < 200) {
+            M11_GameView_ToggleInventoryPanel(state);
+            return state->inventoryPanelActive
+                ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
     }
 
     /* CSB's live mouse route is the same source-owned G0448 command surface

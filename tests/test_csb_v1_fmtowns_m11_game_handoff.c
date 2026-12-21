@@ -9457,17 +9457,27 @@ int main(int argc, char **argv)
                     M11_GameView_ToggleInventoryPanel(&view);
                 }
             }
-            /* G0447 has no right-button formation-icon entry.
-             * G0448 C083 opens the leader's inventory anywhere on
-             * screen; G0449 C011 closes it on the next right click. */
+            /* G0447 owns the status boxes. F31 G0448 has no C083;
+             * G0449 C011 closes inventory anywhere on screen. */
             if (live_profile && !view.inventoryPanelActive) {
                 int leader = live_profile->runtime.leader_index;
-                M11_GameInputResult opened = M11_GameView_HandlePointerButton(
+                M11_GameInputResult miss = M11_GameView_HandlePointerButton(
                     &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                CHECK(miss == M11_GAME_INPUT_IGNORED && !view.inventoryPanelActive,
+                      "F31 movement right-click on the icon grid is ignored");
+                if (leader >= 0 && leader < 4) {
+                    miss = M11_GameView_HandlePointerButton(
+                        &view, 69 * leader + 67, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(miss == M11_GAME_INPUT_IGNORED && !view.inventoryPanelActive,
+                          "F31 movement right-click in the status seam is ignored");
+                }
+                M11_GameInputResult opened = M11_GameView_HandlePointerButton(
+                    &view, leader >= 0 && leader < 4 ? 69 * leader + 66 : 10,
+                    12, DM1_V1_MOUSE_MASK_RIGHT_PC34);
                 CHECK(leader >= 0 && opened == M11_GAME_INPUT_REDRAW &&
                           view.inventoryPanelActive &&
                           view.dm1InventoryChampionOrdinal == leader + 1,
-                      "F31 right-click on the icon grid opens the leader inventory");
+                      "F31 right-click on the status box opens its inventory");
                 if (view.inventoryPanelActive) {
                     M11_GameInputResult closed = M11_GameView_HandlePointerButton(
                         &view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34);

@@ -146,13 +146,13 @@ int main(void)
                     side, ornament, 48, 23, &plan);
                 expect_int("outer.plan", ok, 1);
                 if (!ok) continue;
-                expect_int("outer.no_flip", plan.flipHorizontal, 0);
+                expect_int("outer.i34e.flip", plan.flipHorizontal, side > 0);
                 expect_int("outer.source_left",
                     dm1_v1_floor_ornament_source_x_pc34(
-                        48, 0, plan.flipHorizontal), 0);
+                        48, 0, plan.flipHorizontal), side > 0 ? 47 : 0);
                 expect_int("outer.source_right",
                     dm1_v1_floor_ornament_source_x_pc34(
-                        48, 47, plan.flipHorizontal), 47);
+                        48, 47, plan.flipHorizontal), side > 0 ? 0 : 47);
             }
         }
         expect_int("ordinary.right.still_flips",

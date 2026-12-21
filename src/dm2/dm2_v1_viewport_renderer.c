@@ -199,6 +199,33 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class)
     }
 }
 
+int dm2_v1_viewport_g1_stair_direct_platform(int platform)
+{
+    /* Mega CD uses GDAT fallback composition for graphics sets without
+     * direct stair fields. Do not bind the direct-only renderer there. */
+    switch (platform) {
+    case DM2_PLATFORM_PC_EN:
+    case DM2_PLATFORM_PC_FR:
+    case DM2_PLATFORM_PC_JEWEL:
+    case DM2_PLATFORM_FMTOWNS_JA:
+    case DM2_PLATFORM_MAC_EN:
+    case DM2_PLATFORM_MAC_FR:
+    case DM2_PLATFORM_AMIGA_EN:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw)
+{
+    /* SKWINSPX skguivwp.cpp:2660-2672, SUMMARIZE_STONE_ROOM
+     * case 3. Bit 3 selects the axis later in DRAW_DUNGEON_TILES. */
+    if (square_bytes != 1 || raw < 0 || raw > 255 || (raw >> 5) != 3)
+        return -1;
+    return (raw & 4) ? DM2_SQUARE_STAIRS_DOWN : DM2_SQUARE_STAIRS_UP;
+}
+
 int dm2_v1_viewport_project_map_to_sprite(
     int map_x,
     int map_y,

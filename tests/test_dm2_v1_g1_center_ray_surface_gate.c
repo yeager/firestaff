@@ -2,6 +2,7 @@
  * Source: skproject/SKWIN/DME.h::tileTypeIndex -> c_gui_vp.cpp DRAW_WALL. */
 
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_boot.h"
 #include "dm2_v1_world_model.h"
 
 #include <stdio.h>
@@ -53,6 +54,33 @@ int main(void)
         dm2_v1_viewport_g1_tile_class_to_square_type(7u) != DM2_SQUARE_WALL ||
         dm2_v1_viewport_g1_tile_class_to_square_type(2u) >= 0) {
         fputs("FAIL: G1 tileTypeIndex mapping widened or inverted\n", stderr);
+        return 1;
+    }
+
+    for (int platform = 0; platform < DM2_PLATFORM_COUNT; ++platform) {
+        if (dm2_v1_viewport_g1_stair_direct_platform(platform) !=
+            (platform != DM2_PLATFORM_MEGACD_JA)) {
+            fputs("FAIL: direct stair edition gate\n", stderr);
+            return 1;
+        }
+    }
+    if (dm2_v1_viewport_g1_stair_direct_platform(-1) ||
+        dm2_v1_viewport_g1_stair_direct_platform(DM2_PLATFORM_COUNT)) {
+        fputs("FAIL: invalid stair edition\n", stderr);
+        return 1;
+    }
+
+    /* SKWINSPX SUMMARIZE_STONE_ROOM case 3 uses bit 2 for the
+     * direction and retains bit 3 for the later axis selection. */
+    if (dm2_v1_viewport_g1_stair_tile_type(1, 0x60) != DM2_SQUARE_STAIRS_UP ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x64) != DM2_SQUARE_STAIRS_DOWN ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x68) != DM2_SQUARE_STAIRS_UP ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x6c) != DM2_SQUARE_STAIRS_DOWN ||
+        dm2_v1_viewport_g1_stair_tile_type(2, 0x68) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, -1) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x100) >= 0 ||
+        dm2_v1_viewport_g1_stair_tile_type(1, 0x48) >= 0) {
+        fputs("FAIL: source byte stair classification\n", stderr);
         return 1;
     }
 

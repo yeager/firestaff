@@ -4563,6 +4563,9 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             map_x, map_y);
         int square_type = dm2_v1_dungeon_get_square_type(
             dd, rt->dungeon_level, map_x, map_y);
+        int stair_type = dm2_v1_viewport_g1_stair_direct_platform(
+            rt->boot->platform) ?
+            dm2_v1_viewport_g1_stair_tile_type(dd->square_bytes, raw) : -1;
         int type;
         if (raw < 0) continue;
         type = raw & DM2_SQUARE_TYPE_MASK;
@@ -4583,14 +4586,11 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * is set. Closed pits retain the underlying floor. */
             if (((unsigned int)raw >> 5) == 2u)
                 square_type = (raw & 8) ? DM2_SQUARE_PIT : DM2_SQUARE_FLOOR;
-            /* Native Towns stairs use the source tile's axis and detail
-             * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
-            if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell >= 0 &&
-                visible_cells[i].source_cell <= 15 &&
-                ((unsigned int)raw >> 5) == 3u)
-                square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
-                                          DM2_SQUARE_STAIRS_UP;
+            /* All admitted retail byte-tile editions share source class 3.
+             * The native renderer uses the original axis/detail bits. */
+            if (stair_type >= 0 && visible_cells[i].source_cell >= 0 &&
+                visible_cells[i].source_cell <= 15)
+                square_type = stair_type;
             if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
                 square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
@@ -4604,11 +4604,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
             surface->source_map_y = (int16_t)map_y;
-            if (dd->square_bytes == 1 &&
-                rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell >= 0 &&
-                visible_cells[i].source_cell <= 15 &&
-                ((unsigned int)raw >> 5) == 3u) {
+            if (stair_type >= 0 && visible_cells[i].source_cell >= 0 &&
+                visible_cells[i].source_cell <= 15) {
                 surface->square_type = (uint8_t)square_type;
                 surface->towns_stair_source_bound = 1u;
                 surface->g1_terrain_source_tile = (uint8_t)raw;
