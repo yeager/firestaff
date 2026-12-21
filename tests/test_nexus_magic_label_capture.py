@@ -20,7 +20,7 @@ def main():
         return 77
     root = Path(root)
     folder = root / "magic-vdp-frame5"
-    if not (root / "MENU.BPK").is_file() or not folder.is_dir():
+    if not (root / "MENU.BPK").is_file() or not (root / "wram-hi.bin").is_file() or not folder.is_dir():
         return 77
     checked(root / "MENU.BPK", "740ab2a864f04b89cddb172ce2560044fcc8c6a7f98ae2fe50461aa8da886636")
     prefix = "vdp1-{}-vdp2-0-vdp2-{}.bin"
