@@ -1,3 +1,12 @@
+## CSB F31E native message scrolling (2026-12-21)
+
+TEXT.C F0045–F0047 and DRAWMSGA.C F0696 use a synchronous
+seven-pixel scroll and a six-pixel staged row on F31E. The selected
+GRAPHICS.DAT supplies M653. Focused source and DSA tests cover the
+native C015 bitmap and line-feed ordering on trv2. The original
+English M653 record was checked locally. Full interactive raster
+comparison remains open.
+
 ## CSB FM Towns multiline DSA text (2026-12-21)
 
 TEXT.C F0047/F0646 handles embedded line feeds on F31E/J. The DSA text

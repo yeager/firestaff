@@ -3174,3 +3174,8 @@ return boundary without claiming full visual or timing parity.
 Verify F31E/J multiline message raster and scrolling against matching
 original captures. The DSA transaction and row publication have a
 data-free regression test.
+
+## CSB F31E message raster comparison
+
+Compare the source-owned C015 output with matching original captures.
+The focused synthetic tests cover scroll ordering and expiry.

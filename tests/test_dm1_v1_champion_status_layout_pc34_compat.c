@@ -127,6 +127,22 @@ static void test_colors_and_graphics(void) {
     CHECK(gfx[0] == 37 && gfx[1] == 39 && gfx[2] == 38);
 }
 
+static void test_status_name_input_bounds(void) {
+    /* COMMAND.C G0455: inclusive x=0..42, y=0..6, stride 69. */
+    for (int slot = 0; slot < 4; ++slot) {
+        int x = slot * 69;
+        CHECK(dm1_v1_champion_status_name_hit_pc34(slot, x, 0));
+        CHECK(dm1_v1_champion_status_name_hit_pc34(slot, x + 42, 6));
+        CHECK(!dm1_v1_champion_status_name_hit_pc34(slot, x - 1, 0));
+        CHECK(!dm1_v1_champion_status_name_hit_pc34(slot, x + 43, 6));
+        CHECK(!dm1_v1_champion_status_name_hit_pc34(slot, x, 7));
+        CHECK(!dm1_v1_champion_status_name_hit_pc34(slot, x + 20, 10));
+        CHECK(!dm1_v1_champion_status_name_hit_pc34(slot, x + 42, 28));
+    }
+    CHECK(!dm1_v1_champion_status_name_hit_pc34(-1, 0, 0));
+    CHECK(!dm1_v1_champion_status_name_hit_pc34(4, 276, 0));
+}
+
 static void test_damage_and_poison(void) {
     DM1_V1_ChampionStatusRectPc34 r;
     expect_rect(dm1_v1_champion_poison_label_rect_pc34(3, 30, 6, &r),
@@ -175,6 +191,7 @@ int main(void) {
     CHECK(dm1_v1_champion_status_layout_source_evidence_pc34() != 0);
     test_status_boxes();
     test_bars_hands_and_names();
+    test_status_name_input_bounds();
     test_colors_and_graphics();
     test_damage_and_poison();
     printf("dm1_v1_champion_status_layout: %d/%d assertions passed\n",

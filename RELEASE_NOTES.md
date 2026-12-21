@@ -43,6 +43,14 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+- Match DM1 PC champion-name selection hit zones to ReDMCSB.
+
+- Clear DM2 FM Towns squad wells using the source rectangle before drawing icons.
+
+- Restore native CSB FM Towns English message scrolling and staged text.
+
+- Match center footprint orientation to DM1 PC 3.4 source parity.
+
 - Allow CSB FM Towns English and Japanese DSA messages to contain line feeds.
 
 - Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.

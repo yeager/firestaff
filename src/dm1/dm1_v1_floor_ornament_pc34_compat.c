@@ -74,6 +74,19 @@ dm1_v1_floor_ornament_fill_source_plan_pc34(
     return outPlan->blit.width > 0 && outPlan->blit.height > 0;
 }
 
+int dm1_v1_floor_ornament_flip_pc34(int relForward, int relSide,
+                                    int globalOrnamentIndex, int flippedWalls)
+{
+    /* DUNVIEW.C F0108:3977-3985 flips D1R/D2R/D3R unconditionally.
+     * Only C15 footprints also follow G0076 on D1C/D2C/D3C. */
+    if (relForward < 1 || relForward > 3 || relSide < -1 || relSide > 1)
+        return 0;
+    return relSide > 0 ||
+        (relSide == 0 &&
+         globalOrnamentIndex == DM1_FLOOR_ORNAMENT_FOOTPRINTS_INDEX_PC34 &&
+         flippedWalls != 0);
+}
+
 int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
                                         int flipHorizontal)
 {

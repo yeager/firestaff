@@ -23,6 +23,10 @@ typedef struct DM1_FloorOrnamentRenderPlanPc34 {
     DM1_FloorOrnamentBlitPc34 blit;
 } DM1_FloorOrnamentRenderPlanPc34;
 
+/* F0108 flips center footprints when the wall/footprint parity is set. */
+int dm1_v1_floor_ornament_flip_pc34(int relForward, int relSide,
+                                    int globalOrnamentIndex, int flippedWalls);
+
 /* F0791 clips a horizontally flipped native bitmap from its right edge. */
 int dm1_v1_floor_ornament_source_x_pc34(int nativeWidth, int offset,
                                         int flipHorizontal);

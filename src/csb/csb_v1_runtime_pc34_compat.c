@@ -5607,7 +5607,8 @@ int csb_v1_runtime_bind_amiga_message_font(CSB_V1_RuntimeProfile *profile,
     const uint8_t *font, size_t font_size)
 {
     if (!profile || !font || font_size != sizeof(profile->csb_amiga_message_font) ||
-        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI)) return 0;
@@ -5642,9 +5643,16 @@ static void csb_v1_runtime_amiga_print_fragment(CSB_V1_RuntimeProfile *profile,
     }
     if (prepend_line_feed) source[0] = '\n';
     memcpy(source + (prepend_line_feed ? 1u : 0u), text, length + 1u);
-    if (!csb_amiga_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
-            profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
-            source, color, profile->game_time, &waited)) {
+    /* F31E shares the 320x27 C015 geometry and M653 font with
+     * Amiga, but F0696 uses EGB_partScroll rather than VBlank shifts. */
+    int printed = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN
+        ? csb_fmtowns_en_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
+              profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
+              source, color, profile->game_time)
+        : csb_amiga_message_print(&profile->csb_party_text_rows_receipt.amiga_area,
+              profile->csb_amiga_message_font, sizeof(profile->csb_amiga_message_font),
+              source, color, profile->game_time, &waited);
+    if (!printed) {
         /* Do not present stale native pixels when a source fragment cannot
          * be represented. The existing receipt remains available. */
         profile->csb_party_text_rows_receipt.amiga_bound = 0;
