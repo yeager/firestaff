@@ -175,6 +175,8 @@ int main(int argc, char **argv)
             : INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth))) {
         fprintf(stderr, "Platform session installation failed\n"); goto done;
     }
+    if (bootstrapped && !nexus_v1_title_session_render_scene(&title,
+            previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped && getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR")) {
         Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
         const char *root = getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR");
@@ -186,6 +188,9 @@ int main(int argc, char **argv)
             title.owned_scene_session == old &&
             nexus_v1_title_session_install_from_bootstrap_engine(boot, &title, engine,
                 0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity);
+        if (installed)
+            installed = nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) &&
+                !memcmp(pixels, previous_pixels, sizeof(pixels));
         if (installed && getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
             Nexus_TitleScreen capture = {0};
             capture.retail_menu_source_bytes = title_bin;
@@ -207,6 +212,9 @@ int main(int argc, char **argv)
     boot = NULL;
     previous = title.owned_scene_session;
     if (!previous || !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels))) goto done;
+    if (bootstrapped && memcmp(pixels, previous_pixels, sizeof(pixels))) {
+        fprintf(stderr, "Title changed after releasing bootstrap or engine\n"); goto done;
+    }
     {
         size_t visible = 0;
         for (size_t i = 0; i < sizeof(pixels); i += 4)
