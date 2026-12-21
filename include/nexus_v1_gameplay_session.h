@@ -143,6 +143,12 @@ Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
     Nexus_V1_Engine *engine, uint8_t *row, size_t row_size, int row_verified,
     const Nexus_V1_MagicRingInput *input, uint16_t mode_flags,
     int resource_bypass, int32_t *cost);
+/* Resolve the leader from the session's owned verified WRAM and apply input
+ * there. The mode word comes from WRAM; bypass remains caller supplied.
+ * A later capture refresh replaces the owned WRAM image. */
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_owned_input(
+    Nexus_V1_Engine *engine, const Nexus_V1_MagicRingInput *input,
+    int resource_bypass, int32_t *cost);
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine);
 
 #endif

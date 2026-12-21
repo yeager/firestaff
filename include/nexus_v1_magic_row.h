@@ -4,6 +4,10 @@
 #include "nexus_v1_magic_composer.h"
 #include "nexus_v1_magic_cast_event.h"
 
+/* Resolve the live leader's row in a verified Saturn-order high WRAM image.
+ * The returned pointer borrows the image. Invalid state returns NULL. */
+uint8_t *nexus_v1_magic_active_row(uint8_t *high, size_t size, int verified);
+
 /* Apply a keyboard-selected ring slot to a Saturn-order champion row.
  * The row includes the saved sequence at +0x12c. mode_flags and bypass
  * come from the active game state. Cost is published for accepted actions.

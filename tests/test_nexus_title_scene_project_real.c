@@ -3243,6 +3243,32 @@ int main(int argc, char **argv)
                                                                                     if (nexus_v1_gameplay_session_magic_input(engine, row, sizeof(row), 1,
                                                                                             &input, mode, 0, &cost) != result || cost != expected_cost ||
                                                                                         memcmp(row, expected, sizeof(row))) return 274;
+                                                                                    {
+                                                                                        uint8_t *staged = malloc((size_t)bytes);
+                                                                                        uint8_t *active;
+                                                                                        const uint8_t *published;
+                                                                                        int32_t owned_cost = -1;
+                                                                                        unsigned selected = 99u;
+                                                                                        if (!staged) return 285;
+                                                                                        memcpy(staged, work_ram, (size_t)bytes);
+                                                                                        memcpy(staged + 0x80090, ram + 0x80090, 2);
+                                                                                        memcpy(staged + 0x8009c, ram + 0x8009c, 4);
+                                                                                        memcpy(staged + 0x800f2, ram + 0x800f2, 2);
+                                                                                        active = nexus_v1_magic_active_row(staged, (size_t)bytes, 1);
+                                                                                        if (!active) return 286;
+                                                                                        memcpy(active, ram + (active - staged), 0x131);
+                                                                                        memcpy(expected, active, sizeof(expected));
+                                                                                        result = nexus_v1_magic_composer_row_input(expected, sizeof(expected),
+                                                                                            &input, &selected, dm, (size_t)dm_size, mode, 0, &expected_cost);
+                                                                                        if (!nexus_v1_gameplay_session_update_from_work_ram(engine, staged, (size_t)bytes, 1) ||
+                                                                                            nexus_v1_gameplay_session_magic_owned_input(engine, &input, 0, &owned_cost) != result ||
+                                                                                            owned_cost != expected_cost) return 287;
+                                                                                        published = viewport.source_scene->scene->work_ram_high;
+                                                                                        if (!published || memcmp(published + (active - staged), expected, sizeof(expected)) ||
+                                                                                            !nexus_v1_gameplay_session_update_from_work_ram(engine, work_ram, (size_t)bytes, 1))
+                                                                                            return 288;
+                                                                                        free(staged);
+                                                                                    }
                                                                                     free(ram);
                                                                                 }
                                                                             }

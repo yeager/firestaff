@@ -2,6 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 
@@ -31,6 +32,14 @@ def main():
                                      input=before + cram + regs[:0x120])
     if actual != after:
         raise SystemExit("MAGIC heading upload differs from the captured VDP2 image")
+    ram = checked(root / "wram-hi.bin", "62b4f015138cd0c0a1dcf0436660f9d9a92509a02383dd283f400c52a916348b")
+    count = struct.unpack_from(">H", ram, 0x80090)[0]
+    leader = struct.unpack_from(">I", ram, 0x8009c)[0]
+    if not 0 <= leader < count <= 4:
+        raise SystemExit("Unexpected captured leader context")
+    offset = int(subprocess.check_output([sys.argv[1], "--active-row"], input=ram))
+    if offset != 0x7fba0 + leader * 0x13c:
+        raise SystemExit("Active champion row differs from the captured leader")
     print("PASS: retail MAGIC heading matches the complete captured VDP2 image")
     return 0
 

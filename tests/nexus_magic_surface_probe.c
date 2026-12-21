@@ -1,9 +1,35 @@
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_magic_row.h"
 #include "nexus_v1_magic_scene.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int probe_active_row(void)
+{
+    uint8_t *ram = malloc(0x100000u), *row;
+    uint8_t saved[4];
+    int ok = 0;
+    if (!ram || fread(ram, 1, 0x100000u, stdin) != 0x100000u || fgetc(stdin) != EOF)
+        goto done;
+    row = nexus_v1_magic_active_row(ram, 0x100000u, 1);
+    if (!row || nexus_v1_magic_active_row(ram, 0x100000u, 0) ||
+        nexus_v1_magic_active_row(ram, 0xfffffu, 1)) goto done;
+    memcpy(saved, ram + 0x8009cu, sizeof(saved));
+    memset(ram + 0x8009cu, 0xff, sizeof(saved));
+    if (nexus_v1_magic_active_row(ram, 0x100000u, 1)) goto done;
+    memcpy(ram + 0x8009cu, saved, sizeof(saved));
+    saved[0] = ram[0x80090u]; saved[1] = ram[0x80091u];
+    ram[0x80090u] = 0; ram[0x80091u] = 0;
+    if (nexus_v1_magic_active_row(ram, 0x100000u, 1)) goto done;
+    ram[0x80090u] = saved[0]; ram[0x80091u] = saved[1];
+    printf("%zu\n", (size_t)(row - ram));
+    ok = 1;
+done:
+    free(ram);
+    return ok ? 0 : 1;
+}
 
 static int probe_label(const char *path)
 {
@@ -39,6 +65,7 @@ int main(int argc, char **argv)
     uint8_t menu[89060], pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], before[sizeof(pixels)];
     FILE *f;
     unsigned selection;
+    if (argc == 2 && !strcmp(argv[1], "--active-row")) return probe_active_row();
     if (argc == 3 && !strcmp(argv[1], "--label")) return probe_label(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--hit") == 0) {
         unsigned hit = 99;

@@ -451,6 +451,17 @@ The caller supplies the mode and resource state. The six spell surfaces are
 supported. Control selections require additional page artwork binding.
 The desktop dispatcher still needs an owned champion-row binding.
 
+The session also exposes `nexus_v1_gameplay_session_magic_owned_input`
+when it owns a verified high-WRAM image. It resolves the leader from
+0608009c and the row at 0607fba0 with stride 0x13c, checks the party
+count at 06080090, and reads the mode word at 060800f2. The caller
+supplies the resource bypass state. A subsequent capture refresh replaces
+the owned image. The desktop input dispatcher is still unbound.
+
+The active-row probe checks the leader projection against the MAGIC
+window capture. The gameplay scene regression compares owned input with
+the direct row operation using the captured row and a staged scene image.
+
 `nexus_v1_magic_composer_row_submit` applies a C press edge to the row
 and the event queue. A full queue leaves the row unchanged. The event
 consumer and desktop input routing remain separate.

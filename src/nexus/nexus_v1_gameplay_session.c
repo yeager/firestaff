@@ -441,6 +441,21 @@ Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
     return result;
 }
 
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_owned_input(
+    Nexus_V1_Engine *engine, const Nexus_V1_MagicRingInput *input,
+    int resource_bypass, int32_t *cost)
+{
+    Nexus_V1_GameplaySession *s;
+    uint8_t *row;
+    if (!engine || !(s = engine->gameplay_session) || !s->scene_ram ||
+        s->scene.work_ram_high != s->scene_ram ||
+        s->scene.work_ram_size != 0x100000u || !s->scene.work_ram_scene_verified ||
+        !(row = nexus_v1_magic_active_row(s->scene_ram, s->scene.work_ram_size, 1)))
+        return NEXUS_MAGIC_COMPOSER_INVALID;
+    return nexus_v1_gameplay_session_magic_input(engine, row, 0x13cu, 1, input,
+        scene_word(s->scene_ram + 0x800f2u), resource_bypass, cost);
+}
+
 void nexus_v1_gameplay_session_clear(Nexus_V1_Engine *engine)
 {
     Nexus_V1_GameplaySession *session;
