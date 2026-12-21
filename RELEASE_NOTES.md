@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron live JP far-gateway and US glyph-tail return coverage. Strict gameplay remains partial.
+
 - Dispatch native Theron live JP display and US glyph-tail frames. Strict gameplay remains partial.
 
 - Extend native Theron regional glyph caller continuations. Strict gameplay remains partial.

@@ -5,6 +5,8 @@
 Strict native replay reaches JP $D1A2 at frame 3379 and US $A319 at
 frame 3142. Both remain partial with zero native position changes.
 
+The live JP far gateway and US glyph-tail return have original-media coverage.
+
 The live JP display dispatch and US glyph-tail frame have original-media
 coverage.
 

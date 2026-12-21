@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the live JP far gateway
+
+Original-media tests cover the selected JP far gateway and return frame,
+alongside the US glyph-tail return regression. Strict replay remains at
+JP $D1A2 (frame 3379) and US $A319 (frame 3143), with zero position
+changes. Native movement and game-driven save and reload remain unverified.
+
 ## 2026-12-21 — dispatch the live JP display and US glyph tail
 
 Original-media tests cover the selected JP display dispatch and the US

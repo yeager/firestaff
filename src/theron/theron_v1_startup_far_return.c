@@ -3,6 +3,7 @@
 
 
 #include "theron_v1_startup_far_return.h"
+#include "theron_v1_startup_live_jp_far.h"
 static bool low_us_host_frame(const TheronV1HostCpuIrqBus *b,uint8_t sp,unsigned depth)
 {
  static const uint8_t expected[]={0x90,0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,
@@ -69,8 +70,10 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         (pair(b,c->core.sp,off<=2?2u:1u,0xc45cu) ||
          pair(b,c->core.sp,off<=2?2u:1u,0xc46au) ||
          (!s->jp && pair(b,c->core.sp,off<=2?2u:1u,0xc478u)));
-    bool glyph_far=saved==0x6bu &&
-        pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu);
+    bool live_jp_glyph=s->jp && saved==0x6cu &&
+        pair(b,c->core.sp,off<=2?2u:1u,0x5dedu);
+    bool glyph_far=(saved==0x6bu &&
+        pair(b,c->core.sp,off<=2?2u:1u,s->jp?0x5dedu:0x5defu)) || live_jp_glyph;
     bool glyph_display=!s->jp && saved==0x6cu &&
         pair(b,c->core.sp,off<=2?2u:1u,0x5defu) &&
         lus_display_glyph_host_frame(b);
@@ -281,6 +284,12 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         for(unsigned i=0;i<sizeof outer;i++)
             if(b->peek(b->context,(uint16_t)(0x21e8u+i))!=outer[i])
                 return THERON_START_FRET_INVALID;
+    } else if (live_jp_glyph) {
+        if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x71 || mpr[7]!=0 ||
+            mpr[6]!=(off<=3?0x6du:0x6cu) ||
+            c->core.sp!=(off<=2?0xcfu:0xd0u) ||
+            (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6cu) ||
+            !live_jp_far_host_frame(b)) return THERON_START_FRET_INVALID;
     } else if (glyph_far) {
         uint8_t lo,hi;
         if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x71 || mpr[7]!=0 ||

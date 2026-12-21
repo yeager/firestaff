@@ -291,6 +291,76 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host)
     memcpy(ram,original,sizeof original); free(route);
 }
 
+/* The gateway test retains the real inline descriptor and selected
+ * caller frame. The glyph body is tested by its own owners. */
+static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
+    const TheronV1StartupFarSource *far,const TheronV1GlyphTargetSource *glyph)
+{
+    uint8_t *ram=host->bus.storage.main_ram, original[8192], target_ram[8192];
+    memcpy(original,ram,sizeof original);
+    static const uint8_t frame[]={
+      0xeb,0x5d,0x17,0xa4,0x2e,0xa1,0,0,0xaa,0xa4,0,0x54,0x5e,
+      0x70,0x71,0,0,0,0,0x77,0x45,0x5c,0xd1,0x77,0x45,
+      0x21,0x46,0x6a,0x30,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,
+      0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    TheronV1NativeBootBridge *route=calloc(1,sizeof *route); assert(route);
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={.line=&line};
+    route->stage.runtime.host=*host;
+    TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+    route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
+    route->phase=BOOT_LOADED; route->startup_ready=true;
+    route->startup_far_source=*far; route->startup_glyph_target_source=*glyph;
+    route->startup_live_jp_glyph_far=true; route->startup_phase=START_FAR;
+    route->startup_far=(TheronV1StartupFarEntry){.next_pc=0x45dd,.caller=0x5de9,
+      .saved_mpr6=0x6c,.active=true};
+    route->speed=THERON_CPU_CLOCK_HIGH;
+    rh->bus.mpr[0]=0xff; rh->bus.mpr[1]=0xf8; rh->bus.mpr[2]=0x68;
+    rh->bus.mpr[3]=0x6f; rh->bus.mpr[4]=0x70; rh->bus.mpr[5]=0x71;
+    rh->bus.mpr[6]=0x6c; rh->bus.mpr[7]=0;
+    ram[0]=0x68; memcpy(ram+0x1d1,frame,sizeof frame);
+    ram[1]=0xea; ram[2]=0xd1; ram[3]=0x3d; ram[4]=0x5e;
+    rh->cpu=(TheronV1ColdCpu){.pc=0x45dd,.sp=0xd0,.p=4,.a=1,.x=5,.y=6};
+    StartupBus ctx={&rh->bus,false};
+    TheronV1HostCpuIrqBus io={.context=&ctx,.peek=startup_read};
+    assert(live_jp_far_host_frame(&io) && collision_glyph_mapper_frame(&rh->bus,true,0xd8u));
+    ram[0x1e4]^=1u;
+    assert(!live_jp_far_host_frame(&io) && !collision_glyph_mapper_frame(&rh->bus,true,0xd8u));
+    ram[0x1e4]^=1u;
+    unsigned n=0;
+    while(rh->cpu.pc!=0xda2cu && n++<100u) {
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<100u && rh->cpu.sp==0xcdu && rh->bus.mpr[6]==0x6du &&
+           route->startup_ground_glyph_target_active);
+    memcpy(target_ram,ram,sizeof target_ram);
+    TheronV1ColdCpu target_cpu=rh->cpu;
+    n=0;
+    while(rh->cpu.pc!=0xb920u && n++<30u) {
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<30u && !route->startup_ground_glyph_target_active);
+    /* Restore the gateway's actual saved frame to test its independent
+     * return owner. The intervening glyph body restores MPR5 before RTS. */
+    memcpy(ram,target_ram,sizeof target_ram); rh->cpu=target_cpu;
+    rh->cpu.pc=0x4622u; rh->cpu.sp=0xcfu; rh->bus.mpr[5]=0x71;
+    route->startup_phase=START_RESTORE;
+    route->startup_scene_game.scene_main_waiting=true;
+    route->startup_scene_game.scene_main_resume_pc=0x5deeu;
+    route->startup_scene_game.scene_main_resume_sp=0xd2u;
+    n=0;
+    while(rh->cpu.pc!=0x5deeu && n++<10u) {
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<10u && rh->cpu.sp==0xd2u && rh->bus.mpr[6]==0x6cu &&
+           !route->startup_live_jp_glyph_far && route->startup_scene_active &&
+           route->startup_scene_game.scene_main_active &&
+           !route->startup_scene_game.scene_main_waiting);
+    memcpy(ram,original,sizeof original); free(route);
+}
+
 static void check_region(const char *path,const char *md5,bool jp,bool poison_tii)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -313,6 +383,11 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     if(jp) selected_display_bridge_test(&host);
     assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
     cd[0x36]=jp?0x4a:0x50;
+    if(jp) {
+        TheronV1GlyphTargetSource glyph={0};
+        assert(theron_v1_startup_glyph_target_read(raw,(size_t)len,md5,&glyph));
+        live_jp_far_bridge_test(&host,&b.startup_far_source,&glyph);
+    }
     const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,
         jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x69,
         jp?0x04:0x07,0x42,0x3f,0x40};
@@ -402,7 +477,20 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             }
             assert(steps<8u && rh->cpu.sp==0xd5u && ram[0x93]==0x10u &&
                 ram[0x94]==0);
+            /* Finish the row advance, terminate the source string, then
+             * clock the reverse copy and restore the inline return. */
+            ram[0x99]=0xb0; ram[0x9a]=0x20; ram[0xb1]=0;
+            steps=0;
+            while(rh->cpu.pc!=0xd1efu && steps++<200u) {
+                route->remaining=0;
+                TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+                assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+                if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+            }
+            assert(steps<200u && rh->cpu.sp==0xe1u && rh->bus.mpr[5]==0x70u &&
+                !memcmp(ram+0x8e,ram+0xf09,24));
             memcpy(ram,before,sizeof before); rh->cpu=saved;
+            assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,5,0x71));
         }
         rh->cpu=(TheronV1ColdCpu){.pc=0x5e78,.sp=0xdb,.p=0};
         assert(lus_display_second_owns(&rh->bus,&rh->cpu));
