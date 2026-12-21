@@ -22309,7 +22309,8 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
                 (cpu->pc>=0x4792u && cpu->pc<=0x47cfu) ||
                 (cpu->pc>=0x47dcu && cpu->pc<=0x4800u) ||
                 (cpu->pc>=0x4783u && cpu->pc<=0x4798u) ||
-                (cpu->pc>=0x482eu && cpu->pc<=0x48a3u) ||
+                (cpu->pc>=0x482eu && cpu->pc<=0x48b2u) ||
+                (cpu->pc>=0x4973u && cpu->pc<=0x49d5u) ||
                 (cpu->pc>=0x4abcu && cpu->pc<=0x4ad1u) ||
                 (cpu->pc>=0x4b21u && cpu->pc<=0x4b36u)) &&
         theron_v1_startup_bram_message_owns(b,cpu))

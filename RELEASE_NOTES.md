@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional startup drawing and replay provenance. Dungeon play remains unverified.
+
 - Extend native Theron populated BRAM service and regional drawing paths. Strict gameplay remains partial.
 
 - Extend native Theron live outline dispatch and BRAM menu initialization. Strict gameplay remains partial.

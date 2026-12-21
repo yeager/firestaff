@@ -4234,3 +4234,6 @@ game-driven save and reload from a cold launch.
 Continue the JP $DB02 and US $4ECF boundaries using region-specific
 original bytes and stack frames. Verify native movement and persistent
 game-driven save and reload from a cold launch.
+
+Continue the JP $DB02 and US $4F0B source handoffs. Verify interactive
+native movement and game-driven persistent save and reload from a cold launch.

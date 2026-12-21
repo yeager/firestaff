@@ -2,7 +2,7 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $4EB4 at frame 3378 and US $4EB9 at
+Strict native replay reaches JP $DB02 at frame 3379 and US $4F0B at
 frame 3142. Both remain partial with zero native position changes.
 Complete native movement and game-driven stage save and reload remain
 unverified.
@@ -66,6 +66,27 @@ An isolated Mednafen 1.32.1 capture reached a visible dungeon in both
 regions. Keyboard input changed the JP dungeon position. Debug replay
 receipts retain the bridge mapping, registers, zero-page pointer and
 active startup owners.
+
+## Strict replay verification
+
+Build the `test_theron_v1_native_zip_stage` target with CMake and provide the
+original System Card and regional ZIP paths through
+`FIRESTAFF_THERON_SYSCARD3_RAW`, `FIRESTAFF_THERON_JP_ZIP` and
+`FIRESTAFF_THERON_US_ZIP`. Run the following command with a fresh private
+output directory.
+
+```bash
+python3 scripts/verify_theron_native_replay.py \
+  --executable path/to/test_theron_v1_native_zip_stage \
+  --output-dir path/to/new-private-replay
+```
+
+The verifier checks the executable's source fingerprint before replaying.
+The fingerprint covers Theron sources, the shared ZIP reader and the
+associated interface headers. A partial replay returns a nonzero status and
+retains its diagnostic receipt. JP control and movement cases and the US
+replay require the requested input and position observations to pass.
+Use `--case` to select an individual case for diagnosis.
 
 ## Stage dispatch and current play status
 

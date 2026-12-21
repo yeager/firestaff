@@ -4236,6 +4236,58 @@ static void check_region(const char *path,const char *md5,bool jp)
             free(vdc);
         }
     }
+    if(!jp) {
+        /* Original US bank $68: the third rectangle returns through
+         * $4F40 to $4ED6, then the combined outline uses both BSR and
+         * fallthrough paths. Preserve the observed enclosing far frame. */
+        TheronV1NativeBootBridge *probe=calloc(1,sizeof *probe); assert(probe);
+        Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+        TheronV1VdcDisplayClock display={0};
+        TheronV1HostLineClock line={0};
+        TheronV1AdpcmSchedule audio={0};
+        TheronV1HostAudioClockBridge clock={.line=&line};
+        uint8_t control=0;
+        theron_v1_vdc_device_init(vdc);
+        assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+        assert(theron_v1_adpcm_schedule_init(&audio,44100));
+        assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+        assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+        probe->stage.runtime.host=host;
+        TheronV1SceneColdHost *ph=&probe->stage.runtime.host;
+        probe->stage.stage2.host=ph; probe->stage.stage2.audio=&clock;
+        probe->phase=BOOT_LOADED; probe->startup_ready=true;
+        probe->startup_far_source.jp=false; probe->speed=THERON_CPU_CLOCK_HIGH;
+        ph->bus.mpr[2]=0x68; ph->bus.mpr[3]=0x6f;
+        ph->bus.mpr[4]=0x70; ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x69;
+        const uint8_t outer[]={0x27,0x46,0x6a,0xd3,0xd9,0x7d,0x45,0xfb,
+            0xda,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,
+            0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+        memcpy(ram+0x1e6,outer,sizeof outer);
+        ram[0x1e4]=0xc7; ram[0x1e5]=0x4e;
+        ram[0]=0x68; ram[0x8b]=0; ram[0xba]=0; ram[0xbb]=0;
+        ph->cpu=(TheronV1ColdCpu){.pc=0x4f40,.sp=0xe3,.p=0,.a=1};
+        assert(theron_v1_selected_pixel_read(raw,(size_t)len,md5,&probe->startup_pixel_source));
+        assert(theron_v1_selected_bitmap_read(raw,(size_t)len,md5,&probe->startup_bitmap_source));
+        assert(theron_v1_selected_rect_address_read(raw,(size_t)len,md5,&probe->startup_rect_source));
+        assert(theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+        ram[0x1e6]^=1; assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu)); ram[0x1e6]^=1;
+        unsigned n=0,returns=0,bsr=0,second=0;
+        while(ph->cpu.pc!=0x4f0bu && n++<4000000u) {
+            returns+=ph->cpu.pc==0x4f40;
+            bsr+=ph->cpu.pc==0x4ee0;
+            second+=ph->cpu.pc==0x4f38;
+            probe->remaining=0;
+            TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "US regional outline stopped %04x sp %02x rr %d n %u\n",
+                ph->cpu.pc,ph->cpu.sp,rr,n);
+            assert(rr==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<4000000u && returns==3 && bsr==1 && second==2 &&
+            ph->cpu.sp==0xe3 && !probe->tia.active);
+        assert(!theron_v1_startup_4f30_owns(&ph->bus,&ph->cpu));
+        free(vdc); free(probe);
+    }
     free(raw); free(cd); free(ram);
 }
 int main(void)

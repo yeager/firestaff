@@ -250,6 +250,26 @@ static void region(const char *track,bool jp)
  assert(h.cpu.pc==(jp ? 0x499b : 0x4973) && h.cpu.sp==0xc9 &&
         read_at(&h.bus,0x21cc)==0x55 && read_at(&h.bus,0x21cd)==0x44 &&
         read_at(&h.bus,0x21ce)==0x22 && read_at(&h.bus,0x21cf)==0x11);
+ /* The original renderer checks the source range before saving the
+  * pointer and calling its regional service. */
+ write_at(&h.bus,0x476c,0x22);write_at(&h.bus,0x476d,0x13);
+ write_at(&h.bus,0x474e,0x35);
+ n=0;
+ while(h.cpu.pc!=(jp ? 0x4a14 : 0x49d1) && n++<40)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==(jp ? 0x4a14 : 0x49d1) && h.cpu.sp==0xc5 &&
+        read_at(&h.bus,0x21c8)==0x13 && read_at(&h.bus,0x21c9)==0x22 &&
+        read_at(&h.bus,0x20ff)==0x35);
+ /* At the exact upper limit the renderer returns carry set without
+  * entering the service. The point wrapper restores all four bytes. */
+ h.cpu=(TheronV1ColdCpu){.pc=0x4800,.sp=0xd1};
+ write_at(&h.bus,0x476c,0xc1);write_at(&h.bus,0x476d,0x7f);
+ n=0;
+ while(h.cpu.pc!=0x4803 && n++<80)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==0x4803 && h.cpu.sp==0xd1 && (h.cpu.p&1u) &&
+        read_at(&h.bus,0x2000)==0x11 && read_at(&h.bus,0x2001)==0x22 &&
+        read_at(&h.bus,0x2004)==0x44 && read_at(&h.bus,0x2005)==0x55);
  h.cpu=(TheronV1ColdCpu){.pc=0x47e6,.sp=0xd1};
  write_at(&h.bus,0x20f8,jp ? 0x50 : 0x03);write_at(&h.bus,0x20f9,0x81);
  write_at(&h.bus,0x2000,0x12);write_at(&h.bus,0x2001,0x34);

@@ -612,9 +612,10 @@ route requirements. Reference-emulator setup belongs to the
 [capture runbook](docs/theron/THERON_MAC_SDL_MEDNAFEN_LOCAL.md); an emulator is
 not a runtime dependency.
 
-The strict original-media cold replays currently stop during scene startup
-at JP `$5142` and US `$5147` in the recursive reference builder. Native dungeon entry, live movement and
-game-driven save and reload still need end-to-end verification.
+The strict original-media cold replays currently stop during scene startup.
+Native dungeon entry, live movement and game-driven save and reload still need
+end-to-end verification. The latest regional boundaries are recorded in the
+[native launch status](docs/theron-native-launch.md).
 
 ### CSB utility and hint modes
 

@@ -16799,3 +16799,9 @@ Original-media tests cover the BRAM draw loop, its CLY register effect and
 the direct JP bitmap prefix. Replay source provenance also includes the shared
 ZIP reader and interface headers. Strict replay reached JP $DB02 and US
 $4ECF with zero position changes. The US regional address audit remains open.
+
+## 2026-12-21 — regional outline addresses
+
+Original US media tests traverse the three regional outline descriptors and
+combined setup to $4F0B. Original JP tests cover the direct bitmap prefix.
+Strict replay reached JP $DB02 and US $4F0B with zero position changes.

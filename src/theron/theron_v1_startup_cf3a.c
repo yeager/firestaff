@@ -782,7 +782,8 @@ bool theron_v1_startup_b92a_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *
 /* A second BSR to the same outline retains its own return word. */
 static bool us_outline_descriptor_frame(TheronV1SceneColdMappedBus *b)
 {
- return word(b,0x21e4,0x4ec7) || word(b,0x21e4,0x4ece);
+ return word(b,0x21e4,0x4ec7) || word(b,0x21e4,0x4ece) ||
+        word(b,0x21e4,0x4ed5);
 }
 static bool us_outline_far_frame(TheronV1SceneColdMappedBus *b,uint16_t addr)
 {
@@ -2190,11 +2191,85 @@ bool theron_v1_startup_4f16_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* US combined-coordinate outline follows the third rectangle. The
+ * inline descriptor and the outer BSR have distinct return addresses. */
+static bool us_outline_combined_owns(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+    b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[3]!=0x6f ||
+    b->mpr[5]!=0x70 || b->mpr[6]!=0x69 || b->mpr[7]!=0 ||
+    !eq(b,0x4036,0x50) || !us_outline_far_frame(b,0x21e6)) return false;
+ switch(c->pc) {
+ case 0x4ed6: case 0x4ed9: case 0x4edc: case 0x4ede: case 0x4ee0:
+  if(c->sp!=0xe5 || !word(b,0x2003,0x4f40)) return false;
+  break;
+ case 0x4ee2: case 0x4ee5: case 0x4ee8: case 0x4eea: case 0x4eec:
+ case 0x4eef: case 0x4ef1: case 0x4ef3: case 0x4ef6: case 0x4ef8:
+  if(c->sp!=0xe5 || !word(b,0x2003,0x4f13)) return false;
+  break;
+ case 0x4eff: case 0x4f01: case 0x4f03: case 0x4f05: case 0x4f08:
+  if(!((c->sp==0xe3 && (word(b,0x21e4,0x4ee1) ||
+                           word(b,0x21e4,0x4eeb))) || c->sp==0xe5)) return false;
+  break;
+ default: return false;
+ }
+ /* Immutable instructions only. The five bytes after JSR are modified
+  * by the combined-coordinate setup before the bitmap call. */
+ static const uint8_t before[]={0xad,0x8c,0x2d,0x0d,0x8b,0x2d,
+  0xa2,0x09,0xa0,0x08,0x44,0x1d,0xad,0x8e,0x2d,0x0d,0x8d,0x2d,
+  0xa2,0x08,0xa0,0x0f,0x44,0x11,0xad,0x89,0x2d,0x0d,0x8a,0x2d,
+  0xd0,0x05,0xa6,0x8b,0xbd,0xc8,0x29,0xa2,0x0d,0xa0,0x16,
+  0xc9,0x00,0xd0,0x02,0xa2,0x01,0x8e,0x0e,0x4f,0x8c,0x10,
+  0x4f,0x20,0xae,0x48};
+ for(unsigned i=0;i<sizeof before;i++)
+  if(!eq(b,(uint16_t)(0x4ed6u+i),before[i])) return false;
+ return eq(b,0x4f13,0xa6) && eq(b,0x4f14,0x8b) && eq(b,0x4f15,0x60);
+}
+static bool us_outline_combined_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !us_outline_combined_owns(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
+ switch(c.pc) {
+ case 0x4ed6: case 0x4ee2: case 0x4eee:
+  if(!rd(b,c.pc==0x4ed6?0x2d8c:c.pc==0x4ee2?0x2d8e:0x2d89,&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4ed9: case 0x4ee5: case 0x4ef1:
+  if(!rd(b,c.pc==0x4ed9?0x2d8b:c.pc==0x4ee5?0x2d8d:0x2d8a,&v)) return false;
+  c.a|=v; nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4edc: case 0x4ee8: case 0x4efb:
+  c.x=c.pc==0x4edc?9:c.pc==0x4ee8?8:13; nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x4ede: case 0x4eea: case 0x4efd:
+  c.y=c.pc==0x4ede?8:c.pc==0x4eea?15:22; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0x4ee0: case 0x4eec: {
+  uint16_t ret=(uint16_t)(c.pc+1u);
+  if(!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+  c.pc=0x4eff; n=8; break;
+ }
+ case 0x4ef4:
+  c.pc+=(c.p&2u)?2u:7u; n=(c.p&2u)?2u:4u; break;
+ case 0x4ef6: if(!rd(b,0x208b,&c.x)) return false;
+  nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0x4ef8: if(!rd(b,(uint16_t)(0x29c8u+c.x),&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4eff: nz(&c,c.a); c.p|=1u; c.pc+=2; n=2; break;
+ case 0x4f01: c.pc+=(c.p&2u)?2u:4u; n=(c.p&2u)?2u:4u; break;
+ case 0x4f03: c.x=1; nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x4f05: case 0x4f08:
+  if(!wr(b,c.pc==0x4f05?0x4f0e:0x4f10,c.pc==0x4f05?c.x:c.y)) return false;
+  c.pc+=3; n=5; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 /* First patched descriptor calls the bitmap gateway. Retain the inline
  * return $4F32 and enclosing $4EC7/$4627 frame. */
 bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
+ if(us_outline_combined_owns(b,c)) return true;
  if(b && b->bound && c && !(c->p&0x28u) &&
     b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
     b->mpr[3]==0x6f && b->mpr[5]==0x70 && b->mpr[6]==0x69 &&
@@ -2203,7 +2278,8 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
     eq(b,0x4eca,0xad) && word(b,0x4ecb,0x28b5) &&
     eq(b,0x4ecd,0x44) && eq(b,0x4ece,0x47)) {
   if(c->pc==0x4f40 && c->sp==0xe3 && us_outline_descriptor_frame(b)) return true;
-  if((c->pc==0x4ec8 || c->pc==0x4eca || c->pc==0x4ecd) && c->sp==0xe5)
+  if((c->pc==0x4ec8 || c->pc==0x4eca || c->pc==0x4ecd ||
+      c->pc==0x4ecf || c->pc==0x4ed1 || c->pc==0x4ed4) && c->sp==0xe5)
    return true;
  }
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
@@ -2234,12 +2310,14 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_4f30_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+ if(us_outline_combined_owns(b,cpu)) return us_outline_combined_step(b,cpu,cycles);
  if(!cycles || !theron_v1_startup_4f30_owns(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi,v;
  switch(c.pc) {
  case 0x4f40:
   if(!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
-     ((lo|((unsigned)hi<<8))!=0x4ec7 && (lo|((unsigned)hi<<8))!=0x4ece)) return false;
+     ((lo|((unsigned)hi<<8))!=0x4ec7 && (lo|((unsigned)hi<<8))!=0x4ece &&
+      (lo|((unsigned)hi<<8))!=0x4ed5)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  case 0x4ec8: c.x=0x3a; nz(&c,c.x); c.pc+=2; n=2; break;
  case 0x4eca:
@@ -2247,6 +2325,14 @@ bool theron_v1_startup_4f30_step(TheronV1SceneColdMappedBus *b,
   nz(&c,c.a); c.pc+=3; n=5; break;
  case 0x4ecd:
   if(!push(b,&c,0x4e) || !push(b,&c,0xce)) return false;
+  c.pc=0x4f16; n=8; break;
+ case 0x4ecf:
+  c.x=0x40; nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x4ed1:
+  if(!rd(b,0x28b6,&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4ed4:
+  if(!push(b,&c,0x4e) || !push(b,&c,0xd5)) return false;
   c.pc=0x4f16; n=8; break;
  case 0x4f30: case 0x4f38:
   if(!push(b,&c,0x4f) || !push(b,&c,c.pc==0x4f30?0x32:0x3a)) return false;
