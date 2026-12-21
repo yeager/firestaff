@@ -134,12 +134,12 @@ int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified
  * may have changed and must be discarded by the caller. A culled face
  * succeeds with submitted == 0. The caller publishes the completed image. */
 int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, size_t face_index, size_t vertex_count, int32_t depth_bias,
+    uint32_t node_address, size_t face_index, size_t vertex_count,
     Nexus_V1_LiveFaceSubmission *output);
 
 /* Execute the retail face loop in source order for one processing node.
  * As with the single-face operation, discard the image on failure. */
 int nexus_v1_scene_node_submit_staged(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, size_t vertex_count, int32_t depth_bias,
+    uint32_t node_address, size_t vertex_count,
     Nexus_V1_LiveNodeSubmission *output);
 #endif

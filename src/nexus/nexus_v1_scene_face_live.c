@@ -484,7 +484,7 @@ int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified
 }
 
 int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, size_t face_index, size_t vertex_count, int32_t depth_bias,
+    uint32_t node_address, size_t face_index, size_t vertex_count,
     Nexus_V1_LiveFaceSubmission *output)
 {
     Nexus_V1_LiveFaceSubmission result = {0};
@@ -505,7 +505,9 @@ int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
         *output = result;
         return 1;
     }
-    if (!nexus_v1_scene_shade_index(bucket.face.visibility, bucket.face.depths, depth_bias, &shade) ||
+    /* 0608F2D8 loads the lighting bias from the retail literal at 0608F450. */
+    if (!nexus_v1_scene_shade_index(bucket.face.visibility, bucket.face.depths,
+            live_signed(live_long(ram + 0x8f450)), &shade) ||
         !nexus_v1_scene_face_command_allocate(ram, size, 1, node_address, &bucket, &address) ||
         !live_span(address, 0, NEXUS_V1_VDP1_PACKET_BYTES, 4, &slot)) return 0;
     if (live_overlap(slot, 32, node, 48) ||
@@ -536,7 +538,7 @@ int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
 }
 
 int nexus_v1_scene_node_submit_staged(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, size_t vertex_count, int32_t depth_bias,
+    uint32_t node_address, size_t vertex_count,
     Nexus_V1_LiveNodeSubmission *output)
 {
     Nexus_V1_LiveNodeSubmission result = {0};
@@ -555,7 +557,7 @@ int nexus_v1_scene_node_submit_staged(uint8_t *ram, size_t size, int verified,
     for (uint32_t i = 0; i < count; ++i) {
         Nexus_V1_LiveFaceSubmission face;
         if (!nexus_v1_scene_face_submit_staged(ram, size, 1, node_address, i,
-                vertex_count, depth_bias, &face)) return 0;
+                vertex_count, &face)) return 0;
         result.submitted += (uint32_t)face.submitted;
     }
     result.processed = count;

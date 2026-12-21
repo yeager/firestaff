@@ -182,10 +182,10 @@ def main():
                          ctypes.POINTER(Bucket), ctypes.POINTER(ctypes.c_uint32)]
     submit = library.nexus_v1_scene_face_submit_staged
     submit.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
-                       ctypes.c_size_t, ctypes.c_size_t, ctypes.c_int32, ctypes.POINTER(Submission)]
+                       ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(Submission)]
     submit_node = library.nexus_v1_scene_node_submit_staged
     submit_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
-                            ctypes.c_size_t, ctypes.c_int32, ctypes.POINTER(NodeSubmission)]
+                            ctypes.c_size_t, ctypes.POINTER(NodeSubmission)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -303,6 +303,8 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             def put(offset, value):
                 changed[offset:offset+4] = (value & 0xffffffff).to_bytes(4, "big")
             put(0x96880, 0x80000000); put(0x96884, 8); put(0x96888, 1024)
+            bias = 0x40000 if projection else 0x80000
+            put(0x8f450, bias)
             put(0x96880+48, mode); put(0x96880+52, 0)
             put(0x96880+36, BASE+0xd4000)
             put(node-BASE+20, BASE+0xd0000); put(node-BASE+24, BASE+0xe0000)
@@ -320,7 +322,7 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             b, address, index, result = Bucket(), ctypes.c_uint32(), ctypes.c_uint32(), Submission()
             if not bucket(expected, len(changed), 1, node, 0, 65536, ctypes.byref(b)) or not b.has_bucket:
                 raise ValueError("Submission seed has no bucket")
-            if not shade(b.face.visibility, b.face.depths, 0x80000, ctypes.byref(index)) or not allocate(
+            if not shade(b.face.visibility, b.face.depths, bias, ctypes.byref(index)) or not allocate(
                     expected, len(changed), 1, node, ctypes.byref(b), ctypes.byref(address)):
                 raise ValueError("Submission reference allocation failed")
             slot = address.value-BASE
@@ -337,7 +339,7 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             if not ok:
                 raise ValueError("Submission reference packet failed")
             ctypes.memmove(ctypes.addressof(expected)+slot, bytes(out.data), 32)
-            if not submit(actual, len(changed), 1, node, 0, 65536, 0x80000, ctypes.byref(result)) or (
+            if not submit(actual, len(changed), 1, node, 0, 65536, ctypes.byref(result)) or (
                 not result.submitted or result.address != address.value or result.bucket != b.bucket or
                 actual.raw != expected.raw
             ):
@@ -352,10 +354,10 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             expected = ctypes.create_string_buffer(bytes(changed), len(changed))
             actual = ctypes.create_string_buffer(bytes(changed), len(changed))
             for i in range(2):
-                if not submit(expected, len(changed), 1, node, i, 65536, 0x80000, ctypes.byref(result)) or not result.submitted:
+                if not submit(expected, len(changed), 1, node, i, 65536, ctypes.byref(result)) or not result.submitted:
                     raise ValueError("Individual node face failed")
             node_result = NodeSubmission()
-            if not submit_node(actual, len(changed), 1, node, 65536, 0x80000, ctypes.byref(node_result)) or (
+            if not submit_node(actual, len(changed), 1, node, 65536, ctypes.byref(node_result)) or (
                     node_result.processed != 2 or node_result.submitted != 2 or actual.raw != expected.raw):
                 raise ValueError("Node face loop differs")
 
@@ -371,7 +373,7 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
         result = Submission()
         ctypes.memset(ctypes.byref(result), 0x5a, ctypes.sizeof(result))
         before = bytes(result)
-        ok = submit(buf, len(changed), verified, node, 0, 65536, 0x80000, ctypes.byref(result))
+        ok = submit(buf, len(changed), verified, node, 0, 65536, ctypes.byref(result))
         if buf.raw != changed or bool(ok) != culled:
             raise ValueError("Submission rejection changed RAM or returned the wrong status")
         if (culled and (result.submitted or result.address or result.bucket)) or (
@@ -384,7 +386,7 @@ def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, subm
             changed[node-BASE+8:node-BASE+12] = node.to_bytes(4, 'big')
         buf = ctypes.create_string_buffer(bytes(changed), len(changed))
         result = NodeSubmission()
-        ok = submit_node(buf, len(changed), 1, node, 65536, 0x80000, ctypes.byref(result))
+        ok = submit_node(buf, len(changed), 1, node, 65536, ctypes.byref(result))
         if bool(ok) != (count == 0) or buf.raw != changed:
             raise ValueError('Node loop boundary changed state')
 
