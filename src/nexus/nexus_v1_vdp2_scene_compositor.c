@@ -850,6 +850,21 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     return 0;
 }
 
+int nexus_v1_scene_platform_cd_status(uint8_t *high, size_t size, int verified,
+    int32_t first_status, int32_t second_status, Nexus_V1_PlatformCdStatus *result)
+{
+    if (!high || size != 0x100000U || !verified || !result) return 0;
+    /* 0601E780 reports the first error and classifies the second status.
+     * CD driver commands and their hardware effects belong to the caller. */
+    result->first_status_error = first_status != 0;
+    result->retry_required = second_status != 6 && second_status != 7 && second_status != 10;
+    high[0x79210] = high[0x79211] = 0xff;
+    high[0x79217] = 0x14;
+    high[0x7921c] = high[0x7921d] = high[0x7921e] = 0;
+    high[0x7921f] = (uint8_t)result->retry_required;
+    return 1;
+}
+
 int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int verified)
 {

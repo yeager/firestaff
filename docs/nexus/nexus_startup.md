@@ -5228,3 +5228,9 @@ the display descriptor and preserves its unused word. Four SH-2
 comparisons use the authenticated RLOWFIX directory relocated into
 work RAM. The binding is available independently of the CD status
 check and subsequent background transitions.
+
+The CD status caller at 0601E780 reports the first driver error and
+classifies the second result. Status values six, seven and ten clear
+the retry flag. Six SH-2 comparisons exercise the caller with supplied
+driver results. The driver calls are stubbed in this regression, and
+their hardware behavior remains the responsibility of the CD runtime.

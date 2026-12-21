@@ -236,6 +236,17 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
 
 /* Bind both platform PALT records and clear their work area.
  * No state changes occur if either record is unavailable. */
+typedef struct {
+    int first_status_error;
+    int retry_required;
+} Nexus_V1_PlatformCdStatus;
+
+/* Project the startup bookkeeping after the two CD status calls at
+ * 0601E780. The caller supplies the actual CD driver results. */
+int nexus_v1_scene_platform_cd_status(uint8_t *high, size_t high_size,
+    int scene_verified, int32_t first_status, int32_t second_status,
+    Nexus_V1_PlatformCdStatus *result);
+
 /* Resolve the five TEXT records and TABL, then initialize the display
  * descriptor used by the retail startup at 06039378. */
 int nexus_v1_scene_bind_platform_text_tables(uint8_t *high, size_t high_size,
