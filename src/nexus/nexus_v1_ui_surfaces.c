@@ -90,7 +90,8 @@ static uint64_t nexus_ui_fnv1a64_append_u64(uint64_t hash, uint64_t value)
 
 static uint8_t nexus_ui_expand_5bit(uint16_t value)
 {
-    return (uint8_t)((value << 3) | (value >> 2));
+    /* Saturn video output leaves the low three channel bits clear. */
+    return (uint8_t)((value & 31U) << 3U);
 }
 
 /* ── Manager lifecycle ──────────────────────────────────────────── */
