@@ -306,6 +306,45 @@ static int initial_title_level_verified(const uint8_t *dgn, size_t size)
     return hash == UINT64_C(0xe715281f66445610);
 }
 
+int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    uint32_t level_address)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t header, grid_offset, data_offset, destination;
+    if (!ram || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) || !initial_title_level_verified(dgn, dgn_size) ||
+        level_address < base + 0x10000u + dm_size ||
+        level_address > base + 0xf0000u || (level_address & 3u) ||
+        (uint32_t)initial_long(dm + 0xac18) != base + 0x6457cu ||
+        memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
+        memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
+    header = (((uint32_t)dgn[12] << 8) | dgn[13]) * 2048u;
+    if (header > dgn_size || 24u > dgn_size - header ||
+        dgn[header + 2] != 64 || dgn[header + 3] != 64) return 0;
+    grid_offset = (uint32_t)initial_long(dgn + header + 0x14);
+    if (grid_offset < 24u || grid_offset > dgn_size - header) return 0;
+    data_offset = header + grid_offset;
+    destination = level_address - base;
+    if (32768u > dgn_size - data_offset || grid_offset > 0xf0000u - destination ||
+        32768u > 0xf0000u - destination - grid_offset) return 0;
+    /* The captured title header stores the grid and first section as
+     * level-relative pointers. Only the terrain-facing header is staged. */
+    {
+        uint32_t first = (uint32_t)initial_long(dgn + header + 0x10);
+        if (first < 24u || first >= dgn_size - header ||
+            first > 0xf0000u - destination) return 0;
+        memcpy(ram + destination, dgn + header, 24);
+        initial_store_long(ram + destination + 0x10, level_address + first);
+    }
+    initial_store_long(ram + destination + 0x14, level_address + grid_offset);
+    memcpy(ram + destination + grid_offset, dgn + data_offset, 32768u);
+    initial_store_long(ram + 0x6457c, level_address);
+    return 1;
+}
+
 int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
     int verified, uint32_t slot)

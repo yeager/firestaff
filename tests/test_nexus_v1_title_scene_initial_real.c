@@ -46,6 +46,36 @@ done:
     return ok;
 }
 
+static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
+                               const uint8_t *captured)
+{
+    uint8_t *ram = calloc(1, 0x100000), *before = malloc(0x100000);
+    uint32_t header = (((uint32_t)level[12] << 8) | level[13]) * 2048u;
+    uint32_t grid = header + longword(level + header + 0x14);
+    int ok = 0;
+    if (!ram || !before || !nexus_v1_title_initial_boot_program(dm, 555144, ram, 0x100000))
+        goto done;
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x06080000) ||
+        nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147455, ram, 0x100000, 0x060c8000) ||
+        nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8001) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8000))
+        goto done;
+    if (memcmp(ram + 0xc8000, captured + 0xc8000, 24) ||
+        memcmp(ram + 0xc8308, level + grid, 32768) ||
+        longword(ram + 0x6457c) != 0x060c8000 ||
+        !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,
+                                           1, 0x060ff200)) goto done;
+    ok = longword(ram + 0x64568) == longword(captured + 0x64568) &&
+        !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
+                ram + 0xff200, 4);
+done:
+    free(before);
+    free(ram);
+    return ok;
+}
+
 /* Resolve an SH-2 MOV.L @(disp,PC) instruction in the retail binary. */
 static uint32_t literal(const uint8_t *dm, size_t offset)
 {
@@ -1076,6 +1106,7 @@ int main(int argc, char **argv)
                 !(f = fopen(level_path,"rb")) || fread(level,1,147456,f) != 147456 ||
                 fgetc(f) != EOF) return 54;
             fclose(f);
+            if (!verify_boot_terrain(dm, level, ram)) return 112;
             header = longword(ram + pointer) - 0x06000000u;
             if (header > 0xfffe8) return 55;
             grid = longword(ram + header + 0x14) - 0x06000000u;

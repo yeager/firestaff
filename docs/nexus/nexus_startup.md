@@ -3816,6 +3816,16 @@ and terrain result with the trace. A paired Ymir read trace and register
 snapshots identify the live source address for the slot. The verifier restores
 the observed words at that address for the native comparison. This witnesses
 the Continue call path.
+
+`nexus_v1_title_initial_boot_program` loads the authenticated DM.BIN at
+`0x06010000` and applies the entry-time BSS clear.
+`nexus_v1_title_initial_stage_terrain` stages the title header's first
+24 bytes and the original LEV00 grid at a caller-owned address. It binds
+the current-level pointer for the existing pose initializer. The remaining
+level sections and runtime state still require initialization. The real-data
+test checks the header against the Ymir capture and runs the pose initializer
+from the reconstructed program and terrain.
+
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates
 32,39 with the heading word from DM.BIN. The later camera can move away
