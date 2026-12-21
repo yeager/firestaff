@@ -5388,3 +5388,28 @@ WorkRAM snapshot with SHA-256
 The publication regression checks each published descriptor against the
 captured bytes and verifies that the published snapshot survives
 subsequent changes to the source buffer. The capture remains outside Git.
+
+### Japanese retail M11 regression resources
+
+The Japanese extraction used for the title test can be missing
+`STABG.BIN` and `FACE.BIN`. The HUD files have canonical hashes shared
+with the complete retail extraction. Prepare a private directory of
+symlinks with the following command, using a new output directory.
+
+```sh
+python3 scripts/prepare_nexus_japanese_test_overlay.py \
+  /path/to/japanese-extraction /path/to/complete-retail-extraction \
+  /path/to/new-private-test-directory
+```
+
+The script verifies the Japanese DM, TITLE and RLOWFIX resources and
+both HUD resources before creating the directory. It links the
+Japanese files and supplies the verified HUD files. No game assets
+are written to the repository.
+
+Run the M11 retail startup regression with
+`FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR` pointing to the new directory,
+and configure the title and gameplay capture directories as described
+above. The title-session and full New Game tests passed on TRV2 with
+this resource combination. These tests exercise the debug capture-backed
+path. Cold boot without captures remains a separate parity requirement.
