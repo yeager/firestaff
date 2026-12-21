@@ -10086,3 +10086,17 @@ and repeated keyboard input as SELECTOR.C F8327 does. All dismissal paths
 restore the closed selector palette and frame. Focused source-function tests
 and the main-loop syntax check passed on trv2. Full SDL integration remains
 unverified.
+
+## FM Towns original title frames
+
+The original-media startup test now decodes the title picture from the
+English FM Towns archive and checks all 20 composed frames, palette selection
+and the 18 source VBlank intervals. The test passed with the original ZIP.
+Physical presentation timing and Japanese title composition remain unverified.
+
+## PC 3.4 English front fountain hit area
+
+The front fountain click zone now uses the native 96 by 56 graphic's
+placement from the I34E C696 records and ReDMCSB's F0635/F0791 path.
+Focused tests cover the inclusive edges and points outside the zone.
+Other editions retain their existing hit areas pending their own checks.

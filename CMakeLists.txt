@@ -29874,6 +29874,8 @@ endif()
     add_executable(test_dm1_v1_fmtowns_startup
         tests/test_dm1_v1_fmtowns_startup.c
         src/dm1/dm1_v1_fmtowns_startup.c
+        src/dm1/dm1_v1_fmtowns_pic_library.c
+        src/dm1/dm1_v1_fmtowns_title.c
         src/shared/firestaff_fmtowns_disc.c
         src/shared/fs_portable_compat.c
     )

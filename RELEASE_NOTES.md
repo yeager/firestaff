@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Match the PC 3.4 English front fountain click area to its native graphic placement.
+
+- Preserve the DM2 DOS command-slot name across special panels and model source-tick refresh timing.
+
+- Check all DM1 FM Towns title frames against the original English picture and startup palette.
+
 - Verify the native Theron collision scan return against original JP data.
 
 - Extend native Theron timed scene and regional startup handoff coverage. Full native movement remains unverified.

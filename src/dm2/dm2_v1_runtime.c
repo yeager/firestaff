@@ -37,6 +37,7 @@
 #include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_dos_command_slot_refresh.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
@@ -278,6 +279,10 @@ struct DM2_V1_RuntimeState {
     uint16_t source_skill_level_up_flash[DM2_MAX_HEROES][4];
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
+    DM2_V1_DosCommandSlotRefresh source_dos_command_slot;
+    uint8_t source_dos_panel_relative_dirs[DM2_MAX_HEROES];
+    uint8_t source_dos_panel_relative_positions[DM2_MAX_HEROES];
+    int source_dos_panel_cache_valid;
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
     int magic_map_view_valid, magic_map_view_item;
     int magic_map_view_map, magic_map_view_x, magic_map_view_y, magic_map_view_dir;
@@ -5436,6 +5441,8 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.source_stat_accumulator = 0;
     g_dm2_runtime.source_v1e0b7c = 0;
     g_dm2_runtime.source_v1e0b62 = 0;
+    dm2_v1_dos_command_slot_refresh_reset(&g_dm2_runtime.source_dos_command_slot);
+    g_dm2_runtime.source_dos_panel_cache_valid = 0;
     g_dm2_runtime.source_v1e0b4e = 0;
     g_dm2_runtime.source_drag_in_progress = 0;
     g_dm2_runtime.source_drag_position = 0;
@@ -7056,6 +7063,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
             &rt->session_snapshot, i, &candidate->party.hero[i]);
     }
     rt->session_snapshot.original_champion_records_valid = 1u;
+    dm2_v1_dos_command_slot_refresh_reset(&rt->source_dos_command_slot);
+    rt->source_dos_panel_cache_valid = 0;
     rt->source_curacthero = candidate->party.curacthero;
     rt->source_curactmode = candidate->party.curactmode;
     rt->source_drag_in_progress = 0;
@@ -16037,6 +16046,41 @@ void dm2_v1_runtime_tick(void) {
     }
     rt->tick_count++;
 
+    /* SKW_2e62_0cfa(true) calls SKW_UPDATE_RIGHT_PANEL once per
+     * source update. Its 2473-2489 direction cache can latch v1e0b30.
+     * Keep this out of the host render path. */
+    if (rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                     rt->boot->platform == DM2_PLATFORM_PC_FR ||
+                     rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        !rt->outdoor && rt->source_party_valid &&
+        rt->source_party.heros_in_party > 0 &&
+        rt->source_party.heros_in_party <= DM2_MAX_HEROES) {
+        int dirty = 0, changed = 0;
+        int direction = dm2_v1_runtime_get_party_dir() & 3;
+        for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+            const DM2_V1_Hero *hero = &rt->source_party.hero[i];
+            uint8_t relative_dir = (uint8_t)((hero->absdir + 4 - direction) & 3);
+            uint8_t relative_pos = (uint8_t)((hero->partypos + 4 - direction) & 3);
+            /* v1e00b8 is the carried formation position, not the
+             * inventory/status selection v1e0976. */
+            if (!hero->curHP || (rt->source_drag_in_progress &&
+                rt->source_drag_position == relative_dir))
+                relative_dir = 0xffu;
+            if (!rt->source_dos_panel_cache_valid ||
+                rt->source_dos_panel_relative_dirs[i] != relative_dir ||
+                rt->source_dos_panel_relative_positions[i] != relative_pos) {
+                changed = 1;
+                if (relative_dir != 0xffu) dirty = 1;
+                rt->source_dos_panel_relative_dirs[i] = relative_dir;
+                rt->source_dos_panel_relative_positions[i] = relative_pos;
+            }
+        }
+        rt->source_dos_panel_cache_valid = 1;
+        dm2_v1_dos_command_slot_refresh_step(&rt->source_dos_command_slot,
+            &rt->source_v1e0b6c, &rt->source_v1e0b62,
+            rt->source_curacthero - 1, rt->source_event_hero_index, dirty, changed);
+    }
+
     /* SKWINSPX/startend.cpp:930-939 schedules champion stat updates on
      * source game ticks. Only the mana portion is bound here. */
     if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
@@ -17026,12 +17070,13 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         rt->source_curacthero > 0 && rt->source_selected_hand_2 == 2 &&
         rt->source_spell_panel_flag > 0
             ? rt->source_curacthero - 1 : -1;
-    /* SKW_UPDATE_RIGHT_PANEL draws the command-slot name for the normal
-     * selected panel, using the active hero and event hero for its color. */
+    /* The source retains the last painted name across special panels. */
     hud.dos_command_slot_name_source_bound = hud.dos_squad_route_valid &&
-        rt->source_curacthero > 0 && rt->source_curacthero <= hud.champion_count &&
-        rt->source_v1e0b62 == 0;
-    hud.dos_command_slot_hero_index = rt->source_curacthero - 1;
+        rt->source_curacthero > 0 && rt->source_dos_command_slot.name_hero >= 0 &&
+        rt->source_dos_command_slot.name_hero < hud.champion_count;
+    hud.dos_command_slot_hero_index = rt->source_dos_command_slot.name_hero;
+    hud.dos_command_slot_event_hero_index =
+        rt->source_dos_command_slot.name_event_hero;
     hud.dos_sleeping_source_bound = hud.dos_squad_route_valid;
     hud.dos_sleeping = rt->source_sleeping != 0;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
@@ -30190,6 +30235,15 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     if (previous >= 0 && previous < rt->source_party.heros_in_party)
         rt->source_party.hero[previous].heroflag |= 0x4000;
     rt->source_v1e0976 = (int16_t)(champion_index + 1);
+    /* SKW_38c8_0060 schedules the dungeon panel after leaving the
+     * inventory screen. Switching between inventory heroes stays inside it. */
+    if (previous >= 0 && champion_index < 0 && rt->boot &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR ||
+         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)) {
+        dm2_v1_dos_command_slot_screen_return(&rt->source_dos_command_slot,
+            &rt->source_v1e0b6c, rt->source_curacthero - 1);
+    }
     /* SKWINSPX skguidr5.cpp::DM2_guidraw_24a5_1798 requests a full
      * status refresh on the newly selected hero. */
     if (champion_index >= 0)

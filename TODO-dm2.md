@@ -5479,5 +5479,5 @@ artifacts remain unresolved.
 
 - Compare complete JewelCase HUD frames against a matched original capture.
 
-- Model the DOS command-slot refresh transaction for special panels and
-  compare complete interactive HUD frames against the original.
+- Bind the remaining DOS right-panel dirty sources and compare complete
+  interactive HUD frames against the original, including special panels.

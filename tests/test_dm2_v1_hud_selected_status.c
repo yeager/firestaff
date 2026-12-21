@@ -1,5 +1,6 @@
 /* SKProject selected champion text is drawn only for a living champion. */
 #include "dm2_v1_boot.h"
+#include "dm2_v1_dos_command_slot_refresh.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_weather_gdat.h"
 #include "dm2_v1_viewport_renderer.h"
@@ -260,8 +261,51 @@ done:
     return ok;
 }
 
+
+static int test_dos_command_slot_refresh(void)
+{
+    DM2_V1_DosCommandSlotRefresh s;
+    int16_t delay = 0, mask = 0x0400;
+    dm2_v1_dos_command_slot_refresh_reset(&s);
+    s.dirty = 0;
+    dm2_v1_dos_command_slot_screen_return(&s, &delay, 0);
+    if (delay != 1 || s.dirty) return 0;
+    delay = 0;
+    dm2_v1_dos_command_slot_screen_return(&s, &delay, -1);
+    if (delay || !s.dirty) return 0;
+    /* Dirty forces a name even with a special panel, then clears bit 10. */
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 1, 0, 0, 0);
+    if (s.name_hero != 1 || s.name_event_hero != 0 || mask != 0 || s.dirty)
+        return 0;
+    /* No source name pass: retain the painted name and its color. */
+    mask = (int16_t)0x8200;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 2, 2, 0, 1);
+    if (s.name_hero != 1 || s.name_event_hero != 0 || mask != (int16_t)0x8200)
+        return 0;
+    /* A pending dirty refresh waits through the source countdown. */
+    delay = 3;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 2, 2, 1, 1);
+    if (delay != 2 || !s.dirty || s.name_hero != 1) return 0;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 2, 2, 0, 0);
+    if (delay != 1 || !s.dirty || s.name_hero != 1) return 0;
+    mask = (int16_t)0x8400;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 2, 2, 0, 0);
+    if (delay || s.dirty || s.name_hero != 2 || s.name_event_hero != 2 ||
+        mask != (int16_t)0x8000) return 0;
+    /* Normal panels can repaint on a changed source cache. */
+    mask = 0;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, 0, 0, 0, 1);
+    if (s.name_hero != 0 || s.name_event_hero != 0) return 0;
+    dm2_v1_dos_command_slot_refresh_step(&s, &delay, &mask, -1, 0, 0, 0);
+    return s.name_hero == -1;
+}
+
 int main(void)
 {
+    if (!test_dos_command_slot_refresh()) {
+        fputs("FAIL: DOS command-slot refresh transaction\n", stderr);
+        return 1;
+    }
     const DM2_Platform platforms[] = {
         DM2_PLATFORM_PC_EN, DM2_PLATFORM_PC_FR, DM2_PLATFORM_PC_JEWEL
     };

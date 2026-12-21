@@ -3318,3 +3318,11 @@ active hero's name. Original-media tests passed for EN, FR and JewelCase.
 A public HUD compositor regression checks 28 aura combinations against the
 original sheet and palette, including transparent pixels. The special-panel
 refresh transaction and complete interactive frame parity remain open.
+
+## DOS command-slot refresh timing
+
+The DOS HUD now retains the last painted command-slot name and event-hero
+color across special panels. A source-tick refresh models the formation cache,
+dirty latch and redraw countdown. Focused transaction tests and original-media
+HUD tests passed for DOS EN, FR and JewelCase. Full dirty-source coverage and
+matched interactive frames remain open.

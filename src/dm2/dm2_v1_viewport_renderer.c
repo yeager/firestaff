@@ -14110,7 +14110,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 !dm2_v1_render_dos_command_slot_buttons(s) ||
                 !dm2_v1_render_hud_name_at_rect(s, 0x3du,
                     s->hud_party.champions[slot].name,
-                    slot == s->hud_party.leader_index)) {
+                    slot == s->hud_party.dos_command_slot_event_hero_index)) {
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             }

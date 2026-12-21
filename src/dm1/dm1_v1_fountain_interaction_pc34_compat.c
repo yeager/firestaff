@@ -26,6 +26,18 @@ int DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(const char* graphicsMd5) {
            strcmp(graphicsMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0;
 }
 
+/* CLIKVIEW.C F0377:419-431,480-496 tests C05. DUNVIEW.C
+ * F0107/F0791 copies the F0635 result to C05. The authentic I34E
+ * GRAPHICS.DAT item 696 record 1033 is {0,4,112,64}; parent 4 is
+ * {1,3,0,0}, root 3 is 224x136. G0193 identifies global ornament 35,
+ * G0194 selects set 1, and its front bitmap 330 is 96x56. F0635
+ * centers it at (112,64), giving inclusive [64,159] x [36,91].
+ * Coordinates are relative to the viewport, before the screen Y offset. */
+int DM1V1_Fountain_PointInFrontWallZonePc34Compat(int x, int y)
+{
+    return x >= 64 && x <= 159 && y >= 36 && y <= 91;
+}
+
 static void fountain_clear_result(DM1V1FountainResultPc34Compat* outResult) {
     if (!outResult) return;
     memset(outResult, 0, sizeof(*outResult));

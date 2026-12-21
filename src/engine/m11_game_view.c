@@ -64028,6 +64028,18 @@ static const int g_objectPileBoxes[4][4] = {
 /* ReDMCSB CLIKVIEW.C C05 door button / wall ornament clickable zone. */
 static const int g_wallOrnamentBox[4] = { 96, 127, 35, 63 };
 
+/* The PC 3.4 English fountain owns the full F0791/C05 bitmap zone.
+ * Other editions retain their existing handling until their own native
+ * layout records are resolved. */
+static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
+    const M11_ViewportCell *front, int x, int y)
+{
+    if (m11_dm1_english_input_identity(state) &&
+        m11_dm1_front_wall_is_fountain(state, front))
+        return DM1V1_Fountain_PointInFrontWallZonePc34Compat(x, y);
+    return m11_point_in_source_box(x, y, g_wallOrnamentBox);
+}
+
 /* F0115's C2548 alcove-object pass may place the real object's clickable
  * material below C05's generic wall-ornament rectangle.  Keep the C05 box
  * for bare ornaments and sensors, but let the rendered original material
@@ -65326,7 +65338,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
         if (facingWall &&
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
             /* CLIKVIEW.C F0377:419-431 retains F0372 after drinking. */
             if (!facingAlcove)
@@ -65349,7 +65361,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         }
         /* Wall ornament zone: alcove grab or wall sensor trigger */
         if (alcoveItemHit ||
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
             if (facingAlcove) {
                 /* Grab from alcove (front cell, view cell 2 = back-right
                  * for front square in DM1's cell numbering) */
@@ -65383,7 +65395,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
          * otherwise a held flask/waterskin can never reach F0601/CLIKVIEW's
          * fill operation. */
         if (facingWall &&
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
             /* F0377:480-496 fills first, then touches the same wall's
              * sensors with the updated object still in G4055. */
@@ -65404,7 +65416,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             }
             /* Wall ornament zone → wall sensor touch */
             if (alcoveItemHit ||
-                m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+                m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 M11_GameInputResult sensorResult =
                     m11_c080_process_front_wall_sensor_click(state, &frontCell);
                 if (sensorResult != M11_GAME_INPUT_IGNORED) return sensorResult;
@@ -65412,13 +65424,13 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         } else if (facingWall && frontCell.wallOrnamentOrdinal >= 0 &&
                    !facingAlcove) {
             /* Non-fountain wall ornament with item: touch sensor */
-            if (m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+            if (m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 /* Wall sensor pass-through */
             }
         } else if (facingWall && facingAlcove) {
             /* F0377: Alcove ahead → drop into alcove */
             if (alcoveItemHit ||
-                m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+                m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 /* Check if we're dropping champion bones at Vi Altar.
                  * ReDMCSB: G0287_B_FacingViAltar + icon == C147_ICON_JUNK_CHAMPION_BONES
                  * triggers C13_EVENT_VI_ALTAR_REBIRTH.  Vi Altar is a specific
