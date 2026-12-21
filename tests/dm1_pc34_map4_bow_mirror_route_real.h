@@ -35,7 +35,7 @@ static int dm1m4_bow_mirror_route(M11_GameViewState *s,unsigned char *fb)
   M4_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&chain_has(s,3,6,11,0x8e1c)&&dm1g3_sensor(s,540,0xfffe,0x0002,0xb0e0,0x6140)&&dm1m3_square(s,5,12)==0xc0,"native empty-hand button540 and closed fakewall retain original source bytes");
   M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
   M4_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1,"actual rendered ornament receives F0372/F0275 hit and ends one source phase");
-  int queued=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==5&&e->mapY==12&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}
+  int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==5&&e->mapY==12&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}
   M4_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&(dm1m3_square(s,5,12)&4)&&dm1wt_poison(s),"real C07 at T+1 opens the original shortcut before crossing");
   static const int way[][3]={{0,12,0},{0,10,1},{1,10,0},{1,9,1},{5,9,2},{5,10,1},{8,10,0},{8,9,1},{10,9,0}};
   for(unsigned k=0;k<sizeof(way)/sizeof(way[0]);k++)M4_REQUIRE(dm1m4_reach_map3(s,fb,way[k][0],way[k][1],way[k][2]),"ordinary source corridors follow actual movement and retain each blocked waypoint until reached");

@@ -49,8 +49,7 @@ static int dm1m4_open_gate_and_fight_couatl(M11_GameViewState *s,unsigned char *
  M4_REQUIRE(!g->health[0]&&g->next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[4]+42*16)==THING_NONE&&
   dm1cavern_owners(s,0x102a)==0,"native final Couatl death retires its unique C04 and physical owners");
  int ai=0,events=0;for(int a=0;a<s->world.creatureAICount;a++)ai+=s->world.creatureAI[a].reserved0==42&&s->world.creatureAI[a].groupMapIndex==4;
- for(int q=0;q<s->world.timeline.count;q++)events+=s->world.timeline.events[q].kind==TIMELINE_EVENT_CREATURE_REACTION&&
-  s->world.timeline.events[q].mapIndex==4&&s->world.timeline.events[q].aux0==42;
+ for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))events+=e.kind==TIMELINE_EVENT_CREATURE_REACTION&&e.mapIndex==4&&e.aux0==42;}
  M4_REQUIRE(!ai&&!events,"native final Couatl death retires active-AI and delayed-reaction ownership");
  M4_REQUIRE(dm1m4_walk(s,4,4,22,1),"ordinary movement returns to the western Door44 approach after real combat");
  dm1m4_couatl_gate_opened_after_ranged_hit=1;return 1;
@@ -108,12 +107,16 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
    M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(*sq&7)==4&&dm1topaz_word(door+2)==0x0060,"only real projectile/AI phases advance FF86 while the nondestructible portcullis stays closed");
   }
   int pending48=0,pending49=0;
-  for(int q=0;q<s->world.timeline.count;q++){
-   const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];
+  for(int q=0;q<dm1wt_event_rows(s);q++){
+   struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
+   const struct TimelineEvent_Compat *e=&payload;
    if(e->kind==TIMELINE_EVENT_PROJECTILE_MOVE&&e->aux0==pi){pending48+=e->aux2==DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;pending49+=e->aux2==DM1_EVENT_MOVE_PROJECTILE;}
   }
-  M4_REQUIRE(s->world.things->projectiles[pi].eventIndex==THING_NONE,"retired native C14 has no typed host queue owner");
-  M4_REQUIRE(dm1topaz_word(s->world.things->rawThingData[14]+pi*8+6)==THING_NONE,"retired native C14 has no raw host queue owner");
+  /* PROJEXPL.C F0215 frees C14 through Next; EventIndex retains its
+   * prior physical slot number after C48/C49 retirement. */
+  M4_REQUIRE(s->world.things->projectiles[pi].eventIndex==
+   dm1topaz_word(s->world.things->rawThingData[14]+pi*8+6),
+   "retired native C14 retains congruent raw/typed source EventIndex");
   M4_REQUIRE(!pending48,"retired native C14 retains no source C48 event");
   M4_REQUIRE(!pending49,"retired native C14 retains no source C49 event");
   M4_REQUIRE(!s->world.projectiles.entries[pi].reserved3&&s->world.things->projectiles[pi].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[14]+pi*8)==THING_NONE&&dm1cavern_owners(s,(unsigned short)(0x3800|pi))==0,"actual C14 retirement frees raw/typed and physical lifetime without a stale projectile owner");
@@ -132,7 +135,7 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
   return 1;
  }
  int ai=0,events=0;for(int a=0;a<s->world.creatureAICount;a++)ai+=s->world.creatureAI[a].reserved0==42&&s->world.creatureAI[a].groupMapIndex==4;
- for(int q=0;q<s->world.timeline.count;q++)events+=s->world.timeline.events[q].kind==TIMELINE_EVENT_CREATURE_REACTION&&s->world.timeline.events[q].mapIndex==4&&s->world.timeline.events[q].aux0==42;
+ for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))events+=e.kind==TIMELINE_EVENT_CREATURE_REACTION&&e.mapIndex==4&&e.aux0==42;}
  M4_REQUIRE(accepted>0&&passed==accepted&&g->next==THING_NONE&&dm1topaz_word(r)==THING_NONE&&g->slot==THING_ENDOFLIST&&dm1topaz_word(r+2)==THING_ENDOFLIST&&dm1cavern_owners(s,0x102a)==0&&!ai&&!events&&
   ((*sq&7)==4||dm1m4_couatl_gate_opened_after_ranged_hit),"actual native combat retires the Couatl C04/physical/active/event owner after the original gate's real ranged path is proven");
  fprintf(stderr,"Map4 actual closed-grate Couatl42 native retirement proved GT%u shots%d; no food/drop claim\n",s->world.gameTick,accepted);return 1;

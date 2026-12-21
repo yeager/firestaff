@@ -34,9 +34,9 @@ static int dm1p_chain(M11_GameViewState *s,int x,int y,unsigned short head)
 static int dm1p_timers(const M11_GameViewState *s,int x,int y,uint32_t due)
 {
  int n=0;
- for(int j=0;j<s->world.timeline.count;j++) {
-  const struct TimelineEvent_Compat *e=&s->world.timeline.events[j];
-  if(e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapIndex==3&&e->mapX==x&&e->mapY==y&&(due==UINT32_MAX||e->fireAtTick==due))++n;
+ for(int j=0;j<dm1wt_event_rows(s);j++) {
+  struct TimelineEvent_Compat e;if(!dm1wt_event_at(s,j,&e))continue;
+  if(e.kind==TIMELINE_EVENT_DOOR_ANIMATE&&e.mapIndex==3&&e.mapX==x&&e.mapY==y&&(due==UINT32_MAX||e.fireAtTick==due))++n;
  }
  return n;
 }
@@ -60,13 +60,13 @@ static uint32_t dm1p_generator_due;
 static int dm1p_observe_generator(M11_GameViewState *s)
 {
  if(!dm1p_generator_armed||dm1p_generator_proved)return 1;
- int queued=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==4&&e->mapY==23&&e->aux0==5&&e->aux1==0&&e->cell==0&&e->fireAtTick==dm1p_generator_due;}
+ int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==3&&e.mapX==4&&e.mapY==23&&e.aux0==5&&e.aux1==0&&e.cell==0&&e.fireAtTick==dm1p_generator_due;}
  if(queued)return 1;
  int gi=dm1p_generator_index,x,y;unsigned cells;
  const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];const unsigned char *r=s->world.things->rawThingData[4]+gi*16;
  P55_REQUIRE(s->world.gameTick==dm1p_generator_due+1&&g->creatureType==15&&g->count==1&&((dm1topaz_word(r+14)>>5)&3)==1&&g->health[0]>0&&g->health[1]>0&&!g->health[2]&&!g->health[3]&&g->slot==THING_ENDOFLIST&&locate_group(s,gi,&x,&y,&cells)==3&&x==4&&y==23&&dm1m3_live(s,gi),"actual plate121 C05 creates the previously first-free native two-Worm lifetime on generator118's real square");
  int active=0,events=0;for(int a=0;a<s->world.creatureAICount;a++)active+=s->world.creatureAI[a].reserved0==gi&&s->world.creatureAI[a].groupMapIndex==3&&s->world.creatureAI[a].groupMapX==4&&s->world.creatureAI[a].groupMapY==23;
- for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];events+=e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi&&e->mapIndex==3&&e->mapX==4&&e->mapY==23&&e->aux2==37&&e->aux3==0&&e->fireAtTick==dm1p_generator_due+1;}
+ for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))events+=e.kind==TIMELINE_EVENT_CREATURE_REACTION&&e.aux0==gi&&e.mapIndex==3&&e.mapX==4&&e.mapY==23&&e.aux2==37&&e.aux3==0&&e.fireAtTick==dm1p_generator_due+1;}
  P55_REQUIRE(active==1&&events==1,"the new generated lifetime owns one real ACTIVE_GROUP and F0180 C37 at spawnT+1");
  dm1p_generator_proved=1;fprintf(stderr,"Door55 native generator118 C05due%u firstFreeC04%d birthPost%u count1 active2 HP%u/%u owner1 AI1 C37due%u\n",dm1p_generator_due,gi,s->world.gameTick,g->health[0],g->health[1],dm1p_generator_due+1);return 1;
 }
@@ -82,7 +82,7 @@ static int dm1p_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
    P55_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"real collision-aware public input follows the next currently unoccupied edge");
    if(!dm1p_generator_armed&&s->world.party.mapIndex==3&&s->world.party.mapX==2&&s->world.party.mapY==27){
     dm1p_generator_index=firstFree;dm1p_generator_due=s->world.gameTick;dm1p_generator_armed=1;
-    int queued=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==4&&e->mapY==23&&e->aux0==5&&e->aux1==0&&e->cell==0&&e->fireAtTick==dm1p_generator_due;}
+    int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==3&&e.mapX==4&&e.mapY==23&&e.aux0==5&&e.aux1==0&&e.cell==0&&e.fireAtTick==dm1p_generator_due;}
     P55_REQUIRE(firstFree>=0&&queued==1,"actual native party plate121 queues exactly one canonical generator118 SET at commandT+1");
    }
    P55_REQUIRE(dm1p_observe_generator(s),"the real movement phase retains first-free generator provenance");continue;

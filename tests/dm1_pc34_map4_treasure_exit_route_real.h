@@ -5,7 +5,7 @@
 #define DM1_PC34_MAP4_TREASURE_EXIT_ROUTE_REAL_H
 static int dm1m4_events(const M11_GameViewState *s,int kind,int x,int y,int effect,uint32_t due)
 {
- int n=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];n+=e->kind==kind&&e->mapIndex==4&&e->mapX==x&&e->mapY==y&&(effect<0||e->aux1==effect)&&e->fireAtTick==due;}return n;
+ int n=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;n+=e->kind==kind&&e->mapIndex==4&&e->mapX==x&&e->mapY==y&&(effect<0||e->aux1==effect)&&e->fireAtTick==due;}return n;
 }
 static int dm1m4_axe_door(M11_GameViewState *s,unsigned char *fb,int index,int xDoor,int yDoor,int standX,int standY,int direction)
 {
