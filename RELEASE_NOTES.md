@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
+- Route other heroes' DOS DM2 hand clicks through source input zones and return from the selected hero's hand header.
 
 - Restore PC 3.4 outer floor ornaments and footprints at D3L2/D3R2.
 

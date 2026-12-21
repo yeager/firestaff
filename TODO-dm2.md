@@ -4593,9 +4593,10 @@ The M11 body-slot pointer regression now confirms the same rejected placement
 leaves the cursor, equipment, hero snapshot and DB8 bytes unchanged. The
 fixture moves the original saved flask into the cursor in memory; natural
 acquisition of that flask, other body-slot fit cases and a full DOS inventory
-pixel comparison remain unverified. Other-hero hand clicks still use RAW4
-rectangle fallbacks where broad source return headers overlap their PC input
-zones; compare the exact original input priority before replacing that route.
+pixel comparison remain unverified. The DOS inventory tree's selected-owner
+predicate now routes tested other-hero hand clicks through source input zones
+and selected-owner hand clicks through the return header. Other hero portraits,
+status bars, chest slot input and complete source-tree priority remain open.
 A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens

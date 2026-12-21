@@ -1799,15 +1799,21 @@ static int dos_inventory_source_rect_unique_point(
     if (!profile || source_slot < 0 || source_slot >= 38 || !out_x || !out_y)
         return 0;
     if (source_slot < 8) {
-        DM2_V1_BootExpandedRectReceipt target;
-        memset(&target, 0, sizeof(target));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(profile,
-                (uint16_t)(0x0d1u + source_slot), &target) ||
-            !target.valid || target.rect.w <= 0 || target.rect.h <= 0)
-            return 0;
-        *out_x = target.rect.x + target.rect.w / 2;
-        *out_y = target.rect.y + target.rect.h / 2;
-        return 1;
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) ||
+                zone.commandId != (unsigned)(20 + source_slot) ||
+                !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+                zone.w <= 0 || zone.h <= 0) continue;
+            *out_x = zone.x + zone.w / 2;
+            *out_y = zone.y + zone.h / 2;
+            return 1;
+        }
+        return 0;
     }
     if (!dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5))
         return 0;
@@ -2780,7 +2786,7 @@ static int dos_inventory_other_hand_clicks(
     int eye_champion;
     int opened_here = 0;
     unsigned int transfers = 0u;
-    unsigned int rejected_owner_clicks = 0u;
+    unsigned int selected_owner_returns = 0u;
 
     if (!view || !profile) return 0;
     if (!view->inventoryPanelActive) {
@@ -2812,18 +2818,30 @@ static int dos_inventory_other_hand_clicks(
         if (champion == eye_champion) {
             const uint32_t held_before =
                 dm2_v1_runtime_get_leader_hand_object();
-            if (M11_GameView_HandlePointerButton(
-                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-                    M11_GAME_INPUT_IGNORED ||
+            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (result != M11_GAME_INPUT_REDRAW || view->inventoryPanelActive ||
+                dm2_v1_runtime_get_inventory_eye_champion_index() != -1 ||
                 dm2_v1_runtime_get_champion_inventory_object(
                     (uint8_t)champion, (uint8_t)hand) != item ||
                 dm2_v1_runtime_get_leader_hand_object() != held_before) {
                 fprintf(stderr,
-                        "DM2 DOS hand click for selected inventory owner %d was not rejected\n",
-                        champion);
+                        "DM2 DOS selected inventory owner %d hand did not return to viewport at %d,%d result=%d panel=%d eye=%d\n",
+                        champion, x, y, result, view->inventoryPanelActive,
+                        dm2_v1_runtime_get_inventory_eye_champion_index());
                 return 0;
             }
-            ++rejected_owner_clicks;
+            {
+                DM2_V1_DungeonInputOwner owner;
+                if (!dm2_v1_dungeon_input_owner_init(
+                        &owner, profile->graphics_md5) ||
+                    !dos_click_source_event(view, &owner,
+                        7u + (unsigned)champion, 0) ||
+                    !view->inventoryPanelActive ||
+                    dm2_v1_runtime_get_inventory_eye_champion_index() !=
+                        champion) return 0;
+            }
+            ++selected_owner_returns;
             continue;
         }
 
@@ -2910,11 +2928,11 @@ static int dos_inventory_other_hand_clicks(
     }
 
     if (transfers > 0u)
-        printf("PASS: authentic DM2 DOS hand rectangles round-trip %u other-hero items; rejected %u selected-owner clicks\n",
-               transfers, rejected_owner_clicks);
+        printf("PASS: authentic DM2 DOS hand rectangles round-trip %u other-hero items; %u selected-owner clicks return to viewport\n",
+               transfers, selected_owner_returns);
     else
-        printf("SKIP: this DM2 DOS save has no occupied non-owner hand rectangle (rejected %u selected-owner clicks)\n",
-               rejected_owner_clicks);
+        printf("SKIP: this DM2 DOS save has no occupied non-owner hand rectangle (%u selected-owner clicks return to viewport)\n",
+               selected_owner_returns);
     if (opened_here && M11_GameView_HandleInput(
             view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
             M11_GAME_INPUT_REDRAW) return 0;

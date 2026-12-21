@@ -3379,8 +3379,8 @@ static unsigned m11_dm2_mac_source_word(const uint8_t *p)
 
 /* SKProject v4 skuievnt.cpp dispatches inventory events 20..65 as
  * DM2_CLICK_ITEM_SLOT(event-20). The selected hero's 30 input rectangles
- * differ from RAW4 image placements. The other heroes' hands retain the
- * prior RAW4 fallback until overlapping return-header source order is proven. */
+ * differ from RAW4 image placements. SPX v4 skcore.cpp:2252-2258 gates
+ * each other-hero hand branch against the selected inventory owner. */
 static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
@@ -3389,25 +3389,26 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
         0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
         0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
     };
-    static const uint16_t other_hand_rects[8] = {
-        0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u,
-        0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u
-    };
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
-    for (int slot = 0; slot < 8; ++slot) {
-        DM2_V1_BootExpandedRectReceipt rect;
-        memset(&rect, 0, sizeof(rect));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, other_hand_rects[slot], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 ||
-            rect.rect.w <= 0 || rect.rect.h <= 0) continue;
-        if (x >= rect.rect.x && y >= rect.rect.y &&
-            x < rect.rect.x + rect.rect.w &&
-            y < rect.rect.y + rect.rect.h) {
+    for (unsigned ordinal = 0;
+         ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+             DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+        Dm2TouchClickZonePc34Compat zone;
+        int slot;
+        if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                ordinal, &zone) || zone.commandId < 20u ||
+            zone.commandId > 27u ||
+            !(zone.buttonMask & button_mask)) continue;
+        slot = (int)zone.commandId - 20;
+        if (slot / 2 == dm2_v1_runtime_get_inventory_eye_champion_index())
+            continue;
+        if (x >= zone.x && y >= zone.y &&
+            x < zone.x + zone.w && y < zone.y + zone.h) {
             *out_source_slot = slot;
             return 1;
         }

@@ -2377,6 +2377,13 @@ fixture opens the modal inventory through the portrait and closes it through
 the overlapping source event-11 return rectangle; both transitions follow
 the runtime's selected hero.
 
+The DOS EN broad New Game and saved-media test now covers the SPX v4
+`skcore.cpp:2252-2258` selected-owner predicate for hand zones. Occupied
+other-hero hand items transfer out and back through authenticated input
+rectangles; a selected owner's occupied hand click returns to the viewport
+without changing the item or cursor. The fixture restores the inventory
+owner and completes the remaining saved-media interactions.
+
 Viewport floor pickup now places the detached object in the cursor for all
 editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
 cursor field follows that object. The Mac original-media floor and linked
