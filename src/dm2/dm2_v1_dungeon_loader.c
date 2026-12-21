@@ -784,7 +784,7 @@ static int dm2_v1_try_load_be_byte_layout(DM2_V1_DungeonData *out,
         if (count < 0 || record_size < 0) return 0;
         pool_bytes = (long)count * (long)record_size;
         if (pool_bytes < 0 || pool_bytes_total + pool_bytes > INT32_MAX ||
-            thing_cursor + pool_bytes > size) {
+            thing_cursor > size || pool_bytes > size - thing_cursor) {
             return 0;
         }
         out->thing_data_bases[type] =
@@ -792,25 +792,27 @@ static int dm2_v1_try_load_be_byte_layout(DM2_V1_DungeonData *out,
         thing_cursor += (int)pool_bytes;
         pool_bytes_total += pool_bytes;
     }
-    if (raw_map_bytes <= 0 || thing_cursor < 0 ||
-        thing_cursor + raw_map_bytes > size) {
+    if (raw_map_bytes <= 0 || thing_cursor < 0 || thing_cursor > size ||
+        raw_map_bytes > size - thing_cursor) {
         return 0;
     }
 
     out->g1_extension_base = thing_cursor;
     out->g1_extension_size = (size - raw_map_bytes) - thing_cursor;
-    if (rd16be(dat + 2) == 0x313bu) {
+    if (rd16be(dat + 2) == 0x313bu || rd16be(dat + 2) == 0x3093u) {
         /* SKProject SKWINSPX/src/v4/skcore.cpp:8763-8770 reads exactly the
          * File_header cbMapData bytes after the DB pools (dme.h:144-158).
-         * The authenticated Mac member then has its two-byte trailer.
+         * The authenticated Mac and Mega CD members have a two-byte trailer.
          * The last map descriptor ends seven bytes before cbMapData ends;
          * tail-aligning the largest tile span skipped nine real map bytes
          * and assigned wrong tiles to almost every column root. */
-        if (raw_map_bytes > 0x313b || size - thing_cursor != 0x313b + 2)
+        int map_data_size = (int)rd16be(dat + 2);
+        if (raw_map_bytes > map_data_size ||
+            size - thing_cursor != map_data_size + 2)
             return 0;
         out->g1_extension_size = 0;
         out->raw_map_data_base = thing_cursor;
-        out->raw_map_data_byte_count = rd16be(dat + 2);
+        out->raw_map_data_byte_count = map_data_size;
         out->raw_map_data_source_bound = 1;
     } else {
         if (out->g1_extension_size <= 0) return 0;

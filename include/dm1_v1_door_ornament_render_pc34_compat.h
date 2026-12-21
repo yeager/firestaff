@@ -29,6 +29,13 @@ typedef struct DM1_DoorOrnamentRenderPlanPc34 {
     int dstY;
     int dstW;
     int dstH;
+    /* F0129 samples the full scaled bitmap before F0791 clips it. */
+    int scaledWidth;
+    int scaledHeight;
+    int scaledOffsetX;
+    int scaledOffsetY;
+    int sampleStepX;
+    int sampleStepY;
     int transparentColor;
     int paletteMapValid;
     unsigned char paletteMap[16];

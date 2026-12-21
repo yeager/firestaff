@@ -124,6 +124,10 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class);
 int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw);
 /* Direct stair assets are verified only for these retail editions. */
 int dm2_v1_viewport_g1_stair_direct_platform(int platform);
+/* Mega CD additionally requires its verified BE GDAT and source-bound map. */
+int dm2_v1_viewport_g1_stair_source_platform(
+    int platform, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon);
 
 /* ── Wall frame ─────────────────────────────────────────────────── */
 /* Wall frame descriptor — source rectangle within wall bitmap.
@@ -1115,6 +1119,8 @@ typedef struct {
     uint8_t dos_party_position;
     int dos_absdir_source_bound;
     uint8_t dos_absdir;
+    int dos_spell_cooldown_source_bound;
+    uint8_t dos_spell_cooldown;
     int towns_current_hp_source_bound;
     int16_t towns_current_hp;
     int towns_spell_cooldown_source_bound;
@@ -1136,6 +1142,10 @@ typedef struct DM2_V1_HudPartyState {
     uint8_t dos_invisibility;
     int dos_drag_position_source_bound;
     uint8_t dos_drag_position;
+    int dos_spell_selection_source_bound;
+    int dos_spell_selected_hero_index;
+    int dos_sleeping_source_bound;
+    int dos_sleeping;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
     uint8_t amiga_invisibility;

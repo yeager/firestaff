@@ -217,6 +217,29 @@ int dm2_v1_viewport_g1_stair_direct_platform(int platform)
     }
 }
 
+int dm2_v1_viewport_g1_stair_source_platform(
+    int platform, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon)
+{
+    if (platform != DM2_PLATFORM_MEGACD_JA)
+        return dm2_v1_viewport_g1_stair_direct_platform(platform);
+    /* The Japanese Mega CD has missing direct GRAPHICSSET stair fields.
+     * SKWINSPX skguivwp.cpp:468-526 selects the mirrored fallback.
+     * Admit only the source-bound BE map layout verified with its GDAT v5;
+     * the loader's 0x3093 cbMapData block has a two-byte trailer. */
+    if (!loader || !loader->loaded || !loader->data || !loader->big_endian ||
+        loader->gdat_version != 5u || !dungeon || !dungeon->raw_data ||
+        dungeon->square_bytes != 1 || !dungeon->words_big_endian ||
+        !dungeon->source_words_big_endian || !dungeon->raw_map_data_source_bound ||
+        dungeon->raw_map_data_byte_count != 0x3093u ||
+        dungeon->raw_map_data_base < 4 || dungeon->raw_size < 4 ||
+        dungeon->raw_data[2] != 0x30u || dungeon->raw_data[3] != 0x93u)
+        return 0;
+    return dungeon->raw_map_data_base <= dungeon->raw_size &&
+        (uint32_t)(dungeon->raw_size - dungeon->raw_map_data_base) ==
+            dungeon->raw_map_data_byte_count + 2u;
+}
+
 int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw)
 {
     /* SKWINSPX skguivwp.cpp:2660-2672, SUMMARIZE_STONE_ROOM
@@ -5417,14 +5440,13 @@ static int dm2_v1_render_towns_stair_with_doors(
     uint32_t palette_hash = 0u, saved_hash;
     uint16_t rect_id;
     uint8_t field;
-    int width = 0, height = 0, saved_ready, side;
+    int width = 0, height = 0, saved_ready, side, flip = 0;
     int16_t source_x = 0, source_y = 0;
     if (!s || !s->framebuffer || !s->source_materials_required) return 0;
     square = dm2_v1_towns_stair_square(s, source_cell);
     if (!square || !square->towns_stair_source_bound) return 0;
     /* SKWINSPX skguivwp.cpp:2660-2679,468-573. The tile's
-     * axis selects side versus front and bit 2 selects the detail row.
-     * Only the direct, loadable GRAPHICSSET route is admitted here. */
+     * axis selects side versus front and bit 2 selects the detail row. */
     side = ((square->g1_terrain_source_tile >> 3) & 1u) ==
            (unsigned)(s->party_dir & 1);
     if (side) {
@@ -5442,6 +5464,22 @@ static int dm2_v1_render_towns_stair_with_doors(
     }
     /* DRAW_STAIRS_SIDE and DRAW_STAIRS_FRONT both skip absent table rows. */
     if (rect_id == 0xffffu || field == 0xffu) return 0;
+    if (!side && s->gdat_scene_control_ready && s->asset_loader) {
+        DM2_V1_GdatEntryQueryReceipt receipt;
+        /* DRAW_STAIRS_FRONT tests QUERY_GDAT_ENTRY_IF_LOADABLE before
+         * selecting f7c. QUERY_TEMP_PICST then draws it with blitmode 1.
+         * A malformed direct bitmap still fails closed below. */
+        if (!dm2_v1_query_gdat_entry_if_loadable(s->asset_loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET,
+                (uint8_t)s->gdat_scene_material_index,
+                DM2_GDAT_ENTRY_TYPE_IMAGE, field, &receipt)) {
+            unsigned index = 2u * (unsigned)source_cell +
+                             ((square->g1_terrain_source_tile & 4u) != 0u);
+            field = dm2_v1_table_1d6f7c[index];
+            if (field == 0xffu) goto blocked;
+            flip = 1;
+        }
+    }
     /* A nearer door must have a captured source pass before the stair can
      * safely be drawn. The public standalone entry has no such capture. */
     for (int i = 0; i < DM2_SQ_COUNT; ++i) {
@@ -5470,6 +5508,8 @@ static int dm2_v1_render_towns_stair_with_doors(
         dm2_v1_asset_free_pixels(pixels);
         goto blocked;
     }
+    /* DRAW_PICST clips before applying the horizontal blitmode. */
+    if (flip) source_x = (int16_t)(width - source_x - rect.w);
     memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
     saved_hash = s->active_asset_palette_hash;
     saved_ready = s->active_asset_palette_ready;
@@ -5478,7 +5518,7 @@ static int dm2_v1_render_towns_stair_with_doors(
     s->active_asset_palette_ready = 1;
     dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
         rect.x, rect.y, rect.w, rect.h, pixels, source_x, source_y,
-        rect.w, rect.h, width, (int)s->gdat_scene_colorkey, 0,
+        rect.w, rect.h, width, (int)s->gdat_scene_colorkey, flip,
         &s->gdat_material_palette_wall_consumed_count);
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;
@@ -12824,6 +12864,121 @@ static int dm2_v1_render_amiga_squad_figures(
     return 1;
 }
 
+/* SKWINDOS/dm2byh.cpp:1048-1109 draws the spell icon at RECT_57+relative
+ * and leader icon at RECT_53+relative with transparent index 4. */
+static int dm2_v1_render_dos_squad_icon(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    int field, uint16_t rect_id, int mirror,
+    DM2_V1_ViewportRect *out_rect)
+{
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_V1_InterfaceRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint32_t palette_hash = 0u;
+    uint8_t *pixels;
+    int width = 0, height = 0;
+    if (!s || !target || !out_rect || !s->asset_loader ||
+        !s->asset_profile || stride < DM2_VP_WIDTH ||
+        !dm2_v1_asset_load_image_metadata(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field, &metadata) ||
+        metadata.bits_per_pixel != 4u ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            rect_id, metadata.width, metadata.height, &rect) ||
+        rect.w != metadata.width || rect.h != metadata.height ||
+        rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > DM2_VP_WIDTH ||
+        rect.y + rect.h > dm2_v1_viewport_draw_height(s) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+            palette, &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    if (format != DM2_IMG_FMT_IMG3 || width != metadata.width ||
+        height != metadata.height) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            uint8_t pixel = pixels[y * width + (mirror ? width - 1 - x : x)];
+            if (pixel == 4u) continue;
+            target[(rect.y + y) * stride + rect.x + x] =
+                dm2_v1_material_palette_color(s, pixel,
+                    &s->gdat_interface_palette_consumed_count);
+        }
+    }
+    *out_rect = (DM2_V1_ViewportRect){rect.x, rect.y, rect.w, rect.h};
+    dm2_v1_asset_free_pixels(pixels);
+    ++s->asset_hud_core_drawn_count;
+    s->last_hud_core_pixel_count += (uint32_t)(width * height);
+    return 1;
+}
+
+static int dm2_v1_render_dos_squad_spell_leader_icons(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride)
+{
+    uint8_t prior_palette[16];
+    uint32_t prior_hash;
+    int prior_ready;
+    if (!s || !target || stride < DM2_VP_WIDTH ||
+        !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
+        !s->hud_party.dos_spell_selection_source_bound ||
+        !s->hud_party.dos_sleeping_source_bound ||
+        !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
+    memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
+    prior_hash = s->active_asset_palette_hash;
+    prior_ready = s->active_asset_palette_ready;
+    for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+        DM2_V1_BootExpandedRectReceipt well;
+        DM2_V1_ViewportRect well_rect, icon_rect;
+        int relative, mirror, spell_field, leader_field;
+        if (!hero->occupied || !hero->dos_party_position_source_bound ||
+            !hero->current_hp_source_bound ||
+            !hero->dos_spell_cooldown_source_bound ||
+            hero->dos_party_position > 3u) return 0;
+        relative = (hero->dos_party_position + 4 -
+            s->hud_party.dos_party_direction) & 3;
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x4fu + relative), &well) ||
+            !well.valid || !well.raw4_hash ||
+            (well.rect.x & 1) || (well.rect.y & 1) ||
+            well.rect.w != 24 || well.rect.h != 19) return 0;
+        well_rect = (DM2_V1_ViewportRect){
+            well.rect.x / 2, well.rect.y / 2,
+            well.rect.w, well.rect.h};
+        dm2_v1_fill_rect(s, &well_rect, s->gdat_interface_palette16[0]);
+        if (hero->current_hp == 0) continue;
+        mirror = relative == 1 || relative == 2;
+        spell_field = (relative <= 1 ? 6 : 8) +
+            (s->hud_party.dos_spell_selected_hero_index == slot);
+        leader_field = (relative <= 1 ? 10 : 12) +
+            (s->hud_party.leader_index == slot);
+        if (!dm2_v1_render_dos_squad_icon(s, target, stride,
+                spell_field, (uint16_t)(0x57u + relative), mirror,
+                &icon_rect)) return 0;
+        if (s->hud_party.dos_sleeping || hero->dos_spell_cooldown)
+            dm2_v1_apply_source_gray_overlay(s, &icon_rect);
+        if (!dm2_v1_render_dos_squad_icon(s, target, stride,
+                leader_field, (uint16_t)(0x53u + relative), mirror,
+                &icon_rect)) return 0;
+        if (s->hud_party.dos_sleeping)
+            dm2_v1_apply_source_gray_overlay(s, &icon_rect);
+    }
+    memcpy(s->active_asset_palette16, prior_palette, sizeof(prior_palette));
+    s->active_asset_palette_hash = prior_hash;
+    s->active_asset_palette_ready = prior_ready;
+    return 1;
+}
+
 /* SKProject SkWinCore.cpp:7820-7899 draws each live hero's
  * INTERFACE_GENERAL/6 strip at RECT_53+relative after GRAPHICSSET/F5.
  * QUERY_GDAT_SQUAD_ICON (38434-38461) selects one of eight 17-pixel
@@ -13354,6 +13509,13 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->gdat_hud_material_plan &&
         (s->gdat_hud_material_plan->source_native_layout ||
          amiga_move_arrow_hud);
+    if (!plan.outdoor && source_native_hud &&
+        s->hud_party_valid && s->hud_party.dos_squad_route_valid &&
+        !dm2_v1_render_dos_squad_spell_leader_icons(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
     if (!plan.outdoor && source_native_hud &&
         s->asset_loader && s->asset_loader->gdat_version == 5u &&
         !s->asset_loader->big_endian &&

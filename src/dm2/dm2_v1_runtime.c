@@ -4512,6 +4512,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
     DM2_V1_DungeonData *dd;
     int dir;
     int see_thru_walls;
+    int stair_source_platform;
 
     if (!rt || !viewport || rt->outdoor || !rt->boot ||
         !rt->boot->dungeon_data) {
@@ -4521,6 +4522,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
     see_thru_walls = dm2_v1_runtime_see_thru_walls_active_for_queue(
         &rt->timer_queue);
     dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    stair_source_platform = dm2_v1_viewport_g1_stair_source_platform(
+        rt->boot->platform, dm2_v1_boot_asset_loader(rt->boot), dd);
     viewport->skproject_wall_cell_mask = 0u;
     viewport->g1_pit_roof_mask = 0u;
     memset(viewport->outer_wall_ornament_squares, 0,
@@ -4563,8 +4566,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             map_x, map_y);
         int square_type = dm2_v1_dungeon_get_square_type(
             dd, rt->dungeon_level, map_x, map_y);
-        int stair_type = dm2_v1_viewport_g1_stair_direct_platform(
-            rt->boot->platform) ?
+        int stair_type = stair_source_platform ?
             dm2_v1_viewport_g1_stair_tile_type(dd->square_bytes, raw) : -1;
         int type;
         if (raw < 0) continue;
@@ -17009,6 +17011,17 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
      * while dragging. */
     hud.dos_drag_position = rt->source_drag_in_progress
         ? (uint8_t)(rt->source_drag_position + 1) : 0u;
+    hud.dos_spell_selection_source_bound = hud.dos_squad_route_valid &&
+        rt->source_curacthero >= 0 &&
+        rt->source_curacthero <= hud.champion_count &&
+        rt->source_selected_hand_2 >= 0 &&
+        rt->source_selected_hand_2 <= 2;
+    hud.dos_spell_selected_hero_index =
+        rt->source_curacthero > 0 && rt->source_selected_hand_2 == 2 &&
+        rt->source_spell_panel_flag > 0
+            ? rt->source_curacthero - 1 : -1;
+    hud.dos_sleeping_source_bound = hud.dos_squad_route_valid;
+    hud.dos_sleeping = rt->source_sleeping != 0;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
     hud.amiga_invisibility_source_bound = hud.amiga_squad_route_valid;
     hud.amiga_invisibility = rt->source_savegames1[2];
@@ -17186,6 +17199,9 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
                 dst->dos_absdir = (uint8_t)source_hero->absdir;
                 dst->dos_absdir_source_bound = 1;
             }
+            dst->dos_spell_cooldown_source_bound = 1;
+            dst->dos_spell_cooldown =
+                source_hero->handcooldown[2] != 0;
         }
         if (rt->source_party_valid &&
             slot < rt->source_party.heros_in_party) {

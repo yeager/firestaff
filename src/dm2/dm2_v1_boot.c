@@ -15128,9 +15128,12 @@ int dm2_v1_boot_viewport_asset_fetch(void *user,
                DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index <
                    ((DM2_GDAT_CATEGORY_MISCELLANEOUS + 1) <<
                     DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) &&
-               (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
-                 DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) >=
-                   DM2_GDAT_CATEGORY_WEAPONS &&
+               ((((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
+                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) ==
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+                (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
+                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) >=
+                    DM2_GDAT_CATEGORY_WEAPONS) &&
                (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) <=
                    DM2_GDAT_CATEGORY_MISCELLANEOUS) {
@@ -15139,8 +15142,9 @@ int dm2_v1_boot_viewport_asset_fetch(void *user,
         category = (packed >> DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff;
         index = (packed >> DM2_V1_VIEWPORT_GFX_ITEM_INDEX_SHIFT) & 0xff;
         field = packed & DM2_V1_VIEWPORT_GFX_ITEM_FIELD_MASK;
-        if (category < DM2_GDAT_CATEGORY_WEAPONS ||
-            category > DM2_GDAT_CATEGORY_MISCELLANEOUS) {
+        if (category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
+            (category < DM2_GDAT_CATEGORY_WEAPONS ||
+             category > DM2_GDAT_CATEGORY_MISCELLANEOUS)) {
             return -1;
         }
         for (int i = 0; i < DM2_GDAT_VIEWPORT_SPRITE_CACHE_LIMIT; ++i) {
@@ -15551,9 +15555,12 @@ static int dm2_v1_boot_viewport_asset_address(int gdat_index,
                DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index <
                    ((DM2_GDAT_CATEGORY_MISCELLANEOUS + 1) <<
                     DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) &&
-               (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
-                 DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) >=
-                   DM2_GDAT_CATEGORY_WEAPONS &&
+               ((((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
+                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) ==
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+                (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
+                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) >=
+                    DM2_GDAT_CATEGORY_WEAPONS) &&
                (((DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - gdat_index) >>
                  DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT) & 0xff) <=
                    DM2_GDAT_CATEGORY_MISCELLANEOUS) {

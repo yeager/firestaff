@@ -57,12 +57,24 @@
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
+- Draw DM2 DOS spell and leader icons from the original GDAT at source
+  rectangles, with live selection and cooldown state. A complete retail HUD
+  frame and the photographed later dungeon artifacts remain open.
+
+- Bind Mega CD stairs only for the verified big-endian GDAT and map layout. Full launch remains unverified.
+
+- Place DM1 PC destroyed-door and Thieves Eye masks using the native ornament scale, palette and anchors.
 
 - Draw living DM2 DOS formation figures from each champion's original GDAT
-  strip at the source rectangles in New Game and Resume. Spell and leader
-  icons and the photographed later dungeon artifacts remain open.
+  strip at the source rectangles in New Game and Resume. The photographed
+  later dungeon artifacts remain open.
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
+
+- Restore native DM1 PC door-ornament placement from the I34E coordinate zones.
+- Match CSB Amiga and FM Towns floor click-zone ordering to MEDIA720.
+- Read the DM2 Mega CD map block from its declared position after the record pools.
+- Select and mirror the native DM2 front-stair fallback when the direct graphic is unavailable.
 - Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
 
 - Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.

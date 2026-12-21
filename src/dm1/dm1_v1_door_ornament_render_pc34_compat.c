@@ -1,5 +1,6 @@
 #include "dm1_v1_door_ornament_render_pc34_compat.h"
 #include "dm1_v1_ornament_cache_owner_pc34_compat.h"
+#include <limits.h>
 
 enum {
     DM1_GFX_DOOR_ORNAMENT_BASE_PC34 = 441,
@@ -14,15 +15,13 @@ static const unsigned char s_doorOrnamentCoordSetByGlobal[12] = {
     0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1, 1
 };
 
-/* ReDMCSB: DUNVIEW.C G0207_aaauc_Graphic558_DoorOrnamentCoordinateSets.
- * Format per row: X1, X2, Y1, Y2, ByteWidth, Height.
- * View index 0=D3LCR, 1=D2LCR, 2=D1LCR. */
-static const unsigned char s_doorOrnamentCoordSets[4][3][6] = {
-    {{17,31, 8,17, 8,10}, {22,42,11,23,16,13}, {32,63,13,31,16,19}},
-    {{ 0,47, 0,40,24,41}, { 0,63, 0,60,32,61}, { 0,95, 0,87,48,88}},
-    {{17,31,15,24, 8,10}, {22,42,22,34,16,13}, {32,63,31,49,16,19}},
-    {{23,35,31,39, 8, 9}, {30,48,41,52,16,12}, {44,75,61,79,16,19}}
-};
+/* I34E C696 C2000..C2008 are native door-bitmap anchors.
+ * F0109 uses C2000 + CoordinateSet*3 + depth (D3, D2, D1).
+ * G0207 belongs to the older MEDIA009 path and cannot place I34E bitmaps. */
+static const int s_doorOrnamentTop[3] = {13, 17, 22};
+static const int s_doorOrnamentCenterY[3] = {0, -2, 0};
+static const int s_doorOrnamentRightX[3] = {6, 8, 12};
+static const int s_doorOrnamentBottom[3] = {-1, -8, -8};
 
 static const unsigned char s_doorOrnamentPaletteD3[16] = {
     0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13
@@ -98,63 +97,64 @@ int dm1_v1_door_ornament_render_plan_pc34(
     DM1_DoorOrnamentRenderPlanPc34* outPlan)
 {
     DM1_DoorOrnamentInfoPc34 info;
-    const unsigned char* coord;
-    int viewIndex;
-    int ornW;
-    int ornH;
-    int relX;
-    int relY;
-    int visibleTop;
-    int visibleBottom;
-    int cropTop;
-    int cropH;
-    int srcY;
-    int srcH;
+    static const int panelWidth[3] = {96, 64, 44};
+    static const int panelHeight[3] = {88, 61, 38};
+    static const int scale[3] = {32, 21, 14};
+    int view, w, h, x, y, left, right, top, bottom;
 
     if (!panel || !outPlan || sourceWidth <= 0 || sourceHeight <= 0 ||
-        depthIndex < 0 || depthIndex > 2 ||
+        sourceWidth > 65535 || sourceHeight > 65535 ||
+        depthIndex < 0 || depthIndex > 2 || panel->srcY < 0 ||
+        panel->srcY > panelHeight[depthIndex] ||
+        panel->width <= 0 || panel->height <= 0 ||
+        panel->height > 65535 ||
         !dm1_v1_door_ornament_info_for_global_pc34(globalIndex, &info)) {
         return 0;
     }
-    viewIndex = depthIndex == 0 ? 2 : (depthIndex == 1 ? 1 : 0);
-    coord = s_doorOrnamentCoordSets[info.coordSet][viewIndex];
-    relX = coord[0];
-    relY = coord[2];
-    ornW = coord[1] - coord[0] + 1;
-    ornH = coord[3] - coord[2] + 1;
-    if (ornW <= 0 || ornH <= 0 || panel->height <= 0) {
-        return 0;
+    view = 2 - depthIndex;
+    w = (sourceWidth * scale[depthIndex] + (scale[depthIndex] >> 1)) >> 5;
+    h = (sourceHeight * scale[depthIndex] + (scale[depthIndex] >> 1)) >> 5;
+    if (w <= 0 || h <= 0) return 0;
+    x = (panelWidth[depthIndex] + 1) >> 1;
+    if (info.coordSet == 2) x += s_doorOrnamentRightX[view];
+    x -= (w + 1) >> 1;
+    if (info.coordSet == 0) {
+        y = s_doorOrnamentTop[view];
+    } else if (info.coordSet == 1) {
+        y = ((panelHeight[depthIndex] + 1) >> 1) +
+            s_doorOrnamentCenterY[view] - ((h + 1) >> 1);
+    } else {
+        y = panelHeight[depthIndex] + s_doorOrnamentBottom[view] - h;
     }
-
-    visibleTop = relY;
-    visibleBottom = relY + ornH;
-    if (visibleTop < panel->srcY) {
-        visibleTop = panel->srcY;
-    }
-    if (visibleBottom > panel->srcY + panel->height) {
-        visibleBottom = panel->srcY + panel->height;
-    }
-    if (visibleBottom <= visibleTop) {
-        return 0;
-    }
-
-    cropTop = visibleTop - relY;
-    cropH = visibleBottom - visibleTop;
-    srcY = (cropTop * sourceHeight) / ornH;
-    srcH = ((cropTop + cropH) * sourceHeight) / ornH - srcY;
-    if (srcH <= 0) {
-        srcH = 1;
-    }
-
+    /* Clip to the complete temporary door and the visible panel slice.
+     * The caller supplies the slice's source Y in the native door. */
+    left = x < 0 ? 0 : x;
+    right = x + w < panelWidth[depthIndex] ? x + w : panelWidth[depthIndex];
+    top = y > panel->srcY ? y : panel->srcY;
+    bottom = y + h < panel->srcY + panel->height ?
+        y + h : panel->srcY + panel->height;
+    if (bottom > panelHeight[depthIndex]) bottom = panelHeight[depthIndex];
+    if (right <= left || bottom <= top) return 0;
     outPlan->graphicIndex = info.graphicIndex;
-    outPlan->srcX = 0;
-    outPlan->srcY = srcY;
-    outPlan->srcW = sourceWidth;
-    outPlan->srcH = srcH;
-    outPlan->dstX = panel->dstX + relX;
-    outPlan->dstY = panel->dstY + visibleTop - panel->srcY;
-    outPlan->dstW = ornW;
-    outPlan->dstH = cropH;
+    outPlan->srcX = (int)((long long)(left - x) * sourceWidth / w);
+    outPlan->srcY = (int)((long long)(top - y) * sourceHeight / h);
+    outPlan->srcW = (int)((long long)(right - x) * sourceWidth / w) - outPlan->srcX;
+    outPlan->srcH = (int)((long long)(bottom - y) * sourceHeight / h) - outPlan->srcY;
+    if (outPlan->srcW <= 0 || outPlan->srcH <= 0) return 0;
+    if ((long long)panel->dstX + left > INT_MAX ||
+        (long long)panel->dstY + top - panel->srcY > INT_MAX) return 0;
+    outPlan->dstX = panel->dstX + left;
+    outPlan->dstY = panel->dstY + (top - panel->srcY);
+    outPlan->dstW = right - left;
+    outPlan->dstH = bottom - top;
+    /* BLTSHRNK.C F0129/F0721 uses truncated 6-bit fixed-point
+     * increments, starting at half an increment on each axis. */
+    outPlan->scaledWidth = w;
+    outPlan->scaledHeight = h;
+    outPlan->scaledOffsetX = left - x;
+    outPlan->scaledOffsetY = top - y;
+    outPlan->sampleStepX = (sourceWidth << 6) / w;
+    outPlan->sampleStepY = (sourceHeight << 6) / h;
     outPlan->transparentColor = DM1_DOOR_ORNAMENT_TRANSPARENT_COLOR_PC34;
     outPlan->paletteMapValid = 0;
     if (depthIndex == 2) {

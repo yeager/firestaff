@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int dos_squad_icons_match_source(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT]);
+
 static int file_readable(const char *path)
 {
     FILE *file;
@@ -1408,6 +1412,21 @@ static int dos_new_game_spell_input(
                     triangle, i, initial.party_position,
                     view->dm2State.party_dir);
             return 0;
+        }
+        {
+            static uint8_t spell_frame[M11_FB_WIDTH * M11_FB_HEIGHT];
+            DM2_V1_HudPartyState party;
+            M11_GameView_Draw(view, spell_frame,
+                              M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!dm2_v1_runtime_last_hud_party_state(&party) ||
+                party.dos_spell_selected_hero_index != i ||
+                !dos_squad_icons_match_source(
+                    (DM2_V1_BootProfile *)view->dm2BootProfile,
+                    spell_frame)) {
+                fputs("FAIL: DOS selected-spell squad icon differs from GDAT\n",
+                      stderr);
+                return 0;
+            }
         }
         if (!dos_click_source_event(view, owner, 101u, 0) ||
             !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &entered)) {
@@ -3191,6 +3210,79 @@ static int dos_squad_hand_items_match_retail_gdat(
     return 1;
 }
 
+static int dos_new_game_empty_hands_match_retail_gdat(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int checked = 0;
+    if (!loader || !framebuffer ||
+        !dm2_v1_runtime_get_source_hero_state(0u, &hero) ||
+        hero.party_position < 0 || hero.party_position > 3) return 0;
+    for (uint8_t hand = 0u; hand < 2u; ++hand) {
+        DM2_V1_InventoryPanelHandSlotBackdropReceipt backdrop;
+        DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette16[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0, matched = 0, opaque = 0;
+        int item_x, item_y;
+        if (dm2_v1_runtime_get_champion_inventory_object(0u, hand) != 0u ||
+            !dm2_v1_runtime_is_item_hand_activable(0u, hand) ||
+            !dm2_v1_inventory_panel_hand_slot_backdrop_receipt(
+                loader, hand, 0u, (uint8_t)hero.party_position,
+                (uint8_t)dm2_v1_runtime_get_party_dir(), &backdrop) ||
+            !backdrop.valid ||
+            !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, backdrop.expanded_rect_index,
+                backdrop.decoded_width, backdrop.decoded_height,
+                &placement) ||
+            !dm2_v1_asset_load_image_local_palette(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2u,
+                (uint8_t)(7u + hand), palette16, &palette_hash) ||
+            palette_hash == 0u) return 0;
+        pixels = dm2_v1_asset_load_image_field(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2u,
+            (uint8_t)(7u + hand), &width, &height, &format);
+        if (!pixels || width != 16 || height != 16 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        item_x = placement.destination.x + (placement.destination.w - 17) / 2;
+        item_y = placement.destination.y + (placement.destination.h - 17) / 2;
+        for (int y = 0; y < 16; ++y) {
+            for (int x = 0; x < 16; ++x) {
+                const uint8_t index = pixels[y * 16 + x];
+                const int screen_x = item_x + x;
+                const int screen_y = item_y + y;
+                if (index >= 16u || index == 12u) continue;
+                ++opaque;
+                if (screen_x >= 0 && screen_x < M11_FB_WIDTH &&
+                    screen_y >= 0 && screen_y < M11_FB_HEIGHT &&
+                    framebuffer[(size_t)screen_y * M11_FB_WIDTH +
+                                (size_t)screen_x] == palette16[index])
+                    ++matched;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        if (opaque == 0 || matched != opaque) {
+            fprintf(stderr,
+                    "DM2 New Game empty hand %u icon mismatch (%d/%d pixels)\n",
+                    (unsigned)hand, matched, opaque);
+            return 0;
+        }
+        printf("PASS: DM2 DOS New Game empty hand %u matches %d/%d source pixels\n",
+               (unsigned)hand, matched, opaque);
+        ++checked;
+    }
+    printf("PASS: DM2 DOS New Game shows %d activable empty-hand GDAT icons\n",
+           checked);
+    return checked == 2;
+}
+
 static int dos_selected_status_material(void)
 {
     const int count = dm2_v1_runtime_last_hud_material_trace_count();
@@ -3312,6 +3404,81 @@ static int dos_squad_figures_match_source(
     printf("DM2 DOS squad figures source pixels %d matched %d\n",
            total, matched);
     return total > 100 && matched == total;
+}
+
+static int dos_squad_icons_match_source(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    DM2_V1_HudPartyState party;
+    int total[2] = {0, 0}, matched[2] = {0, 0};
+    if (!loader || !framebuffer ||
+        !dm2_v1_runtime_last_hud_party_state(&party) ||
+        !party.dos_squad_route_valid ||
+        !party.dos_spell_selection_source_bound ||
+        !party.dos_sleeping_source_bound || party.dos_sleeping) return 0;
+    for (int slot = 0; slot < party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party.champions[slot];
+        int relative, mirror;
+        if (!hero->occupied || !hero->current_hp_source_bound ||
+            hero->current_hp <= 0) continue;
+        if (!hero->dos_party_position_source_bound ||
+            !hero->dos_spell_cooldown_source_bound ||
+            hero->dos_spell_cooldown) continue;
+        relative = (hero->dos_party_position + 4 -
+            party.dos_party_direction) & 3;
+        mirror = relative == 1 || relative == 2;
+        for (int kind = 0; kind < 2; ++kind) {
+            DM2_V1_InterfaceRect rect;
+            DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t palette[16];
+            uint32_t palette_hash = 0u;
+            uint8_t *pixels;
+            int width = 0, height = 0;
+            int field = kind == 0
+                ? (relative <= 1 ? 6 : 8) +
+                    (party.dos_spell_selected_hero_index == slot)
+                : (relative <= 1 ? 10 : 12) +
+                    (party.leader_index == slot);
+            if (!dm2_v1_asset_load_image_local_palette(loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+                    palette, &palette_hash) || !palette_hash) return 0;
+            pixels = dm2_v1_asset_load_image_field(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+                &width, &height, &format);
+            if (!pixels || format != DM2_IMG_FMT_IMG3 ||
+                width != (kind == 0 ? 18 : 19) ||
+                height != (kind == 0 ? 13 : 19) ||
+                !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)((kind == 0 ? 0x57 : 0x53) + relative),
+                    width, height, &rect)) {
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x) {
+                    int exclusive = kind == 0
+                        ? (mirror ? x >= width - 5 : x < 5)
+                        : (mirror ? x >= width - 2 : x < 2);
+                    uint8_t pixel, expected;
+                    if (!exclusive) continue;
+                    pixel = pixels[y * width + (mirror ? width - 1 - x : x)];
+                    if (pixel == 4u) continue;
+                    expected = pixel < 16u ? palette[pixel] : pixel;
+                    ++total[kind];
+                    if (framebuffer[(rect.y + y) * M11_FB_WIDTH +
+                                    rect.x + x] == expected)
+                        ++matched[kind];
+                }
+            dm2_v1_asset_free_pixels(pixels);
+        }
+    }
+    printf("DM2 DOS squad icon source pixels spell %d/%d leader %d/%d\n",
+           matched[0], total[0], matched[1], total[1]);
+    return total[0] > 10 && total[1] >= 3 &&
+        matched[0] == total[0] && matched[1] == total[1];
 }
 
 static int nonpc_title_resume_rejects_dos_saves(
@@ -5295,6 +5462,20 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    if (!dos_squad_icons_match_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
+        fputs("FAIL: DOS New Game spell/leader icons differ from source GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_new_game_empty_hands_match_retail_gdat(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
+        fputs("FAIL: DOS New Game empty-hand icons differ from source GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     if (!dos_status_pane_runtime_geometry_check(
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DM2 DOS runtime status pane does not use its full RAW4 rectangle\n",
@@ -5629,6 +5810,12 @@ int main(int argc, char **argv)
         }
         if (!dos_squad_figures_match_source(profile, framebuffer)) {
             fputs("FAIL: resumed DOS squad figures differ from source GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_squad_icons_match_source(profile, framebuffer)) {
+            fputs("FAIL: resumed DOS spell/leader icons differ from source GDAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
