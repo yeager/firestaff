@@ -847,6 +847,23 @@ static void test_textfetch_textsay_runtime_binding(void)
               strcmp(profile.csb_party_text_rows_receipt.rows[3], "O") == 0,
           "Atari TEXTSAY publishes source-decoded embedded line feeds");
 
+    /* F31E/J F0047 also consumes code 28 as a line feed. */
+    for (int variant = CSB_V1_VARIANT_FMTOWNS_EN;
+         variant <= CSB_V1_VARIANT_FMTOWNS_JA; ++variant) {
+        memset(&profile.csb_party_text_rows_receipt, 0,
+               sizeof(profile.csb_party_text_rows_receipt));
+        profile.variant_id = (CSB_V1_VariantId)variant;
+        configure_action(&action, text_words,
+                         (int)(sizeof(text_words) / sizeof(text_words[0])));
+        check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
+                  &profile, &runner, &action, NULL, 0, NULL) == 1 &&
+                  profile.csb_party_text_rows_receipt.valid &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[3], "O") == 0 &&
+                  profile.csb_party_text_row_colors[3] == 4u,
+              "FM Towns TEXTSAY publishes source-decoded embedded line feeds");
+    }
+
     {
         uint16_t name_words[] = {
             0x0686u, 0x33u, 0x0686u, 1u, 0x1e8bu,

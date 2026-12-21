@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Allow CSB FM Towns English and Japanese DSA messages to contain line feeds.
+
 - Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.
 
 - Preserve DM2 HUD pane pixels outside the source-scaled stat fill and its shadow.

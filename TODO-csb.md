@@ -3168,3 +3168,9 @@ separate FTL boot logo remain unverified.
 Compare the zero-damage and positive-damage wake transitions against matched
 original interactive captures. The source and synthetic regression cover the
 return boundary without claiming full visual or timing parity.
+
+## CSB FM Towns multiline DSA text
+
+Verify F31E/J multiline message raster and scrolling against matching
+original captures. The DSA transaction and row publication have a
+data-free regression test.
