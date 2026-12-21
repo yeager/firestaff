@@ -2,6 +2,9 @@
 
 ## Current verification status
 
+Original-media tests cover the repeated JP tile frame. Strict replay reaches
+JP $C64E frame 3381 and US $A110 frame 3143 with zero position changes.
+
 Original-media tests cover the JP $C242 handoff and US nested glyph entry.
 Strict replay reaches JP $C522 frame 3380 and US $A110 frame 3143 with
 zero position changes.

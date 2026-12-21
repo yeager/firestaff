@@ -159,12 +159,25 @@ static inline bool gr_low_jp_tile_frame(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
  if(!b || !c || (c->p&0x28u) ||
-    !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    (b->mpr[5]!=0x70u && b->mpr[5]!=0x69u) ||
     !ljw_word(b,0x21e4u,0xc1f3u) || !lus_eq(b,0x21e6u,0x70u))
   return false;
- uint8_t lo,hi;
- if(!lus_r(b,0x2021u,&lo) || !lus_r(b,0x2022u,&hi) ||
-    !ljw_word(b,0x21e2u,(uint16_t)(lo|((unsigned)hi<<8)))) return false;
+ /* $C51C saves $22/$21 once. The $C721 cursor advances those
+  * bytes and $C527 can branch back to $C522 without saving again.
+  * The renderer leaves MPR5 at $69; the saved MPR5 remains $70. */
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[5]=0x70u;
+ if(!theron_v1_startup_low_jp_48_bitmap_frame(&anchor)) return false;
+ if(b->mpr[5]==0x70u) {
+  uint8_t lo,hi;
+  if(!lus_r(b,0x2021u,&lo) || !lus_r(b,0x2022u,&hi) ||
+     !ljw_word(b,0x21e2u,(uint16_t)(lo|((unsigned)hi<<8)))) return false;
+ } else {
+  static const uint8_t save[]={0xa5u,0x22u,0x48u,0xa5u,0x21u,0x48u,
+                                0x20u,0x18u,0xc6u,0xc6u,0xc4u,0xd0u,0xf9u};
+  for(unsigned i=0;i<sizeof save;i++)
+   if(!lus_eq(b,(uint16_t)(0xc51cu+i),save[i])) return false;
+ }
  if(c->pc==0xc522u) return c->sp==0xe1u;
  if(!ljw_word(b,0x21e0u,0xc524u)) return false;
  if(c->pc>=0xc618u && c->pc<=0xc62fu) return c->sp==0xdfu;

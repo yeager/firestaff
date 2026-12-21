@@ -2159,6 +2159,67 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; *cycles=n; return true;
     }
+    /* The bank-$6D slot body calls the tile-type reader directly.
+     * Its return retains the inline helper's fixed trampoline frame. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au &&
+        ((cpu->pc>=0xc267u && cpu->pc<=0xc27du) ||
+         (cpu->pc>=0x510cu && cpu->pc<=0x5112u))) {
+        static const uint8_t caller[]={0x20,0x0c,0x51,0x85,0xbb,0x20,0xc6,0x5b,
+            0x85,0xba,0xa5,0xad,0xd0,0x0d,0xa5,0xbb,0xc9,0xff,0xf0,0x07,
+            0xa6,0xaf,0xa4,0xae,0x20,0x8b,0x5d};
+        static const uint8_t leaf[]={0xa5,0x37,0x29,0x3c,0x4a,0x4a,0x60};
+        bool inner=cpu->pc>=0x510cu && cpu->pc<=0x5112u;
+        uint8_t bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || cpu->sp!=(inner?0xe7u:0xe9u) ||
+            !bytes(b,0xc267u,caller,sizeof caller) || !bytes(b,0x510cu,leaf,sizeof leaf) ||
+            (inner && !word(b,pose_stack(cpu->sp,1),0xc269u)) ||
+            !word(b,pose_stack(cpu->sp,inner?3u:1u),0x4577u) ||
+            !word(b,pose_stack(cpu->sp,inner?5u:3u),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,inner?7u:5u),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,inner?8u:6u),0x5d4eu) ||
+            !word(b,pose_stack(cpu->sp,inner?10u:8u),0xc5e2u)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0xc267: case 0xc26c: {
+            uint16_t raw=(uint16_t)(c.pc+2u);
+            if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+            c.pc=c.pc==0xc267u?0x510cu:0x5bc6u; n=7; break;
+        }
+        case 0x510c: if (!rd(b,0x2037u,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0x510e: c.a&=0x3cu; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x5110: case 0x5111:
+            c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a);
+            ++c.pc; n=2; break;
+        case 0x5112: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+        }
+        case 0xc26a: case 0xc26f:
+            if (!wr(b,c.pc==0xc26au?0x20bbu:0x20bau,c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0xc271: case 0xc275:
+            if (!rd(b,c.pc==0xc271u?0x20adu:0x20bbu,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc273: case 0xc279: {
+            bool take=c.pc==0xc273u?!(c.p&2u):!!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(c.pc==0xc273u?13u:7u):0u));
+            n=take?4u:2u; break;
+        }
+        case 0xc277: cmp(&c,c.a,0xffu); c.pc+=2; n=2; break;
+        case 0xc27b: case 0xc27d:
+            if (!rd(b,c.pc==0xc27bu?0x20afu:0x20aeu,&c.a)) return false;
+            if (c.pc==0xc27bu) c.x=c.a; else c.y=c.a;
+            /* LDX/LDY leave A unchanged. */
+            c.a=cpu->a; nz(&c,c.pc==0xc27bu?c.x:c.y); c.pc+=2; n=4; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The selected slot's far target calls the ordinary square reference.
      * Its enclosing far frame remains live across the reference call. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&

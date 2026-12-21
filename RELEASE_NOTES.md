@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron repeated JP tile frame coverage. Strict gameplay remains partial.
+
 - Extend native Theron JP slot and US nested glyph coverage. Strict gameplay remains partial.
 
 - Extend native Theron US glyph continuation and report the rejecting debug boundary. Strict gameplay remains partial.

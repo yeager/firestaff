@@ -944,10 +944,28 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                                     } while(route->startup_sprite_clip_phase==32u &&
                                                         steps++<20000u);
                                                     assert(steps<20000u);
-                                                    if(count==2u)
+                                                    if(count==2u) {
                                                         assert(route->startup_sprite_clip_phase==27u &&
                                                             rh->cpu.pc==0xc522u && rh->cpu.sp==0xe1u);
-                                                    else
+                                                        /* The cursor has advanced since $C51C
+                                                         * saved the original pointer. */
+                                                        uint8_t mpr5=rh->bus.mpr[5];
+                                                        rh->bus.mpr[5]=0x69u;
+                                                        assert(gr_low_jp_tile_frame(&rh->bus,&rh->cpu));
+                                                        ram[0x21]=(uint8_t)(ram[0x1e2]^1u);
+                                                        assert(gr_low_jp_tile_frame(&rh->bus,&rh->cpu));
+                                                        ram[0x1e4]^=1u;
+                                                        assert(!gr_low_jp_tile_frame(&rh->bus,&rh->cpu));
+                                                        ram[0x1e4]^=1u;
+                                                        rh->bus.mpr[5]=0x68u;
+                                                        assert(!gr_low_jp_tile_frame(&rh->bus,&rh->cpu));
+                                                        rh->bus.mpr[5]=0x69u;
+                                                        route->remaining=0;
+                                                        assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                            THERON_BOOT_BRIDGE_STEP && route->remaining);
+                                                        assert(rh->cpu.pc==0xc618u && rh->cpu.sp==0xdfu);
+                                                        rh->bus.mpr[5]=mpr5;
+                                                    } else
                                                         assert(route->startup_sprite_clip_phase==33u ||
                                                             route->startup_sprite_clip_phase==34u);
                                                 }
@@ -1888,12 +1906,13 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         route->startup_scene_game.pose_far.phase==2u);
     bool slotret_saw_stub=false,slotret_saw_branch=false,slotret_saw_copy=false,slotret_saw_resume=false;
     bool slotret_saw_next=false, saw_far=false, saw_child=false, saw_helper=false;
-    bool saw_tii=false, saw_copy_result=false;
+    bool saw_tii=false, saw_copy_result=false, saw_dispatch=false;
     uint8_t tii0=0,tii1=0;
     uint8_t copy0=ram[0xba],copy1=ram[0xbb];
     n=0;
     while((route->startup_scene_game.scene_phase ||
-            route->startup_scene_game.pose_far.phase) && rh->cpu.pc!=0xc267u && rh->cpu.pc!=0xc271u && n++<5000u) {
+            route->startup_scene_game.pose_far.phase) && rh->cpu.pc!=0x5bc6u && rh->cpu.pc!=0xc27fu &&
+            rh->cpu.pc!=0xc282u && n++<5000u) {
         if(rh->cpu.pc==0xc242u) {
             TheronV1ColdCpu c=rh->cpu;
             TheronV1NativePoseFar far=route->startup_scene_game.pose_far;
@@ -1901,7 +1920,32 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             uint8_t old=ram[0x1ea]; ram[0x1ea]^=1u;
             assert(!theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles));
             ram[0x1ea]=old;
+            /* Both source branches retain the same real far frame. */
+            uint8_t before[8192]; memcpy(before,ram,sizeof before);
+            c.pc=0xc267u;
+            assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles) &&
+                c.pc==0x510cu && c.sp==0xe7u && cycles==7u);
+            for(unsigned k=0;k<5u;k++)
+                assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles));
+            assert(c.pc==0xc26au && c.sp==0xe9u &&
+                c.a==((ram[0x37]&0x3cu)>>2u));
+            assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles));
+            assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles) &&
+                c.pc==0x5bc6u && c.sp==0xe7u &&
+                gr_word(&rh->bus,0x21e8u,0xc26eu));
+            memcpy(ram,before,sizeof before);
+            for(unsigned k=0;k<3u;k++) {
+                c=rh->cpu; c.pc=0xc271u;
+                ram[0xad]=k==0u?1u:0u; ram[0xbb]=k==1u?0xffu:0u;
+                unsigned steps=0;
+                while(c.pc!=0xc27fu && c.pc!=0xc282u && steps++<8u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles));
+                assert(c.pc==(k==2u?0xc27fu:0xc282u));
+                memcpy(ram,before,sizeof before);
+            }
         }
+        if(rh->cpu.pc==0x5bc6u || rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u)
+            saw_dispatch=true;
         if(rh->cpu.pc==0xc246u && !route->startup_scene_game.scene_tii.active) {
             saw_tii=true; tii0=ram[0x36]; tii1=ram[0x37];
         }
@@ -1988,12 +2032,15 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             rh->cpu.pc,rh->cpu.sp,route->startup_scene_game.scene_phase,r);
         assert(r==THERON_BOOT_BRIDGE_STEP);
     }
+    saw_dispatch= rh->cpu.pc==0x5bc6u || rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u;
     assert(n<5000u && slotret_saw_stub && slotret_saw_branch && slotret_saw_copy && slotret_saw_resume &&
         slotret_saw_next && ram[0x36]==copy0 && ram[0x37]==copy1 && (
         (rh->cpu.pc==0x4f6eu && rh->cpu.sp==0xf0u) ||
-        (saw_far && saw_child && saw_helper && saw_tii && saw_copy_result &&
-         (rh->cpu.pc==0xc267u || rh->cpu.pc==0xc271u) &&
-         rh->cpu.sp==0xe9u && rh->bus.mpr[6]==0x6du &&
+        (saw_far && saw_child && saw_helper && saw_tii && saw_copy_result && saw_dispatch &&
+         rh->bus.mpr[6]==0x6du &&
+         ((rh->cpu.pc==0x5bc6u && rh->cpu.sp==0xe7u &&
+           gr_word(&rh->bus,0x21e8u,0xc26eu)) ||
+          ((rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u) && rh->cpu.sp==0xe9u)) &&
          gr_word(&rh->bus,0x21eau,0x4577u) &&
          gr_word(&rh->bus,0x21ecu,0x4621u) &&
          gr_word(&rh->bus,0x21efu,0x5d4eu) &&
