@@ -9639,6 +9639,15 @@ a native lower-row fireball launched while HP stayed `35/45/8`.
 The chest, Gem and both plate weights each retained one owner. No pose
 or resource write was used in this new segment. Four plates remain.
 
+A third opt-in replay selected actually carried original item `0x1810`
+after `0x287b` was unavailable. Once the first two projectiles and pending
+launcher events cleared, ordinary input stepped to `(18,3,E)`, dropped
+the item on `(19,3)` at tick32634, and immediately strafed south to
+`(18,4,E)` at tick32636. Source sensor262 SET targets launcher `(22,3)`
+cell3; its native upper-row fireball launched. HP stayed `35/45/8`, and
+the chest, Gem and all three plate weights retained one owner each.
+No pose or resource write was used in this segment. Three plates remain.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
