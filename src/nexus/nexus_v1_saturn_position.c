@@ -405,6 +405,20 @@ static void placement_put_long(uint8_t *p, uint32_t value)
     placement_put_word(p + 2, (uint16_t)value);
 }
 
+int nexus_v1_saturn_position_argument(const uint8_t *control, size_t control_size,
+    int32_t vertical_literal, uint8_t *argument, size_t argument_size)
+{
+    uint8_t source[20];
+    if (!control || control_size < sizeof(source) || !argument ||
+        argument_size < sizeof(source)) return 0;
+    memcpy(source, control, sizeof(source));
+    memcpy(argument, source + 4, 4);
+    argument[4] = source[8];
+    memcpy(argument + 8, source + 12, 8);
+    placement_put_long(argument + 16, (uint32_t)vertical_literal);
+    return 1;
+}
+
 int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, uint8_t *output, size_t capacity)
 {

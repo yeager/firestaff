@@ -370,6 +370,25 @@ the same quadrant rounding as the live Saturn pose binding. The test checks
 all 65,536 possible heading words against that binding convention. The
 controlled heading sweep establishes the conversion behavior only. The
 authentic cards remain the evidence for the saved tuple layout.
+The Continue caller at `06021076..06021090` builds a 20-byte stack
+argument using the tuple's X/Y words and bytes from the live control at
+offsets 8, 12 and 16. The last long is the literal `0x0000e666`.
+The tuple contains no copy of that 12-byte live tail. The shared
+`nexus_v1_saturn_position_argument` preserves stack bytes 5 through 7
+and is also used by the title position helper.
+
+`nexus_v1_bkr_continue_bind_game_pose` accepts the separately owned live
+tail and stack seed. It checks the loaded level, collision cell and game
+pose, applies the zero-index slot's control-byte clearing, and binds the
+continuous placement and terrain-derived height to the game. The caller
+must authenticate the DGN and establish the tail's live ownership. The
+desktop Continue route still lacks that ownership and full world restoration.
+
+With `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` and
+`FIRESTAFF_NEXUS_BKR_LEVEL_DIR` set, the real-data test compares the
+bound placement against the captured zero-index slot, checks the height
+calculation and rejects a mismatched level and invalid offsets atomically.
+
 The bounded SH-2 check in `scripts/verify_nexus_bkr_heading_sh2.py` follows
 the retail Continue callback argument through the allocator prefix and into
 the slot heading word. It checks the captured heading and four controlled

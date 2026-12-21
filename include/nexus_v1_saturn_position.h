@@ -145,6 +145,12 @@ int nexus_v1_saturn_position(int16_t grid_x, int16_t grid_z,
 int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
                                       int32_t height, int32_t position[3]);
 
+/* SH-2 06021076..06021090 copies a live control into a 20-byte
+ * stack argument. Bytes 5..7 remain caller-owned. The vertical literal is
+ * supplied from the authenticated DM.BIN instruction literal. */
+int nexus_v1_saturn_position_argument(const uint8_t *control, size_t control_size,
+    int32_t vertical_literal, uint8_t *argument, size_t argument_size);
+
 /* Reproduce the high-word offset rebasing at SH-2 0x060194b8..0x060194f0.
  * The old placement supplies grid and offset fields. The next placement
  * supplies its grid words. Results are the old offsets expressed relative

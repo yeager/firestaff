@@ -1,5 +1,7 @@
 #include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_launcher.h"
+#include "nexus_v1_game.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_movement.h"
 #include "firestaff_x68k_media_receipt.h"
 
@@ -650,6 +652,75 @@ preflight_done:
                     digest, sizeof(digest)) ||
                 strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
                 return 0;
+            {
+                const uint8_t *tail = wram + 0x6454cU;
+                const uint8_t *slot = wram + 0x746c0U + 40U;
+                uint8_t argument[20], original_argument[20];
+                memcpy(argument, slot, 16);
+                memset(argument + 16, 0x5a, 4);
+                memcpy(original_argument, argument, sizeof(argument));
+                if (memcmp(wram + 0x64544U, bytes + 0x10U, 8) ||
+                    nexus_v1_bkr_continue_position_argument(&entries[0], bytes,
+                        entries[0].payload_bytes, tail, 11, argument, sizeof(argument)) ||
+                    memcmp(argument, original_argument, sizeof(argument)) ||
+                    !nexus_v1_bkr_continue_position_argument(&entries[0], bytes,
+                        entries[0].payload_bytes, tail, 12, argument, sizeof(argument)) ||
+                    memcmp(argument, bytes + 0x14, 4) || argument[4] != tail[0] ||
+                    memcmp(argument + 5, original_argument + 5, 3) ||
+                    memcmp(argument + 8, tail + 4, 8) ||
+                    memcmp(argument + 16, "\x00\x00\xe6\x66", 4)) return 0;
+                {
+                    const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
+                    if (level_dir && *level_dir) {
+                        Nexus_V1_GameState game, before_game;
+                        int32_t terrain;
+                        Nexus_V1_Level *level = calloc(1, sizeof(*level));
+                        uint8_t *dgn;
+                        size_t dgn_size;
+                        long length;
+                        FILE *level_file;
+                        if (!level || snprintf(path, sizeof(path), "%s/LEV01.DGN", level_dir) >=
+                            (int)sizeof(path) || !(level_file = fopen(path, "rb"))) return 0;
+                        if (fseek(level_file, 0, SEEK_END) || (length = ftell(level_file)) <= 0 ||
+                            fseek(level_file, 0, SEEK_SET)) return 0;
+                        dgn_size = (size_t)length;
+                        dgn = malloc(dgn_size);
+                        if (!dgn || fread(dgn, 1, dgn_size, level_file) != dgn_size) return 0;
+                        fclose(level_file);
+                        if (firestaff_x68k_media_receipt_sha256_hex(dgn, dgn_size, digest, sizeof(digest)) ||
+                            strcmp(digest, "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723") ||
+                            nexus_v1_level_load(level, dgn, (int)dgn_size, 1)) return 0;
+                        memset(&game, 0, sizeof(game));
+                        game.current_level = 1;
+                        game.party_x = payload.loader_tuple.x;
+                        game.party_y = payload.loader_tuple.y;
+                        game.party_dir = NEXUS_DIR_EAST;
+                        before_game = game;
+                        if (nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
+                                entries[0].payload_bytes, tail, 12, original_argument, 20,
+                                level, 2, dgn, dgn_size) || memcmp(&game, &before_game, sizeof(game)) ||
+                            !nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
+                                entries[0].payload_bytes, tail, 12, original_argument, 20,
+                                level, 1, dgn, dgn_size) ||
+                            !game.saturn_live_pose_bound || game.saturn_live_heading != 0x4000 ||
+                            memcmp(game.saturn_live_placement, slot, 16) ||
+                            !nexus_v1_grid_placement_height(dgn, dgn_size, slot, 16, &terrain) ||
+                            game.saturn_live_height != terrain + 0xe666) return 0;
+                        {
+                            uint8_t invalid_tail[12];
+                            memcpy(invalid_tail, tail, sizeof(invalid_tail));
+                            memset(invalid_tail + 4, 0x7f, 4);
+                            before_game = game;
+                            if (nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
+                                    entries[0].payload_bytes, invalid_tail, sizeof(invalid_tail),
+                                    original_argument, 20, level, 1, dgn, dgn_size) ||
+                                memcmp(&game, &before_game, sizeof(game))) return 0;
+                        }
+                        free(dgn);
+                        free(level);
+                    }
+                }
+            }
             for (unsigned j = 0; j < payload.champion_count; ++j)
                 if (wram[0x7fba0U + j * 0x13cU + 0x32U] !=
                     payload.champion_face_index[j]) return 0;

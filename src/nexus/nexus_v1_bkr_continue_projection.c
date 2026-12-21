@@ -527,6 +527,47 @@ int nexus_v1_bkr_continue_pose(
     return 1;
 }
 
+int nexus_v1_bkr_continue_position_argument(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *live_tail,
+    size_t tail_size, uint8_t *argument, size_t argument_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t control[20] = {0};
+    if (!live_tail || tail_size < 12U || !argument || argument_size < 20U ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt))
+        return 0;
+    /* FUN_0602250e installs the eight-byte tuple at 06064544.
+     * The following control bytes have a separate live owner. */
+    memcpy(control, payload + 0x10U, 8U);
+    memcpy(control + 8U, live_tail, 12U);
+    return nexus_v1_saturn_position_argument(control, sizeof(control),
+        NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, argument, argument_size);
+}
+
+int nexus_v1_bkr_continue_bind_game_pose(Nexus_V1_GameState *game,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    const uint8_t *live_tail, size_t tail_size, const uint8_t *stack_seed,
+    size_t stack_size, const Nexus_V1_Level *level, int level_index,
+    const uint8_t *dgn, size_t dgn_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_BkrContinuePose pose;
+    uint8_t argument[20];
+    if (!game || !stack_seed || stack_size < sizeof(argument) || !dgn ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !nexus_v1_bkr_continue_resolve_pose(&receipt, level, level_index, &pose) ||
+        game->current_level != pose.level || game->party_x != pose.x ||
+        game->party_y != pose.y || game->party_dir != pose.direction) return 0;
+    memcpy(argument, stack_seed, sizeof(argument));
+    if (!nexus_v1_bkr_continue_position_argument(entry, payload, payload_size,
+            live_tail, tail_size, argument, sizeof(argument))) return 0;
+    /* The zero-index slot initializer clears the placement control byte
+     * at +4 after copying the stack argument, before resolving height. */
+    argument[4] = 0;
+    return nexus_v1_game_bind_saturn_pose_from_level(game, dgn, dgn_size,
+        argument, 16U, NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, pose.heading);
+}
+
 int nexus_v1_bkr_continue_resolve_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     const Nexus_V1_Level *loaded_level, int loaded_level_index,
