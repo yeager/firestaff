@@ -6,6 +6,19 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 map 4 arrival (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive reaches map 4
+`(1,8,W)` at tick 30870 through the native map 3 stair with all three
+champions alive (HP 68/27/14). The map 4 entry census finds 12 native groups,
+30 retained owners, and unique Gold, Ra, Teowand, flask and Throwing Star
+ownership. The final Worm 33 death produces its native Worm Round, which the
+party picks up and eats through public input at tick 27289. The controller
+uses finite, paid Vi casts and drinks, source movement, observed topology and
+one-tick input receipts; it writes no champion resources or dungeon state.
+The subsequent riddle route fails at tick 31040 with IAIDO at zero HP, so
+map 5 and a complete normal-resource campaign remain unverified.
+
 ## Modern DM1 Pain Rat study (2026-12-19)
 
 The [Pain Rat](assets-v2/creatures/modern3d/pain-rat-blender/README.md)

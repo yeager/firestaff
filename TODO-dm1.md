@@ -1,3 +1,14 @@
+## Normal-resource PC34 after native map 4 arrival (2026-12-21)
+
+The continuous original-media normal-resource replay now reaches map 4
+`(1,8,W)` at tick 30870 with HP 68/27/14, 12 native map 4 groups, 30 retained
+owners and unique key equipment ownership. Bounded controller choices use
+real movement, paid Vi, a native Worm Round and per-tick HP/event ledgers;
+they do not write resources or dungeon state. The map 4 riddle continuation
+still fails at tick 31040: IAIDO is at zero HP, with food -524 and stamina
+zero. Preserve the map 4 arrival as a verified milestone and find a
+source-paid route that keeps the party alive through the riddle and map 5.
+
 ## DM1 wall sensor visual verification
 
 Compare multi-sensor wall ornaments against a matching original-media frame.

@@ -406,14 +406,14 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
     int ai=0,active=-1,events=0;
     const struct DungeonGroup_Compat *g=&s->world.things->groups[i];
     unsigned packed=dm1topaz_word(raw+14);
-    if(g->count>3||!g->health[0]||dm1topaz_word(raw+2)!=g->slot||raw[4]!=g->creatureType||raw[5]!=g->cells||
+    if(g->count>3||!g->health[0]||dm1topaz_word(raw+2)!=g->slot||raw[4]!=g->creatureType||
      ((packed>>5)&3)!=g->count||(packed&15)!=g->behavior||((packed>>8)&3)!=g->direction||((packed>>10)&1)!=g->doNotDiscard)return 0;
     for(int h=0;h<4;h++)if(dm1topaz_word(raw+6+h*2)!=g->health[h]||(h<=g->count&&!g->health[h]))return 0;
     for(int a=0;a<s->world.creatureAICount;a++)if(s->world.creatureAI[a].reserved0==i&&s->world.creatureAI[a].groupMapIndex==4&&s->world.creatureAI[a].groupMapX==x&&s->world.creatureAI[a].groupMapY==y){active=a;ai++;}
     if(ai!=1||active>=s->world.pc34ActiveGroupSourceCount||!s->world.pc34ActiveGroupSourceSlotValid[active]||
      s->world.creatureAI[active].creatureType!=g->creatureType||s->world.creatureAI[active].groupCells!=g->cells)return 0;
     int sourceSlot=s->world.pc34ActiveGroupSourceSlot[active];
-    if(sourceSlot<0||sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY||seenSourceSlot[sourceSlot])return 0;
+    if(sourceSlot<0||sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY||seenSourceSlot[sourceSlot]||raw[5]!=sourceSlot)return 0;
     seenSourceSlot[sourceSlot]=1;
     for(int q=0;q<dm1wt_event_rows(s);q++){
      struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
