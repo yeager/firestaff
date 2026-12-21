@@ -1,3 +1,11 @@
+## PC 3.4 champion status name alignment
+
+ReDMCSB COORD.C F0635 case 18 and TEXT.C F0650 place C163–C166
+at the left edge with vertical centering. The PC 3.4 HUD now follows
+that anchor. Isolated tests passed on trv2. A local original-font raster
+comparison passed all six cases for 1, 4 and 7 characters in slots 0 and 3.
+The full M11 original-media integration test remains pending.
+
 ## PC 3.4 dead champion name background
 
 F0292 leaves C008 intact behind a dead champion's name before F0650

@@ -20198,17 +20198,23 @@ static void m11_draw_dm1_status_name_text(unsigned char* framebuffer,
          !m11_dm1_pc34_hud_font_is_source_bound(g_drawState))) {
         return;
     }
-    /* CHAMDRAW.C F0292 delegates the C159..C162 name strips to F0650,
-     * which centers the bounded seven-character Name[] field. The caller
-     * supplies C163's one-pixel text inset, so recover the C159 field left
-     * before applying the original 43-pixel zone geometry. */
+    /* PC34 COORD.C F0635 case 18 anchors C163..C166 at the
+     * left edge and centers only vertically. TEXT.C F0650 uses that
+     * resolved left coordinate even though its name says centered.
+     * Preserve the existing layout for other editions. */
     while (charCount < DM1_V1_CPNBC_NAME_FIELD_VISIBLE_CHARS_PC34 &&
            text && text[charCount] != '\0') {
         ++charCount;
     }
-    drawX = x - DM1_V1_CPNBC_NAME_BOX_LEFT_PAD_PC34 +
-        (DM1_V1_CPNBC_NAME_BOX_LEFT_TO_RIGHT_PC34 -
-         charCount * DM1_V1_CPNBC_GLYPH_WIDTH_PC34) / 2;
+    if (g_drawState && dm1_v1_f0169_pc34_admitted(
+            m11_is_dm1_source_kind(g_drawState->sourceKind),
+            g_drawState->bootAssetMd5)) {
+        drawX = x;
+    } else {
+        drawX = x - DM1_V1_CPNBC_NAME_BOX_LEFT_PAD_PC34 +
+            (DM1_V1_CPNBC_NAME_BOX_LEFT_TO_RIGHT_PC34 -
+             charCount * DM1_V1_CPNBC_GLYPH_WIDTH_PC34) / 2;
+    }
 
     for (i = 0; i < charCount; ++i) {
         unsigned char ch;
