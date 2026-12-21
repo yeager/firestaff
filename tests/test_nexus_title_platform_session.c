@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Supply hardware responses to the owned platform bootstrap. */
@@ -189,6 +190,39 @@ int main(int argc, char **argv)
         !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) ||
         memcmp(pixels, previous_pixels, sizeof(pixels)) ||
         memcmp(ram, saved, sizeof(ram)) || memcmp(vram, saved_vram, sizeof(vram))) goto done;
+    {
+        uint8_t *before = malloc(0x100000u), *after = malloc(0x100000u);
+        Nexus_V1_TitleFrameResult explicit_result, owned_result;
+        int16_t camera_word;
+        int good = before && after;
+        if (good) {
+            memcpy(before, title.scene_binding->scene->work_ram_high, 0x100000u);
+            before[0x82d18] = before[0x82d19] = before[0x82d1a] = 0;
+            before[0x82d1b] = 1;
+            before[0x82d38] = 0; before[0x82d39] = 1;
+            before[0x82d3a] = 0x82; before[0x82d3b] = 0;
+            memset(before + 0x80af0, 0, 8);
+            memset(before + 0x80c6c, 0, 4);
+            memset(before + 0x80c5c, 0, 4);
+            memset(before + 0x82694, 0, 48);
+            good = nexus_v1_title_zoom_camera_word_from_work_ram(before, 0x100000u,
+                &camera_word) &&
+                nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_with_input(&title, &state, 1, 0,
+                    camera_word, 0, 0, NULL, NULL, &explicit_result);
+        }
+        if (good) {
+            memcpy(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+            good = nexus_v1_title_session_update_from_work_ram(&title, before, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_frame_from_work_ram(&title, &state, 1, 0,
+                    0, 0, NULL, NULL, &owned_result) &&
+                owned_result.source_state == explicit_result.source_state &&
+                owned_result.zoom_processed == explicit_result.zoom_processed &&
+                !memcmp(after, title.scene_binding->scene->work_ram_high, 0x100000u);
+        }
+        free(before); free(after);
+        if (!good) { fprintf(stderr, "Owned title camera dispatch differs\n"); goto done; }
+    }
     ok = 1;
 done:
     nexus_v1_platform_bootstrap_destroy(boot);

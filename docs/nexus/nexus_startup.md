@@ -4471,14 +4471,15 @@ QEMU harness checks the write range and display control values, including
 pre-existing dirty values. The caller still establishes the active title
 state and tick count.
 
-The original input gate at `0604085A..06040860` is checked before the tick. A signed
-input word above 36 skips the zoom. QEMU checks 36, 37 and a negative
-input as well as the zoom arithmetic. The caller supplies the processed
-input sample and establishes the initialized display flag.
+The original camera gate at `0604085A..06040860` is checked before the tick.
+The signed word at offset two of the object pointed to by `06064564`
+skips the zoom when it exceeds 36. QEMU checks 36, 37 and a negative
+word as well as the zoom arithmetic. The caller establishes the initialized
+display flag.
 
-The following title transition at 060408D6..060408F8 tests the signed
-input against 32 and the gate at 06082D18 against one. On the supported
-zero-R13 path it selects state 2 and clears the two source counters.
+The following title transition at 060408D6..060408F8 reads the same
+camera word and tests it against 32 and the gate at 06082D18 against one.
+On the supported zero-R13 path it selects state 2 and clears the two source counters.
 `nexus_v1_title_zoom_step_apply` combines this with the preceding zoom
 write. The original instructions are checked by
 `scripts/verify_nexus_title_zoom_transition_sh2.py` at both input and
@@ -4712,7 +4713,7 @@ effects still require scheduling by the caller.
 
 `nexus_v1_title_session_step_zoom_frame` combines the admitted zoom branch
 and the immediately following state-two check in one staged update. The
-state-two check also runs when the input gate skips zoom. The M11 test
+state-two check also runs when the camera gate skips zoom. The M11 test
 checks a transition that executes the first state-two display effects in
 the same frame. The caller must establish the active branch and deliver the
 returned sound command.
@@ -4794,12 +4795,18 @@ comparison without a stub. An enabled service still invokes the caller's
 queue callback. M11 checks the reset and rejection of a failed transfer before
 the session publishes its staged RAM.
 
-The input-aware frame dispatcher accepts the processed signed input sample
-alongside the button mask. It schedules state one through the zoom gate and
-the immediately following state-two check. Other admitted states use the
-existing dispatcher. M11 covers the skipped zoom, transition and next frame.
-The host still supplies the processed input-service sample and delivers
-external effects.
+The frame dispatcher accepts the signed camera word alongside the button
+mask. It schedules state one through the zoom gate and the immediately
+following state-two check. Other admitted states use the existing dispatcher.
+M11 covers the skipped zoom, transition and next frame. The host still
+delivers external effects and button and probe results.
+
+`nexus_v1_title_session_step_frame_from_work_ram` resolves the camera word
+from owned WRAM. The source loads the pointer at `06064564` and reads its
+second word at both gates. Invalid or unaligned pointers reject the frame
+without publishing changes. The platform-session regression compares the
+owned dispatch with the explicit-word dispatch on the complete RAM image.
+The SH-2 transition verifier checks the original pointer and gate opcodes.
 
 The source sound request table at 06079B50 has 64 eight-byte entries.
 The native query and append helpers reproduce 0602DAE0 and the supported

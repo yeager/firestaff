@@ -158,13 +158,13 @@ int nexus_v1_title_session_update_from_work_ram(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state);
 
 /* Advance the source zoom and its following transition in the owned session.
- * The caller establishes the active zoom path and supplies the signed input
- * sample read by the source. Samples above 36 skip the zoom. A successful
+ * The caller establishes the active zoom path and supplies the signed camera
+ * word read by the source. Samples above 36 skip the zoom. A successful
  * call reports whether the zoom ran. Failed validation changes no session
  * state or output. The caller schedules the subsequent state handler. */
 int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
-    int16_t input_sample, int *processed);
+    int16_t camera_word, int *processed);
 
 /* Render the source scene without menu sprites. Successful rendering advances
  * the owned camera and window. Failure leaves them and RGBA unchanged. */
@@ -238,12 +238,12 @@ typedef struct {
  * unchanged. Without a callback, state twelve returns its effect plan. */
 
 /* Execute the admitted zoom branch and the following state-two check in one
- * frame. The caller establishes the source branch and supplies its processed
- * input and mask. A transition to state two can run its handler immediately.
+ * frame. The caller establishes the source branch and supplies the camera
+ * word and mask. A transition to state two can run its handler immediately.
  * Sound delivery remains with the caller. Failure publishes no changes. */
 int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, Nexus_V1_TitleFrameResult *result);
+    int16_t camera_word, Nexus_V1_TitleFrameResult *result);
 
 /* Dispatch one frame of the admitted source states 2, 3, 4, 9, 11 and 12.
  * Effects in the result must be delivered before the next frame. The source
@@ -262,14 +262,21 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, Nexus_V1_TitleFrameResult *result);
 
-/* Dispatch the admitted title states with the processed signed input sample.
+/* Dispatch the admitted title states with an explicit signed camera word.
  * State one runs the zoom gate and the following state-two check in source
- * order. The caller supplies the input-service results and delivers effects.
+ * order. The caller supplies the button and probe results and delivers effects.
  * Failure leaves the session and result unchanged. */
 int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, uint16_t buttons, int probe_result,
+    int16_t camera_word, uint16_t buttons, int probe_result,
     Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result);
+
+/* Resolve the zoom gate's camera word from the session's owned work RAM.
+ * Buttons, probe results and external effects remain caller-owned. */
+int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result);
 
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */

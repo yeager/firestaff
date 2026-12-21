@@ -1343,6 +1343,21 @@ int main(int argc, char **argv)
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 83;
         memcpy(owned, ram, 0x100000);
+        {
+            int16_t word = 123;
+            store_longword(owned + 0x64564, 0x060ffffc);
+            owned[0xffffe] = 0xff; owned[0xfffff] = 0x80;
+            if (!nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                word != -128) return 90;
+            store_longword(owned + 0x64564, 0x060ffffe);
+            if (nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                word != -128) return 91;
+            store_longword(owned + 0x64564, 0x06000001);
+            if (nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0x100000, &word) ||
+                nexus_v1_title_zoom_camera_word_from_work_ram(owned, 0xfffff, &word) ||
+                word != -128) return 92;
+            memcpy(owned, ram, 0x100000);
+        }
         store_longword(owned + 0x82d38, 0x18200);
         owned[0x95311] |= 1;
         owned[0x97404] = 0; owned[0x97405] = 0;

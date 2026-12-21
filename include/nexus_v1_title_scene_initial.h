@@ -194,13 +194,13 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     uint32_t *next_scale);
 
 /* Apply the same tick to owned high work RAM and its VDP2 shadows.
- * The caller establishes the active title state, completed input processing
+ * The caller establishes the active title state, the camera state
  * and initialized zoom display flag. A signed input sample above 36 skips
  * the zoom at 0604085A..06040860. A skipped or invalid tick returns zero and
  * leaves RAM unchanged. The resulting shadows can be consumed by
  * nexus_v1_vdp2_scene_registers_from_shadow. */
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word);
 
 /* Execute the zoom tick and the following transition through 060408F8.
  * The caller establishes the active source path, initialized display flag
@@ -208,7 +208,12 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
  * the gate at 06082D18 equals one. Processing at 060408FA remains separate.
  * A skipped or invalid tick leaves RAM unchanged and returns zero. */
 int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample);
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word);
+
+/* Read the signed word at (*(uint32_t *)06064564) + 2, as used by
+ * 06040856 and 060408D6. Invalid pointers leave the output unchanged. */
+int nexus_v1_title_zoom_camera_word_from_work_ram(
+    const uint8_t *ram, size_t ram_size, int16_t *word);
 
 /* External calls made by the bounded state-two path. Their hardware and
  * audio effects must be executed in order by the caller. */

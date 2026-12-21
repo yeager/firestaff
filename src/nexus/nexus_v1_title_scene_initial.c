@@ -825,13 +825,25 @@ int nexus_v1_title_zoom_tick(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_zoom_camera_word_from_work_ram(
+    const uint8_t *ram, size_t ram_size, int16_t *word)
+{
+    uint32_t address;
+    if (!ram || ram_size != 0x100000u || !word) return 0;
+    address = (uint32_t)initial_long(ram + 0x64564);
+    if (address < UINT32_C(0x06000000) || address > UINT32_C(0x060ffffc) ||
+        (address & 1u)) return 0;
+    *word = (int16_t)initial_signed_word(ram + (address - UINT32_C(0x06000000)) + 2);
+    return 1;
+}
+
 int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word)
 {
     uint8_t registers[0x120] = {0};
     uint32_t next;
     uint16_t dirty;
-    if (!verified || ram_size != 0x100000U || input_sample > 36 ||
+    if (!verified || ram_size != 0x100000U || camera_word > 36 ||
         !initial_separate(dm, dm_size, ram, ram_size)) return 0;
     registers[0x98] = ram[0x95310];
     registers[0x99] = ram[0x95311];
@@ -850,13 +862,13 @@ int nexus_v1_title_zoom_tick_apply(const uint8_t *dm, size_t dm_size,
 }
 
 int nexus_v1_title_zoom_step_apply(const uint8_t *dm, size_t dm_size,
-    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t input_sample)
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks, int16_t camera_word)
 {
     if (!nexus_v1_title_zoom_tick_apply(dm, dm_size, ram, ram_size,
-            verified, ticks, input_sample)) return 0;
+            verified, ticks, camera_word)) return 0;
     /* 060408D6..060408F8 follows the zoom call even when the
-     * processed input prevents the transition. R13 is zero on this path. */
-    if (input_sample <= 32 && initial_long(ram + 0x82d18) == 1) {
+     * camera word prevents the transition. R13 is zero on this path. */
+    if (camera_word <= 32 && initial_long(ram + 0x82d18) == 1) {
         initial_store_long(ram + 0x82d18, 2);
         initial_store_word(ram + 0x82d2e, 0xffff);
         initial_store_long(ram + 0x82d64, 0);

@@ -457,7 +457,7 @@ done:
 
 int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks,
-    int16_t input_sample, int *processed)
+    int16_t camera_word, int *processed)
 {
     struct Nexus_V1_TitleSession *session;
     uint8_t *staged;
@@ -465,7 +465,7 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host || !state || !processed ||
         !session->host.dm || !session->ram) return 0;
-    if (input_sample > 36) {
+    if (camera_word > 36) {
         *processed = 0;
         return 1;
     }
@@ -473,7 +473,7 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
     if (!staged) return 0;
     memcpy(staged, session->ram, 0x100000u);
     if (nexus_v1_title_zoom_step_apply(session->host.dm, session->host.dm_size,
-            staged, 0x100000u, 1, ticks, input_sample) &&
+            staged, 0x100000u, 1, ticks, camera_word) &&
         nexus_v1_title_session_update_from_work_ram(title, staged, 0x100000u, 1, state)) {
         *processed = 1;
         ok = 1;
@@ -969,7 +969,7 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 
 int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, Nexus_V1_TitleFrameResult *result)
+    int16_t camera_word, Nexus_V1_TitleFrameResult *result)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_TitleFrameResult output = {0};
@@ -985,9 +985,9 @@ int nexus_v1_title_session_step_zoom_frame(Nexus_TitleScreen *title,
     p = ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
-    if (input_sample <= 36) {
+    if (camera_word <= 36) {
         if (!nexus_v1_title_zoom_step_apply(session->host.dm, session->host.dm_size,
-                ram, 0x100000u, 1, ticks, input_sample)) goto done;
+                ram, 0x100000u, 1, ticks, camera_word)) goto done;
         output.zoom_processed = 1;
     }
     /* The source falls through to the state-two test even if zoom was skipped. */
@@ -1121,7 +1121,7 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
 
 int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
-    int16_t input_sample, uint16_t buttons, int probe_result,
+    int16_t camera_word, uint16_t buttons, int probe_result,
     Nexus_V1_TitleState0ApplyCall call, void *context, Nexus_V1_TitleFrameResult *result)
 {
     struct Nexus_V1_TitleSession *session;
@@ -1131,9 +1131,26 @@ int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
     p = session->ram + 0x82d18;
     if (!p[0] && !p[1] && !p[2] && p[3] == 1)
         return nexus_v1_title_session_step_zoom_frame(title, state, ticks, mask,
-            input_sample, result);
+            camera_word, result);
     return nexus_v1_title_session_step_frame_with_calls(title, state, ticks, mask,
         buttons, probe_result, call, context, result);
+}
+
+int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, Nexus_V1_TitleFrameResult *result)
+{
+    struct Nexus_V1_TitleSession *session;
+    int16_t camera_word = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram) return 0;
+    if (!session->ram[0x82d18] && !session->ram[0x82d19] &&
+        !session->ram[0x82d1a] && session->ram[0x82d1b] == 1 &&
+        !nexus_v1_title_zoom_camera_word_from_work_ram(session->ram, 0x100000u,
+            &camera_word)) return 0;
+    return nexus_v1_title_session_step_frame_with_input(title, state, ticks, mask,
+        camera_word, buttons, probe_result, call, context, result);
 }
 
 static int title_session_install_bootstrap(Nexus_TitleScreen *title,
