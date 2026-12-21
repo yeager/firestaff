@@ -2680,6 +2680,20 @@ absent, accepted frames and no fallback draws. This verifies the wall-tile
 floor-art route in these poses; a grey wall ornament and complete original
 pixel parity remain open.
 
+## DOS side-wall ornament scale, 2026-12-21
+
+SKProject `DM2_DRAW_WALL_TILE` passes the face value from `table1d6afe` to
+`DM2_guivp_32cb_15b8`. For source cells 7 and 12 on the left wall, that
+value is -1 even though their view depth is D2 or D3. Firestaff had used
+screen-lane values -2/-3 in its ornament plan, selecting the source's wide
+outer-lane stretch. Correcting D2/D3 side faces to +/-1 reduced the grey
+WALL_GFX 91 entry extent from x=78..93 to x=79..86 and the one-step-forward
+extent from x=63..82 to x=63..72, closer to the local original DOS crops
+(x=79..84 and x=63..72). Both authentic DOS frames are accepted with zero
+fallback draws; updated full-viewport RGB regressions, M11 New Game, and
+focused wall-ornament tests pass. Exact original-coordinate and full-frame
+pixel parity remain unverified.
+
 ## DOS live Fireball source pixels, 2026-12-20
 
 SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the
