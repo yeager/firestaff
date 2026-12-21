@@ -59,6 +59,23 @@ uint32_t nexus_v1_vdp2_scene_allocate_vram_bank(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_priority(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint32_t mask, uint8_t priority);
 
+/* Execute the eight sprite-priority assignments at 06037C3A..06037C6A. */
+int nexus_v1_vdp2_scene_init_sprite_priorities(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Execute the platform display setup block at 06037C30..06037C74.
+ * The caller supplies the shadows and allocation state at that boundary. */
+int nexus_v1_vdp2_scene_init_platform_display(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Set the display mode bits and request a shadow transfer (060856FA). */
+int nexus_v1_vdp2_scene_set_display_mode(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, unsigned mode);
+
+/* Execute the mode selection and display setup at 06037C2A..06037C74. */
+int nexus_v1_vdp2_scene_init_platform_video(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

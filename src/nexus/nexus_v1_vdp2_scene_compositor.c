@@ -146,6 +146,50 @@ int nexus_v1_vdp2_scene_priority(uint8_t *ram, size_t size, int verified,
     return 1;
 }
 
+int nexus_v1_vdp2_scene_init_sprite_priorities(uint8_t *ram, size_t size,
+    int verified)
+{
+    static const uint8_t priorities[] = {2, 1, 0, 3, 4, 5, 6, 7};
+    if (!ram || size != 0x100000U || !verified) return 0;
+    for (unsigned i = 0; i < sizeof(priorities); ++i) {
+        if (!nexus_v1_vdp2_scene_priority(ram, size, verified,
+                0x100U << i, priorities[i])) return 0;
+    }
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_init_platform_display(uint8_t *ram, size_t size,
+    int verified)
+{
+    if (!ram || size != 0x100000U || !verified ||
+        ((bus_word(ram + 0x95286U) >> 12U) & 3U) == 3U) return 0;
+    /* 06037C30 ignores the allocation return value and continues with
+     * the priority and color RAM setup. */
+    (void)nexus_v1_vdp2_scene_allocate_vram_bank(ram, size, verified, 0x4013cU);
+    return nexus_v1_vdp2_scene_init_sprite_priorities(ram, size, verified) &&
+        nexus_v1_vdp2_scene_color_ram_control(ram, size, verified, 6, 1, 1);
+}
+
+int nexus_v1_vdp2_scene_set_display_mode(uint8_t *ram, size_t size,
+    int verified, unsigned mode)
+{
+    uint16_t value;
+    if (!ram || size != 0x100000U || !verified || mode > 2U) return 0;
+    value = (uint16_t)((bus_word(ram + 0x95286U) & 0x0fffU) | (mode << 12U));
+    ram[0x95286] = (uint8_t)(value >> 8U);
+    ram[0x95287] = (uint8_t)value;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_init_platform_video(uint8_t *ram, size_t size,
+    int verified)
+{
+    /* r14 is zero at 06037C2A, selecting display mode zero. */
+    return nexus_v1_vdp2_scene_set_display_mode(ram, size, verified, 0) &&
+        nexus_v1_vdp2_scene_init_platform_display(ram, size, verified);
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

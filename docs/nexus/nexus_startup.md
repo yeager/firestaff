@@ -5039,3 +5039,16 @@ The priority helper implements the writes of 06085B04. The title normal
 background operation uses it to update the selected priority byte and
 dirty flags. The SH-2 comparison covers 105 cases, including individual
 selector bits and overlapping masks.
+
+The platform video helper executes the display-mode selection and
+subsequent allocation, sprite priorities and color RAM setup from
+06037C2A through 06037C74. The display-only helper starts at 06037C30.
+Both require the work-RAM state at the corresponding retail boundary.
+The SH-2 regression compares the complete work-RAM effects in 18 cases,
+covering three input display modes and three allocation states. The
+priority sequence is also checked independently.
+
+The remaining platform configuration calls before 06037C2A and the
+later title transitions still need to be joined into a source-only
+startup path. The current title session continues to accept the
+initialized state described above.
