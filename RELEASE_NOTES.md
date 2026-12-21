@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Render DM1 MEDIA009 magic footprints from the active scent window.
+
 - Use native MEDIA009 ceiling-pit frames for DM1 Atari and Amiga.
 
 - Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.

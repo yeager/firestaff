@@ -35103,12 +35103,12 @@ static void m11_apply_champion_time_effects_pass(
         state, M11_GAMEPLAY_CHEAT_INFINITE_MANA);
     infiniteStamina = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_STAMINA);
-    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
         state->championScents.firstScentIndex = (uint16_t)state->world.magic.firstScentIndex;
         state->championScents.lastScentIndex = (uint16_t)state->world.magic.lastScentIndex;
     }
     DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
-    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
         state->world.magic.firstScentIndex = state->championScents.firstScentIndex;
         state->world.magic.lastScentIndex = state->championScents.lastScentIndex;
     }
@@ -48569,7 +48569,7 @@ static void m11_source_frame_after_pending_damage(void* context)
 static void m11_publish_current_party_scents(M11_GameViewState* state)
 {
     /* F0412 reads G0407.ScentCount when opening the footprint window. */
-    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)))
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))
         state->world.magic.scentCount = state->championScents.count;
     /* A prior fingerprint must not keep an older list alive after F0331
      * decay, or after an empty/invalid frontend source snapshot. */
@@ -48592,7 +48592,7 @@ static void m11_source_party_move_committed(void* context,
     if (!state || world != &state->world || !move ||
         !world->party.championCount) return;
     scents = &state->championScents;
-    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
         scents->firstScentIndex = (uint16_t)world->magic.firstScentIndex;
         scents->lastScentIndex = (uint16_t)world->magic.lastScentIndex;
     }
@@ -48615,7 +48615,7 @@ static void m11_source_party_move_committed(void* context,
     if (world->lifecycle.status.footprintsCount) {
         scents->lastScentIndex = scents->count;
     }
-    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
         world->magic.firstScentIndex = scents->firstScentIndex;
         world->magic.lastScentIndex = scents->lastScentIndex;
     }
