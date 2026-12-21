@@ -3310,3 +3310,11 @@ JewelCase now uses the DOS source-native HUD plan. The original-media HUD
 command test passed for DOS EN, FR and German JewelCase using an incremental
 local link. The test now binds the source scene-control receipt required by
 the live backdrop. Full interactive JewelCase frame parity remains open.
+
+## DOS command-slot presentation and formation regression
+
+The normal DOS command panel now draws its two source button images and the
+active hero's name. Original-media tests passed for EN, FR and JewelCase.
+A public HUD compositor regression checks 28 aura combinations against the
+original sheet and palette, including transparent pixels. The special-panel
+refresh transaction and complete interactive frame parity remain open.

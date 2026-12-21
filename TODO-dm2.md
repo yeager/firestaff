@@ -5478,3 +5478,6 @@ artifacts remain unresolved.
   frame. The isolated aura raster passes original EN/FR resource comparisons.
 
 - Compare complete JewelCase HUD frames against a matched original capture.
+
+- Model the DOS command-slot refresh transaction for special panels and
+  compare complete interactive HUD frames against the original.

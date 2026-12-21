@@ -10078,3 +10078,11 @@ The authenticated PC selector submits switch and door samples through its
 resident Sound Blaster bank at volume 3. Quit now plays and drains the switch
 before leaving, as SELECTOR.C:1026–1038 requires. Focused branch tests and
 the main-loop syntax check passed. Full SDL integration remains unverified.
+
+## I34E credits input
+
+The PC selector credits screen now accepts the current mouse-button state
+and repeated keyboard input as SELECTOR.C F8327 does. All dismissal paths
+restore the closed selector palette and frame. Focused source-function tests
+and the main-loop syntax check passed on trv2. Full SDL integration remains
+unverified.

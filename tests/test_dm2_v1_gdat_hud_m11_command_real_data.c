@@ -174,6 +174,165 @@ done:
     return ok;
 }
 
+static int render_dos_formation(
+    DM2_V1_BootProfile *boot, const DM2_V1_GdatSceneM11CommandPlan *scene,
+    const DM2_V1_GdatHudM11CommandPlan *plan,
+    const DM2_V1_HudPartyState *party,
+    const DM2_V1_InterfaceHudLayout *layout,
+    const DM2_V1_InterfacePalette *palette, const uint8_t *font,
+    uint32_t font_hash, uint8_t *framebuffer)
+{
+    DM2_V1_ViewportState viewport;
+    memset(framebuffer, 0, DM2_VP_WIDTH * DM2_VP_HEIGHT);
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    viewport.asset_profile = boot;
+    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(boot));
+    dm2_v1_viewport_set_hud_party(&viewport, party);
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, plan);
+    bind_test_scene(&viewport, scene);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, layout);
+    dm2_v1_viewport_set_gdat_interface_palette(
+        &viewport, 1, palette->hash, palette->palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask || !viewport.asset_hud_core_drawn_count)
+        fprintf(stderr, "FAIL: DOS formation chrome blocked=%08x core=%d\n",
+                viewport.blocked_material_mask, viewport.asset_hud_core_drawn_count);
+    return viewport.blocked_material_mask == 0u &&
+        viewport.asset_hud_core_drawn_count > 0;
+}
+
+/* SKWINDOS/dm2bya.cpp:2494-2505 overlays each enchanted figure.
+ * The original 84x84 GDAT sheet has four directions and four tick frames.
+ * Compare the public chrome pass against the same unenchanted source party,
+ * using the independently decoded crop and its local palette. */
+static int check_dos_formation_auras(
+    DM2_V1_BootProfile *boot, const DM2_V1_GdatSceneM11CommandPlan *scene)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(boot);
+    DM2_V1_InterfaceHudLayout layout;
+    DM2_V1_InterfacePalette interface_palette;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    uint8_t baseline[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint8_t actual[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint8_t expected[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    int ok = 0, keyed = 0, changed = 0;
+    if (!loader || !scene || !scene->valid ||
+        !dm2_v1_boot_interface_hud_layout(boot, &layout) ||
+        !dm2_v1_boot_interface_palette(boot, &interface_palette) ||
+        !interface_palette.hash ||
+        !dm2_v1_boot_interface_font_table(boot, &font, &font_hash) ||
+        !font || !font_hash) return 0;
+    for (unsigned aura = 0; aura < 7; ++aura) {
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16], *pixels;
+        uint32_t palette_hash = 0u;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, aura,
+                palette, &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, aura, &width, &height,
+            &format);
+        if (!pixels || width != 84 || height != 84 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (unsigned tick = 0; tick < 4; ++tick) {
+            DM2_V1_HudPartyState party = {0};
+            DM2_V1_GdatHudM11CommandPlan plan = {0};
+            DM2_V1_InterfaceRect rect;
+            int16_t sx = 0, sy = 0;
+            unsigned facing = (tick + aura) & 3u;
+            unsigned relative = (tick + 2u * aura) & 3u;
+            unsigned direction = (tick + 3u * aura) & 3u;
+            int valid = 1;
+            party.champion_count = 1;
+            party.leader_index = 0;
+            party.status_hero_source_bound = 1;
+            party.status_hero_index = -1;
+            party.dos_squad_route_valid = 1;
+            party.dos_party_direction = (uint8_t)facing;
+            party.dos_invisibility_source_bound = 1;
+            party.dos_drag_position_source_bound = 1;
+            party.dos_spell_selection_source_bound = 1;
+            party.dos_sleeping_source_bound = 1;
+            party.dos_spell_selected_hero_index = -1;
+            party.towns_game_tick_source_bound = 1;
+            party.towns_game_tick = tick;
+            party.champions[0].occupied = 1;
+            party.champions[0].leader = 1;
+            party.champions[0].state_source_bound = 1;
+            party.champions[0].current_hp_source_bound = 1;
+            party.champions[0].current_hp = 100;
+            party.champions[0].stat_scale_source_bound = 1;
+            party.champions[0].stat_bar_color_source_bound = 1;
+            party.champions[0].dos_party_position_source_bound = 1;
+            party.champions[0].dos_party_position =
+                (uint8_t)((facing + relative) & 3u);
+            party.champions[0].dos_absdir_source_bound = 1;
+            party.champions[0].dos_spell_cooldown_source_bound = 1;
+            party.champions[0].dos_absdir =
+                (uint8_t)((facing + direction) & 3u);
+            party.champions[0].towns_ench_aura_source_bound = 1;
+            party.champions[0].towns_ench_aura = (uint8_t)aura;
+            valid = dm2_v1_boot_query_blit_rect_details(boot,
+                (uint16_t)(0x53u + relative), 21, 21, &rect, &sx, &sy) &&
+                sx >= 0 && sy >= 0 && rect.w > 0 && rect.h > 0 &&
+                sx + rect.w <= 21 && sy + rect.h <= 21 &&
+                rect.x >= 0 && rect.y >= 0 &&
+                rect.x + rect.w <= DM2_VP_WIDTH &&
+                rect.y + rect.h <= DM2_VP_HEIGHT &&
+                dm2_v1_boot_gdat_hud_m11_command_plan(boot, &party, &plan);
+            if (!valid) fputs("FAIL: DOS formation source geometry/plan\n", stderr);
+            if (valid) valid = render_dos_formation(boot, scene, &plan, &party,
+                &layout, &interface_palette, font, font_hash, baseline);
+            party.champions[0].towns_ench_power = 1;
+            if (valid) valid = render_dos_formation(boot, scene, &plan, &party,
+                &layout, &interface_palette, font, font_hash, actual);
+            if (valid) {
+                memcpy(expected, baseline, sizeof(expected));
+                for (int y = 0; y < rect.h; ++y) {
+                    for (int x = 0; x < rect.w; ++x) {
+                        unsigned index = pixels[(tick * 21u + sy + y) * 84u +
+                            direction * 21u + sx + x];
+                        int at = (rect.y + y) * DM2_VP_WIDTH + rect.x + x;
+                        if (index == 12u) { ++keyed; continue; }
+                        if (index >= 16u) { valid = 0; continue; }
+                        expected[at] = palette[index];
+                        if (expected[at] != baseline[at]) ++changed;
+                    }
+                }
+                if (valid && memcmp(expected, actual, sizeof(expected)) != 0) {
+                    for (int at = 0; at < DM2_VP_WIDTH * DM2_VP_HEIGHT; ++at) {
+                        if (expected[at] == actual[at]) continue;
+                        fprintf(stderr, "FAIL: DOS aura pixel %d,%d expected=%u actual=%u baseline=%u\n",
+                            at % DM2_VP_WIDTH, at / DM2_VP_WIDTH,
+                            expected[at], actual[at], baseline[at]);
+                        break;
+                    }
+                    valid = 0;
+                }
+            }
+            dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+            if (!valid) {
+                fprintf(stderr, "FAIL: DOS formation aura %u tick %u "
+                        "direction %u relative %u\n",
+                        aura, tick, direction, relative);
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    ok = keyed > 0 && changed > 0;
+    if (!ok) fputs("FAIL: DOS aura oracle lacked key or visible pixels\n", stderr);
+    return ok;
+}
+
 int main(void)
 {
     {
@@ -477,6 +636,13 @@ int main(void)
         portrait_plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT].palette_hash == 0u) {
         fputs("FAIL: HeroType 255 did not retain the original GDAT default\n",
               stderr);
+        ++failures;
+    }
+    if ((boot.platform == DM2_PLATFORM_PC_EN ||
+         boot.platform == DM2_PLATFORM_PC_FR ||
+         boot.platform == DM2_PLATFORM_PC_JEWEL) &&
+        !check_dos_formation_auras(&boot, &scene)) {
+        fputs("FAIL: original DOS formation aura raster\n", stderr);
         ++failures;
     }
     if (!check_boot_portrait(&boot, scene.valid ? &scene : NULL)) {

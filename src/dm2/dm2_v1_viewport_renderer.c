@@ -11287,6 +11287,51 @@ static int dm2_v1_render_fmtowns_command_slot_button(DM2_V1_ViewportState *s)
     return 1;
 }
 
+/* SKWINDOS/dm2bya.cpp:2515-2521 paints both opaque command-slot
+ * pictures before the name. The DOS images carry their own local palettes. */
+static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
+{
+    static const int fields[2] = {20, 14};
+    static const uint16_t rects[2] = {0x3cu, 0x3bu};
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer)
+        return 0;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        int width = 0, height = 0;
+        int16_t sx = 0, sy = 0;
+        uint8_t palette[16];
+        uint32_t hash = 0u;
+        uint8_t *pixels;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i], palette,
+                &hash) || !hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (format != DM2_IMG_FMT_IMG3 || width != (i == 0 ? 74 : 17) ||
+            height != 9 || !dm2_v1_boot_query_blit_rect_details(
+                (const DM2_V1_BootProfile *)s->asset_profile, rects[i],
+                width, height, &rect, &sx, &sy) || sx < 0 || sy < 0 ||
+            rect.w <= 0 || rect.h <= 0 || sx + rect.w > width ||
+            sy + rect.h > height || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > DM2_VP_WIDTH ||
+            rect.y + rect.h > dm2_v1_viewport_draw_height(s)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t pixel = pixels[(sy + y) * width + sx + x];
+                s->framebuffer[(rect.y + y) * s->fb_stride + rect.x + x] =
+                    pixel < 16u ? palette[pixel] : pixel;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    return 1;
+}
+
 /* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
  * 3-stat rows into the active viewport bitmap. This is separate from the
  * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
@@ -14054,6 +14099,21 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->source_materials_required) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        }
+        /* SKW_UPDATE_RIGHT_PANEL calls SKW_DRAW_PLAYER_NAME_AT_CMDSLOT
+         * for the normal active panel. The event hero controls name color. */
+        if (source_native_hud && s->hud_party.dos_squad_route_valid &&
+            s->hud_party.dos_command_slot_name_source_bound) {
+            int slot = s->hud_party.dos_command_slot_hero_index;
+            if (slot < 0 || slot >= s->hud_party.champion_count ||
+                !s->hud_party.champions[slot].occupied ||
+                !dm2_v1_render_dos_command_slot_buttons(s) ||
+                !dm2_v1_render_hud_name_at_rect(s, 0x3du,
+                    s->hud_party.champions[slot].name,
+                    slot == s->hud_party.leader_index)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            }
         }
         /* SKWINDOS/dm2bya.cpp:2458-2512, SKW_29ee_0396:
          * DRAW_SQUAD_POS_INTERFACE applies DRAW_GRAY_OVERLAY to expanded

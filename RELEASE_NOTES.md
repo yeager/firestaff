@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore DM1 PC credits dismissal for held mouse buttons and repeated keys.
+
+- Draw the DM2 DOS command-slot name and buttons from source materials.
+
 - Preserve the native DM1 PC selector switch and door sounds, including the Quit sound wait.
 
 - Enable source-native DM2 JewelCase HUD presentation.

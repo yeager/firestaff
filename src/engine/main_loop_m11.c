@@ -8892,29 +8892,30 @@ static int m11_show_dm1_i34e_selector_credits(
                 return M11_ENTRANCE_COMMAND_QUIT;
             }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-            if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
+            if (event.type == SDL_EVENT_KEY_DOWN ||
                 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 #else
-            if ((event.type == SDL_KEYDOWN && !event.key.repeat) ||
+            if (event.type == SDL_KEYDOWN ||
                 event.type == SDL_MOUSEBUTTONDOWN) {
 #endif
-                if (M11_Render_SetIndexedPaletteRgb8(entrancePalette) !=
-                        M11_RENDER_OK ||
-                    M11_Render_PresentIndexed(closedFrame, M11_FB_WIDTH,
-                                               M11_FB_HEIGHT) !=
-                        M11_RENDER_OK) {
-                    return 0;
-                }
-                m11_capture_dm1_authenticated_startup_frame(
-                    "i34e-selector-credits-return");
-                return 1;
+                goto dismiss;
             }
         }
+        /* SELECTOR.C:185-199 F8327 checks the current mouse button state
+         * as well as buffered keyboard input. The button that opened
+         * Credits can still be held when the first check runs. */
+        if (SDL_GetMouseState(NULL, NULL) != 0) goto dismiss;
         if (m11_phase_duration_expired() || m11_intro_wait_for_focus()) {
             return M11_ENTRANCE_COMMAND_QUIT;
         }
         SDL_Delay(1u);
     }
+dismiss:
+    if (M11_Render_SetIndexedPaletteRgb8(entrancePalette) != M11_RENDER_OK ||
+        M11_Render_PresentIndexed(closedFrame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
+            M11_RENDER_OK) return 0;
+    m11_capture_dm1_authenticated_startup_frame("i34e-selector-credits-return");
+    return 1;
 }
 
 static int m11_play_dm1_i34e_selector_enter_if_available(
