@@ -9682,6 +9682,16 @@ tick32670 while the native upper fireball launched. HP stayed
 `36/45/8`; the chest and Green Gem retained unique owners. No pose
 or resource write was used. One plate remains.
 
+The sixth opt-in original-media replay reclaimed `0x1827` from fourth
+plate `(19,4)` through rendered floor input; sensor259 queued no CLEAR.
+It dropped that same uniquely owned weight on sixth plate `(20,4)`
+at tick32686. Sensor260 SET targets lower launcher `(22,4)` cell3.
+The party moved west and, after a bounded native movement gate, north
+to `(18,3,E)` at tick32690. The lower fireball launched and HP stayed
+`36/45/8`. All six source sensors have been activated through public
+input without a pose or resource write. Door74 and the RA Key remain
+open in this continuous replay.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the

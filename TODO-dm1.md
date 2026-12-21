@@ -7418,9 +7418,9 @@ with both original objects uniquely carried. A later assisted replay
 reaches the six-plate approach at map8 `(16,3,E)` by public movement.
 The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
 distinct carried original items and launch native fireballs while the
-party escapes to the other row. The fourth and fifth plates at
-`(19,4)` and `(20,3)` accept reclaimed weights without a source CLEAR
-on removal. Solve the sixth plate and continue toward the RA Key from
+party escapes to the other row. The fourth, fifth and sixth plates at
+`(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
+CLEAR on removal. Continue toward Door74 and the RA Key from
 this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
