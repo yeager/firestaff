@@ -12,8 +12,8 @@ from verify_nexus_title_vdp2_init_sh2 import DM_HASH, LINKER, digest
 from verify_nexus_vdp2_color_ram_control_sh2 import DUMP
 
 
-def harness(seed):
-    return """.section .text
+def harness(seed, enable=False):
+    source = """.section .text
 .global _start
 _start:
     mov.l stack,r15
@@ -81,6 +81,11 @@ ram_size: .long 0x100000
 .section .work,"aw",@nobits
 .space 0x100000
 """
+    if enable:
+        source = source.replace("entry: .long 0x060388a0", "entry: .long 0x06038848")
+        source = source.replace("    mov.l stack,r15", f"    mov.l priority,r1\n    mov #{seed % 8},r0\n    mov.l r0,@r1\n    mov.l stack,r15")
+        source = source.replace("pattern: .long", "priority: .long 0x0604b958\npattern: .long")
+    return source
 
 
 def main():
@@ -100,8 +105,8 @@ def main():
         work = Path(tmp)
         (work / "dm.bin").symlink_to(dm)
         (work / "link.ld").write_text(LINKER)
-        for seed in (0, 0x5aa5, 0xffff, 0x1234):
-            (work / "h.s").write_text(harness(seed))
+        for seed, enable in ((s, e) for s in (0, 0x5aa5, 0xffff, 0x1234) for e in (False, True)):
+            (work / "h.s").write_text(harness(seed, enable))
             subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True, capture_output=True)
             subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
                            cwd=work, check=True, capture_output=True)
@@ -109,12 +114,12 @@ def main():
             if len(raw) != 0x200000:
                 raise ValueError("Unexpected SH output")
             before, after = raw[:0x100000], raw[0x100000:]
-            native = subprocess.check_output([str(args.native_probe.resolve()), "--platform-nbg3-probe"],
+            native = subprocess.check_output([str(args.native_probe.resolve()), "--platform-nbg3-enable-probe" if enable else "--platform-nbg3-probe"],
                                              input=before, timeout=15)
             if native[:0xfe000] != after[:0xfe000]:
                 diff = [hex(i) for i in range(0xfe000) if native[i] != after[i]]
                 raise ValueError(f"NBG3 differs for seed {seed:x} at {[(x, native[int(x,16)], after[int(x,16)]) for x in diff[:20]]}")
-    print("PASS: four retail NBG3 selection cases match")
+    print("PASS: eight retail NBG3 enable and disable cases match")
     return 0
 
 

@@ -5207,3 +5207,10 @@ framebuffer wait. Four SH-2 comparisons verify the register shadow and
 priority changes using the platform's NBG3 configuration. The API stops
 after that wait. Subsequent title rendering and runtime integration remain
 open.
+
+The caller at 06011646 invokes resource initialization and the CD
+status check before restoring NBG3 at 06038848. The standalone NBG3
+restore projection uses the configured priority at 0604B958. Eight SH-2
+comparisons cover enabling and disabling with the platform configuration.
+The restore remains separate from bootstrap advancement until the
+intervening resource and CD operations have been integrated.

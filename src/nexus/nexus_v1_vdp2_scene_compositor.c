@@ -889,6 +889,23 @@ int nexus_v1_scene_disable_platform_nbg3(uint8_t *ram, size_t size, int verified
     return 1;
 }
 
+int nexus_v1_scene_enable_platform_nbg3(uint8_t *ram, size_t size, int verified)
+{
+    uint8_t registers[0x120] = {0};
+    uint32_t priority;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    priority = bus_long(ram + 0x4b958U);
+    if (priority > 7U) return 0;
+    ram[0x80bdc] = 1;
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_3(ram, size, verified, registers, sizeof(registers)))
+        return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] |= 8U;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return nexus_v1_vdp2_scene_priority(ram, size, verified, 0x20U, (uint8_t)priority);
+}
+
 int nexus_v1_scene_prepare_platform_tail(uint8_t *ram, size_t size, int verified)
 {
     if (!ram || size != 0x100000U || !verified) return 0;
