@@ -1,3 +1,11 @@
+## Selected hero stat text raster
+
+The local-stat pass now draws the six source glyph rows at their native
+baseline while retaining the five-pixel query height. A focused test with
+the original DOS font passed and reproduced the old pixel offset before
+the fix. The complete original-save frame test remains to be verified
+against a current linked runtime.
+
 ## DOS normal HUD champion portrait gate (2026-12-21)
 
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)

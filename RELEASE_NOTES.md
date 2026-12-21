@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct the six-row raster and baseline of selected DM2 hero stat text.
+
 - Preserve the next CSB FM Towns English message when the previous one ends at the right edge.
 
 - Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.

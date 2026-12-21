@@ -1460,6 +1460,50 @@ done:
     return ok;
 }
 
+/* SKWINSPX gfxstr.cpp:42-60, 98-132, 145-162 uses six glyph rows
+ * for DRAW_LOCAL_TEXT, although QUERY_STR_METRICS returns height five. */
+static int test_selected_hp_text_pixels(DM2_V1_BootProfile *profile,
+                                        const uint8_t *frame)
+{
+    const uint8_t *font = NULL;
+    uint32_t hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    uint8_t colors[16], mask[7][43] = {{0}};
+    const char *text = "100/321";
+    int checked = 0;
+    if (!profile || !frame ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &hash) || !hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_action_table(profile, &actions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x226u,
+                                                     41, 5, &rect)) return 0;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16, 0, -1, -1)) return 0;
+    for (int pass = 0; pass < 3; ++pass)
+        for (int glyph = 0; glyph < 7; ++glyph)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col)
+                    if (font[row * 128 + (unsigned char)text[glyph]] &
+                        (0x10u >> col))
+                        mask[row + (pass < 2)][glyph * 6 + col + (pass == 1)] =
+                            pass == 2 ? 2 : 1;
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 43; ++x) {
+            int fx = rect.x + x, fy = rect.y + y;
+            if (!mask[y][x]) continue;
+            if (fx < 0 || fx >= 320 || fy < 0 || fy >= 200 ||
+                frame[fy * 320 + fx] != colors[mask[y][x] == 2 ? 13 : 0]) {
+                fprintf(stderr, "Selected HP text pixel xy=%d,%d\n", fx, fy);
+                return 0;
+            }
+            ++checked;
+        }
+    return checked > 0;
+}
+
 static int test_status_indicator_pixels(const char *archive, const char *path,
                                         int depleted)
 {
@@ -1475,6 +1519,7 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
     if (!candidate || candidate->party.heros_in_party < 1) goto done;
     DM2_V1_Hero *hero = &candidate->party.hero[0];
     hero->curHP = 100;
+    hero->maxHP = 321;
     hero->food = depleted ? -1 : 0;
     hero->water = 0;
     hero->poisoned = 0;
@@ -1488,7 +1533,8 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
     memset(framebuffer, 0, sizeof(framebuffer));
     (void)dm2_v1_boot_runtime_render_frame(
         launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
-    if (!render.v1_succeeded) goto done;
+    if (!render.v1_succeeded ||
+        !test_selected_hp_text_pixels(launch.profile, framebuffer)) goto done;
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
     for (int i = 0; i < 2; ++i) {
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
