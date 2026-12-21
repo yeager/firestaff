@@ -130,6 +130,60 @@ int dm1_v1_floor_ornament_outer_plan_pc34(
     return 1;
 }
 
+int dm1_v1_floor_ornament_native_plan_pc34(
+    int relForward, int relSide, int globalOrnamentIndex,
+    int nativeWidth, int nativeHeight, int flippedWalls,
+    DM1_FloorOrnamentRenderPlanPc34* outPlan)
+{
+    /* I34E C696 C1502..C1510, relative to viewport zone C4.
+     * COORD.C F0635 centers type 0; D1L/D1R use types 8/6.
+     * DUNVIEW.C F0108:3989-3998 uses these zones on PC34,
+     * while G0206 describes the older MEDIA009 rendering path. */
+    static const int anchors[9][3] = {
+        {0, 52, 70}, {0, 112, 70}, {0, 173, 70},
+        {0, 31, 83}, {0, 112, 83}, {0, 197, 83},
+        {8, 0, 107}, {0, 112, 106}, {6, 223, 107}
+    };
+    const DM1_FloorOrnamentSlotPc34* slot =
+        dm1_v1_floor_ornament_slot_pc34(relForward, relSide);
+    int type, x, y, left, top, right, bottom, graphic;
+    if (!slot || !outPlan || globalOrnamentIndex < 0 ||
+        globalOrnamentIndex > 15 || nativeWidth <= 0 ||
+        nativeWidth > 65535 || nativeHeight <= 0 || nativeHeight > 65535)
+        return 0;
+    graphic = dm1_v1_floor_ornament_graphic_index_pc34(
+        globalOrnamentIndex, slot->increment);
+    if (graphic < 0) return 0;
+    type = anchors[slot->frameIndex][0];
+    x = anchors[slot->frameIndex][1];
+    y = anchors[slot->frameIndex][2];
+    if (type == 0) {
+        x -= (nativeWidth + 1) >> 1;
+        y -= (nativeHeight + 1) >> 1;
+    } else {
+        if (type == 6) x -= nativeWidth - 1;
+        y -= (nativeHeight + 1) >> 1;
+    }
+    left = x < 0 ? 0 : x;
+    top = y < 0 ? 0 : y;
+    right = x + nativeWidth < 224 ? x + nativeWidth : 224;
+    bottom = y + nativeHeight < 136 ? y + nativeHeight : 136;
+    if (right <= left || bottom <= top) return 0;
+    outPlan->relForward = relForward;
+    outPlan->relSide = relSide;
+    outPlan->increment = slot->increment;
+    outPlan->flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
+        relForward, relSide, globalOrnamentIndex, flippedWalls);
+    outPlan->blit.graphicIndex = graphic;
+    outPlan->blit.srcX = left - x;
+    outPlan->blit.srcY = top - y;
+    outPlan->blit.dstX = left;
+    outPlan->blit.dstY = top;
+    outPlan->blit.width = right - left;
+    outPlan->blit.height = bottom - top;
+    return 1;
+}
+
 int dm1_v1_floor_footprints_visible_pc34(
     const DM1_V1_NeedsScentListPc34Compat *scents, int mapIndex,
     int mapX, int mapY, unsigned char square, int firstScent, int lastScent)

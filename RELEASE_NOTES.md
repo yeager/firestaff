@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
+
 - Restore saved host key bindings on Windows installations without a HOME environment variable.
 
 - Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.

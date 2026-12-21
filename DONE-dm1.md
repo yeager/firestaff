@@ -1,3 +1,10 @@
+## PC 3.4 native floor ornament placement
+
+F0108 now uses the C696 C1502–C1510 anchors and F0635 bitmap centering for
+ordinary floor ornaments and footprints. The focused public raster test
+checks native placement against source anchors and distinguishes the former
+fixed rectangles. Full original-frame parity remains unverified.
+
 ## PC 3.4 outer floor ornaments (2026-12-21)
 
 ReDMCSB DUNVIEW.C F0676/F0677 call F0108 for D3L2/D3R2, including

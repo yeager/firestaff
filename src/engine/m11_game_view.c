@@ -68979,6 +68979,34 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
     }
 }
 
+/* PC34 F0108 uses the native bitmap dimensions and C696 anchors,
+ * rather than the fixed MEDIA009 G0206 rectangles. */
+static void m11_draw_dm1_pc34_native_floor_ornament(
+    const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
+    int relForward, int relSide, int globalIndex)
+{
+    DM1_FloorOrnamentRenderPlanPc34 plan;
+    M11_DM1ZoneBlit blit;
+    const M11_AssetSlot* slot;
+    unsigned int graphic;
+    if (!dm1_v1_floor_ornament_render_plan_pc34(
+            relForward, relSide, globalIndex, &plan)) return;
+    graphic = m11_wallset_graphic_index_for_state(
+        state, (unsigned int)plan.blit.graphicIndex);
+    slot = graphic == M11_GFX_UNAVAILABLE ? NULL :
+        M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        !dm1_v1_floor_ornament_native_plan_pc34(
+            relForward, relSide, globalIndex, slot->width, slot->height,
+            m11_dm1_use_flipped_walls(state), &plan)) return;
+    blit.graphicIndex = plan.blit.graphicIndex;
+    blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
+    blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
+    blit.width = plan.blit.width; blit.height = plan.blit.height;
+    m11_draw_dm1_floor_ornament_native_clipped(
+        slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+}
+
 /* F0108 D3L2/D3R2 have native-size C1500/C1501 zones, outside the
  * nine fixed G0206 rectangles. The door-front aspect supplies M552 on
  * the left and M558 on the right. For PC34 both name the same C15
@@ -69101,19 +69129,9 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
         blit.height = plan.blit.height;
         if (m11_is_dm1_source_kind(state->sourceKind) &&
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
-            plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
-                plan.relForward, plan.relSide, ornGlobalIdx,
-                m11_dm1_use_flipped_walls(state));
-            /* F0108:3984-3998 flips the native bitmap before F0791
-             * clips it to the zone. Flipping only the zone width selects
-             * the wrong end of a wider source on right-side floor tiles. */
-            unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
-                state, (unsigned int)blit.graphicIndex);
-            const M11_AssetSlot* slot = graphicIndex == M11_GFX_UNAVAILABLE
-                ? NULL : M11_AssetLoader_Load(
-                    (M11_AssetLoader*)&state->assetLoader, graphicIndex);
-            m11_draw_dm1_floor_ornament_native_clipped(
-                slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+            m11_draw_dm1_pc34_native_floor_ornament(
+                state, framebuffer, fbW, fbH, plan.relForward, plan.relSide,
+                ornGlobalIdx);
             continue;
         }
         if (!m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
@@ -69158,6 +69176,12 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
                  * G0206 coordinate set and C15 bitmap family. */
                 (void)m11_draw_dm1_media009_floor_ornament(state, framebuffer,
                     fbW, fbH, 15, i, m11_dm1_use_flipped_walls(state));
+                continue;
+            }
+            if (m11_is_dm1_source_kind(state->sourceKind) &&
+                DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+                m11_draw_dm1_pc34_native_floor_ornament(
+                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15);
                 continue;
             }
             plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
