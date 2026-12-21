@@ -4925,3 +4925,18 @@ the update after initializing the pose. The title host also derives the
 second light angle from the current pose and scene offset on each render.
 The regression compares the resulting camera-space direction with the
 retained title capture and exercises a changed offset.
+
+### Mesh descriptor reads
+
+The Ymir debug capture of the call at `06089EAC` records 61 reads of
+the descriptor word at `06089EC4`. The register snapshots identify 18
+distinct LEV00 Structure3 entries and two additional descriptors outside
+that directory. Entry 4 was not observed in this run.
+
+`scripts/verify_nexus_ymir_mesh_descriptor_reads.py DUMP LEV00.DGN`
+checks the pinned trace and high WRAM, the call and read addresses, all
+19 relocated headers, and their vertex streams against the retail file.
+The trace establishes descriptor identity and relocation. It does not
+establish that every entry was rendered or explain the two additional
+descriptors. The retained capture is on trv2 under
+`~/.codex-scratch/nexus-bound-source-20261221/dumps`.
