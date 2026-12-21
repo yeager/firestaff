@@ -3,6 +3,49 @@
  * each portal is independently resolved and then traversed with public input. */
 #ifndef DM1_PC34_MAP4_BOW_MIRROR_ROUTE_REAL_H
 #define DM1_PC34_MAP4_BOW_MIRROR_ROUTE_REAL_H
+/* ReDMCSB CLIKVIEW.C F0373 selects the rendered pile top, which can differ
+ * from the raw chain head; PANEL.C F0349 gives the source food amount. */
+static int dm1m4_eat_native_round_at_bow_waypoint(M11_GameViewState *s,unsigned char *fb)
+{
+ if(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))return 1;
+ fprintf(stderr,"Map4 normal Round waypoint nearest%d pose%d:%d,%d,d%d fighterHP%u floorFirst%04x T%u\n",
+  dm1wt_nearest(s,8,9),s->world.party.mapIndex,s->world.party.mapX,
+  s->world.party.mapY,s->world.party.direction,s->world.party.champions[1].hp.current,
+  F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,8,9),s->world.gameTick);
+ if(!pose(s,3,8,9,1))return 0;
+ int eaten=0;
+ for(int dose=0;dose<3;dose++){
+  if(dm1wt_nearest(s,8,9)<3||
+     DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)break;
+  unsigned short rounds[32];int roundCount=0;
+  unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,8,9);
+  for(int n=0;t!=THING_ENDOFLIST&&t!=THING_NONE&&n<32;
+      n++,t=F0512_DUNGEON_GetThingNext_Compat(s->world.things,t))
+   if(THING_GET_TYPE(t)==THING_TYPE_JUNK&&
+      s->world.things->junks[THING_GET_INDEX(t)].type==34&&
+      dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(t)*4+2)==34&&
+      dm1cavern_owners(s,t)==1)rounds[roundCount++]=t;
+  if(!roundCount)break;
+  int food=s->world.party.champions[1].food;
+  uint32_t tick=s->world.gameTick;
+  uint64_t cursor=s->world.dm1RuntimeEventSequence;
+  int picked=M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM);
+  unsigned short round=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+  int original=0;
+  for(int i=0;i<roundCount;i++)original|=(round&0x3fff)==(rounds[i]&0x3fff);
+  fprintf(stderr,"Map4 normal Round pickup result%d held%04x original%d candidates%d T%u->%u\n",
+   picked,round,original,roundCount,tick,s->world.gameTick);
+  if(picked==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!original||
+     chain_has(s,3,8,9,round)||!dm1prisoner_tail_events(s,cursor)||
+     !dm1west_eat_cursor(s,fb,round,1)||
+     s->world.party.champions[1].food!=food+350||
+     !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+  ++eaten;
+  fprintf(stderr,"Map4 normal native Worm Round dose%d fed IAIDO Thing%04x food%d->%d T%u->%u\n",
+   eaten,round,food,s->world.party.champions[1].food,tick,s->world.gameTick);
+ }
+ return eaten>0;
+}
 /* dm1m3_walk_one reports a source-observed blocked move as progress so
  * encounter callers can react to a newly arriving live group. A fixed route
  * must keep its waypoint until the real party reaches it. Every retry below
@@ -38,7 +81,11 @@ static int dm1m4_bow_mirror_route(M11_GameViewState *s,unsigned char *fb)
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==5&&e->mapY==12&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}
   M4_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&(dm1m3_square(s,5,12)&4)&&dm1wt_poison(s),"real C07 at T+1 opens the original shortcut before crossing");
   static const int way[][3]={{0,12,0},{0,10,1},{1,10,0},{1,9,1},{5,9,2},{5,10,1},{8,10,0},{8,9,1},{10,9,0}};
-  for(unsigned k=0;k<sizeof(way)/sizeof(way[0]);k++)M4_REQUIRE(dm1m4_reach_map3(s,fb,way[k][0],way[k][1],way[k][2]),"ordinary source corridors follow actual movement and retain each blocked waypoint until reached");
+  for(unsigned k=0;k<sizeof(way)/sizeof(way[0]);k++){
+   M4_REQUIRE(dm1m4_reach_map3(s,fb,way[k][0],way[k][1],way[k][2]),"ordinary source corridors follow actual movement and retain each blocked waypoint until reached");
+   if(k==7)M4_REQUIRE(dm1m4_eat_native_round_at_bow_waypoint(s,fb),
+    "one real Worm Round feeds IAIDO at the already reached Bow waypoint");
+  }
   M4_REQUIRE(chain_has(s,3,10,9,0x9424)&&dm1cavern_owners(s,0x1424)==1&&dm1topaz_word(s->world.things->rawThingData[5]+36*4+2)==0x0099&&M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==0x1424&&M11_GameView_GetObjectIconIndexForThing(s,0x1424)==49&&!chain_has(s,3,10,9,0x9424)&&dm1gem_store(s,fb)&&dm1cavern_owners(s,0x1424)==1,"actual F0373/F0115 picks the native WEAPON25 Bow, preserves payload and stows its one original owner");
   M4_REQUIRE(dm1m4_reach_map3(s,fb,0,12,1)&&dm1m4_reach_map3(s,fb,6,12,1)&&dm1m4_stairs(s,4,2,12,2)&&dm1m4_walk(s,4,0,13,0),"real shortcut return uses independent stairs handoff, never pose installation");
  }

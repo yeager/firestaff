@@ -23,6 +23,20 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 Bow, Mirror and Treasure Stores (2026-12-21)
+
+After the native map 4 arrival and two paid Vi doses, the public-input Bow
+route returns through map 3 `(8,9)`. Three original Worm 33 Rounds remain
+there. The rendered pile selects their actual source identities `a837`,
+`a828` and `2821`; IAIDO eats them at T31061–31064 for exact food changes
+`-532→-182→168→518`. Each pickup, owner retirement and nutrition receipt
+passes. The same continuous original-media replay takes Bow49 and Mirror134,
+crosses six native teleporters, retires Couatl42 behind the closed grate with
+five paid Poison Bolts at T32022, takes BlueGem129 and Coin127 through public
+pickup, and toggles original plate547 twice to close the return pit. All
+three champions remain alive at the TP54 approach, map 4 `(3,20,N)` at
+T32151 with HP 68/47/35. TP54 traversal and map 5 remain open.
+
 ## Normal-resource PC34 paid map 4 recovery (2026-12-21)
 
 After the verified native map 4 stair, two actual Lo Vi doses use the same

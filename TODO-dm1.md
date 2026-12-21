@@ -1,3 +1,16 @@
+## Normal-resource PC34 TP54 frontier (2026-12-21)
+
+The continuous original-media route now carries the four original Bow,
+Mirror, Blue Gem and Coin riddle icons through the Treasure Stores, and
+closes the native return pit. Three source-owned Worm 33 Rounds pay for the
+Bow return without changing earlier resident combat. At map 4 `(3,20,N)`,
+T32151, HP 68/47/35, the TP54 preflight rejects the combined exact F0704
+projection or unoccupied-destination assertion. Determine whether native
+group occupancy at `(9,17)` or changed source portal geometry blocks that
+hop. Wait for a moving owner only if the live destination is occupied; retain
+actual portal input, sound and ownership checks. Map 5 remains unverified
+with normal resources.
+
 ## Normal-resource PC34 Bow return after paid map 4 Vi (2026-12-21)
 
 Two source-paid arrival Vi doses raise IAIDO HP 27 to 57 and permit the
