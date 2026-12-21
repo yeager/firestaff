@@ -3289,3 +3289,10 @@ The DOS squad pass now draws each enchanted hero's source aura immediately
 after the figure, using the live direction and game tick. Original EN and
 FR media probes verified the aura materials and clipped rectangles. The
 focused checks do not establish full live-frame raster parity.
+
+## JewelCase selected-status ownership
+
+JewelCase now uses the DOS selected-hero text, indicator and inventory
+portrait gates shared with the English and French PC editions. A focused
+test passed on trv2. Native HUD plan activation and matched-frame raster
+parity remain unverified for JewelCase.

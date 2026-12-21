@@ -5429,8 +5429,23 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 door.leftSourceX = command.door_left_source_x;
                 door.rightSourceX = command.door_right_source_x;
                 if (!amigaReceiptValid && command.audio_request_ready) {
-                    (void)M11_Audio_EmitSourceSoundIndex(
-                        &gameView->audioState, command.audio_sound_index);
+                    if (mediaReceipt->platform ==
+                            DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+                        (!strcmp(gameView->bootAssetMd5,
+                                 "fa6b1aa29e191418713bf2cda93d962e") ||
+                         !strcmp(gameView->bootAssetMd5,
+                                 "f934d97e43e1ba6e5159839acbcd0611"))) {
+                        /* SELECTOR.C:1034 submits graphic 673 through the
+                         * resident PC34 Sound Blaster bank at volume 3. */
+                        (void)M11_Audio_PlayDm1Pc34SoundBlaster(
+                            &gameView->audioState,
+                            gameView->assetLoader.ownedBuffer,
+                            gameView->assetLoader.ownedBufferSize,
+                            command.audio_sound_index, (int)command.audio_volume);
+                    } else {
+                        (void)M11_Audio_EmitSourceSoundIndex(
+                            &gameView->audioState, command.audio_sound_index);
+                    }
                 }
                 if (!m11_draw_entrance_opening_doors_asset(
                         gameView,

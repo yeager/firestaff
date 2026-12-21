@@ -11412,6 +11412,7 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
         profile->platform != DM2_PLATFORM_PC_FR &&
+        profile->platform != DM2_PLATFORM_PC_JEWEL &&
         !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
           s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
@@ -11444,7 +11445,8 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
                                               draw.mana.text)) return 0;
     /* Towns' native panel has a different presentation path. */
     if ((profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR) &&
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
         !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
@@ -13900,7 +13902,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
                          DM2_PLATFORM_PC_EN ||
                      ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_FR);
+                         DM2_PLATFORM_PC_FR ||
+                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_JEWEL);
                 if (!dead && (!dos_inventory_portrait_only ||
                     s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;

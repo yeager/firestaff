@@ -5554,13 +5554,14 @@ int dm1_v1_startup_entrance_render_audio_command_pc34(
                      media_receipt->entrance_door_step_count &&
                  ((command.door_animation_step % 3U) == 1U));
             if (command.play_door_rattle_sound) {
-                /* ReDMCSB: ENTRANCE.C F0438 lines 149-166 requests
-                 * C02_SOUND_DOOR_RATTLE at volume 145 on steps 1, 4, ... .
-                 * M11 only submits this already-resolved source request to
-                 * its audio backend. */
+                /* SELECTOR.C:1028-1035 uses Sound Blaster volume 3 for
+                 * graphic 673 at 6000 Hz. Other entrance owners retain
+                 * ENTRANCE.C F0438's source volume 145. */
                 command.audio_request_ready = 1;
                 command.audio_sound_index = 2;
-                command.audio_volume = 145U;
+                command.audio_volume =
+                    media_receipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34
+                        ? 3U : 145U;
             }
             break;
         case ENTRANCE_COMPAT_SOURCE_EVENT_DRAW_MICRO_DUNGEON:

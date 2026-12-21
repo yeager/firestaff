@@ -10064,3 +10064,10 @@ The PC34 selector now requests the native switch sample after the selection
 loop, at source volume 3. Authentic PC boot media use the existing Sound
 Blaster bank path. A focused production-path check covers the PC request
 and the separate Atari ownership. Physical audio timing remains unmeasured.
+
+## PC entrance door sound gain
+
+The PC selector's door rattle now uses Sound Blaster volume 3 through the
+resident sample bank. The focused production probe covered 11 audible and
+20 silent steps, with separate Atari volume ownership. Physical playback
+timing remains unmeasured.

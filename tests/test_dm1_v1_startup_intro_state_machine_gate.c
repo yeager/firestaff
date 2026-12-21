@@ -766,8 +766,18 @@ static void check_title_to_menu_boundary(void) {
                  entranceCommand.play_door_rattle_sound &&
                  entranceCommand.audio_request_ready &&
                  entranceCommand.audio_sound_index == 2 &&
-                 entranceCommand.audio_volume == 145u &&
+                 entranceCommand.audio_volume == 3u &&
                  entranceCommand.delay_ms == ENTRANCE_Compat_GetDoorFrameDelayMs(),
+             1);
+    expect_i("DM1 Atari entrance retains its separate rattle volume",
+             dm1_v1_startup_entrance_render_audio_command_pc34(
+                 &atariMedia, doorStep.sourceStepOrdinal, (int)doorStep.kind,
+                 doorStep.delayTicks, doorStep.vblankLoopCount,
+                 &entranceCommand) &&
+                 entranceCommand.play_door_rattle_sound &&
+                 entranceCommand.audio_request_ready &&
+                 entranceCommand.audio_sound_index == 2 &&
+                 entranceCommand.audio_volume == 145u,
              1);
     expect_i("DM1 entrance command keeps non-rattle door step silent",
              dm1_v1_startup_entrance_render_audio_command_pc34(

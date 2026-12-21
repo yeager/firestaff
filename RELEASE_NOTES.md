@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Use the original Sound Blaster gain for DM1 PC entrance door rattles.
+
+- Include JewelCase in the DM2 DOS selected-status presentation gates.
+
 - Play the DM1 PC entrance selector switch through its native sound bank.
 
 - Draw source-backed enchantment auras for DM2 DOS squad figures.

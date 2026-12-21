@@ -5476,3 +5476,5 @@ artifacts remain unresolved.
 
 - Compare the active DOS squad aura raster against a matched original frame;
   the current original-media checks cover resources and clipping only.
+
+- Verify the JewelCase native HUD plan and compare selected-status pixels against an original frame.
