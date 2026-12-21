@@ -53,6 +53,13 @@ The test also changes the live image selector and checks the corresponding
 retail image and palette upload. Projection and draw submission remain
 unverified.
 
+To reproduce the diagnostic disc routing, run
+`python3 scripts/prepare_nexus_level_replay.py RETAIL.cue NEW_DIRECTORY`.
+The script checks the LEV08 identity and copies the first track before
+changing the LEV01 directory entry. Other tracks are linked read-only by
+convention. The copy is intended for diagnostic Ymir runs only. Its sector
+error-correction bytes are unchanged. The original media remains untouched.
+
 The live floor texture list enumerates these slots in row order within an
 inclusive grid rectangle. It validates the complete slot links before
 publishing results. The captured LEV08 test covers both records, a single-cell
