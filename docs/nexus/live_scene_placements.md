@@ -64,3 +64,15 @@ The live floor texture list enumerates these slots in row order within an
 inclusive grid rectangle. It validates the complete slot links before
 publishing results. The captured LEV08 test covers both records, a single-cell
 window, insufficient capacity and a cyclic link.
+
+The temporary texture record initializer follows the type-`0x82` path at
+SH-2 `060160ac` through `060162b0`. It preserves signed placement offsets,
+the wrapped resource index, rotation, extents and command flags. The two
+resource offsets come from the live words at `06049b0a` and the address
+pointed to by `06064630`. The output is a 24-byte temporary record. It has
+yet to be projected and submitted for drawing.
+
+Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
+NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library
+containing the initializer. The witness executes the retail instructions for
+both captured slots and checks signed offsets and wrapping with altered inputs.

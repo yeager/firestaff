@@ -1,4 +1,5 @@
 #include "nexus_v1_floor_decoration_placement.h"
+#include <string.h>
 
 static uint32_t read16(const uint8_t *p)
 {
@@ -153,6 +154,33 @@ int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
     result.width = slot[8];
     result.height = slot[9];
     *output = result;
+    return 1;
+}
+
+static void store16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
+{
+    uint8_t result[24] = {0};
+    if (!slot || !node || slot[0] != 0x11 || slot[1] != 0x82 ||
+        node[20] || node[21]) return 0;
+    /* SH-2 06016192..060162b0 constructs the type-two temporary
+     * record. Offsets are signed bytes, while the resource sum wraps. */
+    store16(result, (uint16_t)signed_byte(slot[4]));
+    store16(result + 2, (uint16_t)signed_byte(slot[5]));
+    store16(result + 4, 2);
+    store16(result + 6, (uint16_t)((int32_t)slot[6] + resource_offset + texture_offset));
+    store16(result + 8, 0x6088);
+    store16(result + 10, (uint16_t)((uint16_t)slot[7] << 8));
+    store16(result + 12, slot[8]);
+    store16(result + 14, slot[9]);
+    store16(result + 22, UINT16_MAX);
+    memcpy(node, result, sizeof(result));
     return 1;
 }
 

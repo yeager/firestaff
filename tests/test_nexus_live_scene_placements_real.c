@@ -91,10 +91,15 @@ static int check_texture_slots_capture(void)
     for (unsigned i = 4; i <= 5; ++i) {
         const uint8_t *slot = ram + (slots - 0x06000000u) + (first + i) * 20u;
         Nexus_V1_FloorTexturePlacement p;
+        uint8_t node[24] = {0};
         if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &p) ||
             p.grid_x != 41 || p.grid_z != 17 + i || p.image_id != 22 ||
             p.width != 28 || p.height != 28 || p.rotation ||
             p.offset_x || p.offset_z) goto done;
+        if (!nexus_v1_floor_texture_node_initialize(slot, 0x14c, 0x0e, node) ||
+            word(node + 4) != 2 || word(node + 6) != 0x170 ||
+            word(node + 8) != 0x6088 || word(node + 12) != 28 ||
+            word(node + 14) != 28 || word(node + 22) != 0xffff) goto done;
     }
     {
         const uint8_t *slot = ram + (slots - 0x06000000u) + (first + 4u) * 20u;

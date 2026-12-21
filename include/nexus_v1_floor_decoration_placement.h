@@ -39,6 +39,12 @@ int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
     uint32_t record_index, const uint8_t slot[20],
     Nexus_V1_FloorTexturePlacement *output);
 
+/* Initialize the retail 24-byte temporary texture record from an S1F slot.
+ * The two signed offsets come from the live resource and texture bases.
+ * The destination's word at +20 must be zero. Failure preserves it. */
+int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(
