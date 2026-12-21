@@ -606,9 +606,8 @@ cleanup:
 }
 int main(void)
 {
-    if(!ordering_case())return 1;
+    if(!ordering_case()||!status_name_input_case())return 1;
 #ifdef DM1_V1_TYPED_COMMAND_METADATA_PC34_COMPAT
-    if(!status_name_input_case())return 1;
     if(!release_case(0)||!release_case(1)||!gated_bound_event_case()||!gated_arrow_bound_event_case()||!legacy_transition_case()||!freeze_ingress_case(0)||!freeze_ingress_case(1)||!rest_close_case()||!eye_consumer_boundary_case()||!icon_owned_release_case(0)||!icon_owned_release_case(1)||!save_modal_case(0)||!save_modal_case(1)||!save_negative_case(0)||!save_negative_case(1)||!terminal_routing_case(1,0)||!terminal_routing_case(1,1)||!terminal_routing_case(2,0)||!terminal_routing_case(3,1)||!terminal_routing_case(4,0)||!terminal_routing_case(5,0)||!terminal_routing_case(5,1))return 1;
 #endif
     puts("M11 source order/host transition/ordinary drop/reserved cleanup PASS");
