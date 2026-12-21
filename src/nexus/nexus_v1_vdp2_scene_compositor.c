@@ -709,6 +709,28 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     return 0;
 }
 
+int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int verified)
+{
+    uint32_t first, second;
+    if (!verified || !nexus_v1_scene_resource_lookup(high, high_size, low, low_size,
+            1, UINT32_C(0x50414c54), 0, &first) ||
+        !nexus_v1_scene_resource_lookup(high, high_size, low, low_size,
+            0, UINT32_C(0x50414c54), 1, &second)) return 0;
+    /* 06037FD8..06038012 stores the resolved records and clears
+     * the 12-byte work area before returning. */
+    const uint32_t addresses[2] = {first, second};
+    for (unsigned i = 0; i < 2; ++i) {
+        uint8_t *p = high + 0x80c78U + 4U * i;
+        p[0] = (uint8_t)(addresses[i] >> 24);
+        p[1] = (uint8_t)(addresses[i] >> 16);
+        p[2] = (uint8_t)(addresses[i] >> 8);
+        p[3] = (uint8_t)addresses[i];
+    }
+    memset(high + 0x80ae4U, 0, 12);
+    return 1;
+}
+
 int nexus_v1_scene_prepare_platform_tail(uint8_t *ram, size_t size, int verified)
 {
     if (!ram || size != 0x100000U || !verified) return 0;

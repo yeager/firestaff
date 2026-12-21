@@ -202,6 +202,11 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
     uint32_t entry_index, uint32_t *address);
 
+/* Bind both platform PALT records and clear their work area.
+ * No state changes occur if either record is unavailable. */
+int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, int scene_verified);
+
 /* Prepare the VBlank request at 06037F60..06037F92. */
 int nexus_v1_scene_prepare_platform_tail(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

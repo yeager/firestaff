@@ -5169,3 +5169,9 @@ RAM captures. Set FIRESTAFF_NEXUS_SCENE_LOOKUP_HIGH and
 FIRESTAFF_NEXUS_SCENE_LOOKUP_LOW to those captures for the regression.
 The captured game state establishes lookup behavior. The platform
 startup still needs the original resource loading and ownership.
+
+The separate platform palette binding resolves both PALT records and
+projects the stores and 12-byte clear through 06038012. The comparison
+runs the original instructions on captured RAM and checks rejection of
+a missing table. The advance sequence still stops before binding because
+the cold-start resource tables have yet to be loaded and owned.
