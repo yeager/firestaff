@@ -5259,9 +5259,10 @@ relative to the input tile. The core helper now models that layout safely.
 Other chest records, an empty-chest click, full-capacity rejection,
 rollback failures, save/reload and original-executable pixel parity remain
 open. The Macintosh adjacent-table bytes remain unverified; its existing
-narrow no-creature fallback is retained. The Mac linked floor-pickup test
-fails to find its final click target even with the core/runtime at the
-preceding `main` baseline, so that separate regression remains open.
+narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
+wall-ornament entries without F9 through the frame plan. Visible ornaments
+still require their exact source F9 material. Other Macintosh maps and
+original-executable pixel parity remain open.
 2026-12-20 live missile pixels: extend source-order drawing beyond the
 verified center-cell current-slot Fireball case. The creature replay branch,
 other tile passes, clipping and animation variants remain partial. Compare

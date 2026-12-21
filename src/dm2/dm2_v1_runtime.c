@@ -7771,9 +7771,9 @@ static int dm2_runtime_floor_gfx_map_chip_material_plan_identity(
     return 1;
 }
 
-/* skproject LOAD_LOCALLEVEL_DYN makes every Map_definitions::WallGraphics()
- * entry loadable before DRAW_MAP_CHIP reaches a wall ornament.  Bind the
- * exact local list to WALL_GFX/index/F9; no generic wall image can stand in. */
+/* SKWIN/SkWinCore.cpp:44934-44951 marks local wall ornament types for
+ * dynamic loading. An unused type need not have an F9 image. The viewport
+ * separately requires the exact F9 material for every visible ornament. */
 static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
     DM2_V1_BootProfile *boot,
     const uint8_t *wall_gfx_list,
@@ -7794,9 +7794,13 @@ static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
         int gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
             wall_gfx_list[i]);
 
+        hash = dm2_runtime_creature_material_plan_step(
+            hash, (uint32_t)wall_gfx_list[i]);
         if (gdat_index == 0 ||
-            !dm2_v1_boot_viewport_asset_evidence(boot, gdat_index, &evidence) ||
-            evidence.category != DM2_GDAT_CATEGORY_WALL_GFX ||
+            !dm2_v1_boot_viewport_asset_evidence(boot, gdat_index, &evidence)) {
+            continue;
+        }
+        if (evidence.category != DM2_GDAT_CATEGORY_WALL_GFX ||
             evidence.entry_index != wall_gfx_list[i] ||
             evidence.field != DM2_GDAT_IMG_MAP_CHIP ||
             dm2_v1_boot_viewport_asset_palette_fetch(
@@ -7804,8 +7808,6 @@ static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
             palette_hash == 0u) {
             return 0;
         }
-        hash = dm2_runtime_creature_material_plan_step(
-            hash, (uint32_t)wall_gfx_list[i]);
         hash = dm2_runtime_creature_material_plan_step(hash, evidence.raw_hash);
         hash = dm2_runtime_creature_material_plan_step(hash, evidence.decoded_hash);
         hash = dm2_runtime_creature_material_plan_step(hash, palette_hash);

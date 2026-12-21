@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
 - Preserve CSB inscription dispatch when a wall sensor selects text from another face.
 
 - Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.
