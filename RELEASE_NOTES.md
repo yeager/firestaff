@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP tile setup and US glyph returns. Strict gameplay remains partial.
+
 - Extend native Theron JP tile and US address frame coverage. Strict gameplay remains partial.
 
 - Extend native Theron JP clipping and US pixel frame coverage. Strict gameplay remains partial.

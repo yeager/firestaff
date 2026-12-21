@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP tile setup and US glyph return
+
+Original-media tests cover JP $C597 setup and US $A110 glyph frames.
+Strict replay reaches JP $C64D frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate JP tile and US address frames
 
 Original-media tests cover JP $C1E5 and US $A110. Strict replay reaches

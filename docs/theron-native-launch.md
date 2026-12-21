@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C597 setup and US $A110 glyph frames.
+Strict replay reaches JP $C64D frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
 Original-media tests cover JP $C1E5 and US $A110. Strict replay reaches
 JP $C597 frame 3380 and US $A110 frame 3143 with zero position changes.
 

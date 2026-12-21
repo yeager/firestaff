@@ -112,8 +112,58 @@ static inline bool gr_low_jp_caller_frame(TheronV1SceneColdMappedBus *b,
 static inline bool gr_low_jp_draw_frame(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
- return b && c && !(c->p&0x28u) && c->sp<=0xe3u &&
-    theron_v1_startup_low_jp_48_bitmap_frame(b) &&
-    ljw_word(b,0x21e4u,0xc1f3u) && lus_eq(b,0x21e6u,0x70u);
+ if(!b || !c || (c->p&0x28u) ||
+    !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    !ljw_word(b,0x21e4u,0xc1f3u) || !lus_eq(b,0x21e6u,0x70u)) return false;
+ uint16_t pc=c->pc;
+ if(pc==0xc515u || (pc>=0xc518u && pc<0xc51fu)) return c->sp==0xe3u;
+ if(pc==0xc51fu || pc==0xc521u) return c->sp==0xe2u;
+ if(!ljw_word(b,0x21e2u,0xc517u)) return false;
+ if(pc>=0xc4abu && pc<=0xc514u) {
+  /* PHA precedes the first $C597 call, PLA follows it. */
+  uint8_t sp=(pc>=0xc4b5u && pc<=0xc4bau)?0xe0u:0xe1u;
+  return c->sp==sp;
+ }
+ if(pc>=0xc597u && pc<=0xc5a4u)
+  return (c->sp==0xdeu && ljw_word(b,0x21dfu,0xc4b9u)) ||
+         (c->sp==0xdfu && ljw_word(b,0x21e0u,0xc4d2u));
+ if(pc>=0xc567u && pc<=0xc596u)
+  return (c->sp==0xdcu && ljw_word(b,0x21ddu,0xc59eu) &&
+          ljw_word(b,0x21dfu,0xc4b9u)) ||
+         (c->sp==0xddu && ljw_word(b,0x21deu,0xc59eu) &&
+          ljw_word(b,0x21e0u,0xc4d2u));
+ return false;
+}
+
+/* $C522 retains the saved bitmap pointer above the $C1F3 frame.
+ * Tile setup may push three Y values and a nested mapper frame. */
+static inline bool gr_low_jp_tile_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c || (c->p&0x28u) ||
+    !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    !ljw_word(b,0x21e4u,0xc1f3u) || !lus_eq(b,0x21e6u,0x70u))
+  return false;
+ uint8_t lo,hi;
+ if(!lus_r(b,0x2021u,&lo) || !lus_r(b,0x2022u,&hi) ||
+    !ljw_word(b,0x21e2u,(uint16_t)(lo|((unsigned)hi<<8)))) return false;
+ if(c->pc==0xc522u) return c->sp==0xe1u;
+ if(!ljw_word(b,0x21e0u,0xc524u)) return false;
+ if(c->pc>=0xc618u && c->pc<=0xc62fu) return c->sp==0xdfu;
+ if(c->pc==0xc630u) return c->sp==0xdeu;
+ if(c->pc==0xc632u) return c->sp==0xdeu;
+ if(c->pc==0xc633u || c->pc==0xc635u) return c->sp==0xddu;
+ if(c->pc>=0xc636u && c->pc<=0xc642u)
+  return c->sp==0xdcu;
+ if(c->pc>=0xc645u && c->pc<=0xc64bu) return c->sp==0xdcu;
+ uint16_t mapper=0x44e7u;
+ if(c->pc>=mapper && c->pc<mapper+10u) {
+  unsigned off=(unsigned)(c->pc-mapper);
+  if(off==4u || off==6u) return false;
+  uint8_t sp=off==0u || off==9u?0xdau:
+             off==1u || off==8u?0xd9u:0xd8u;
+  return c->sp==sp && ljw_word(b,0x21dbu,0xc644u);
+ }
+ return false;
 }
 #endif

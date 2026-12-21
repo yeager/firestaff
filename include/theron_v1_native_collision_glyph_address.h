@@ -149,6 +149,15 @@ static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
 static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t glyph_sp)
 {
+ /* The live second display's optional glyph calls this address body
+  * through $A11B. Its saved A and enclosing wrapper remain on stack. */
+ if(!jp && glyph_sp==0xd6u && gr_nested_glyph_frame(b,false,0xd9u) &&
+    gr_word(b,0x21d4u,0xa11du) && gr_word(b,0x21d7u,0xa331u) &&
+    gr_word(b,0x21dau,0x5e7au) &&
+    gr_code(b,0xa11bu,(const uint8_t[]){0x20,0x91,0xa2},3) &&
+    gr_code(b,0xa32eu,(const uint8_t[]){0x5a,0x20,0x10,0xa1},4) &&
+    gr_return_code(b,false)) return true;
+
  if(!jp && glyph_sp==0xd8u && gr_us_display_live_outer(b) &&
     b->mpr[5]==0x71u && gr_word(b,0x21d6,0xa11d) &&
     gr_word(b,0x21d9,0xa331) && gr_word(b,0x21dc,0x5e7a) &&

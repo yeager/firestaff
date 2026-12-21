@@ -5653,6 +5653,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             collision_glyph_mapper_frame(&h->bus,false,0xd6u)) {
             unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
             if(h->cpu.pc==0x5debu) {
+                /* The optional glyph has an additional $A11D frame.
+                 * Its far gateway needs its own stack-qualified owner. */
+                if(h->cpu.sp==0xd1u && gr_nested_glyph_frame(&h->bus,false,0xd9u))
+                    return boundary(b,0);
                 if(b->startup_far.active || b->startup_display_glyph_far ||
                    (h->cpu.sp!=0xd1u && h->cpu.sp!=0xd4u)) return boundary(b,0);
                 b->startup_display_glyph_far=true; b->startup_phase=START_FAR;
@@ -7213,8 +7217,29 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-JP tile entry retains the saved bitmap pointer and
+         * $C1F3 frame across the nested mapper. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !b->startup_c100_sprite_active && !b->startup_c7_sprite_active &&
+            !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
+            b->startup_sprite_clip_phase==27u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_tile_frame(&h->bus,&h->cpu)) return boundary(b,0);
+            TheronV1NativeTileEntryResult r=theron_v1_native_scene_tile_entry_step(
+                &b->game.scene_tile_entry,&h->bus,&h->cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_ENTRY_INVALID || !cycles) return boundary(b,0);
+            if (r==THERON_NATIVE_TILE_ENTRY_EMPTY || r==THERON_NATIVE_TILE_ENTRY_PLANES) {
+                if (h->cpu.pc!=(r==THERON_NATIVE_TILE_ENTRY_EMPTY?0xc612u:0xc64du))
+                    return boundary(b,0);
+                b->startup_sprite_clip_phase=0u; /* tile rendering handoff */
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The low-JP draw retains $C1F3 and the saved MPR5.
-         * Stop before the external $C597 skip helper or $C522 tile call. */
+         * The setup calls $C597 and $C567 on two distinct stack depths. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !b->startup_c100_sprite_active && !b->startup_c7_sprite_active &&
@@ -7225,8 +7250,10 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             TheronV1NativeBitmapSetupResult r=theron_v1_native_scene_bitmap_setup_step(
                 &b->game.scene_bitmap_setup,&h->bus,&h->cpu,&cycles);
             if (r==THERON_NATIVE_BITMAP_SETUP_INVALID || !cycles) return boundary(b,0);
-            if (r==THERON_NATIVE_BITMAP_SETUP_TILE || h->cpu.pc==0xc597u)
-                b->startup_sprite_clip_phase=0u;
+            if (r==THERON_NATIVE_BITMAP_SETUP_TILE) {
+                if (h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                b->startup_sprite_clip_phase=27u;
+            }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
