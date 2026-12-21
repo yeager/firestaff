@@ -2,6 +2,7 @@
 """Verify the retained SH-2 mesh descriptor reads against retail LEV00 and WRAM."""
 
 import argparse
+import ctypes
 import csv
 import hashlib
 from pathlib import Path
@@ -30,7 +31,7 @@ def word(data, offset, size):
     return int.from_bytes(data[offset:offset + size], "big")
 
 
-def verify(dump, level):
+def verify(dump, level, native_library=None):
     files = {name: checked(dump / name, digest) for name, digest in HASHES.items()}
     retail = checked(level, LEVEL_HASH)
     ram = files["wram-hi.bin"]
@@ -41,6 +42,8 @@ def verify(dump, level):
     if count != 19 or word(ram, DIRECTORY - RAM_BASE, 4) != count:
         raise ValueError("Unexpected directory")
     entries = {}
+    spans = []
+    material_bases = set()
     for index in range(count):
         offset = word(payload, 4 + 4 * index, 4)
         address = DIRECTORY + offset
@@ -65,7 +68,40 @@ def verify(dump, level):
                     DIRECTORY - RAM_BASE + vertex_offset + length]
                 != payload[vertex_offset:vertex_offset + length]):
             raise ValueError("Retail vertex stream differs")
+        spans.extend(((offset, 24), (vertex_offset, length)))
+        face_offset, faces = word(src, 16, 4), word(src, 6, 2)
+        if face_offset + faces * 12 > size:
+            raise ValueError("Invalid face span")
+        spans.append((face_offset, faces * 12))
+        for face in range(faces):
+            pos = face_offset + face * 12
+            source = payload[pos:pos + 12]
+            actual = ram[DIRECTORY - RAM_BASE + pos:DIRECTORY - RAM_BASE + pos + 12]
+            if len(actual) != 12 or source[:10] != actual[:10]:
+                raise ValueError("Retail face geometry differs")
+            flags, material = word(source, 8, 2), word(source, 10, 2)
+            delta = (word(actual, 10, 2) - material) & 0xFFFF
+            if flags & 0xC000 == 0x4000 and not material & 0x0800:
+                material_bases.add(delta)
+            elif delta:
+                raise ValueError("Unexpected unrelocated material")
         entries[address] = index
+
+    if len(material_bases) != 1:
+        raise ValueError("Ambiguous material base")
+    if native_library:
+        library = ctypes.CDLL(str(native_library.resolve()))
+        relocate = library.nexus_v1_scene_directory_relocate_materials
+        relocate.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32,
+                             ctypes.c_uint16, ctypes.c_uint16, ctypes.c_void_p, ctypes.c_size_t]
+        relocate.restype = ctypes.c_int
+        output = ctypes.create_string_buffer(size)
+        if not relocate(payload, size, DIRECTORY, 0x2000, material_bases.pop(), output, size):
+            raise ValueError("Native relocation failed")
+        for offset, length in spans:
+            start = DIRECTORY - RAM_BASE + offset
+            if output.raw[offset:offset + length] != ram[start:start + length]:
+                raise ValueError(f"Native relocation differs at payload offset {offset:#x}")
 
     rows = list(csv.DictReader(files["sh2-memory-read-register-snapshots.csv"].decode().splitlines()))
     reads = list(csv.DictReader(files["sh2-memory-read-trace.csv"].decode().splitlines()))
@@ -99,16 +135,18 @@ def verify(dump, level):
         raise ValueError("Unexpected observed retail entries")
     if other != {0x0606A514, 0x0606A53C}:
         raise ValueError("Unexpected non-directory descriptors")
+    native = ", native relocation matches" if native_library else ""
     print(f"PASS: {len(rows)} descriptor reads, {len(observed)} retail entries, "
-          f"{count} relocated headers and vertex streams")
+          f"{count} relocated headers and vertex streams{native}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dump", type=Path)
     parser.add_argument("level", type=Path)
+    parser.add_argument("--native-library", type=Path)
     args = parser.parse_args()
     try:
-        verify(args.dump, args.level)
+        verify(args.dump, args.level, args.native_library)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Verification failed: {error}\n")

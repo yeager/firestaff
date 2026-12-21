@@ -4940,3 +4940,9 @@ The trace establishes descriptor identity and relocation. It does not
 establish that every entry was rendered or explain the two additional
 descriptors. The retained capture is on trv2 under
 `~/.codex-scratch/nexus-bound-source-20261221/dumps`.
+
+The verifier also checks the face geometry and derives the common material
+offset from the captured faces. Pass `--native-library PATH` to compare
+the native directory relocation against the captured headers, vertex streams
+and faces. The comparison excludes unused trailing payload space, which the
+game has reused for other allocations by capture time.
