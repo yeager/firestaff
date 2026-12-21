@@ -2,6 +2,7 @@
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_placement_list.h"
 #include "nexus_v1_fixed_projection.h"
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -234,21 +235,13 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
         in->depth_mode, in->near_depth, in->shift);
 }
 
-int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in,
-    Nexus_V1_SceneNodeProjectionBuffers *projection,
-    const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue)
+static int structure_slot(const Nexus_V1_FloorTextureLiveInput *in,
+    const uint8_t **slot, uint32_t *slot_address)
 {
     const uint32_t base = UINT32_C(0x06000000);
-    uint32_t context, slots, first, total, index, texture_pointer;
+    uint32_t context, slots, first, total, index;
     uint64_t address;
-    const uint8_t *slot;
-    uint8_t temporary[24] = {0}, selector;
-    Nexus_V1_FloorTexturePosition position;
-    int32_t world[12], view[12];
-    uint16_t resource_base, image;
-    int32_t texture_offset, source_index;
-    if (!in || !in->verified || !in->ram || in->ram_size != 0x100000u ||
-        !in->parent_world || !in->camera_view || !in->direction || !projection || !bank || !queue ||
+    if (!in || !slot || !slot_address || !in->verified || !in->ram || in->ram_size != 0x100000u ||
         !nexus_v1_scene_slot_layout(in->dgn, in->dgn_size, &first, &total)) return 0;
     context = longword(in->ram + 0x6457c);
     if ((context & 3u) || context < base || context - base > in->ram_size - 0x2cu) return 0;
@@ -261,8 +254,26 @@ int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     if (in->record_index >= total - index) return 0;
     address = (uint64_t)slots + ((uint64_t)index + in->record_index) * 20u;
     if (address > UINT32_MAX) return 0;
-    slot = in->ram + (size_t)(address - base);
-    if (slot[0] != 0x12u || slot[2] >= 64u || slot[3] >= 64u ||
+    *slot = in->ram + (size_t)(address - base);
+    if ((*slot)[0] != 0x12u || (*slot)[2] >= 64u || (*slot)[3] >= 64u) return 0;
+    *slot_address = (uint32_t)address;
+    return 1;
+}
+
+int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in,
+    Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t address, texture_pointer;
+    const uint8_t *slot;
+    uint8_t temporary[24] = {0}, selector;
+    Nexus_V1_FloorTexturePosition position;
+    int32_t world[12], view[12];
+    uint16_t resource_base, image;
+    int32_t texture_offset, source_index;
+    if (!in || !in->parent_world || !in->camera_view || !in->direction || !projection || !bank || !queue ||
+        !structure_slot(in, &slot, &address) ||
         ((slot[9] >> 5) & 3u) > 2u) return 0;
     selector = slot[(slot[9] & 8u) ? 7u : 6u];
     texture_pointer = longword(in->ram + 0x64630u);
@@ -277,7 +288,7 @@ int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     image = (uint16_t)source_index;
     resource_base = word(in->ram + 0x49b0au);
     if (!nexus_v1_structure1f12_from_work_ram(in->ram, in->ram_size,
-            1, (uint32_t)address, temporary) ||
+            1, address, temporary) ||
         word(temporary + 6) != (uint16_t)(resource_base + image) ||
         !nexus_v1_structure1f12_position_from_work_ram(in->dm, in->dm_size,
             in->ram, in->ram_size, 1, in->parent_address, temporary, slot[2], slot[3], &position) ||
@@ -289,6 +300,30 @@ int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     return nexus_v1_structure1f12_queue_append(queue, in->node_index, temporary,
         resource_base, image, projection, bank, in->backfaces_enabled, in->depth_mode,
         in->near_depth, in->shift);
+}
+
+int nexus_v1_structure1f12_mesh_project_live(const Nexus_V1_FloorTextureLiveInput *in,
+    const Nexus_V1_Level *level, Nexus_V1_SceneNodeProjectionBuffers *projection,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt)
+{
+    const uint8_t *slot;
+    uint32_t address, index;
+    uint8_t temporary[24];
+    Nexus_V1_FloorTexturePosition position;
+    int32_t world[12], view[12];
+    if (!in || !level || !level->structure3_directory.valid ||
+        level->structure3_directory.entry_count <= 0 || !receipt || !projection ||
+        !in->parent_world || !in->camera_view || !in->direction || in->dgn_size > INT_MAX ||
+        !structure_slot(in, &slot, &address) ||
+        !nexus_v1_structure1f12_mesh_fields(slot,
+            (uint32_t)level->structure3_directory.entry_count, temporary, &index) ||
+        !nexus_v1_structure1f12_position_from_work_ram(in->dm, in->dm_size,
+            in->ram, in->ram_size, 1, in->parent_address, temporary, slot[2], slot[3], &position) ||
+        !nexus_v1_structure1f12_transform(temporary, &position, in->dm, in->dm_size,
+            in->parent_world, world) || !nexus_v1_fixed_compose(in->camera_view, world, view)) return 0;
+    return nexus_v1_scene_project_entry((int)index, view, level, in->dgn, (int)in->dgn_size,
+        in->direction, in->depth_min, in->depth_max, in->scale_x, in->scale_y,
+        in->dividend_x, in->dividend_y, projection, receipt);
 }
 
 int nexus_v1_floor_texture_schedule(const Nexus_V1_ScenePlacement *placements,

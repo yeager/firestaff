@@ -59,6 +59,12 @@ positions and the procedural node fields against the retail traversal.
 checks the pinned moved capture against all 122 source images and 119 palettes.
 The live descriptor base is 332 and the texture-group offset is 9 in that
 capture. The special selector resolves to the first descriptor.
+Kind-three mesh slots retain the signed offsets and rotation and resolve the
+Structure3 directory index. The SH-2 witness checks the captured selector and
+the corresponding live mesh pointer. The mesh projection helper reads the
+authenticated DGN entry. Its regression moves the captured slot into the
+active terrain window before projecting it. Selector 255 follows a separate
+retail lookup and remains unsupported for kind three.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run

@@ -76,7 +76,7 @@ def main():
                 not floor(C.create_string_buffer(bytes(temp)), C.byref(position), dm_buffer,
                           len(dm), parent, actual) or list(actual) != list(expected)):
             raise ValueError(f"Transform differs in case {case}")
-        kind = case % 3
+        kind = case % 4
         temp[5] = kind
         machine.write(address + 10, 2, 0)
         machine.write(0x060fe024, 2, kind)
@@ -98,7 +98,7 @@ def main():
                 not procedural(C.create_string_buffer(bytes(temp)), C.byref(position), dm_buffer,
                                len(dm), parent, actual) or list(actual) != list(expected)):
             raise ValueError("Procedural transform differs")
-    print("PASS: 96 floor and procedural node transforms match assembled retail ordering")
+    print("PASS: 96 floor and type-0x12 transforms match assembled retail ordering")
 
 
 if __name__ == "__main__":

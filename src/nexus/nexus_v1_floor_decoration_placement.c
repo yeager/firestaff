@@ -176,6 +176,25 @@ int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_co
     return 1;
 }
 
+int nexus_v1_structure1f12_mesh_fields(const uint8_t slot[20], uint32_t mesh_count,
+    uint8_t temporary[24], uint32_t *index)
+{
+    uint8_t fields[24] = {0};
+    uint32_t mesh;
+    if (!temporary || !index || !nexus_v1_structure1f12_mesh_index(slot, mesh_count, &mesh))
+        return 0;
+    /* SH-2 060161ee..0601625e retains the signed offsets and rotation.
+     * The directory owns the pointer stored at +16. */
+    store16(fields, (uint16_t)signed_byte(slot[4]));
+    store16(fields + 2, (uint16_t)signed_byte(slot[5]));
+    store16(fields + 4, 3u);
+    store16(fields + 10, (uint16_t)((uint16_t)slot[8] << 8));
+    store16(fields + 22, UINT16_MAX);
+    memcpy(temporary, fields, sizeof(fields));
+    *index = mesh;
+    return 1;
+}
+
 int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
 {
@@ -538,7 +557,7 @@ int nexus_v1_structure1f12_position_from_work_ram(const uint8_t *dm, size_t dm_s
     Nexus_V1_FloorTexturePosition *output)
 {
     uint8_t position_input[24];
-    if (!node || read16(node + 4) > 2u) return 0;
+    if (!node || read16(node + 4) > 3u) return 0;
     /* The position branches at 060139f8..06013afa use the same offsets
      * for procedural kinds 0, 1 and 2. The texture helper checks kind 2. */
     memcpy(position_input, node, sizeof(position_input));
@@ -578,7 +597,7 @@ int nexus_v1_structure1f12_scene_node_fields(const uint8_t temporary[24],
 {
     uint8_t input[24], result[20];
     uint32_t kind;
-    if (!temporary || !position || !fields || (kind = read16(temporary + 4)) > 2u)
+    if (!temporary || !position || !fields || (kind = read16(temporary + 4)) > 3u)
         return 0;
     memcpy(input, temporary, sizeof(input));
     store16(input + 4, 2u);

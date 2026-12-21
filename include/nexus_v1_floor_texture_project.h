@@ -92,6 +92,11 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
 int nexus_v1_structure1f12_enqueue_live(const Nexus_V1_FloorTextureLiveInput *input,
     Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue);
+/* Project a kind-three source mesh from the live slot. The mesh receipt binds
+ * the authenticated DGN entry. Material and queue admission remain separate. */
+int nexus_v1_structure1f12_mesh_project_live(const Nexus_V1_FloorTextureLiveInput *input,
+    const Nexus_V1_Level *level, Nexus_V1_SceneNodeProjectionBuffers *projection,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt);
 
 typedef struct {
     uint32_t record_index, before_node;

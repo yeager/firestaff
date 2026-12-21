@@ -102,6 +102,48 @@ static int read_exact(const char *path, uint8_t *data, size_t size)
     return ok;
 }
 
+static int verify_mesh12(uint32_t parent)
+{
+    uint32_t first, total, context = read_be32(ram + 0x6457c) - 0x06000000u;
+    uint32_t slots = read_be32(ram + context + 0x28) - 0x06000000u, index;
+    uint8_t temporary[24];
+    int32_t identity[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    int32_t view[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    const int32_t direction[3] = {0,0,65536};
+    Nexus_V1_FloorTexturePosition position;
+    Nexus_V1_FloorTextureLiveInput live = {0};
+    Nexus_V1_DgnStructure3MeshEntryReceipt receipt;
+    uint8_t *copy;
+    int ok;
+    Nexus_V1_SceneNodeProjectionBuffers p = {vertices,normals,faces,4096,4096,4096,
+        camera,screen,masks,4096,flags,4096};
+    if (nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||
+        !nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total)) return 0;
+    while (first < total && ram[slots + first * 20u] == 0x11u) ++first;
+    if (first > 36u || total <= 36u || slots + 36u * 20u != 0x650a4u ||
+        !nexus_v1_structure1f12_mesh_fields(ram + 0x650a4, (uint32_t)level.structure3_directory.entry_count,
+            temporary, &index) || index != 39u) return 0;
+    /* The captured kind-three slot is outside this frame's terrain window.
+     * Move its grid coordinates to exercise projection against a live bound. */
+    copy = malloc(sizeof(ram));
+    if (!copy) return 0;
+    memcpy(copy, ram, sizeof(ram));
+    copy[0x650a4 + 2] = 24; copy[0x650a4 + 3] = 40;
+    if (!nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), copy, sizeof(ram),
+            1, parent, temporary, 24, 40, &position)) { free(copy); return 0; }
+    view[3] = -position.xyz[0]; view[7] = -position.xyz[1]; view[11] = -position.xyz[2] - 0x50000;
+    live.dgn = dgn; live.dgn_size = sizeof(dgn); live.dm = dm; live.dm_size = sizeof(dm);
+    live.ram = copy; live.ram_size = sizeof(ram); live.verified = 1;
+    live.parent_address = parent; live.record_index = 36u - first;
+    live.parent_world = identity; live.camera_view = view; live.direction = direction;
+    live.depth_min = -0x100000; live.depth_max = 0x200000;
+    live.dividend_x = 160; live.dividend_y = 112;
+    ok = nexus_v1_structure1f12_mesh_project_live(&live, &level, &p, &receipt) &&
+        receipt.valid && receipt.source_identity_valid && receipt.entry_index == 39;
+    free(copy);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     uint32_t root = 0, directory = 0, addresses[256], walk[257];
@@ -235,6 +277,7 @@ int main(int argc, char **argv)
             if (!vram || !read_exact(argv[4], dgn, sizeof(dgn)) ||
                 !nexus_v1_scene_texture_upload(dgn, sizeof(dgn), 1, 22, 0x10000,
                     0x70000, 0, vram, 0x80000, descriptor)) { free(vram); return 27; }
+            if (!verify_mesh12(parent)) { free(vram); return 43; }
             state.bounds = (Nexus_V1_SceneClipBounds){-160,160,-112,112};
             state.bank.descriptors = descriptor;
             state.bank.count = 1; state.bank.first = 22; state.bank.colour_base = 0xe000u;

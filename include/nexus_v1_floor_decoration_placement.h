@@ -59,6 +59,10 @@ int nexus_v1_structure1f12_from_work_ram(const uint8_t *ram, size_t size,
  * A selector of 255 follows a different path and is rejected. */
 int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_count,
     uint32_t *index);
+/* Decode the position and rotation fields of a kind-three node. The mesh
+ * pointer is represented by its directory index, not written into the node. */
+int nexus_v1_structure1f12_mesh_fields(const uint8_t slot[20], uint32_t mesh_count,
+    uint8_t temporary[24], uint32_t *index);
 /* Resolve the slot and resource offsets in an authenticated 1 MiB high
  * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
 int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,

@@ -90,7 +90,10 @@ def main():
     vertical = library.nexus_v1_structure1f12_vertical_cache
     vertical.argtypes = [C.c_void_p, C.POINTER(Cache)]
     vertical.restype = C.c_int
-    count = 0
+    mesh_fields = library.nexus_v1_structure1f12_mesh_fields
+    mesh_fields.argtypes = [C.c_void_p, C.c_uint32, C.c_void_p, C.POINTER(C.c_uint32)]
+    mesh_fields.restype = C.c_int
+    count = meshes = 0
     slots = int.from_bytes(ram[0x6457c:0x64580], "big") - BASE
     slots = int.from_bytes(ram[slots+0x28:slots+0x2c], "big")
     for i in range(40):
@@ -103,6 +106,23 @@ def main():
             output = C.create_string_buffer(seed, 24)
             if native(C.create_string_buffer(slot, 20), 0, 0, output) or output.raw != seed:
                 raise ValueError("Unsupported mesh kind was accepted")
+            selector = slot[7] if slot[9] & 8 else slot[6]
+            if selector != 255:
+                index = C.c_uint32()
+                if not mesh_fields(C.create_string_buffer(slot, 20), 0x100, output, C.byref(index)):
+                    raise ValueError("Mesh fields rejected")
+                machine = Type12Machine(ram)
+                for j, byte in enumerate(seed):
+                    machine.write(0x060ff000 + j, 1, byte)
+                machine.r[4], machine.r[5], machine.r[15] = address, 0x060ff000, 0x060fe000
+                machine.run(start, {0x060162b0})
+                expected = bytes(machine.read(0x060ff000 + j, 1) for j in range(24))
+                table = machine.read(machine.read(0x06016328, 4), 4)
+                if (index.value != selector or output.raw[:6] != expected[:6] or
+                        output.raw[10:12] != expected[10:12] or
+                        int.from_bytes(expected[16:20], "big") != machine.read(table + selector * 4, 4)):
+                    raise ValueError("Mesh fields differ from retail SH-2")
+                meshes += 1
             continue
         for variant in (None, 0x88, 0xa8, 0xc8):
             machine = Type12Machine(ram)
@@ -137,7 +157,7 @@ def main():
             count += 1
     if not count:
         raise ValueError("No procedural type-0x12 slots found")
-    print(f"Verified {count} procedural type-0x12 slots")
+    print(f"Verified {count} procedural cases and {meshes} mesh slots")
 
 
 if __name__ == "__main__":
