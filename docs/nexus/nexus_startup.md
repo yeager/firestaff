@@ -5346,3 +5346,9 @@ protects the live level header and grid from overlapping pool, directory
 or geometry writes. The platform session regression rejects a directory
 placed inside the live grid and verifies that the previous session remains
 usable. The directory allocation address is still supplied by the caller.
+
+A zero directory base now resolves the Structure3 directory immediately
+after the DGN work-RAM section. The section length is the longword at
+DGN header offset 0x10. The retail capture places the level at 060C8000
+and the directory at 060D0564. The graph regression checks the resolved
+address and every relocated directory entry against that capture.

@@ -25,7 +25,7 @@ int main(void)
     Nexus_V1_RetailTitleMenuState state;
     Nexus_TitleScreen title = {0};
     struct Nexus_V1_TitleSession *previous;
-    uint32_t head, pool_base;
+    uint32_t head, pool_base, directory_base;
     int ok = 0;
     if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
         fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
@@ -38,7 +38,9 @@ int main(void)
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
         memcmp(&layout, &expected_layout, sizeof(layout)) ||
         !nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
-        pool_base != 0x06067634) return 1;
+        pool_base != 0x06067634 ||
+        !nexus_v1_title_scene_directory_base(dgn, sizeof(dgn), 0x060c8000, &directory_base) ||
+        directory_base != 0x060d0564) return 1;
     saved_layout = layout;
     dm[0] ^= 1;
     if (nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
@@ -46,6 +48,12 @@ int main(void)
         nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
         pool_base != 0x06067634) return 1;
     dm[0] ^= 1;
+    dgn[0] ^= 1;
+    if (nexus_v1_title_scene_directory_base(dgn, sizeof(dgn), 0x060c8000, &directory_base) ||
+        directory_base != 0x060d0564) return 1;
+    dgn[0] ^= 1;
+    if (nexus_v1_title_scene_directory_base(dgn, sizeof(dgn), 0x060ff000, &directory_base) ||
+        directory_base != 0x060d0564) return 1;
     /* The platform's initial VDP1 command is an end command. */
     vram[0] = 0x80;
     memcpy(saved, ram, sizeof(ram));
@@ -77,7 +85,7 @@ int main(void)
     dgn, sizeof(dgn), dm, sizeof(dm), 0, ram, sizeof(ram), vram, sizeof(vram), \
     0x060c8000, 0x060ff200, 0, directory, NULL, bounds, &hw, \
     parent, parent, &state, capacity)
-#define INSTALL(phase, bounds) INSTALL_AT(phase, bounds, 0x060d0564)
+#define INSTALL(phase, bounds) INSTALL_AT(phase, bounds, 0)
     if (INSTALL(NEXUS_PLATFORM_WAIT_TITLE_VIDEO, &depth)) { fprintf(stderr, "Unexpected early admission\n"); goto done; }
     if (!INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth)) { fprintf(stderr, "Platform session installation failed\n"); goto done; }
     previous = title.owned_scene_session;

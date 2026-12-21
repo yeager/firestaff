@@ -186,6 +186,26 @@ static uint32_t graph_long(const uint8_t *p)
     return ((uint32_t)graph_word(p) << 16) | graph_word(p + 2);
 }
 
+int nexus_v1_title_scene_directory_base(const uint8_t *dgn, size_t size,
+    uint32_t level_address, uint32_t *output)
+{
+    uint32_t work_size, block, directory_size;
+    if (!output || !graph_verified_level(dgn, size) ||
+        !graph_range(level_address, 24)) return 0;
+    /* DGN header +10 is the size of the first work-RAM section.
+     * The relocated Structure3 directory follows that section. */
+    work_size = graph_long(dgn + 0x10);
+    block = graph_word(dgn + 0x1c) * 2048u;
+    directory_size = graph_long(dgn + 0x20);
+    if (!work_size || (work_size & 3u) || !block || block > size ||
+        !directory_size || directory_size > size - block ||
+        work_size > UINT32_C(0x06100000) - level_address ||
+        directory_size > UINT32_C(0x06100000) - level_address - work_size)
+        return 0;
+    *output = level_address + work_size;
+    return 1;
+}
+
 int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t size,
     Nexus_V1_TitleGridMeshLayout *output)
 {

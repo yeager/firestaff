@@ -71,6 +71,10 @@ int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t dm_size,
 /* Resolve the static traversal pool used by 0601690E from retail DM.BIN. */
 int nexus_v1_title_scene_pool_base(const uint8_t *dm, size_t dm_size,
     uint32_t *output);
+/* Resolve the relocated mesh directory immediately after the level's
+ * work-RAM section, using the authenticated DGN header. */
+int nexus_v1_title_scene_directory_base(const uint8_t *dgn, size_t size,
+    uint32_t level_address, uint32_t *output);
 
 /* Generate the title's floor and empty-ceiling mesh headers and geometry.
  * The caller owns the listed allocations and has loaded the material flags

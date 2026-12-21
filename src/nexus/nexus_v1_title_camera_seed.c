@@ -315,6 +315,8 @@ static int title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
         layout = &source_layout;
     }
     if (!pool_base && !nexus_v1_title_scene_pool_base(dm, dm_size, &pool_base)) return 0;
+    if (!directory_base && !nexus_v1_title_scene_directory_base(
+            dgn, dgn_size, level_address, &directory_base)) return 0;
     descriptor_prefix = (size_t)camera_word(ram + 0x49b0a) * 10u;
     if (descriptor_prefix > 0x100000u - 0x4be44u) return 0;
     staged_ram = malloc(ram_size);
