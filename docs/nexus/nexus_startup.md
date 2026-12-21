@@ -5961,3 +5961,21 @@ and the complete, zero-drop write receipts.
 ```sh
 python3 -B scripts/analyze_nexus_live_node_trace.py <evidence-directory>
 ```
+
+### SH-2 command stores and VDP1 records
+
+The paired [command-write capture](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-node-20261221/packet-writes/)
+records SH-2 writes to the command pool and the VDP1 command trace in the
+same Ymir run. The SH-2 trace has 8,866 rows and no dropped rows. For each
+of frames 0 and 1, all 132 textured and 28 flat face commands have a unique
+VDP1 match on their control, colour, drawing mode, corners and applicable
+texture fields. Link and reserved words are excluded because the transfer
+can rewrite them. The textured Gouraud word differs by +0x1870 in frame 0
+and -0x1870 in frame 1. The flat word matches. These observations establish
+field correspondence for the captured commands. They do not prove complete
+command ordering, texture ownership or final pixel composition.
+
+```sh
+python3 -B scripts/analyze_nexus_command_transfer_trace.py <packet-writes-directory>
+```
