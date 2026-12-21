@@ -1,3 +1,7 @@
+DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
+order. A focused public setter/getter A/B check passed on trv2. Full
+original-media presentation remains unverified.
+
 ## Normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
 The continuous original-media replay now stores three native 81-weight

@@ -85740,6 +85740,33 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
         }
         return out[0] != '\0';
     }
+    if (m11_dm1_english_input_identity(state) &&
+        dm1_v1_dungeon_get_object_icon_index_pc34(
+            state->world.things, thing, state->world.party.direction) == 147) {
+        const unsigned char *record = dm1_v1_dungeon_get_thing_data_pc34(
+            state->world.things, thing);
+        char iconName[sizeof(state->dm1ObjectNames[0])];
+        char fullName[CHAMPION_NAME_LENGTH + sizeof(iconName)];
+        size_t length;
+        if (!record) return 0;
+        m11_get_source_item_name(state, state->world.things, thing,
+                                 iconName, sizeof(iconName));
+        if (!iconName[0]) return 0;
+        /* OBJECT.C F0034: I34E prefixes M516_CHAMPIONS[ChargeCount].Name
+         * to M564's C147 name without inserting a space (BUG7_00).
+         * DEFS.H stores the junk charge in the high two bits. */
+        (void)snprintf(fullName, sizeof(fullName), "%.*s%s", CHAMPION_NAME_LENGTH,
+            (const char *)state->world.party.champions[record[3] >> 6].name, iconName);
+        length = strlen(fullName);
+        if (length >= (size_t)outSize) {
+            length = (size_t)outSize - 1u;
+            while (length && ((unsigned char)fullName[length] & 0xc0u) == 0x80u)
+                --length;
+        }
+        memcpy(out, fullName, length);
+        out[length] = '\0';
+        return length != 0u;
+    }
     m11_get_source_item_name(state, state ? state->world.things : NULL, thing, out, (size_t)outSize);
     return out[0] != '\0';
 }

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore the DM1 PC34 champion name prefix when holding champion bones.
+
+- Apply the native DM2 Amiga sleeping-squad overlay after drawing the figures.
+
 - Apply the native DM2 FM Towns sleeping-squad overlay to the source panel rectangle.
 
 - Delay CSB FM Towns resume loading by the native 20 VBlanks without opening the entrance doors.
