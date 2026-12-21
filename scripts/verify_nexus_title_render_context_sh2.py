@@ -44,6 +44,8 @@ class ContextMachine(Machine):
             r[n] = (r[n] - r[m]) & 0xffffffff
         elif op & 0xf00f == 0x3003:  # CMP/GE
             self.t = signed(r[n], 32) >= signed(r[m], 32)
+        elif op & 0xf00f == 0x3007:  # CMP/GT
+            self.t = signed(r[n], 32) > signed(r[m], 32)
         elif op & 0xf0ff == 0x4011:  # CMP/PZ
             self.t = signed(r[n], 32) >= 0
         elif op & 0xf0ff == 0x4000:  # SHLL
@@ -68,11 +70,18 @@ def main():
     start, stop = 0x060899bc, 0x06089a42
     if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
         raise ValueError("Context initializer code differs")
+    if ram[0x06089e32-BASE:0x06089e8e-BASE] != dm[0x06089e32-CODE:0x06089e8e-CODE]:
+        raise ValueError("Depth endpoint code differs")
     native = None
     if args.native_library:
-        native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_context_initialize
+        library = ctypes.CDLL(str(args.native_library.resolve()))
+        native = library.nexus_v1_scene_context_initialize
         native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         native.restype = ctypes.c_int
+        endpoints = library.nexus_v1_scene_depth_store_endpoints
+        endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int] + [ctypes.c_int32] * 4
+        endpoints.restype = ctypes.c_int
+    verify_endpoints(ram, endpoints if native else None)
     # Change only the live depth inputs. All other fields come from the capture.
     for low, high, base in ((-450677, -65433, 5), (0, 0, 0),
                             (-100, 100, 31), (-2147483648, -1, 0)):
@@ -103,6 +112,35 @@ def main():
             if not native(dest, len(seed), 1) or dest.raw != expected:
                 raise ValueError("Native context differs from SH-2")
     print("PASS: renderer context stores and depth shifts match retail SH-2")
+
+
+def verify_endpoints(ram, native):
+    start, stop = 0x06089e32, 0x06089e8e
+    a = int.from_bytes(ram[0x970c8:0x970cc], "big", signed=True)
+    b = int.from_bytes(ram[0x970cc:0x970d0], "big", signed=True)
+    for lower_a, lower_b, upper_a, upper_b in (
+            (a, b, b, a), (b, a, a, b), (0, 0, 0, 0),
+            (-2147483648, 2147483647, -2147483648, 2147483647)):
+        machine = ContextMachine(ram)
+        machine.r[4], machine.r[5] = lower_a & 0xffffffff, lower_b & 0xffffffff
+        machine.r[12], machine.r[13] = 0x060ff100, 0x060ff200
+        machine.write(machine.r[12] + 16, 4, upper_a)
+        machine.write(machine.r[13] + 16, 4, upper_b)
+        seed = bytearray(ram)
+        for addr, value in ((machine.r[12] + 16, upper_a), (machine.r[13] + 16, upper_b)):
+            seed[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+        machine.run(start, {stop})
+        expected = bytearray(seed)
+        for pc, addr, width, value in machine.stores:
+            expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+        if int.from_bytes(expected[0x970c0:0x970c4], "big", signed=True) != min(lower_a, lower_b) or \
+                int.from_bytes(expected[0x970c4:0x970c8], "big", signed=True) != max(upper_a, upper_b):
+            raise ValueError("Endpoint selection differs from SH-2")
+        if native:
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if not native(dest, len(seed), 1, lower_a, lower_b, upper_a, upper_b) or dest.raw != expected:
+                raise ValueError("Native endpoint selection differs from SH-2")
+    print("PASS: signed depth endpoints match retail SH-2")
 
 
 if __name__ == "__main__":

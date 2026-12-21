@@ -48,6 +48,17 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
     return 1;
 }
 
+int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified,
+    int32_t lower_a, int32_t lower_b, int32_t upper_a, int32_t upper_b)
+{
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* 06089E32..06089E3E selects the smaller lower endpoint.
+     * 06089E44..06089E8C selects the larger upper endpoint. */
+    context_store(ram + 0x970c0, (uint32_t)(lower_a < lower_b ? lower_a : lower_b));
+    context_store(ram + 0x970c4, (uint32_t)(upper_a > upper_b ? upper_a : upper_b));
+    return 1;
+}
+
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
 {
     static const unsigned copied[][2] = {

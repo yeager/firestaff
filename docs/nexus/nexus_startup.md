@@ -3733,6 +3733,10 @@ the shift and publishes the renderer pointers. The
 `verify_nexus_title_render_context_sh2.py` verifier runs the bounded retail
 instructions and compares the complete native RAM result for four depth
 inputs. The caller still owns traversal and the bounds-copy boundary.
+`nexus_v1_scene_depth_store_endpoints` reproduces the signed lower and
+upper selections at `06089E32..06089E8C`. The same verifier checks both
+stores against SH-2 using captured bounds and signed edge cases. The live
+traversal still supplies the four candidate endpoints.
 
 The bootstrap also executes the bounded viewport stores at
 `06010FB8..06010FF6`. The right and bottom bounds are reduced by six
