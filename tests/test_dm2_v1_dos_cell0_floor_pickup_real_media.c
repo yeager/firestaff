@@ -3,6 +3,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_wall_ornament.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +74,9 @@ int main(void)
         int head = dm2_v1_dungeon_get_first_thing(dungeon, 0, 2, 5);
         int16_t summary[8] = {0}, index = -1, field = -1;
         DM2_V1_SkprojectQuery0cee1a46Receipt receipt;
+        DM2_V1_WallOrnamentReceipt material;
+        uint16_t position_word = 0u, rect_number = 0u;
+        unsigned position = 12u;
         int cell = -1, pass = -1;
         /* This unmodified map-0 wall is a reproducible outer-lane source
          * ornament. The current 12-square renderer plan does not bind it. */
@@ -87,6 +91,24 @@ int main(void)
             !dm2_v1_viewport_static_object_cell_for_map(
                 2, 5, 0, 4, 8, &cell, &pass) || cell != 14 || pass != 5 ||
             !dm2_v1_viewport_wall_ornament_visible(14, 0))
+            goto fail;
+        /* Verify that the source-selected front image and its outer-cell
+         * rectangle exist in the installed DOS archive before a renderer
+         * path can claim to draw this ornament. */
+        if (!dm2_v1_wall_ornament_material_receipt(
+                dm2_v1_boot_asset_loader(profile), 91u, 1u, &material) ||
+            !dm2_v1_asset_load_word_value(
+                dm2_v1_boot_asset_loader(profile),
+                DM2_GDAT_CATEGORY_WALL_GFX, 91u,
+                DM2_V1_WALL_ORNATE_POSITION_FIELD, &position_word))
+            goto fail;
+        if ((position_word & 0xffu) != 0u)
+            position = (position_word & 0xffu) <= 25u
+                ? (unsigned)(position_word & 0xffu) - 1u : 25u;
+        if (position >= 25u ||
+            !dm2_v1_wall_ornament_rect_number(
+                14, 0, position, &rect_number) ||
+            rect_number < 3450u || rect_number > 3474u)
             goto fail;
     }
     /* SKProject skguivwp.cpp:6932-7163 paints type-0 cells through

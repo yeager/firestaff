@@ -2701,9 +2701,14 @@ An original-media query of the unmodified map-0 wall `(2,5)` returns
 WALL_GFX 91, image field 1 for source side 0. The floor party pose
 `(4,8,north)` projects this wall into cell 14. SKProject draws that cell's
 side-0 ornament before querying side -2; the focused DOS fixture verifies
-the first source call's inputs. The side -2 result and cells 9, 10 and 15
+the first source call's inputs, its loadable WALL_GFX image and its outer-cell
+front rectangle number. The side -2 result and cells 9, 10 and 15
 remain unverified. Firestaff has no outer-lane ornament material path yet,
 so rendered pixels are not verified.
+The subsequent source review found that cell 14's side -2 call reads the
+preceding summary cell's final word (`skguivwp.cpp:6119-6139`), while its
+side-0 call reads cell 14's own summary. This establishes that the two calls
+need distinct source data; it does not establish a rendered side image.
 
 ## DOS live Fireball source pixels, 2026-12-20
 

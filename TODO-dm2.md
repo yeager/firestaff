@@ -1463,6 +1463,12 @@ side -2 query. Cell 9 instead queries side -2; its ornament at the nearby
 `(4,7,north)` pose is unverified. No outer-lane ornament pixels are claimed.
 Bind these four cells with their source face values and placement, then
 compare captures before claiming visual parity.
+For source cell 14, SKProject v5 `skguivwp.cpp:6703-6739` invokes
+`DM2_guivp_32cb_15b8(14, 0, 1)` before `(14, -2, 1)`. The latter's
+`ptr1e1044 + 18*cell + 2*side + 2` lookup (`skguivwp.cpp:6119-6139`)
+addresses the preceding summary cell's final word. It cannot be populated
+by repeating cell 14's side-0 query. Reconstruct the adjacent summary slot
+and verify its image variant and clipping before binding the side face.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
