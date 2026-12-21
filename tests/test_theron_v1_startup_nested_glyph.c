@@ -1,4 +1,9 @@
 #include "theron_v1_startup_nested_glyph.h"
+#include "theron_v1_startup_jp_post_glyph.h"
+#include "theron_v1_startup_jp_compact_address.h"
+#include "theron_v1_startup_jp_compact_mapper.h"
+#include "theron_v1_startup_jp_compact_rows.h"
+#include "theron_v1_startup_jp_compact_tile_setup.h"
 #include "theron_v1_scene_media_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,14 +59,27 @@ static bool run(const char *path,const char *md5,bool jp)
  TheronV1SceneColdMappedBus x={0},y={0};
  CHECK(theron_v1_scene_cold_bus_bind(&x,&as,mpr,false));
  CHECK(theron_v1_scene_cold_bus_bind(&y,&bs,mpr,false));
- for(unsigned mode=0;mode<2;mode++) for(unsigned sample=0;sample<4;sample++){
+ for(unsigned mode=0;mode<(jp?3u:2u);mode++) for(unsigned sample=0;sample<4;sample++){
   memset(ar,0,8192);memcpy(bc,ac,262144);
   unsigned shift=mode?2:0,w=jp?0x5e3a:0x5e60;
   const uint8_t frame[]={jp?0x77:0x7d,0x45,jp?0x10:0x1e,0xc8,
    jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
    jp?0x77:0x7d,0x45,jp?0xa9:0xbc,0xcc,jp?0x77:0x7d,0x45,
    jp?0x21:0x27,0x46,0x69,jp?4:7,0x42,0x3f,0x40};
-  if(!mode)memcpy(ar+0x1e8,frame,sizeof frame);
+  if(mode==2) {
+   const uint8_t nested[]={0xcd,0xd1,0x77,0x45,0x5c,0xd1,
+    0x77,0x45,0x21,0x46,0x6a,0x30,0xdb,0x77,0x45,0x5c,0xce,
+    0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+   memcpy(ar+0x1e2,nested,sizeof nested);
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&x,3,0x6f));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&x,4,0x70));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&x,5,0x71));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&x,6,0x6c));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&y,3,0x6f));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&y,4,0x70));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&y,5,0x71));
+   CHECK(theron_v1_scene_cold_bus_set_mpr(&y,6,0x6c));
+  } else if(!mode)memcpy(ar+0x1e8,frame,sizeof frame);
   else {
    const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?0x19:0x27,0xc8,
     jp?0x77:0x7d,0x45,jp?0x21:0x27,0x46,0x6a,jp?0x0b:0x1e,0xce,
@@ -69,12 +87,18 @@ static bool run(const char *path,const char *md5,bool jp)
     jp?0x21:0x27,0x46,0x69,jp?4:7,0x42,0x3f,0x40};
    memcpy(ar+0x1e8,outer,sizeof outer);ar[0x1e6]=6;
   }
-  unsigned sp=mode?0xdd:0xdf;
+  unsigned sp=mode==2?0xd9u:mode?0xddu:0xdfu;
   word(ar,0x100u+sp+1,w+26);
-  ar[0x1e4-shift]=0x69;ar[0x1e5-shift]=0x70;
+  if(mode!=2) {ar[0x1e4-shift]=0x69;ar[0x1e5-shift]=0x70;}
   word(ar,0x100u+sp-2,jp?0xa4aa:0xa331);
   ar[0x100u+sp]=0x53;
-  word(ar,1,mode?(jp?0xc847:0xc855):(jp?0xc76d:0xc77b));word(ar,3,w+3);
+  word(ar,1,mode==2?0xd1ea:mode?(jp?0xc847:0xc855):(jp?0xc76d:0xc77b));word(ar,3,w+3);
+  if(mode==2) {
+   CHECK(gr_nested_glyph_frame(&x,true,0xd9));
+   for(unsigned k=0x1e2;k<0x200;k++) {
+    ar[k]^=1; CHECK(!gr_nested_glyph_frame(&x,true,0xd9)); ar[k]^=1;
+   }
+  }
   ar[7]=sample==0?0:11;ar[0x9f]=sample==1?0:4;
   memcpy(br,ar,8192);
   a=(TheronV1ColdCpu){.pc=jp?0xa120:0xa110,.sp=sp-3,.a=0x93,.x=0x75,.y=0x53,.p=1};z=a;
@@ -122,6 +146,42 @@ static bool run(const char *path,const char *md5,bool jp)
    for(unsigned k=0;k<4;k++)
     CHECK(gr_nested_glyph_tail_step(&x,&a,&cycles,jp,sp) && cycles==expected[k]);
    CHECK(a.pc==(jp?0xa144u:0xa132u) && ar[0xa1]==7 && ar[0xa2]==0xfe);
+   if(mode==2) {
+    /* Resume the selected JP compact address with the live mapper save.
+     * Its first tile must retain the BSR return below the glyph frame. */
+    a.pc=0xa2b6u; ar[0]=0x64u;
+    unsigned steps=0;
+    while(a.pc!=0xa357u && steps++<2000u) {
+     uint16_t pc=a.pc; bool worked;
+     if(pc>=0xa2b6u && pc<0xa2d9u)
+      worked=gr_jp_compact_address_step(&x,&a,&cycles,sp);
+     else if(pc>=0x44f1u && pc<=0x44fau)
+      worked=gr_jp_compact_mapper_step(&x,&a,&cycles,sp);
+     else if(pc>=0xa2dau && pc<0xa2f6u)
+      worked=gr_jp_compact_rows_step(&x,&a,&cycles,sp);
+     else if(pc>=0xa2f6u && pc<=0xa2fcu)
+      worked=gr_jp_compact_tile_entry_step(&x,&a,&cycles,sp);
+     else worked=false;
+     CHECK(worked && cycles);
+    }
+    CHECK(a.pc==0xa357u && a.sp==0xd4u && x.mpr[4]==0x70u &&
+          gr_jp_tile_call_frame(&x,sp));
+    ar[0x1d5]^=1; CHECK(!gr_jp_tile_call_frame(&x,sp)); ar[0x1d5]^=1;
+    /* The alternate zero-tile branch copies two bytes, then returns
+     * directly to the selected character loop. */
+    a.pc=0xa336u; a.sp=0xd6u;
+    ar[0x95]=0x12u; ar[0x96]=0x34u; ar[0x93]=ar[0x94]=0;
+    CHECK(gr_jp_tile_caller_transfer(&tia,&x,&a,sp,3u));
+    do { r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u); }
+    while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+    CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa33du &&
+          ar[0x93]==0x12u && ar[0x94]==0x34u);
+    CHECK(gr_jp_tile_caller_step(&x,&a,&cycles,sp) && cycles==7u &&
+          a.pc==0xa4abu && a.sp==0xd8u);
+    CHECK(gr_jp_post_glyph_frame(&x,sp));
+    CHECK(gr_jp_post_glyph_step(&x,&a,&cycles,sp) &&
+          a.pc==0xa4bbu && a.sp==0xd6u && cycles==8u);
+   }
    free(vdc);
   }
  }

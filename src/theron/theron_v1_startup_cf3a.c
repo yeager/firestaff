@@ -1217,7 +1217,8 @@ static bool us_wait_bacd_stack(TheronV1SceneColdMappedBus *b)
  if(exact) return true;
  if(!word(b,0x21f5,0xccbc)) return false;
  for(unsigned i=0;i<sizeof frame;i++)
-  if(!eq(b,(uint16_t)(0x21eau+i+(i>=11?2:0)),frame[i])) return false;
+  if(!eq(b,(uint16_t)(0x21eau+i+(i>=11?2:0)),
+         i==3 && eq(b,0x21ed,0x3c) ? 0x3c : frame[i])) return false;
  return true;
 }
 static bool us_wait_bacd_outer(TheronV1SceneColdMappedBus *b)
@@ -1403,7 +1404,7 @@ bool theron_v1_startup_bb42_owns(TheronV1SceneColdMappedBus *b,
  bool original=c->sp==0xe4 && low_4e31_frame(b,0xe9,0) &&
   (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_selected_descriptor(b);
  bool live=b->mpr[6]==0x6a && c->sp==0xe4 &&
-  word(b,0x21e5,0xbb08) && us_wait_bacd_outer(b);
+  (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16)) && us_wait_bacd_outer(b);
  if(b->mpr[6]!=0x69 && !live) return false;
  if(!outline && !original && !live) return false;
  switch(c->pc) {
@@ -1522,11 +1523,17 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
    return word(b,0x21e3,0xbb64) &&
       (word(b,0x21e5,0xbb08) || word(b,0x21e5,0xbb16));
   if(c->pc>=0xb962 && c->pc<=0xb9a2)
-   return c->sp==0xe2 && word(b,0x21e3,0xbb4a);
+   return c->sp==0xe2 && (word(b,0x21e3,0xbb4a) || word(b,0x21e3,0xbbe8));
+  /* The vertical writer calls the same increment at $BBFB. */
+  if(c->pc>=0xb92c && c->pc<=0xb939 && c->sp==0xe2)
+   return word(b,0x21e3,0xbbfd) &&
+    (word(b,0x21e5,0xbb24) || word(b,0x21e5,0xbb33));
   if(c->pc>=0xb92c && c->pc<=0xb939)
-   return c->sp==0xe0 && word(b,0x21e1,0xb977) && word(b,0x21e3,0xbb4a);
+   return c->sp==0xe0 && word(b,0x21e1,0xb977) &&
+    (word(b,0x21e3,0xbb4a) || word(b,0x21e3,0xbbe8));
   if(c->pc>=0xb93a && c->pc<=0xb945)
-   return c->sp==0xe0 && word(b,0x21e1,0xb98b) && word(b,0x21e3,0xbb4a);
+   return c->sp==0xe0 && word(b,0x21e1,0xb98b) &&
+    (word(b,0x21e3,0xbb4a) || word(b,0x21e3,0xbbe8));
   return false;
  }
  /* The first descriptor of the second outline keeps $4EC7

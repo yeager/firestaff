@@ -1948,7 +1948,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 if (r==THERON_NATIVE_FAR_DRAW && !g->scene_bitmap_chain_enabled) g->scene_prelude_call=true;
             }
             if (r==THERON_NATIVE_FAR_RETURN) {
-                if (g->scene_subentry_enabled && cpu->pc==g->scene_subentry.caller_pc)
+                if (g->scene_subentry_enabled &&
+                    (theron_v1_native_scene_subentry_is_caller(&g->scene_subentry,cpu->pc) ||
+                     theron_v1_native_scene_subentry_is_cleanup(&g->scene_subentry,cpu->pc)))
                     g->scene_phase=30;
                 else if (g->scene_far_sequence_enabled &&
                     theron_v1_native_scene_far_call_is_caller(&g->scene_far,cpu->pc))
@@ -2122,8 +2124,27 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             TheronV1NativeSceneSubentryResult r=theron_v1_native_scene_subentry_step(
                 &g->scene_subentry,&g->scene_far,bus,cpu,&cycles);
             if (r==THERON_NATIVE_SUBENTRY_INVALID) goto fault;
+            if (r==THERON_NATIVE_SUBENTRY_RETURN) {
+                if (cpu->pc!=(g->scene_subentry.wrapper_pc==0xafe8u ? 0x422au : 0x422du))
+                    goto fault;
+                /* The next JSR enters the short IRQ-masked counter update. */
+            }
+            if (r==THERON_NATIVE_SUBENTRY_IRQ_RETURN) {
+                if (cpu->pc!=(g->scene_subentry.wrapper_pc==0xafe8u ? 0x422du : 0x4230u))
+                    goto fault;
+                /* Continue the caller's merge with the same clocked owner. */
+            }
+            if (r==THERON_NATIVE_SUBENTRY_DISPLAY_RETURN) {
+                if (cpu->pc!=0x4077u) goto fault;
+                g->scene_phase=0;
+                if (g->scene_main_enabled &&
+                    theron_v1_native_scene_main_owns(&g->scene_main_source,bus,cpu->pc))
+                    g->scene_main_active=true;
+                else g->scene_prelude_call=true;
+            }
             if (r==THERON_NATIVE_SUBENTRY_CALL) {
-                if (cpu->pc!=0xa01bu) goto fault;
+                if (!theron_v1_native_scene_subentry_is_target(&g->scene_subentry,cpu->pc))
+                    goto fault;
                 g->scene_phase=31; g->scene_prelude_call=!g->scene_subwrap_enabled;
             }
             break;

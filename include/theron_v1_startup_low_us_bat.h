@@ -27,7 +27,8 @@ static inline bool lub_wait_outer_frame(TheronV1SceneColdMappedBus *b,
  }
  if(size==20 && frame[3]==0x19 && lub_word(b,0x21f5,0xccbc)) {
   for(unsigned i=0;i<size;i++)
-   if(!lub_eq(b,(uint16_t)(0x21ea+i+(i>=11?2:0)),frame[i])) return false;
+   if(!lub_eq(b,(uint16_t)(0x21ea+i+(i>=11?2:0)),
+       i==3 && lub_eq(b,0x21ed,0x3c) ? 0x3c : frame[i])) return false;
   return true;
  }
  return false;

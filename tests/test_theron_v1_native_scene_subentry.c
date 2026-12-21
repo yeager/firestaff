@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_subentry.h"
+#include "theron_v1_native_scene_subwrap.h"
 #include "../src/theron/theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -22,29 +23,96 @@ static void run(const char *path,const char *md5,bool jp)
     TheronV1SceneColdMappedBus bus;
     const uint8_t mpr[]={0xff,0xf8,0x68,0x69,0x6a,0x70,0x69,0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
-    for (unsigned pass=0;pass<2;++pass) {
+    for (unsigned pass=0;pass<14;++pass) {
+        uint16_t caller=(uint16_t)(s.caller_pc+9u*pass);
+        assert(theron_v1_native_scene_subentry_is_caller(&s,caller));
+        uint8_t tlo,thi;
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(caller+3u),&tlo));
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(caller+4u),&thi));
         ram[1]=0x76; ram[2]=0x98;
-        ram[0x1f0]=(uint8_t)((s.caller_pc+2u)>>8);
-        ram[0x1ef]=(uint8_t)(s.caller_pc+2u);
+        ram[0x1f0]=(uint8_t)((caller+2u)>>8);
+        ram[0x1ef]=(uint8_t)(caller+2u);
         TheronV1ColdCpu cpu={.pc=s.wrapper_pc,.sp=0xee};
         TheronV1NativeSceneSubentryResult r=THERON_NATIVE_SUBENTRY_STEP;
         unsigned cycles=0,steps=0;
         while (r==THERON_NATIVE_SUBENTRY_STEP && steps++<100) {
             uint16_t pc=cpu.pc;
             r=theron_v1_native_scene_subentry_step(&s,&far,&bus,&cpu,&cycles);
-            if (r==THERON_NATIVE_SUBENTRY_INVALID) fprintf(stderr,"invalid %04x sp %02x\n",pc,cpu.sp);
+            if (r==THERON_NATIVE_SUBENTRY_INVALID) fprintf(stderr,"invalid %04x sp %02x pass %u\n",pc,cpu.sp,pass);
             assert(cycles);
         }
-        assert(r==THERON_NATIVE_SUBENTRY_CALL && cpu.pc==0xa01b && cpu.sp==0xec);
-        assert(ram[1]==(uint8_t)(s.caller_pc+2u) && ram[2]==0xa1);
+        assert(r==THERON_NATIVE_SUBENTRY_CALL && cpu.pc==(uint16_t)(tlo|((unsigned)thi<<8)) && cpu.sp==0xec);
+        assert(ram[1]==(uint8_t)(caller+2u) && ram[2]==(uint8_t)((caller+2u)>>8));
         assert(ram[0x1f0]==0x98 && ram[0x1ef]==0x76);
         uint8_t lo,hi;
         assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(s.wrapper_pc+10u),&lo) &&
             theron_v1_scene_cold_bus_read(&bus,(uint16_t)(s.wrapper_pc+11u),&hi));
-        assert(lo==0x1b && hi==0xa0);
+        assert(lo==tlo && hi==thi);
     }
+    /* The actual inline callers are adjacent, with four descriptor bytes
+     * skipped by the far return. Exercise that return rather than assigning
+     * the next PC in the test. Nonzero bodies have separate callees. */
+    TheronV1NativeSceneSubbodySource body;
+    TheronV1NativeSceneSubwrapSource wrap;
+    assert(theron_v1_native_scene_subbody_read(track,(size_t)len,md5,&body));
+    assert(theron_v1_native_scene_subwrap_read(track,(size_t)len,md5,&wrap));
+    memset(ram+0x704,0,16); ram[1]=0x76; ram[2]=0x98;
+    TheronV1ColdCpu live={.pc=s.caller_pc,.sp=0xf0,.p=4};
+    for (unsigned index=0;index<10;index++) {
+        assert(live.pc==(uint16_t)(s.caller_pc+9u*index) && live.sp==0xf0);
+        unsigned steps=0,cycles=0;
+        TheronV1NativeSceneSubentryResult er=THERON_NATIVE_SUBENTRY_STEP;
+        while (er==THERON_NATIVE_SUBENTRY_STEP && steps++<100)
+            er=theron_v1_native_scene_subentry_step(&s,&far,&bus,&live,&cycles);
+        assert(er==THERON_NATIVE_SUBENTRY_CALL && live.sp==0xec);
+        TheronV1NativeSceneSubbodyResult br=THERON_NATIVE_SUBBODY_STEP;
+        while (br==THERON_NATIVE_SUBBODY_STEP && steps++<150)
+            br=theron_v1_native_scene_subbody_step(&body,&bus,&live,&cycles);
+        assert(br==THERON_NATIVE_SUBBODY_RETURN);
+        TheronV1NativeSceneSubwrapResult wr=THERON_NATIVE_SUBWRAP_STEP;
+        while (wr==THERON_NATIVE_SUBWRAP_STEP && steps++<200)
+            wr=theron_v1_native_scene_subwrap_step(&wrap,&bus,&live,&cycles);
+        assert(wr==THERON_NATIVE_SUBWRAP_RESUME);
+        TheronV1NativeSceneFarCallResult fr=THERON_NATIVE_FAR_STEP;
+        while (fr==THERON_NATIVE_FAR_STEP && steps++<250)
+            fr=theron_v1_native_scene_far_call_step(&far,&bus,&live,&cycles);
+        assert(fr==THERON_NATIVE_FAR_RETURN);
+        assert(live.pc==(uint16_t)(s.caller_pc+9u*(index+1u)) && live.sp==0xf0);
+    }
+    uint16_t end=(uint16_t)(s.caller_pc+14u*9u);
+    uint16_t raw=jp ? 0x4229u : 0x422cu;
+    ram[0x1f1]=(uint8_t)raw; ram[0x1f2]=(uint8_t)(raw>>8);
+    live=(TheronV1ColdCpu){.pc=end,.sp=0xf0,.a=0x5a,.p=0x45};
+    unsigned total=0,steps=0,cycles=0;
+    TheronV1NativeSceneSubentryResult result=THERON_NATIVE_SUBENTRY_STEP;
+    while (result==THERON_NATIVE_SUBENTRY_STEP && steps++<10) {
+        result=theron_v1_native_scene_subentry_step(&s,&far,&bus,&live,&cycles);
+        total+=cycles;
+    }
+    assert(result==THERON_NATIVE_SUBENTRY_RETURN && total==36u &&
+        live.pc==(uint16_t)(raw+1u) && live.sp==0xf2 && live.a==0xff && live.p==0xc5);
+    assert(ram[0x71f]==0 && ram[0x71d]==0 && ram[0x71e]==0xdf &&
+        ram[0x79d]==0xff && ram[0x79e]==0xff);
+    ram[5]=0xff; ram[6]=0x7f;
+    total=0; steps=0; result=THERON_NATIVE_SUBENTRY_STEP;
+    while (result==THERON_NATIVE_SUBENTRY_STEP && steps++<8) {
+        result=theron_v1_native_scene_subentry_step(&s,&far,&bus,&live,&cycles);
+        total+=cycles;
+    }
+    assert(result==THERON_NATIVE_SUBENTRY_IRQ_RETURN && total==30u &&
+        live.pc==(uint16_t)(raw+4u) && live.sp==0xf2 && !(live.p&4u) &&
+        (live.p&0x82u)==0x80u && ram[5]==0 && ram[6]==0x80);
+    live=(TheronV1ColdCpu){.pc=end,.sp=0xf0,.p=4};
+    ram[0x1f1]^=1;
+    assert(theron_v1_native_scene_subentry_step(&s,&far,&bus,&live,&cycles)==THERON_NATIVE_SUBENTRY_INVALID);
+    ram[0x1f1]^=1;
+    cd[8u*8192u+(end&8191u)]^=1;
+    assert(theron_v1_native_scene_subentry_step(&s,&far,&bus,&live,&cycles)==THERON_NATIVE_SUBENTRY_INVALID);
+    cd[8u*8192u+(end&8191u)]^=1;
+    assert(!theron_v1_native_scene_subentry_is_caller(&s,(uint16_t)(s.caller_pc+1u)));
+    assert(!theron_v1_native_scene_subentry_is_caller(&s,(uint16_t)(s.caller_pc+14u*9u)));
     TheronV1ColdCpu bad={.pc=s.wrapper_pc,.sp=0xee};
-    ram[0x1ef]^=1; unsigned cycles=0;
+    ram[0x1ef]^=1; cycles=0;
     assert(theron_v1_native_scene_subentry_step(&s,&far,&bus,&bad,&cycles)==THERON_NATIVE_SUBENTRY_INVALID);
     free(track); free(ram); free(cd);
 }

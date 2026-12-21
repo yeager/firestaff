@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — verify live scene and bitmap handoffs
+
+Original-media tests cover the repeated inline scene calls, their cleanup and
+interrupt timing, and the JP selected tile dispatch. The position routine now
+increments its carry byte correctly. Strict replay reaches JP $A4AB and
+US $4540 with zero position changes.
+
 ## 2026-12-21 — extend scene calls and US dispatch
 
 Original-media tests cover the selected JP tile return and the native main

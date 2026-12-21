@@ -14,11 +14,17 @@ static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
   * the deeper $DB30 frame. Its extra-glyph entry uses SP=$D9. */
  if(jp && sp==0xd9u) {
   static const uint8_t outer[]={0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  /* The same selected glyph also runs under the nested $DB30 return.
+   * Keep the full extra far frame, including both mapper saves. */
+  static const uint8_t nested[]={0x77,0x45,0x21,0x46,0x6a,0x30,0xdb,
+   0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,
+   0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
   return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
    b->mpr[2]==0x68 && b->mpr[6]==0x6c && b->mpr[7]==0 &&
    gr_eq(b,0x4036,0x4a) && gr_word(b,0x21e2,0xd1cd) &&
    gr_word(b,0x21e4,0x4577) && gr_word(b,0x21e6,0xd15c) &&
-   gr_code(b,0x21e8,outer,sizeof outer);
+   (gr_code(b,0x21e8,outer,sizeof outer) ||
+    gr_code(b,0x21e8,nested,sizeof nested));
  }
  return sp==0xe6u ? (jp ? gr_low_jp_frame(b,false) : lus_copy_outer(b)) :
         sp==0xdfu ? (gr_outer(b,jp) || gr_second_renderer_outer(b,jp)) :

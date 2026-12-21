@@ -36,6 +36,51 @@ static void run(const char *path,const char *md5,bool jp)
         assert((cpu.p&0x82u)==((expected&0x80u)|(expected?0u:2u)));
         assert(total==(vals[i] ? (vals[j] ? 31u : 23u) : 16u));
     }
+    /* Independently follow the authenticated bank's branch graph from every
+     * inline entry, including branches into shared RTS instructions. */
+    TheronV1NativeSceneSubentrySource entry;
+    assert(theron_v1_native_scene_subentry_read(track,(size_t)len,md5,&entry));
+    for (unsigned k=0;k<14;k++) for (unsigned pattern=0;pattern<256;pattern++) {
+        for (unsigned j=0;j<16;j++) ram[0x704+j]=(uint8_t)((pattern>>((j-4u)&7u))&1u);
+        uint8_t lo,hi;
+        uint16_t caller=(uint16_t)(entry.caller_pc+9u*k);
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(caller+3u),&lo));
+        assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(caller+4u),&hi));
+        uint16_t pc=(uint16_t)(lo|((unsigned)hi<<8));
+        assert(theron_v1_native_scene_subentry_is_target(&entry,pc));
+        uint16_t target=pc,ret=(uint16_t)(s.wrapper_pc+11u);
+        ram[0x1ef]=(uint8_t)ret; ram[0x1f0]=(uint8_t)(ret>>8);
+        TheronV1ColdCpu cpu={.pc=pc,.a=0x5a,.x=0x33,.y=0x44,.p=0x45,.sp=0xee};
+        uint8_t a=cpu.a,flags=cpu.p;
+        unsigned total=0,steps=0;
+        for (;;) {
+            assert(pc>=0xa01b && pc<=0xa096 && steps++<40);
+            uint8_t op=cd[8u*8192u+pc-0xa000u];
+            if (op==0x60) { total+=7; break; }
+            if (op==0xad) {
+                unsigned addr=cd[8u*8192u+pc-0xa000u+1u]|
+                    ((unsigned)cd[8u*8192u+pc-0xa000u+2u]<<8);
+                assert(addr>=0x2704 && addr<0x2714);
+                a=ram[addr-0x2000u]; pc+=3; total+=5;
+                flags=(uint8_t)((flags&~0x82u)|(a&0x80u)|(a?0u:2u));
+            } else if (op==0xf0 || op==0xd0) {
+                int8_t delta=(int8_t)cd[8u*8192u+pc-0xa000u+1u];
+                bool take=op==0xf0 ? (flags&2u)!=0 : (flags&2u)==0;
+                pc=(uint16_t)(pc+2u+(take?delta:0)); total+=take?4u:2u;
+            } else if (op==0xa9) {
+                a=cd[8u*8192u+pc-0xa000u+1u]; pc+=2; total+=2;
+                flags=(uint8_t)((flags&~0x82u)|(a&0x80u)|(a?0u:2u));
+            } else assert(0);
+        }
+        unsigned got=0,n=0; TheronV1NativeSceneSubbodyResult r=THERON_NATIVE_SUBBODY_STEP;
+        while (r==THERON_NATIVE_SUBBODY_STEP && n++<40) {
+            unsigned cycles=0; r=theron_v1_native_scene_subbody_step(&s,&bus,&cpu,&cycles);
+            got+=cycles;
+        }
+        if (r!=THERON_NATIVE_SUBBODY_RETURN) fprintf(stderr,"target %04x stopped %04x\n",target,cpu.pc);
+        assert(r==THERON_NATIVE_SUBBODY_RETURN && cpu.pc==s.wrapper_pc+12u && cpu.sp==0xf0);
+        assert(cpu.a==a && cpu.p==flags && cpu.x==0x33 && cpu.y==0x44 && got==total);
+    }
     TheronV1ColdCpu bad={.pc=0xa01b,.sp=0xee}; unsigned cycles=0;
     cd[8u*8192u+0x1bu]^=1;
     assert(theron_v1_native_scene_subbody_step(&s,&bus,&bad,&cycles)==THERON_NATIVE_SUBBODY_INVALID);

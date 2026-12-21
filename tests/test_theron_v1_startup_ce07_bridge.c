@@ -5178,7 +5178,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
         assert(steps<8 && ph->cpu.pc==0x4628 && ph->cpu.sp==0xeb && (ph->cpu.x&0x80u));
-        for(unsigned frame_variant=0;frame_variant<2;frame_variant++) {
+        for(unsigned frame_variant=0;frame_variant<3;frame_variant++) {
         /* The observed US $4AA9 caller reaches a different $BACD than
          * the JP horizontal writer. Exercise the public bridge, including
          * the clocked copy and the inline trampoline's actual stack. */
@@ -5190,6 +5190,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         if(frame_variant) {
             memmove(ram+0x1f7,ram+0x1f5,9);
             ram[0x1f5]=0xbc; ram[0x1f6]=0xcc;
+            if(frame_variant==2) ram[0x1ed]=0x3c;
         }
         ph->bus.mpr[5]=0x70; ph->bus.mpr[6]=0x6a;
         ph->cpu=(TheronV1ColdCpu){.pc=0xbacd,.sp=0xe7,.p=0,
@@ -5263,6 +5264,40 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         unsigned transfers=0,children=0;
         steps=0;
         while(ph->cpu.pc!=0xbb4bu && steps++<20000u) {
+            if(ph->cpu.pc==0xbb42u) {
+                /* The same surface preparation is called by the vertical
+                 * writer with raw $BBE8, retaining the live $BB16 frame. */
+                if(ph->bus.mpr[6]==0x6a && ram[0x1e5]==0x16) {
+                    TheronV1ColdCpu saved=ph->cpu;
+                    uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+                    ph->cpu.pc=0xbbe6;
+                    unsigned n=0;
+                    while(ph->cpu.pc!=0xbbe9u && n++<100u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                    }
+                    assert(n<100 && ph->cpu.sp==0xe4);
+                    /* The vertical writer calls the shared pointer
+                     * increment with its own raw $BBFD return. */
+                    ph->cpu.pc=0xbbfbu; n=0;
+                    while(ph->cpu.pc!=0xbbfeu && n++<20u) {
+                        probe->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                        if(ph->cpu.pc==0xb92cu) {
+                            assert(theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu));
+                            ram[0x1e3]^=1;
+                            assert(!theron_v1_startup_4e44_row_owns(&ph->bus,&ph->cpu));
+                            ram[0x1e3]^=1;
+                        }
+                    }
+                    assert(n<20 && ph->cpu.sp==0xe4);
+                    memcpy(ram,saved_ram,sizeof saved_ram); ph->cpu=saved;
+                }
+                assert(theron_v1_startup_bb42_owns(&ph->bus,&ph->cpu));
+                ram[0x1e5]^=1;
+                assert(!theron_v1_startup_bb42_owns(&ph->bus,&ph->cpu));
+                ram[0x1e5]^=1;
+            }
             if(ph->cpu.pc==0xb97bu || ph->cpu.pc==0xb98fu) ++transfers;
             if(ph->cpu.pc==0xb92cu || ph->cpu.pc==0xb93au) ++children;
             probe->remaining=0;
@@ -5337,6 +5372,12 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         }
         assert(steps<16 && ph->cpu.sp==0xe9 && ph->bus.mpr[6]==0x6a &&
             ram[1]==saved_lo && ram[2]==saved_hi && ram[3]==(uint8_t)target && ram[4]==0x4a);
+        if(target==0x4ab1u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(ph->cpu.pc==0x4628u && ph->cpu.sp==0xebu &&
+                probe->startup_low_us_restore && probe->remaining);
+        }
         }
         free(vdc); free(probe);
     }

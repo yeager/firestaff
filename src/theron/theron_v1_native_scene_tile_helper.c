@@ -452,7 +452,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     case 0x6d: F(l); F(h); REQ(rd(b,(uint16_t)(l|((unsigned)h<<8)),&v)); adc(&c,v); n=5; break;
     case 0xee: F(l); F(h); {
         uint16_t a=(uint16_t)(l|((unsigned)h<<8));
-        REQ(rd(b,a,&v)); --v; REQ(wr(b,a,v)); nz(&c,v); n=7; break;
+        REQ(rd(b,a,&v)); ++v; REQ(wr(b,a,v)); nz(&c,v); n=7; break;
     }
     case 0x8d: F(l); F(h); REQ(wr(b,(uint16_t)(l|((unsigned)h<<8)),c.a)); n=5; break;
     case 0x99: F(l); F(h); REQ(wr(b,(uint16_t)((l|((unsigned)h<<8))+c.y),c.a)); n=5; break;

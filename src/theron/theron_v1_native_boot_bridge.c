@@ -4274,16 +4274,77 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*ratio;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The compact address and row builders share the selected glyph
+         * frame. The mapper changes MPR4 before returning to the rows. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa2b6u && h->cpu.pc<0xa2d9u) ||
+             (h->cpu.pc>=0x44f1u && h->cpu.pc<=0x44fau) ||
+             (h->cpu.pc>=0xa2dau && h->cpu.pc<=0xa2fcu)) &&
+            ((h->cpu.pc>=0x44f1u && h->cpu.pc<=0x44fau) ?
+             gr_jp_compact_mapper_frame(&h->bus,h->cpu.pc,0xd9u) :
+             gr_nested_glyph_frame(&h->bus,true,0xd9u))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            uint16_t pc=h->cpu.pc;
+            bool ok=pc>=0x44f1u && pc<=0x44fau ?
+                gr_jp_compact_mapper_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                pc<0xa2d9u ? gr_jp_compact_address_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                pc<0xa2f6u ? gr_jp_compact_rows_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                gr_jp_compact_tile_entry_step(&h->bus,&h->cpu,&cycles,0xd9u);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected glyph may end with the inline two-byte copy or
+         * enter the third tile. Its outer character loop retains the
+         * selected $D9 frame after the glyph returns. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xa336u &&
+            gr_jp_tile_caller_frame(&h->bus,&h->cpu,0xd9u)) {
+            if(!gr_jp_tile_caller_transfer(&b->tia,&h->bus,&h->cpu,0xd9u,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+            return step_loaded_tia(b,budget);
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xa33eu && h->cpu.pc<=0xa356u &&
+            gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!gr_jp_third_tile_step(&h->bus,&h->cpu,&cycles,0xd9u) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa496u && h->cpu.pc<=0xa4dau) ||
+             (h->cpu.pc>=0xa3fbu && h->cpu.pc<=0xa406u && h->cpu.sp==0xd3u)) &&
+            gr_jp_post_glyph_frame(&h->bus,0xd9u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!gr_jp_post_glyph_step(&h->bus,&h->cpu,&cycles,0xd9u) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Resume the selected first tile at $A239. The address
          * helper uses the JSR return and the second tile has a new frame. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             ((h->cpu.pc>=0xa239u && h->cpu.pc<=0xa23fu) ||
+             (h->cpu.pc>=0xa2feu && h->cpu.pc<=0xa33du) ||
              (h->cpu.pc>=0xa3fbu && h->cpu.pc<=0xa406u)) &&
             gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
-            bool ok=h->cpu.pc>=0xa3fbu ?
+            bool ok=(h->cpu.pc>=0xa2feu && h->cpu.pc<=0xa33du) || h->cpu.pc>=0xa3fbu ?
                 gr_jp_tile_caller_step(&h->bus,&h->cpu,&cycles,0xd9u) :
                 gr_jp_pose_caller_step(&h->bus,&h->cpu,&cycles,0xd9u);
             if(!ok || !cycles) return boundary(b,0);
@@ -4508,6 +4569,25 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (h->cpu.pc==0xba4au) b->startup_low_jp_draw_active=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected US descriptor's final JMP reaches the RTS at
+         * $4AB1. Its real far frame returns to $4628 for the common
+         * mapper restore. The inline reader has already released it. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x4ab1u && h->cpu.sp==0xe9u &&
+            lub_wait_bacd_frame(&h->bus,&h->cpu) &&
+            lub_eq(&h->bus,0x4ab1u,0x60u) &&
+            lub_word(&h->bus,0x21eau,0x4627u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p,lo,hi;
+            if (!lusdt_pop(&h->bus,&h->cpu,&lo) ||
+                !lusdt_pop(&h->bus,&h->cpu,&hi)) return boundary(b,0);
+            h->cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+            b->startup_low_us_restore=true;
+            b->previous=prior;
+            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         /* The low-US draw prefix calls the independently timed inline

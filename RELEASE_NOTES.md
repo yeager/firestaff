@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron scene-call and bitmap continuation and correct the position carry increment. Strict gameplay remains partial.
+
 - Correct native Theron US bitmap dispatch and extend regional scene-call coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected JP glyph and tile ownership and verify the regional main palette handoff. Strict gameplay remains partial.
