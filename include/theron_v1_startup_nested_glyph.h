@@ -85,6 +85,21 @@ static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
   if(gr_code(b,0x21e8,direct,sizeof direct) ||
      gr_code(b,0x21e8,nested,sizeof nested)) return true;
  }
+ /* The US selected rectangle's second glyph retains its local BSR
+  * above the enclosing reverse frame. Both source BSR sites are valid. */
+ if(!jp && sp==0xd9u && b && b->bound && b->mpr[0]==0xffu &&
+    b->mpr[1]==0xf8u && b->mpr[2]==0x68u && b->mpr[3]>=0x68u &&
+    b->mpr[3]<=0x87u && b->mpr[5]==0x71u && b->mpr[6]==0x6cu &&
+    b->mpr[7]==0 && gr_eq(b,0x4036,0x50) &&
+    gr_word(b,0x21e2,0xd1cdu) && gr_word(b,0x21e4,0x457du) &&
+    (gr_word(b,0x21e6,0xd184u) || gr_word(b,0x21e6,0xd19eu)) &&
+    gr_word(b,0x21e8,0x457du) && gr_word(b,0x21ea,0x4627u) &&
+    gr_eq(b,0x21ec,0x6a) && gr_word(b,0x21ed,0xdb43u) &&
+    gr_code(b,0x21ef,(const uint8_t[]){0x7d,0x45,0x6f,0xce,0x7d,0x45,
+      0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40},17) &&
+    gr_code(b,0xd1e8,(const uint8_t[]){0x20,0x60,0x5e},3) &&
+    gr_code(b,0xd1a6,(const uint8_t[]){0x20,0x40,0x45,0x02,0x0a,0x0a},6))
+  return true;
  if(jp && sp==0xd9u && b && b->bound && b->mpr[0]==0xffu &&
     b->mpr[1]==0xf8u && b->mpr[2]==0x68u && b->mpr[6]==0x6cu &&
     b->mpr[7]==0 && gr_eq(b,0x4036,0x4a) &&

@@ -1,5 +1,10 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP tile and US address frames
+
+Original-media tests cover JP $C1E5 and US $A110. Strict replay reaches
+JP $C597 frame 3380 and US $A110 frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate JP clip and US pixel frames
 
 Original-media tests cover JP $C247 and US $5E60. Strict replay reaches

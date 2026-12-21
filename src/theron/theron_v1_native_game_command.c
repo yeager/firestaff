@@ -2094,11 +2094,14 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
             0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0f,0x20,0x0c,0x51,
             0xc9,0x04,0xf0,0x05,0x20,0x79,0x51,0x80,0xe8,0xa9,
             0x01,0x60,0xa9,0x00,0x60};
-        if (cpu->sp!=0xebu || !bytes(b,0xcaccu,code,sizeof code) ||
-            !word(b,pose_stack(cpu->sp,1),0x4621u) ||
-            !word(b,pose_stack(cpu->sp,4),0x5d60u)) return false;
-        uint8_t bank,v;
-        if (!rd(b,pose_stack(cpu->sp,3),&bank) || bank!=0x6eu) return false;
+        bool type=cpu->pc>=0x510cu && cpu->pc<=0x5112u;
+        uint8_t bank;
+        if (cpu->sp!=(type?0xe9u:0xebu) || !bytes(b,0xcaccu,code,sizeof code) ||
+            (type && (!bytes(b,0x510cu,(const uint8_t[]){0xa5,0x37,0x29,0x3c,0x4a,0x4a,0x60},7) ||
+                !word(b,pose_stack(cpu->sp,1),0xcaddu))) ||
+            !word(b,pose_stack(cpu->sp,type?3u:1u),0x4621u) ||
+            !word(b,pose_stack(cpu->sp,type?6u:4u),0x5d60u) ||
+            !rd(b,pose_stack(cpu->sp,type?5u:3u),&bank) || bank!=0x6eu) return false;
         TheronV1ColdCpu c=*cpu;
         unsigned n=0;
         switch(c.pc) {
@@ -2122,9 +2125,31 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         case 0xcadb:
             if (!push(b,&c,0xcau) || !push(b,&c,0xddu)) return false;
             c.pc=0x510cu; n=7; break;
+        case 0x510c:
+            if (!rd(b,0x2037u,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0x510e: c.a&=0x3cu; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x5110: case 0x5111:
+            c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a);
+            ++c.pc; n=2; break;
+        case 0x5112: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
+                (unsigned)(lo|((unsigned)hi<<8))!=0xcaddu) return false;
+            c.pc=0xcadeu; n=7; break;
+        }
+        case 0xcade: cmp(&c,c.a,4); c.pc+=2; n=2; break;
+        case 0xcae0:
+            if (c.p&2u) { c.pc=0xcae7u; n=4; } else { c.pc+=2; n=2; }
+            break;
+        case 0xcae2:
+            if (!push(b,&c,0xcau) || !push(b,&c,0xe4u)) return false;
+            c.pc=0x5179u; n=7; break;
+        case 0xcae5: c.pc=0xcacfu; n=4; break;
+        case 0xcae7: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
         case 0xcaea:
             c.a=0; nz(&c,c.a); c.pc+=2; n=2; break;
-        case 0xcaec: {
+        case 0xcae9: case 0xcaec: {
             uint8_t lo,hi;
             if (!pop(b,&c,&lo) || !pop(b,&c,&hi) ||
                 (unsigned)(lo|((unsigned)hi<<8))!=0x4621u) return false;

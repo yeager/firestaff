@@ -13,6 +13,22 @@
 
 /* The command's JSR and its short wrapper leave different raw return
  * words from the scene helper's ordinary reference caller. */
+/* The selected slot's $5179 BSR enters $5142 with both the
+ * pointer and far-call frames still stacked. The builder also uses
+ * these words after its nested mapper calls return. */
+static bool selected_slot_builder_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    const uint8_t frame[]={0x86,0x51,0xe4,0xca,0x21,0x46,0x6e,0x60,0x5d,
+                           0xb4,0xc5};
+    uint8_t v;
+    if (!b || b->mpr[2]!=0x68u || b->mpr[6]!=0x6fu || sp!=0xe7u)
+        return false;
+    for (unsigned i=0;i<sizeof frame;i++)
+        if (!theron_v1_scene_cold_bus_read(b,
+            (uint16_t)(0x2100u|(uint8_t)(sp+i+1u)),&v) || v!=frame[i])
+            return false;
+    return true;
+}
 static bool command_reference_stack(TheronV1SceneColdMappedBus *b,uint8_t sp,
     uint16_t top,bool nested)
 {
@@ -1959,8 +1975,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         bool slot_target=g->pose_far.phase==2u && g->pose_far.caller==0x5d5cu &&
             jp && (cpu->pc==0xcaccu || cpu->pc==0xcacfu || cpu->pc==0xcad1u ||
                 cpu->pc==0xcad3u || cpu->pc==0xcad5u || cpu->pc==0xcad7u ||
-                cpu->pc==0xcad9u || cpu->pc==0xcadbu || cpu->pc==0xcaeau ||
-                cpu->pc==0xcaecu);
+                cpu->pc==0xcad9u || cpu->pc==0xcadbu || cpu->pc==0xcadeu ||
+                cpu->pc==0xcae0u || cpu->pc==0xcae2u || cpu->pc==0xcae5u ||
+                cpu->pc==0xcae7u || cpu->pc==0xcae9u || cpu->pc==0xcaeau ||
+                cpu->pc==0xcaecu || cpu->pc==0x510cu || cpu->pc==0x510eu ||
+                cpu->pc==0x5110u || cpu->pc==0x5111u || cpu->pc==0x5112u);
         bool pose_target=slot_target || (pose_root && cpu->pc>=target && cpu->pc<=target+0x32u);
         uint16_t sub=jp?0x5c73u:0x5c75u, inner=jp?0x5cbau:0x5cbcu,
             mapper=jp?0x44fbu:0x4501u;
@@ -2070,6 +2089,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 !g->scene_reference_enabled || g->scene_reference.entry_pc!=0x5034u)
                 goto fault;
             g->scene_phase=36u;
+        }
+        if (slot_target && cpu->pc==0x5179u) {
+            if (cpu->sp!=0xe9u) goto fault;
+            g->scene_phase=54u;
         }
         if (!g->pose_far.phase && g->pose_far.caller==(jp?0x47d3u:0x47d9u)) {
             if (cpu->pc!=(jp?0x47d8u:0x47deu) ||
@@ -2658,6 +2681,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             break;
         }
         case 55: {
+            if (g->pose_far.phase==2u && g->pose_far.caller==0x5d5cu &&
+                (cpu->pc==g->scene_tile_helper.builder_pc ||
+                 cpu->pc==g->scene_tile_helper.builder_pc+54u) &&
+                !selected_slot_builder_frame(bus,cpu->sp)) goto fault;
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_BUILDER_RETURN) {
@@ -2678,6 +2705,10 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
                 &g->scene_tile_helper,bus,cpu,&cycles);
             if (r==THERON_NATIVE_TILE_HELPER_POINTER_RETURN) {
+                if (g->pose_far.phase==2u && g->pose_far.caller==0x5d5cu &&
+                    cpu->pc==0xcae5u && cpu->sp==0xebu) {
+                    g->scene_phase=0; break;
+                }
                 bool jp=g->scene_reference.entry_pc==0x5034u;
                 if (cpu->pc==(jp?0xcdf2u:0xce05u)) {
                     if (cpu->sp!=0xf2u ||

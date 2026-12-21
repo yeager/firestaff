@@ -83,4 +83,37 @@ static inline bool gr_low_jp_finish_frame(TheronV1SceneColdMappedBus *b,
     ljw_word(b,0x21e5u,0xc1e4u) && ljw_word(b,0x2001u,0x490au) &&
     ljw_word(b,0x2003u,0xc1e2u);
 }
+/* The clip consumes $C1E4. The bitmap caller retains the $4621
+ * trampoline and its saved $01/$02 values until the far resume. */
+static inline bool gr_low_jp_caller_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,uint16_t clear,uint16_t resume)
+{
+ if(!b || !c || (c->p&0x28u) || !theron_v1_startup_low_jp_48_bitmap_frame(b))
+  return false;
+ uint16_t pc=c->pc;
+ if(pc==0xc1e5u || pc==0xc1e7u || pc==0xc1eeu || pc==0xc1f0u ||
+    pc==0xc1f7u || pc==0xc1fau || pc==0xc1fdu)
+  return c->sp==0xe6u;
+ if(pc==0xc1f1u)
+  return c->sp==0xe5u && lus_eq(b,0x21e6u,0x70u);
+ if(pc>=clear && pc<clear+15u)
+  return c->sp==0xe4u && ljw_word(b,0x21e5u,0xc1f9u);
+ if(pc>=resume && pc<resume+22u) {
+  unsigned off=(unsigned)(pc-resume);
+  if(!(off==0u || off==1u || off==3u || off==5u || off==7u ||
+       off==9u || off==11u || off==13u || off==14u ||
+       off==16u || off==17u || off==19u)) return false;
+  return c->sp==(off>=17u?0xe8u:off>=14u?0xe7u:0xe6u);
+ }
+ return false;
+}
+/* $C515 is reached after the low-JP clipping caller saves MPR5.
+ * The bitmap setup's own JSRs may temporarily occupy the lower stack. */
+static inline bool gr_low_jp_draw_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ return b && c && !(c->p&0x28u) && c->sp<=0xe3u &&
+    theron_v1_startup_low_jp_48_bitmap_frame(b) &&
+    ljw_word(b,0x21e4u,0xc1f3u) && lus_eq(b,0x21e6u,0x70u);
+}
 #endif
