@@ -35103,12 +35103,12 @@ static void m11_apply_champion_time_effects_pass(
         state, M11_GAMEPLAY_CHEAT_INFINITE_MANA);
     infiniteStamina = m11_gameplay_cheat_enabled(
         state, M11_GAMEPLAY_CHEAT_INFINITE_STAMINA);
-    if (m11_dm1_english_input_identity(state)) {
+    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
         state->championScents.firstScentIndex = (uint16_t)state->world.magic.firstScentIndex;
         state->championScents.lastScentIndex = (uint16_t)state->world.magic.lastScentIndex;
     }
     DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
-    if (m11_dm1_english_input_identity(state)) {
+    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
         state->world.magic.firstScentIndex = state->championScents.firstScentIndex;
         state->world.magic.lastScentIndex = state->championScents.lastScentIndex;
     }
@@ -48569,7 +48569,7 @@ static void m11_source_frame_after_pending_damage(void* context)
 static void m11_publish_current_party_scents(M11_GameViewState* state)
 {
     /* F0412 reads G0407.ScentCount when opening the footprint window. */
-    if (m11_dm1_english_input_identity(state))
+    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)))
         state->world.magic.scentCount = state->championScents.count;
     /* A prior fingerprint must not keep an older list alive after F0331
      * decay, or after an empty/invalid frontend source snapshot. */
@@ -48592,7 +48592,7 @@ static void m11_source_party_move_committed(void* context,
     if (!state || world != &state->world || !move ||
         !world->party.championCount) return;
     scents = &state->championScents;
-    if (m11_dm1_english_input_identity(state)) {
+    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
         scents->firstScentIndex = (uint16_t)world->magic.firstScentIndex;
         scents->lastScentIndex = (uint16_t)world->magic.lastScentIndex;
     }
@@ -48615,7 +48615,7 @@ static void m11_source_party_move_committed(void* context,
     if (world->lifecycle.status.footprintsCount) {
         scents->lastScentIndex = scents->count;
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if ((m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state))) {
         world->magic.firstScentIndex = scents->firstScentIndex;
         world->magic.lastScentIndex = scents->lastScentIndex;
     }
@@ -68695,6 +68695,16 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
             !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+        if (m11_is_dm1_media009(state)) {
+            const int* frame = dm1_v1_ceiling_pit_media009_frame_pc34(
+                relForward, relSide);
+            /* F0112 selects G0152..G0160 for MEDIA009, then F0105
+             * mirrors the source for right-side ceiling pits. */
+            if (frame)
+                (void)m11_dm1_media009_blit(state, (unsigned)routes[i].graphic,
+                    frame, routes[i].flip, framebuffer, fbW, fbH);
+            return;
+        }
         if (m11_is_dm1_fmtowns(state)) {
             const M11_AssetSlot *slot = M11_AssetLoader_Load(
                 (M11_AssetLoader *)&state->assetLoader, routes[i].graphic);
@@ -68913,7 +68923,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     }
     /* F0108:4005-4008 recursively draws C15 after the ordinary ornament,
      * including when the square has no ordinary ornament. */
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_english_input_identity(state) || m11_is_dm1_media009(state)) {
         for (i = 0; i < ornamentCount; ++i) {
             M11_ViewportCell cell;
             M11_DM1ZoneBlit blit;
@@ -68930,6 +68940,13 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
                     cell.mapX, cell.mapY, cell.square,
                     state->world.magic.firstScentIndex, state->world.magic.lastScentIndex))
                 continue;
+            if (m11_is_dm1_media009(state)) {
+                /* F0108:4005-4008 recurses through the same native
+                 * G0206 coordinate set and C15 bitmap family. */
+                (void)m11_draw_dm1_media009_floor_ornament(state, framebuffer,
+                    fbW, fbH, 15, i, m11_dm1_use_flipped_walls(state));
+                continue;
+            }
             plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
                 plan.relForward, plan.relSide, 15, m11_dm1_use_flipped_walls(state));
             blit.graphicIndex = plan.blit.graphicIndex;

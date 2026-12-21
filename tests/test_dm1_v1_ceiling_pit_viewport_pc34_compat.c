@@ -133,8 +133,28 @@ static void test_i34e_constants(void)
     assert(DM1_V1_ZONE_CEILING_PIT_D2R_I34E == 866);
 }
 
+static void test_media009_frames(void)
+{
+    static const int expected[3][3][6] = {
+        {{0,79,19,23,40,5}, {64,159,19,23,48,5}, {144,223,19,23,40,5}},
+        {{0,63,8,16,32,9}, {32,191,8,16,80,9}, {160,223,8,16,32,9}},
+        {{0,15,0,3,8,4}, {16,207,0,3,96,4}, {208,223,0,3,8,4}}
+    };
+    for (int forward = 0; forward <= 2; ++forward) {
+        for (int side = -1; side <= 1; ++side) {
+            const int *frame = dm1_v1_ceiling_pit_media009_frame_pc34(forward, side);
+            assert(frame);
+            for (int i = 0; i < 6; ++i)
+                assert(frame[i] == expected[2-forward][side+1][i]);
+        }
+    }
+    assert(!dm1_v1_ceiling_pit_media009_frame_pc34(3, 0));
+    assert(!dm1_v1_ceiling_pit_media009_frame_pc34(0, 2));
+}
+
 int main(void)
 {
+    test_media009_frames();
     test_rect_d2l();
     test_rect_d2c();
     test_rect_d2r();
