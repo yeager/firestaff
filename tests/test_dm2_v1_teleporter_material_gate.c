@@ -1,5 +1,6 @@
 /* SKProject DRAW_MAP_CHIP teleporter source-material gate. */
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_boot.h"
 #include "dm2_v1_world_model.h"
 
 #include <stdio.h>
@@ -108,6 +109,73 @@ static int test_source_dispatch(void)
         framebuffer[10 * DM2_VP_WIDTH + 10] == 0x5a;
 }
 
+/* Native Towns D1C stair rows use the front/side GRAPHICSSET tables.
+ * Synthetic IMG6 and RAW4 data exercise the production raster function. */
+static int test_towns_stair_rows(void)
+{
+    static const struct { uint8_t tile, direction, field; uint16_t rect; } cases[] = {
+        { 0x60, 1, 0x4f, 0x336 }, { 0x64, 1, 0x3b, 0x329 },
+        { 0x68, 0, 0x4f, 0x336 }, { 0x6c, 0, 0x3b, 0x329 }
+    };
+    uint8_t bytes[544] = {0};
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x12, 256);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx, sy;
+        bytes[4] = bytes[6] = (uint8_t)cases[i].rect;
+        bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
+        /* RAW4 stores the rectangle ID twice, followed by mode and anchor. */
+        bytes[8] = 1;
+        entries[1].cls4 = cases[i].field;
+        if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, cases[i].rect,
+                16, 16, &rect, &sx, &sy)) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        viewport.party_dir = cases[i].direction;
+        viewport.squares[DM2_SQ_D1C].towns_stair_source_bound = 1;
+        viewport.squares[DM2_SQ_D1C].towns_stair_source_tile = cases[i].tile;
+        if (dm2_v1_render_towns_d1c_stair(&viewport) != 1 ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
+            return 0;
+        /* The normal indoor painter must reach the same source pass. */
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != 1)
+            return 0;
+        entries[1].cls4 = 0xff;
+        if (dm2_v1_render_towns_d1c_stair(&viewport) != -1 ||
+            !(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS))
+            return 0;
+        viewport.party_dir ^= 1;
+        viewport.blocked_material_mask = 0;
+        if (dm2_v1_render_towns_d1c_stair(&viewport) != 0 ||
+            viewport.blocked_material_mask != 0) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
@@ -194,6 +262,10 @@ int main(void)
     }
     if (!test_source_dispatch()) {
         fputs("FAIL: source teleporter dispatch, mask or RNG ownership\n", stderr);
+        return 1;
+    }
+    if (!test_towns_stair_rows()) {
+        fputs("FAIL: Towns D1C stair source rows or material gate\n", stderr);
         return 1;
     }
     puts("PASS: teleporter source geometry, masking and material gate");

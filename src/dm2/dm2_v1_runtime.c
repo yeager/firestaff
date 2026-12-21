@@ -4523,6 +4523,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * both visibility and active bits are set. */
             square_type = dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5));
+            /* The native Towns D1C stair uses the source tile's axis and
+             * detail bits, not the generic floor or door summary. */
+            if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell == 3 &&
+                ((unsigned int)raw >> 5) == 3u)
+                square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
+                                          DM2_SQUARE_STAIRS_UP;
             if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
                 square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
@@ -4536,6 +4543,14 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
             surface->source_map_y = (int16_t)map_y;
+            if (dd->square_bytes == 1 &&
+                rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+                visible_cells[i].source_cell == 3 &&
+                ((unsigned int)raw >> 5) == 3u) {
+                surface->square_type = (uint8_t)square_type;
+                surface->towns_stair_source_bound = 1u;
+                surface->towns_stair_source_tile = (uint8_t)raw;
+            }
             if (square_type == DM2_SQUARE_WALL) {
                 uint16_t rendered_record_root = DM2_THING_END_MARKER;
                 surface->wall_ornate_gfx_index = 0u;
