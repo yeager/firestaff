@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover both live JP selected BSR variants through the
+clocked tile transfer and glyph loop. Strict replay reaches JP $5E52 at
+frame 3379 and US $A319 at frame 3143 with zero position changes.
+
 Strict native replay reaches JP $D1A2 at frame 3379 and US $A319 at
 frame 3142. Both remain partial with zero native position changes.
 

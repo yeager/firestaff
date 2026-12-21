@@ -1,3 +1,4 @@
+#include "theron_v1_selected_bitmap_prefix.h"
 #include "theron_v1_startup_ground_frame.h"
 #include "theron_v1_startup_cf3a.h"
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -651,11 +652,18 @@ static bool jp_shape_bitmap_call(TheronV1SceneColdMappedBus *b)
   (word(b,0x21e2,0x4f2d) || word(b,0x21e2,0x4f35) ||
    word(b,0x21e2,0x4f08) || theron_v1_startup_jp_shape_direct_frame(b));
 }
+static bool live_jp_b920_frame(TheronV1SceneColdMappedBus *b)
+{
+ uint8_t anchor=0;
+ return theron_v1_selected_bitmap_glyph_frame(b,true,&anchor) && anchor==0xcau;
+}
 bool theron_v1_startup_b920_owns(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return c && !(c->p&0x28u) && b && b->mpr[5]==0x70 &&
   (c->pc==0xb920 || c->pc==0xb927) &&
-  ((jp_shape_bitmap_call(b) && (c->sp==0xe1 ||
+  ((live_jp_b920_frame(b) && c->sp==0xcau &&
+     (word(b,0x21cb,0xda3a) || word(b,0x21cb,0xda42))) ||
+   (jp_shape_bitmap_call(b) && (c->sp==0xe1 ||
      (c->sp==0xe3 && theron_v1_startup_jp_shape_direct_frame(b)))) ||
    (low_4e2c_next_frame(b) && c->sp==0xe3 &&
     (word(b,0x21e4,0x4e41) || word(b,0x21e4,0x4e4f))) ||
@@ -685,6 +693,17 @@ bool theron_v1_startup_b920_call(TheronV1SceneColdMappedBus *b,
 bool theron_v1_startup_b920_inline_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
+ if(b && b->bound && c && !(c->p&0x28u) && b->mpr[5]==0x70 &&
+    c->pc>=0x5981 && c->pc<=0x59a0 && live_jp_b920_frame(b)) {
+  unsigned off=c->pc-0x5981u;
+  uint8_t expected=off==0?0xc8u:off==1?0xc9u:off<=14u?0xcau:
+      off<=17u?0xcbu:off<=20u?0xccu:off==21u?0xcbu:0xcau;
+  return c->sp==expected &&
+      (off!=0 || word(b,0x21c9,0xb929)) &&
+      (off!=1 || eq(b,0x21ca,0xb9)) &&
+      (off<12u || word(b,0x2003,0xb92a)) &&
+      (off<20u || word(b,0x2001,0xda3a) || word(b,0x2001,0xda42));
+ }
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x4a) ||

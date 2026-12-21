@@ -33,7 +33,7 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     /* After TAM restores $71, the bitmap code is no longer mapped. */
     if (b->mpr[5]==0x71u && c->pc==0xda4bu && s->jp) {
         uint8_t anchor;
-        return theron_v1_selected_bitmap_glyph_frame(b,true,&anchor) && anchor==0xdbu;
+        return theron_v1_selected_bitmap_glyph_frame(b,true,&anchor) && (anchor==0xdbu || anchor==0xcau);
     }
     if (b->mpr[5]!=0x70u) return false;
     uint8_t glyph_sp;
@@ -68,7 +68,7 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     unsigned shift=low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     if (glyph && c->pc==(uint16_t)0xda40u) return false;
-    if (glyph && (glyph_sp==0xe8u || glyph_sp==0xdbu) &&
+    if (glyph && (glyph_sp==0xe8u || glyph_sp==0xdbu || glyph_sp==0xcau) &&
         (c->pc==0xda48u || c->pc==0xda49u || c->pc==0xda4bu) &&
         ((eq(b,0x2001,0x42) && eq(b,0x2002,0xda)) ||
          (eq(b,0x2003,0x48) && eq(b,0x2004,0xda))) &&
@@ -76,7 +76,7 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
         eq(b,0xda4a,0x20) && eq(b,0xda4b,0x60)) {
         uint8_t expected=(uint8_t)(glyph_sp+(c->pc==0xda48u?2u:3u));
         return c->sp==expected && (c->pc==0xda48u ?
-            eq(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp+3u)),glyph_sp==0xdbu?0x71:0x70) :
+            eq(b,(uint16_t)(0x2100u|(uint8_t)(glyph_sp+3u)),(glyph_sp==0xdbu || glyph_sp==0xcau)?0x71:0x70) :
             raw(b,c->sp,0x4621u));
     }
     if (glyph && q>=0xb946u && q<=0xb959u) return c->sp==glyph_sp;
@@ -115,7 +115,7 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
         } else if(c.pc==0xda49u) {
             uint8_t anchor=0;
             if(!theron_v1_selected_bitmap_glyph_frame(b,s->jp,&anchor) ||
-               c.a!=(anchor==0xdbu?0x71u:0x70u) ||
+               c.a!=((anchor==0xdbu || anchor==0xcau)?0x71u:0x70u) ||
                !theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
             c.pc+=2; *cycles=5;
         } else {
