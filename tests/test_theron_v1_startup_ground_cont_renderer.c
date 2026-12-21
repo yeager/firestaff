@@ -9,7 +9,9 @@
 #include "theron_v1_startup_ground_second.h"
 #include "theron_v1_startup_ground_second_renderer.h"
 #include "theron_v1_startup_ground_second_glyph.h"
+#include "theron_v1_startup_ground_return.h"
 #include "theron_v1_startup_extra_glyph.h"
+#include "theron_v1_startup_us_extra_tail.h"
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_nested_dispatch.h"
 #include "theron_v1_startup_us_nested_address.h"
@@ -345,6 +347,71 @@ static bool run(const char *path,const char *md5,bool jp)
    ar[0x1e5]^=1u;
    CHECK(gr_second_glyph_return_call(&x,&a,&cycles,jp) && cycles==7u);
    CHECK(a.pc==(jp?0xa48cu:0xa319u) && a.sp==0xdfu);
+   if(!jp) {
+    /* The second US wrapper may select a direct address call rather than
+     * the optional glyph. Execute its real BSR and list through that JSR. */
+    uint8_t saved_ram[8192]; memcpy(saved_ram,ar,sizeof saved_ram);
+    TheronV1ColdCpu saved_cpu=a;
+    count=0;
+    while(a.pc!=0xa31bu && count++<20u)
+     CHECK(gr_extra_glyph_step(&x,&a,&cycles,false,0xdfu) && cycles);
+    CHECK(count<20u && a.sp==0xdfu);
+    word(ar,0x99,0x20b0); ar[0xb0]=0x0d;
+    count=0;
+    while(a.pc!=0xa291u && count++<30u)
+     CHECK(gr_extra_glyph_step(&x,&a,&cycles,false,0xdfu) && cycles);
+    CHECK(count<30u && a.sp==0xdcu && collision_glyph_direct_frame(&x,false,0xdcu));
+    ar[0x1e0]^=1u;
+    CHECK(!collision_glyph_direct_frame(&x,false,0xdcu));
+    ar[0x1e0]^=1u;
+    CHECK(theron_v1_collision_glyph_address_step(&x,&a,&cycles,false,0xdcu));
+    CHECK(a.pc==0x5de8u && a.sp==0xdau);
+    memcpy(ar,saved_ram,sizeof saved_ram); a=saved_cpu;
+    a.pc=0xa332u; a.sp=0xdeu;
+    CHECK(gr_us_extra_tail_parent(&x,0xdfu));
+    CHECK(gr_us_extra_tail_step(&x,&a,&cycles,0xdfu) && cycles==8u);
+    CHECK(a.pc==0xa342u && a.sp==0xdcu);
+    memcpy(ar,saved_ram,sizeof saved_ram); a=saved_cpu;
+   }
+   if(!jp) {
+    /* Drive the actual second wrapper back through its reverse TII and
+     * inline return into the next row. Use a controlled terminator. */
+    uint8_t saved_ram[8192], *saved_cd=malloc(262144);
+    CHECK(saved_cd);
+    memcpy(saved_ram,ar,sizeof saved_ram); memcpy(saved_cd,ac,262144);
+    TheronV1ColdCpu saved_cpu=a;
+    TheronV1SceneColdMappedBus saved_bus=x;
+    count=0;
+    while(a.pc!=0xa31bu && count++<20u)
+     CHECK(gr_extra_glyph_step(&x,&a,&cycles,false,0xdfu) && cycles);
+    CHECK(count<20u);
+    word(ar,0x99,0x20b0); ar[0xb0]=0;
+    count=0;
+    while(a.pc!=0x5e7bu && count++<30u)
+     CHECK(gr_extra_glyph_step(&x,&a,&cycles,false,0xdfu) && cycles);
+    CHECK(count<30u && a.sp==0xe1u);
+    count=0;
+    while(a.pc!=0x5e84u && count++<10u)
+     CHECK(gr_second_glyph_return_step(&x,&a,&cycles) && cycles);
+    CHECK(count<10u && a.sp==0xe3u);
+    TheronV1NativeLoadedTia reverse={0};
+    CHECK(gr_second_glyph_return_tii(&reverse,&x,&a,3));
+    TheronV1NativeTiaResult rr;
+    do { rr=theron_v1_native_loaded_tia_step(&reverse,&x,&a,&clock,100000u); }
+    while(rr==THERON_NATIVE_TIA_STEP || rr==THERON_NATIVE_TIA_FRAME);
+    CHECK(rr==THERON_NATIVE_TIA_DONE);
+    count=0;
+    while(a.pc!=0xc8a6u && count++<30u)
+     CHECK(gr_second_glyph_return_step(&x,&a,&cycles) && cycles);
+    CHECK(count<30u && a.sp==0xe7u && x.mpr[5]==0x70u);
+    count=0;
+    while(a.pc!=0xc88cu && count++<10u)
+     CHECK(gr_second_return_step(&x,&a,&cycles,false) && cycles);
+    CHECK(count<10u && ar[0xba]==1u && rd(&x,0xc8a2)==0x18u);
+    CHECK(gr_second_return_step(&x,&a,&cycles,false) && cycles==4u);
+    memcpy(ar,saved_ram,sizeof saved_ram); memcpy(ac,saved_cd,262144);
+    x=saved_bus; a=saved_cpu; free(saved_cd);
+   }
    /* Exercise the second wrapper's actual extra glyph and nested call.
     * The old first-wrapper frame must not be accepted for this state. */
    CHECK(gr_nested_glyph_outer(&x,jp,0xdfu));
@@ -396,6 +463,7 @@ static bool run(const char *path,const char *md5,bool jp)
    CHECK(theron_v1_scene_cold_bus_set_mpr(&x,5,0x70u));
    a=(TheronV1ColdCpu){.pc=jp?0xc880u:0xc88eu,.sp=0xe7u};
    ar[0xba]=4;
+   wr(&x,jp?0xc894u:0xc8a2u,0x33u);
    count=0;
    while(a.pc!=(jp?0x4578u:0x457eu) && count++<12u)
     CHECK(gr_second_return_step(&x,&a,&cycles,jp) && cycles);

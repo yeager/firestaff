@@ -127,8 +127,44 @@ static inline bool gr_second_return_step(TheronV1SceneColdMappedBus *b,
   default: return false;
   }
  } else {
-  if(c.sp!=0xe7u || (c.pc>=base+7u && c.pc!=base+46u &&
-      !gr_eq(b,descriptor,0x0f))) return false;
+  /* The inline length is advanced by nine on every pass through the
+   * selected second caller. Its source is writable CD RAM. */
+  uint8_t row=0;
+  if(c.sp!=0xe7u || !theron_v1_scene_cold_bus_read(b,0x20ba,&row) ||
+     (c.pc>=base+7u && c.pc<base+33u &&
+      (row>4u || !gr_eq(b,descriptor,(uint8_t)(0x0fu+9u*row))))) return false;
+  if(c.pc>=base+33u && c.pc<=base+44u) {
+   const uint8_t advance[]={0xe6,0xba,0xad,(uint8_t)descriptor,
+    (uint8_t)(descriptor>>8),0x18,0x69,0x09,0x8d,
+    (uint8_t)descriptor,(uint8_t)(descriptor>>8),0x80,0xd9};
+   unsigned d=(uint16_t)(c.pc-base);
+   unsigned previous=(d>33u && d<44u)?(unsigned)(row-1u):row;
+   if((d>33u && row==0u) || row>4u ||
+      !gr_eq(b,descriptor,(uint8_t)(0x0fu+9u*previous)) ||
+      !gr_code(b,base+33u,advance,sizeof advance)) return false;
+   switch(d) {
+   case 33:
+    if(row>=4u || !theron_v1_scene_cold_bus_read(b,0x20ba,&v)) return false;
+    ++v; if(!theron_v1_scene_cold_bus_write(b,0x20ba,v)) return false;
+    gr_nz(&c,v); c.pc+=2; n=6; break;
+   case 35:
+    if(!theron_v1_scene_cold_bus_read(b,descriptor,&c.a)) return false;
+    gr_nz(&c,c.a); c.pc+=3; n=5; break;
+   case 38: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+   case 39: {
+    uint8_t old=c.a; unsigned sum=c.a+9u+(c.p&1u); c.a=(uint8_t)sum;
+    c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+     ((~(old^9u)&(old^c.a)&0x80u)?0x40u:0u));
+    gr_nz(&c,c.a); c.pc+=2; n=2; break;
+   }
+   case 41:
+    if(!theron_v1_scene_cold_bus_write(b,descriptor,c.a)) return false;
+    c.pc+=3; n=5; break;
+   case 44: c.pc=base+7u; n=4; break;
+   default: return false;
+   }
+   *cpu=c; *cycles=n; return true;
+  }
   switch((uint16_t)(c.pc-base)) {
   case 0: if(!theron_v1_scene_cold_bus_write(b,0x20ba,0)) return false;
    c.pc+=2; n=4; break;

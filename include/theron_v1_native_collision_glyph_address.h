@@ -18,6 +18,18 @@ static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
    gr_word(b,0x21e4u,0xa4b8u) && gr_word(b,0x21e7u,0x5e54u) &&
    gr_code(b,0xa4b5u,(const uint8_t[]){0x5a,0x20,0x15,0xa4},4) &&
    gr_return_code(b,true);
+ /* The second selected US wrapper calls the same address body from
+  * its own $A329/$A33D list, retaining the $5E7A return below it. */
+ if(!jp && sp==0xdcu && gr_second_renderer_outer(b,false) &&
+    gr_word(b,0x2001u,0xc8a1u))
+  return gr_second_renderer_outer(b,false) && b->mpr[5]==0x71u &&
+   gr_word(b,0x21e0u,0x5e7au) && gr_word(b,0x2001u,0xc8a1u) &&
+   gr_word(b,0x2003u,0x5e63u) && gr_return_code(b,false) &&
+   gr_glyph_hash(b,0xa319u,39u,0xb896d208u) &&
+   ((gr_word(b,0x21ddu,0xa32bu) &&
+     gr_code(b,0xa328u,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)) ||
+    (gr_word(b,0x21ddu,0xa33fu) &&
+     gr_code(b,0xa33cu,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)));
  /* The low-US list can call the address body directly after its PHY.
   * The saved Y and list return replace the selected-slot mapper saves. */
  if(!jp && sp==0xe3u)
@@ -82,7 +94,7 @@ static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(uint8_t)(entry_sp-1u) ||
     !b || !b->bound || b->mpr[5]!=0x71u ||
-    !(entry_sp==0xdfu?gr_outer(b,false):entry_sp==0xddu && gr_cont_outer(b,false)) ||
+    !(entry_sp==0xdfu?(gr_outer(b,false) || gr_second_renderer_outer(b,false)):entry_sp==0xddu && gr_cont_outer(b,false)) ||
     !gr_return_code(b,false) || !gr_glyph_hash(b,0xa319u,39u,0xb896d208u) ||
     !gr_code(b,0xa340u,(const uint8_t[]){0x80,0xf2},2) ||
     (cpu->pc!=0xa32cu && cpu->pc!=0xa340u)) return false;

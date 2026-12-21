@@ -1,5 +1,13 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate selected tile and second-wrapper returns
+
+Original-media tests cover the selected JP tile and glyph loop and the US
+second-wrapper return and row advance. Correct the US direct-frame guard to
+preserve the first-wrapper path. Strict replay reaches JP $A120 at frame 3379
+and US $5A76 at frame 3142 with zero position changes. Native movement and
+game-driven save and reload remain open.
+
 ## 2026-12-21 — validate selected wrapper dispatch
 
 Original-media tests cover the selected JP wrapper dispatch and US display

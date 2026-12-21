@@ -1,6 +1,7 @@
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_post_glyph.h"
 #include "theron_v1_startup_jp_selected_return.h"
+#include "theron_v1_startup_extra_glyph.h"
 #include "theron_v1_startup_jp_compact_address.h"
 #include "theron_v1_startup_jp_compact_mapper.h"
 #include "theron_v1_startup_jp_compact_rows.h"
@@ -226,6 +227,50 @@ static bool run(const char *path,const char *md5,bool jp)
     CHECK(a.pc==0xa47du && a.sp==0xdbu && x.mpr[5]==0x71u &&
           rd(&x,0x21dc)==0x51u && rd(&x,0x21dd)==0x5eu &&
           rd(&x,0x2003)==0x3du && rd(&x,0x2004)==0x5eu);
+    CHECK(gr_jp_selected_tile_frame(&x,&a));
+    ar[0x1dc]^=1; CHECK(!gr_jp_selected_tile_frame(&x,&a)); ar[0x1dc]^=1;
+    ar[0x1e1]^=1; CHECK(!gr_jp_selected_tile_frame(&x,&a)); ar[0x1e1]^=1;
+    for(unsigned k=0;k<24;k++)
+     wr(&x,0x2f2cu+k,(uint8_t)~rd(&x,0x208eu+k));
+    tia=(TheronV1NativeLoadedTia){.src=0x208e,.dst=0x2f2c,.mode=3,
+      .len=24,.ratio=3,.left=51,.cpu=a,.active=true};
+    memcpy(tia.mpr,x.mpr,sizeof tia.mpr);
+    do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+    while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+    CHECK(r==THERON_NATIVE_TIA_DONE && a.pc==0xa484u && a.sp==0xdbu);
+    for(unsigned k=0;k<24;k++) CHECK(rd(&x,0x2f2cu+k)==rd(&x,0x208eu+k));
+    a.pc=0xa484u;
+    CHECK(gr_jp_selected_tile_frame(&x,&a));
+    /* Execute the tile tail using the authentic clocked transfer above,
+     * then the shared character loop with the selected entry stack. */
+    a.pc=0xa421u;
+    unsigned glyph_steps=0;
+    while(a.pc!=0x5e52u && glyph_steps++<10000u)
+     CHECK(gr_glyph_loop_execute(&x,&a,&cycles,true,0xdbu) && cycles);
+    CHECK(a.pc==0x5e52u && a.sp==0xddu && gr_jp_selected_extra_frame(&x));
+    ar[0x1dc]^=1; CHECK(!gr_jp_selected_extra_frame(&x)); ar[0x1dc]^=1;
+    CHECK(gr_jsr(&x,&a,0xa48cu) && a.sp==0xdbu &&
+          rd(&x,0x21dc)==0x54u && rd(&x,0x21dd)==0x5eu);
+    unsigned extra_steps=0;
+    while(a.pc!=0xa120u && a.pc!=0xa415u && a.pc!=0x5e55u && extra_steps++<100u)
+     CHECK(gr_extra_glyph_step(&x,&a,&cycles,true,0xdbu) && cycles);
+    CHECK((a.pc==0xa120u || a.pc==0xa415u || a.pc==0x5e55u));
+    if(a.pc!=0x5e55u) {
+     CHECK(a.sp==0xd8u && rd(&x,0x21dcu)==0x54u);
+     /* The nested glyph is a separate owner. Resume its caller with
+      * the original wrapper saves still in their live slots. */
+     a.pc=0x5e55u; a.sp=0xddu;
+    }
+    CHECK(a.sp==0xddu);
+    while(a.pc!=0xd1d5u && extra_steps++<200u) {
+     if(a.pc==0x5e5eu) {
+      CHECK(gr_jp_selected_return_tii(&tia,&x,&a,3u));
+      do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+      while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+      CHECK(r==THERON_NATIVE_TIA_DONE);
+     } else CHECK(gr_jp_selected_return_step(&x,&a,&cycles) && cycles);
+    }
+    CHECK(a.pc==0xd1d5u && a.sp==0xe3u && x.mpr[5]==0x70u);
     wr(&x,0xd1d2u,prior_inline);
    }
    free(vdc);

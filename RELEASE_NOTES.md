@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron selected tile and US second-wrapper return coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected wrapper dispatch and US display glyph transfers. Strict gameplay remains partial.
 
 - Extend native Theron regional glyph returns, presentation dispatch and US divide handling. Strict gameplay remains partial.

@@ -1,11 +1,12 @@
 #ifndef THERON_V1_STARTUP_JP_SELECTED_RETURN_H
 #define THERON_V1_STARTUP_JP_SELECTED_RETURN_H
 #include "theron_v1_startup_nested_glyph.h"
+static inline bool gr_jp_selected_caller_outer(TheronV1SceneColdMappedBus *b);
 /* The selected display uses the same restore code with a distinct
  * enclosing far frame and inline descriptor. */
 static inline bool gr_jp_selected_return_outer(TheronV1SceneColdMappedBus *b)
 {
- return gr_nested_glyph_outer(b,true,0xd9u) &&
+ return (gr_nested_glyph_outer(b,true,0xd9u) || gr_jp_selected_caller_outer(b)) &&
   (b->mpr[5]==0x71u || b->mpr[5]==0x70u) && gr_return_code(b,true) &&
   gr_glyph_hash(b,0x59a3,22,0xf736c13bu);
 }
@@ -13,8 +14,8 @@ static inline bool gr_jp_selected_return_tii(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
 {
  if(!t || t->active || !c || (c->p&0x28u) || c->pc!=0x5e5eu ||
-    c->sp!=0xddu || (ratio!=3u && ratio!=12u) || !gr_jp_selected_return_outer(b) ||
-    b->mpr[5]!=0x71u || !gr_word(b,0x2001,0xd1eau) ||
+    (c->sp!=0xddu && c->sp!=0xdfu) || (ratio!=3u && ratio!=12u) || !gr_jp_selected_return_outer(b) ||
+    b->mpr[5]!=0x71u || (!gr_word(b,0x2001,0xd1eau) && !gr_word(b,0x2001,0xd1d0u)) ||
     !gr_word(b,0x2003,0x5e3du) ||
     !gr_code(b,0x5e5e,(const uint8_t[]){0x73,0x2c,0x2f,0x8e,0x20,0x18,0x00},7)) return false;
  *t=(TheronV1NativeLoadedTia){.src=0x2f2c,.dst=0x208e,.mode=3,
@@ -30,8 +31,8 @@ static inline bool gr_jp_selected_return_step(TheronV1SceneColdMappedBus *b,
  if(c.pc>=0x5e55u && c.pc<=0x5e6cu) {
   unsigned d=c.pc-0x5e3au;
   uint8_t sp=d==27?0xdbu:d<=30?0xdcu:d<=43?0xddu:d<=46?0xdeu:0xdfu;
-  if(c.sp!=sp || b->mpr[5]!=(d<=47?0x71u:0x70u) ||
-     !gr_word(b,0x2001,0xd1eau) || !gr_word(b,0x2003,0x5e3du)) return false;
+  if((c.sp!=sp && c.sp!=(uint8_t)(sp+2u)) || b->mpr[5]!=(d<=47?0x71u:0x70u) ||
+     (!gr_word(b,0x2001,0xd1eau) && !gr_word(b,0x2001,0xd1d0u)) || !gr_word(b,0x2003,0x5e3du)) return false;
   switch(d) {
   case 27: case 30: case 43: case 46:
    if(!gr_pop(b,&c,&c.a)) return false;
@@ -50,7 +51,8 @@ static inline bool gr_jp_selected_return_step(TheronV1SceneColdMappedBus *b,
   }
  } else if(c.pc>=0x59a3u && c.pc<=0x59b6u) {
   unsigned d=c.pc-0x59a3u;
-  if(c.sp!=(d<=13?0xdfu:d<=16?0xe0u:0xe1u) || b->mpr[5]!=0x70u)
+  if((c.sp!=(d<=13?0xdfu:d<=16?0xe0u:0xe1u) &&
+      c.sp!=(d<=13?0xe1u:d<=16?0xe2u:0xe3u)) || b->mpr[5]!=0x70u)
    return false;
   switch(d) {
   case 0: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
@@ -148,6 +150,30 @@ static inline bool gr_jp_selected_wrapper_owns(const TheronV1ColdCpu *c)
   return c->sp==sp;
  }
  return false;
+}
+/* The selected wrapper has a second enclosing JSR, so its tile and
+ * glyph loop retain two extra stack bytes. */
+static inline bool gr_jp_selected_tile_frame(TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c)
+{
+ static const uint8_t code[]={0x73,0x8e,0x20,0x2c,0x2f,0x18,0x00,
+  0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,0x95};
+ return c && !(c->p&0x28u) && (c->sp==0xdbu ||
+  (c->sp==0xd9u && c->pc>=0xa407u && c->pc<=0xa414u)) &&
+  gr_jp_selected_wrapper_frame(b) && b->mpr[5]==0x71u &&
+  gr_word(b,0x21dc,0x5e51u) &&
+  gr_eq(b,0x21e0,b->mpr[4]) && gr_eq(b,0x21e1,0x70u) && gr_word(b,0x2003,0x5e3du) &&
+  gr_code(b,0xa47d,code,sizeof code);
+}
+/* The selected first glyph returns with its saved wrapper registers
+ * two slots above the earlier display caller. */
+static inline bool gr_jp_selected_extra_frame(TheronV1SceneColdMappedBus *b)
+{
+ return gr_jp_selected_wrapper_frame(b) && b->mpr[5]==0x71u &&
+  (gr_word(b,0x21dc,0x5e51u) || gr_word(b,0x21dc,0x5e54u)) &&
+  gr_eq(b,0x21e0,b->mpr[4]) &&
+  gr_eq(b,0x21e1,0x70u) && (gr_word(b,0x2001,0xd1eau) || gr_word(b,0x2001,0xd1d0u)) &&
+  gr_word(b,0x2003,0x5e3du) && gr_return_code(b,true);
 }
 static inline bool gr_jp_selected_wrapper_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)

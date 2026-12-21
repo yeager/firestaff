@@ -2,8 +2,12 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $A47D at frame 3379 and US $5A76 at
+Strict native replay reaches JP $A120 at frame 3379 and US $5A76 at
 frame 3142. Both remain partial with zero native position changes.
+
+Selected JP tile and glyph-loop execution and the US second-wrapper return
+have original-media coverage. The direct US frame guard preserves the
+first-wrapper path.
 
 JP CDDA subchannel symbols and FIFO timing are covered by original-layout
 tests. Both regions have ZIP-backed short-pointer regression tests.
