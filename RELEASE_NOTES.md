@@ -8,6 +8,8 @@
 
 - Preserve the PC 3.4 dead champion status bitmap behind the HUD name.
 
+- Keep DM2 saved-map rendering active when a valid saved record graph grows beyond the original dungeon record count; original-media tests cover the in-memory magic-map and moneybox paths.
+
 - Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
 
 - Restore saved host key bindings on Windows installations without a HOME environment variable.

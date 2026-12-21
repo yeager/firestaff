@@ -4547,9 +4547,18 @@ Keep gameplay parity partial for DOS and SPX v4/v5, and keep Macintosh, Amiga
 and Mega CD partial, until their distinct input owners and original-media
 transaction state are verified.
 The broader DOS moneybox real-media regression now passes its corrected HUD
-pane comparison but fails the later magic-map fixture at stage 4 (`changed=0`).
-Investigate that separate framebuffer parity gap before treating the full
-regression as green.
+pane comparison and its in-memory magic-map panel and overlay fixtures with
+the English original archive. The saved dungeon marks map 0 outdoor even
+though the mounted File_header marks it indoor, so fixture pose selection now
+uses the saved metadata. A saved graph can also have more visible records
+than the original File_header declared; the local scan uses the mutable pool
+capacity as its bound. These synthetic save mutations do not establish an
+unmodified original-executable moneybox or magic-map pixel comparison.
+The separate `dm2_v1_dos_unnamed_save_items_real_media` regression currently
+exits with failure and no diagnostic on the local DOS archive. It fails both
+with and without the saved-map record-count correction, so that failure is
+not caused by this change. Localize its failing assertion before relying on
+the older DONE entry for current green coverage.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:

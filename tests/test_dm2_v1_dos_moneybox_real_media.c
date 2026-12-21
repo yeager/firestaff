@@ -71,9 +71,9 @@ static uint8_t *test_map_unused_record(DM2_V1_SksaveGameLoadOwner *source,
 /* Install a linked pair of teleporters and a creature in the saved map's
  * in-memory owners. The original dungeon and save remain unchanged. */
 static int test_map_teleporter_pair(DM2_V1_SksaveGameLoadOwner *source,
-    DM2_V1_BootProfile *profile, int *origin_x, int *origin_y)
+    int *origin_x, int *origin_y)
 {
-    const DM2_V1_DungeonData *dungeon = profile->dungeon_data;
+    const DM2_V1_DungeonData *dungeon = &source->source_dungeon;
     DM2_V1_SksaveMapRestoreContext context = { &source->map_owner, &source->record_pools };
     int map = source->state.party_map, x = source->state.party_x, y = source->state.party_y;
     uint16_t root, tp[2], act[2], creature;
@@ -129,6 +129,71 @@ static int test_map_teleporter_pair(DM2_V1_SksaveGameLoadOwner *source,
     c[0] = 0xfe; c[1] = 0xff; c[2] = c[3] = 0xff;
     c[4] = (uint8_t)kind; c[5] = 0xff; c[6] = 100;
     *origin_x = ox; *origin_y = y;
+    return 1;
+}
+
+/* SKProject LOCATE_OTHER_LEVEL uses the saved map origins and the saved
+ * c_map tiles when a magic map scouts the next vertical level. */
+static int test_map_vertical_destination(const DM2_V1_SksaveGameLoadOwner *source,
+    int map, int x, int y, int delta, int *out_map, int *out_x, int *out_y)
+{
+    const DM2_V1_DungeonData *dungeon = &source->source_dungeon;
+    DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS] = {0};
+    uint8_t cursor[DM2_V1_MAX_LEVELS + 1];
+    unsigned count = 0;
+    int16_t tx = (int16_t)x, ty = (int16_t)y;
+    int target;
+    int source_world_x, source_world_y;
+    if (map < 0 || map >= dungeon->level_count ||
+        dungeon->level_count > DM2_V1_MAX_LEVELS ||
+        !source->map_owner.raw_body ||
+        source->map_owner.raw_body_size < 44u +
+            (size_t)dungeon->level_count * 16u) return 0;
+    source_world_x = source->map_owner.raw_body[44u + (size_t)map * 16u + 6u];
+    source_world_y = source->map_owner.raw_body[44u + (size_t)map * 16u + 7u];
+    for (int other = 0; other < dungeon->level_count; ++other) {
+        int world_x = source->map_owner.raw_body[44u + (size_t)other * 16u + 6u];
+        int world_y = source->map_owner.raw_body[44u + (size_t)other * 16u + 7u];
+        int lx = x + source_world_x - world_x;
+        int ly = y + source_world_y - world_y;
+        int tile = -1;
+        maps[other].map_id = (uint8_t)other;
+        maps[other].level = dungeon->map_level_number[other];
+        maps[other].world_x = (int16_t)world_x;
+        maps[other].world_y = (int16_t)world_y;
+        maps[other].width = (int16_t)(dungeon->level_widths[other] - 1);
+        maps[other].height = (int16_t)(dungeon->level_heights[other] - 1);
+        maps[other].tile_type_at_local = 7u;
+        if (lx >= 0 && ly >= 0 && lx < dungeon->level_widths[other] &&
+            ly < dungeon->level_heights[other]) {
+            size_t offset = source->map_owner.map_tile_offsets[other] +
+                (size_t)lx * dungeon->level_heights[other] + ly;
+            if (offset < source->map_owner.map_tiles_size)
+                tile = source->map_owner.map_tiles[offset];
+        }
+        if (tile >= 0) maps[other].tile_type_at_local = (uint8_t)(tile >> 5);
+        if ((int)maps[other].level == (int)dungeon->map_level_number[map] + delta)
+            cursor[count++] = (uint8_t)other;
+    }
+    if (!count) return 0;
+    cursor[count] = 0xffu;
+    target = dm2_v1_skproject_locate_other_level(maps,
+        (uint16_t)dungeon->level_count, (int16_t)map, (int16_t)delta,
+        &tx, &ty, cursor, (uint16_t)(count + 1u), 0, NULL, NULL);
+    if (target < 0 || target >= dungeon->level_count) {
+        fprintf(stderr, "map vertical source locator rejected map=%d xy=%d,%d delta=%d candidates=%u\n",
+            map, x, y, delta, count);
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned m = cursor[i];
+            fprintf(stderr, "candidate=%u level=%u world=%d,%d local=%d,%d tile=%u bounds=%d,%d\n",
+                m, maps[m].level, maps[m].world_x, maps[m].world_y,
+                x + source_world_x - maps[m].world_x,
+                y + source_world_y - maps[m].world_y,
+                maps[m].tile_type_at_local, maps[m].width, maps[m].height);
+        }
+        return 0;
+    }
+    *out_map = target; *out_x = tx; *out_y = ty;
     return 1;
 }
 
@@ -248,7 +313,8 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     source->heroes[3].curMP = 10;
     if (source->heroes[3].maxMP < 10) source->heroes[3].maxMP = 10;
     {
-        const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
+        /* Resume replaces File_header map flags with saved dungeon flags. */
+        const DM2_V1_DungeonData *dungeon = &source->source_dungeon;
         int placed = 0;
         for (int level = 0; level < dungeon->level_count && !placed; ++level) {
             if (dm2_v1_dungeon_is_outdoor(dungeon, level)) continue;
@@ -264,6 +330,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
                             level, x + 1, y, &root) || root == 0xfffeu)) continue;
                     if (scout >= 4) {
+                        stair_map = -1;
                         if (!dm2_v1_sksave_map_owner_tile_record_link(
                                 &source->map_owner, level, x, y, &root) ||
                             root != 0xfffeu) continue;
@@ -277,8 +344,13 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                             if (!empty) continue;
                         }
                         for (int other = 0; other < dungeon->level_count; ++other) {
-                            int tx = x + dungeon->map_offset_x[level] - dungeon->map_offset_x[other];
-                            int ty = y + dungeon->map_offset_y[level] - dungeon->map_offset_y[other];
+                            const uint8_t *saved = source->map_owner.raw_body;
+                            size_t source_desc = 44u + (size_t)level * 16u;
+                            size_t other_desc = 44u + (size_t)other * 16u;
+                            if (!saved || other_desc + 16u > source->map_owner.raw_body_size ||
+                                source_desc + 16u > source->map_owner.raw_body_size) continue;
+                            int tx = x + saved[source_desc + 6u] - saved[other_desc + 6u];
+                            int ty = y + saved[source_desc + 7u] - saved[other_desc + 7u];
                             if (dungeon->map_level_number[other] != dungeon->map_level_number[level] + (scout == 6 ? -1 : 1) ||
                                 tx < 0 || ty < 0 || tx >= dungeon->level_widths[other] ||
                                 ty >= dungeon->level_heights[other] ||
@@ -312,7 +384,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         record[7] = (uint8_t)(position >> 8);
     }
     if (scout >= 4) {
-        const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
+        const DM2_V1_DungeonData *dungeon = &source->source_dungeon;
         int map = source->state.party_map;
         size_t offset = source->map_owner.map_tile_offsets[map] +
             (size_t)source->state.party_x * dungeon->level_heights[map] +
@@ -327,10 +399,14 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
             if (target_offset >= source->map_owner.map_tiles_size) goto done;
             source->map_owner.map_tiles[target_offset] = 0x48;
         }
+        if (!test_map_vertical_destination(source,
+                source->state.party_map, source->state.party_x,
+                source->state.party_y, scout == 6 ? -1 : 1,
+                &stair_map, &stair_x, &stair_y)) goto done;
         record[6] = (uint8_t)position; record[7] = (uint8_t)(position >> 8);
     }
     if (scout == 3) {
-        if (!test_map_teleporter_pair(source, launch.profile, &origin_x, &origin_y)) {
+        if (!test_map_teleporter_pair(source, &origin_x, &origin_y)) {
             fprintf(stderr, "teleporter fixture setup failed\n"); goto done;
         }
         stage = 20;
@@ -507,13 +583,21 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         const uint8_t *live;
         uint16_t destination;
         stage = 55;
-        if (!dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28) ||
-            !dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
+        if (!dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28)) {
+            fprintf(stderr, "map vertical click rejected scout=%d\n", scout);
+            goto done;
+        }
+        if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
             !(live = dm2_v1_record_pool_address(pools, 0x2401))) goto done;
         destination = dungeon->words_big_endian ?
             (uint16_t)((live[6] << 8) | live[7]) : (uint16_t)(live[6] | (live[7] << 8));
         if ((destination >> 10) != stair_map || (destination & 31) != stair_x ||
-            ((destination >> 5) & 31) != stair_y) goto done;
+            ((destination >> 5) & 31) != stair_y) {
+            fprintf(stderr, "map vertical destination scout=%d got=%d:%d,%d want=%d:%d,%d\n",
+                scout, destination >> 10, destination & 31, (destination >> 5) & 31,
+                stair_map, stair_x, stair_y);
+            goto done;
+        }
     }
     stage = 54;
     if (!scout) {

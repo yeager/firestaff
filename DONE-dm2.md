@@ -1552,9 +1552,16 @@ in memory. Event 233 withdraws and redeposits through the live pointer route;
 the cursor and coin counts pass both postconditions. This does not prove an
 unmodified original-executable moneybox transaction.
 The retail DOS HUD pixel assertion now checks the source status pane under
-the unfilled bar and the one-pixel black shadow. That stage passes with the
-local original media; the broader moneybox test later fails in an unrelated
-magic-map fixture at stage 4, so the complete test is not green.
+the unfilled bar and the one-pixel black shadow. The magic-map fixtures select
+indoor locations from the saved dungeon metadata and use saved map origins for
+vertical destinations. The saved-map local scan now bounds record visits by
+the mutable pool capacity, since a saved graph may contain more records than
+the original File_header count. The full DOS moneybox real-media regression,
+including all seven magic-map panel variants and six object overlays, passes
+locally with the English original archive and in-memory fixture changes. The
+vertical destination oracle shares the source LOCATE_OTHER_LEVEL helper with
+the runtime, so this test verifies routing and saved geometry, not an
+independent implementation of that locator.
 
 ## 2026-12-15 — New-game spell controls
 
@@ -2126,6 +2133,9 @@ regression verifies that unnamed original slots are accepted while
 out-of-range coordinates remain rejected. At this stage the charged water
 deeper in the 42-item pile remained unreachable through the eight-item
 budget; the following entry records the larger-pile pickup route.
+The current local rerun of this test fails without a diagnostic even at the
+unchanged saved-map record-count guard; see TODO-dm2.md. The earlier passing
+run remains historical evidence, not a current green regression.
 
 ## DM2 DOS large floor pile pickup (2026-12-19)
 
