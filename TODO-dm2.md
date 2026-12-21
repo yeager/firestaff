@@ -5169,10 +5169,25 @@ The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
 The user supplied two DOS dungeon photos with a large blue and grey graphic
 on the left in one view. The palette appears correct. Local New Game captures
-at map 0 `(1,8,north)` through `(1,1,north)` do not reproduce that scene;
-the photographed save or coordinates are needed to identify its tile pass and
-compare an aligned original frame. The start-corridor occlusion regression
-therefore does not prove this later artifact is fixed.
+at map 0 `(1,8)` through `(1,1)` in all four facings (32 presented frames)
+do not reproduce that scene. A scratch-only direct-pose scan then captured
+all 33 map-0 square-type-1 cells in four facings (132 frames); none resembles
+the photographed objects. One direct-pose frame at `(3,4,dir1)` was black,
+so this is a visual search, not proof of navigable-world or map-wide parity.
+The scratch contact sheets and pose index are in
+`.codex-scratch/dm2-map0-scan/`. A further scratch scan captured 3,956
+frames across maps 1–8 and 552 across maps 16–18, covering each
+square-type-1 cell in four directions. None matched the photos. Maps 1–8
+and 18 show rock walls, map 16 is outdoors, and the photographed root-wall
+style occurs on map 0. Direct pose scans can omit progression-dependent
+objects; the ranked sheets in `.codex-scratch/dm2-maps1-8-scan/` and
+`.codex-scratch/dm2-maps16-18-scan/` are search aids, not parity proof.
+A fresh `--game dm2` auto-discovery launch chose
+the same local DOS English archive as an explicit `--platform pc --data-dir`
+launch, and their first four New Game RGB frames matched byte for byte.
+The photographed save or coordinates are still needed to identify its tile
+pass and compare an aligned original frame. The start-corridor occlusion
+regression therefore does not prove this later artifact is fixed.
 
 The former DOS `test_dm2_v1_dos_door_button_real_media` failed at its alcove
 viewport-pixel assertion on the earlier main baseline. Its first DB3
@@ -5263,6 +5278,19 @@ click picks up the whole record, preserving the remaining tile chain and
 leaving the chest closed. This is the source fallback, not an empty-chest
 opening test. A loadable empty chest, full-capacity rejection, rollback
 failures, save/reload and original-executable pixel parity remain open.
+An attempted original DOS EN `SKSAVE2.BAK` empty-chest regression found
+DB9 `0x240f` at map 18 `(3,5)` with an empty child list, CLS2 1 and a
+loadable `0x14/1/0x48` image. The visible M11 click target was accepted,
+but `dm2_v1_runtime_click_floor_chest` rejected it: the saved tile chain
+failed `dm2_runtime_record_chain_mirrors_complete`, and the eight-byte
+record-pool/raw chest mirror differed. This does not establish a valid
+empty-chest transaction. `dm2_v1_boot_prepare_sksave_resume_path` binds
+the saved owner to a clone of the mounted dungeon and validates tile types;
+`dm2_v1_runtime_commit_source_game_load` then transfers the saved record
+pools but leaves `profile->dungeon_data` pointing at mounted raw records.
+Materialize and validate a saved dungeon mirror from the saved map tiles,
+ground-stack heads and record pools before admitting saved-world clicks;
+retain the mirror guard.
 The Macintosh adjacent-table bytes remain unverified; its existing
 narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
 wall-ornament entries without F9 through the frame plan. Visible ornaments
