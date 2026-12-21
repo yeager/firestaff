@@ -341,6 +341,8 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             const Nexus_V1_DgnStructure3Face *face;
             Nexus_V1_DgnStructure3Face ground_face;
             Nexus_V1_SceneFaceCandidate candidate = {0};
+            Nexus_V1_SceneVdp1Bank floor_bank;
+            const Nexus_V1_SceneVdp1Bank *draw_bank = bank;
             Nexus_V1_SceneVdp1RasterState draw_state = *state;
             Nexus_V1_SceneVdp1PacketState draw_packet = *packet;
             Nexus_V1_SceneVdp1RasterReceipt rr;
@@ -352,7 +354,22 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             if (entry->submission_pass > 1 ||
                 (last >= 0 && entry->submission_pass < q->faces[last].submission_pass)) return 0;
             face = &entry->face;
-            if (!entry->flat && (entry->node_index == ground_node || entry->generated_grid)) {
+            if (!entry->flat && entry->floor_texture) {
+                size_t base, offset;
+                /* The queued face names its original Structure2 image. Rebase
+                 * the descriptor view to that source's first scene slot. */
+                if (!bank->descriptors || entry->face.fill_selector > 0xffu ||
+                    entry->texture.descriptor_index < entry->face.fill_selector) return 0;
+                base = entry->texture.descriptor_index - entry->face.fill_selector;
+                if (base < bank->first) return 0;
+                offset = base - bank->first;
+                if (offset >= bank->count || offset > SIZE_MAX / 10u) return 0;
+                floor_bank = *bank;
+                floor_bank.first = (uint16_t)base;
+                floor_bank.count -= offset;
+                floor_bank.descriptors += offset * 10u;
+                draw_bank = &floor_bank;
+            } else if (!entry->flat && (entry->node_index == ground_node || entry->generated_grid)) {
                 candidate.path = NEXUS_V1_FACE_TEXTURED;
                 candidate.texture = entry->texture;
                 if (!nexus_v1_scene_ground_texture_face(face, &candidate, ground_base,
@@ -370,7 +387,7 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             if (entry->flat) {
                 if (!rasterize_flat(scratch, entry, shading, &draw_state, &rr)) return 0;
             } else if (!rasterize(NULL, scratch, dgn, dgn_size, verified,
-                    face, &entry->texture, bank, &draw_packet, &draw_state, workspace, &rr, 1))
+                    face, &entry->texture, draw_bank, &draw_packet, &draw_state, workspace, &rr, 1))
                 return 0;
             ++result.commands;
             result.pixels_written += (size_t)rr.pixels_written;

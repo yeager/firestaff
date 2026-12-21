@@ -177,3 +177,10 @@ composes its matrix with the owning parent. The node's traversal order is
 initialized to zero at `060169d4`. The transform witness checks this header
 against the retail instructions and compares 96 controlled node compositions
 with the shared scene transform.
+
+`nexus_v1_floor_texture_queue_append` retains the source image index beside
+the global descriptor in the depth queue. The VDP1 queue rasterizer rebases
+the descriptor view for this source before checking image and palette bytes.
+The retail-data test compares queued rendering with direct bank rendering for
+both LEV08 slots and requires visible pixels. The scene traversal still needs
+to supply these nodes in their retail submission order.

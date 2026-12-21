@@ -87,3 +87,29 @@ int nexus_v1_floor_texture_candidate(const uint8_t temporary[24],
     *output = result;
     return 1;
 }
+
+int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t node_index,
+    const uint8_t temporary[24], const Nexus_V1_FloorTexturePlacement *placement,
+    uint16_t resource_base, const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *state, int backfaces_enabled,
+    uint32_t depth_mode, int32_t near_depth, int32_t shift)
+{
+    Nexus_V1_FloorTextureCandidate candidate;
+    size_t first;
+    if (!queue || !nexus_v1_floor_texture_candidate(temporary, placement, resource_base,
+            projection, state, &candidate)) return 0;
+    if (candidate.candidate.path == NEXUS_V1_FACE_FLAT ||
+        candidate.candidate.path == NEXUS_V1_FACE_OTHER_PATH ||
+        (candidate.candidate.path == NEXUS_V1_FACE_TEXTURED && !candidate.source_face_valid))
+        return 0;
+    first = queue->count;
+    if (!nexus_v1_scene_draw_queue_append(queue, node_index, 4, 1, projection,
+            &candidate.candidate, backfaces_enabled, depth_mode, near_depth, shift)) return 0;
+    for (size_t i = first; i < queue->count; ++i) {
+        /* The queue retains the global command descriptor and the local
+         * Structure2 selector used to verify the source image at raster time. */
+        queue->faces[i].floor_texture = 1;
+        queue->faces[i].face = candidate.source_face;
+    }
+    return 1;
+}

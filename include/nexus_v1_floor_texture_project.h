@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_project_node.h"
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_scene_depth_bucket.h"
 
 /* Compose the type-two node's view matrix with its owning scene parent.
  * The position must have been resolved for this temporary record. */
@@ -36,5 +37,13 @@ int nexus_v1_floor_texture_candidate(const uint8_t temporary[24],
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *state,
     Nexus_V1_FloorTextureCandidate *output);
+
+/* Append a projected floor texture with its source image identity retained
+ * for rasterization. The caller supplies the scene's depth state. */
+int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t node_index,
+    const uint8_t temporary[24], const Nexus_V1_FloorTexturePlacement *placement,
+    uint16_t resource_base, const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *state, int backfaces_enabled,
+    uint32_t depth_mode, int32_t near_depth, int32_t shift);
 
 #endif

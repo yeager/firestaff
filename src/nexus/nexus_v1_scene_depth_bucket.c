@@ -296,6 +296,7 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                  * node precedes the second pass within a depth bucket. */
                 entry->submission_pass = i >= faces / 2u;
                 entry->generated_grid = 0;
+                entry->floor_texture = 0;
                 entry->flat = candidates[i].path == NEXUS_V1_FACE_FLAT;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];

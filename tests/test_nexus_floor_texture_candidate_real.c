@@ -1,5 +1,6 @@
 #include "nexus_v1_floor_texture_project.h"
 #include "nexus_v1_scene_texture_upload.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +59,7 @@ int main(void)
         state.bank.descriptors = descriptor;
         state.bank.count = 1;
         state.bank.first = selector;
+        state.bank.colour_base = 0xe000u;
         if (!nexus_v1_floor_texture_project(temp, matrix, direction, 1, 0x200000,
                 0, 0, 160, 112, &p) ||
             !nexus_v1_floor_texture_candidate(temp, &placement, base, &p, &state, &candidate) ||
@@ -66,6 +68,60 @@ int main(void)
         saved = candidate;
         if (nexus_v1_floor_texture_candidate(temp, &placement, (uint16_t)(base+1u), &p,
                 &state, &candidate) || memcmp(&saved, &candidate, sizeof(candidate))) goto done;
+        {
+            const int32_t negative_view[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,-0x50000};
+            int16_t heads[8], tails[8], links[4];
+            Nexus_V1_SceneQueuedFace queued[4];
+            Nexus_V1_SceneDrawQueue queue;
+            if (!nexus_v1_floor_texture_project(temp, negative_view, direction, -0x100000,
+                    0x200000, 0, 0, 160, 112, &p) ||
+                !nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8, links, queued, 4) ||
+                !nexus_v1_floor_texture_queue_append(&queue, 3, temp, &placement, base, &p,
+                    &state, 1, 0, -0x60000, 16) || queue.count != 1 ||
+                !queued[0].floor_texture || queued[0].face.fill_selector != placement.image_id ||
+                queued[0].texture.descriptor_index != selector) goto done;
+            {
+                Nexus_V1_SceneVdp1WordSurface *a = calloc(1, sizeof(*a));
+                Nexus_V1_SceneVdp1WordSurface *b = calloc(1, sizeof(*b));
+                Nexus_V1_SceneVdp1WordSurface *scratch = calloc(1, sizeof(*scratch));
+                uint8_t *bank_bytes = calloc((size_t)selector + 1u, 10u);
+                uint8_t *pixels = malloc(0x80000), *packed = malloc(0x80000);
+                uint8_t *vram_le = calloc(1, 0x80000);
+                Nexus_V1_SceneVdp1RasterWorkspace ws = {pixels, 0x80000, packed, 0x80000};
+                Nexus_V1_SceneVdp1RasterState rs = {0};
+                Nexus_V1_SceneVdp1PacketState ps = {0};
+                Nexus_V1_SceneVdp1RasterReceipt single;
+                Nexus_V1_SceneVdp1BatchReceipt batch;
+                Nexus_V1_SceneVdp1Bank bank, local;
+                int rendered = 0;
+                if (a && b && scratch && bank_bytes && pixels && packed && vram_le) {
+                    memcpy(bank_bytes + (size_t)selector * 10u, descriptor, 10);
+                    bank = (Nexus_V1_SceneVdp1Bank){bank_bytes, (size_t)selector + 1u, 0,
+                        0x70000, vram, 0x80000};
+                    local = bank;
+                    local.descriptors += (size_t)base * 10u;
+                    local.count -= base;
+                    local.first = base;
+                    rs.state_verified = rs.source_palette_active = rs.single_density = 1;
+                    rs.local_x = 160; rs.local_y = 112;
+                    rs.sys_clip_h = rs.user_clip_x1 = 319;
+                    rs.sys_clip_v = rs.user_clip_y1 = 223;
+                    rs.user_clip_verified = rs.even_odd_verified = rs.vram_verified = 1;
+                    rs.vram_le = vram_le; rs.vram_size = 0x80000;
+                    memset(a->command_owner, 0xff, sizeof(a->command_owner));
+                    memset(b->command_owner, 0xff, sizeof(b->command_owner));
+                    rendered = nexus_v1_scene_vdp1_rasterize_bank_words(b, dgn, 303104, 1,
+                        &queued[0].face, &queued[0].texture, &local, &ps, &rs, &ws, &single) &&
+                        single.pixels_written > 0 &&
+                        nexus_v1_scene_vdp1_rasterize_queue(a, scratch, dgn, 303104, 1,
+                            &bank, &queue, 3, 0, 0, &ps, &rs, &ws, &batch) &&
+                        batch.commands == 1 && !memcmp(a, b, sizeof(*a));
+                }
+                free(vram_le); free(packed); free(pixels); free(bank_bytes);
+                free(scratch); free(b); free(a);
+                if (!rendered) goto done;
+            }
+        }
     }
     ok = 1;
 done:
