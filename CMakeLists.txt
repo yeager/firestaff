@@ -78356,6 +78356,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_sh2_trig.c
         src/nexus/nexus_v1_scene_mesh_bind.c
         src/nexus/nexus_v1_relocated_scene_directory.c
+        src/nexus/nexus_v1_scene_material_binding.c
         src/nexus/nexus_v1_flat_scene_placement.c
         src/nexus/nexus_v1_floor_decoration_placement.c
         src/nexus/nexus_v1_structure1e_placement.c
