@@ -4360,6 +4360,46 @@ int main(int argc, char **argv)
                                                                     0x100000u, 1, &live_window, live_nodes, n12 + 1u,
                                                                     order12, 256, &count12) || !count12) return 243;
                                                             if (order12[0].kind != 0u) return 245;
+                                                            {
+                                                                uint32_t first_slot, total_slots, slot, slots;
+                                                                uint8_t temporary[24] = {0};
+                                                                const int32_t matrix[12] = {65536,0,0,0,
+                                                                    0,65536,0,0, 0,0,-65536,0x50000};
+                                                                const int32_t direction12[3] = {0,0,65536};
+                                                                Nexus_V1_SceneBankCandidateState clipped = level_candidates;
+                                                                Nexus_V1_SceneDrawQueue single;
+                                                                Nexus_V1_SceneQueuedFace face[1];
+                                                                int16_t h[1], t[1], l[1];
+                                                                uint32_t context12 = longword(parts12[0] + 0x6457c);
+                                                                if (!nexus_v1_scene_slot_layout(game_scene.dgn,
+                                                                        (size_t)game_scene.dgn_size, &first_slot, &total_slots) ||
+                                                                    context12 < 0x06000000u || context12 > 0x060fffd4u) return 251;
+                                                                slots = longword(parts12[0] + context12 - 0x06000000u + 0x28u);
+                                                                if (slots < 0x06000000u || slots > 0x06100000u ||
+                                                                    (uint64_t)total_slots * 20u > 0x06100000u - slots) return 251;
+                                                                slot = first_slot;
+                                                                while (slot < total_slots && parts12[0][slots - 0x06000000u + slot * 20u] == 0x11u)
+                                                                    ++slot;
+                                                                if (order12[0].record_index >= total_slots - slot ||
+                                                                    !nexus_v1_structure1f12_from_work_ram(parts12[0], 0x100000u, 1,
+                                                                        slots + (slot + order12[0].record_index) * 20u, temporary) ||
+                                                                    !nexus_v1_structure1f12_project(temporary, matrix, direction12,
+                                                                        1, 0x200000, 0, 0, 160, 112, &ba) ||
+                                                                    !nexus_v1_scene_draw_queue_init(&single, h, t, 1, l, face, 1)) return 251;
+                                                                clipped.retain_clipped = 1;
+                                                                clipped.global_descriptors = parts12[0] + 0x4be44u;
+                                                                clipped.global_descriptor_count = 0x800u;
+                                                                for (unsigned j = 0; j < 4; ++j) {
+                                                                    ba.screen[j][0] = (uint16_t)(j & 1u ? 200 : -200);
+                                                                    ba.screen[j][1] = (uint16_t)(10u + j);
+                                                                    ba.camera[j].z = -0x10000;
+                                                                }
+                                                                ba.flags[0] = 0;
+                                                                if (!nexus_v1_structure1f12_queue_append(&single, 0, temporary,
+                                                                        (uint16_t)(temporary[6] << 8 | temporary[7]), 0,
+                                                                        &ba, &clipped, 1, 0, -0x60000, 16) ||
+                                                                    single.count != 1 || !face[0].clipped_submission) return 251;
+                                                            }
                                                             if (!dump_queue(getenv("FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"),
                                                                     &queue, &shade)) return 250;
                                                             {

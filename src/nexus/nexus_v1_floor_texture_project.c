@@ -117,7 +117,10 @@ static int cache_candidate(const Nexus_V1_FloorTextureCache *cache, uint16_t sel
         !nexus_v1_scene_ground_bank_candidates(&counts, p, state, &result.candidate, 1, &count) ||
         count != 1) return 0;
     if (result.candidate.path == NEXUS_V1_FACE_TEXTURED) {
-        if (result.candidate.texture.descriptor_index != selector) return 0;
+        /* A clipped command uses the clipper's control value to address the
+         * global descriptor table. Its source image still belongs to this slot. */
+        if (!result.candidate.clipped_submission &&
+            result.candidate.texture.descriptor_index != selector) return 0;
         result.source_face = *face;
         result.source_face.fill_selector = image_id;
         result.source_face_valid = 1;
