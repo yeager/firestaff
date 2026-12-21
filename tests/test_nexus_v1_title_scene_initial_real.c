@@ -352,7 +352,14 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         nexus_v1_title_scene_bootstrap(before, 555144, level, 147456, 0, before,
             0x100000, 0x060c8000, 0x060ff200)) goto done;
     for (size_t i = 0; i < 0x100000; ++i) if (before[i]) goto done;
-    ok = nexus_v1_title_scene_bootstrap(dm, 555144, level, 147456, 0, before,
+    if (!nexus_v1_title_scene_bootstrap(dm, 555144, level, 147456, 0, before,
+            0x100000, 0x060c8000, 0x060ff200) || memcmp(before, ram, 0x100000))
+        goto done;
+    /* Entry states zero and one take the same source branch. The
+     * dispatcher retains the actual caller-supplied state. */
+    store_longword(ram + 0x4be2c, 1);
+    memset(before, 0, 0x100000);
+    ok = nexus_v1_title_scene_bootstrap(dm, 555144, level, 147456, 1, before,
             0x100000, 0x060c8000, 0x060ff200) && !memcmp(before, ram, 0x100000);
 done:
     free(before);
