@@ -70,11 +70,17 @@ SH-2 `060160ac` through `060162b0`. It preserves signed placement offsets,
 the wrapped resource index, rotation, extents and command flags. The two
 resource offsets come from the live words at `06049b0a` and the address
 pointed to by `06064630`. The output is a 24-byte temporary record. It has
-yet to be projected and submitted for drawing.
+yet to be submitted for drawing.
 The work-RAM entry point resolves both offsets and validates the slot and
 pointer spans against the supplied authenticated snapshot.
+
+The horizontal position helper applies the retail cell-center and signed
+offset arithmetic at `060139f8` and `06013ac0`. It returns 16.16 X and Z.
+The height, camera projection, clipping and draw submission remain separate.
 
 Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
 NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library
 containing the initializer. The witness executes the retail instructions for
 both captured slots and checks signed offsets and wrapping with altered inputs.
+It also compares the horizontal coordinates against the corresponding SH-2
+instruction sequences.

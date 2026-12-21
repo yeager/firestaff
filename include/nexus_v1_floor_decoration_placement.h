@@ -48,6 +48,10 @@ int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
  * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
 int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
     int verified, uint32_t slot_address, uint8_t node[24]);
+/* Resolve the horizontal 16.16 coordinates of a type-two temporary record.
+ * The caller supplies the owning grid cell. Height is resolved separately. */
+int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, int32_t xz[2]);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */

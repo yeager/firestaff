@@ -39,6 +39,8 @@ class FloorMachine(ContextMachine):
             self.t = r[n] == r[m]
         elif op & 0xf00f == 0x600f:
             r[n] = signed(r[m] & 65535, 16) & MASK
+        elif op & 0xf00f == 0x000d:
+            r[n] = signed(self.read((r[0] + r[m]) & MASK, 2), 16) & MASK
         else:
             super().plain(pc)
 
@@ -56,16 +58,22 @@ def main():
     start, end = 0x060160ac, 0x060162b2
     if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
         raise ValueError("Initializer code differs")
+    for begin, stop in ((0x060139f8, 0x06013a18), (0x06013ac0, 0x06013afa)):
+        if ram[begin-BASE:stop-BASE] != dm[begin-CODE:stop-CODE]:
+            raise ValueError("Position code differs")
     native = C.CDLL(str(args.native_library.resolve())).nexus_v1_floor_texture_node_initialize
     native.argtypes = [C.c_void_p, C.c_int16, C.c_int16, C.c_void_p]
     native.restype = C.c_int
+    position = C.CDLL(str(args.native_library.resolve())).nexus_v1_floor_texture_node_position_xz
+    position.argtypes = [C.c_void_p, C.c_uint, C.c_uint, C.POINTER(C.c_int32)]
+    position.restype = C.c_int
     for slot_index in (23, 24):
         for variant in (False, True):
             machine = FloorMachine(ram)
             slot = 0x06064dd4 + slot_index * 20
             if variant:
                 # Change the captured inputs to exercise signed offsets and wrapping.
-                for offset, value in ((4, 0x80), (5, 0x7f), (6, 21), (7, 0xe2),
+                for offset, value in ((2, 63), (3, 0), (4, 0x80), (5, 0x7f), (6, 21), (7, 0xe2),
                                       (8, 24), (9, 40)):
                     machine.write(slot + offset, 1, value)
                 machine.write(0x06049b0a, 2, 0xfff0)
@@ -84,6 +92,21 @@ def main():
             source = C.create_string_buffer(slot_bytes, 20)
             if not native(source, resource, texture, dest) or dest.raw != expected:
                 raise ValueError(f"Native initializer differs for slot {slot_index}")
+            stack, target = 0x060fe000, 0x060fd000
+            gx, gz = slot_bytes[2], slot_bytes[3]
+            machine.write(stack + 32, 4, int.from_bytes(expected[:4], "big"))
+            machine.write(stack + 8, 4, gx)
+            machine.write(stack + 12, 4, gz)
+            machine.r[15], machine.r[14], machine.r[10] = stack, target, 0
+            machine.run(0x060139f8, {0x06013a18})
+            machine.run(0x06013ac0, {0x06013afa})
+            expected_xz = [machine.read(target + offset, 4) for offset in (12, 20)]
+            xz = (C.c_int32 * 2)()
+            if not position(dest, gx, gz, xz) or [v & MASK for v in xz] != expected_xz:
+                raise ValueError("Native horizontal position differs from SH-2")
+            before_xz = bytes(xz)
+            if position(dest, 64, gz, xz) or bytes(xz) != before_xz:
+                raise ValueError("Invalid grid cell was not rejected atomically")
             dest[20] = b"\x01"
             before = dest.raw
             if native(source, resource, texture, dest) or dest.raw != before:
