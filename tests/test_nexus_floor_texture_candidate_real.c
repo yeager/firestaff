@@ -5,6 +5,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+static uint32_t read_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void write_long(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24); p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8); p[3] = (uint8_t)value;
+}
+
 static uint8_t *read_verified(const char *path, size_t size, uint64_t expected)
 {
     FILE *f = fopen(path, "rb");
@@ -25,13 +36,15 @@ int main(void)
 {
     const char *rp = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08_RAM");
     const char *dp = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
-    uint8_t *ram, *dgn, *vram;
+    const char *mp = getenv("FIRESTAFF_NEXUS_DM_BIN");
+    uint8_t *ram, *dgn, *dm, *vram;
     int ok = 0;
-    if (!rp || !dp) return 77;
+    if (!rp || !dp || !mp) return 77;
     ram = read_verified(rp, 0x100000, UINT64_C(0x771b5f84d4f78f6e));
     dgn = read_verified(dp, 303104, UINT64_C(0x48eb598f0abaa771));
+    dm = read_verified(mp, 555144, UINT64_C(0x8d82bb551f4c5b67));
     vram = calloc(1, 0x80000);
-    if (!ram || !dgn || !vram) goto done;
+    if (!ram || !dgn || !dm || !vram) goto done;
     for (unsigned slot = 23; slot <= 24; ++slot) {
         const uint8_t *s = ram + 0x64dd4 + 20u * slot;
         uint8_t temp[24] = {0}, descriptor[10];
@@ -122,10 +135,63 @@ int main(void)
                 if (!rendered) goto done;
             }
         }
+        {
+            /* The captured slots lie outside the captured window. Select a
+             * controlled window and flat bounds around the real slot data. */
+            uint8_t *controlled = malloc(0x100000);
+            Nexus_V1_FloorTexturePosition position;
+            Nexus_V1_FloorTextureLiveInput input = {0};
+            int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+            int16_t heads[8], tails[8], links[4];
+            Nexus_V1_SceneQueuedFace queued[4];
+            Nexus_V1_SceneDrawQueue queue;
+            int admitted = 0;
+            if (controlled) {
+                uint32_t grid;
+                memcpy(controlled, ram, 0x100000);
+                grid = read_long(controlled + 0xc8014);
+                if (grid >= 0x06000000u && grid <= 0x060f8000u) {
+                    for (unsigned z = 21; z <= 22; ++z) {
+                        uint8_t *cell = controlled + (grid - 0x06000000u) + (z*64u+41u)*8u;
+                        cell[1] &= (uint8_t)~0x20u;
+                        cell[4] &= (uint8_t)~0x40u;
+                    }
+                    write_long(controlled + 0x64640, 41);
+                    write_long(controlled + 0x64644, 21);
+                    write_long(controlled + 0x64648, 1);
+                    write_long(controlled + 0x6464c, 2);
+                    write_long(controlled + 0xfd018, 0x060fd100);
+                    write_long(controlled + 0xfd108, 0x060fd200);
+                    memset(controlled + 0xfd200, 0, 96);
+                    if (nexus_v1_floor_texture_position_from_work_ram(
+                            dm, 555144, controlled, 0x100000, 1, 0x060fd000,
+                            temp, placement.grid_x, placement.grid_z, &position)) {
+                        parent[3] = -position.xyz[0];
+                        parent[7] = -position.xyz[1];
+                        parent[11] = -position.xyz[2] - 0x50000;
+                        input.dgn = dgn; input.dgn_size = 303104;
+                        input.dm = dm; input.dm_size = 555144;
+                        input.ram = controlled; input.ram_size = 0x100000; input.verified = 1;
+                        input.parent_address = 0x060fd000; input.record_index = slot - 19u;
+                        input.node_index = 3; input.parent_view = parent; input.direction = direction;
+                        input.depth_min = -0x100000; input.depth_max = 0x200000;
+                        input.dividend_x = 160; input.dividend_y = 112;
+                        input.backfaces_enabled = 1; input.near_depth = -0x60000; input.shift = 16;
+                        admitted = nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8,
+                            links, queued, 4) && nexus_v1_floor_texture_enqueue_live(&input,
+                            &p, &state, &queue) && queue.count == 1 && queued[0].floor_texture &&
+                            queued[0].face.fill_selector == placement.image_id;
+                    }
+                }
+            }
+            free(controlled);
+            if (!admitted) goto done;
+        }
     }
     ok = 1;
 done:
     free(vram);
+    free(dm);
     free(dgn);
     free(ram);
     if (!ok) fprintf(stderr, "Floor texture candidate verification failed\n");

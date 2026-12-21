@@ -46,4 +46,24 @@ int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t
     const Nexus_V1_SceneBankCandidateState *state, int backfaces_enabled,
     uint32_t depth_mode, int32_t near_depth, int32_t shift);
 
+typedef struct {
+    const uint8_t *dgn, *dm, *ram;
+    size_t dgn_size, dm_size, ram_size;
+    int verified;
+    uint32_t parent_address, record_index, node_index;
+    const int32_t *parent_view, *direction;
+    int32_t depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y;
+    int backfaces_enabled;
+    uint32_t depth_mode;
+    int32_t near_depth, shift;
+} Nexus_V1_FloorTextureLiveInput;
+
+/* Resolve one live S1F slot through placement, scene transform, projection
+ * and queue admission. The caller establishes traversal order and binds the
+ * parent, projection and bank to the same authenticated scene snapshot.
+ * Projection scratch may change on failure. */
+int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *input,
+    Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue);
+
 #endif

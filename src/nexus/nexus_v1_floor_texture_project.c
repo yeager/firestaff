@@ -1,9 +1,15 @@
 #include "nexus_v1_floor_texture_project.h"
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_scene_placement_list.h"
 
 static uint16_t word(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static uint32_t longword(const uint8_t *p)
+{
+    return ((uint32_t)word(p) << 16) | word(p + 2);
 }
 
 int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
@@ -112,4 +118,44 @@ int nexus_v1_floor_texture_queue_append(Nexus_V1_SceneDrawQueue *queue, uint32_t
         queue->faces[i].face = candidate.source_face;
     }
     return 1;
+}
+
+int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in,
+    Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t context, slots, first, total;
+    uint64_t address;
+    uint8_t temporary[24] = {0};
+    Nexus_V1_FloorTexturePlacement placement;
+    Nexus_V1_FloorTexturePosition position;
+    int32_t view[12];
+    uint16_t resource_base;
+    if (!in || !in->verified || !in->ram || in->ram_size != 0x100000u ||
+        !in->parent_view || !in->direction || !projection || !bank || !queue ||
+        !nexus_v1_scene_slot_layout(in->dgn, in->dgn_size, &first, &total)) return 0;
+    context = longword(in->ram + 0x6457c);
+    if ((context & 3u) || context < base || context - base > in->ram_size - 0x2cu ||
+        in->record_index >= total - first) return 0;
+    slots = longword(in->ram + (context - base) + 0x28u);
+    address = (uint64_t)slots + ((uint64_t)first + in->record_index) * 20u;
+    if (address > UINT32_MAX || (address & 3u) || address < base ||
+        address - base > in->ram_size - 20u ||
+        !nexus_v1_floor_texture_live(in->dgn, in->dgn_size, in->record_index,
+            in->ram + (size_t)(address - base), &placement) ||
+        !nexus_v1_floor_texture_node_from_work_ram(in->ram, in->ram_size, 1,
+            (uint32_t)address, temporary) ||
+        !nexus_v1_floor_texture_position_from_work_ram(in->dm, in->dm_size,
+            in->ram, in->ram_size, 1, in->parent_address, temporary,
+            placement.grid_x, placement.grid_z, &position) ||
+        !nexus_v1_floor_texture_transform(temporary, &position, in->dm, in->dm_size,
+            in->parent_view, view) ||
+        !nexus_v1_floor_texture_project(temporary, view, in->direction,
+            in->depth_min, in->depth_max, in->scale_x, in->scale_y,
+            in->dividend_x, in->dividend_y, projection)) return 0;
+    resource_base = (uint16_t)(word(temporary + 6) - placement.image_id);
+    return nexus_v1_floor_texture_queue_append(queue, in->node_index, temporary,
+        &placement, resource_base, projection, bank, in->backfaces_enabled,
+        in->depth_mode, in->near_depth, in->shift);
 }

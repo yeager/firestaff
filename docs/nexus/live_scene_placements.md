@@ -184,3 +184,11 @@ the descriptor view for this source before checking image and palette bytes.
 The retail-data test compares queued rendering with direct bank rendering for
 both LEV08 slots and requires visible pixels. The scene traversal still needs
 to supply these nodes in their retail submission order.
+
+`nexus_v1_floor_texture_enqueue_live` connects one selected live slot to
+the placement, transform, projection and queue operations. The caller supplies
+the matching scene parent, projection state and descriptor bank. Selection and
+ordering remain the scene traversal's responsibility. The integration test
+uses the captured LEV08 slots with a controlled window and flat bounds because
+the captured slots lie outside the captured window. It requires the retail
+DM.BIN through `FIRESTAFF_NEXUS_DM_BIN`.
