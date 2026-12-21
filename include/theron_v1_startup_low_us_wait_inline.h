@@ -15,8 +15,7 @@ static inline bool lub_wait_inline_step(TheronV1SceneColdMappedBus *b,
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0) return false;
- for(unsigned i=0;i<sizeof outer;i++)
-  if(!lub_eq(b,(uint16_t)(0x21eau+i),outer[i])) return false;
+ if(!lub_wait_outer_frame(b,outer,sizeof outer)) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0x490au+i),code[i])) return false;
  if(!lub_eq(b,0x4917,0xfa) || !lub_eq(b,0x4918,0x60) ||

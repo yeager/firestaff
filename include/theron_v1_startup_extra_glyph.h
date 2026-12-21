@@ -15,7 +15,7 @@ static inline bool gr_extra_glyph_step(TheronV1SceneColdMappedBus *b,
 {
  uint16_t w=jp?0x5e3a:0x5e60, base=jp?0xa48c:0xa319;
  if(!cpu || !cycles || (cpu->p&0x28u) || !b || b->mpr[5]!=0x71u ||
-    (entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u) ||
+    (entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u && entry_sp!=0xd9u) ||
     (!jp && entry_sp==0xe6u && !lus_copy_outer(b)) ||
     !gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp+1u)),w+26u) ||
     !gr_code(b,w+24u,(const uint8_t[]){0x20,jp?0x8c:0x19,jp?0xa4:0xa3},3) ||

@@ -108,7 +108,7 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_game_abi_power_init(power,valid,profile,0,8));
     /* Paired $4002 captures report 6/102 high-speed CPU ticks
      * into the line (US/JP), with all IRQs enabled and none pending. */
-    bool jp=strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0;
+    bool jp=theron_v1_cd_media_region(m2)==1;
     assert(theron_v1_native_game_abi_power_init(power,valid,profile,jp ? 306u : 18u,0));
     /* Paired upstream $4002 captures used a held RUN sample.
      * These inputs describe this capture timeline only. */
@@ -116,7 +116,7 @@ int main(int argc,char **argv)
     assert(!theron_v1_native_game_entry_io_init(&power->bus,NULL));
     assert(theron_v1_native_game_entry_io_init(&power->bus,&io));
     assert(power->cpu.pc==0x4002 && power->cpu.p==0x81);
-    assert(power->line.display->scan.line==(strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN)==0 ? 228u : 221u));
+    assert(power->line.display->scan.line==(theron_v1_cd_media_region(m2)==1 ? 228u : 221u));
     assert(power->line.display->scan.display_height==240);
     assert(power->line.display->scan.vblank_counter==257);
     assert(vdc->ports.registers[5]==0x88 && vdc->ports.selected==2 && control==4);
@@ -738,12 +738,19 @@ int main(int argc,char **argv)
     project(&host->bus,t2,n2,jp,iso,0x68,init.mapper_pc,sizeof init.mapper,2);
     project(&host->bus,t2,n2,jp,iso,0x6f,0xd570,sizeof init.first,6);
     project(&host->bus,t2,n2,jp,iso,0x6d,0xc000,8192,6);
+    project(&host->bus,t2,n2,jp,iso,0x68,jp?0x47d3u:0x47d9u,15,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,jp?0x4835u:0x483bu,6,2);
     project(&host->bus,t2,n2,jp,iso,0x74,0x6000,8192,3);
     host->bus.mpr[6]=0x6b;
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x2929,0));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f1,0x66));
+    assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f2,0x40));
+    host->bus.mpr[6]=0x69;
     host->bus.mpr[2]=0x80;
     assert(!theron_v1_native_game_timed_scene_main_handoff(&game,host->cpu.p));
     host->bus.mpr[2]=0x68;
     assert(theron_v1_native_game_timed_scene_main_handoff(&game,host->cpu.p));
+    game.direction_source.jp=jp; /* Region for the controlled main/far fixture. */
     bool main_reached=false;
     for (unsigned i=0;i<1000;i++) {
         uint16_t vector=0;
@@ -755,7 +762,7 @@ int main(int argc,char **argv)
             ++main_calls;
             if (main_calls==1) assert(host->cpu.pc==0x411f);
             if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x45dd : 0x45e3));
-            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
+            if (main_calls==3) assert(host->cpu.pc==(jp ? 0x4f6e : 0x4f73));
             assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
             uint64_t paused=timed->audio->line->master.elapsed_master;
             assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==

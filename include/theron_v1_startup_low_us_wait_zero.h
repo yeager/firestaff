@@ -14,8 +14,7 @@ static inline bool lub_wait_zero_frame(TheronV1SceneColdMappedBus *b,
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[3]<0x68 ||
     b->mpr[3]>0x87 || b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
     b->mpr[7]!=0) return false;
- for(unsigned i=0;i<sizeof outer;i++)
-  if(!lub_eq(b,(uint16_t)(0x21eau+i),outer[i])) return false;
+ if(!lub_wait_outer_frame(b,outer,sizeof outer)) return false;
  return lub_wait_scan_hash(b,0x59a5,22,UINT32_C(0xf736c13b)) &&
         lub_eq(b,0xba08,0x73) && lub_word(b,0xba09,0x2f09) &&
         lub_word(b,0xba0b,0x20a7) && lub_word(b,0xba0d,0x0015) &&

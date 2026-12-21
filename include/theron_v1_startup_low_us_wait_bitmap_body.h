@@ -15,8 +15,7 @@ static inline bool lub_wait_bitmap_body_step(TheronV1SceneColdMappedBus *b,
     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 ||
     cpu->sp!=0xe6 || !lub_word(b,0x2001,0x4904)) return false;
- for(unsigned i=0;i<sizeof outer;i++)
-  if(!lub_eq(b,(uint16_t)(0x21eau+i),outer[i])) return false;
+ if(!lub_wait_outer_frame(b,outer,sizeof outer)) return false;
  /* FNV-1a of the 28 original bytes at $B9AD..$B9C8. */
  uint32_t hash=UINT32_C(2166136261); uint8_t v,lo,hi;
  for(unsigned i=0;i<28;i++) {
@@ -63,8 +62,7 @@ static inline bool lub_wait_rectangle_step(TheronV1SceneColdMappedBus *b,
     b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !lub_word(b,0x2001,0x4904))
   return false;
- for(unsigned i=0;i<sizeof outer;i++)
-  if(!lub_eq(b,(uint16_t)(0x21eau+i),outer[i])) return false;
+ if(!lub_wait_outer_frame(b,outer,sizeof outer)) return false;
  bool rect=cpu->pc>=0xb946u && cpu->pc<=0xb961u;
  if(rect ? (cpu->sp!=0xe4 || !lub_word(b,0x21e5,0xb9c8)) :
     (cpu->pc!=0xb9c9u || cpu->sp!=0xe6)) return false;

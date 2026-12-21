@@ -10,6 +10,16 @@
 static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
                                           uint8_t sp)
 {
+ /* The selected display returns directly to $4204 rather than through
+  * the deeper $DB30 frame. Its extra-glyph entry uses SP=$D9. */
+ if(jp && sp==0xd9u) {
+  static const uint8_t outer[]={0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+   b->mpr[2]==0x68 && b->mpr[6]==0x6c && b->mpr[7]==0 &&
+   gr_eq(b,0x4036,0x4a) && gr_word(b,0x21e2,0xd1cd) &&
+   gr_word(b,0x21e4,0x4577) && gr_word(b,0x21e6,0xd15c) &&
+   gr_code(b,0x21e8,outer,sizeof outer);
+ }
  return sp==0xe6u ? (jp ? gr_low_jp_frame(b,false) : lus_copy_outer(b)) :
         sp==0xdfu ? (gr_outer(b,jp) || gr_second_renderer_outer(b,jp)) :
         sp==0xddu && gr_cont_outer(b,jp);
@@ -28,7 +38,8 @@ static inline uint16_t gr_nested_glyph_raw(TheronV1SceneColdMappedBus *b,bool jp
 static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
                                          uint8_t entry_sp)
 {
- if(entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u) return false;
+ if(entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u &&
+    !(jp && entry_sp==0xd9u)) return false;
  uint16_t raw=jp?0xa4aau:0xa331u;
  uint16_t w=jp?0x5e3au:0x5e60u;
  if(!b) return false;
@@ -42,11 +53,11 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
  return gr_nested_glyph_outer(&outer,jp,entry_sp) &&
   b->mpr[5]==0x71u &&
   (gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),raw) ||
-   (jp && entry_sp==0xe6u &&
+   (jp && (entry_sp==0xe6u || entry_sp==0xd9u) &&
     gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp-2u)),0xa4b8u) &&
     gr_code(b,0xa4b6u,(const uint8_t[]){0x20,0x15,0xa4},3))) &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp+1u)),w+26u) &&
-  (gr_word(b,0x2001u,gr_nested_glyph_raw(b,jp,entry_sp)) ||
+  (gr_word(b,0x2001u,entry_sp==0xd9u?0xd1eau:gr_nested_glyph_raw(b,jp,entry_sp)) ||
    (!jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdabcu)) ||
    (jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdaa9u))) &&
   gr_word(b,0x2003u,w+3u) &&

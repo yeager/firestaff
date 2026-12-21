@@ -1,5 +1,6 @@
 #include "theron_v1_startup_low_divide.h"
-#include "theron_v1_startup_low_us_wait_inline.h"
+#include "theron_v1_startup_low_us_wait_nested.h"
+#include "theron_v1_startup_low_us_wait_bacd.h"
 #include "theron_v1_startup_low_us_post_divide.h"
 #include "theron_v1_startup_low_us_post_product.h"
 #include "theron_v1_startup_low_us_product.h"
@@ -170,6 +171,8 @@ struct TheronV1NativeBootBridge {
     bool startup_low_jp_address;
     bool startup_low_us_restore, startup_low_us_resume, startup_low_us_advanced;
     bool startup_low_us_wait_draw_active;
+    bool startup_low_us_wait_bacd_active;
+    bool startup_low_us_wait_nested_active;
     bool startup_low_us_collision_far;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
@@ -1231,107 +1234,89 @@ static bool startup_jp_d1b2_step(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return true;
 }
 
+static bool startup_jp_display_wrapper_frame(TheronV1SceneColdMappedBus *b);
+
+/* The selected display's outer far call returns directly to $4204.
+ * It shares the decimal helper with the deeper $DB30 scene frame. */
+static bool startup_jp_display_divide_frame(TheronV1SceneColdMappedBus *b)
+{
+    static const uint8_t outer[]={0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+        b->mpr[2]==0x68 && (b->mpr[5]==0x70 || b->mpr[5]==0x71) &&
+        b->mpr[6]==0x6c && b->mpr[7]==0 && startup_jp_eq(b,0x4036,0x4a) &&
+        startup_jp_stack_word(b,0x21e2,0xd1cdu) &&
+        startup_jp_stack_word(b,0x21e4,0x4577u) &&
+        startup_jp_stack_word(b,0x21e6,0xd15cu) &&
+        gr_code(b,0x21e8,outer,sizeof outer);
+}
+
+static bool startup_jp_display_divide_frame(TheronV1SceneColdMappedBus *b);
+/* $5A74 is distinct from the $5ABD divider. Execute its actual
+ * instructions, including the temporary PHY/PLY stack slot. */
 static inline bool startup_jp_display_divide_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
-    static const uint8_t code[]={
-        0xaa,0xa8,0x60,
-        0xa5,0x11,0x05,0x12,0xf0,0xf7,0x64,0x13,0xa2,0x10,0x86,0xc4,
-        0xa6,0x0f,0xa4,0x10,0xc4,0x12,0x90,0x11,0xd0,0x04,0xe4,0x11,
-        0x90,0x0b,0xe6,0xc4,0x06,0x11,0x26,0x12,0x38,0x26,0x13,0x80,0xeb,
-        0x06,0x0d,0x26,0x0e,0x8a,0x2a,0xaa,0x98,0x2a,0xa8,0xc4,0x12,
-        0x90,0x11,0xd0,0x04,0xe4,0x11,0x90,0x0b,0x8a,0x38,0xe5,0x11,
-        0xaa,0x98,0xe5,0x12,0xa8,0xe6,0x0d,0xc6,0xc4,0xd0,0xdd,
-        0x8a,0x25,0x13,0xa4,0x0e,0xa6,0x0d,0x60
-    };
-    uint16_t base=0x5a74u;
-    unsigned off=cpu?(uint16_t)(cpu->pc-(base-3u)):0xffffu;
-    if (!cpu || !cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        cpu->sp!=0xdcu || !startup_jp_d1a6_frame(b) ||
+    static const uint8_t code[]={0xc9, 0x00, 0xf0, 0x42, 0x84, 0x0d, 0xa0, 0xff, 0x84, 0x13, 0xc2, 0xc5, 0x0d, 0x90, 0x02, 0xd0, 0x06, 0xc8, 0x0a, 0x06, 0x13, 0x80, 0xf4, 0x85, 0x11, 0x5a, 0x98, 0x18, 0x69, 0x08, 0xa8, 0xa5, 0x0d, 0x22, 0x0a, 0x22, 0x2a, 0xb0, 0x04, 0xc5, 0x11, 0x90, 0x03, 0xe5, 0x11, 0xe8, 0x88, 0xd0, 0xf0, 0x85, 0x0d, 0x25, 0x13, 0x7a, 0xf0, 0x04, 0x4a, 0x88, 0xd0, 0xfc, 0x85, 0x0b, 0xa5, 0x13, 0x49, 0xff, 0x25, 0x0d, 0xa8, 0x60, 0xaa, 0xa8, 0x60};
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        (!startup_jp_d1a6_frame(b) && !startup_jp_display_divide_frame(b)) ||
         !startup_jp_stack_word(b,0x21dd,0xd12cu) ||
         !startup_jp_stack_word(b,0x21e0,0xd1e7u) ||
         !startup_jp_stack_word(b,0x21e2,0xd1cdu) ||
         !startup_jp_stack_word(b,0x21e4,0x4577u) ||
         !startup_jp_stack_word(b,0xd12a,0x7420u) ||
         !startup_jp_eq(b,0xd12c,0x5a)) return false;
-    /* The switch lists instruction boundaries and lengths in the original. */
-    unsigned len=2;
-    switch(off) {
-    case 0: case 1: case 2:
-    case 3+32: case 3+41: case 3+42: case 3+43: case 3+44:
-    case 3+45: case 3+46: case 3+57: case 3+58: case 3+61:
-    case 3+62: case 3+65: case 3+72: case 3+79: len=1; break;
-    case 3+0: case 3+2: case 3+4: case 3+6: case 3+8: case 3+10:
-    case 3+12: case 3+14: case 3+16: case 3+18: case 3+20:
-    case 3+22: case 3+24: case 3+26: case 3+28: case 3+30:
-    case 3+33: case 3+35: case 3+37: case 3+39: case 3+47:
-    case 3+49: case 3+51: case 3+53: case 3+55: case 3+59:
-    case 3+63: case 3+66: case 3+68: case 3+70: case 3+73:
-    case 3+75: case 3+77: break;
-    default: return false;
-    }
-    for (unsigned i=0;i<len;i++)
-        if (!ldiv_eq(b,(uint16_t)(cpu->pc+i),code[off+i])) return false;
-    TheronV1ColdCpu c=*cpu;
-    uint8_t v=0,lo=0,hi=0;
-    unsigned n=2;
-    int o=(int)off-3;
-    uint16_t a=len==2u ? (uint16_t)(0x2000u|code[off+1u]) : 0;
-#define R(addr,dst) do { if (!ldiv_read(b,(addr),&(dst))) return false; } while (0)
-#define W(addr,val) do { if (!theron_v1_scene_cold_bus_write(b,(addr),(val))) return false; } while (0)
-    c.pc=(uint16_t)(c.pc+len);
-    switch(o) {
-    case -3: c.x=c.a; ldiv_nz(&c,c.x); break;
-    case -2: c.y=c.a; ldiv_nz(&c,c.y); break;
-    case -1: case 79:
-        R((uint16_t)(0x2100u|++c.sp),lo);
-        R((uint16_t)(0x2100u|++c.sp),hi);
-        c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
-    case 0: R(0x2011,c.a); ldiv_nz(&c,c.a); n=4; break;
-    case 2: R(0x2012,v); c.a|=v; ldiv_nz(&c,c.a); n=4; break;
-    case 4: case 18: case 20: case 24: case 35: case 49: case 51:
-    case 55: case 70: {
-        bool take=o==35 || (o==4 ? !!(c.p&2u) :
-            (o==18 || o==24 || o==49 || o==55) ? !(c.p&1u) :
-            o==20 || o==51 ? !(c.p&2u) : !(c.p&2u));
-        if (take) c.pc=(uint16_t)(c.pc+(int8_t)code[off+1u]);
+    unsigned off=(uint16_t)(cpu->pc-0x5a74u);
+    switch(off) { case 0x00u: case 0x02u: case 0x04u: case 0x06u: case 0x08u: case 0x0au: case 0x0bu: case 0x0du: case 0x0fu: case 0x11u: case 0x12u: case 0x13u: case 0x15u: case 0x17u: case 0x19u: case 0x1au: case 0x1bu: case 0x1cu: case 0x1eu: case 0x1fu: case 0x21u: case 0x22u: case 0x23u: case 0x24u: case 0x25u: case 0x27u: case 0x29u: case 0x2bu: case 0x2du: case 0x2eu: case 0x2fu: case 0x31u: case 0x33u: case 0x35u: case 0x36u: case 0x38u: case 0x39u: case 0x3au: case 0x3cu: case 0x3eu: case 0x40u: case 0x42u: case 0x44u: case 0x45u: case 0x46u: case 0x47u: case 0x48u: break; default: return false; }
+    uint8_t sp=cpu->pc>=0x5a8eu && cpu->pc<=0x5aa9u?0xdbu:0xdcu;
+    if(cpu->sp!=sp || !gr_code(b,cpu->pc,code+off,(code[off]==0xc2 || code[off]==0xc8 || code[off]==0x0a || code[off]==0x5a || code[off]==0x98 || code[off]==0x18 || code[off]==0xa8 || code[off]==0x22 || code[off]==0x2a || code[off]==0xe8 || code[off]==0x88 || code[off]==0x7a || code[off]==0x4a || code[off]==0x60 || code[off]==0xaa ? 1u : 2u))) return false;
+    TheronV1ColdCpu c=*cpu; unsigned n=2; uint8_t v=0,lo=0,hi=0;
+    uint8_t op=code[off], arg=off+1u<sizeof code?code[off+1u]:0;
+#define R(dst) do { if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2000u|arg),&(dst))) return false; } while(0)
+#define W(val) do { if(!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2000u|arg),(val))) return false; } while(0)
+    switch(op) {
+    case 0xc9: c.p=(uint8_t)((c.p&~1u)|(c.a>=arg?1u:0u)); gr_nz(&c,(uint8_t)(c.a-arg)); c.pc+=2; break;
+    case 0xf0: case 0x90: case 0xd0: case 0xb0: case 0x80: {
+        bool take=op==0x80 || (op==0xf0?!!(c.p&2u):op==0xd0?!(c.p&2u):
+                  op==0x90?!(c.p&1u):!!(c.p&1u));
+        c.pc+=2; if(take) c.pc=(uint16_t)(c.pc+(int8_t)arg);
         n=take?4:2; break;
     }
-    case 6: W(0x2013,0); n=4; break;
-    case 8: c.x=0x10; ldiv_nz(&c,c.x); break;
-    case 10: W(0x20c4,c.x); n=4; break;
-    case 12: case 77: R(a,c.x); ldiv_nz(&c,c.x); n=4; break;
-    case 14: case 75: R(a,c.y); ldiv_nz(&c,c.y); n=4; break;
-    case 16: case 47: R(0x2012,v); ldiv_cmp(&c,c.y,v); n=4; break;
-    case 22: case 53: R(0x2011,v); ldiv_cmp(&c,c.x,v); n=4; break;
-    case 26: case 66: {
-        R(a,v); ++v; W(a,v); ldiv_nz(&c,v); n=6; break;
-    }
-    case 68: R(a,v); --v; W(a,v); ldiv_nz(&c,v); n=6; break;
-    case 28: case 30: case 33: case 37: case 39: {
-        R(a,v); uint8_t carry=c.p&1u;
-        bool rot=o==30 || o==33 || o==39;
-        c.p=(uint8_t)((c.p&~1u)|(v>>7));
-        v=(uint8_t)((v<<1)|(rot?carry:0u)); W(a,v); ldiv_nz(&c,v); n=6; break;
-    }
-    case 32: case 58: c.p|=1u; break;
-    case 41: case 57: c.a=c.x; ldiv_nz(&c,c.a); break;
-    case 42: case 45: {
+    case 0x84: W(c.y); c.pc+=2; n=4; break;
+    case 0x85: W(c.a); c.pc+=2; n=4; break;
+    case 0xa0: c.y=arg; gr_nz(&c,c.y); c.pc+=2; break;
+    case 0xc2: c.y=0; ++c.pc; break;
+    case 0xc5: R(v); c.p=(uint8_t)((c.p&~1u)|(c.a>=v?1u:0u)); gr_nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=4; break;
+    case 0xc8: ++c.y; gr_nz(&c,c.y); ++c.pc; break;
+    case 0x0a: case 0x2a: {
         uint8_t carry=c.p&1u; c.p=(uint8_t)((c.p&~1u)|(c.a>>7));
-        c.a=(uint8_t)((c.a<<1)|carry); ldiv_nz(&c,c.a); break;
+        c.a=(uint8_t)((c.a<<1)|(op==0x2a?carry:0u)); gr_nz(&c,c.a); ++c.pc; break;
     }
-    case 43: case 61: c.x=c.a; ldiv_nz(&c,c.x); break;
-    case 44: case 62: c.a=c.y; ldiv_nz(&c,c.a); break;
-    case 46: case 65: c.y=c.a; ldiv_nz(&c,c.y); break;
-    case 59: case 63: {
-        R(a,v); unsigned borrow=(c.p&1u)?0u:1u;
-        uint8_t old=c.a,result=(uint8_t)(old-v-borrow);
+    case 0x06: R(v); c.p=(uint8_t)((c.p&~1u)|(v>>7)); v<<=1;
+        W(v); gr_nz(&c,v); c.pc+=2; n=6; break;
+    case 0x5a: if(!gr_push(b,&c,c.y)) return false; ++c.pc; n=3; break;
+    case 0x7a: if(!gr_pop(b,&c,&c.y)) return false; gr_nz(&c,c.y); ++c.pc; n=4; break;
+    case 0x98: c.a=c.y; gr_nz(&c,c.a); ++c.pc; break;
+    case 0x18: c.p&=(uint8_t)~1u; ++c.pc; break;
+    case 0x69: gr_adc(&c,arg); c.pc+=2; break;
+    case 0xa8: c.y=c.a; gr_nz(&c,c.y); ++c.pc; break;
+    case 0xa5: R(c.a); gr_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x22: v=c.a; c.a=c.x; c.x=v; ++c.pc; n=3; break;
+    case 0xe5: {
+        R(v); uint8_t old=c.a; unsigned borrow=(c.p&1u)?0u:1u;
+        c.a=(uint8_t)(old-v-borrow);
         c.p=(uint8_t)((c.p&~0x41u)|((unsigned)old>=(unsigned)v+borrow?1u:0u)|
-            (((old^v)&(old^result)&0x80u)?0x40u:0u));
-        c.a=result; ldiv_nz(&c,c.a); n=4; break;
+            (((old^v)&(old^c.a)&0x80u)?0x40u:0u));
+        gr_nz(&c,c.a); c.pc+=2; n=4; break;
     }
-    case 72: c.a=c.x; ldiv_nz(&c,c.a); break;
-    case 73: R(a,v); c.a&=v; ldiv_nz(&c,c.a); n=4; break;
+    case 0xe8: ++c.x; gr_nz(&c,c.x); ++c.pc; break;
+    case 0x88: --c.y; gr_nz(&c,c.y); ++c.pc; break;
+    case 0x25: R(v); c.a&=v; gr_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x4a: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; gr_nz(&c,c.a); ++c.pc; break;
+    case 0x49: c.a^=arg; gr_nz(&c,c.a); c.pc+=2; break;
+    case 0xaa: c.x=c.a; gr_nz(&c,c.x); ++c.pc; break;
+    case 0x60: if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+        (lo|((unsigned)hi<<8))!=0xd12cu) return false;
+        c.pc=0xd12du; n=7; break;
     default: return false;
     }
 #undef R
@@ -1348,7 +1333,8 @@ static bool startup_jp_display_tile_frame(TheronV1SceneColdMappedBus *b,
 {
     static const uint8_t code[]={0x73,0x8e,0x20,0x2c,0x2f,0x18,0x00,
         0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,0x95};
-    return c && !(c->p&0x28u) && c->sp==0xd9u &&
+    return c && !(c->p&0x28u) && (c->sp==0xd9u ||
+        (c->sp==0xd7u && c->pc>=0xa407u && c->pc<=0xa414u)) &&
         startup_jp_display_wrapper_frame(b) && b->mpr[5]==0x71u &&
         startup_jp_stack_word(b,0x21da,0x5e51u) &&
         startup_jp_eq(b,0x21de,b->mpr[4]) && startup_jp_eq(b,0x21df,0x70u) &&
@@ -1381,13 +1367,14 @@ static bool startup_jp_display_wrapper_frame(TheronV1SceneColdMappedBus *b)
     static const uint8_t outer[]={0x77,0x45,0x21,0x46,0x6a,0x30,0xdb,
         0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,
         0x69,0x04,0x42,0x3f,0x40};
-    return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+    return startup_jp_display_divide_frame(b) ||
+        (b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
         b->mpr[2]==0x68 && (b->mpr[5]==0x70 || b->mpr[5]==0x71) &&
         b->mpr[6]==0x6c && b->mpr[7]==0 && startup_jp_eq(b,0x4036,0x4a) &&
         startup_jp_stack_word(b,0x21e2,0xd1cdu) &&
         startup_jp_stack_word(b,0x21e4,0x4577u) &&
         startup_jp_stack_word(b,0x21e6,0xd15cu) &&
-        gr_code(b,0x21e8,outer,sizeof outer);
+        gr_code(b,0x21e8,outer,sizeof outer));
 }
 static bool startup_jp_display_wrapper_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
@@ -1513,7 +1500,8 @@ static bool startup_jp_d0ea_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     static const uint8_t code[]={0xa9,0x20,0x8d,0xf3,0x27,0x8d,0xf4,0x27,0x8d,0xf5,0x27,0x8d,0xf6,0x27,0x9c,0xf7,0x27,0xa2,0x03,0xa9,0x0f,0xc5,0x8a,0xa9,0x27,0xe5,0x8b,0xb0,0x08,0xa9,0x0f,0x85,0x8a,0xa9,0x27,0x85,0x8b,0xa5,0x8a,0x05,0x8b,0xd0,0x08,0xa9,0x30,0x9d,0xf3,0x27,0xca,0x80,0x20,0xa5,0x8a,0x05,0x8b,0xf0,0x1a,0xda,0xa6,0x8a,0xa4,0x8b,0xa9,0x0a,0x20,0x74,0x5a,0x86,0x8a,0x84,0x8b,0xfa,0xa5,0x0b,0x18,0x69,0x30,0x9d,0xf3,0x27,0xca,0x80,0xe0,0xe8,0x60};
-    if (!cpu || !cycles || (cpu->p&0x28u) || !startup_jp_d1a6_frame(b) ||
+    if (!cpu || !cycles || (cpu->p&0x28u) ||
+        (!startup_jp_d1a6_frame(b) && !startup_jp_display_divide_frame(b)) ||
         !startup_jp_stack_word(b,0x21e0,0xd1e7u) ||
         !startup_jp_stack_word(b,0x21e2,0xd1cdu) ||
         !startup_jp_stack_word(b,0x21e4,0x4577u)) return false;
@@ -4149,8 +4137,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            h->cpu.pc>=0x5a71u && h->cpu.pc<=0x5abcu &&
-            h->cpu.sp==0xdcu && startup_jp_stack_word(&h->bus,0x21dd,0xd12cu)) {
+            h->cpu.pc>=0x5a74u && h->cpu.pc<=0x5abcu &&
+            (h->cpu.sp==0xdcu || h->cpu.sp==0xdbu) && startup_jp_stack_word(&h->bus,0x21dd,0xd12cu)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if(!startup_jp_display_divide_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
@@ -4163,7 +4151,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master && h->cpu.pc==0xd1e8u &&
-            startup_jp_d1a6_frame(&h->bus)) {
+            (startup_jp_d1a6_frame(&h->bus) ||
+             startup_jp_display_divide_frame(&h->bus))) {
             uint8_t lo,hi,patched_lo,patched_hi;
             const uint8_t op[]={0x20,0x3a,0x5e};
             if(h->cpu.sp!=0xe1u ||
@@ -4202,6 +4191,90 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* After the first glyph RTS, the selected display wrapper calls
+         * its additional glyph. The consumed return slot is reused by JSR. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            startup_jp_display_wrapper_frame(&h->bus) && h->bus.mpr[5]==0x71u &&
+            (h->cpu.pc==0x5e52u || (h->cpu.pc>=0xa48cu && h->cpu.pc<=0xa4bau))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(h->cpu.pc==0x5e52u) {
+                if(h->cpu.sp!=0xdbu ||
+                   !startup_jp_stack_word(&h->bus,0x2003,0x5e3du) ||
+                   !gr_return_code(&h->bus,true) ||
+                   !gr_glyph_hash(&h->bus,0xa48c,47,0x51c6d0c0u) ||
+                   !gr_jsr(&h->bus,&h->cpu,0xa48cu)) return boundary(b,0);
+                cycles=7;
+            } else if(!gr_extra_glyph_step(&h->bus,&h->cpu,&cycles,true,0xd9u))
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* $A144 selects the glyph output path. The BIOS path uses
+         * an interrupt-atomic alternating-source transfer before its JSR. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xa144u && h->cpu.pc<=0xa197u &&
+            gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
+            unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            if(h->cpu.pc==0xa190u) {
+                if(!gr_jp_bios_tai_begin(&b->tia,&h->bus,&h->cpu,0xd9u,ratio))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            bool ok=h->cpu.pc==0xa197u ?
+                gr_jp_bios_call_step(&h->bus,&h->cpu,&cycles,0xd9u) :
+                gr_jp_nested_dispatch_step(&h->bus,&h->cpu,&cycles,0xd9u);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected display's additional glyph can call $A120.
+         * Its saved Y and JSR return sit below the $5E54 wrapper return. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xa120u && h->cpu.pc<=0xa142u &&
+            gr_nested_glyph_frame(&h->bus,true,0xd9u)) {
+            unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            if(h->cpu.pc==0xa135u) {
+                if(!gr_nested_glyph_tii(&b->tia,&h->bus,&h->cpu,true,0xd9u,ratio))
+                    return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            bool ok=h->cpu.pc<=0xa134u ?
+                gr_nested_glyph_step(&h->bus,&h->cpu,&cycles,true,0xd9u) :
+                gr_nested_glyph_tail_step(&h->bus,&h->cpu,&cycles,true,0xd9u);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The selected display wrapper uses the same glyph code as the
+         * low-JP caller, with a different live return frame and entry SP. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa421u && h->cpu.pc<=0xa47cu) ||
+             (h->cpu.pc>=0xa407u && h->cpu.pc<=0xa414u)) &&
+            startup_jp_display_tile_frame(&h->bus,&h->cpu)) {
+            if (h->cpu.pc==0xa421u &&
+                (!gr_glyph_hash(&h->bus,0xa421,0x5c,0x2563eb52u) ||
+                 !gr_glyph_hash(&h->bus,0xa407,14,0x5adb6e1au)))
+                return boundary(b,0);
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!gr_glyph_loop_execute(&h->bus,&h->cpu,&cycles,true,0xd9u) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
@@ -4220,7 +4293,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             h->cpu.pc>=0xd0eau && h->cpu.pc<=0xd13eu &&
-            startup_jp_d1a6_frame(&h->bus)) {
+            (startup_jp_d1a6_frame(&h->bus) ||
+             startup_jp_display_divide_frame(&h->bus))) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if(!startup_jp_d0ea_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
@@ -4377,6 +4451,38 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
         }
+        /* $BACD has a different US descriptor and frame from the JP
+         * horizontal writer. Only claim the exact low-US caller. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            (b->startup_low_us_wait_bacd_active ||
+             (h->cpu.pc==0xbacdu && h->cpu.sp==0xe7u &&
+              lub_wait_bacd_frame(&h->bus,&h->cpu) &&
+              lub_word(&h->bus,0x21e8,0x4aab)))) {
+            unsigned cycles=0, ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+            uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xbacdu) {
+                if (!lub_wait_bacd_tii(&b->tia,&h->bus,&h->cpu,ratio))
+                    return boundary(b,0);
+                b->startup_low_us_wait_bacd_active=true;
+                return step_loaded_tia(b,budget);
+            }
+            if (h->cpu.pc==0xbad4u || h->cpu.pc==0xbad6u) {
+                if (!lub_wait_bacd_step(&h->bus,&h->cpu,&cycles))
+                    return boundary(b,0);
+            } else if (lub_wait_bitmap_helper_owns(h->cpu.pc)) {
+                if (!lub_wait_bacd_helper(&h->bus,&h->cpu,&cycles))
+                    return boundary(b,0);
+                /* JMP ($2003) transfers ownership to the selected body. */
+                if (!lub_wait_bitmap_helper_owns(h->cpu.pc))
+                    b->startup_low_us_wait_bacd_active=false;
+            } else return boundary(b,0);
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*ratio;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             b->startup_low_us_resume && !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
@@ -4418,13 +4524,28 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             bool us_next_inline=b->startup_low_us_next_inline &&
                 (h->cpu.pc==0xdabau || h->cpu.pc==0x5e60u ||
                  (h->cpu.pc>=0x5983u && h->cpu.pc<=0x59a2u));
+            if (b->startup_low_us_wait_nested_active &&
+                (h->cpu.pc==0xc1dfu || h->cpu.pc==0xc1e2u ||
+                 lub_wait_bitmap_helper_owns(h->cpu.pc))) {
+                bool ok=h->cpu.pc==0xc1dfu || h->cpu.pc==0xc1e2u ?
+                    lub_wait_nested_call(&h->bus,&h->cpu,&cycles) :
+                    lub_wait_nested_helper(&h->bus,&h->cpu,&cycles);
+                if (!ok || !cycles) return boundary(b,0);
+                if (h->cpu.pc==0xc39eu) {
+                    b->startup_low_us_wait_nested_active=false;
+                    b->startup_low_us_wait_draw_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_wait_draw_active &&
                 (h->cpu.pc==0x490au || h->cpu.pc==0x490bu || h->cpu.pc==0x490cu ||
                  h->cpu.pc==0x490eu || h->cpu.pc==0x4917u || h->cpu.pc==0x4918u)) {
                 if (!lub_wait_inline_step(&h->bus,&h->cpu,&cycles) || !cycles)
                     return boundary(b,0);
-                if (h->cpu.pc==0xc1dfu || h->cpu.pc==0x4628u)
-                    b->startup_low_us_wait_draw_active=false;
+                if (h->cpu.pc==0xc1dfu) b->startup_low_us_wait_nested_active=true;
+                if (h->cpu.pc==0x4628u) b->startup_low_us_wait_draw_active=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;

@@ -109,6 +109,16 @@ bool theron_v1_native_pose_nested_far_begin(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool,const TheronV1NativePoseFar *,TheronV1NativePoseFar *);
 bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *);
+/* Enter the $4064 main-loop call and retain its real outer frame.
+ * The far target remains a separate source owner. */
+/* Execute the selected main-loop callee until its nested $C9BD call.
+ * The far state remains live until the real callee returns. */
+bool theron_v1_native_main_calc_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool,TheronV1NativePoseFar *,unsigned *);
+bool theron_v1_native_main_body_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool,TheronV1NativePoseFar *,unsigned *);
+bool theron_v1_native_main_far_begin(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,bool,TheronV1NativePoseFar *,unsigned *);
 bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *,unsigned *);
 #endif

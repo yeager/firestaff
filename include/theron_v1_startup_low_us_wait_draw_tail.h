@@ -41,8 +41,7 @@ static inline bool lub_wait_draw_tail(TheronV1SceneColdMappedBus *b,
      off<=7 ? 0xe2 : off==8 ? 0xe3 : 0xe4) : wrap ? 0xe6 : 0xe8;
  if(cpu->sp!=sp || b->mpr[5]!=((cpu->pc==0x4509 || cpu->pc==0x450a ||
      cpu->pc==0x48b3) ? 0x70 : 0x70)) return false;
- for(unsigned i=0;i<sizeof frame;i++)
-  if(!lub_eq(b,(uint16_t)(0x21ea+i),frame[i])) return false;
+ if(!lub_wait_outer_frame(b,frame,sizeof frame)) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0x48d8+i),code[i])) return false;
  for(unsigned i=0;i<sizeof wrapper;i++)

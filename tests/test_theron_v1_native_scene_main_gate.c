@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_main_gate.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -510,6 +511,20 @@ static void test(const char *path,const char *md5,bool jp)
         caller_user/2048u*2352u+16u+caller_user%2048u;
     assert(caller_raw+sizeof selected_caller<=(size_t)len);
     memcpy(selected_caller,media+caller_raw,sizeof selected_caller);
+    /* Retain only the authenticated main-call, wrapper and target bytes
+     * needed for the composed far handoff below. */
+    uint8_t main_call[3],far_call[15],wrapper[0x4d],target[31],calc[50],mapper[10],mapped[8192],finish[6];
+    const unsigned starts[]={0x4064u,jp?0x47d3u:0x47d9u,
+        jp?0x45ddu:0x45e3u,0xcc1bu,0xc9bdu,jp?0x44e7u:0x44edu,0x6000u,jp?0x4835u:0x483bu};
+    uint8_t *destinations[]={main_call,far_call,wrapper,target,calc,mapper,mapped,finish};
+    const unsigned lengths[]={sizeof main_call,sizeof far_call,sizeof wrapper,sizeof target,sizeof calc,sizeof mapper,sizeof mapped,sizeof finish};
+    for (unsigned j=0;j<8;j++) for (unsigned i=0;i<lengths[j];i++) {
+        size_t user=startup_user+(j==3 || j==4 ? 5u*8192u : j==6 ? 14u*8192u : 0u)+
+            (j==6 ? i : ((starts[j]+i)&8191u));
+        size_t raw=iso ? user-(jp?224u:225u)*2048u :
+            user/2048u*2352u+16u+user%2048u;
+        assert(raw<(size_t)len); destinations[j][i]=media[raw];
+    }
     free(media);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     assert(ram && cd);
@@ -525,6 +540,115 @@ static void test(const char *path,const char *md5,bool jp)
     uint8_t mpr[]={0xff,0xf8,0x68,0x81,0x82,0x83,0x84,0};
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    /* Enter via the actual $4064 JSR. The target body is still a
+     * separate owner; the test models only its RTS to verify restoration. */
+    for (unsigned nonzero=0;nonzero<2;nonzero++) {
+        memset(ram,0,8192);
+        memcpy(cd+0x64,main_call,sizeof main_call);
+        memcpy(cd+(starts[1]&8191u),far_call,sizeof far_call);
+        memcpy(cd+(starts[2]&8191u),wrapper,sizeof wrapper);
+        memcpy(cd+5u*8192u+(starts[3]&8191u),target,sizeof target);
+        memcpy(cd+5u*8192u+0x9bdu,calc,sizeof calc);
+        memcpy(cd+((jp?0x44e7u:0x44edu)&8191u),mapper,sizeof mapper);
+        memcpy(cd+14u*8192u,mapped,sizeof mapped);
+        memcpy(cd+(starts[7]&8191u),finish,sizeof finish);
+        bus.mpr[2]=0x68; bus.mpr[3]=0x81; bus.mpr[6]=0x69;
+        ram[0]=0x68;
+        TheronV1ColdCpu c={.pc=0x4064,.p=0x81,.sp=0xfd};
+        unsigned n=0;
+        assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_CALL);
+        assert(c.pc==starts[1] && c.sp==0xfb && n==7);
+        TheronV1NativePoseFar far={0};
+        cd[(starts[1]&8191u)+4u]^=1u;
+        assert(!theron_v1_native_main_far_begin(&bus,&c,jp,&far,&n));
+        cd[(starts[1]&8191u)+4u]^=1u;
+        ram[0x1fc]^=1u;
+        assert(!theron_v1_native_main_far_begin(&bus,&c,jp,&far,&n));
+        ram[0x1fc]^=1u;
+        assert(theron_v1_native_main_far_begin(&bus,&c,jp,&far,&n));
+        assert(c.pc==starts[2] && c.sp==0xf9 && n==7);
+        unsigned steps=0;
+        while (far.phase==1 && steps++<100) {
+            if (!theron_v1_native_pose_far_step(&bus,&c,jp,&far,&n) || !n) {
+                fprintf(stderr,"main far failed jp=%u pc=%04x sp=%02x p=%02x mpr6=%02x step=%u\n",
+                    jp,c.pc,c.sp,c.p,bus.mpr[6],steps);
+                abort();
+            }
+        }
+        assert(steps<100 && far.phase==2 && c.pc==0xcc1b && bus.mpr[6]==0x6d);
+        assert(ram[0x100u+(uint8_t)(c.sp+1u)]==(jp?0x21:0x27));
+        assert(ram[0x100u+(uint8_t)(c.sp+3u)]==0x69);
+        /* Execute the real main body; only the nested $C9BD callee is
+         * modeled here. The zero case returns without that call. */
+        ram[0x929]=(uint8_t)nonzero;
+        ram[0x92b]=0x56; ram[0x92c]=0x34; ram[0x92d]=0x12;
+        ram[0xbc]=0x00; ram[0xbd]=0x23;
+        ram[0x300]=3; ram[0x301]=2; ram[0x302]=1;
+        cd[5u*8192u+0xc1bu]^=1u;
+        assert(!theron_v1_native_main_body_step(&bus,&c,jp,&far,&n));
+        cd[5u*8192u+0xc1bu]^=1u;
+        ram[0x100u+(uint8_t)(c.sp+6u)]^=1u;
+        assert(!theron_v1_native_main_body_step(&bus,&c,jp,&far,&n));
+        ram[0x100u+(uint8_t)(c.sp+6u)]^=1u;
+        steps=0;
+        while (c.pc>=0xcc1bu && c.pc<=0xcc39u && steps++<32)
+            if (!theron_v1_native_main_body_step(&bus,&c,jp,&far,&n) || !n) {
+                fprintf(stderr,"body failed pc=%04x sp=%02x p=%02x entry=%02x caller=%04x mpr6=%02x stack=",c.pc,c.sp,c.p,far.entry_sp,far.caller,bus.mpr[6]);
+                for(unsigned j=1;j<=9;j++) fprintf(stderr,"%02x,",ram[0x100u+(uint8_t)(c.sp+j)]);
+                fprintf(stderr,"\n"); abort();
+            }
+        assert(steps<32);
+        if (nonzero) {
+            assert(c.pc==0xc9bd && c.sp==(uint8_t)(far.entry_sp-5u));
+            cd[5u*8192u+0x9bdu]^=1u;
+            assert(!theron_v1_native_main_calc_step(&bus,&c,jp,&far,&n));
+            cd[5u*8192u+0x9bdu]^=1u;
+            ram[0x100u+(uint8_t)(c.sp+5u)]^=1u;
+            assert(!theron_v1_native_main_calc_step(&bus,&c,jp,&far,&n));
+            ram[0x100u+(uint8_t)(c.sp+5u)]^=1u;
+            unsigned calc_steps=0;
+            while (c.pc!=0xcc25 && calc_steps++<100)
+                if (!theron_v1_native_main_calc_step(&bus,&c,jp,&far,&n) || !n) {
+                    fprintf(stderr,"calc failed pc=%04x sp=%02x p=%02x entry=%02x mpr3=%02x stack=",c.pc,c.sp,c.p,far.entry_sp,bus.mpr[3]);
+                    for(unsigned j=1;j<=12;j++) fprintf(stderr,"%02x,",ram[0x100u+(uint8_t)(c.sp+j)]);
+                    fprintf(stderr,"\n"); abort();
+                }
+            assert(calc_steps<100 && c.pc==0xcc25 && bus.mpr[3]==0x76);
+            unsigned ptr=ram[0xbc]|((unsigned)ram[0xbd]<<8);
+            uint8_t sub[3];
+            for (unsigned i=0;i<3;i++)
+                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(ptr+i),&sub[i]));
+            unsigned rhs=sub[0]|((unsigned)sub[1]<<8)|((unsigned)sub[2]<<16);
+            unsigned difference=(0x123456u-rhs)&0xffffffu;
+            while (c.pc>=0xcc1bu && c.pc<=0xcc39u && steps++<32)
+                assert(theron_v1_native_main_body_step(&bus,&c,jp,&far,&n) && n);
+            assert(steps<32 && c.a==(uint8_t)(difference>>16) &&
+                   (c.p&1u)==(0x123456u>=rhs));
+        }
+        assert(c.pc==(jp?0x4622u:0x4628u));
+        while (far.phase==2 || far.phase==3)
+            assert(theron_v1_native_pose_far_step(&bus,&c,jp,&far,&n) && n);
+        assert(c.pc==starts[1]+5u && c.sp==0xfb && bus.mpr[6]==0x69);
+        /* Exercise both actual branches after the far return. The old
+         * fixture incorrectly treated this caller as an RTS. */
+        c.p=(uint8_t)((c.p&~1u)|nonzero);
+        assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==(jp?(nonzero?0x47ddu:0x47dau):(nonzero?0x47e3u:0x47e0u)));
+        if (nonzero) {
+            assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_CALL);
+            assert(c.pc==(jp?0x45ddu:0x45e3u) && c.sp==0xf9);
+        } else {
+            assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(c.pc==starts[7]);
+            assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_CALL);
+            assert(c.pc==(jp?0x4f6eu:0x4f73u));
+            service_return(&bus,&c); /* Separate $4F6E/$4F73 callee. */
+            assert(theron_v1_native_scene_main_step(&source,&bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(c.pc==0x4067 && c.sp==0xfd);
+        }
+        memset(ram,0,8192);
+    }
     ram[0]=0x68;
     ram[0x44]=0;
     TheronV1ColdCpu cpu={.pc=0x4050,.p=0x04,.sp=0xff};

@@ -39,8 +39,7 @@ static inline bool lub_wait_bitmap_helper(TheronV1SceneColdMappedBus *b,
     (off>=10 && (!lub_eq(b,0x2003,0xad) || !lub_eq(b,0x2004,0xb9))) ||
     (off>=22 && (!lub_eq(b,0x2001,0x04) || !lub_eq(b,0x2002,0x49))))
   return false;
- for(unsigned i=0;i<sizeof outer;i++)
-  if(!lub_eq(b,(uint16_t)(0x21ea + i),outer[i])) return false;
+ if(!lub_wait_outer_frame(b,outer,sizeof outer)) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0x5983u+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;

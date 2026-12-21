@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend regional display and native main ownership
+
+Original-media tests cover JP selected glyph dispatch, the live US pointer
+restoration, regional CD subchannels, and the native main far and calculation
+paths. Strict replay reaches JP $A120 and US $BACD with zero position changes.
+Native dungeon movement and game-driven save and reload remain unverified.
+
 Original-media tests cover the regional startup list return, menu
 initialization and live drawing frames. Strict replay reaches JP $4EB4
 and US $4EB9 with zero position changes. Native movement and game-driven
