@@ -3716,6 +3716,12 @@ the word shifts at `060890ac..060890da`. The title test checks the resulting
 count and shift against the Ymir snapshot. Traversal must subsequently update
 the depth bounds before the renderer context is initialized.
 
+The bootstrap also executes the bounded viewport stores at
+`06010FB8..06010FF6`. The right and bottom bounds are reduced by six
+before the signed center calculation. The real-data test compares the
+resulting viewport words with the retained title snapshot. The subsequent
+viewport mode setup remains a separate operation.
+
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
   <DM.BIN> <title-work-ram-high> <native-library> \

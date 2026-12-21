@@ -1806,6 +1806,37 @@ int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    int32_t bounds[4], center[2];
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        memcmp(ram + 0x97450, dm + 0x87450, 16)) return 0;
+    /* 06010FB8..06010FF6 derives the viewport from the signed
+     * clip bounds. SHAR rounds negative odd sums downward. */
+    for (size_t i = 0; i < 4; ++i) {
+        bounds[i] = initial_long(ram + 0x97450 + i * 4);
+        if (bounds[i] < INT16_MIN + 6 || bounds[i] > INT16_MAX) return 0;
+    }
+    bounds[1] -= 6;
+    bounds[3] -= 6;
+    if (bounds[0] > bounds[1] || bounds[2] > bounds[3]) return 0;
+    for (size_t i = 0; i < 2; ++i) {
+        int32_t sum = bounds[i * 2] + bounds[i * 2 + 1];
+        center[i] = sum >= 0 ? sum / 2 : -((-sum + 1) / 2);
+    }
+    initial_store_long(ram + 0x645c8, (uint32_t)center[0] << 16);
+    initial_store_long(ram + 0x645cc, (uint32_t)center[1] << 16);
+    for (size_t i = 0; i < 4; ++i)
+        initial_store_word(ram + 0x645d0 + i * 2,
+            (uint16_t)bounds[(i >> 1) + (i & 1u) * 2u]);
+    ram[0x645fc] = 0xff;
+    ram[0x645ff] = 0;
+    return 1;
+}
+
 int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
     uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output)

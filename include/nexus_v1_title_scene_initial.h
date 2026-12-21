@@ -4,6 +4,10 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 
+/* Apply the viewport stores at 06010FB8..06010FF6. */
+int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 typedef struct {
     Nexus_V1_SceneClipBounds bounds;
     int32_t light_vector[3];
