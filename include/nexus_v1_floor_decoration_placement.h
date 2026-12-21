@@ -21,6 +21,18 @@ int nexus_v1_floor_decoration_placement(
 int nexus_v1_floor_decoration_live(const uint8_t slot[20], const uint8_t cell[8],
     uint32_t index, Nexus_V1_FloorDecorationPlacement *output);
 
+typedef struct {
+    uint32_t record_index;
+    uint8_t grid_x, grid_z, offset_x, offset_z;
+    uint8_t image_id, rotation, width, height;
+} Nexus_V1_FloorTexturePlacement;
+
+/* Read a texture-backed Structure1Fb record. Offsets and rotation retain
+ * their source bytes. The image ID refers to the Structure2 descriptor.
+ * This does not establish a projected quad or draw command. */
+int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
+    uint32_t record_index, Nexus_V1_FloorTexturePlacement *output);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

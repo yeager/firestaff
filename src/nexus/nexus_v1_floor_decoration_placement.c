@@ -79,13 +79,15 @@ static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
         cursor += bytes;
     }
     /* Other levels retain additional data after these six bounded tables. */
-    mesh_block = read16(header + 0x1c);
-    mesh_blocks = read16(header + 0x1e);
-    mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
-    if (!mesh || !mesh_block || !mesh_blocks || mesh_blocks * 2048u < 4)
-        return 0;
-    *mesh_count = read32(mesh);
-    if (!*mesh_count || *mesh_count > (mesh_blocks * 2048u - 4) / 4) return 0;
+    if (mesh_count) {
+        mesh_block = read16(header + 0x1c);
+        mesh_blocks = read16(header + 0x1e);
+        mesh = span(dgn, size, (uint64_t)mesh_block * 2048, (uint64_t)mesh_blocks * 2048);
+        if (!mesh || !mesh_block || !mesh_blocks || mesh_blocks * 2048u < 4)
+            return 0;
+        *mesh_count = read32(mesh);
+        if (!*mesh_count || *mesh_count > (mesh_blocks * 2048u - 4) / 4) return 0;
+    }
     *grid_data = structure + grid_offset;
     return 1;
 }
@@ -109,6 +111,30 @@ int nexus_v1_floor_decoration_placement(
     slot[2] = record[1]; slot[3] = record[2];
     for (unsigned i = 0; i < 4; ++i) slot[4 + i] = record[3 + i];
     return nexus_v1_floor_decoration_live(slot, grid + 8 * (z * 64 + x), index, output);
+}
+
+int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
+    uint32_t index, Nexus_V1_FloorTexturePlacement *output)
+{
+    const uint8_t *data, *grid, *record;
+    uint32_t count;
+    Nexus_V1_FloorTexturePlacement result;
+    if (!output || !records(dgn, size, &data, &count, NULL, &grid) || index >= count)
+        return 0;
+    record = data + (size_t)index * 12u;
+    if (record[0] != 0x11 || record[1] >= 64 || record[2] >= 64 ||
+        record[7] != 0x82 || !record[8] || !record[9]) return 0;
+    result.record_index = index;
+    result.grid_x = record[1];
+    result.grid_z = record[2];
+    result.offset_x = record[3];
+    result.offset_z = record[4];
+    result.image_id = record[5];
+    result.rotation = record[6];
+    result.width = record[8];
+    result.height = record[9];
+    *output = result;
+    return 1;
 }
 
 int nexus_v1_floor_decoration_match(

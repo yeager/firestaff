@@ -33,3 +33,8 @@ to their paths when running `nexus_live_scene_placements_real`. The test
 checks both file hashes, a live angle change and rejection of a row cycle.
 Set `FIRESTAFF_NEXUS_SLOT_LEVEL08` to the retail LEV08 file to also verify
 the texture-backed record count and rejection of a damaged group tag.
+The floor texture upload helper resolves each record's Structure2 image and
+CLUT through the existing VDP1 upload path. LEV08 records 4 and 5 both
+select image 22. Its 32×32 source image and palette are checked byte for byte
+against the uploaded data. The records retain their separate 28×28 fields.
+Projection, allocation lifetime and draw submission remain unbound.

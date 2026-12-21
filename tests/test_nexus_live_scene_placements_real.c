@@ -1,4 +1,6 @@
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_scene_texture_upload.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +38,7 @@ static uint32_t longword(const uint8_t *p)
 static int check_texture_level(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
-    uint8_t *dgn;
+    uint8_t *dgn, *vram = NULL;
     uint32_t first, count, structure, table, floor;
     unsigned textures = 0;
     int ok = 0;
@@ -51,10 +53,46 @@ static int check_texture_level(void)
     for (unsigned i = 0; i < 6; ++i)
         if (dgn[floor + i * 12u + 7u] == 0x82u) ++textures;
     if (textures != 2) goto done;
+    for (unsigned i = 4; i <= 5; ++i) {
+        Nexus_V1_FloorTexturePlacement p;
+        if (!nexus_v1_floor_texture_placement(dgn, 303104, i, &p) ||
+            p.record_index != i || p.grid_x != 41 || p.grid_z != 17u + i ||
+            p.offset_x || p.offset_z || p.image_id != 22 || p.rotation ||
+            p.width != 28 || p.height != 28) goto done;
+        if (i == 4) {
+            uint8_t descriptor[10];
+            uint32_t section = word(dgn + 0x14) * 2048u;
+            Nexus_V1_FloorTexturePlacement bound;
+            if (!(vram = calloc(1, 0x80000u)) ||
+                !nexus_v1_floor_texture_upload(dgn, 303104, 1, i,
+                    0x10000, 0x40000, 0, vram, 0x80000, descriptor, &bound) ||
+                bound.record_index != i || bound.image_id != p.image_id ||
+                word(descriptor) != 0x2000 || word(descriptor + 2) != 0x420 ||
+                word(descriptor + 4) != 8 || word(descriptor + 6) != 17 ||
+                memcmp(vram + 0x10000, dgn + section + 0x78dc, 512) ||
+                memcmp(vram + 0x40220, dgn + section + 0x78bc, 32)) goto done;
+        }
+    }
+    {
+        Nexus_V1_FloorTexturePlacement p, saved;
+        uint8_t descriptor[10], saved_descriptor[10];
+        memset(&p, 0xa5, sizeof(p));
+        saved = p;
+        memset(descriptor, 0xa5, sizeof(descriptor));
+        memcpy(saved_descriptor, descriptor, sizeof(descriptor));
+        if (nexus_v1_floor_texture_placement(dgn, 303104, 0, &p) ||
+            nexus_v1_floor_texture_placement(dgn, 20, 4, &p) ||
+            memcmp(&p, &saved, sizeof(p))) goto done;
+        if (nexus_v1_floor_texture_upload(dgn, 303104, 0, 4, 0x10000,
+                0x40000, 0, vram, 0x80000, descriptor, &p) ||
+            memcmp(&p, &saved, sizeof(p)) ||
+            memcmp(descriptor, saved_descriptor, sizeof(descriptor))) goto done;
+    }
     dgn[floor] ^= 1u;
     if (nexus_v1_scene_slot_layout(dgn, 303104, &first, &count)) goto done;
     ok = 1;
 done:
+    free(vram);
     free(dgn);
     return ok;
 }

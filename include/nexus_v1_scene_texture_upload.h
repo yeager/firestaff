@@ -2,6 +2,7 @@
 #define NEXUS_V1_SCENE_TEXTURE_UPLOAD_H
 #include <stddef.h>
 #include <stdint.h>
+#include "nexus_v1_floor_decoration_placement.h"
 
 /* Upload one source-owned Structure2 image and its CLUT. The caller supplies
  * an allocated VDP1 byte offset, the palette pool byte offset and palette
@@ -12,6 +13,13 @@ int nexus_v1_scene_texture_upload(const uint8_t *dgn, size_t dgn_size,
     int source_hash_verified, uint16_t source_id, uint32_t image_vram_offset,
     uint32_t palette_vram_base, uint16_t palette_index_base,
     uint8_t *vram, size_t vram_size, uint8_t descriptor[10]);
+/* Bind a texture-backed floor record to its own Structure2 image and CLUT.
+ * The caller owns allocation and draw state. Failure leaves all outputs
+ * unchanged, including VRAM. */
+int nexus_v1_floor_texture_upload(const uint8_t *dgn, size_t dgn_size,
+    int source_hash_verified, uint32_t record_index, uint32_t image_vram_offset,
+    uint32_t palette_vram_base, uint16_t palette_index_base, uint8_t *vram,
+    size_t vram_size, uint8_t descriptor[10], Nexus_V1_FloorTexturePlacement *placement);
 typedef struct {
     uint16_t flags[32];
     uint32_t written_mask, descriptor_count, allocated_count;
