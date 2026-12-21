@@ -1409,7 +1409,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         bool actor_block=t->host->bus.mpr[6]==0x6du &&
             cpu->pc==(g->scene_tile_helper.trampoline_pc==0x453au?0xda15u:0xda50u);
-        bool present_copy=g->scene_init_subphase==5u && t->host->bus.mpr[6]==0x6eu &&
+        bool present_copy=(g->scene_init_subphase==5u || g->scene_init_subphase==8u) &&
+            t->host->bus.mpr[6]==0x6eu &&
             cpu->pc==g->scene_tile_helper.trampoline_pc+0x32u;
         unsigned limit=(actor_block || present_copy) ? 209u :
             (cpu->pc==g->scene_tile_helper.trampoline_pc+0x32u ||
@@ -1623,6 +1624,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_init_source,&g->scene_init,bus,cpu,&cycles);
             if (r==THERON_MAIN_INIT_INVALID) goto fault;
             if (r==THERON_MAIN_INIT_FAR_CHILD && !g->scene_init.inner &&
+                g->scene_init.target==0xc141u && g->scene_subcalls_enabled &&
+                bus->mpr[2]==0x68u && bus->mpr[6]==0x6eu &&
+                cpu->pc==g->scene_tile_helper.builder_pc &&
+                g->scene_init.external_resume_pc==
+                    (g->scene_init_source.wrapper_pc==0x45ddu?0x51cau:0x51cfu)) {
+                /* The index reader calls the same source tile builder
+                 * with its saved A/X and index frames still on the stack. */
+                g->scene_init_subphase=5u;
+                g->scene_init_nested_sp=sp;
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && !g->scene_init.inner &&
                 g->scene_init.target==0xc141u && bus->mpr[2]==0x68u &&
                 bus->mpr[6]==0x6eu &&
                 cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu?0x51c5u:0x51cau) &&

@@ -1198,6 +1198,8 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     assert(theron_v1_native_scene_tile_gate_read(raw,len,md5,&route->game.scene_gate));
     assert(theron_v1_native_scene_tile_lookup_read(raw,len,md5,&route->game.scene_lookup));
     route->game.scene_chain_enabled=true;
+    assert(theron_v1_native_scene_tile_helper_read(raw,len,md5,&route->game.scene_tile_helper));
+    route->game.scene_subcalls_enabled=true;
     uint8_t xy[2]={ram[0x40],ram[0x41]};
     ram[0xefb]=0xffu;
     n=0;
@@ -1297,10 +1299,26 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             "JP selected index pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
         assert(result==THERON_BOOT_BRIDGE_STEP);
     }
-    assert(n<1000u && route->startup_scene_game.scene_main_waiting &&
-        rh->cpu.sp==0xe8u && gr_word(&rh->bus,0x21e9u,0x51c9u) &&
+    assert(n<1000u && route->startup_scene_game.scene_init_subphase==5u &&
+        !route->startup_scene_game.scene_main_waiting && rh->cpu.sp==0xe8u && gr_word(&rh->bus,0x21e9u,0x51c9u) &&
         gr_word(&rh->bus,0x21edu,0x5330u) &&
         gr_word(&rh->bus,0x21efu,0x5333u) && gr_word(&rh->bus,0x21f1u,0xc230u));
+    /* The builder returns to the index reader, which restores A/X,
+     * reads the selected byte and unwinds the original BSR and JSR. */
+    n=0;
+    while(rh->cpu.pc!=0x5d91u && n++<100000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP selected index builder pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<100000u && rh->cpu.sp==0xeeu && rh->bus.mpr[2]==0x68u &&
+        rh->bus.mpr[6]==0x6eu && !route->startup_scene_game.scene_main_waiting &&
+        gr_word(&rh->bus,0x21efu,0x5337u) && gr_word(&rh->bus,0x21f1u,0xc230u));
     *route=*saved; memcpy(ram,saved_ram,sizeof saved_ram); free(saved);
     /* The ordinary mode enters the bounds gate and the source lookup.
      * Its returned tile determines the next caller branch. */
@@ -5463,6 +5481,49 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 memcpy(glyph_mpr,host.bus.mpr,sizeof glyph_mpr);
                                 host.bus.mpr[3]=0x6f; host.bus.mpr[5]=0x70;
                                 ram[0]=0x68;
+                                /* Re-enter the actual mapper with no saved resume
+                                 * flag. The old descriptor pointer is irrelevant
+                                 * to the mapper, and may refer to another glyph. */
+                                {
+                                    uint8_t saved[8192], mpr[8];
+                                    TheronV1ColdCpu saved_cpu=host.cpu;
+                                    memcpy(saved,ram,sizeof saved);
+                                    memcpy(mpr,host.bus.mpr,sizeof mpr);
+                                    for(unsigned n=0;host.cpu.pc!=0x44fbu && n<8;n++)
+                                        assert(theron_v1_startup_low_jp_renderer_step(
+                                            &host.bus,&host.cpu,&cycles) && cycles);
+                                    assert(host.cpu.pc==0x44fbu && host.cpu.sp==0xe9u);
+                                    ram[1]=0x34; ram[2]=0x12;
+                                    host.bus.mpr[4]=0x70;
+                                    TheronV1NativeBootBridge *r=calloc(1,sizeof *r);
+                                    assert(r);
+                                    TheronV1HostLineClock l={0};
+                                    TheronV1HostAudioClockBridge a={.line=&l};
+                                    r->stage.runtime.host=host;
+                                    r->stage.stage2.host=&r->stage.runtime.host;
+                                    r->stage.stage2.audio=&a;
+                                    r->phase=BOOT_LOADED; r->startup_ready=true;
+                                    r->startup_far_source.jp=true;
+                                    r->speed=THERON_CPU_CLOCK_HIGH;
+                                    ram[0x1ea]^=1;
+                                    assert(!theron_v1_startup_low_jp_renderer_step(
+                                        &r->stage.runtime.host.bus,&r->stage.runtime.host.cpu,&cycles));
+                                    ram[0x1ea]^=1;
+                                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(r,1000);
+                                    assert(rr==THERON_BOOT_BRIDGE_STEP && r->remaining==9 &&
+                                        r->startup_low_jp_resume &&
+                                        r->stage.runtime.host.cpu.pc==0x44fcu);
+                                    for(unsigned n=0;r->stage.runtime.host.cpu.pc!=0x5e45u && n<16;n++) {
+                                        r->remaining=0;
+                                        assert(theron_v1_native_boot_bridge_step(r,1000)==
+                                            THERON_BOOT_BRIDGE_STEP && r->remaining);
+                                    }
+                                    assert(r->stage.runtime.host.cpu.pc==0x5e45u &&
+                                        r->stage.runtime.host.bus.mpr[5]==0x71u);
+                                    free(r);
+                                    memcpy(ram,saved,sizeof saved);
+                                    memcpy(host.bus.mpr,mpr,sizeof mpr); host.cpu=saved_cpu;
+                                }
                                 for(unsigned n=0;host.cpu.pc!=0xa47d && n<40;n++)
                                     assert(theron_v1_startup_low_jp_renderer_step(
                                         &host.bus,&host.cpu,&cycles) && cycles);
