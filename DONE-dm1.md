@@ -23,6 +23,20 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive waits on the
+safe pre-TP54 square until a read-only F0702 projection from the portal's
+actual destination has a complete return path. Native time, food, water and
+AI continue during the bounded wait. The party then crosses TP54 by public
+input, opens original Door60 and descends the native stair to map 5
+`(6,20,E)` at T32537 with HP 68/50/36. Bow49, BlueGem129, Mirror134 and
+Coin127 retain one original owner each across the handoff. The same normal
+run places all four original riddle icons in their native alcoves; source
+counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
+The subsequent southern grave/third-Iron route fails at T32775, so this
+does not establish the next key or a complete campaign.
+
 ## Normal-resource PC34 TP54 crossing (2026-12-21)
 
 At the Treasure Stores return, original group 41 occupies TP54's map 4

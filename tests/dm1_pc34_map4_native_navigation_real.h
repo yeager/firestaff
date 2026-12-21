@@ -52,6 +52,42 @@ static int dm1m4_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
  return 1;
 #undef M4_NODE
 }
+/* Read-only F0702 projection from a native portal's fixed destination.
+ * Every actual edge still uses dm1m4_one after the real hop. */
+static int dm1m4_reachable_from(M11_GameViewState *s,int sx,int sy,int sd,
+ int gx,int gy,int gd)
+{
+ enum{SIDE=32,N=SIDE*SIDE*4};int queue[N],head=0,tail=0;
+ unsigned char seen[N]={0};
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ if(sx<0||sy<0||sx>=SIDE||sy>=SIDE||dm1m4_group(s,4,sx,sy)>=0)return 0;
+ int start=(((sy*SIDE+sx)<<2)|(sd&3));
+ queue[tail++]=start;seen[start]=1;
+ while(head<tail){
+  int node=queue[head++],d=node&3,x=(node>>2)%SIDE,y=node>>7;
+  if(x==gx&&y==gy&&d==gd)return 1;
+  struct PartyState_Compat projected=s->world.party;
+  projected.mapIndex=4;projected.mapX=x;projected.mapY=y;projected.direction=d;
+  for(int k=0;k<6;k++){
+   struct MovementResult_Compat edge;
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+      edge.newMapIndex!=4)continue;
+   if(edge.newMapX<0||edge.newMapY<0||edge.newMapX>=SIDE||edge.newMapY>=SIDE)continue;
+   if(k<4){
+    unsigned char square=s->world.dungeon->tiles[4].squareData[
+     edge.newMapX*s->world.dungeon->maps[4].height+edge.newMapY];
+    int element=square>>5;
+    if(element==DUNGEON_ELEMENT_STAIRS||
+       (element==DUNGEON_ELEMENT_PIT&&(square&8)&&!(square&1))||
+       (element==DUNGEON_ELEMENT_TELEPORTER&&(square&8))||
+       dm1m4_group(s,4,edge.newMapX,edge.newMapY)>=0)continue;
+   }
+   int next=(((edge.newMapY*SIDE+edge.newMapX)<<2)|(edge.newDirection&3));
+   if(!seen[next]){seen[next]=1;queue[tail++]=next;}
+  }
+ }
+ return 0;
+}
 /* Ordinary six-cell lure, used only inside the actually reached room. */
 static int dm1m4_room_progress(M11_GameViewState *s,int gx,int gy,int gd)
 {
