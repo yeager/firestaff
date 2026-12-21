@@ -7374,8 +7374,8 @@ At map3 arrival food is -11/-68/-88 and WUUF stamina is zero despite water
 Slices. The longer `m11_dm1_pc34_normal_prisoner_release_real` replay now
 consumes the carried original Apple and rests through actual game ticks, then
 reaches live Rockpile29 combat. It stops at tick18808 with IAIDO dead and
-Rockpile29 alive. The first map3 resupply, prisoner release, later maps and
-ending remain unverified on this normal-resource replay.
+Rockpile29 alive. That earlier replay did not verify the first map3
+resupply, prisoner release, later maps or ending.
 
 A separate local tactical replay consumed the carried original Apple through
 the native inventory and mouth UI at map3 arrival. WUUF's food rose from
@@ -7391,21 +7391,35 @@ original-media test: the carried Apple gives WUUF +500 food, retires its native
 owner, and a live REST recovers stamina to at least 100 at the arrival square.
 The continuous prisoner-release controller now reuses the same verified Apple
 and REST transaction, removing its unsupported all-champions-positive-food
-precondition. The actual first-supply route still stops at Rockpile29:
+precondition. An earlier first-supply route stopped at Rockpile29:
 the bounded Katana kite left it at HP113, fallback spells/melee reduced it to
 HP67, and IAIDO died at tick18808. The temporary movement diagnostics were
 reverted; the continuous source-input path remains in the long replay.
 This establishes a combat tactic gap, not an engine parity defect or a safe
 food route.
+
+The current normal-resource controller uses a stronger approach bias for
+Rockpile29. The local original-media first-supply checkpoint passes at
+`(24,31,W)` on tick18624 with all three champions alive, Rockpile29 alive
+at HP76 with one physical owner, and the original Axe, empty waterskin and
+consumed Cheese. The independent F0331 nutrition calculation now covers
+negative food as well as healthy nutrition. The longer prisoner replay passes
+this checkpoint and reaches TP33 at `(17,30,S)` on tick18905. Its accepted
+wall click does not queue the expected SET/CLEAR events or transport the
+party. Temporary click diagnostics found both original wall sensors on
+the front square and an empty command queue before the click; their logs
+were not promoted to a parity claim. Authenticate the wall hit boundary and
+the source command/actuator sequence before changing runtime behavior.
+Prisoner release, later maps and the ending remain open on this replay.
+
 A read-only Rockpile tactic review and temporary live C04 occupancy trace
-show why the current kite does not bypass it: the group stays at `(26,28)`
+show why the earlier kite did not bypass it: the group stays at `(26,28)`
 through early Katana hits, then vacates that square but occupies `(26,30)` or
-`(27,30)` while the party circles `(27..30,29..30)`. The current greedy score
+`(27,30)` while the party circles `(27..30,29..30)`. That greedy score
 never establishes a source-passable path to `(26,28)`; the trace was reverted.
 Another isolated experiment rested WUUF to stamina400 before the route and
 lost IAIDO even earlier, at tick18711. Longer initial REST is not a proven
-solution. A deliberate lure through the side loop or safe ranged attack
-remains to be verified against live source movement and attack receipts.
+solution. That attempt did not establish a safe first-supply route.
 An earlier assisted original-media route reached the same first supply with
 Rockpile29 alive at `(26,27)` HP132, so a northward vacancy is a genuine
 observed route state. A temporary normal-resource probe instead waited at

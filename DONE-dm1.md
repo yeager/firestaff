@@ -1,3 +1,15 @@
+## Normal-resource PC34 first map3 supply
+
+`m11_dm1_pc34_normal_map3_first_supply_real` passes locally with the
+original PC 3.4 archive and no resource refill. The real-input Katana
+controller leaves Rockpile29 alive at HP76 but opens a source-passable path
+to the original Axe, three-charge waterskin and Cheese. All three champions
+survive to `(24,31,W)` at tick18624. Native inventory and mouth input consume
+all skin charges and the Cheese, while the independent ReDMCSB F0331 check
+covers the following ordinary nutrition tick, including negative food.
+The longer prisoner-release replay reaches the later TP33 wall click but has
+not completed that transport or prisoner release.
+
 ## Amiga 3.6 ceiling pits
 
 F0112 now selects the native MEDIA720 ceiling-pit route for Amiga 3.6
@@ -25,9 +37,10 @@ owner retirement, then rests through live game ticks until stamina reaches
 the original media. This is a supply checkpoint, not a Rockpile or prisoner
 release completion.
 
-The longer normal-resource prisoner-release replay now uses this same
-authenticated Apple and REST transaction before its first Rockpile approach;
-its current failure is the live Rockpile combat at tick18808.
+The longer normal-resource prisoner-release replay uses this same
+authenticated Apple and REST transaction before its first Rockpile approach.
+Its earlier failure was live Rockpile combat at tick18808; the first-supply
+checkpoint above now passes.
 
 ## PC34 empty line-feed lifetime
 

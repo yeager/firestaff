@@ -207,21 +207,28 @@ static int dm1m3_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 }
 /* Independent ordinary (not resting) I34 F0331 nutrition calculation.
  * CHAMPION.C:2334-2415: mana cost first, dynamic stamina cycles, food
- * and water contributions; caller authenticates the healthy branches. */
+ * and water contributions, including the negative nutrition branches. */
 static int dm1m3_next_awake_food(const M11_GameViewState *s,int hero)
 {
  const struct ChampionState_Compat *c=&s->world.party.champions[hero];
  unsigned t=s->world.gameTick+1;int criterion=(((t&128)+((t&256)>>2))+((t&64)<<2))>>2;
  int skill=M11_GameView_GetSkillLevel(s,hero,2)+M11_GameView_GetSkillLevel(s,hero,3);
- int stamina=c->stamina.current,food=c->food;
+ int stamina=c->stamina.current,food=c->food,water=c->water;
  if(c->mana.current<c->mana.maximum&&criterion<c->attributes[CHAMPION_ATTR_WISDOM]+skill) {
-  int gain=(c->mana.maximum/40)+1,cost=16-skill;if(cost<7)cost=7;stamina-=gain*cost;
+  int gain=(c->mana.maximum/40)+1,cost=16-skill;if(cost<7)cost=7;
+  stamina-=gain*cost;if(stamina<0)stamina=0;
  }
  int cycles=4,magnitude=c->stamina.maximum;while(stamina<(magnitude>>=1))cycles+=2;
  int amount=(c->stamina.maximum>>8)-1;if(amount<1)amount=1;if(amount>6)amount=6;
  unsigned delay=t-s->lastPartyMovementTick;if(delay>80){++amount;if(delay>250)++amount;}
- int loss=0;do {int above=cycles<=4;loss-=amount;food-=above?2:cycles>>1;loss-=amount;}
+ int loss=0;do {int above=cycles<=4;
+  if(food < -512){if(above){loss+=amount;food-=2;}}
+  else {if(food>=0)loss-=amount;food-=above?2:cycles>>1;}
+  if(water < -512){if(above){loss+=amount;water--;}}
+  else {if(water>=0)loss-=amount;water-=above?1:cycles>>2;}
+ }
  while(--cycles&&stamina-loss<c->stamina.maximum);
+ if(food < -1024)food=-1024;
  return food;
 }
 static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
@@ -293,18 +300,14 @@ static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
  for(int h=0;h<3;h++)if(h!=recipient)M3_REQUIRE(s->world.party.champions[h].food==foods[h],"only the actual selected recipient gains Cheese nutrition");
  M3_REQUIRE(dm1heal_close_inventory(s,fb,recipient),"ordinary inventory close resumes actual gameplay after completed Cheese presentation");
  fprintf(stderr,"actual map3 Cheese hero%d food%d->%d gain820 load-8 frames%d blanks%d C08once tick%u\n",recipient,foods[recipient],expected,presentations,blanks,tick);
- /* CHAMPION.C F0331:2334-2415, ordinary cadence64. This independent
-  * calculation is valid here only with nonnegative food/water
-  * and enough actual stamina to pay the prior native mana regeneration. */
+ /* CHAMPION.C F0331:2334-2415, ordinary cadence64. Check both healthy
+  * and negative-food branches against the same source calculation. */
  int nutritionTickSeen=0;
  for(int wait=0;wait<64&&!nutritionTickSeen;wait++) {
   unsigned next=s->world.gameTick+1;int expectedFood[3],beforeFood[3];
   M3_REQUIRE(!s->resting&&!s->world.partyIsResting,"following source nutrition check uses genuine awake non-rest cadence64");
   for(int h=0;h<3;h++) {
    const struct ChampionState_Compat *c=&s->world.party.champions[h];
-   int skill=M11_GameView_GetSkillLevel(s,h,2)+M11_GameView_GetSkillLevel(s,h,3),cost=16-skill;if(cost<7)cost=7;
-   M3_REQUIRE(c->food>=0&&c->water>=0&&c->stamina.current>=((c->mana.maximum/40)+1)*cost,
-    "actual positive food/water and sufficient source stamina authenticate the independent F0331 healthy-nutrition branch");
    beforeFood[h]=c->food;expectedFood[h]=(next&63)?beforeFood[h]:dm1m3_next_awake_food(s,h);
   }
   M3_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==next&&dm1iron_party_alive(s),

@@ -1679,6 +1679,7 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
         M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT};
     const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
     int retreat = 0, lastCaster = -1,heals=0;
+    const int normalResourceMap3=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
     unsigned short visits[32][32]={{0}};
     int ruster=s->world.things->groups[gi].creatureType==CREATURE_TYPE_RUSTER;
     int rockpile=map==3&&s->world.things->groups[gi].creatureType==CREATURE_TYPE_ROCKPILE;
@@ -1805,11 +1806,13 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
             int approach=!retreat&&meleeReady;
             if(otherNearest<2)continue;
             if (nearest < 2&&!(approach&&range==1&&nearest==1)) continue;
-            /* Prefer a local strike/retreat rhythm and onward progress;
-             * bounded visit penalties prevent the old 5,7/5,8 oscillation. */
+            /* Prefer a local strike/retreat rhythm and onward progress.
+             * The normal-resource map3 route needs a stronger approach bias
+             * to open a live path past Rockpile29 before its food runs out. */
             int desired=approach?1:2;
-            int score=-abs(range-desired)*24-(abs(goalX-x)+abs(goalY-y))*2-
-                (visits[x][y]>12?12:visits[x][y])*8;
+            int score=-abs(range-desired)*(normalResourceMap3&&approach?80:24)-
+                (abs(goalX-x)+abs(goalY-y))*2-
+                (visits[x][y]>12?12:visits[x][y])*(normalResourceMap3?2:8);
             int exits=0;
             static const int ex[4]={0,1,0,-1},ey[4]={-1,0,1,0};
             for(int e=0;e<4;e++) {
@@ -5418,6 +5421,19 @@ int main(void)
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");
     puts("PASS natural PC34 campaign through original map3 first supply floor");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_FIRST_SUPPLY_ONLY")) {
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && pose(&state, 3, 24, 31, 3) &&
+            dm1cavern_owners(&state, 0x141e) == 1 &&
+            dm1cavern_owners(&state, 0x282a) == 1 &&
+            state.world.things->junks[42].chargeCount == 0 &&
+            dm1cavern_owners(&state, 0x2887) == 0 &&
+            dm1m3_live(&state, 29);
+        puts(verified ? "PASS normal-resource PC34 map3 first supply endpoint" :
+                        "FAIL normal-resource PC34 map3 first supply endpoint");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map3_first_gold_route_real(&state, frame),
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");

@@ -14414,6 +14414,24 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
         LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;food;skip-safe")
     unset(dm1_pc34_normal_apple_archive)
+    set(dm1_pc34_normal_first_supply_archive
+        "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+    if(FIRESTAFF_DM1_PC34_ARCHIVE)
+        set(dm1_pc34_normal_first_supply_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+    endif()
+    add_test(NAME m11_dm1_pc34_normal_map3_first_supply_real
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+            --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+            --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_normal_map3_first_supply.json"
+            --archive "${dm1_pc34_normal_first_supply_archive}"
+            --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+            --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/normal-map3-first-supply"
+            --timeout 180)
+    set_tests_properties(m11_dm1_pc34_normal_map3_first_supply_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE PROCESSORS 1
+        LABELS "dm1;dos;pc34;real-media;campaign;normal-resources;map3;food;skip-safe")
+    unset(dm1_pc34_normal_first_supply_archive)
     set(dm1_pc34_normal_west_food_archive
         "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
     if(FIRESTAFF_DM1_PC34_ARCHIVE)
