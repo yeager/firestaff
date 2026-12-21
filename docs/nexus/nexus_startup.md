@@ -5066,7 +5066,7 @@ comparisons cover the TV mode shadow and dirty flag. Earlier calls
 at 06037BEE and 06037BFC remain to be reconstructed.
 
 The platform calls preceding 06037C02 now have independent projections.
-The VDP1 VRAM initializer at 06038108 checks the retail address and
+The VDP2 VRAM initializer at 06038108 checks the retail address and
 value tables before applying the fills. Four SH-2 comparisons check
 the complete 512 KiB VRAM image. The 06086ECC(1) projection updates
 system state and returns the hardware word for 25D00002. Four SH-2
@@ -5074,9 +5074,9 @@ comparisons check work RAM and that word. The remaining platform
 setup and transfer sequencing still need integration at the title boundary.
 
 The platform scene initializer now joins the verified block from
-06037BEE through 06037C74. It applies the VDP1 VRAM fills, initial
+06037BEE through 06037C74. It applies the VDP2 VRAM fills, initial
 work-RAM stores, system control projection and VDP2 setup in source
-order. Four SH-2 comparisons check work RAM, the full VDP1 VRAM image
+order. Four SH-2 comparisons check work RAM, the full VDP2 VRAM image
 and the hardware control word. The caller must supply the state at
 the entry boundary. The preceding 06037BD8 prologue and subsequent
 hardware transfers remain separate.
@@ -5088,8 +5088,8 @@ of byte 9 in each record. The format calls and subsequent hardware
 transfers remain to be joined.
 
 The first background setup now projects 060846F2, the priority call and
-the VDP1 clear through 06037D90. Four SH-2 comparisons check work RAM
-and the entire VDP1 image. The framebuffer synchronization at 06037D92
+the VDP2 clear through 06037D90. Four SH-2 comparisons check work RAM
+and the entire VDP2 image. The framebuffer synchronization at 06037D92
 is still a separate boundary.
 
 The framebuffer request exposes the retail wait as a pending result.
@@ -5105,7 +5105,7 @@ color, display and transfer calls follow this boundary.
 
 The platform color selections and interrupt initialization have separate
 SH-2 comparisons. The color projection preserves unrelated ratio bytes.
-The interrupt projection initializes the bookkeeping and the VDP1 command
+The interrupt projection initializes the bookkeeping and the VDP2 command
 area. The intervening command-table initialization remains to be joined.
 
 The platform palette entry clears display enable and marks the VDP2
@@ -5124,7 +5124,7 @@ mirroring and the transfer into the runtime CRAM image remain separate
 integration steps.
 
 The command-buffer initializer projects 06038C02 and 06084034.
-The configured 224-word buffer is cleared and uploaded to VDP1 VRAM
+The configured 224-word buffer is cleared and uploaded to VDP2 VRAM
 when the configured width matches. The address shadow stores the
 word-addressed offset with its dirty bit. Three SH-2 comparisons cover
 matching and mismatching widths and pre-existing dirty state.

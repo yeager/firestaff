@@ -76,8 +76,8 @@ int nexus_v1_vdp2_scene_set_display_mode(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_init_platform_video(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
-/* Apply the VDP1 VRAM fills performed by 06038108. */
-int nexus_v1_vdp1_init_platform_vram(const uint8_t *work_ram_high,
+/* Apply the VDP2 VRAM fills performed by 06038108. */
+int nexus_v1_vdp2_init_platform_vram(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vram, size_t vram_size);
 
 /* Apply the 06086ECC platform call with argument 1. The caller receives
@@ -87,7 +87,7 @@ int nexus_v1_vdp2_scene_init_platform_system(uint8_t *work_ram_high,
 
 /* Execute the platform block at 06037BEE..06037C74. */
 int nexus_v1_scene_init_platform(uint8_t *work_ram_high, size_t work_ram_size,
-    int scene_verified, uint8_t *vdp1_vram, size_t vdp1_vram_size,
+    int scene_verified, uint8_t *vdp2_vram, size_t vdp2_vram_size,
     uint16_t *system_control);
 
 /* Prepare the four normal-background configuration records at
@@ -99,11 +99,11 @@ int nexus_v1_vdp2_scene_init_platform_configs(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_init_platform_format0(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
-/* Apply the first background format, priority and VDP1 clear through
+/* Apply the first background format, priority and VDP2 clear through
  * 06037D90. The following framebuffer transfer remains pending. */
 int nexus_v1_scene_init_platform_first_background(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Project 06086F52 through its wait boundary. Returns 1 when complete,
  * 2 when the framebuffer request awaits an interrupt, and 0 on invalid input. */
@@ -117,19 +117,19 @@ int nexus_v1_scene_poll_framebuffer(const uint8_t *work_ram_high,
 /* Apply the second background and its VRAM initialization through
  * 06037DE4. The following framebuffer request is separate. */
 int nexus_v1_scene_init_platform_second_background(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Apply the third background and its VRAM initialization through
  * 06037E38. The following framebuffer request is separate. */
 int nexus_v1_scene_init_platform_third_background(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Apply the fourth background and cycle-pattern setup through 06037EDC. */
 int nexus_v1_scene_init_platform_fourth_background(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Palette uploads requested by 0603851C after its framebuffer wait.
  * Source addresses refer to the original high work RAM table. */
@@ -155,18 +155,18 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *work_ram_high,
 
 /* Apply 06038C02 and its 06084034 command-buffer upload. */
 int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Apply the four color selections at 06037F2C..06037F4A. */
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
-/* Apply the two platform interrupt and VDP1 command setup calls at
+/* Apply the two platform interrupt and VDP2 command setup calls at
  * 06037F4C..06037F56. */
 int nexus_v1_scene_init_platform_interrupts(uint8_t *work_ram_high,
-    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
-    size_t vdp1_vram_size);
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
 
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,

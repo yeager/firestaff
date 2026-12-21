@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the startup VDP2 third background and VDP1 map with retail SH-2 execution."""
+"""Compare the startup VDP2 third background and VDP2 map with retail SH-2 execution."""
 import argparse
 import os
 from pathlib import Path

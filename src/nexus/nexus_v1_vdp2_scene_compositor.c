@@ -196,7 +196,7 @@ static uint32_t bus_long(const uint8_t *p)
     return ((uint32_t)bus_word(p) << 16U) | bus_word(p + 2);
 }
 
-int nexus_v1_vdp1_init_platform_vram(const uint8_t *ram, size_t size,
+int nexus_v1_vdp2_init_platform_vram(const uint8_t *ram, size_t size,
     int verified, uint8_t *vram, size_t vram_size)
 {
     static const uint32_t addresses[] = {0x25e00000U, 0x25e20000U, 0x25e64000U};
@@ -283,7 +283,7 @@ int nexus_v1_scene_init_platform(uint8_t *ram, size_t size, int verified,
     if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U ||
         !system_control || bus_long(ram + 0x324U)) return 0;
     /* 06037BEE writes the initial zero values after 06038108. */
-    if (!nexus_v1_vdp1_init_platform_vram(ram, size, verified, vram, vram_size))
+    if (!nexus_v1_vdp2_init_platform_vram(ram, size, verified, vram, vram_size))
         return 0;
     memset(ram + 0x80c6cU, 0, 4);
     memset(ram + 0x79e14U, 0, 4);

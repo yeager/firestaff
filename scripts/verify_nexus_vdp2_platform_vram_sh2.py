@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the startup VDP2 VDP1 VRAM initialization with retail SH-2 execution."""
+"""Compare the startup VDP2 VRAM initialization with retail SH-2 execution."""
 import argparse
 import os
 from pathlib import Path
@@ -58,7 +58,7 @@ def main():
     dm = args.dm.resolve(strict=True)
     if digest(dm.read_bytes()) != DM_HASH:
         raise ValueError("Retail source identity differs")
-    with tempfile.TemporaryDirectory(prefix="nexus-vdp1-vram-", dir=args.scratch) as tmp:
+    with tempfile.TemporaryDirectory(prefix="nexus-vdp2-vram-", dir=args.scratch) as tmp:
         work = Path(tmp)
         (work / "dm.bin").symlink_to(dm)
         (work / "link.ld").write_text(LINKER)
@@ -70,12 +70,12 @@ def main():
             if len(raw) != 0x200000:
                 raise ValueError("Unexpected SH output")
             before, initial, after = raw[:0x100000], raw[0x100000:0x180000], raw[0x180000:]
-            native = subprocess.check_output([str(args.native_probe.resolve()), "--platform-vdp1-vram-probe"],
+            native = subprocess.check_output([str(args.native_probe.resolve()), "--platform-vdp2-vram-probe"],
                                              input=before + initial, timeout=15)
             if native != after:
                 diff = [hex(i) for i in range(len(after)) if native[i] != after[i]]
-                raise ValueError(f"VDP1 differs for {seed:x}: {diff[:20]}, retail 7c={after[0x7c000:0x7c010].hex()} 7e={after[0x7e000:0x7e010].hex()}")
-    print("PASS: four native VDP1 VRAM setups match retail SH execution")
+                raise ValueError(f"VDP2 differs for {seed:x}: {diff[:20]}, retail 7c={after[0x7c000:0x7c010].hex()} 7e={after[0x7e000:0x7e010].hex()}")
+    print("PASS: four native VDP2 VRAM setups match retail SH execution")
     return 0
 
 

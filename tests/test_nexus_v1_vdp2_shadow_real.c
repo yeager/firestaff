@@ -132,11 +132,11 @@ int main(int argc, char **argv)
             fwrite(vram, 1, sizeof(vram), stdout) != sizeof(vram)) return 1;
         return fputc(control >> 8, stdout) == EOF || fputc(control & 255, stdout) == EOF;
     }
-    if (argc == 2 && !strcmp(argv[1], "--platform-vdp1-vram-probe")) {
+    if (argc == 2 && !strcmp(argv[1], "--platform-vdp2-vram-probe")) {
         static uint8_t vram[0x80000];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
             fread(vram, 1, sizeof(vram), stdin) != sizeof(vram) || fgetc(stdin) != EOF ||
-            !nexus_v1_vdp1_init_platform_vram(ram, sizeof(ram), 1, vram, sizeof(vram)))
+            !nexus_v1_vdp2_init_platform_vram(ram, sizeof(ram), 1, vram, sizeof(vram)))
             return 1;
         return fwrite(vram, 1, sizeof(vram), stdout) == sizeof(vram) ? 0 : 1;
     }
