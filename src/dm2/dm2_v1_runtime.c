@@ -16985,6 +16985,13 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
             }
         }
         memcpy(dst->name, champ->first_name, DM2_V1_HUD_CHAMPION_NAME_MAX);
+        if (hud.towns_squad_route_valid &&
+            slot < rt->source_party.heros_in_party) {
+            /* REFRESH_PLAYER_STAT_DISP passes c_hero::name1 directly to
+             * DRAW_NAME_STR. Towns c_party owns that live name. */
+            memcpy(dst->name, rt->source_party.hero[slot].name1,
+                   sizeof(rt->source_party.hero[slot].name1));
+        }
         dst->name[DM2_V1_HUD_CHAMPION_NAME_MAX] = '\0';
     }
 

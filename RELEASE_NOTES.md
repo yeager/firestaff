@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore source-font champion names in the DM2 FM Towns HUD.
+
 - Resolve CSB FM Towns entrance clicks from the selected language layout.
 
 - Match DM1 PC champion-name selection hit zones to ReDMCSB.

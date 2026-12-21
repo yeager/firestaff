@@ -1738,6 +1738,7 @@ int main(void)
             squad.towns_status_hero_index = -1;
             squad.towns_party_direction = 0;
             squad.champions[0].occupied = 1;
+            memcpy(squad.champions[0].name, "ALEX", 5u);
             squad.champions[0].leader = 1;
             squad.champions[0].towns_party_position_source_bound = 1;
             squad.champions[0].towns_current_hp_source_bound = 1;
@@ -1934,8 +1935,52 @@ int main(void)
                     dm2_v1_viewport_set_gdat_interface_palette(
                         &chrome, palette_ready, interface_palette.hash,
                         interface_palette.palette16);
+                    DM2_V1_InterfaceHudLayout name_layout;
+                    int name_layout_ready = dm2_v1_boot_interface_hud_layout(
+                        (DM2_V1_BootProfile *)profile, &name_layout);
+                    if (name_layout_ready)
+                        dm2_v1_viewport_set_gdat_interface_hud_layout(
+                            &chrome, &name_layout);
+                    const uint8_t *name_font = NULL;
+                    uint32_t name_font_hash = 0u;
+                    int name_font_ready = dm2_v1_boot_interface_font_table(
+                        (DM2_V1_BootProfile *)profile, &name_font,
+                        &name_font_hash);
+                    if (name_font_ready)
+                        dm2_v1_viewport_set_gdat_interface_font(
+                            &chrome, name_font, name_font_hash);
                     dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
                     dm2_v1_render_ui_chrome(&chrome);
+                    {
+                        DM2_V1_InterfaceRect name_rect;
+                        int name_samples = 0, name_matches = 0;
+                        if (name_font_ready &&
+                            dm2_v1_boot_query_blit_rect_for_dimensions(
+                                profile, 165, 23, 5, &name_rect)) {
+                            const uint8_t expected_color = interface_palette.palette16[
+                                squad.champions[0].leader ? 9 : 15];
+                            for (int glyph = 0; glyph < 4; ++glyph) {
+                                for (int y = 0; y < 6; ++y) {
+                                    uint8_t bits = name_font[y * 128 +
+                                        (unsigned char)"ALEX"[glyph]];
+                                    for (int x = 0; x < 5; ++x) {
+                                        if (!(bits & (0x10u >> x))) continue;
+                                        ++name_samples;
+                                        if (framebuffer[(name_rect.y + y) *
+                                                M11_FB_WIDTH + name_rect.x +
+                                                glyph * 6 + x] == expected_color)
+                                            ++name_matches;
+                                    }
+                                }
+                            }
+                        }
+                        check(name_layout_ready && palette_ready &&
+                                  !(chrome.blocked_material_mask &
+                                    DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE) &&
+                                  name_samples > 0 &&
+                                  name_matches == name_samples,
+                              "FM Towns top status name uses the source font over the status pane");
+                    }
                     {
                         const DM2_V1_GdatHudM11Command *figure =
                             &plan.commands[3];
