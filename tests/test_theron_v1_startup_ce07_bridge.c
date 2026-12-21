@@ -9792,6 +9792,8 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             probe->startup_low_us_wait_bitmap_active=false;
             probe->startup_low_us_wait_tile_active=false;
             probe->startup_low_us_wait_planes_active=false;
+            probe->startup_low_us_wait_address_active=false;
+            probe->startup_low_us_wait_vdc_active=false;
             probe->startup_low_us_wait_finish_active=false;
             probe->startup_low_us_wait_nested_active=true;
             steps=0;

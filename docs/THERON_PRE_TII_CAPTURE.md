@@ -262,6 +262,9 @@ Set `FIRESTAFF_THERON_POST4FC2_CAPTURE_DIR` for the nested builder call.
 The 627-record capture has SHA-256
 `8a606da0d0304b6d1452c8dfb04b85cb16ba323b27241c03ca0d6952821d3b2a`.
 The BSR and JSR retain both return words at the $4FC2 entry.
+Set `FIRESTAFF_THERON_POST453A_CAPTURE_DIR` for the nested query entry.
+The 628-record capture has SHA-256
+`58eccbb2c244cb81ef55bb39614a78a41a5204b1bc94e89ec87affb5d6f8ed98`.
 The 558-record JP capture has SHA-256
 `2c9b8bd498b70ca1bd09b8bc027712e4a30503125ed7e64eef87064b99a16ef2`.
 The native comparison follows the $C28A call, the $4FB2 comparison

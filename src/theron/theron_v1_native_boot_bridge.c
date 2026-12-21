@@ -190,6 +190,8 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_wait_bitmap_active;
     bool startup_low_us_wait_tile_active;
     bool startup_low_us_wait_planes_active;
+    bool startup_low_us_wait_address_active;
+    bool startup_low_us_wait_vdc_active;
     bool startup_low_us_collision_far, startup_display_glyph_far, startup_us_display_caller;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
@@ -6538,6 +6540,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         }
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             b->startup_low_us_resume && !b->startup_far_source.jp &&
+            !b->startup_low_us_wait_tile_active && !b->startup_low_us_wait_planes_active &&
+            !b->startup_low_us_wait_address_active && !b->startup_low_us_wait_vdc_active &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
@@ -6705,6 +6709,43 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             /* The bounds continuation retains the wait caller's $C1E4
              * return. Qualify its outer frame while the finish helper
              * temporarily pushes its own return words. */
+            if (b->startup_low_us_wait_vdc_active) {
+                if (!lub_wait_zero_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeVdcKernelResult r=
+                    theron_v1_native_scene_vdc_kernel_step(
+                        &b->game.scene_vdc_kernel,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_VDC_KERNEL_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_VDC_KERNEL_DONE) {
+                    if (h->cpu.pc!=0xc71au) return boundary(b,0);
+                    b->startup_low_us_wait_vdc_active=false;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_wait_address_active) {
+                if (!lub_wait_zero_frame(&h->bus,&h->cpu) ||
+                    !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
+                    !lub_eq(&h->bus,0x21e6u,0x70u))
+                    return boundary(b,0);
+                TheronV1NativeTileAddressResult r=
+                    theron_v1_native_scene_tile_address_step(
+                        &b->game.scene_tile_address,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_ADDRESS_INVALID || !cycles)
+                    return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_ADDRESS_TRANSFER) {
+                    if (h->cpu.pc!=0xc70du) return boundary(b,0);
+                    b->startup_low_us_wait_address_active=false;
+                    b->startup_low_us_wait_vdc_active=true;
+                }
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_wait_planes_active) {
                 if (!lub_wait_zero_frame(&h->bus,&h->cpu) ||
                     !lub_word(&h->bus,0x21e4u,0xc1f3u) ||
@@ -6718,6 +6759,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 if (r==THERON_NATIVE_TILE_PLANES_READY) {
                     if (h->cpu.pc!=0xc6b2u) return boundary(b,0);
                     b->startup_low_us_wait_planes_active=false;
+                    b->startup_low_us_wait_address_active=true;
                 }
                 b->previous=prior;
                 b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);

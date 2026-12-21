@@ -47,6 +47,8 @@ class NativePostC23EComparison(unittest.TestCase):
              625, b"c2a6 -> 5034"),
             ("4FC2", "8a606da0d0304b6d1452c8dfb04b85cb16ba323b27241c03ca0d6952821d3b2a",
              627, b"503b -> 4fc2"),
+            ("453A", "58eccbb2c244cb81ef55bb39614a78a41a5204b1bc94e89ec87affb5d6f8ed98",
+             628, b"4fc2 -> 453a"),
         )
         for boundary, digest, count, transition in cases:
             with self.subTest(boundary=boundary):

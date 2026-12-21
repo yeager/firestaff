@@ -2801,3 +2801,7 @@ $C515. Interactive movement and persistent save and reload remain open.
 The JP slot now enters $5034 with the authentic return frame. The US wait
 path follows the tile entry to $C612 or $C64D. Native movement and persistent
 save and reload remain unverified.
+
+The JP slot follows the nested $4FC2 call to $453A. The US wait path
+now owns the tile planes, address calculation and VDC kernel through $C71A. Native
+movement and persistent save and reload remain unverified.

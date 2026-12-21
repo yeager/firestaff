@@ -1179,7 +1179,15 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
         /* Only the live $CD87 JSR frame belongs to this helper instance. */
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if (!jp && b->mpr[6]==0x6bu && c.sp==0xe7u &&
+        bool jp_slot_query=jp && b->mpr[6]==0x6du && c.sp==0xdau &&
+            lo==0xc4u && hi==0x4fu && word(b,0x21ddu,0x503du) &&
+            word(b,0x21dfu,0x5035u) && word(b,0x21e1u,0xc2a8u) &&
+            bytes(b,0x4fc2u,(const uint8_t[]){0x20,0x3a,0x45},3) &&
+            bytes(b,0x503bu,(const uint8_t[]){0x20,0xc2,0x4f},3) &&
+            bytes(b,0x5034u,(const uint8_t[]){0x44,0x05},2);
+        if (jp_slot_query) {
+            /* The builder's nested JSR is preserved beneath the inline frame. */
+        } else if (!jp && b->mpr[6]==0x6bu && c.sp==0xe7u &&
             lo==0x87u && hi==0xccu && theron_v1_native_game_command_us_cc85_frame(b,c.sp,2u)) {
             /* The $CC85 inline call retains the far wrapper frame. */
         } else if (b->mpr[6]==0x6fu) {
@@ -1500,7 +1508,12 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             lub_us_d1f2_frame(b);
         bool postwait_return=postwait && c.sp==0xe1u && lo==0x59u && hi==0xd1u &&
             word(b,0x21e4u,0x4577u);
-        if (!us_d1f2_return && !postwait_return && !low_exit_draw && !low_wait && !slot_next && !low_c63d_return && !jp_selected_return && !us_selected_return && !us_rectangle_return && !jp_rectangle_return && !jp_bitmap_return && !us_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        bool jp_slot_query_return=jp && b->mpr[6]==0x6du && c.sp==0xd8u &&
+            lo==0xc5u && hi==0x4fu && word(b,0x21dbu,0x4577u) &&
+            word(b,0x21ddu,0x503du) && word(b,0x21dfu,0x5035u) &&
+            word(b,0x21e1u,0xc2a8u) &&
+            bytes(b,0x4fc2u,(const uint8_t[]){0x20,0x3a,0x45},3);
+        if (!jp_slot_query_return && !us_d1f2_return && !postwait_return && !low_exit_draw && !low_wait && !slot_next && !low_c63d_return && !jp_selected_return && !us_selected_return && !us_rectangle_return && !jp_rectangle_return && !jp_bitmap_return && !us_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :
@@ -2371,9 +2384,30 @@ static bool jp_slot_builder_enter(TheronV1SceneColdMappedBus *b,
     *cpu=c; *cycles=n; return true;
 }
 
+/* $4FC2 is reached from the selected $503B slot builder. */
+static bool jp_slot_builder_query_enter(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x20,0x3a,0x45,0x03,0x44,0xea,0xb0};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        cpu->pc!=0x4fc2u || cpu->sp!=0xdcu || b->mpr[1]!=0xf8u ||
+        b->mpr[2]!=0x68u || b->mpr[6]!=0x6du ||
+        !bytes(b,0x4fc2u,code,sizeof code) ||
+        !word(b,0x21ddu,0x503du) || !word(b,0x21dfu,0x5035u) ||
+        !word(b,0x21e1u,0xc2a8u)) return false;
+    TheronV1ColdCpu c=*cpu;
+    if (!push(b,&c,0x4fu) || !push(b,&c,0xc4u)) return false;
+    c.pc=0x453au;
+    *cpu=c; *cycles=7; return true;
+}
+
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
+    if (jp && b && cpu && far && far->phase==2u && far->caller==0x5d4au &&
+        far->entry_sp==0xe7u && cpu->pc==0x4fc2u)
+        return jp_slot_builder_query_enter(b,cpu,cycles);
+
     if (jp && b && cpu && far && far->phase==2u && far->caller==0x5d4au &&
         far->entry_sp==0xe7u && (cpu->pc==0x5034u || cpu->pc==0x503bu))
         return jp_slot_builder_enter(b,cpu,cycles);
