@@ -5816,3 +5816,17 @@ python3 -B scripts/verify_nexus_scene_face_live_sh2.py <capture-directory> <nati
 The library must include `nexus_v1_scene_face_live.c` and
 `nexus_v1_scene_face_material.c`. The capture directory uses the same
 three files as the material replay above.
+
+The live face operation marks the visibility word with -1 on screen and
+depth rejection. The same store follows a zero result from the material
+remap. Direct materials bypass the source's zero test. A subsequent
+`nexus_v1_scene_face_bucket_live` call resolves the bucket from the live node
+mode and renderer depth state, including face flags after material write-back.
+It returns a bucket number and leaves command allocation and insertion to the
+caller. The renderer must have a valid nonzero bucket count.
+
+The replay checks material continuation and rejection stores, then compares
+the bucket with the SH-2 depth selection for admitted faces. Controlled
+variants cover the four depth modes, face flag choices and the zero-material
+remap exit. The depth range used by the bucket comparison is derived from
+each captured face.

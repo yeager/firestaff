@@ -95,7 +95,7 @@ def main():
 def check(ram, node, face, fn, counts):
     machine = MaterialMachine(ram)
     machine.r[4], machine.r[9], machine.r[14] = node, face, BASE + 0xff000
-    machine.run(0x608f1e4, {0x608f1d6, 0x608f29c})
+    stop = machine.run(0x608f1e4, {0x608f1d6, 0x608f29c})
     buf = ctypes.create_string_buffer(ram, len(ram))
     result = Result()
     if not fn(buf, len(ram), 1, node, face, ctypes.byref(result)):
@@ -114,7 +114,7 @@ def check(ram, node, face, fn, counts):
         if int.from_bytes(buf.raw[offset:offset+size], "big") != value:
             raise ValueError(f"Write-back differs at {pc:x}")
     override = int.from_bytes(ram[node-BASE+44:node-BASE+48], "big")
-    if bool(result.continuing) != bool(override or machine.r[10]):
+    if bool(result.continuing) != (stop == 0x608f29c):
         raise ValueError("Continuation decision differs")
     flags = int.from_bytes(ram[face-BASE+8:face-BASE+10], "big")
     material = int.from_bytes(ram[face-BASE+10:face-BASE+12], "big")

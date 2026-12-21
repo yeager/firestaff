@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_face_live.h"
+#include "nexus_v1_scene_depth_bucket.h"
 
 #include <limits.h>
 
@@ -15,6 +16,11 @@ static uint32_t live_long(const uint8_t *p)
 static int32_t live_signed(uint32_t v)
 {
     return v <= INT32_MAX ? (int32_t)v : -1 - (int32_t)(UINT32_MAX - v);
+}
+
+static void live_reject(uint8_t *p)
+{
+    p[0] = p[1] = p[2] = p[3] = 0xffu;
 }
 
 static int live_coordinate(uint16_t v)
@@ -81,6 +87,7 @@ int nexus_v1_scene_face_prepare_live(uint8_t *ram, size_t size, int verified,
     }
     if (outside[0] || outside[1] || outside[2] || outside[3]) {
         result.stage = NEXUS_V1_LIVE_FACE_SCREEN;
+        live_reject(ram + visibility);
         *output = result;
         return 1;
     }
@@ -91,12 +98,45 @@ int nexus_v1_scene_face_prepare_live(uint8_t *ram, size_t size, int verified,
     }
     if (maximum >= 0) {
         result.stage = NEXUS_V1_LIVE_FACE_DEPTH;
+        live_reject(ram + visibility);
         *output = result;
         return 1;
     }
     if (!nexus_v1_scene_face_material_apply(ram, size, 1, node_address,
             result.face_address, &result.material)) return 0;
+    if (!result.material.continue_candidate) live_reject(ram + visibility);
     result.stage = NEXUS_V1_LIVE_FACE_MATERIAL;
+    *output = result;
+    return 1;
+}
+
+int nexus_v1_scene_face_bucket_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, size_t face_index, size_t vertex_count,
+    Nexus_V1_LiveFaceBucket *output)
+{
+    Nexus_V1_LiveFaceBucket result = {0};
+    uint32_t count, mode;
+    int32_t near_depth, shift;
+    size_t node, face;
+    uint16_t flags;
+    if (!verified || !ram || size != 0x100000u || !output ||
+        !live_span(node_address, 0, 48, 4, &node)) return 0;
+    count = live_long(ram + 0x96888);
+    if (!count || count > 32768u) return 0;
+    mode = live_long(ram + node + 40);
+    near_depth = live_signed(live_long(ram + 0x96880));
+    shift = live_signed(live_long(ram + 0x96884));
+    if (!nexus_v1_scene_face_prepare_live(ram, size, verified, node_address,
+            face_index, vertex_count, &result.face)) return 0;
+    if (result.face.stage == NEXUS_V1_LIVE_FACE_MATERIAL &&
+        result.face.material.continue_candidate) {
+        face = result.face.face_address - UINT32_C(0x06000000);
+        flags = live_word(ram + face + 8);
+        /* The visibility gate has already accepted the face. */
+        result.has_bucket = nexus_v1_scene_depth_bucket(result.face.depths,
+            result.face.visibility, 1, flags, mode, near_depth, shift, count,
+            &result.bucket);
+    }
     *output = result;
     return 1;
 }

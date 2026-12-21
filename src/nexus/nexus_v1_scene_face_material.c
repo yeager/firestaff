@@ -59,6 +59,9 @@ int nexus_v1_scene_face_material(const Nexus_V1_SceneFaceMaterialInput *in,
         result.continue_candidate = 1;
     } else {
         material = in->face_material;
+        /* Direct materials branch to 0608F29C before the zero test.
+         * Only the remap path reaches 0608F27A. */
+        result.continue_candidate = 1;
         result.material_control = (material & 0x8000u) ?
             (UINT32_C(0xffff0000) | material) : material;
         if ((flags >> 14) == 1u && (material & 0x0800u)) {
@@ -71,13 +74,13 @@ int nexus_v1_scene_face_material(const Nexus_V1_SceneFaceMaterialInput *in,
             result.state_pmod = (uint16_t)((mapped & 0x07ffu) | 0x0400u);
             result.palette_mode = mapped & 0x0038u;
             result.material_control = (material & 0xc000u) ^ mapped;
+            result.continue_candidate = result.material_control != 0;
             if (in->remap_bytes[offset+2] == 2u) {
                 result.write_back = 1;
                 result.replacement_flags = mapped;
                 result.replacement_material = (uint16_t)result.material_control;
             }
         }
-        result.continue_candidate = result.material_control != 0;
     }
     *out = result;
     return 1;

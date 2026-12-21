@@ -37,6 +37,11 @@ class GateMachine(MaterialMachine):
             self.macl = ((r[n] & 65535) * (r[m] & 65535)) & 0xffffffff
         elif op & 0xf0ff == 0x001a:
             r[n] = self.macl
+        elif op & 0xf00f == 0x3000:
+            self.t = r[n] == r[m]
+        elif op & 0xf0ff == 0x4021:
+            self.t = bool(r[n] & 1)
+            r[n] = (signed(r[n], 32) >> 1) & 0xffffffff
         else:
             super().plain(pc)
 
@@ -52,6 +57,10 @@ class Face(ctypes.Structure):
     _fields_ = [("stage", ctypes.c_int), ("address", ctypes.c_uint32),
                 ("visibility", ctypes.c_uint32), ("corners", ctypes.c_uint32 * 4),
                 ("depths", ctypes.c_int32 * 4), ("material", Material)]
+
+
+class Bucket(ctypes.Structure):
+    _fields_ = [("face", Face), ("bucket", ctypes.c_uint32), ("has_bucket", ctypes.c_int)]
 
 
 def main():
@@ -74,9 +83,13 @@ def main():
         raise ValueError("Trace identity differs")
     if ram[0x8f098:0x8f1e4] != dm[0x7f098:0x7f1e4]:
         raise ValueError("Retail gate instructions differ")
-    fn = ctypes.CDLL(str(args.library.resolve())).nexus_v1_scene_face_prepare_live
+    library = ctypes.CDLL(str(args.library.resolve()))
+    fn = library.nexus_v1_scene_face_prepare_live
     fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                    ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(Face)]
+    bucket = library.nexus_v1_scene_face_bucket_live
+    bucket.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                       ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(Bucket)]
     seen, counts = set(), [0] * 4
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -110,7 +123,7 @@ def main():
                 camera-BASE+max(indices)*12+12 > len(ram)
             ):
                 continue
-            stage = check(image, node, face, vis_end, screen, camera, fn)
+            stage = check(image, node, face, vis_end, screen, camera, fn, bucket)
             if stage == 3 and not derived_seed:
                 derived_seed = (image, node, face, vis_end, screen, camera)
             counts[stage] += 1
@@ -137,9 +150,27 @@ def main():
                     put(screen + index*4, 0x80000000)
                 else:
                     put(camera + index*12 + 8, 0)
-        actual = check(changed, node, face, vis_end, screen, camera, fn)
+        actual = check(changed, node, face, vis_end, screen, camera, fn, bucket)
         if actual != expected:
             raise ValueError(f"Derived gate {actual} != {expected}")
+    # Exercise the source depth-choice overrides and the zero-material exit.
+    for mode in (0, 1, 0x1001, 2):
+        for flags in (0, 0x1000, 0x2000):
+            changed = bytearray(image)
+            changed[node-BASE+40:node-BASE+44] = mode.to_bytes(4, "big")
+            changed[node-BASE+44:node-BASE+48] = (0x12340001).to_bytes(4, "big")
+            changed[face-BASE+8:face-BASE+10] = flags.to_bytes(2, "big")
+            if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+                raise ValueError("Derived depth-choice face was culled")
+    changed = bytearray(image)
+    changed[node-BASE+44:node-BASE+48] = bytes(4)
+    changed[face-BASE+8:face-BASE+12] = bytes(4)
+    if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+        raise ValueError("Derived direct material did not reach material")
+    changed[face-BASE+8:face-BASE+12] = bytes.fromhex("40000800")
+    changed[0x747a8:0x747a8+16] = bytes(16)
+    if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+        raise ValueError("Derived remapped material did not reach material")
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -154,7 +185,7 @@ def main():
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)))
 
 
-def check(image, node, face, vis_end, screen, camera, fn):
+def check(image, node, face, vis_end, screen, camera, fn, bucket):
     indices = [int.from_bytes(image[face-BASE+i*2:face-BASE+i*2+2], "big") for i in range(4)]
     machine = GateMachine(bytes(image))
     stack = BASE + 0xff000
@@ -183,6 +214,35 @@ def check(image, node, face, vis_end, screen, camera, fn):
         depths = [signed(machine.read(camera + i*12 + 8, 4), 32) for i in indices]
         if list(result.depths) != depths:
             raise ValueError("Camera depths differ")
+    reject = stage in (1, 2)
+    if stage == 3:
+        stop = machine.run(0x608f1e4, {0x608f1d6, 0x608f29c})
+        reject = stop == 0x608f1d6
+        if bool(result.material.continuing) == reject:
+            raise ValueError(f"Material continuation differs: {stop:x}, native {result.material.continuing}, "
+                             f"control {result.material.control:x}, node {node:x}, face {face:x}")
+        if not reject:
+            # Run the retail depth choice using the gate's live sum, min and max.
+            machine.run(0x608f29c, {0x608f2d2})
+            selected = signed(machine.r[0], 32)
+            # Derive a valid renderer depth range from these captured depths.
+            changed = bytearray(image)
+            near = min(result.depths)
+            for offset, value in ((0, near), (4, 8), (8, 1024)):
+                changed[0x96880+offset:0x96884+offset] = (value & 0xffffffff).to_bytes(4, "big")
+            native = ctypes.create_string_buffer(bytes(changed), len(changed))
+            result_bucket = Bucket()
+            if not bucket(native, len(changed), 1, node, 0, 65536, ctypes.byref(result_bucket)):
+                raise ValueError("Native bucket rejected")
+            expected = min(1023, max(0, selected - near) >> 8)
+            if not result_bucket.has_bucket or result_bucket.bucket != expected:
+                raise ValueError(f"Depth bucket differs: {result_bucket.bucket} != {expected}")
+    if reject:
+        machine.run(0x608f1d6, {0x608f8ce})
+    for address in (vis_end - 4, face + 8):
+        offset = address - BASE
+        if int.from_bytes(buf.raw[offset:offset+4], "big") != machine.read(address, 4):
+            raise ValueError(f"Live store differs at {address:08x}")
     return stage
 
 
