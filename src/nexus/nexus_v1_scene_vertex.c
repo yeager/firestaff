@@ -101,8 +101,8 @@ static int scene_indexed_vertex(const uint8_t *ram, uint32_t base, uint32_t inde
     return 1;
 }
 
-int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, uint32_t context_address)
+static int bounds_transform(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address, int transform_points)
 {
     SceneSpan node, context, inputs[6] = {{0}}, flags = {0}, points = {0};
     uint32_t normal_count, point_count;
@@ -115,14 +115,14 @@ int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
         !scene_span(context_address, 1, 76, &context)) return 0;
     n = ram + node.offset; c = ram + context.offset;
     point_count = scene_read(n); normal_count = scene_read(n + 4);
-    if (point_count > 65536u || normal_count > 65536u) return 0;
+    if ((transform_points && point_count > 65536u) || normal_count > 65536u) return 0;
     if (normal_count &&
         (!scene_span_aligned(scene_read(n + 8), normal_count, 12, 2, &inputs[0]) ||
          !scene_span(scene_read(n + 16), normal_count, 12, &inputs[1]) ||
          !scene_span(scene_read(c + 64), 1, 12, &inputs[2]) ||
          !scene_span(scene_read(c + 68), 1, 48, &inputs[3]) ||
          !scene_span(scene_read(n + 32), normal_count, 4, &flags))) return 0;
-    if (scene_read(n + 40) && point_count &&
+    if (transform_points && scene_read(n + 40) && point_count &&
         (!scene_span(scene_read(n + 12), point_count, 12, &inputs[4]) ||
          !scene_span(scene_read(c + 72), 1, 48, &inputs[5]) ||
          !scene_span(scene_read(n + 40), point_count, 12, &points))) return 0;
@@ -168,6 +168,18 @@ int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
     if (flags.size) memcpy(ram + flags.offset, staged, flags.size);
     free(staged);
     return 1;
+}
+
+int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    return bounds_transform(ram, size, verified, node_address, context_address, 1);
+}
+
+int nexus_v1_scene_bounds_face_flags(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    return bounds_transform(ram, size, verified, node_address, context_address, 0);
 }
 
 static int point_ranges_overlap(const void *a, size_t an, const void *b, size_t bn)

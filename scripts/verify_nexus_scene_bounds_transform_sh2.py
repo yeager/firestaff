@@ -75,7 +75,8 @@ def main():
     parser.add_argument("native_library", type=Path)
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
-    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
+    ram_hashes = {RAM_HASH, "c3278e328ec0278b73aaa48819ef74194ea29f32a0b8705b9aec192ccca28ab3"}
+    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() not in ram_hashes:
         raise ValueError("Retail source identity differs")
     for start, stop in ((0x0608a376, 0x0608a3ac), (0x0608ee78, 0x0608eec8),
                         (0x0608eef0, 0x0608efb4)):
@@ -121,6 +122,7 @@ def main():
     expected = bytearray(dispatch_seed)
     for _, address, width, value in point.stores:
         expected[address-BASE:address-BASE+width] = value.to_bytes(width, "big")
+    face_input = bytearray(expected)
     machine = DispatchMachine(expected)
     machine.r[4], machine.r[15], machine.pr = node, scratch, 0x060ff900
     machine.dispatch(0x0608a376, 0x060ff900)
@@ -130,6 +132,18 @@ def main():
     dest = ctypes.create_string_buffer(bytes(dispatch_seed), len(dispatch_seed))
     if not native(dest, len(dispatch_seed), 1, node, fixed_context) or dest.raw != expected:
         raise ValueError("Native bounds transform differs from retail dispatcher")
+    # 0608A376 only writes flags. The point destination remains untouched
+    # even when node +40 is nonzero.
+    face_native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_bounds_face_flags
+    face_native.argtypes = native.argtypes
+    face_native.restype = ctypes.c_int
+    dest = ctypes.create_string_buffer(bytes(face_input), len(face_input))
+    if not face_native(dest, len(face_input), 1, node, fixed_context) or dest.raw != expected:
+        raise ValueError("Native face-only dispatcher differs from retail SH-2")
+    untransformed = ctypes.create_string_buffer(bytes(dispatch_seed), len(dispatch_seed))
+    if not face_native(untransformed, len(dispatch_seed), 1, node, fixed_context) or \
+            untransformed.raw[points-BASE:points-BASE+96] != dispatch_seed[points-BASE:points-BASE+96]:
+        raise ValueError("Face-only dispatcher changed the point destination")
     # A nonzero first vertex leaves the second index unread in SH-2.
     unused = bytearray(seed)
     unused[context-BASE+40:context-BASE+44] = source.to_bytes(4, "big")

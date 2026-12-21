@@ -5517,3 +5517,9 @@ The projection call's register and stack argument layout is checked by
 `verify_nexus_bounds_projection_call_sh2.py` against the retail 0608A308
 instructions. Camera output uses node +24 and packed screen output uses
 node +28. The verifier executes the call setup and its delay slot.
+
+The separate `nexus_v1_scene_bounds_face_flags` entry reproduces 0608A376
+using the existing camera vertices and leaves node +40 untouched. The
+composed `nexus_v1_scene_bounds_transform` remains available for callers
+that explicitly need the preceding point transform. The SH-2 verifier
+checks both forms against the retail dispatcher and the point loop.
