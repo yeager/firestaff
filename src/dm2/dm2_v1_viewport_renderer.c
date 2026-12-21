@@ -12824,6 +12824,121 @@ static int dm2_v1_render_amiga_squad_figures(
     return 1;
 }
 
+/* SKWINDOS/dm2byh.cpp:1048-1109 draws the spell icon at RECT_57+relative
+ * and leader icon at RECT_53+relative with transparent index 4. */
+static int dm2_v1_render_dos_squad_icon(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    int field, uint16_t rect_id, int mirror,
+    DM2_V1_ViewportRect *out_rect)
+{
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_V1_InterfaceRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint32_t palette_hash = 0u;
+    uint8_t *pixels;
+    int width = 0, height = 0;
+    if (!s || !target || !out_rect || !s->asset_loader ||
+        !s->asset_profile || stride < DM2_VP_WIDTH ||
+        !dm2_v1_asset_load_image_metadata(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field, &metadata) ||
+        metadata.bits_per_pixel != 4u ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            rect_id, metadata.width, metadata.height, &rect) ||
+        rect.w != metadata.width || rect.h != metadata.height ||
+        rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > DM2_VP_WIDTH ||
+        rect.y + rect.h > dm2_v1_viewport_draw_height(s) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+            palette, &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    if (format != DM2_IMG_FMT_IMG3 || width != metadata.width ||
+        height != metadata.height) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            uint8_t pixel = pixels[y * width + (mirror ? width - 1 - x : x)];
+            if (pixel == 4u) continue;
+            target[(rect.y + y) * stride + rect.x + x] =
+                dm2_v1_material_palette_color(s, pixel,
+                    &s->gdat_interface_palette_consumed_count);
+        }
+    }
+    *out_rect = (DM2_V1_ViewportRect){rect.x, rect.y, rect.w, rect.h};
+    dm2_v1_asset_free_pixels(pixels);
+    ++s->asset_hud_core_drawn_count;
+    s->last_hud_core_pixel_count += (uint32_t)(width * height);
+    return 1;
+}
+
+static int dm2_v1_render_dos_squad_spell_leader_icons(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride)
+{
+    uint8_t prior_palette[16];
+    uint32_t prior_hash;
+    int prior_ready;
+    if (!s || !target || stride < DM2_VP_WIDTH ||
+        !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
+        !s->hud_party.dos_spell_selection_source_bound ||
+        !s->hud_party.dos_sleeping_source_bound ||
+        !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
+    memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
+    prior_hash = s->active_asset_palette_hash;
+    prior_ready = s->active_asset_palette_ready;
+    for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+        DM2_V1_BootExpandedRectReceipt well;
+        DM2_V1_ViewportRect well_rect, icon_rect;
+        int relative, mirror, spell_field, leader_field;
+        if (!hero->occupied || !hero->dos_party_position_source_bound ||
+            !hero->current_hp_source_bound ||
+            !hero->dos_spell_cooldown_source_bound ||
+            hero->dos_party_position > 3u) return 0;
+        relative = (hero->dos_party_position + 4 -
+            s->hud_party.dos_party_direction) & 3;
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x4fu + relative), &well) ||
+            !well.valid || !well.raw4_hash ||
+            (well.rect.x & 1) || (well.rect.y & 1) ||
+            well.rect.w != 24 || well.rect.h != 19) return 0;
+        well_rect = (DM2_V1_ViewportRect){
+            well.rect.x / 2, well.rect.y / 2,
+            well.rect.w, well.rect.h};
+        dm2_v1_fill_rect(s, &well_rect, s->gdat_interface_palette16[0]);
+        if (hero->current_hp == 0) continue;
+        mirror = relative == 1 || relative == 2;
+        spell_field = (relative <= 1 ? 6 : 8) +
+            (s->hud_party.dos_spell_selected_hero_index == slot);
+        leader_field = (relative <= 1 ? 10 : 12) +
+            (s->hud_party.leader_index == slot);
+        if (!dm2_v1_render_dos_squad_icon(s, target, stride,
+                spell_field, (uint16_t)(0x57u + relative), mirror,
+                &icon_rect)) return 0;
+        if (s->hud_party.dos_sleeping || hero->dos_spell_cooldown)
+            dm2_v1_apply_source_gray_overlay(s, &icon_rect);
+        if (!dm2_v1_render_dos_squad_icon(s, target, stride,
+                leader_field, (uint16_t)(0x53u + relative), mirror,
+                &icon_rect)) return 0;
+        if (s->hud_party.dos_sleeping)
+            dm2_v1_apply_source_gray_overlay(s, &icon_rect);
+    }
+    memcpy(s->active_asset_palette16, prior_palette, sizeof(prior_palette));
+    s->active_asset_palette_hash = prior_hash;
+    s->active_asset_palette_ready = prior_ready;
+    return 1;
+}
+
 /* SKProject SkWinCore.cpp:7820-7899 draws each live hero's
  * INTERFACE_GENERAL/6 strip at RECT_53+relative after GRAPHICSSET/F5.
  * QUERY_GDAT_SQUAD_ICON (38434-38461) selects one of eight 17-pixel
@@ -13354,6 +13469,13 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->gdat_hud_material_plan &&
         (s->gdat_hud_material_plan->source_native_layout ||
          amiga_move_arrow_hud);
+    if (!plan.outdoor && source_native_hud &&
+        s->hud_party_valid && s->hud_party.dos_squad_route_valid &&
+        !dm2_v1_render_dos_squad_spell_leader_icons(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
     if (!plan.outdoor && source_native_hud &&
         s->asset_loader && s->asset_loader->gdat_version == 5u &&
         !s->asset_loader->big_endian &&

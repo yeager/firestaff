@@ -5253,6 +5253,18 @@ and 18 show rock walls, map 16 is outdoors, and the photographed root-wall
 style occurs on map 0. Direct pose scans can omit progression-dependent
 objects; the ranked sheets in `.codex-scratch/dm2-maps1-8-scan/` and
 `.codex-scratch/dm2-maps16-18-scan/` are search aids, not parity proof.
+A subsequent scratch-only scan sampled 6,216 square-type-1 poses on maps
+9–31. Grayscale wall-edge ranking suggested map 13 `(3,3,dir1)` and map 20
+`(9,4,dir3)` as possible shapes for the second photo, but their direct-pose
+frames lack its foreground objects. The first photo's large cyan machine
+still has no defensible asset or pose match. The scan used a locally adapted
+diagnostic executable; its contact sheet and pose list are in
+`.codex-scratch/dm2-maps09-31-scan/`. These are visual search leads only.
+A compatible scratch diagnostic then rendered both candidates in the current
+New Game state. Each frame was admitted, but each had zero live DB5/DB9
+static-object delivery plans. Neither direct pose can explain the foreground
+objects in the photos; progression-dependent records remain possible. The
+diagnostic and output remain under `.codex-scratch/`.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
@@ -5390,18 +5402,20 @@ same-pose retail comparison or artifact fix is established. A separate
 original DOS executable Resume capture selected the second chooser row
 (`TREV 1`); the archive slot header and Firestaff SKSAVE1 loader agree on
 that identity. Firestaff's matching map-11 `(15,10,2)` M12 Quick Resume
-capture paints the full dungeon viewport, but its right action panel is
-mostly black. The normal top HUD originally included generic green champion
+capture painted the full dungeon viewport, but its right action panel was
+mostly black before the source-backed squad HUD passes. The normal top HUD
+originally included generic green champion
 faces; the selected-inventory-hero portrait gate is now corrected and
 verified in DONE-dm2.md.
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
 draws a champion picture only for the selected inventory hero.
 SKProject `UPDATE_RIGHT_PANEL` (11421-11563) draws hand icons, spell/leader
 icons and squad position with no command hero selected. The DOS F5
-squad-position backdrop and living-hero formation figures now match original
-GDAT in New Game and SKSAVE0 Resume, as recorded in DONE-dm2.md. Implement
-the remaining spell/leader icons, then compare the complete M11
-Resume frame against the original DOS executable capture.
+squad-position backdrop, living-hero formation figures, and visible
+spell/leader icon pixels now match original GDAT in New Game and SKSAVE0
+Resume, as recorded in DONE-dm2.md. Compare the complete M11 Resume frame
+against the original DOS executable capture, including hand actions and
+the spell/leader gray overlays in a source cooldown/sleeping state.
 SKProject `DRAW_SQUAD_POS_INTERFACE` also draws enchantment aura frames,
 speed jitter and a sleeping gray overlay; those DOS effects remain open.
 This saved-game HUD finding does not identify the cause of the

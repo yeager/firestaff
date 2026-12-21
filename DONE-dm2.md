@@ -3181,6 +3181,22 @@ matches all 194 nontransparent pixels for the one-hero New Game view and all
 776 for the four-hero SKSAVE0 Resume view. The Amiga boot test also passes.
 The New Game formation-click regression verifies that the held figure leaves
 its source rectangle during a drag, using the source's one-based drag slot.
-This verifies the source assets and these two runtime frames; spell/leader
-icons, an aligned full-frame retail comparison, other DOS editions, and the
+This verifies the source assets and these two runtime frames; the separately
+sampled spell/leader icons are recorded below. An aligned full-frame retail
+comparison, other DOS editions, and the
 photographed New Game dungeon scene remain unverified.
+
+## DOS squad spell and leader icons (2026-12-21)
+
+SKWINDOS `dm2byh.cpp:1048-1109` clears `RECT_4F–52`, then draws
+`INTERFACE_GENERAL/4` fields 6–9 for spell state at `RECT_57–5A` and fields
+10–13 for leader state at `RECT_53–56`, mirroring the right-hand positions.
+The DOS runtime now binds source spell selection, sleeping and spell cooldown
+and draws these original local-palette IMG3 assets before the F5/figure pass.
+A scratch-only original-media probe confirmed all eight fields, the four
+24×19 well rectangles, and their blit rectangles. The DOS-English M11
+regression matches unoccluded GDAT pixels in New Game (54 spell, 3 leader),
+SKSAVE0 Resume (216 spell, 12 leader), and a selected-spell New Game state
+(54 spell, 3 leader). The New Game/Resume regression passes. These sampled
+pixels do not establish full HUD frame parity; a live cooldown/sleeping gray
+overlay and complete original-executable frame remain unverified.

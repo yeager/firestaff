@@ -1,8 +1,12 @@
 # Unreleased development notes
 
+- Draw DM2 DOS spell and leader icons from the original GDAT at source
+  rectangles, with live selection and cooldown state. A complete retail HUD
+  frame and the photographed later dungeon artifacts remain open.
+
 - Draw living DM2 DOS formation figures from each champion's original GDAT
-  strip at the source rectangles in New Game and Resume. Spell and leader
-  icons and the photographed later dungeon artifacts remain open.
+  strip at the source rectangles in New Game and Resume. The photographed
+  later dungeon artifacts remain open.
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
 - Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.

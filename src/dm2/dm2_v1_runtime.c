@@ -17009,6 +17009,17 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
      * while dragging. */
     hud.dos_drag_position = rt->source_drag_in_progress
         ? (uint8_t)(rt->source_drag_position + 1) : 0u;
+    hud.dos_spell_selection_source_bound = hud.dos_squad_route_valid &&
+        rt->source_curacthero >= 0 &&
+        rt->source_curacthero <= hud.champion_count &&
+        rt->source_selected_hand_2 >= 0 &&
+        rt->source_selected_hand_2 <= 2;
+    hud.dos_spell_selected_hero_index =
+        rt->source_curacthero > 0 && rt->source_selected_hand_2 == 2 &&
+        rt->source_spell_panel_flag > 0
+            ? rt->source_curacthero - 1 : -1;
+    hud.dos_sleeping_source_bound = hud.dos_squad_route_valid;
+    hud.dos_sleeping = rt->source_sleeping != 0;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
     hud.amiga_invisibility_source_bound = hud.amiga_squad_route_valid;
     hud.amiga_invisibility = rt->source_savegames1[2];
@@ -17186,6 +17197,9 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
                 dst->dos_absdir = (uint8_t)source_hero->absdir;
                 dst->dos_absdir_source_bound = 1;
             }
+            dst->dos_spell_cooldown_source_bound = 1;
+            dst->dos_spell_cooldown =
+                source_hero->handcooldown[2] != 0;
         }
         if (rt->source_party_valid &&
             slot < rt->source_party.heros_in_party) {
