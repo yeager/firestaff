@@ -87,4 +87,188 @@ static inline bool lub_wait_nested_helper(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The inline helper reaches the RAM-resident TAI, with the original
+ * $4910 and $C1E4 words still live. The source operand is writable. */
+static inline bool lub_wait_clip_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ return lub_wait_zero_frame(b,c) && c->sp==0xe4u &&
+  lub_word(b,0x21e5,0xc1e4) &&
+  lub_word(b,0x2001,0x4910) && lub_word(b,0x2003,0xc1e2) &&
+  lub_eq(b,0xc39e,0xf3) && lub_word(b,0xc3a1,0x2062) &&
+  lub_word(b,0xc3a3,0x0020) && lub_eq(b,0xc3a5,0x20) &&
+  lub_word(b,0xc3a6,0xc200);
+}
+static inline bool lub_wait_clip_tai(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ uint8_t lo,hi;
+ if(!t || t->active || (ratio!=3 && ratio!=12) || !c || c->pc!=0xc39e ||
+    !lub_wait_clip_frame(b,c) || !lub_r(b,0xc39f,&lo) || !lub_r(b,0xc3a0,&hi))
+  return false;
+ *t=(TheronV1NativeLoadedTia){.src=(uint16_t)(lo|((unsigned)hi<<8)),
+  .dst=0x2062,.mode=1,.len=32,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+static inline bool lub_wait_clip_call(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !cpu || cpu->pc!=0xc3a5 || !lub_wait_clip_frame(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu;
+ if(!lub_wait_scan_push(b,&c,0xc3) || !lub_wait_scan_push(b,&c,0xa7)) return false;
+ c.pc=0xc200; *cpu=c; *cycles=7; return true;
+}
+/* $C200 retains the $C3A7 and $C1E4 return words. The saved
+ * $01/$02 at $E7/$E8 are data and may have any value. */
+static inline bool lub_wait_clip_descriptor_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c) return false;
+ /* $44ED maps $2000 + $209F into MPR3. The sum wraps
+  * on real descriptors and need not remain in the CD RAM range. */
+ TheronV1SceneColdMappedBus view=*b;
+ if(b->mpr[3]<0x68u || b->mpr[3]>0x87u) {
+  uint8_t base,index;
+  bool mapped=(c->pc>=0x44f4u && c->pc<=0x4500u) ||
+      (c->pc>=0xc243u && c->pc<=0xc2beu);
+  if(!mapped || !lub_r(b,0x2000,&base) || !lub_r(b,0x209f,&index) ||
+     b->mpr[3]!=(uint8_t)(base+index)) return false;
+  view.mpr[3]=0x68u;
+ }
+ return lub_wait_zero_frame(&view,c) && lub_word(b,0x21e3,0xc3a7) &&
+  lub_word(b,0x21e5,0xc1e4) && lub_word(b,0x2001,0x4910) &&
+  lub_word(b,0x2003,0xc1e2) && lub_eq(b,0xc3a5,0x20) &&
+  lub_word(b,0xc3a6,0xc200);
+}
+/* The descriptor consumed its own return. The $C1E4 bitmap return
+ * remains at $E5, with the saved zero-page pointer below it. */
+static inline bool lub_wait_clip_bounds_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c) return false;
+ uint8_t base,index;
+ if(!lub_r(b,0x2000,&base) || !lub_r(b,0x209f,&index) ||
+    b->mpr[3]!=(uint8_t)(base+index) ||
+    b->mpr[4]!=(uint8_t)(base+index+1u)) return false;
+ TheronV1SceneColdMappedBus view=*b;
+ view.mpr[3]=0x68u;
+ if(!lub_wait_zero_frame(&view,c) || !lub_word(b,0x21e5,0xc1e4) ||
+    !lub_word(b,0x2001,0x4910) || !lub_word(b,0x2003,0xc1e2))
+  return false;
+ if(c->pc>=0xc2bfu && c->pc<=0xc2d1u)
+  return c->sp==0xe2u && lub_word(b,0x21e3,0xc3d0);
+ return c->pc>=0xc3a8u && c->pc<=0xc3f6u && c->sp==0xe4u;
+}
+/* After the bounds RTS the $C1E4 return has been consumed. The
+ * saved pointer at $E7/$E8 and the outer $EA frame remain live. */
+static inline bool lub_wait_clip_caller_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c) return false;
+ uint8_t base,index;
+ if(!lub_r(b,0x2000,&base) || !lub_r(b,0x209f,&index) ||
+    b->mpr[3]!=(uint8_t)(base+index) || b->mpr[4]!=(uint8_t)(base+index+1u))
+  return false;
+ TheronV1SceneColdMappedBus view=*b;
+ view.mpr[3]=0x68u;
+ if(!lub_wait_zero_frame(&view,c)) return false;
+ static const uint8_t code[]={0xf0,0x10,0x73,0x90,0x20,0x97,0x28,0x04,0x00,
+  0x43,0x20,0x48,0x20,0x15,0xc5,0x68,0x53,0x20,0x20,0x19,0x59,
+  0xad,0x2b,0x27,0x4c,0xa5,0x59};
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lub_eq(b,(uint16_t)(0xc1e5u+i),code[i])) return false;
+ uint16_t pc=c->pc;
+ if(pc==0xc1f1u) return c->sp==0xe5u && lub_eq(b,0x21e6,b->mpr[5]);
+ if(pc==0xc1f4u) return c->sp==0xe5u && lub_eq(b,0x21e6,b->mpr[5]);
+ if(pc==0xc1f5u) return c->sp==0xe6u && c->a==b->mpr[5];
+ if(pc==0xc1e5u || pc==0xc1e7u || pc==0xc1eeu || pc==0xc1f0u ||
+    pc==0xc1f7u || pc==0xc1fau || pc==0xc1fdu)
+  return c->sp==0xe6u;
+ if(pc==0x4917u || pc==0x4918u)
+  return c->sp==(pc==0x4917u?0xe8u:0xe9u) && lub_word(b,0x21ea,0x4627) &&
+    lub_eq(b,0x4917,0xfa) && lub_eq(b,0x4918,0x60);
+ if(pc>=0x5919u && pc<=0x5927u)
+  return c->sp==0xe4u && lub_word(b,0x21e5,0xc1f9);
+ if(pc>=0x59a5u && pc<=0x59b8u) {
+  uint8_t sp=pc<=0x59b2u?0xe6u:pc<=0x59b5u?0xe7u:0xe8u;
+  return c->sp==sp && (pc>0x59b2u || lub_word(b,0x2001,0x4910));
+ }
+ return false;
+}
+static inline bool lub_wait_clip_caller_tii(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || (ratio!=3 && ratio!=12) || !c || c->pc!=0xc1e7u ||
+    !lub_wait_clip_caller_frame(b,c)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2090,.dst=0x2897,.mode=3,
+  .len=4,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+static inline bool lub_wait_clip_pop(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *c,uint8_t *v)
+{ ++c->sp; return lub_r(b,(uint16_t)(0x2100u|c->sp),v); }
+static inline bool lub_wait_clip_caller_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !lub_wait_clip_caller_frame(b,cpu)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ static const uint8_t helper[]={0x9c,0x27,0x27,0x9c,0x20,0x27,0x9c,0x21,
+  0x27,0xa9,0xff,0x8d,0x1b,0x27,0x60};
+ switch(c.pc) {
+ case 0xc1e5: c.pc+=(c.p&2u)?0x12u:2u; n=(c.p&2u)?4:2; break;
+ case 0xc1ee: c.a=b->mpr[5]; ++c.pc; ++c.pc; n=4; break;
+ case 0xc1f0: if(!lub_wait_scan_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+ case 0xc1f1:
+  if(!lub_wait_scan_push(b,&c,0xc1) || !lub_wait_scan_push(b,&c,0xf3)) return false;
+  c.pc=0xc515; n=7; break;
+ case 0xc1f4: if(!lub_wait_clip_pop(b,&c,&c.a)) return false;
+  lub_nz(&c,c.a); ++c.pc; n=4; break;
+ case 0xc1f5: if(!theron_v1_scene_cold_bus_set_mpr(b,5,c.a)) return false;
+  c.pc+=2; n=5; break;
+ case 0xc1f7:
+  if(!lub_wait_scan_push(b,&c,0xc1) || !lub_wait_scan_push(b,&c,0xf9)) return false;
+  c.pc=0x5919; n=7; break;
+ case 0x5919: case 0x591c: case 0x591f: case 0x5924: {
+  for(unsigned i=0;i<sizeof helper;i++)
+   if(!lub_eq(b,(uint16_t)(0x5919u+i),helper[i])) return false;
+  uint16_t dest=c.pc==0x5919u?0x2727u:c.pc==0x591cu?0x2720u:
+      c.pc==0x591fu?0x2721u:0x271bu;
+  if(!lub_w(b,dest,c.pc==0x5924u?c.a:0)) return false;
+  c.pc+=3; n=5; break;
+ }
+ case 0x5922: c.a=0xff; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x5927:
+  if(!lub_wait_clip_pop(b,&c,&lo) || !lub_wait_clip_pop(b,&c,&hi)) return false;
+  c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+ case 0xc1fa: if(!lub_r(b,0x272b,&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xc1fd: c.pc=0x59a5; n=4; break;
+ case 0x59a5: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 0x59a6: if(!lub_r(b,0x2001,&v)) return false;
+  lub_wait_scan_add(&c,v); c.pc+=2; n=4; break;
+ case 0x59a8: if(!lub_w(b,0x2003,c.a)) return false; c.pc+=2; n=4; break;
+ case 0x59aa: c.pc=(c.p&1u)?0x59acu:0x59aeu; n=(c.p&1u)?2:4; break;
+ case 0x59ac: if(!lub_r(b,0x2002,&v)) return false;
+  ++v; if(!lub_w(b,0x2002,v)) return false; lub_nz(&c,v); c.pc+=2; n=6; break;
+ case 0x59ae: if(!lub_r(b,0x2002,&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0x59b0: if(!lub_w(b,0x2004,c.a)) return false; c.pc+=2; n=4; break;
+ case 0x59b2: case 0x59b5: if(!lub_wait_clip_pop(b,&c,&c.a)) return false;
+  lub_nz(&c,c.a); ++c.pc; n=4; break;
+ case 0x59b3: case 0x59b6:
+  if(!lub_w(b,c.pc==0x59b3u?0x2001u:0x2002u,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0x4917: if(!lub_wait_clip_pop(b,&c,&c.x)) return false;
+  lub_nz(&c,c.x); ++c.pc; n=4; break;
+ case 0x4918: if(!lub_wait_clip_pop(b,&c,&lo) || !lub_wait_clip_pop(b,&c,&hi) ||
+  (lo|((unsigned)hi<<8))!=0x4627u) return false;
+  c.pc=0x4628; n=7; break;
+ case 0x59b8: if(!lub_r(b,0x2003,&lo) || !lub_r(b,0x2004,&hi)) return false;
+  c.pc=(uint16_t)(lo|((unsigned)hi<<8)); n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

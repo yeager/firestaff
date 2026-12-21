@@ -9,6 +9,10 @@ import unittest
 
 RECORD_SIZE = 8214
 RECORD_COUNT = 22
+CAPTURE_SHA256 = {
+    "next22a.bin": "6dd720ef39ae4781d1711915821e356421586001ea3fac6c0cddff14db377c2d",
+    "next22b.bin": "05865845e0bd6a6c069f6bf5b29b1a0c9997439704035a0231c6278b6613d68c",
+}
 
 
 class NativePostTii(unittest.TestCase):
@@ -25,6 +29,7 @@ class NativePostTii(unittest.TestCase):
         for name in ("next22a.bin", "next22b.bin"):
             with self.subTest(capture=name):
                 data = (root / name).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), CAPTURE_SHA256[name])
                 self.assertEqual(len(data), 8 + RECORD_COUNT * RECORD_SIZE)
                 self.assertEqual(data[:8], b"TPST0001")
                 for index in range(RECORD_COUNT):

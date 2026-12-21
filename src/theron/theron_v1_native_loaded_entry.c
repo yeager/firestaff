@@ -9117,7 +9117,13 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         unsigned dst_bank=b->mpr[t->dst>>13];
         bool memory_tii=t->mode==2u && (t->dst==0x20a7u ||
             (dst_bank>=0x68u && dst_bank<=0x87u));
-        t->left=(memory_tii || jp_glyph_tai || t->mode==3u || t->mode==4u) ? 0u : t->ratio;
+        /* The low-US clip's TAI copies mapped memory into main RAM.
+         * Neither side accesses the VDC, so there is no VDC wait. */
+        bool memory_clip_tai=t->mode==1u && t->cpu.pc==0xc39eu &&
+            b->mpr[1]==0xf8u && b->mpr[6]==0x69u && t->src>=0x2000u &&
+            t->dst==0x2062u && t->len==32u;
+        t->left=(memory_tii || jp_glyph_tai || memory_clip_tai ||
+            t->mode==3u || t->mode==4u) ? 0u : t->ratio;
     } else if (t->phase==2) {
         if (t->mode==1u &&
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(t->src+(t->index&1u)),&t->byte))

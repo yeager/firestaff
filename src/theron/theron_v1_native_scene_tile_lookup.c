@@ -145,7 +145,7 @@ TheronV1NativeSceneTileLookupResult theron_v1_native_scene_tile_lookup_step(
     case 0x44ea: REQ(rd(b,0x2000,&v)); arithmetic(&c,v,false); c.pc+=2; n=4; break;
     case 0x44ec: REQ(theron_v1_scene_cold_bus_set_mpr(b,3,c.a)); c.pc+=2; n=5; break;
     case 0x44ee: REQ(pop(b,&c,&c.a)); nz(&c,c.a); ++c.pc; n=4; break;
-    case 0x44ef: REQ(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+    case 0x44ef: REQ(pop(b,&c,&c.p)); ++c.pc; n=4; break;
     case 0x44f0: REQ(ret(b,&c)); n=7; break;
     default: return THERON_NATIVE_TILE_LOOKUP_INVALID;
     }

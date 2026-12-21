@@ -79630,6 +79630,45 @@ endif()
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
     add_executable(test_theron_v1_native_motion_receipt tests/test_theron_v1_native_motion_receipt.c)
     target_link_libraries(test_theron_v1_native_motion_receipt PRIVATE firestaff_theron)
+    add_executable(test_theron_v1_native_postlookup tests/test_theron_v1_native_postlookup.c)
+    target_link_libraries(test_theron_v1_native_postlookup PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_postreturn COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postreturn.py")
+    set_tests_properties(theron_v1_native_postreturn PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postfacing COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postfacing.py")
+    set_tests_properties(theron_v1_native_postfacing PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postcopy COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postcopy.py")
+    set_tests_properties(theron_v1_native_postcopy PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postbranch COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postbranch.py")
+    set_tests_properties(theron_v1_native_postbranch PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postselect COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postselect.py")
+    set_tests_properties(theron_v1_native_postselect PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postlookup COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postlookup.py")
+    set_tests_properties(theron_v1_native_postlookup PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_lookup tests/test_theron_v1_native_lookup.c)
+    target_link_libraries(test_theron_v1_native_lookup PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_lookup COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_LOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_lookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_lookup.py")
+    set_tests_properties(theron_v1_native_lookup PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_posttii tests/test_theron_v1_native_posttii.c)
     target_link_libraries(test_theron_v1_native_posttii PRIVATE firestaff_theron)
     add_test(NAME theron_v1_native_posttii COMMAND "${CMAKE_COMMAND}" -E env

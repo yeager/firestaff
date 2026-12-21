@@ -63,3 +63,87 @@ It also tests corrupted and truncated copies of each capture.
 The comparison reports native cycle counts but does not compare reference
 timing, interrupts or device state. It begins at the captured transfer
 and does not establish the preceding input-to-position path.
+
+## Tile lookup comparison
+
+Apply the tile gate and tile lookup diagnostic patches after the post-TII
+patch when building the private Mednafen diagnostic. The same
+`FIRESTAFF_THERON_POST_TII` output variable writes a `TPST0002` capture
+containing initial and final physical CD RAM and instruction records.
+
+Set `FIRESTAFF_THERON_LOOKUP_CAPTURE_DIR` to a private directory containing
+`lookup1.bin` and `lookup2.bin`, and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO. Run
+`theron_v1_native_lookup` to compare the command, tile gate and tile lookup
+owners through $50FD. Two authentic captures cover 79 transitions with CPU,
+MPR and main RAM equality at each boundary and physical CD RAM equality at
+the end. The PLP owner preserves the observed status byte. The test rejects
+damaged captures and invalid media. Reference timing, interrupts and other
+device state remain unverified. Keep captures and original media outside Git.
+
+## Post-lookup comparison
+
+Apply the post-lookup diagnostic patch after the tile lookup patch.
+Set `FIRESTAFF_THERON_POSTLOOKUP_CAPTURE_DIR` to a private directory with
+`postlookup1.bin` and `postlookup2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postlookup` test compares 87 transitions to $C332
+on two authentic captures. CPU, MPR and main RAM match at each boundary,
+and physical CD RAM matches at the end. Reference timing, interrupts and
+other device state remain unverified.
+
+## Main selection comparison
+
+Apply the post-select diagnostic patch after the post-lookup patch.
+Set `FIRESTAFF_THERON_POSTSELECT_CAPTURE_DIR` to a private directory with
+`select1.bin` and `select2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postselect` test shares the post-lookup comparator.
+Two authentic captures verify 93 transitions through $C446, including the
+native main-selection owner. CPU, MPR and main RAM match at each boundary
+and physical CD RAM matches at the end. Reference timing and devices remain
+unverified.
+
+## Main branch comparison
+
+Apply the post-branch diagnostic patch after the post-select patch.
+Set `FIRESTAFF_THERON_POSTBRANCH_CAPTURE_DIR` to a private directory with
+`branch1.bin` and `branch2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postbranch` test shares the post-lookup comparator.
+Two authentic captures verify 97 transitions through $C446 to $C14E,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## Main copy comparison
+
+Apply the post-copy diagnostic patch after the post-branch patch.
+Set `FIRESTAFF_THERON_POSTCOPY_CAPTURE_DIR` to a private directory with
+`copy1.bin` and `copy2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postcopy` test shares the post-lookup comparator.
+Two authentic captures verify 101 transitions through $C14E, including
+the TII, PLP and return to $C48E. CPU, MPR and main RAM match at each
+boundary and physical CD RAM matches at the end. The main-init PLP
+preserves the pulled status byte. An optional
+`THERON_UNFIXED_MAIN_COMPARE` executable checks the original regression.
+Reference timing and devices remain unverified.
+
+## Facing handoff comparison
+
+Apply the post-facing diagnostic patch after the post-copy patch.
+Set `FIRESTAFF_THERON_POSTFACING_CAPTURE_DIR` to a private directory with
+`facing1.bin` and `facing2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postfacing` test shares the post-lookup comparator.
+Two authentic captures verify 108 transitions through $C48E to $5104,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## Facing return comparison
+
+Apply the post-return diagnostic patch after the post-facing patch.
+Set `FIRESTAFF_THERON_POSTRETURN_CAPTURE_DIR` to a private directory with
+`return1.bin` and `return2.bin` and set
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO.
+The `theron_v1_native_postreturn` test shares the post-lookup comparator.
+Two authentic captures verify 115 transitions through $5104 to $C4A3,
+including CPU, MPR, main RAM and final physical CD RAM.

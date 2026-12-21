@@ -1,3 +1,52 @@
+## 2026-12-21 — extend regional row and caller handoffs
+
+Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8
+frame 3143 with zero position changes. The native JP row setup and first
+clocked transfer and the US clip caller have focused bridge coverage.
+
+## 2026-12-21 — compare native facing return
+
+Two authentic JP captures verify 115 transitions through $5104 to $C4A3,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native facing handoff
+
+Two authentic JP captures verify 108 transitions through $C48E to $5104,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native main copy
+
+Two authentic JP captures verify 101 transitions through $C14E to $C48E,
+including CPU, MPR, main RAM and final physical CD RAM. The main-init PLP
+preserves the observed status byte.
+
+## 2026-12-21 — compare native main branch
+
+Two authentic JP captures verify 97 transitions through $C446 to $C14E,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — extend regional startup handoffs
+
+The JP low startup gateway and mapper cover the $C640, $C643, $4B1D,
+$4B29/$4B3F, $4505, $4B11, $B920, $5981 and $B92A paths. The US wait-draw continuation reaches
+$C200 after the clocked transfer. Composed original-media bridge tests
+cover the live stack and reject corrupted frames.
+
+## 2026-12-21 — compare native main selection
+
+Two authentic JP captures verify 93 transitions through $C446, including
+CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare the post-lookup continuation
+
+Two authentic JP captures verify 87 native transitions through $C332,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native tile lookup
+
+Two authentic JP captures verify 79 native transitions through $50FD,
+including CPU, MPR, main RAM and final physical CD RAM.
+
 ## 2026-12-21 — compare native post-transfer state
 
 Two authentic JP captures verify 21 native transitions against CPU registers,

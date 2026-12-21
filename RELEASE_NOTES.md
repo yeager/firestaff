@@ -1,5 +1,21 @@
 # Unreleased development notes
 
+- Verify the native Theron facing return against authentic JP captures.
+
+- Verify the native Theron facing handoff against authentic JP captures.
+
+- Preserve the native Theron main-init status on PLP and verify the copy against authentic JP captures.
+
+- Verify the native Theron main branch against authentic JP captures.
+
+- Extend native Theron JP startup mapper and US wait-draw handoffs.
+
+- Verify native Theron main selection against authentic JP captures.
+
+- Verify the native Theron post-lookup continuation against authentic JP captures.
+
+- Verify native Theron tile lookup against authentic captures and preserve the pulled status byte.
+
 - Compare native Theron post-transfer state against two original JP captures. Strict gameplay remains partial.
 
 

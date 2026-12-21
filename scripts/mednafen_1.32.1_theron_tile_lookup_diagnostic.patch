@@ -1,0 +1,36 @@
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -31,3 +31,11 @@
++static bool TheronDumpCd(FILE *out)
++{
++ for(unsigned bank=0x68; bank<=0x87; ++bank) {
++  const uint8 *p=HuCPU.FastMap[bank];
++  if(!p || fwrite(p,1,8192,out)!=8192) return false;
++ }
++ return true;
++}
+ static void TheronPostTii(unsigned pc, const uint8 *ram, uint8 sp,
+                           uint8 a, uint8 x, uint8 y, uint8 p)
+ {
+@@ -46,7 +54,7 @@
+   if(!TheronMotionInputSnapshot(input,sizeof(input)) || !strstr(input,"host=0042")) return;
+   out=fopen(path,"wx");
+   if(!out) { done=true; return; }
+-  if(fwrite("TPST0001",1,8,out)!=8) { fclose(out); out=nullptr; done=true; return; }
++  if(fwrite("TPST0002",1,8,out)!=8 || !TheronDumpCd(out)) { fclose(out); out=nullptr; done=true; return; }
+  }
+  unsigned offset=pc&0x1fff;
+  const uint8 *map=HuCPU.FastMap[HuCPU.MPR[(pc>>13)&7]];
+@@ -56,9 +64,10 @@
+  bool ok=fwrite(header,1,7,out)==7 && fwrite(HuCPU.MPR,1,8,out)==8 &&
+          fwrite(op,1,7,out)==7 && fwrite(ram,1,8192,out)==8192;
+  ++count;
+- if(!ok || count>=64 || (count>22 && (pc==0x50c7 || pc==0xc242))) {
++ if(!ok || count>=128 || (count>34 && (pc==0x50fd || pc==0xc242))) {
++  if(ok && count<128) ok=TheronDumpCd(out);
+   fclose(out); out=nullptr; done=true;
+-  fprintf(stderr,"THERON_POST_TII records=%u complete=%u\n",count,unsigned(ok && count>22 && (pc==0x50c7 || pc==0xc242)));
++  fprintf(stderr,"THERON_POST_TII records=%u complete=%u\n",count,unsigned(ok && count>34 && count<128 && (pc==0x50fd || pc==0xc242)));
+  }
+ }
+ // Read-only instruction-boundary diagnostic, not a save state.

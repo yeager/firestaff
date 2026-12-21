@@ -2,6 +2,24 @@
 
 ## Current verification status
 
+Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8 frame 3143 with zero position changes. The native JP row setup and first clocked transfer and the US clip caller have focused bridge coverage.
+
+Two authentic JP captures verify 115 native transitions through $5104 to $C4A3, including CPU, MPR, main RAM and final physical CD RAM.
+
+Two authentic JP captures verify 108 native transitions through $C48E to $5104, including CPU, MPR, main RAM and final physical CD RAM.
+
+Two authentic JP captures verify 101 native transitions through $C14E to $C48E, including CPU, MPR, main RAM and final physical CD RAM. The main-init PLP preserves the observed status byte.
+
+Two authentic JP captures verify 97 native transitions through $C446 to $C14E, including CPU, MPR, main RAM and final physical CD RAM.
+
+The JP startup gateway and mapper cover the $C640, $C643, $4B1D, $4B29/$4B3F, $4505, $4B11, $B920, $5981 and $B92A paths. The US wait-draw continuation reaches $C200 after the clocked transfer. Composed original-media bridge tests cover the live stack and reject corrupted frames.
+
+Two authentic JP captures verify 93 native transitions through $C446, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
+Two authentic JP captures verify 87 native transitions through $C332, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
+Two authentic JP captures verify 79 native transitions through $50FD, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
 Two authentic JP captures verify 21 native post-transfer transitions against CPU registers, MPRs and all 8192 RAM bytes. Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143 with zero position changes. Timing and devices remain unverified.
 
 
