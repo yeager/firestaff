@@ -4555,10 +4555,12 @@ than the original File_header declared; the local scan uses the mutable pool
 capacity as its bound. These synthetic save mutations do not establish an
 unmodified original-executable moneybox or magic-map pixel comparison.
 The separate `dm2_v1_dos_unnamed_save_items_real_media` regression currently
-exits with failure and no diagnostic on the local DOS archive. It fails both
-with and without the saved-map record-count correction, so that failure is
-not caused by this change. Localize its failing assertion before relying on
-the older DONE entry for current green coverage.
+fails both with and without the saved-map record-count correction. A local
+trace found that `SKSAVE0` map 19 `(2,4)` has saved root `0x0ea7` followed by
+the end marker; the test's hard-coded water-item handles `0x2835` and
+`0xe83e` are absent from that tile. Locate an authentic saved floor-item pose
+for this archive and rebuild the render/click assertion before relying on the
+older DONE entry for current green coverage.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:
