@@ -25,23 +25,20 @@ int nexus_v1_bkr_continue_resolve_pose(
     const Nexus_V1_Level *loaded_level, int loaded_level_index,
     Nexus_V1_BkrContinuePose *pose);
 
-/* FUN_06020fee uses the saved tuple and the live 12-byte tail of the
- * control record. The tail is not stored in the BKR tuple. The caller
- * supplies it and the existing stack argument, including bytes 5..7.
+/* FUN_0602250e copies the 20-byte saved control to WRAM. FUN_06020fee
+ * builds the position argument from it. Stack bytes 5..7 remain caller-owned.
  * Failure leaves the argument unchanged. */
 int nexus_v1_bkr_continue_position_argument(const Nexus_V1_SaturnBkrEntry *entry,
-    const uint8_t *payload, size_t payload_size, const uint8_t *live_tail,
-    size_t tail_size, uint8_t *argument, size_t argument_size);
+    const uint8_t *payload, size_t payload_size, uint8_t *argument, size_t argument_size);
 
 struct Nexus_V1_GameState;
 /* Bind the zero-index Continue pose using an authenticated DGN and the
- * caller's live control tail and stack argument. The game must already
- * have the matching level, grid position and direction. */
+ * caller's stack argument. The game must already have the matching level,
+ * grid position and direction. */
 int nexus_v1_bkr_continue_bind_game_pose(struct Nexus_V1_GameState *game,
     const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
-    const uint8_t *live_tail, size_t tail_size, const uint8_t *stack_seed,
-    size_t stack_size, const Nexus_V1_Level *level, int level_index,
-    const uint8_t *dgn, size_t dgn_size);
+    const uint8_t *stack_seed, size_t stack_size,
+    const Nexus_V1_Level *level, int level_index, const uint8_t *dgn, size_t dgn_size);
 
 /* Project the verified health, stamina and mana pairs and leader slot into an already bound
  * roster. The caller must have established that party slots correspond to

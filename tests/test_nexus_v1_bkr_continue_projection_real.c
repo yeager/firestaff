@@ -653,21 +653,21 @@ preflight_done:
                 strcmp(digest, "1782568a03e5afa7ff999116b51bef7e435bffdb65f95466c57d51e6255eccda"))
                 return 0;
             {
-                const uint8_t *tail = wram + 0x6454cU;
+                const uint8_t *control = wram + 0x64544U;
                 const uint8_t *slot = wram + 0x746c0U + 40U;
                 uint8_t argument[20], original_argument[20];
                 memcpy(argument, slot, 16);
                 memset(argument + 16, 0x5a, 4);
                 memcpy(original_argument, argument, sizeof(argument));
-                if (memcmp(wram + 0x64544U, bytes + 0x10U, 8) ||
+                if (memcmp(control, bytes + 0x10U, 20) ||
                     nexus_v1_bkr_continue_position_argument(&entries[0], bytes,
-                        entries[0].payload_bytes, tail, 11, argument, sizeof(argument)) ||
+                        entries[0].payload_bytes, argument, 19) ||
                     memcmp(argument, original_argument, sizeof(argument)) ||
                     !nexus_v1_bkr_continue_position_argument(&entries[0], bytes,
-                        entries[0].payload_bytes, tail, 12, argument, sizeof(argument)) ||
-                    memcmp(argument, bytes + 0x14, 4) || argument[4] != tail[0] ||
+                        entries[0].payload_bytes, argument, sizeof(argument)) ||
+                    memcmp(argument, bytes + 0x14, 4) || argument[4] != control[8] ||
                     memcmp(argument + 5, original_argument + 5, 3) ||
-                    memcmp(argument + 8, tail + 4, 8) ||
+                    memcmp(argument + 8, control + 12, 8) ||
                     memcmp(argument + 16, "\x00\x00\xe6\x66", 4)) return 0;
                 {
                     const char *level_dir = getenv("FIRESTAFF_NEXUS_BKR_LEVEL_DIR");
@@ -697,23 +697,20 @@ preflight_done:
                         game.party_dir = NEXUS_DIR_EAST;
                         before_game = game;
                         if (nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
-                                entries[0].payload_bytes, tail, 12, original_argument, 20,
+                                entries[0].payload_bytes, original_argument, 20,
                                 level, 2, dgn, dgn_size) || memcmp(&game, &before_game, sizeof(game)) ||
                             !nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
-                                entries[0].payload_bytes, tail, 12, original_argument, 20,
+                                entries[0].payload_bytes, original_argument, 20,
                                 level, 1, dgn, dgn_size) ||
                             !game.saturn_live_pose_bound || game.saturn_live_heading != 0x4000 ||
                             memcmp(game.saturn_live_placement, slot, 16) ||
                             !nexus_v1_grid_placement_height(dgn, dgn_size, slot, 16, &terrain) ||
                             game.saturn_live_height != terrain + 0xe666) return 0;
                         {
-                            uint8_t invalid_tail[12];
-                            memcpy(invalid_tail, tail, sizeof(invalid_tail));
-                            memset(invalid_tail + 4, 0x7f, 4);
                             before_game = game;
                             if (nexus_v1_bkr_continue_bind_game_pose(&game, &entries[0], bytes,
-                                    entries[0].payload_bytes, invalid_tail, sizeof(invalid_tail),
-                                    original_argument, 20, level, 1, dgn, dgn_size) ||
+                                    entries[0].payload_bytes, original_argument, 19,
+                                    level, 1, dgn, dgn_size) ||
                                 memcmp(&game, &before_game, sizeof(game))) return 0;
                         }
                         free(dgn);

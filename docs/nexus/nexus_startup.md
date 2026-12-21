@@ -5376,5 +5376,6 @@ the authenticated Continue work-RAM capture and verifies the active
 instructions and vertical literal against DM.BIN. It compares all 20
 destination bytes with the native implementation for the captured stack
 and three additional stack seeds. Bytes 5 through 7 remain owned by
-the caller. This check establishes the copy semantics, while the live
-producer of the control tail still needs to be identified.
+the caller. This check establishes the copy semantics, while the
+control producer is identified by the later Continue write trace in
+`nexus_bkr_continue_projection.md`.

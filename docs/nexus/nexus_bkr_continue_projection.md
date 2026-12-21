@@ -371,18 +371,25 @@ all 65,536 possible heading words against that binding convention. The
 controlled heading sweep establishes the conversion behavior only. The
 authentic cards remain the evidence for the saved tuple layout.
 The Continue caller at `06021076..06021090` builds a 20-byte stack
-argument using the tuple's X/Y words and bytes from the live control at
-offsets 8, 12 and 16. The last long is the literal `0x0000e666`.
-The tuple contains no copy of that 12-byte live tail. The shared
-`nexus_v1_saturn_position_argument` preserves stack bytes 5 through 7
-and is also used by the title position helper.
+argument using the saved X/Y words and bytes from the control record.
+The final long is the literal `0x0000e666`. The shared
+`nexus_v1_saturn_position_argument` preserves stack bytes 5 through 7.
 
-`nexus_v1_bkr_continue_bind_game_pose` accepts the separately owned live
-tail and stack seed. It checks the loaded level, collision cell and game
-pose, applies the zero-index slot's control-byte clearing, and binds the
-continuous placement and terrain-derived height to the game. The caller
-must authenticate the DGN and establish the tail's live ownership. The
-desktop Continue route still lacks that ownership and full world restoration.
+An isolated Ymir replay from the authenticated title state records five
+longword stores in `FUN_0602250e` at `0602254a..0602255a`.
+They copy all 20 bytes from payload offset `0x10` to `06064544`.
+The saved control therefore includes the fields at offsets 8, 12 and 16.
+`nexus_v1_bkr_continue_position_argument` reads the complete saved
+control. `nexus_v1_bkr_continue_bind_game_pose` checks the loaded level,
+collision cell and game pose, applies the zero-index slot's control-byte
+clearing, and binds continuous placement and terrain-derived height.
+The caller supplies the stack seed and authenticated DGN.
+
+The trace and WorkRAM are retained outside Git in
+`nexus_bkr_control_writers_20261221`. Run
+`scripts/verify_nexus_bkr_control_writers.py CARD DUMPS` with that
+directory as DUMPS to check the five stores against the original card.
+The desktop Continue route still requires full saved-world restoration.
 
 With `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` and
 `FIRESTAFF_NEXUS_BKR_LEVEL_DIR` set, the real-data test compares the
