@@ -1,6 +1,7 @@
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_initial_angle.h"
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_pool_layout.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -241,7 +242,13 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
     staged = malloc(ram_size);
     if (!staged) return 0;
     memcpy(staged, ram, ram_size);
-    ok = nexus_v1_title_initial_boot_program(dm, dm_size, staged, ram_size) &&
+    ok = nexus_v1_title_initial_boot_program(dm, dm_size, staged, ram_size);
+    if (ok) {
+        /* Saturn's VDP1 VRAM bus address, stored by the platform setup. */
+        camera_store_long(staged + 0x95200, UINT32_C(0x25c00000));
+    }
+    ok = ok && nexus_v1_scene_title_pool_layout_initialize(dm, dm_size,
+            staged, ram_size, 1) &&
         nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,
             staged, ram_size, level_address) &&
         nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,

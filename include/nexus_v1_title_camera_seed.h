@@ -36,7 +36,7 @@ int nexus_v1_title_scene_initialize_from_start(const uint8_t *dm, size_t dm_size
     const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
     uint8_t *work_ram_high, size_t ram_size, int verified, uint32_t position_address);
 
-/* Reconstruct the program, terrain and initial title camera in caller-owned
+/* Reconstruct the program, VDP1 pool layout, terrain and initial title camera in caller-owned
  * RAM. Other level sections and display resources remain the caller's
  * responsibility. The caller supplies the level allocation and stack address.
  * Failure leaves RAM unchanged. */

@@ -11,6 +11,18 @@ static uint32_t pool_long(const uint8_t *p)
     return ((uint32_t)pool_word(p) << 16) | pool_word(p + 2);
 }
 
+static void pool_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void pool_store_long(uint8_t *p, uint32_t value)
+{
+    pool_store_word(p, (uint16_t)(value >> 16));
+    pool_store_word(p + 2, (uint16_t)value);
+}
+
 int nexus_v1_scene_title_pool_header(const uint8_t *dm, size_t size,
     int source_verified, const uint8_t **header, size_t *header_size)
 {
@@ -64,6 +76,38 @@ int nexus_v1_scene_pool_layout(const uint8_t *header, size_t size,
     return pool_layout_dimensions((uint32_t)pool_word(header) + 4u,
         ((uint32_t)pool_word(header + 2) + 3u) & ~3u,
         pool_word(header + 4), base, out);
+}
+
+int nexus_v1_scene_title_pool_layout_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    static const unsigned word_offsets[7] = {0, 2, 4, 6, 8, 10, 24};
+    static const unsigned pointer_offsets[4] = {28, 36, 44, 52};
+    const uint8_t *header;
+    size_t header_size;
+    Nexus_V1_ScenePoolLayout layout;
+    uint32_t palette;
+    uintptr_t source = (uintptr_t)dm, destination = (uintptr_t)ram;
+    if (!verified || !dm || dm_size != 555144u || !ram || ram_size != 0x100000u ||
+        (source <= destination && destination - source < dm_size) ||
+        (destination < source && source - destination < ram_size) ||
+        pool_long(ram + 0x95200) != UINT32_C(0x25c00000) ||
+        !nexus_v1_scene_title_pool_header(dm, dm_size, verified, &header, &header_size) ||
+        !nexus_v1_scene_pool_layout(header, header_size, UINT32_C(0x25c00000), &layout))
+        return 0;
+    palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
+    /* SH-2 060830B6..06083164 stores the header values and pool
+     * layout. The intervening pointer-slot words remain untouched. */
+    pool_store_long(ram + 0x951b4, pool_long(header + 12));
+    pool_store_long(ram + 0x951b8, pool_word(header + 6));
+    pool_store_long(ram + 0x95208, UINT32_C(0x25c00000));
+    for (size_t i = 0; i < 7; ++i)
+        pool_store_word(ram + 0x9520c + word_offsets[i], layout.words[i]);
+    for (size_t i = 0; i < 4; ++i)
+        pool_store_long(ram + 0x9520c + pointer_offsets[i], layout.pointers[i]);
+    pool_store_long(ram + 0x95218, palette);
+    pool_store_long(ram + 0x95220, layout.free_head);
+    return 1;
 }
 
 int nexus_v1_scene_pool_layout_from_work_ram(const uint8_t *ram, size_t size,

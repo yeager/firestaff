@@ -3667,6 +3667,13 @@ literals. The pointer in R4 is transient. `06095204` is initialized
 as a buffer selector and later toggled, so it cannot identify the header.
 This title comparison does not establish a gameplay header owner.
 
+`nexus_v1_scene_title_pool_layout_initialize` reproduces the title caller's
+work-RAM stores from the retail header. It requires the VDP1 bus base at
+`06095200` and preserves the intervening pointer slots. The title bootstrap
+sets that platform address and initializes the layout before staging the
+terrain. The real-data test compares the resulting fields with the Ymir
+snapshot. VRAM allocation and subsequent texture uploads remain separate.
+
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
   <DM.BIN> <title-work-ram-high> <native-library> \

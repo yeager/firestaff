@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_scene_pool_layout.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,15 +47,50 @@ done:
     return ok;
 }
 
+static int verify_title_pool(const uint8_t *dm, const uint8_t *captured)
+{
+    static const unsigned offsets[] = {
+        0x951b4, 0x951b8, 0x95208, 0x9520c, 0x95210, 0x95214,
+        0x95218, 0x95220, 0x95224, 0x95228, 0x95230, 0x95238, 0x95240
+    };
+    uint8_t *ram = malloc(0x100000), *before = malloc(0x100000);
+    Nexus_V1_ScenePoolLayout layout;
+    int ok = 0;
+    if (!ram || !before) goto done;
+    memset(ram, 0xa5, 0x100000);
+    memcpy(ram + 0x95200, captured + 0x95200, 4);
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_scene_title_pool_layout_initialize(dm, 555144, ram, 0x100000, 0) ||
+        nexus_v1_scene_title_pool_layout_initialize(dm, 555143, ram, 0x100000, 1) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_scene_title_pool_layout_initialize(dm, 555144, ram, 0x100000, 1) ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, 0x100000, 1, &layout)) goto done;
+    for (size_t i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+        unsigned off = offsets[i];
+        size_t size = off == 0x9520c ? 12 : off == 0x95224 ? 2 : 4;
+        if (memcmp(ram + off, captured + off, size)) goto done;
+    }
+    ok = ram[0x95226] == 0xa5 && ram[0x95248] == 0xa5;
+done:
+    free(before);
+    free(ram);
+    return ok;
+}
+
 static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
                                const uint8_t *captured)
 {
     uint8_t *ram = calloc(1, 0x100000), *before = malloc(0x100000);
     uint32_t header = (((uint32_t)level[12] << 8) | level[13]) * 2048u;
     uint32_t grid = header + longword(level + header + 0x14);
+    Nexus_V1_ScenePoolLayout pool;
     int ok = 0;
     if (!ram || !before || !nexus_v1_title_initial_boot_program(dm, 555144, ram, 0x100000))
         goto done;
+    store_longword(ram + 0x95200, 0x25c00000);
+    if (!nexus_v1_scene_title_pool_layout_initialize(dm, 555144, ram, 0x100000, 1) ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, 0x100000, 1, &pool) ||
+        memcmp(ram + 0x9520c, captured + 0x9520c, 16)) goto done;
     memcpy(before, ram, 0x100000);
     if (nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x06080000) ||
         nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147455, ram, 0x100000, 0x060c8000) ||
@@ -263,6 +299,7 @@ int main(int argc, char **argv)
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
     if (!verify_boot_program(dm, ram)) return 111;
+    if (!verify_title_pool(dm, ram)) return 113;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         static const uint8_t seed[8] = {0xab,0xcd,0xef,0x12,0x34,0x56,0x78,0x9a};

@@ -15,6 +15,12 @@ typedef struct {
 int nexus_v1_scene_title_pool_header(const uint8_t *dm, size_t size,
     int source_verified, const uint8_t **header, size_t *header_size);
 
+/* Apply the title pool layout stores to high work RAM. The caller has
+ * established the VDP1 bus base at 06095200. The live free-list head and
+ * VRAM contents are initialized separately. */
+int nexus_v1_scene_title_pool_layout_initialize(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+
 /* Decode the layout built by DM.BIN 060830d4..06083198.
  * header is the caller-owned six-word input at r13; base is the value
  * at 06095200. The caller must establish their active scene ownership.
