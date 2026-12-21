@@ -5802,9 +5802,10 @@ A culled face returns its stopping stage. Invalid inputs leave RAM and the
 result unchanged. The caller supplies the vertex array length and remains
 responsible for command construction and bucket insertion.
 
-The gate replay compares 256 operand sets from the pinned Ymir register
-trace and final RAM with the retail SH-2 instructions. The sample covers
-screen rejection, depth rejection and admission. Additional controlled
+The gate replay compares 351 operand sets from the pinned Ymir register
+trace and final RAM with the retail SH-2 instructions. Another 92 distinct
+sets lack valid spans in the retained final RAM and are skipped. The sample
+covers screen rejection, depth rejection and admission. Additional controlled
 changes to an admitted sample exercise visibility rejection and both other
 rejection paths. The trace and final RAM are separate captures of state,
 so this replay does not establish frame-by-frame rendering parity.

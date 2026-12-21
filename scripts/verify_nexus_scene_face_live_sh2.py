@@ -146,7 +146,7 @@ def main():
     packet.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                         ctypes.POINTER(Bucket), ctypes.c_uint32, ctypes.POINTER(PacketState),
                         ctypes.POINTER(Packet)]
-    seen, counts = set(), [0] * 4
+    seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
         for row in csv.DictReader(stream):
@@ -155,15 +155,18 @@ def main():
             node, face, vis_end, screen, camera, flags = (
                 int(row[k], 0) for k in ("r4", "r9", "r8", "r3", "r6", "r1"))
             key = (node, face, vis_end, screen, camera, flags)
-            if key in seen or not (
+            if key in seen:
+                continue
+            seen.add(key)
+            if not (
                 BASE <= node <= BASE + len(ram) - 48 and node % 4 == 0 and
                 BASE <= face <= BASE + len(ram) - 12 and face % 2 == 0 and
                 BASE + 4 <= vis_end <= BASE + len(ram) and vis_end % 4 == 0 and
                 BASE <= screen <= BASE + len(ram) - 4 and screen % 4 == 0 and
                 BASE <= camera <= BASE + len(ram) - 12 and camera % 4 == 0
             ):
+                skipped += 1
                 continue
-            seen.add(key)
             # Reconstruct the entry operands from the captured registers.
             image = bytearray(ram)
             def put(address, value):
@@ -178,13 +181,12 @@ def main():
             if max(indices) > 4096 or screen-BASE+max(indices)*4+4 > len(ram) or (
                 camera-BASE+max(indices)*12+12 > len(ram)
             ):
+                skipped += 1
                 continue
             stage = check(image, node, face, vis_end, screen, camera, fn, bucket, shade)
             if stage == 3 and not derived_seed:
                 derived_seed = (image, node, face, vis_end, screen, camera)
             counts[stage] += 1
-            if sum(counts) >= 256:
-                break
     if not sum(counts):
         raise ValueError("No matching face operands")
     if not derived_seed:
@@ -246,7 +248,8 @@ def main():
             raise ValueError("Invalid input accepted")
         if buf.raw != image or bytes(result) != before:
             raise ValueError("Invalid input changed state")
-    print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)))
+    print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)),
+          "unavailable final-RAM operands", skipped)
 
 
 def check_palette(image, node, palette):
