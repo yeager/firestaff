@@ -3928,6 +3928,11 @@ pose initializer. The model and placement records retain their source
 bytes. The real-data test compares the header, grid, row links and slots
 with Ymir, checks the source records and runs the pose and scene initializers.
 Scene publication rejects allocations overlapping the whole work section.
+The live title graph reads floor decorations from the S1F slots, row links
+and current grid. It validates link order and rejects corrupt chains before
+publishing. The real-data test changes one slot and checks the corresponding
+scene node, then checks that a cyclic link leaves RAM unchanged. Other
+placement families still use their source decoders.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates

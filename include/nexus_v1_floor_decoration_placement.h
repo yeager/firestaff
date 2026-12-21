@@ -16,6 +16,11 @@ int nexus_v1_floor_decoration_placement(
     const uint8_t *dgn, size_t size, uint32_t record_index,
     Nexus_V1_FloorDecorationPlacement *output);
 
+/* Decode a live 20-byte S1F slot and its 8-byte grid cell. The caller
+ * supplies the slot index and authenticates the work RAM. */
+int nexus_v1_floor_decoration_live(const uint8_t slot[20], const uint8_t cell[8],
+    uint32_t index, Nexus_V1_FloorDecorationPlacement *output);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

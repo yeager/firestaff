@@ -22,6 +22,25 @@ static int signed_byte(uint8_t value)
     return value < 128 ? (int)value : (int)value - 256;
 }
 
+int nexus_v1_floor_decoration_live(const uint8_t slot[20], const uint8_t cell[8],
+    uint32_t index, Nexus_V1_FloorDecorationPlacement *output)
+{
+    Nexus_V1_FloorDecorationPlacement result;
+    if (!slot || !cell || !output || slot[0] != 0x11 || slot[1] != 3 ||
+        slot[2] >= 64 || slot[3] >= 64 || (cell[1] & 0x30u)) return 0;
+    result.record_index = index;
+    result.structure3_index = slot[6];
+    result.position[0] = (int32_t)(slot[2] * 0x14000u + 0xa000u) + signed_byte(slot[4]) * 1024;
+    result.position[2] = (int32_t)(slot[3] * 0x14000u + 0xa000u) + signed_byte(slot[5]) * 1024;
+    result.position[1] = (int32_t)(read16(cell + 2) & 0x3ffu);
+    if (result.position[1] & 0x200) result.position[1] -= 0x400;
+    result.position[1] *= 4096;
+    result.angles[0] = result.angles[2] = 0;
+    result.angles[1] = (uint16_t)((uint16_t)slot[7] << 8);
+    *output = result;
+    return 1;
+}
+
 static int records(const uint8_t *dgn, size_t size, const uint8_t **record_data,
                    uint32_t *record_count, uint32_t *mesh_count,
                    const uint8_t **grid_data)
@@ -78,7 +97,7 @@ int nexus_v1_floor_decoration_placement(
     const uint8_t *data, *grid, *record;
     uint32_t count, meshes;
     unsigned x, z;
-    Nexus_V1_FloorDecorationPlacement result;
+    uint8_t slot[20] = {0};
     if (!output || !records(dgn, size, &data, &count, &meshes, &grid) || index >= count)
         return 0;
     record = data + (size_t)index * 12;
@@ -86,24 +105,10 @@ int nexus_v1_floor_decoration_placement(
     x = record[1];
     z = record[2];
     if (x >= 64 || z >= 64) return 0;
-    {
-        const uint8_t *cell = grid + 8 * (z * 64 + x);
-        /* 06013a32..06013a3e uses the first vertex height for
-         * cells without the directional slope flag. */
-        if (cell[1] & 0x30u) return 0;
-        result.position[1] = (int32_t)(read16(cell + 2) & 0x3ffu);
-        if (result.position[1] & 0x200) result.position[1] -= 0x400;
-        result.position[1] *= 4096;
-    }
-    result.record_index = index;
-    result.structure3_index = record[5];
-    result.position[0] = (int32_t)(x * 0x14000u + 0xa000u) + signed_byte(record[3]) * 1024;
-    result.position[2] = (int32_t)(z * 0x14000u + 0xa000u) + signed_byte(record[4]) * 1024;
-    result.angles[0] = 0;
-    result.angles[1] = (uint16_t)((uint16_t)record[6] << 8);
-    result.angles[2] = 0;
-    *output = result;
-    return 1;
+    slot[0] = record[0]; slot[1] = record[7];
+    slot[2] = record[1]; slot[3] = record[2];
+    for (unsigned i = 0; i < 4; ++i) slot[4 + i] = record[3 + i];
+    return nexus_v1_floor_decoration_live(slot, grid + 8 * (z * 64 + x), index, output);
 }
 
 int nexus_v1_floor_decoration_match(

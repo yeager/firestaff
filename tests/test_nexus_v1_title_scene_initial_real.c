@@ -229,12 +229,35 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
             0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
         nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
             0x06067634, 0x06067634, builtin, ram, 0x100000) ||
+        nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+            0x06064dd4, 0x060d0564, builtin, ram, 0x100000) ||
         memcmp(ram, before, 0x100000) ||
         !nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
             0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
         memcmp(ram + 0x49b10, captured + 0x49b10, 36)) goto done;
     for (size_t i = 0; i < 61; ++i)
         if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
+    {
+        uint8_t pool[61 * 0x34];
+        size_t changed = 0;
+        memcpy(pool, ram + 0x67634, sizeof(pool));
+        ram[0x64dd4 + 4] ^= 1;
+        if (!nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000)) goto done;
+        for (size_t i = 0; i < 61; ++i)
+            changed += memcmp(pool + i * 0x34, ram + 0x67634 + i * 0x34, 36) != 0;
+        if (changed != 1) goto done;
+        ram[0x64dd4 + 4] ^= 1;
+        ram[0x64dd4 + 16] = ram[0x64dd4 + 17] = 0;
+        memcpy(before, ram, 0x100000);
+        if (nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+            memcmp(before, ram, 0x100000)) goto done;
+        memcpy(ram + 0x64dd4, captured + 0x64dd4, 20);
+        if (!nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+                0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+            memcmp(pool, ram + 0x67634, sizeof(pool))) goto done;
+    }
     memset(ram + 0x6a514, 0xa5, 24);
     memset(ram + 0x6a53c, 0xa5, 24);
     memset(ram + 0x6ce38, 0xa5, 484 * 12);

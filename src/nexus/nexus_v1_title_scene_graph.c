@@ -28,8 +28,19 @@ int nexus_v1_scene_window(int32_t cx, int32_t cz, uint32_t radius,
     return 1;
 }
 
-int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
+static int title_placements(const uint8_t *dgn, size_t size, const Nexus_V1_SceneWindow *w,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
+{
+    if (slots) return nexus_v1_scene_placement_list_live(dgn, size, w->x, w->z,
+        w->x + w->width - 1, w->z + w->height - 1, slots, rows, grid, out, capacity, count);
+    return nexus_v1_scene_placement_list(dgn, size, w->x, w->z,
+        w->x + w->width - 1, w->z + w->height - 1, out, capacity, count);
+}
+
+static int title_scene_graph(const uint8_t *dgn, size_t size,
     int32_t cx, int32_t cz, uint32_t radius,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
     Nexus_V1_TitleSceneNode *out, size_t capacity, size_t *count)
 {
     Nexus_V1_SceneWindow w;
@@ -37,8 +48,7 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     size_t n, i;
     if (!count || (!out && capacity) ||
         !nexus_v1_scene_window(cx, cz, radius, 64, 64, &w) ||
-        !nexus_v1_scene_placement_list(dgn, size, w.x, w.z,
-            w.x + w.width - 1, w.z + w.height - 1, NULL, 0, &n) ||
+        !title_placements(dgn, size, &w, slots, rows, grid, NULL, 0, &n) ||
         n > UINT32_MAX - 2u || n > SIZE_MAX / sizeof(*placements)) return 0;
     *count = n + 2;
     if (!out) return 1;
@@ -46,8 +56,7 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     if (n) {
         placements = malloc(n * sizeof(*placements));
         if (!placements) return 0;
-        if (!nexus_v1_scene_placement_list(dgn, size, w.x, w.z,
-                w.x + w.width - 1, w.z + w.height - 1, placements, n, &n)) {
+        if (!title_placements(dgn, size, &w, slots, rows, grid, placements, n, &n)) {
             free(placements);
             return 0;
         }
@@ -71,6 +80,13 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     out[n + 1].placement.position[1] = 0x1c000;
     free(placements);
     return 1;
+}
+
+int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
+    int32_t cx, int32_t cz, uint32_t radius,
+    Nexus_V1_TitleSceneNode *out, size_t capacity, size_t *count)
+{
+    return title_scene_graph(dgn, size, cx, cz, radius, NULL, NULL, NULL, out, capacity, count);
 }
 
 int nexus_v1_title_scene_build_pool(const Nexus_V1_TitleSceneNode *nodes,
@@ -242,6 +258,7 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
     uintptr_t r = (uintptr_t)ram, d = (uintptr_t)dgn, m = (uintptr_t)dm;
     Nexus_V1_TitleSceneNode nodes[256];
     uint32_t meshes[256], block, payload_size;
+    uint32_t level, rows, grid;
     uint8_t root[36], *directory = NULL, *pool = NULL;
     size_t count, payload_offset, pool_size;
     int ok = 0;
@@ -250,8 +267,21 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
         (d <= r && r - d < dgn_size) || (r < d && d - r < ram_size) ||
         (m <= r && r - m < dm_size) || (r < m && m - r < ram_size) ||
         !graph_range(builtin[0], 24) || !graph_range(builtin[1], 24)) return 0;
-    if (!graph_verified_level(dgn, dgn_size) ||
-        !nexus_v1_title_scene_graph(dgn, dgn_size, cx, cz, 5, nodes, 256, &count) ||
+    level = graph_long(ram + 0x6457c);
+    if (!graph_verified_level(dgn, dgn_size) || !graph_range(level, 56) ||
+        !graph_range(level, graph_long(dgn + 0x10))) return 0;
+    {
+        const uint8_t *header = ram + (level - UINT32_C(0x06000000));
+        rows = graph_long(header + 0x24);
+        grid = graph_long(header + 0x14);
+        if (graph_long(header + 0x28) != UINT32_C(0x06064dd4) ||
+            !graph_range(rows, 128) || !graph_range(grid, 32768) ||
+            rows < level || rows - level > graph_long(dgn + 0x10) - 128u ||
+            grid < level || grid - level > graph_long(dgn + 0x10) - 32768u) return 0;
+    }
+    if (!title_scene_graph(dgn, dgn_size, cx, cz, 5, ram + 0x64dd4,
+            ram + (rows - UINT32_C(0x06000000)), ram + (grid - UINT32_C(0x06000000)),
+            nodes, 256, &count) ||
         !nexus_v1_title_scene_link_root(dm, dm_size, pool_base, root, sizeof(root))) return 0;
     pool_size = count * 0x34u;
     block = graph_word(dgn + 0x1c);
@@ -260,6 +290,8 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
     if (!block || !payload_size || payload_offset > dgn_size ||
         payload_size > dgn_size - payload_offset || !graph_range(pool_base, pool_size) ||
         !graph_range(directory_base, payload_size) ||
+        graph_overlap(pool_base, pool_size, UINT32_C(0x06064dd4), 34u * 20u) ||
+        graph_overlap(directory_base, payload_size, UINT32_C(0x06064dd4), 34u * 20u) ||
         graph_overlap(pool_base, pool_size, directory_base, payload_size) ||
         graph_overlap(root_base, sizeof(root), pool_base, pool_size) ||
         graph_overlap(root_base, sizeof(root), directory_base, payload_size)) return 0;
@@ -404,6 +436,7 @@ int nexus_v1_title_scene_publish_live_graph(const uint8_t *dgn, size_t dgn_size,
         graph_overlap(directory_base, directory_size, level, work_size)) return 0;
     for (size_t i = 0; i < 5; ++i)
         if (!graph_range(addresses[i], lengths[i]) ||
+            graph_overlap(addresses[i], lengths[i], UINT32_C(0x06064dd4), 34u * 20u) ||
             graph_overlap(addresses[i], lengths[i], pool_base, pool_size) ||
             graph_overlap(addresses[i], lengths[i], directory_base, directory_size) ||
             graph_overlap(addresses[i], lengths[i], level, work_size) ||
