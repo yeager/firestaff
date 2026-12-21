@@ -5368,3 +5368,22 @@ failed before missile creation. A test-only candidate move of that DB4 onto
 the caster tile was rejected by the destination-chain guard. No saved media
 was changed. Establish an admitted same-cell live missile/creature pose before
 enabling the recorded seven-slot replay calls in the painter.
+
+2026-12-21 DM2 DOS New Game artifact and Resume HUD comparison:
+The two reported New Game photos show foreground machine/object fragments
+over a cave scene. Their movement sequence is still unknown, so no exact
+same-pose retail comparison or artifact fix is established. A separate
+original DOS executable Resume capture selected the second chooser row
+(`TREV 1`); the archive slot header and Firestaff SKSAVE1 loader agree on
+that identity. Firestaff's matching map-11 `(15,10,2)` M12 Quick Resume
+capture paints the full dungeon viewport, but its right action panel is
+mostly black and its normal top HUD includes generic green champion faces.
+SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
+draws a champion picture only for the selected inventory hero, whereas
+Firestaff's DOS HUD command plan enqueues pictures for every living hero.
+SKProject `UPDATE_RIGHT_PANEL` (11421-11563) draws hand icons, spell/leader
+icons and squad position with no command hero selected; the Firestaff DOS
+plan has no equivalent complete pass. Correct the source draw conditions,
+then compare real M11 Resume framebuffer regions against the original DOS
+capture. This saved-game HUD finding does not identify the cause of the
+reported New Game dungeon artifacts.
