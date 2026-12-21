@@ -112,6 +112,7 @@ def main():
         machine.build(0x06013a24, 0x06013ac0)
         machine.run(0x06013ac0, {0x06013afa})
         expected = [signed(machine.read(dest+j, 4), 32) for j in (12, 16, 20)]
+        machine.run(0x06013b2e, {0x06013b34})
         result = Position()
         buf = (C.c_ubyte * len(memory)).from_buffer(memory)
         offset = (4 if flags & 0x10 else 8) if flags & 0x20 and not active else 0

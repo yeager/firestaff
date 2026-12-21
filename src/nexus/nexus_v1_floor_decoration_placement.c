@@ -467,6 +467,8 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     store16(result + 2, (uint16_t)read16(temporary + 10));
     if (position->rotation_offset)
         store16(result + position->rotation_offset - 4u, position->rotation);
+    /* 06013b2e..06013b32 marks the type-two texture node. */
+    store16(result + 6, 2u);
     for (i = 0; i < 3u; ++i) {
         uint32_t value = (uint32_t)position->xyz[i];
         uint8_t *dest = result + 8u + i * 4u;

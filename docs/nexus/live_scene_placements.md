@@ -136,6 +136,7 @@ projection. Allocation and draw submission still require their own evidence.
 `nexus_v1_floor_texture_scene_node_fields` encodes node bytes 4 through 23
 from the initialized texture record and resolved position. It preserves the
 texture rotation at offset 6 and stores a slope rotation at offset 4 or 8.
+The type-two flag at offset 10 follows `06013b2e`.
 The allocator owns the header and auxiliary resource binding. The combined
 SH-2 witness compares the position and rotation fields with the builder for
 all 120 configurations.
