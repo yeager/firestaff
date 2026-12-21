@@ -182,6 +182,60 @@ static int verify_fail_closed_clears_stale_receipt(void)
     return 1;
 }
 
+static int verify_f0168_packed_span_escapes(void)
+{
+    struct DungeonThings_Compat things;
+    unsigned char rawTextString[4] = {0, 0, 1, 0};
+    unsigned short textData[2];
+    DM1_V1_InscriptionHostMaterialReceiptPc34 receipt;
+    int escape;
+    int split;
+
+    memset(&things, 0, sizeof(things));
+    things.loaded = 1;
+    things.rawThingData[THING_TYPE_TEXTSTRING] = rawTextString;
+    things.thingCounts[THING_TYPE_TEXTSTRING] = 1;
+    things.textData = textData;
+    for (escape = 29; escape <= 30; ++escape) {
+        for (split = 0; split <= 1; ++split) {
+            uint32_t hash = 2166136261u;
+            int i;
+            /* Code 31 is the escape argument, followed by B and the
+             * actual terminator. Also place the escape at a word boundary. */
+            textData[0] = split
+                ? (unsigned short)((0 << 10) | (2 << 5) | escape)
+                : (unsigned short)((0 << 10) | (escape << 5) | 31);
+            textData[1] = split
+                ? (unsigned short)((31 << 10) | (1 << 5) | 31)
+                : (unsigned short)((1 << 10) | (31 << 5));
+            for (i = 0; i < 2; ++i) {
+                hash ^= (unsigned char)textData[i];
+                hash *= 16777619u;
+                hash ^= (unsigned char)(textData[i] >> 8);
+                hash *= 16777619u;
+            }
+            things.textDataWordCount = 2;
+            if (!dm1_v1_inscription_host_material_from_selected_wall_pc34(
+                    &things, 0, &receipt) ||
+                receipt.textDataWordCount != 2 ||
+                receipt.textDataFNV1a != hash ||
+                receipt.glyphBytes[receipt.glyphByteCount - 1] != 1) {
+                fprintf(stderr, "F0168 escape %d split %d span differs\n",
+                        escape, split);
+                return 0;
+            }
+            things.textDataWordCount = 1;
+            if (dm1_v1_inscription_host_material_from_selected_wall_pc34(
+                    &things, 0, &receipt)) {
+                fprintf(stderr, "F0168 truncated escape %d accepted\n",
+                        escape);
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 static int verify_selected_wall_does_not_scan_neighbor_text(void)
 {
     struct DungeonThings_Compat things;
@@ -262,6 +316,9 @@ int main(void)
     int result = 1;
 
     if (!verify_fail_closed_clears_stale_receipt()) {
+        return 1;
+    }
+    if (!verify_f0168_packed_span_escapes()) {
         return 1;
     }
     if (!verify_selected_wall_does_not_scan_neighbor_text()) {

@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+- Respect escape indices when finding PC 3.4 packed inscription boundaries.
+
 - Permit source-relative coordinates outside the map in PC 3.4 F0154 lookup.
 
 - Extend FM Towns DM2 stair rendering to the visible source cells.

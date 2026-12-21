@@ -1,3 +1,9 @@
+## PC 3.4 packed inscription span
+
+The F0168 span scanner now treats 31 after escape 29 or 30 as
+an index before checking for termination. Four synthetic cases passed
+on trv2 with UBSan; original-media integration remains unverified.
+
 ## PC 3.4 cross-map position lookup
 
 F0154 now converts viewport coordinates to global space before searching
