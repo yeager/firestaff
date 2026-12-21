@@ -606,8 +606,19 @@ int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
             if (!nexus_v1_scene_init_platform_command_buffer(ram, size, verified,
                     vram, vram_size)) return 0;
             *phase = NEXUS_PLATFORM_COMMAND_BUFFER_READY;
-            return 1;
+            continue;
         case NEXUS_PLATFORM_COMMAND_BUFFER_READY:
+            if (!nexus_v1_scene_prepare_platform_tail(ram, size, verified)) return 0;
+            *phase = NEXUS_PLATFORM_WAIT_TAIL;
+            wait = nexus_v1_scene_request_framebuffer(ram, size, verified);
+            break;
+        case NEXUS_PLATFORM_WAIT_TAIL:
+            wait = nexus_v1_scene_poll_framebuffer(ram, size, verified);
+            if (wait != 1) return wait;
+            if (!nexus_v1_vdp2_scene_platform_tail_color(ram, size, verified)) return 0;
+            *phase = NEXUS_PLATFORM_TAIL_COLOR_READY;
+            return 1;
+        case NEXUS_PLATFORM_TAIL_COLOR_READY:
             return 1;
         default:
             return 0;
@@ -664,6 +675,25 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
     ram[0x95324] = 0x80; ram[0x95325] = 0x03;
     ram[0x95326] = 0xf8; ram[0x95327] = 0x00;
     if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return 1;
+}
+
+int nexus_v1_scene_prepare_platform_tail(uint8_t *ram, size_t size, int verified)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06087138(0, 0x8011C, 0xFF01, 0xFF01) updates the register shadow. */
+    uint16_t a = (uint16_t)(bus_word(ram + 0x96192U) | 0x0067U);
+    uint16_t b = (uint16_t)(bus_word(ram + 0x96194U) & 0xff98U);
+    ram[0x96192] = (uint8_t)(a >> 8); ram[0x96193] = (uint8_t)a;
+    ram[0x96194] = (uint8_t)(b >> 8); ram[0x96195] = (uint8_t)b;
+    ram[0x96196] = ram[0x96198] = 0xffU;
+    ram[0x96197] = ram[0x96199] = 1;
+    ram[0x9619a] = 0xffU; ram[0x9619b] = 1;
+    ram[0x961a4] |= 4U;
+    memset(ram + 0x80c5cU, 0, 16);
+    memset(ram + 0x80c6cU, 0, 4);
+    ram[0x95278] |= 0x80U;
+    ram[0x97404] = 0; ram[0x97405] = 1;
     return 1;
 }
 

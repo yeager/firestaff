@@ -27,10 +27,10 @@ static int test_platform_advance(const uint8_t *input)
     memset(expected_vram, 0xa5, sizeof(expected_vram));
     memset(aperture, 0x5a, sizeof(aperture));
     memset(expected_aperture, 0x5a, sizeof(expected_aperture));
-    for (unsigned i = 0; i < 4; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
                 vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 2 ||
-            phase != (Nexus_V1_PlatformPhase)(NEXUS_PLATFORM_WAIT_FIRST + i))
+            phase != (i < 4 ? (Nexus_V1_PlatformPhase)(NEXUS_PLATFORM_WAIT_FIRST + i) : NEXUS_PLATFORM_WAIT_TAIL))
             return 0;
         /* A pending request must not advance until the interrupt clears it. */
         if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
@@ -42,7 +42,7 @@ static int test_platform_advance(const uint8_t *input)
     }
     if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
             vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 1 ||
-        phase != NEXUS_PLATFORM_COMMAND_BUFFER_READY) return 0;
+        phase != NEXUS_PLATFORM_TAIL_COLOR_READY) return 0;
     if (!nexus_v1_scene_init_platform(expected, sizeof(expected), 1,
             expected_vram, sizeof(expected_vram), &expected_control) ||
         !nexus_v1_vdp2_scene_init_platform_configs(expected, sizeof(expected), 1) ||
@@ -69,6 +69,9 @@ static int test_platform_advance(const uint8_t *input)
     expected[0x97404] = 0; expected[0x97405] = 1;
     if (!nexus_v1_scene_init_platform_command_buffer(expected, sizeof(expected), 1,
             expected_vram, sizeof(expected_vram))) return 0;
+    if (!nexus_v1_scene_prepare_platform_tail(expected, sizeof(expected), 1)) return 0;
+    memset(expected + 0x97434, 0, 8);
+    if (!nexus_v1_vdp2_scene_platform_tail_color(expected, sizeof(expected), 1)) return 0;
     return control == expected_control && !memcmp(ram, expected, sizeof(ram)) &&
         !memcmp(vram, expected_vram, sizeof(vram)) &&
         !memcmp(aperture, expected_aperture, sizeof(aperture));
@@ -79,6 +82,11 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-tail-prepare-probe")) {
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_prepare_platform_tail(ram, sizeof(ram), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-tail-color-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
             !nexus_v1_vdp2_scene_platform_tail_color(ram, sizeof(ram), 1)) return 1;

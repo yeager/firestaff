@@ -178,21 +178,27 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
 /* Resume the verified platform sequence at its framebuffer boundaries.
  * The caller services pending framebuffer requests through the emulated
  * interrupt path before calling again. Returns 2 while waiting, 1 when
- * the command buffer is ready, and 0 on invalid input. Completion stops
- * before the remaining platform tail. */
+ * the platform tail color selection is ready, and 0 on invalid input.
+ * Completion stops before the resource requests. */
 typedef enum {
     NEXUS_PLATFORM_START = 0,
     NEXUS_PLATFORM_WAIT_FIRST,
     NEXUS_PLATFORM_WAIT_SECOND,
     NEXUS_PLATFORM_WAIT_PALETTE,
     NEXUS_PLATFORM_WAIT_DISPLAY,
-    NEXUS_PLATFORM_COMMAND_BUFFER_READY
+    NEXUS_PLATFORM_COMMAND_BUFFER_READY,
+    NEXUS_PLATFORM_WAIT_TAIL,
+    NEXUS_PLATFORM_TAIL_COLOR_READY
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
     uint8_t *vdp2_vram, size_t vdp2_vram_size, uint16_t *system_control,
     uint8_t *palette_aperture, size_t aperture_size);
+
+/* Prepare the VBlank request at 06037F60..06037F92. */
+int nexus_v1_scene_prepare_platform_tail(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
 
 /* Apply the color-control updates at 06037F94..06037FD6 after VBlank. */
 int nexus_v1_vdp2_scene_platform_tail_color(uint8_t *work_ram_high,

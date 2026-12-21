@@ -5154,3 +5154,8 @@ the remaining instructions at 06037F60.
 The post-VBlank platform color selection at 06037F94..06037FD6 is
 projected separately. Four retail SH-2 comparisons cover the sprite
 color control, ratio and dirty flags with differing initial values.
+
+The platform tail now prepares the VDP1 register shadow, clears the
+associated work areas and waits for VBlank before applying the color
+selection. Four retail SH-2 comparisons verify the preparation. The
+advance sequence stops after 06037FD6, before the resource requests.
