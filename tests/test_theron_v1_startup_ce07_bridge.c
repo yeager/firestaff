@@ -1911,7 +1911,7 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     uint8_t copy0=ram[0xba],copy1=ram[0xbb];
     n=0;
     while((route->startup_scene_game.scene_phase ||
-            route->startup_scene_game.pose_far.phase) && rh->cpu.pc!=0x5bc6u && rh->cpu.pc!=0xc27fu &&
+            route->startup_scene_game.pose_far.phase) && rh->cpu.pc!=0x53efu && rh->cpu.pc!=0xc27fu &&
             rh->cpu.pc!=0xc282u && n++<5000u) {
         if(rh->cpu.pc==0xc242u) {
             TheronV1ColdCpu c=rh->cpu;
@@ -1933,6 +1933,19 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             assert(theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles) &&
                 c.pc==0x5bc6u && c.sp==0xe7u &&
                 gr_word(&rh->bus,0x21e8u,0xc26eu));
+            uint8_t nested[8192]; memcpy(nested,ram,sizeof nested);
+            for(unsigned k=0;k<3u;k++) {
+                TheronV1ColdCpu d=c;
+                ram[0x36]=k==2u?0x12u:0xffu;
+                ram[0x37]=k==0u?0xffu:0x12u;
+                unsigned count=0;
+                while(d.pc!=0x53efu && d.pc!=0xc26fu && count++<8u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&d,true,&far,&cycles));
+                if(k==0u) assert(d.pc==0xc26fu && d.sp==0xe9u && d.a==0xffu);
+                else assert(d.pc==0x53efu && d.sp==0xe5u &&
+                    gr_word(&rh->bus,0x21e6u,0x5bd4u));
+                memcpy(ram,nested,sizeof nested);
+            }
             memcpy(ram,before,sizeof before);
             for(unsigned k=0;k<3u;k++) {
                 c=rh->cpu; c.pc=0xc271u;
@@ -2032,13 +2045,14 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             rh->cpu.pc,rh->cpu.sp,route->startup_scene_game.scene_phase,r);
         assert(r==THERON_BOOT_BRIDGE_STEP);
     }
-    saw_dispatch= rh->cpu.pc==0x5bc6u || rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u;
+    saw_dispatch= rh->cpu.pc==0x53efu || rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u;
     assert(n<5000u && slotret_saw_stub && slotret_saw_branch && slotret_saw_copy && slotret_saw_resume &&
         slotret_saw_next && ram[0x36]==copy0 && ram[0x37]==copy1 && (
         (rh->cpu.pc==0x4f6eu && rh->cpu.sp==0xf0u) ||
         (saw_far && saw_child && saw_helper && saw_tii && saw_copy_result && saw_dispatch &&
          rh->bus.mpr[6]==0x6du &&
-         ((rh->cpu.pc==0x5bc6u && rh->cpu.sp==0xe7u &&
+         ((rh->cpu.pc==0x53efu && rh->cpu.sp==0xe5u &&
+           gr_word(&rh->bus,0x21e6u,0x5bd4u) &&
            gr_word(&rh->bus,0x21e8u,0xc26eu)) ||
           ((rh->cpu.pc==0xc27fu || rh->cpu.pc==0xc282u) && rh->cpu.sp==0xe9u)) &&
          gr_word(&rh->bus,0x21eau,0x4577u) &&

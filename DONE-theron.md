@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate native tile helper against a dungeon state
+
+The optional private-state test executes the native $C603 helper from the
+authenticated JP dungeon capture and checks its 31-cycle return. Strict cold
+replay remains partial at JP $C64E and US $A110.
+
 ## 2026-12-21 — validate repeated JP tile frames
 
 Original-media tests cover the repeated tile frame. Strict replay reaches

@@ -59877,6 +59877,15 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         "$<TARGET_FILE:test_theron_v1_dungeon_scanout>")
     set_tests_properties(theron_v1_dungeon_scanout_reference PROPERTIES
         LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_native_dungeon_reference
+        tests/test_theron_v1_native_dungeon_reference.c)
+    target_link_libraries(test_theron_v1_native_dungeon_reference PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_dungeon_reference COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_dungeon_reference.py"
+        "$<TARGET_FILE:test_theron_v1_native_dungeon_reference>")
+    set_tests_properties(theron_v1_native_dungeon_reference PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
 endif()
 
 # HuC6270 sprite attribute table DMA.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add a native tile-helper check against the private JP dungeon state. Strict gameplay remains partial.
+
 - Extend native Theron repeated JP tile frame coverage. Strict gameplay remains partial.
 
 - Extend native Theron JP slot and US nested glyph coverage. Strict gameplay remains partial.

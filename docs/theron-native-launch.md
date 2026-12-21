@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+An optional private-state test executes the native $C603 tile helper from
+the authenticated JP dungeon capture and checks its 31-cycle return. Strict
+cold replay remains partial at JP $C64E and US $A110.
+
 Original-media tests cover the repeated JP tile frame. Strict replay reaches
 JP $C64E frame 3381 and US $A110 frame 3143 with zero position changes.
 

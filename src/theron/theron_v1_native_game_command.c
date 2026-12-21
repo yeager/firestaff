@@ -2220,6 +2220,49 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; *cycles=n; return true;
     }
+    /* The slot's second query calls $5BC6 directly. This frame is
+     * independent of the wrapper's recursive $5BE4 callers. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au &&
+        ((cpu->pc>=0x5bc6u && cpu->pc<=0x5bd2u) ||
+         cpu->pc==0x5be1u || cpu->pc==0x5be3u)) {
+        static const uint8_t code[]={0xa5,0x36,0xc9,0xff,0xd0,0x04,0xa5,0x37,
+            0xc9,0xff,0xf0,0x0f,0x20,0xef,0x53,0xc9,0xff,0xf0,0x08,
+            0x20,0x34,0x54,0xa0,0x00,0xb1,0x14,0x60,0xa9,0xff,0x60};
+        uint8_t bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || cpu->sp!=0xe7u || !bytes(b,0x5bc6u,code,sizeof code) ||
+            !word(b,pose_stack(cpu->sp,1),0xc26eu) ||
+            !word(b,pose_stack(cpu->sp,3),0x4577u) ||
+            !word(b,pose_stack(cpu->sp,5),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,7),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,8),0x5d4eu) ||
+            !word(b,pose_stack(cpu->sp,10),0xc5e2u)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0x5bc6: case 0x5bcc:
+            if (!rd(b,c.pc==0x5bc6u?0x2036u:0x2037u,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0x5bc8: case 0x5bce: cmp(&c,c.a,0xffu); c.pc+=2; n=2; break;
+        case 0x5bca: case 0x5bd0: {
+            bool take=c.pc==0x5bcau?!(c.p&2u):!!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(c.pc==0x5bcau?4u:15u):0u));
+            n=take?4u:2u; break;
+        }
+        case 0x5bd2:
+            if (!push(b,&c,0x5bu) || !push(b,&c,0xd4u)) return false;
+            c.pc=0x53efu; n=7; break;
+        case 0x5be1: c.a=0xffu; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x5be3: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+        }
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The selected slot's far target calls the ordinary square reference.
      * Its enclosing far frame remains live across the reference call. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
