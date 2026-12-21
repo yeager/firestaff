@@ -19,7 +19,8 @@ import unittest
                      os.environ.get("FIRESTAFF_THERON_POST4FC6_CAPTURE_DIR") and
                      os.environ.get("FIRESTAFF_THERON_POST4FD0_CAPTURE_DIR") and
                      os.environ.get("FIRESTAFF_THERON_POST4FF1_CAPTURE_DIR") and
-                     os.environ.get("FIRESTAFF_THERON_POST4FF4_CAPTURE_DIR"),
+                     os.environ.get("FIRESTAFF_THERON_POST4FF4_CAPTURE_DIR") and
+                     os.environ.get("FIRESTAFF_THERON_POST5021_CAPTURE_DIR"),
                      "private captures required")
 class NativePostC23EComparison(unittest.TestCase):
     def test_authentic_and_corruptions(self):
@@ -62,6 +63,8 @@ class NativePostC23EComparison(unittest.TestCase):
              742, b"4ff0 -> 4ff1"),
             ("4FF4", "4b67568c587eedc72984c50898e7a67e8ac86480413bf53fe7034e96928f93e2",
              788, b"50f0 -> 4ff4"),
+            ("5021", "9a5f7c1a35106a7d0a60799e1b817879b9cce58b99b99d080c710cb7aa8e396d",
+             820, b"4ffa -> 5021"),
         )
         for boundary, digest, count, transition in cases:
             with self.subTest(boundary=boundary):

@@ -17445,3 +17445,7 @@ The JP square lookup now follows the nested predicate through $4FF4 against
 authentic CPU and RAM captures. The US wait tile sequence retains its
 outer frame while the mapper changes MPR5. Native movement and persistent
 save and reload remain unverified.
+
+The JP square scan now reaches $5021 against captured CPU and RAM state.
+The startup return at $4B1C and the US row callback retain their source
+frames. Native movement and persistent save and reload remain unverified.

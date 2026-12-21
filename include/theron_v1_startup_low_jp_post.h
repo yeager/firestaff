@@ -1222,6 +1222,17 @@ static inline bool gr_low_jp_4b29_step(TheronV1SceneColdMappedBus *b,
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
  switch(c.pc) {
+ case 0x4b1c: {
+  uint8_t lo,hi;
+  if(c.sp!=0xe2u || !gr_code(b,0x4b1cu,(const uint8_t[]){0x60},1) ||
+     !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0x4b2au) return false;
+  c.pc=0x4b2bu; n=7; break;
+ }
+ case 0x4b2b:
+  if(c.sp!=0xe4u || !gr_code(b,0x4b2bu,(const uint8_t[]){0x44,0x5e},2) ||
+     !gr_push(b,&c,0x4bu) || !gr_push(b,&c,0x2cu)) return false;
+  c.pc=0x4b8bu; n=8; break;
  case 0x4b29:
   if(c.sp!=0xe4u || !gr_push(b,&c,0x4bu) || !gr_push(b,&c,0x2au))
    return false;
