@@ -594,6 +594,31 @@ int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_apply_items(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    int items[NEXUS_V1_SATURN_BKR_MAX_PARTY][7];
+    if (!nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *record = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride + 0x21U;
+        for (unsigned j = 0; j < 7; ++j) {
+            if (record[j * 2U + 1U] != 0) return 0;
+            items[i][j] = record[j * 2U] == 0xffU ? -1 : record[j * 2U];
+        }
+    }
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &pool->champions[pool->party[i]];
+        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j)
+            c->slots[j] = j < 7U ? items[i][j] : -1;
+        nexus_champion_recalc_load(c);
+    }
+    return 1;
+}
+
 int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
     int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose)
@@ -607,6 +632,7 @@ int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
         return 0;
     next_pool = *pool;
     if (!nexus_v1_bkr_continue_apply_statistics(entry, payload, payload_size, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_items(entry, payload, payload_size, &next_pool) ||
         !nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
         !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
     /* The retail leader selector skips zero-health records. Rebuild the

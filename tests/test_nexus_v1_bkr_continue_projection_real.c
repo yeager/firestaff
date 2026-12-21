@@ -36,8 +36,11 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
     Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1,-1}, sentinel = pose;
     uint8_t damaged[20480];
     pool.champion_count = pool.party_count = (int)receipt->champion_count;
-    for (unsigned i = 0; i < receipt->champion_count; ++i)
+    for (unsigned i = 0; i < receipt->champion_count; ++i) {
         pool.party[i] = (int)(receipt->champion_count - 1U - i);
+        memset(pool.champions[pool.party[i]].inventory, 0xff,
+               sizeof(pool.champions[pool.party[i]].inventory));
+    }
     original = expected = pool;
     {
         Nexus_V1_ChampionPool projected = pool, wanted;
@@ -65,6 +68,17 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         projected.party[1] = projected.party[0];
         wanted = projected;
         if (nexus_v1_bkr_continue_apply_statistics(entry, damaged, sizeof(damaged), &projected) ||
+            memcmp(&projected, &wanted, sizeof(wanted))) return 0;
+        memcpy(damaged, bytes, sizeof(damaged));
+        damaged[receipt->champion_records_offset +
+            (receipt->champion_count - 1U) * receipt->champion_record_stride + 0x22U] = 1;
+        checksum = 0;
+        for (unsigned j = 4; j < be16(damaged + 0x0a); ++j) checksum += damaged[j];
+        damaged[2] = (uint8_t)(checksum >> 8);
+        damaged[3] = (uint8_t)checksum;
+        projected = pool;
+        wanted = projected;
+        if (nexus_v1_bkr_continue_apply_items(entry, damaged, sizeof(damaged), &projected) ||
             memcmp(&projected, &wanted, sizeof(wanted))) return 0;
         /* A loaded zero-health member must stop being live in the host. */
         memcpy(damaged, bytes, sizeof(damaged));
@@ -110,6 +124,10 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         ch->vitality = r[0x19];
         ch->anti_magic = r[0x1c];
         ch->anti_fire = r[0x1f];
+        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j)
+            ch->slots[j] = j < 7U && r[0x21U + j * 2U] != 0xffU ?
+                r[0x21U + j * 2U] : -1;
+        nexus_champion_recalc_load(ch);
         ch->portrait_index = r[6];
         ch->health = receipt->champion_health_current[i];
         ch->alive = ch->health != 0;
@@ -121,6 +139,7 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
     }
     return nexus_v1_bkr_continue_apply_party_pose(entry, bytes, entry->payload_bytes,
             level, 1, &pool, &pose) && !memcmp(&pool, &expected, sizeof(pool)) &&
+        (!nexus_itemdef_count() || pool.champions[pool.party[0]].load == 15) &&
         pose.level == 1 && pose.x == be16(bytes + 0x14) && pose.y == be16(bytes + 0x16) &&
         pose.direction == (be16(bytes + 0x12) == 0x8000 ? NEXUS_DIR_NORTH : NEXUS_DIR_EAST);
 }
@@ -855,8 +874,25 @@ static int check_object_probe(const char *variable, int flag)
 int main(void)
 {
     const char *root = getenv("FIRESTAFF_NEXUS_DATA_DIR");
+    const char *items = getenv("FIRESTAFF_NEXUS_BKR_ITEM_IBS");
     size_t i;
     if (!root || !*root) return 77;
+    if (items && *items) {
+        static uint8_t data[100352];
+        char digest[65];
+        FILE *f = fopen(items, "rb");
+        size_t n;
+        int extra;
+        if (!f) return 1;
+        n = fread(data, 1, sizeof(data), f);
+        extra = fgetc(f);
+        fclose(f);
+        if (n != sizeof(data) || extra != EOF || be16(data + 2) != 243U ||
+            firestaff_x68k_media_receipt_sha256_hex(data, n, digest, sizeof(digest)) ||
+            strcmp(digest, "fc32ca5875906e6e0dc69e0b5edfa5d00cb1f4401b7d497397c699be7c4530c1"))
+            return 1;
+        nexus_itemdef_bind_ibs_raw(data + 2048U, 243);
+    }
     for (i = 0; i < sizeof(corpus) / sizeof(corpus[0]); ++i) {
         if (!check_card(root, &corpus[i])) {
             fprintf(stderr, "FAIL: BKR Continue projection %s\n", corpus[i].name);

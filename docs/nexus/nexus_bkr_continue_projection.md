@@ -389,6 +389,20 @@ The combined party projection also rebuilds the host liveness flag from
 loaded health, following the retail leader selector's zero-health check.
 The regression includes a checksum-repaired zero-health diagnostic copy.
 
+The importer expands seven item pairs at record `+0x21` into words
+at runtime `+0x110`. A first byte of `0xff` becomes `-1`. The retail
+display code at `0x0602b660` uses the first word as an ITEM.IBS
+declaration index and reads the second word for item-specific display
+state. The native projection follows the existing PLRD slot ordinal
+convention and recalculates carried weight. It rejects nonzero secondary
+bytes until the native slot model can retain their state. The remaining
+native slots are cleared. Source slot geometry and native equipment
+semantics still require a complete binding.
+
+Set `FIRESTAFF_NEXUS_BKR_ITEM_IBS` to the authenticated Japanese ITEM.IBS
+to check the four saved parties against the retail declaration weights.
+The test expects the observed four items to weigh 15 in total.
+
 ## Saved level section layout
 
 `FUN_06021844` reads nine offset/count pairs from a saved level

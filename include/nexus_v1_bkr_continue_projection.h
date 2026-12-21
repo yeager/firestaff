@@ -45,6 +45,12 @@ int nexus_v1_bkr_continue_apply_portraits(
 int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool);
 
+/* Apply the seven saved item pairs using the same ordinal convention as
+ * the PLRD loader. Nonzero secondary values cannot yet be represented by
+ * the native slot model and cause failure without modifying the pool. */
+int nexus_v1_bkr_continue_apply_items(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool);
+
 /* Validate the card payload and apply its verified party fields, host
  * liveness and pose together. The caller binds the authenticated level and roster in retail
  * record order. This does not restore the remaining world state. Failure
