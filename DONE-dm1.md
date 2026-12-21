@@ -8,6 +8,9 @@ owner retirement, then rests through live game ticks until stamina reaches
 100 and wakes with all three champions alive. The test passes locally with
 the original media. This is a supply checkpoint, not a Rockpile or prisoner
 release completion.
+The longer normal-resource prisoner-release replay now uses this same
+authenticated Apple and REST transaction before its first Rockpile approach;
+its current failure is the live Rockpile combat at tick18808.
 
 ## PC34 empty line-feed lifetime
 

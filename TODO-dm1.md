@@ -7369,12 +7369,13 @@ A later continuous normal-resource replay now passes the existing
 the required Creature Cavern and Time corridor blockers with ordinary input,
 paid magic, carried Vi and live group ownership checks, then reaches map3
 `(30,31,N)` at tick17913 with HP47/59/28 and the original Ra uniquely owned.
-The longer `m11_dm1_pc34_normal_prisoner_release_real` replay stops at the
-first map3 supply precondition: food is -11/-68/-88 and WUUF stamina is zero
-despite water 1930/1898/1814. The second map1 resource trip recovered zero
-new original Slices. Plan a source-owned food route and finite recovery before
-the map3 Rockpile corridor; this current replay has not verified map3 first
-resupply, prisoner release, later maps or the ending.
+At map3 arrival food is -11/-68/-88 and WUUF stamina is zero despite water
+1930/1898/1814. The second map1 resource trip recovered zero new original
+Slices. The longer `m11_dm1_pc34_normal_prisoner_release_real` replay now
+consumes the carried original Apple and rests through actual game ticks, then
+reaches live Rockpile29 combat. It stops at tick18808 with IAIDO dead and
+Rockpile29 alive. The first map3 resupply, prisoner release, later maps and
+ending remain unverified on this normal-resource replay.
 
 A separate local tactical replay consumed the carried original Apple through
 the native inventory and mouth UI at map3 arrival. WUUF's food rose from
@@ -7388,13 +7389,12 @@ first resupply nor a prisoner release on this replay.
 The separate normal-resource map3 Apple checkpoint now passes as a permanent
 original-media test: the carried Apple gives WUUF +500 food, retires its native
 owner, and a live REST recovers stamina to at least 100 at the arrival square.
-The continuous prisoner-release controller still applies its stricter
-all-champions-positive-food precondition; feed the remaining party from
-source-owned rations or establish a survivable route to the first supply floor.
-An isolated follow-up removed that precondition only after the verified Apple
-and REST endpoint. The actual first-supply route still stopped at Rockpile29:
+The continuous prisoner-release controller now reuses the same verified Apple
+and REST transaction, removing its unsupported all-champions-positive-food
+precondition. The actual first-supply route still stops at Rockpile29:
 the bounded Katana kite left it at HP113, fallback spells/melee reduced it to
-HP67, and IAIDO died at tick18808. The temporary route probe was reverted.
+HP67, and IAIDO died at tick18808. The temporary movement diagnostics were
+reverted; the continuous source-input path remains in the long replay.
 This establishes a combat tactic gap, not an engine parity defect or a safe
 food route.
 A read-only Rockpile tactic review and temporary live C04 occupancy trace

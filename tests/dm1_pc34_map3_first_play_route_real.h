@@ -317,6 +317,38 @@ static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
  M3_REQUIRE(nutritionTickSeen,"bounded real idle reaches the following original non-rest nutrition phase");
  return 1;
 }
+static int dm1m3_normal_apple_recovery(M11_GameViewState *s,unsigned char *fb)
+{
+ unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+234*4;
+ M3_REQUIRE(dm1gem_retrieve(s,fb,0x28ea)&&s->world.party.champions[2].food<0&&
+  dm1cavern_owners(s,0x28ea)==1,"the carried original Apple remains available at normal map3 arrival");
+ int before=s->world.party.champions[2].food;
+ M3_REQUIRE(dm1heal_open_inventory(s,fb,2),"ordinary UI selects the exhausted recipient");
+ M11_GameView_Draw(s,fb,320,200);
+ M3_REQUIRE(M11_GameView_HandlePointerButton(s,64,54,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
+  "the actual Apple enters the native mouth transaction");
+ (void)M11_GameView_HandlePointerButtonRelease(s,64,54,M11_DM1_MOUSE_MASK_LEFT);
+ for(int blank=0;blank<40&&s->v1FoodCommandPending;blank++){
+  M11_GameView_Draw(s,fb,320,200);
+  if(s->v1FoodAwaitingPresentation)
+   M3_REQUIRE(M11_GameView_AcknowledgeFoodPresentation(s,s->v1FoodPresentationSerial),
+    "acknowledge the genuinely presented food frame");
+  (void)M11_GameView_AdvanceFoodSourceVblank(s);
+ }
+ M3_REQUIRE(!s->v1FoodCommandPending&&s->world.party.champions[2].food==before+500&&
+  dm1cavern_owners(s,0x28ea)==0&&dm1topaz_word(raw)==THING_NONE&&
+  s->world.things->junks[234].next==THING_NONE&&dm1heal_close_inventory(s,fb,2),
+  "original Apple grants exactly 500 food and retires its native owner");
+ M3_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+  "ordinary rest begins after the real meal");
+ for(int tick=0;tick<1024&&s->resting&&s->world.party.champions[2].stamina.current<100;tick++)
+  M3_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
+   "native rest ticks preserve the living original party");
+ M3_REQUIRE(s->resting&&s->world.party.champions[2].stamina.current>=100&&
+  M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&
+  !s->resting&&pose(s,3,30,31,0),"the actual map3 party wakes with usable recovered stamina");
+ return 1;
+}
 static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  M3_REQUIRE(pose(s,3,30,31,0)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"resume actual map3 stair arrival with living original party and empty cursor");
@@ -326,32 +358,8 @@ static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned cha
   gr[5]==dm1m3_raw_group_cells(s,29)&&dm1topaz_word(gr+6)==132&&dm1cavern_owners(s,0x101d)==1,
   "actual original single Rockpile29 begins at its raw/typed source location and HP132 before any new map3 input");
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
-  int positiveFood=1;
-  for(int h=0;h<3;h++)positiveFood&=s->world.party.champions[h].food>0;
-  if(!positiveFood)fprintf(stderr,"Map3 arrival needs food%d/%d/%d water%d/%d/%d stamina%u/%u/%u tick%u\n",
-   s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
-   s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,
-   s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,
-   s->world.gameTick);
-  M3_REQUIRE(positiveFood,"finite original food sustains the first map3 supply approach");
-  int ready=0;
-  for(int tick=0;tick<1024&&!ready;tick++) {
-   ready=1;
-   for(int h=0;h<3;h++) {
-    const struct ChampionState_Compat *c=&s->world.party.champions[h];
-    if(c->hp.current<c->hp.maximum||c->stamina.current<c->stamina.maximum*3/4)ready=0;
-   }
-   if(ready)break;
-   if(!s->resting) {
-    M3_REQUIRE(tick==0&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
-     "ordinary rest begins at the genuine map3 arrival");
-   }
-   (void)M11_GameView_AdvanceIdleTick(s);
-   M3_REQUIRE(dm1iron_party_alive(s),"actual rest and source AI preserve all champions");
-   if(!s->resting)break;
-  }
-  if(s->resting)M3_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
-   "ordinary wake returns the party to the actual corridor");
+  M3_REQUIRE(dm1m3_normal_apple_recovery(s,fb),
+   "normal-resource first supply approach consumes only the carried original Apple");
  }
  unsigned short carried[3*CHAMPION_SLOT_COUNT];int carriedCount=0;for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)if(s->world.party.champions[h].inventory[slot]!=THING_NONE)carried[carriedCount++]=s->world.party.champions[h].inventory[slot];
  static const int route[][3]={{30,30,3},{26,30,0},{26,29,0},{26,28,3},{24,28,2},{24,31,3}};

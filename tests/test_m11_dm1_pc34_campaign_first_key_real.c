@@ -5408,43 +5408,9 @@ int main(void)
         return verified ? 0 : 1;
     }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP3_APPLE_ONLY")) {
-        unsigned char *appleRaw = state.world.things->rawThingData[THING_TYPE_JUNK] + 234 * 4;
         REQUIRE(normal && strcmp(normal, "1") == 0 &&
-                dm1gem_retrieve(&state, frame, 0x28ea) &&
-                state.world.party.champions[2].food < 0 &&
-                dm1cavern_owners(&state, 0x28ea) == 1,
-                "the carried original Apple remains available at normal map3 arrival");
-        int before = state.world.party.champions[2].food;
-        REQUIRE(dm1heal_open_inventory(&state, frame, 2),
-                "ordinary UI selects the exhausted recipient");
-        M11_GameView_Draw(&state, frame, 320, 200);
-        REQUIRE(M11_GameView_HandlePointerButton(&state, 64, 54, M11_DM1_MOUSE_MASK_LEFT) != M11_GAME_INPUT_IGNORED,
-                "the actual Apple enters the native mouth transaction");
-        (void)M11_GameView_HandlePointerButtonRelease(&state, 64, 54, M11_DM1_MOUSE_MASK_LEFT);
-        for (int blank = 0; blank < 40 && state.v1FoodCommandPending; blank++) {
-            M11_GameView_Draw(&state, frame, 320, 200);
-            if (state.v1FoodAwaitingPresentation)
-                REQUIRE(M11_GameView_AcknowledgeFoodPresentation(&state, state.v1FoodPresentationSerial),
-                        "acknowledge the genuinely presented food frame");
-            (void)M11_GameView_AdvanceFoodSourceVblank(&state);
-        }
-        REQUIRE(!state.v1FoodCommandPending &&
-                state.world.party.champions[2].food == before + 500 &&
-                dm1cavern_owners(&state, 0x28ea) == 0 &&
-                dm1topaz_word(appleRaw) == THING_NONE &&
-                state.world.things->junks[234].next == THING_NONE &&
-                dm1heal_close_inventory(&state, frame, 2),
-                "original Apple grants exactly 500 food and retires its native owner");
-        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED && state.resting,
-                "ordinary rest begins after the real meal");
-        for (int tick = 0; tick < 1024 && state.resting &&
-             state.world.party.champions[2].stamina.current < 100; tick++)
-            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED && dm1iron_party_alive(&state),
-                    "native rest ticks preserve the living original party");
-        REQUIRE(state.resting && state.world.party.champions[2].stamina.current >= 100 &&
-                M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED &&
-                !state.resting && pose(&state, 3, 30, 31, 0),
-                "the actual map3 party wakes with usable recovered stamina");
+                dm1m3_normal_apple_recovery(&state, frame),
+                "the original Apple restores usable normal-resource map3 stamina");
         puts("PASS normal-resource PC34 map3 original Apple and rest endpoint");
         M11_GameView_Shutdown(&state);
         return 0;
