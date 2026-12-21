@@ -1087,6 +1087,31 @@ int main(void)
                             fprintf(stderr, "FAIL: desktop mouse cursor requires keyboard pointer mode\n");
                             ++failures;
                         }
+                        if (M11_GameView_NexusPointerOverlayReady(&live_state, 320, 224)) {
+                            unsigned char frame[320 * 224 * 4];
+                            memset(frame, 0x5a, sizeof(frame));
+                            M11_GameView_DrawNexusPointerOverlay(&live_state, frame, 320, 224);
+                            M11_Render_ApplyPendingRgbaOverlay(frame, 320, 224);
+                            for (int y = 0; y < 16; ++y) {
+                                for (int x = 0; x < 16; ++x) {
+                                    uint8_t packed = engine->item_ibs_bank.regular_image_texels[65][y * 8 + x / 2];
+                                    unsigned index = (x & 1) ? packed & 15U : packed >> 4;
+                                    uint16_t color = engine->item_ibs_bank.palette_bgr555[6][index];
+                                    const unsigned char *pixel = frame + ((72 + y) * 320 + 112 + x) * 4;
+                                    int correct = index ? pixel[0] == ((color & 31U) << 3U) &&
+                                        pixel[1] == (((color >> 5U) & 31U) << 3U) &&
+                                        pixel[2] == (((color >> 10U) & 31U) << 3U) && pixel[3] == 255U :
+                                        pixel[0] == 0x5a && pixel[1] == 0x5a &&
+                                        pixel[2] == 0x5a && pixel[3] == 0x5a;
+                                    if (!correct) {
+                                        fprintf(stderr, "FAIL: Nexus cursor Saturn color at %d,%d\n", x, y);
+                                        ++failures;
+                                        y = 16;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         live_state.nexusState.level_loaded = level_loaded;
                         live_state.nexusState.desktop_pointer_active = 0;
                     }

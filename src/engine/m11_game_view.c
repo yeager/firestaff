@@ -104042,12 +104042,9 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
             const uint16_t bgr555 = palette[color_index];
             unsigned char *pixel = &rgba[(y * 16 + x) * 4];
             if (color_index == 0U) continue;
-            pixel[0] = (unsigned char)(((bgr555 & 0x1fU) << 3) |
-                                        ((bgr555 & 0x1fU) >> 2));
-            pixel[1] = (unsigned char)((((bgr555 >> 5) & 0x1fU) << 3) |
-                                        (((bgr555 >> 5) & 0x1fU) >> 2));
-            pixel[2] = (unsigned char)((((bgr555 >> 10) & 0x1fU) << 3) |
-                                        (((bgr555 >> 10) & 0x1fU) >> 2));
+            pixel[0] = (unsigned char)((bgr555 & 0x1fU) << 3);
+            pixel[1] = (unsigned char)(((bgr555 >> 5) & 0x1fU) << 3);
+            pixel[2] = (unsigned char)(((bgr555 >> 10) & 0x1fU) << 3);
             pixel[3] = 255U;
         }
     }
