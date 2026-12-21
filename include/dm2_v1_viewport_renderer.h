@@ -1146,6 +1146,8 @@ typedef struct DM2_V1_HudPartyState {
     uint8_t dos_drag_position;
     int dos_spell_selection_source_bound;
     int dos_spell_selected_hero_index;
+    int dos_command_slot_name_source_bound;
+    int dos_command_slot_hero_index;
     int dos_sleeping_source_bound;
     /* Global source sleep state; legacy name retained for native squad routes. */
     int dos_sleeping;

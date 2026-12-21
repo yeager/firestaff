@@ -1,8 +1,11 @@
 /* SKProject selected champion text is drawn only for a living champion. */
 #include "dm2_v1_boot.h"
+#include "dm2_v1_gdat_hud_m11_command.h"
+#include "dm2_v1_weather_gdat.h"
 #include "dm2_v1_viewport_renderer.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* No font or stats receipt is supplied. The live selected hero must request
@@ -144,6 +147,119 @@ static int test_source_gray_overlay(void)
     return 1;
 }
 
+
+/* Optional original-media proof of the DOS command-slot picture pass.
+ * SKW_DRAW_PLAYER_NAME_AT_CMDSLOT paints 4/20 and 4/14 before the name. */
+static int test_dos_command_slot_original(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    static DM2_V1_BootProfile boot;
+    static DM2_V1_ViewportState viewport;
+    static DM2_V1_GdatHudM11CommandPlan plan;
+    static DM2_V1_GdatSceneM11CommandPlan scene;
+    static uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_HudPartyState party = {0};
+    DM2_V1_InterfaceHudLayout layout = {0};
+    DM2_V1_InterfacePalette palette = {0};
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    int ok = 0, text_pixels = 0;
+    if (!archive || !archive[0]) return 1;
+    dm2_v1_boot_profile_init(&boot);
+    if (dm2_v1_boot_scan_assets(&boot, archive) ||
+        dm2_v1_boot_enter_game(&boot) ||
+        (boot.platform != DM2_PLATFORM_PC_EN &&
+         boot.platform != DM2_PLATFORM_PC_FR &&
+         boot.platform != DM2_PLATFORM_PC_JEWEL) ||
+        !dm2_v1_boot_interface_hud_layout(&boot, &layout) ||
+        !dm2_v1_boot_interface_palette(&boot, &palette) ||
+        !dm2_v1_boot_interface_font_table(&boot, &font, &font_hash) ||
+        !dm2_v1_boot_gdat_scene_m11_command_plan(&boot, 0, &scene))
+        goto done;
+    party.champion_count = 1;
+    party.leader_index = 0;
+    party.status_hero_source_bound = 1;
+    party.status_hero_index = -1;
+    party.dos_squad_route_valid = 1;
+    party.dos_invisibility_source_bound = 1;
+    party.dos_drag_position_source_bound = 1;
+    party.dos_spell_selection_source_bound = 1;
+    party.dos_sleeping_source_bound = 1;
+    party.dos_spell_selected_hero_index = -1;
+    party.towns_game_tick_source_bound = 1;
+    party.champions[0].occupied = 1;
+    party.champions[0].leader = 1;
+    party.champions[0].current_hp_source_bound = 1;
+    party.champions[0].current_hp = 100;
+    party.champions[0].state_source_bound = 1;
+    party.champions[0].stat_scale_source_bound = 1;
+    party.champions[0].stat_bar_color_source_bound = 1;
+    party.champions[0].dos_party_position_source_bound = 1;
+    party.champions[0].dos_absdir_source_bound = 1;
+    party.champions[0].dos_spell_cooldown_source_bound = 1;
+    party.champions[0].towns_ench_aura_source_bound = 1;
+    strcpy(party.champions[0].name, "TORHAM");
+    party.dos_command_slot_name_source_bound = 1;
+    party.dos_command_slot_hero_index = 0;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(&boot, &party, &plan))
+        goto done;
+    memset(framebuffer, 0, sizeof(framebuffer));
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    viewport.asset_profile = &boot;
+    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(&boot));
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, scene.graphicsset,
+        scene.command_hash, scene.scene_colorkey, scene.scene_flags,
+        scene.ambient_light, scene.highest_light_level, 0u, 0u, 0u, 0u,
+        0u, scene.ambient_darkness);
+    dm2_v1_viewport_set_gdat_scene_material_plan(&viewport, &scene);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+    dm2_v1_viewport_set_gdat_interface_palette(
+        &viewport, 1, palette.hash, palette.palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    for (int field = 14; field <= 20; field += 6) {
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(&boot);
+        uint8_t local[16], *pixels;
+        uint32_t hash = 0;
+        int w = 0, h = 0, x0 = field == 14 ? 303 : 228;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        if (!dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field, local, &hash) ||
+            !hash) goto done;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field, &w, &h, &format);
+        if (!pixels) goto done;
+        if (format != DM2_IMG_FMT_IMG3 || w != (field == 14 ? 17 : 74) || h != 9) {
+            dm2_v1_asset_free_pixels(pixels);
+            goto done;
+        }
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            int dx = x0 + x, dy = 40 + y;
+            uint8_t index = pixels[y * w + x];
+            uint8_t expected = index < 16 ? local[index] : index;
+            uint8_t actual = framebuffer[dy * DM2_VP_WIDTH + dx];
+            /* RECT_3D starts at (231,42), with a 35x5 text extent and
+             * one-pixel strong-text shadow. */
+            if (field == 20 && dx >= 231 && dx < 267 && dy >= 42 && dy < 48) {
+                text_pixels += actual != expected;
+            } else if (actual != expected) {
+                dm2_v1_asset_free_pixels(pixels);
+                goto done;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    ok = text_pixels > 0;
+done:
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    dm2_v1_boot_cleanup(&boot);
+    return ok;
+}
+
 int main(void)
 {
     const DM2_Platform platforms[] = {
@@ -163,6 +279,10 @@ int main(void)
     }
     if (!test_source_gray_overlay()) {
         fputs("FAIL: source gray overlay pixels\n", stderr);
+        return 1;
+    }
+    if (!test_dos_command_slot_original()) {
+        fputs("FAIL: DOS command-slot original pixels\n", stderr);
         return 1;
     }
     puts("DM2 selected champion status: ok");

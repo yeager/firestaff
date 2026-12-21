@@ -6287,3 +6287,13 @@ The previous implementation lost an earlier row. A local probe checked 216
 pixels per original CDATA/CJDATA font using the F31E routine. This does not
 verify F31J rendering. Full original-media handoff and matched raster
 comparison remain open.
+
+## Inventory weight and allowed-slot source audit
+
+Compared the live PC34 tables against ReDMCSB DUNGEON.C G0239, G0241 and
+G0237. All 58 armour weights, 53 junk weights and 180 allowed-slot values
+matched. F0140 water weight and content addition and the F0342/F0336
+inspection and F31E consumption paths also followed the source in the
+reviewed branches. The original F31E GRAPHICS.DAT item 694 contained 199
+names, with a maximum length of 14 characters. This audit does not verify
+all inventory types or complete interactive presentation.

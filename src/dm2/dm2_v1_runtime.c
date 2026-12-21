@@ -17026,6 +17026,12 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         rt->source_curacthero > 0 && rt->source_selected_hand_2 == 2 &&
         rt->source_spell_panel_flag > 0
             ? rt->source_curacthero - 1 : -1;
+    /* SKW_UPDATE_RIGHT_PANEL draws the command-slot name for the normal
+     * selected panel, using the active hero and event hero for its color. */
+    hud.dos_command_slot_name_source_bound = hud.dos_squad_route_valid &&
+        rt->source_curacthero > 0 && rt->source_curacthero <= hud.champion_count &&
+        rt->source_v1e0b62 == 0;
+    hud.dos_command_slot_hero_index = rt->source_curacthero - 1;
     hud.dos_sleeping_source_bound = hud.dos_squad_route_valid;
     hud.dos_sleeping = rt->source_sleeping != 0;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
