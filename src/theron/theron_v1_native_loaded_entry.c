@@ -22313,6 +22313,10 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
                 (cpu->pc>=0x4973u && cpu->pc<=0x49d9u) ||
                 (cpu->pc>=0x4a14u && cpu->pc<=0x4a37u) ||
                 cpu->pc==0x49dbu || cpu->pc==0xe060u || cpu->pc==0xf124u ||
+                cpu->pc==0xf127u || cpu->pc==0xf129u || cpu->pc==0xf12bu ||
+                (cpu->pc>=0xf12cu && cpu->pc<=0xf27du) ||
+                (cpu->pc>=0xf2ccu && cpu->pc<=0xf308u) ||
+                (cpu->pc>=0x49deu && cpu->pc<=0x4b20u) ||
                 (cpu->pc>=0x4baeu && cpu->pc<=0x4bdeu) ||
                 (cpu->pc>=0x4abcu && cpu->pc<=0x4ad1u) ||
                 (cpu->pc>=0x4b21u && cpu->pc<=0x4b36u)) &&

@@ -16818,3 +16818,7 @@ Original-media tests cover the US outline return and its bounded inline
 context through $457E. The BRAM renderer tests cover regional preflight and
 System Card handoffs. Strict replay reached JP $B8DF and US $BACD with
 zero position changes.
+
+## 2026-12-21 — regional drawing and BRAM startup
+
+The composed original-media suite passes 57 focused tests, the targeted input and stage reentry tests, and native debug startup in both regions. Strict cold replay reaches JP $BAB4 at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes. The BRAM directory, selected record copying and regional video initialization have bounded original-media coverage.

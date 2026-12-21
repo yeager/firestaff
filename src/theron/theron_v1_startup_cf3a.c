@@ -1774,7 +1774,7 @@ bool theron_v1_startup_b920_row_owns(TheronV1SceneColdMappedBus *b,
 {
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
-    b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x4a) ||
+    (b->mpr[6]!=0x69 && !jp_ba_direct_frame(b)) || b->mpr[7]!=0 || !eq(b,0x4036,0x4a) ||
     (!low_4e2c_frame(b) && !low_4e2c_next_frame(b))) return false;
  /* $BA74 calls $BABF, which calls $B8DF. The extra saved Y and
   * BSR frame move the row's return slots three bytes below $B947. */

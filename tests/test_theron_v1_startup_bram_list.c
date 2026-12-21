@@ -297,6 +297,76 @@ static void region(const char *track,bool jp)
   assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
          cycles==7 && h.cpu.pc==0xf1e3 && h.cpu.sp==0xc1);
   assert(read_at(&h.bus,0x21c2)==0x26 && read_at(&h.bus,0x21c3)==0xf1);
+  if(card_loaded) {
+   write_at(&h.bus,0x20f8,0x41);write_at(&h.bus,0x20f9,0x81);
+   card[0x11e3]^=1;
+   assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+   card[0x11e3]^=1;
+   n=0;
+   while(h.cpu.pc!=0xf127 && n++<300) {
+    if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+     fprintf(stderr,"bios rejected pc=%04x sp=%02x p=%02x\n",h.cpu.pc,h.cpu.sp,h.cpu.p);
+     assert(0);
+    }
+   }
+   assert(h.cpu.pc==0xf127 && h.cpu.sp==0xc3);
+   if(!(h.cpu.p&1u)) {
+    assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+           h.cpu.pc==0xf12c);
+    uint8_t saved_mpr[8], saved_ram[sizeof ram];
+    TheronV1ColdCpu render_entry=h.cpu;
+    memcpy(saved_mpr,h.bus.mpr,sizeof saved_mpr);
+    memcpy(saved_ram,ram,sizeof ram);
+    for(unsigned mode=0;mode<2;mode++) {
+     if(mode) {
+      memcpy(ram,saved_ram,sizeof ram);memcpy(h.bus.mpr,saved_mpr,sizeof saved_mpr);
+      h.cpu=render_entry;write_at(&h.bus,0x20ff,1);
+     }
+     uint8_t expected[32]={0};
+     uint16_t destination=0;
+     bool captured=false;
+     n=0;
+     while(h.cpu.pc!=0x4a3a && n++<3000) {
+      if((!mode && h.cpu.pc==0xf1ba && h.cpu.y==0) ||
+         (mode && h.cpu.pc==0xf1c5)) {
+       uint16_t src=read_at(&h.bus,0x20ec)|((uint16_t)read_at(&h.bus,0x20ed)<<8);
+       destination=read_at(&h.bus,0x20fa)|((uint16_t)read_at(&h.bus,0x20fb)<<8);
+       if(!mode) {
+        for(unsigned i=0;i<32;i++) expected[i]=read_at(&h.bus,(uint16_t)(src+i));
+       } else for(unsigned i=0;i<6;i++) {
+        uint8_t a=read_at(&h.bus,(uint16_t)(src+3*i));
+        uint8_t b=read_at(&h.bus,(uint16_t)(src+3*i+1));
+        uint8_t c=read_at(&h.bus,(uint16_t)(src+3*i+2));
+        expected[4*i]=a;expected[4*i+1]=b&0xf0;
+        expected[4*i+2]=(uint8_t)((b<<4)|(c>>4));
+        expected[4*i+3]=(uint8_t)(c<<4);
+       }
+       captured=true;
+      }
+      if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+       fprintf(stderr,"render rejected pc=%04x sp=%02x p=%02x\n",
+               h.cpu.pc,h.cpu.sp,h.cpu.p);assert(0);
+      }
+     }
+     assert(h.cpu.pc==0x4a3a && h.cpu.sp==0xc5 && h.cpu.a==0 &&
+            captured && !memcmp(saved_mpr,h.bus.mpr,sizeof saved_mpr));
+     for(unsigned i=0;i<32;i++)
+      assert(read_at(&h.bus,(uint16_t)(destination+i))==expected[i]);
+    }
+    n=0;
+    while(h.cpu.pc!=0x4a79 && n++<100)
+     assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+    assert(h.cpu.pc==0x4a79 && h.cpu.sp==0xc3 && h.cpu.x==3 &&
+           read_at(&h.bus,0x21c4)==0x43 && read_at(&h.bus,0x21c5)==0x4a);
+   } else {
+    assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+           h.cpu.pc==0xf129);
+    assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+           h.cpu.pc==0xf12b);
+    assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+           h.cpu.pc==0x4a3a && h.cpu.sp==0xc5);
+   }
+  }
  } else {
   uint8_t glyph[8];
   write_at(&h.bus,0x20f8,0x35);
@@ -311,9 +381,96 @@ static void region(const char *track,bool jp)
    assert(read_at(&h.bus,(uint16_t)(0x2600+2*i))==glyph[i]);
    assert(read_at(&h.bus,(uint16_t)(0x2601+2*i))==0xaa);
   }
+  n=0;
+  while(h.cpu.pc!=0x4a19 && n++<80)
+   assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+  assert(h.cpu.pc==0x4a19 && h.cpu.sp==0xc3 && h.cpu.x==3 &&
+         read_at(&h.bus,0x21c4)==0xe3 && read_at(&h.bus,0x21c5)==0x49 &&
+         read_at(&h.bus,0x2006)==0x22 && read_at(&h.bus,0x2007)==0x13 &&
+         read_at(&h.bus,0x2004)==0x20 && read_at(&h.bus,0x2005)==0x26 &&
+         read_at(&h.bus,0x2014)==0x11 && read_at(&h.bus,0x2015)==0x10 &&
+         read_at(&h.bus,0x2016)==1 && read_at(&h.bus,0x2017)==0);
+  n=0;
+  while(h.cpu.pc!=0x4a4d && n++<30) {
+   if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+    fprintf(stderr,"US dispatch rejected pc=%04x sp=%02x\n",h.cpu.pc,h.cpu.sp);assert(0);
+   }
+  }
+  assert(h.cpu.pc==0x4a4d && h.cpu.sp==0xc1 &&
+         read_at(&h.bus,0x21c2)==0x28 && read_at(&h.bus,0x21c3)==0x4a);
+ }
+ /* The two regional callers enter the same nested copy loop. The
+  * source bytes are read through the live pointers and the saved caller
+  * frame survives every nested push and return. */
+ write_at(&h.bus,0x476a,0);write_at(&h.bus,0x476b,0x27);
+ write_at(&h.bus,0x2000,0);write_at(&h.bus,0x2001,0x27);
+ write_at(&h.bus,0x2004,0);write_at(&h.bus,0x2005,0x28);
+ write_at(&h.bus,0x2010,0xff);write_at(&h.bus,0x2011,0);
+ for(unsigned i=0;i<4;i++) write_at(&h.bus,(uint16_t)(0x2014+i),0);
+ for(unsigned i=0;i<16;i++) write_at(&h.bus,(uint16_t)(0x2700+i),(uint8_t)(0x31+i));
+ for(unsigned i=0;i<64;i++) write_at(&h.bus,(uint16_t)(0x2800+i),0xaa);
+ TheronV1ColdCpu copy_entry=h.cpu;
+ uint8_t copy_ram[sizeof ram];memcpy(copy_ram,ram,sizeof ram);
+ for(unsigned mode=0;mode<2;mode++) {
+  if(mode) {
+   h.cpu=copy_entry;memcpy(ram,copy_ram,sizeof ram);
+   write_at(&h.bus,0x2010,0);write_at(&h.bus,0x2011,0xff);
+  }
+  bool checked=false;
+  n=0;
+  while(h.cpu.pc!=(jp ? 0x4aed : 0x4a88) && n++<100000) {
+   if(!checked && h.cpu.pc==(jp ? 0x4a8f : 0x4a2a)) {
+    uint16_t pc=h.cpu.pc;
+    uint8_t op=read_at(&h.bus,pc);
+    write_at(&h.bus,pc,(uint8_t)(op^1));
+    assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+    write_at(&h.bus,pc,op);
+    uint16_t stack_pc=(uint16_t)(0x2100u|(uint8_t)(h.cpu.sp+1u));
+    uint8_t ret=read_at(&h.bus,stack_pc);
+    write_at(&h.bus,stack_pc,(uint8_t)(ret^1));
+    assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+    write_at(&h.bus,stack_pc,ret);checked=true;
+   }
+   if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+    fprintf(stderr,"copy rejected pc=%04x sp=%02x p=%02x n=%u\n",
+            h.cpu.pc,h.cpu.sp,h.cpu.p,n);assert(0);
+   }
+  }
+  assert(h.cpu.pc==(jp ? 0x4aed : 0x4a88) && checked);
+  for(unsigned i=0;i<64;i++) {
+   uint8_t expected=(i&1u) || i>=16u ? 0xaa :
+       mode ? (uint8_t)~(0x31u+i) : (uint8_t)(0x31u+i);
+   assert(read_at(&h.bus,(uint16_t)(0x2800+i))==expected);
+  }
+  /* The following VDC transfer masks interrupts, writes 16 words,
+   * advances the destination and restores the caller's saved byte. */
+  write_at(&h.bus,0x2006,mode ? 0xf8 : 0x22);
+  write_at(&h.bus,0x2007,0x13);
+  vdc_writes=0;
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) &&
+         cycles==2 && (h.cpu.p&4u));
+  n=0;
+  while(h.cpu.pc!=(jp ? 0x4a8a : 0x4a29) && n++<500) {
+   if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+    fprintf(stderr,"video rejected pc=%04x sp=%02x p=%02x\n",
+            h.cpu.pc,h.cpu.sp,h.cpu.p);assert(0);
+   }
+  }
+  assert(h.cpu.pc==(jp ? 0x4a8a : 0x4a29) && !(h.cpu.p&4u) &&
+         vdc_writes==36 && read_at(&h.bus,0x2006)==(mode ? 0x08 : 0x32) &&
+         read_at(&h.bus,0x2007)==(mode ? 0x14 : 0x13) &&
+         read_at(&h.bus,0x2010)==(mode ? 0 : 0xff));
+  assert(vdc_reg[0]==0 && vdc_value[0]==0 && vdc_reg[1]==2 &&
+         vdc_value[1]==(mode ? 0xf8 : 0x22) && vdc_reg[2]==3 &&
+         vdc_value[2]==0x13 && vdc_reg[3]==0 && vdc_value[3]==2);
+  for(unsigned i=0;i<32;i++)
+   assert(vdc_reg[4+i]==2+(i&1u) &&
+          vdc_value[4+i]==read_at(&h.bus,(uint16_t)(0x2800+i)));
  }
  /* At the exact upper limit the renderer returns carry set without
   * entering the service. The point wrapper restores all four bytes. */
+ write_at(&h.bus,0x2000,0x11);write_at(&h.bus,0x2001,0x22);
+ write_at(&h.bus,0x2004,0x44);write_at(&h.bus,0x2005,0x55);
  h.cpu=(TheronV1ColdCpu){.pc=0x4800,.sp=0xd1};
  write_at(&h.bus,0x476c,0xc1);write_at(&h.bus,0x476d,0x7f);
  n=0;

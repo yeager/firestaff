@@ -60,6 +60,43 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
   }
   *cpu=c; *cycles=n; return true;
  }
+ /* $DBC6 is the alternate exit from the BAT loop. Its RTS consumes
+  * the saved $457D inline trampoline, not the $DAFB caller below it. */
+ if(cpu->pc>=0xdbc6u && cpu->pc<=0xdbe7u) {
+  static const uint8_t exit_code[]={
+   0xa5,0xb9,0x29,0x80,0xf0,0x16,0xa9,0x01,0xa6,0xbb,0x20,0xaf,0xd6,
+   0x20,0xe3,0x45,0x85,0x6c,0xa5,0xba,0xf0,0x06,0xa5,0xb9,0x09,0x40,
+   0x85,0xb9,0xa6,0xbb,0x9e,0x70,0x29,0x60};
+  for(unsigned i=0;i<sizeof exit_code;i++)
+   if(!lub_eq(b,(uint16_t)(0xdbc6u+i),exit_code[i])) return false;
+  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi;
+  switch(c.pc) {
+  case 0xdbc6: case 0xdbd8: case 0xdbdc:
+   if(!lub_r(b,c.pc==0xdbd8?0x20ba:0x20b9,&c.a)) return false;
+   lub_nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xdbc8: c.a&=0x80u; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xdbca: c.pc=(c.p&2u)?0xdbe2u:0xdbccu; n=(c.p&2u)?4:2; break;
+  case 0xdbcc: c.a=1; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xdbce: case 0xdbe2:
+   if(!lub_r(b,0x20bb,&c.x)) return false;
+   lub_nz(&c,c.x); c.pc+=2; n=4; break;
+  case 0xdbd6: if(!lub_w(b,0x206c,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 0xdbda: c.pc=(c.p&2u)?0xdbe2u:0xdbdcu; n=(c.p&2u)?4:2; break;
+  case 0xdbde: c.a|=0x40u; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xdbe0: if(!lub_w(b,0x20b9,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 0xdbe4: if(!lub_w(b,(uint16_t)(0x2970u+c.x),0)) return false;
+   c.pc+=3; n=5; break;
+  case 0xdbe7:
+   if(!lub_word(b,0x21ef,0x457d) || !lub_r(b,0x21ef,&lo) ||
+      !lub_r(b,0x21f0,&hi)) return false;
+   c.sp+=2; c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+  /* $DBD0 and $DBD3 enter separately owned callees. */
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  switch(c.pc) {
  case 0xdafc: if(!lub_r(b,0x20ba,&c.a)) return false;
