@@ -69236,6 +69236,26 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
             !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            (state->assetLoader.dm1Amiga36 ||
+             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5))) {
+            DM1V1CeilingPitNativeRoutePc34 native;
+            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
+                return;
+            /* I34E and Amiga use MEDIA720, not MEDIA508 C063/C862.
+             * F0112 delegates to F0104/F0105 with the native bitmap size. */
+            blit.graphicIndex = native.graphic;
+            blit.srcX = blit.srcY = 0;
+            blit.dstX = native.rect.x;
+            blit.dstY = native.rect.y;
+            blit.width = native.rect.width;
+            blit.height = native.rect.height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(
+                state, framebuffer, fbW, fbH, &blit,
+                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
+                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
+            return;
+        }
         if (m11_is_dm1_media009(state)) {
             const int* frame = dm1_v1_ceiling_pit_media009_frame_pc34(
                 relForward, relSide);
@@ -69268,25 +69288,6 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
                         framebuffer[fy * fbW + fx] = pixel;
                 }
             }
-            return;
-        }
-        if (m11_is_dm1_source_kind(state->sourceKind) &&
-            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
-            DM1V1CeilingPitNativeRoutePc34 native;
-            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
-                return;
-            /* I34E uses MEDIA720, not the MEDIA508 C063/C862 family.
-             * F0112 delegates to F0104/F0105 with the native bitmap size. */
-            blit.graphicIndex = native.graphic;
-            blit.srcX = blit.srcY = 0;
-            blit.dstX = native.rect.x;
-            blit.dstY = native.rect.y;
-            blit.width = native.rect.width;
-            blit.height = native.rect.height;
-            (void)m11_draw_dm1_zone_blit_maybe_flip(
-                state, framebuffer, fbW, fbH, &blit,
-                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
-                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
             return;
         }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
@@ -100429,6 +100430,12 @@ static void m11_draw_dm2_eye_held_chest_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
+static int m11_dm2_eye_held_chest_present(void)
+{
+    uint16_t items[8];
+    return dm2_v1_runtime_get_eye_held_chest(NULL, items);
+}
+
 /* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
  * before the eye at 0x222. Both are opaque CHARSHEET images. */
 static void m11_draw_dm2_inventory_glyph(
@@ -100787,7 +100794,7 @@ static int m11_draw_dm2_item_survey_image(
     if (!pixels) return 0;
     if (width <= 0 || height <= 0 ||
         (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
-         format != DM2_IMG_FMT_IMG9) ||
+         format != DM2_IMG_FMT_IMG9 && format != DM2_IMG_FMT_U8) ||
         !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
             loader, rect_number, width, height, &placement) ||
         placement.source_x < 0 || placement.source_y < 0 ||
@@ -101091,7 +101098,9 @@ static int m11_draw_dm2_dos_item_survey(
     if (!state || !framebuffer || !loader ||
         !(profile = (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR) ||
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         !(m11_dm2_is_mac_profile(profile) &&
+           m11_dm2_eye_held_chest_present())) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) ||
         !font || !font_hash ||
@@ -101534,7 +101543,8 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
-        if (is_dos && state->dm2State.inventoryEyeHeld) {
+        if ((is_dos || (is_mac && m11_dm2_eye_held_chest_present())) &&
+            state->dm2State.inventoryEyeHeld) {
             uint32_t held_item = dm2_v1_runtime_get_leader_hand_object();
             if (held_item == 0u || held_item == 0xffffu) {
                 (void)m11_draw_dm2_dos_skill_panel(
@@ -101544,12 +101554,13 @@ static int m11_draw_dm2_source_inventory_panel(
                 /* The source eye describes the live cursor-hand object.
                  * Keep unsupported item classes on the authenticated panel
                  * underlay rather than substituting food/water statistics. */
-                (void)m11_draw_dm2_dos_item_survey(
+                int survey_drawn = m11_draw_dm2_dos_item_survey(
                     state, framebuffer, framebuffer_width,
                     framebuffer_height, loader);
-                m11_draw_dm2_eye_held_chest_icons(
-                    state, framebuffer, framebuffer_width,
-                    framebuffer_height, loader);
+                if (is_dos || survey_drawn)
+                    m11_draw_dm2_eye_held_chest_icons(
+                        state, framebuffer, framebuffer_width,
+                        framebuffer_height, loader);
             }
         } else {
             (void)m11_draw_dm2_source_inventory_status(
@@ -101624,7 +101635,8 @@ static void m11_draw_dm2_source_inventory_icons(
     if (!profile ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR &&
-         !m11_dm2_is_amiga_profile(profile)) ||
+         !m11_dm2_is_amiga_profile(profile) &&
+         !m11_dm2_is_mac_profile(profile)) ||
         champion < 0 || champion >= 4) return;
 
     /* SKProject DRAW_ITEM_ICON (skguidrw.cpp:2445-2462) restores each
@@ -101726,7 +101738,11 @@ static void m11_draw_dm2_source_inventory_icons(
             loader, source.category, source.item_type, source.image_field,
             &width, &height, &format);
         if (!pixels || width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !((summary.metadata.bits_per_pixel == 4u &&
+               (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4)) ||
+              (m11_dm2_is_mac_profile(profile) &&
+               summary.metadata.bits_per_pixel == 8u &&
+               (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8))) ||
             !dm2_v1_boot_query_blit_rect_details(
                 profile, inventory_slot_rects[slot], width, height, &destination,
                 &source_x, &source_y) ||
@@ -101739,20 +101755,19 @@ static void m11_draw_dm2_source_inventory_icons(
             dm2_v1_asset_free_pixels(pixels);
             continue;
         }
-        for (int row = 0; row < destination.h; ++row) {
-            for (int column = 0; column < destination.w; ++column) {
-                const uint8_t index = pixels[
-                    (size_t)(source_y + row) * (size_t)width +
-                    (size_t)(source_x + column)];
-                if (index >= 16u) continue;
-                /* DRAW_STATIC_PIC(..., 0x0c) preserves palette entry 12. */
-                if (index == 0x0cu) continue;
-                framebuffer[(size_t)(destination.y + row) *
-                                (size_t)framebuffer_width +
-                            (size_t)(destination.x + column)] =
-                    summary.palette16[index];
-            }
+        {
+            DM2_V1_InventoryPanelHudSurface surface = {
+                framebuffer, framebuffer_width, framebuffer_height, framebuffer_width
+            };
+            DM2_V1_InventoryPanelHudBlit blit = {
+                inventory_slot_rects[slot], destination.x, destination.y,
+                (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
+            };
+            (void)dm2_v1_inventory_panel_blit_icon(
+                &surface, pixels, width, height, source_x, source_y, &blit,
+                summary.palette16, summary.metadata.bits_per_pixel);
         }
+
         dm2_v1_asset_free_pixels(pixels);
     }
 }
@@ -101803,7 +101818,11 @@ static void m11_draw_dm2_eye_held_chest_icons(
             &width, &height, &format);
         if (!pixels) continue;
         if (width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !((summary.metadata.bits_per_pixel == 4u &&
+               (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4)) ||
+              (m11_dm2_is_mac_profile(profile) &&
+               summary.metadata.bits_per_pixel == 8u &&
+               (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8))) ||
             !dm2_v1_boot_query_blit_rect_details(
                 profile, (uint16_t)(0x219u + slot), width, height,
                 &destination, &source_x, &source_y) ||
@@ -101816,16 +101835,19 @@ static void m11_draw_dm2_eye_held_chest_icons(
             dm2_v1_asset_free_pixels(pixels);
             continue;
         }
-        for (int row = 0; row < destination.h; ++row)
-            for (int column = 0; column < destination.w; ++column) {
-                uint8_t index = pixels[(size_t)(source_y + row) *
-                                       (size_t)width + (size_t)(source_x + column)];
-                if (index < 16u && index != 0x0cu)
-                    framebuffer[(size_t)(destination.y + row) *
-                                (size_t)framebuffer_width +
-                                (size_t)(destination.x + column)] =
-                        summary.palette16[index];
-            }
+        {
+            DM2_V1_InventoryPanelHudSurface surface = {
+                framebuffer, framebuffer_width, framebuffer_height, framebuffer_width
+            };
+            DM2_V1_InventoryPanelHudBlit blit = {
+                (uint16_t)(0x219u + slot), destination.x, destination.y,
+                (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
+            };
+            (void)dm2_v1_inventory_panel_blit_icon(
+                &surface, pixels, width, height, source_x, source_y, &blit,
+                summary.palette16, summary.metadata.bits_per_pixel);
+        }
+
         dm2_v1_asset_free_pixels(pixels);
     }
 }

@@ -1,3 +1,9 @@
+## Amiga food and water panel
+
+An opt-in original-media test checks the native A31 panel, both bars,
+the shadow and nine amount boundaries. The focused archive test passed.
+This covers source geometry and data, not a complete interactive frame.
+
 ## FM Towns pressure-plate geometry
 
 A focused original-media probe compared the production geometry with

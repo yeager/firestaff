@@ -5492,6 +5492,8 @@ artifacts remain unresolved.
 
 ## Macintosh inventory object pictures
 
+Inventory and held-chest icons now use the shared source blitter. Verify complete live M11 frames against original media; normal Macintosh item surveys remain open.
+
 Bind the source-owned Macintosh C8/U8 object icon path in the inventory and
 held-chest panels. The current live icon route excludes Macintosh; verify
 direct-index color handling and clipping against the original resources.

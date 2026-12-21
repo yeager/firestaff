@@ -27,6 +27,32 @@ static int failed;
     else { ++failed; printf("  FAIL: %s\n", msg); } \
 } while (0)
 
+static void test_indexed_inventory_icon_blit(void)
+{
+    uint8_t target[24], palette[16];
+    const uint8_t c4[] = {0, 0, 0, 0, 0, 1, 12, 15, 0, 2, 16, 3};
+    const uint8_t c8[] = {0, 0, 0, 0, 0, 223, 12, 255, 0, 2, 240, 3};
+    DM2_V1_InventoryPanelHudSurface surface = {target, 5, 4, 6};
+    DM2_V1_InventoryPanelHudBlit blit = {0x1fbu, 1, 1, 3, 2, 12};
+    for (unsigned i = 0; i < 16; ++i) palette[i] = (uint8_t)(32u + i);
+    memset(target, 0x55, sizeof(target));
+    CHECK(dm2_v1_inventory_panel_blit_icon(
+              &surface, c4, 4, 3, 1, 1, &blit, palette, 4u) &&
+              target[7] == 33u && target[8] == 0x55u && target[9] == 47u &&
+              target[13] == 34u && target[14] == 0x55u && target[15] == 35u,
+          "C4 icon crop translates local colors and preserves alpha");
+    memset(target, 0x55, sizeof(target));
+    CHECK(dm2_v1_inventory_panel_blit_icon(
+              &surface, c8, 4, 3, 1, 1, &blit, palette, 8u) &&
+              target[7] == 223u && target[8] == 0x55u && target[9] == 255u &&
+              target[13] == 2u && target[14] == 240u && target[15] == 3u &&
+              target[10] == 0x55u,
+          "C8 icon crop uses direct indices and preserves alpha");
+    CHECK(!dm2_v1_inventory_panel_blit_icon(
+              &surface, c8, 4, 3, 2, 1, &blit, palette, 8u),
+          "out-of-bounds icon crop is rejected");
+}
+
 static void test_slot_text_boundary_and_equipment_flags(void)
 {
     CHECK(dm2_v1_inventory_slot_label(DM2_V1_INV_SLOT_LEADER_HAND) == NULL &&
@@ -205,6 +231,7 @@ static void test_source_evidence(void)
 
 int main(void)
 {
+    test_indexed_inventory_icon_blit();
     printf("=== DM2 V1 inventory/item panel gate ===\n\n");
 
     test_slot_text_boundary_and_equipment_flags();

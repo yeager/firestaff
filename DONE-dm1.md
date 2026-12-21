@@ -1,3 +1,9 @@
+## Amiga 3.6 ceiling pits
+
+F0112 now selects the native MEDIA720 ceiling-pit route for Amiga 3.6
+and PC34. The original A36 bitmap dimensions and C696 anchors are covered
+by an opt-in media test. Full interactive viewport parity remains open.
+
 ## Normal-resource map3 Apple recovery
 
 The original PC 3.4 DOS archive replay reaches map3 `(30,31,N)` through the

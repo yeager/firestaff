@@ -1,3 +1,10 @@
+## Macintosh inventory and held-chest icons
+
+The inventory and held-chest paths now use the shared source icon blitter
+with Macintosh C4 local and C8 direct color indices. Focused source-slice
+raster and data-free tests passed. Full original-media M11 integration and
+normal Macintosh item-survey parity remain open.
+
 ## DOS character-sheet option pictures
 
 The inventory panel now draws the five source GDAT option pictures in

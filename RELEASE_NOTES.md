@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Use native Amiga 3.6 ceiling-pit bitmaps and add original-media checks.
+- Verify CSB Amiga food and water panel geometry against original media.
+- Draw DM2 Macintosh inventory and held-chest icons with source color indices.
 - Bind the CSB Amiga front-wall portrait pass to native C696 geometry.
 - Draw DM2 inventory eye and mouth pictures using Amiga, Towns and Mac resources.
 - Correct DM2 Macintosh C8 image metadata and direct color indices.
