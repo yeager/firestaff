@@ -1,3 +1,12 @@
+## CSB empty wall inscription selection (2026-12-21)
+
+ReDMCSB DUNGEON.C F0172 publishes each visible C02 to G0290 even
+when F0168 immediately encounters the text terminator. F0107 still
+processes the empty first line. Both front and wall-face receipts now
+preserve that selection. A two-C02 synthetic regression failed on the
+previous code and passed on trv2 after the correction. Occurrence in
+original media and interactive pixel parity remain unverified.
+
 ## CSB FM Towns entrance pointer zones (2026-12-21)
 
 COMMAND.C F0673 resolves the entrance mouse boxes from C696.

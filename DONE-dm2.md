@@ -1,3 +1,12 @@
+## FM Towns command-slot button (2026-12-21)
+
+SKProject skguidr5.cpp:282–287 draws INTERFACE_GENERAL/4/14 before the
+selected champion name. The Towns renderer now places the authentic 17×9
+image at the source rectangle before drawing the name. An original-media
+test checks the button pixels and name region. The focused test passed on
+trv2 and with the local Towns media. The preceding /4/20 image was absent
+from the checked corpus. Complete HUD pixel parity remains open.
+
 ## DM2 native teleporter field presentation (2026-12-20)
 
 The source-owned viewport now resolves the SKProject per-cell RAW4 rectangle,

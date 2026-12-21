@@ -33,10 +33,14 @@ static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
     DM2_V1_HudPartyState party;
     DM2_V1_InterfacePalette palette;
     DM2_V1_InterfaceRect rect;
+    DM2_V1_InterfaceRect button_rect;
     DM2_V1_InterfaceHudLayout layout;
     const uint8_t *font = NULL;
     uint32_t font_hash = 0u;
-    int ok = 0, changed = 0;
+    uint8_t *button_pixels = NULL;
+    DM2_ImageFormat button_format = DM2_IMG_FMT_UNKNOWN;
+    int button_width = 0, button_height = 0;
+    int ok = 0, changed = 0, button_checks = 0;
 
     memset(&party, 0, sizeof(party));
     memset(&plan, 0, sizeof(plan));
@@ -64,7 +68,15 @@ static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
         !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
         !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x3d, 23, 5,
-                                                     &rect)) goto done;
+                                                     &rect) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x3b, 17, 9,
+                                                     &button_rect)) goto done;
+    button_pixels = dm2_v1_asset_load_image_field(dm2_v1_boot_asset_loader(profile),
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, 14, &button_width,
+        &button_height, &button_format);
+    if (!button_pixels || button_width != 17 || button_height != 9 ||
+        button_format != DM2_IMG_FMT_U4 || button_rect.w != 17 ||
+        button_rect.h != 9) goto done;
     dm2_v1_viewport_init(&viewport, before, DM2_VP_WIDTH);
     dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(profile));
     viewport.asset_profile = profile;
@@ -87,15 +99,26 @@ static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
     if (viewport.blocked_material_mask) goto done;
     for (int y = 0; y < DM2_VP_HEIGHT; ++y) {
         for (int x = 0; x < DM2_VP_WIDTH; ++x) {
+            int in_name = x >= rect.x && x <= rect.x + rect.w &&
+                y >= rect.y && y <= rect.y + rect.h + 1;
+            int in_button = x >= button_rect.x &&
+                x < button_rect.x + button_rect.w && y >= button_rect.y &&
+                y < button_rect.y + button_rect.h;
+            if (in_button && !in_name) {
+                if (after[y * DM2_VP_WIDTH + x] != button_pixels[
+                        (y - button_rect.y) * button_width + x - button_rect.x])
+                    goto done;
+                ++button_checks;
+            }
             if (before[y * DM2_VP_WIDTH + x] == after[y * DM2_VP_WIDTH + x])
                 continue;
-            if (x < rect.x || x > rect.x + rect.w ||
-                y < rect.y || y > rect.y + rect.h + 1) goto done;
-            ++changed;
+            if (!in_name && !in_button) goto done;
+            if (in_name) ++changed;
         }
     }
-    ok = changed > 0;
+    ok = changed > 0 && button_checks > 0;
 done:
+    dm2_v1_asset_free_pixels(button_pixels);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
     dm2_v1_gdat_scene_m11_command_plan_free(&scene);
     return ok;
@@ -936,7 +959,7 @@ int main(void)
                   &runtime_receipt) && runtime_receipt.runtime_ready,
               "FM Towns M11 publishes the complete source GAME_LOAD session");
     check(test_towns_command_slot_name((DM2_V1_BootProfile *)view.dm2BootProfile),
-          "FM Towns native command-slot name uses RECT_61 and source font");
+          "FM Towns native command-slot name and button use source font and pixels");
     /* FM Towns IMG2/IMG6 pixels are physical 16-colour indices.  The runtime
      * scene must therefore install its active GRAPHICSSET palette before the
      * M11 frame is presented; INTERFACE_GENERAL's menu palette produces the

@@ -7405,3 +7405,12 @@ Continue from that native arrival without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.
+
+PC 3.4 F0108 outer floor ornaments at D3L2/D3R2 are scheduled but
+missing from the nine-slot live floor renderer. ReDMCSB DUNVIEW.C
+F0676:6270/6284 and F0677:6337/6351 call F0108 for these views, including
+the front-door path. Original PC34 C696 C1500/C1501 anchors are (-19,69)
+and (243,69). Implement native-size placement and viewport clipping,
+including the right-side flip and recursive footprints. Check the distinct
+door-front ordinal and draw ordering in a public render-path regression
+before claiming pixel parity.

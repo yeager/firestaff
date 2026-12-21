@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve visible empty CSB wall inscriptions when selecting text.
+
+- Restore the DM2 FM Towns command-slot button behind the selected champion name.
+
 - Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
 - Allow CSB footprints on open fake walls without the random ornament bit.
