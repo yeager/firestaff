@@ -1,3 +1,14 @@
+## Normal-resource PC34 corridor after TP54 (2026-12-21)
+
+The continuous original-media route now crosses TP54 at T32169 after its
+native destination occupant moves. At map 4 `(9,17,N)`, group 41 stands on
+the adjacent `(10,17)` tile and blocks every F0702 path to the planned
+`(12,15,E)` approach. A diagnostic 128-tick native idle kept the party alive
+(HP 68/48/35) but did not open a route; no stationary wait is claimed as a
+solution. Seek a source-paid lure, alternate path or real attack that opens
+the corridor while conserving the four riddle items. Door60 and map 5 remain
+unverified with normal resources.
+
 ## Normal-resource PC34 TP54 frontier (2026-12-21)
 
 The continuous original-media route now carries the four original Bow,

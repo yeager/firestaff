@@ -106,7 +106,15 @@ static int dm1m4_treasure_exit(M11_GameViewState *s,unsigned char *fb)
  unsigned char *pit=&s->world.dungeon->tiles[4].squareData[8*s->world.dungeon->maps[4].height+25];
  M4_REQUIRE(dm1m4_plate547_entries==1&&*pit==0x48&&dm1m4_walk(s,4,8,27,0)&&dm1m4_plate547_entries==2,"ordinary return really re-enters plate547 rather than installing a closed pit");
  for(int wait=0;wait<8&&(*pit&8);wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"only actual next source phases dispatch the captured plate547 toggle");
- M4_REQUIRE(*pit==0x40&&dm1m4_walk(s,4,8,23,3)&&dm1m4_walk(s,4,4,22,3)&&dm1m4_walk(s,4,3,20,0)&&dm1m4_portal(s,0,54,9,17),"the truly closed return pit and original TP54 admit the genuine store escape");
+ M4_REQUIRE(*pit==0x40&&dm1m4_walk(s,4,8,23,3)&&dm1m4_walk(s,4,4,22,3)&&dm1m4_walk(s,4,3,20,0),"the truly closed return pit admits the genuine store escape");
+ fprintf(stderr,"Map4 TP54 preflight destination occupant%d party%d,%d,d%d GT%u\n",
+  dm1m4_group(s,4,9,17),s->world.party.mapX,s->world.party.mapY,
+  s->world.party.direction,s->world.gameTick);
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+  for(int wait=0;wait<64&&dm1m4_group(s,4,9,17)>=0;wait++)
+   M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
+    "native TP54 destination occupant may move during bounded source phases");
+ M4_REQUIRE(dm1m4_portal(s,0,54,9,17),"original TP54 actual input reaches the unoccupied store escape");
  /* The actual Screamer46 may occupy the unique 13,15 bottleneck.
   * Approach through real input, then let its source AI move before replanning. */
  M4_REQUIRE(dm1m4_walk(s,4,12,15,1),"ordinary return reaches the actual bottleneck approach without crossing its C04 owner");

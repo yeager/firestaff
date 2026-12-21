@@ -23,6 +23,17 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 TP54 crossing (2026-12-21)
+
+At the Treasure Stores return, original group 41 occupies TP54's map 4
+destination `(9,17)` at T32151. Seventeen native idle phases move it away.
+F0704 then projects exactly one audible hop to `(9,17,N)`, and ordinary
+forward input performs that hop at T32168–32169 with the expected BUZZ14
+receipt. All three champions remain alive with HP 68/47/35, and the original
+four riddle-item owners remain unique. Group 41 then occupies `(10,17)` and
+blocks the next source-planned corridor. This verifies TP54 crossing, not
+the Door60 or map 5 handoff.
+
 ## Normal-resource PC34 Bow, Mirror and Treasure Stores (2026-12-21)
 
 After the native map 4 arrival and two paid Vi doses, the public-input Bow

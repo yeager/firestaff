@@ -98,7 +98,12 @@ static int dm1m4_portal(M11_GameViewState *s,int direction,int tpIndex,int tx,in
  struct PartyState_Compat p=s->world.party;struct MovementResult_Compat edge;struct PostMoveResolution_Compat post;
  M4_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,MOVE_FORWARD,&edge)&&edge.newMapIndex==4&&chain_has(s,4,edge.newMapX,edge.newMapY,(unsigned short)(0x0400|tpIndex)),"actual adjacent active TP owns the entered square");
  p.mapX=edge.newMapX;p.mapY=edge.newMapY;p.direction=edge.newDirection;
- M4_REQUIRE(F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)&&post.teleporterCount==1&&post.teleporterAudibleCount==1&&post.finalMapIndex==4&&post.finalMapX==tx&&post.finalMapY==ty&&post.finalDirection==direction&&dm1m4_group(s,4,tx,ty)<0,"independent native F0267 geometry proves exactly one audible hop and an actually unoccupied destination");
+ int resolved=F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post);
+ if(tpIndex==54)fprintf(stderr,"Map4 TP54 projection resolved%d hops%d audible%d final%d:%d,%d,d%d expected4:%d,%d,d%d occupant%d T%u\n",
+  resolved,resolved?post.teleporterCount:-1,resolved?post.teleporterAudibleCount:-1,
+  resolved?post.finalMapIndex:-1,resolved?post.finalMapX:-1,resolved?post.finalMapY:-1,
+  resolved?post.finalDirection:-1,tx,ty,direction,dm1m4_group(s,4,tx,ty),s->world.gameTick);
+ M4_REQUIRE(resolved&&post.teleporterCount==1&&post.teleporterAudibleCount==1&&post.finalMapIndex==4&&post.finalMapX==tx&&post.finalMapY==ty&&post.finalDirection==direction&&dm1m4_group(s,4,tx,ty)<0,"independent native F0267 geometry proves exactly one audible hop and an actually unoccupied destination");
  unsigned char *r=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tpIndex*6,payload[4];memcpy(payload,r+2,4);unsigned t=s->world.gameTick;int audio=s->audioEventCount;
  M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&pose(s,4,tx,ty,direction)&&dm1wt_poison(s)&&memcmp(payload,r+2,4)==0,"actual source movement owns the instantaneous portal, source-frame end and unchanged native teleporter payload");
  M4_REQUIRE(s->audioEventCount==audio+1&&s->audioState.lastSoundIndex==14,"the actual single admitted hop emits exactly one immediate source BUZZ14");
