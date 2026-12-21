@@ -47,6 +47,8 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Correct shared Atari CSB stair graphics across wall sets.
+
 - Align PC 3.4 champion status names to the native left anchor.
 
 - Restore native Atari CSB stair bitmap selection, placement and clipping.

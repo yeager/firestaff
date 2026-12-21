@@ -1,3 +1,10 @@
+## Atari shared viewport stair family
+
+The shared ST20/ST21 fallback now selects the global M645 stair family
+at 90..107 for all wall sets. DEFS.H places M633 doors at 108.
+The native Atari runtime already uses this family. Focused A/B checks on
+trv2 found 36 failures before the fix and 6,750 passing checks afterward.
+
 ## Atari native stair bitmap placement
 
 ST20/ST21 now bind the F0096 wall-set stair base and use the Atari

@@ -7640,13 +7640,14 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
         cfg->wall_set_index >= 0 && cfg->wall_set_index < 4)
         vp.media720_stairs_base = 108 + cfg->wall_set_index * 40;
-    /* ReDMCSB DUNVIEW.C:2472-2483, MEDIA062 F0096. Atari uses
-     * M645=90 and 18 consecutive stair graphics per wall set. */
+    /* Atari ST's native GRAPHICS.DAT has one M645 stair family (90..107).
+     * DEFS.H MEDIA020 places M633 door graphics at 108. The native CSBWin
+     * projection likewise selects 90..107 independently of the wall set. */
     if (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
         cfg->wall_set_index >= 0 && cfg->wall_set_index < 4) {
-        vp.media720_stairs_base = 90 + cfg->wall_set_index * 18;
+        vp.media720_stairs_base = 90;
         vp.stairs_blit_callback = csb_v1_atari_st_stairs_blit;
     }
     vp.event73_count_thieves_eye = cfg->event73_count_thieves_eye;
