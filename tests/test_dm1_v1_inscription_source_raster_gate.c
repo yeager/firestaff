@@ -67,6 +67,27 @@ static int check_f0168_escape30_cells(void)
     return 1;
 }
 
+static int check_f0168_escape29_bytes(void)
+{
+    /* ReDMCSB DUNGEON.C G0256 is used by escape 29 for all text types. */
+    static const unsigned char expected[] = "abcdefghijklmnopqrstuvwx01234567";
+    int code;
+    for (code = 0; code < 32; ++code) {
+        unsigned short word = (unsigned short)((29u << 10) |
+            ((unsigned int)code << 5) | 31u);
+        unsigned char glyphs[4] = {0};
+        int length = DM1_V1_InscriptionDecodeRawGlyphsFromWordsPc34(
+            &word, 1, 0, glyphs, (int)sizeof(glyphs));
+        if (length != 2 || glyphs[0] != expected[code] ||
+            glyphs[1] != 0x81u ||
+            DM1_V1_InscriptionGlyphIndexFromSourceByte(glyphs[0]) >= 0) {
+            fprintf(stderr, "F0168 escape 29 entry %d differs from G0256\n", code);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int build_all_visible_line_material(
     DM1_V1_InscriptionHostMaterialReceiptPc34* material)
 {
@@ -111,7 +132,7 @@ int main(void)
     DM1_V1_InscriptionHostMaterialReceiptPc34 allLines;
     unsigned int visibleLineMask = 0u;
 
-    if (!check_f0168_escape30_cells()) return 1;
+    if (!check_f0168_escape29_bytes() || !check_f0168_escape30_cells()) return 1;
 
     if (!build_valid_material(&material) ||
         !DM1_V1_InscriptionHostMaterialRasterGatePc34(
@@ -135,6 +156,14 @@ int main(void)
             &tampered, DM1_V1_INSCRIPTION_FONT_WIDTH_PC34,
             DM1_V1_INSCRIPTION_FONT_HEIGHT_PC34)) {
         fprintf(stderr, "non-C10 transparency accepted\n");
+        return 1;
+    }
+    tampered = material;
+    tampered.glyphBytes[0] = 'a';
+    if (DM1_V1_InscriptionHostMaterialRasterGatePc34(
+            &tampered, DM1_V1_INSCRIPTION_FONT_WIDTH_PC34,
+            DM1_V1_INSCRIPTION_FONT_HEIGHT_PC34)) {
+        fprintf(stderr, "out-of-atlas G0256 byte accepted as an M648 cell\n");
         return 1;
     }
     tampered = material;

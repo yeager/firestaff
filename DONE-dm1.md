@@ -1,3 +1,10 @@
+## PC 3.4 inscription escape 29
+
+F0168 uses G0256 for escape 29. The raw decoder now preserves its
+ASCII bytes, and the M648 raster gate rejects out-of-atlas cells.
+All 32 codes passed focused trv2 checks with UBSan. No escape 29
+occurred in the inspected original PC34 dungeon.
+
 ## PC 3.4 inscription escape 30 symbols
 
 F0168 uses G0257 for escape 30. The decoder now emits the missing
