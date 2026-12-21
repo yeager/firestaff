@@ -2547,6 +2547,12 @@ int nexus_v1_launcher_boot_level0_runtime_startup_with_debug(
     Nexus_TitleScreen *title,
     Nexus_V1_LauncherRuntimeReceipt *out_receipt,
     int debug_enabled);
+/* Load the authenticated Japanese platform resources from the active
+ * engine source. The returned bootstrap is owned by the caller. Failure
+ * leaves the engine unchanged. */
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base);
+
 /* Verify the selected Saturn pose against the canonical installed DGN.
  * The active engine and output remain unchanged on failure. */
 int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,

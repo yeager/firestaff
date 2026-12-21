@@ -5450,3 +5450,9 @@ raster from the owned work RAM and binds the matching VDP1 image.
 The regression destroys the bootstrap after installation and renders
 the independently owned title session. Traversal bounds and the remaining
 hardware facts still come from the caller.
+
+The launcher can create the owned platform bootstrap with
+`nexus_v1_launcher_platform_bootstrap`. It reads and authenticates the
+program and both fixed resources from the engine's active source.
+The real-resource regression checks that creation reaches the first
+framebuffer boundary without loading a level into the active engine.

@@ -626,6 +626,16 @@ static int check_card(const char *root, const Corpus *c)
             }
             engine->source = NEXUS_SRC_EXTRACTED;
             strcpy(engine->data_dir, level_dir);
+            {
+                Nexus_V1_PlatformBootstrap *boot =
+                    nexus_v1_launcher_platform_bootstrap(engine, 0x0020c000U);
+                if (!boot || nexus_v1_platform_bootstrap_advance(boot) != 2 ||
+                    engine->level_loaded) {
+                    nexus_v1_platform_bootstrap_destroy(boot);
+                    goto preflight_done;
+                }
+                nexus_v1_platform_bootstrap_destroy(boot);
+            }
             if (!nexus_v1_launcher_bkr_preflight(engine, &payload, &selected) ||
                 selected.level != payload.loader_tuple.level ||
                 selected.x != payload.loader_tuple.x || selected.y != payload.loader_tuple.y ||

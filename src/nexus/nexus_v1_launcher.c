@@ -9602,6 +9602,32 @@ int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
     return 1;
 }
 
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    static const struct { const char *name, *md5; } resources[] = {
+        {"DM.BIN", "e88d60859f65f08fa622e1992b02280f"},
+        {"RHIFIX.BIN", "e8c4598e3dac27a872ba07c0da9a3662"},
+        {"RLOWFIX.BIN", "bb650a4e6f7b6374ba8aa86a61f8f523"}
+    };
+    uint8_t *files[3] = {NULL, NULL, NULL};
+    size_t sizes[3] = {0, 0, 0};
+    Nexus_V1_PlatformBootstrap *boot = NULL;
+    if (!engine) return NULL;
+    for (unsigned i = 0; i < 3U; ++i) {
+        int size = 0;
+        files[i] = nexus_v1_read_file(engine, resources[i].name, &size);
+        if (!files[i] || size <= 0 ||
+            !asset_memory_matches_md5(files[i], (size_t)size, resources[i].md5)) goto done;
+        sizes[i] = (size_t)size;
+    }
+    boot = nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
+        files[2], sizes[2], low_arena_base);
+done:
+    for (unsigned i = 0; i < 3U; ++i) free(files[i]);
+    return boot;
+}
+
 int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
     const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
     Nexus_V1_LauncherBkrPrepared *prepared)
