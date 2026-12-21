@@ -189,7 +189,9 @@ typedef enum {
     NEXUS_PLATFORM_COMMAND_BUFFER_READY,
     NEXUS_PLATFORM_WAIT_TAIL,
     NEXUS_PLATFORM_TAIL_COLOR_READY,
-    NEXUS_PLATFORM_PALETTES_BOUND
+    NEXUS_PLATFORM_PALETTES_BOUND,
+    NEXUS_PLATFORM_WAIT_NBG3,
+    NEXUS_PLATFORM_BOOTSTRAP_READY
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -213,7 +215,8 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
     const uint8_t *rlow, size_t rlow_size);
 
 /* Advance the platform until VBlank is needed or the PALT records are
- * bound. Service the framebuffer interrupt before resuming on result 2. */
+ * bound and NBG3 is disabled. Service the framebuffer interrupt before
+ * resuming on result 2. */
 int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
     uint8_t *vram, size_t vram_size, uint16_t *system_control,
@@ -235,6 +238,10 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
  * No state changes occur if either record is unavailable. */
 int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, int scene_verified);
+
+/* Disable NBG3 and set its priority at 060388A0 before its VBlank wait. */
+int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
 
 /* Prepare the VBlank request at 06037F60..06037F92. */
 int nexus_v1_scene_prepare_platform_tail(uint8_t *work_ram_high,

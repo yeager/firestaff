@@ -5202,5 +5202,8 @@ arenas, fixed resource allocations, platform sequence and PALT binding.
 The caller supplies the low arena base and services each framebuffer
 request. The regression uses the captured arena layout, checks five
 interrupt waits and verifies both allocated files and PALT addresses.
-It rejects a modified DM program. The API stops at bound palettes.
-Subsequent title rendering and runtime integration remain open.
+It rejects a modified DM program. The bootstrap then disables NBG3 at 060388A0 and exposes a sixth
+framebuffer wait. Four SH-2 comparisons verify the register shadow and
+priority changes using the platform's NBG3 configuration. The API stops
+after that wait. Subsequent title rendering and runtime integration remain
+open.

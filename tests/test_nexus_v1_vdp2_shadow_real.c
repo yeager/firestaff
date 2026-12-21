@@ -83,6 +83,11 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-nbg3-probe")) {
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_disable_platform_nbg3(ram, sizeof(ram), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--bootstrap-probe")) {
         static uint8_t low[0x100000], dm[555144], rhi[5448], rlow[72332];
         static uint8_t vram[0x80000], aperture[0x3000];
@@ -99,11 +104,11 @@ int main(int argc, char **argv)
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
             Nexus_V1_PlatformFramebufferResult interrupt;
-            if (result != 2 || ++waits > 5 ||
+            if (result != 2 || ++waits > 6 ||
                 !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
                     &interrupt)) return 1;
         }
-        if (waits != 5 || phase != NEXUS_PLATFORM_PALETTES_BOUND) return 1;
+        if (waits != 6 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
             fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
     }

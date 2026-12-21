@@ -800,14 +800,23 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
 {
     if (!phase || high_size != 0x100000U || low_size != 0x100000U ||
         !separate_ranges(high, high_size, low, low_size)) return 0;
-    if (*phase == NEXUS_PLATFORM_PALETTES_BOUND) return 1;
+    if (*phase == NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
+    if (*phase == NEXUS_PLATFORM_WAIT_NBG3) {
+        int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
+        if (wait != 1) return wait;
+        *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
+        return 1;
+    }
+    if (*phase == NEXUS_PLATFORM_PALETTES_BOUND) return 0;
     int result = nexus_v1_scene_platform_advance(phase, high, high_size, 1,
         vram, vram_size, system_control, aperture, aperture_size);
     if (result != 1) return result;
     if (*phase != NEXUS_PLATFORM_TAIL_COLOR_READY ||
         !nexus_v1_scene_bind_platform_palettes(high, high_size, low, low_size, 1)) return 0;
     *phase = NEXUS_PLATFORM_PALETTES_BOUND;
-    return 1;
+    if (!nexus_v1_scene_disable_platform_nbg3(high, high_size, 1)) return 0;
+    *phase = NEXUS_PLATFORM_WAIT_NBG3;
+    return nexus_v1_scene_request_framebuffer(high, high_size, 1);
 }
 
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
@@ -860,6 +869,23 @@ int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
         p[3] = (uint8_t)addresses[i];
     }
     memset(high + 0x80ae4U, 0, 12);
+    return 1;
+}
+
+int nexus_v1_scene_disable_platform_nbg3(uint8_t *ram, size_t size, int verified)
+{
+    uint8_t registers[0x120] = {0};
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 060387F4 disables the existing NBG3 configuration and sets its
+     * priority to zero. 060388A0 then requests the framebuffer wait. */
+    ram[0x80bdc] = 0;
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_3(ram, size, verified, registers, sizeof(registers)))
+        return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] &= (uint8_t)~8U;
+    if (!nexus_v1_vdp2_scene_priority(ram, size, verified, 0x20U, 0)) return 0;
+    ram[0x97404] = 0; ram[0x97405] = 1;
     return 1;
 }
 

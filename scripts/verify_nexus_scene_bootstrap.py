@@ -43,7 +43,7 @@ def main():
     rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)
     if rejected.returncode == 0 or rejected.stdout:
         raise ValueError("Modified program was accepted")
-    print("PASS: retail bootstrap, five framebuffer waits and PALT binding")
+    print("PASS: retail bootstrap, six framebuffer waits and PALT binding")
     return 0
 
 
