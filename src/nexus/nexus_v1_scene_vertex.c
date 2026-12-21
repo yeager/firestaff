@@ -101,6 +101,41 @@ static int scene_indexed_vertex(const uint8_t *ram, uint32_t base, uint32_t inde
     return 1;
 }
 
+int nexus_v1_scene_bounds_normal_shades(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address, uint32_t direction_address)
+{
+    SceneSpan node, context, source, output, matrix, direction;
+    uint32_t count;
+    int32_t rotation[12], light[3], normal[3], transformed[3];
+    uint8_t *staged;
+    if (!verified || !ram || size != 0x100000u ||
+        !scene_span(node_address, 1, 44, &node) ||
+        !scene_span(context_address, 1, 68, &context)) return 0;
+    count = scene_read(ram + node.offset);
+    if (!count) return 1;
+    if (!scene_span(scene_read(ram + node.offset + 20), count, 12, &source) ||
+        !scene_span(scene_read(ram + node.offset + 36), count, 4, &output) ||
+        !scene_span(scene_read(ram + context.offset + 64), 1, 48, &matrix) ||
+        !scene_span(direction_address, 1, 12, &direction)) return 0;
+    if (scene_overlaps(output, node) || scene_overlaps(output, context) ||
+        scene_overlaps(output, source) || scene_overlaps(output, matrix) ||
+        scene_overlaps(output, direction)) return 0;
+    staged = malloc(output.size);
+    if (!staged) return 0;
+    scene_words(ram + matrix.offset, rotation, 12);
+    scene_words(ram + direction.offset, light, 3);
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t shade;
+        scene_words(ram + source.offset + 12*i, normal, 3);
+        nexus_v1_face_transform_normal(rotation, normal, transformed);
+        nexus_v1_face_normal_shade(transformed, light, &shade);
+        scene_write(staged + 4*i, shade);
+    }
+    memcpy(ram + output.offset, staged, output.size);
+    free(staged);
+    return 1;
+}
+
 static int bounds_transform(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, int transform_points)
 {

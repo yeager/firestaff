@@ -5523,3 +5523,11 @@ using the existing camera vertices and leaves node +40 untouched. The
 composed `nexus_v1_scene_bounds_transform` remains available for callers
 that explicitly need the preceding point transform. The SH-2 verifier
 checks both forms against the retail dispatcher and the point loop.
+
+The separate normal-lighting batch at 0608EFB8 transforms each source
+normal and writes its 0..31 shade bucket. The caller supplies the live R7
+direction pointer. `verify_nexus_bounds_normal_shades_sh2.py` compares 121
+normals from the pinned retail mesh with the SH-2 loop, using relocated
+output storage and the captured matrix and direction. The test verifies
+the arithmetic and buffer wiring. It does not establish the historical
+direction argument at every call site.

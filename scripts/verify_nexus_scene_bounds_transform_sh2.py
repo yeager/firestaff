@@ -36,7 +36,7 @@ class DispatchMachine(NormalMachine):
 
     def dispatch(self, start, stop):
         pc = start
-        for _ in range(4096):
+        for _ in range(65536):
             if pc == stop:
                 return
             op = self.read(pc, 2)

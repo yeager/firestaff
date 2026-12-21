@@ -32,6 +32,12 @@ int nexus_v1_scene_normal_code(const int32_t matrix[12], const int32_t position[
  * Failure leaves RAM unchanged. */
 int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address);
+/* Execute the 0608EFb8 normal lighting batch. The caller supplies the
+ * direction address from the live R7 argument. Node +0 is the count,
+ * +20 the source normals and +36 the destination shade words. Context +64
+ * points to the rotation matrix. Failure leaves RAM unchanged. */
+int nexus_v1_scene_bounds_normal_shades(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address, uint32_t direction_address);
 /* Execute only 0608A376, which computes face flags from the existing
  * camera vertices. The optional point destination at node +40 is untouched.
  * Failure leaves RAM unchanged. */
