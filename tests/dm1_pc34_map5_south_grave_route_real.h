@@ -42,8 +42,16 @@ static int dm1sg_iaido_front(M11_GameViewState *s,unsigned char *fb)
   for(int h=0;h<3;h++){projected.cell[h]=s->world.party.champions[h].cell;projected.direction[h]=s->world.party.champions[h].direction;}
   SG_REQUIRE(csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)&&receipt.picked_up&&csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)&&receipt.released,"source F0070 predicts this genuine protective formation move");
   int sx,sy,sw,sh,tx,ty,tw,th;SG_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),"real F0070 exposes visible source and target champion icons");
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)(void)M11_GameView_PollDm1SourceCommands(s);
   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
-  SG_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal!=0&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal==0,"ordinary pointer input applies the actual protective F0070 drag");
+  unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+  int down=held==THING_NONE?M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  int picked=s->dm1HeldChampionIconOrdinal==(unsigned)source+1;
+  int moved=picked?M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2):M11_GAME_INPUT_IGNORED;
+  int released=moved!=M11_GAME_INPUT_IGNORED?M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  if(held!=THING_NONE||down==M11_GAME_INPUT_IGNORED||!picked||moved==M11_GAME_INPUT_IGNORED||released==M11_GAME_INPUT_IGNORED)fprintf(stderr,"South F0070 drag step%d hero%d %d->%d held%04x down%d picked%d ordinal%u move%d release%d ticks%u/%u panel%d bound%d:event%d pointer%d:%d\n",step,hero,source,target,held,down,picked,s->dm1HeldChampionIconOrdinal,moved,released,tick,s->world.gameTick,s->inventoryPanelActive,s->dm1SourceMouseBound.active,s->dm1SourceMouseBound.event,s->pointerX,s->pointerY);
+  SG_REQUIRE(held==THING_NONE&&down!=M11_GAME_INPUT_IGNORED&&picked&&moved!=M11_GAME_INPUT_IGNORED&&released!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal==0,"ordinary pointer input applies the actual protective F0070 drag");
   for(int h=0;h<3;h++)SG_REQUIRE(s->world.party.champions[h].cell==projected.cell[h]&&s->world.party.champions[h].direction==projected.direction[h],"native formation state matches independent F0070 prediction");
   SG_REQUIRE(s->world.gameTick==tick&&s->world.masterRng.seed==rng,"the real formation transfer preserves dungeon time and RNG");(void)M11_GameView_HandlePointerMove(s,225,32);
  }

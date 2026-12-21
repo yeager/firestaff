@@ -30,6 +30,20 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 southern Door72 checkpoint (2026-12-21)
+
+A continuous original-media replay solves the four-alcove Riddle Room, then
+uses public inventory clicks to move uniquely owned Thing287C from IAIDO's
+full backpack to CHANI's empty slot at T32775. A paid Lo Vi raises IAIDO from
+51 to 66 HP and restores the original flask and Katana. Ordinary F0070 pointer
+input places IAIDO in front without advancing dungeon time or RNG. At
+`(15,22,E)`, T32821, a live group is three tiles away, so the party defers
+REST with native mana 7/14/12 and an available Des Ven caster. It opens the
+original Door72 through the visible button and reaches T32831 with all three
+alive, HP 68/66/36. Native group443 then occupies `(17,22)` and blocks the
+existing southern ring approach. The third Iron key remains unclaimed; the
+continuous campaign test exits 1 at this later requirement.
+
 ## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
 
 A continuous replay on the original DOS English 3.4 archive waits on the
@@ -41,8 +55,8 @@ input, opens original Door60 and descends the native stair to map 5
 Coin127 retain one original owner each across the handoff. The same normal
 run places all four original riddle icons in their native alcoves; source
 counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
-The subsequent southern grave/third-Iron route fails at T32775, so this
-does not establish the next key or a complete campaign.
+The subsequent southern grave/third-Iron route has a later verified checkpoint
+above, but does not establish the next key or a complete campaign.
 
 ## Normal-resource PC34 TP54 crossing (2026-12-21)
 

@@ -1,13 +1,13 @@
-## Normal-resource PC34 southern grave after Riddle Room (2026-12-21)
+## Normal-resource PC34 southern ring obstruction (2026-12-21)
 
-The original-media normal-resource replay reaches map 5 `(6,20,E)` at
-T32537 with HP 68/50/36 and four uniquely owned riddle icons, then solves
-the four-alcove Riddle Room with native countdown counters at T32680. The
-southern grave/third-Iron continuation fails at map 5 `(15,17,E)`, T32775,
-HP 68/51/36. The log reaches the finite paid-Vi preparation check; identify
-which native inventory, caster or route prerequisite rejects it. Preserve
-public-input resource payment and source ownership before claiming the
-third Iron key or later maps.
+The continuous original-media replay transfers an original backpack item to
+make room for paid Vi, raises IAIDO from 51 to 66 HP, applies native F0070
+formation, and opens map 5 Door72 with public input. It reaches `(15,22,E)`
+at T32831 with HP 68/66/36. Live group443 occupies `(17,22)`, cutting off
+the existing empty-ring route to the two southern wall buttons. Replan or
+fight this native obstruction through ordinary input before claiming AND166
+or the third Iron key. No resource or dungeon-state write is part of this
+normal-resource checkpoint.
 
 ## Normal-resource PC34 corridor after TP54 (2026-12-21)
 
