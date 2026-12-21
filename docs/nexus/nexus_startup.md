@@ -5413,3 +5413,19 @@ and configure the title and gameplay capture directories as described
 above. The title-session and full New Game tests passed on TRV2 with
 this resource combination. These tests exercise the debug capture-backed
 path. Cold boot without captures remains a separate parity requirement.
+
+### Platform bootstrap to title rendering
+
+The title platform session regression now also starts with empty work RAM.
+It runs the native platform bootstrap using the authenticated Japanese
+DM, RHIFIX and RLOWFIX files, services the framebuffer waits and supplies
+the accepted CD status used by the platform test. It then installs the
+title scene from the resulting RAM and VDP1 state with LEV00, TITLE.BIN
+and TITLE.CG. The test checks that the scene renders and that failed
+installation preserves the previous session and input buffers.
+
+The existing `nexus_title_platform_session` test runs both the platform
+handoff and the full bootstrap mode when its real-data inputs are set.
+This establishes a source-driven platform-to-scene path. The test still
+supplies traversal depth bounds and hardware configuration. It does not
+establish pixel parity or a complete interactive cold boot.

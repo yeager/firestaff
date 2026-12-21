@@ -64,6 +64,9 @@ def main():
                 raise ValueError("Unexpected retail title source")
         subprocess.run([str(args.session_probe.resolve())],
             input=high + dm + dgn + title + cg, check=True, timeout=60)
+        subprocess.run([str(args.session_probe.resolve()), "--bootstrapped"],
+            input=dm + rhi + rlow + dgn + title + cg, check=True, timeout=60)
+
     return 0
 
 

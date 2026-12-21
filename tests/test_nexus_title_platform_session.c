@@ -6,10 +6,60 @@
 #include <stdio.h>
 #include <string.h>
 
-int main(void)
+/* Drive the platform from its initial state using retail files. The test
+ * supplies the emulated framebuffer and CD responses at their boundaries. */
+static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
+    const uint8_t *rlow, uint8_t *ram, uint8_t *vram)
+{
+    static uint8_t low[0x100000], vdp2[0x80000], aperture[0x3000], registers[12];
+    Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_START;
+    uint16_t control = 0;
+    unsigned waits = 0;
+    if (!nexus_v1_scene_bootstrap_begin(ram, 0x100000, low, sizeof(low),
+            0x0020c000U, dm, 555144, rhi, 5448, rlow, 72332)) return 0;
+    for (unsigned step = 0; step < 32; ++step) {
+        int result = nexus_v1_scene_bootstrap_advance(&phase, ram, 0x100000,
+            low, sizeof(low), vdp2, sizeof(vdp2), &control, aperture, sizeof(aperture));
+        if (result == 1) return phase == NEXUS_PLATFORM_BOOTSTRAP_READY && waits == 10;
+        if (result == 6) {
+            if (nexus_v1_scene_bootstrap_title_video(&phase, ram, 0x100000, registers, sizeof(registers)) != 2)
+                return 0;
+            continue;
+        }
+        if (result == 5) {
+            if (nexus_v1_scene_bootstrap_title_vblank(&phase, ram, 0x100000, 1) != 1) return 0;
+            continue;
+        }
+        if (result == 4) {
+            if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, 0x100000,
+                    dm, 555144, vram, 0x80000, registers, sizeof(registers))) return 0;
+            continue;
+        }
+        if (result == 3) {
+            Nexus_V1_PlatformCdStatus cd;
+            result = nexus_v1_scene_bootstrap_cd_complete(&phase, ram, 0x100000, 0, 7, &cd);
+            if (result != 2 || cd.retry_required) return 0;
+        }
+        if (result == 2) {
+            Nexus_V1_PlatformFramebufferResult interrupt;
+            int deferred = phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO && ram[0x9743b] != 0;
+            if (!deferred) ++waits;
+            if (!nexus_v1_scene_platform_framebuffer_interrupt(ram, 0x100000, 1,
+                    deferred ? 2 : 0, &interrupt)) return 0;
+            continue;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
 {
     static uint8_t ram[0x100000], saved[0x100000], vram[0x80000], saved_vram[0x80000];
     static uint8_t dm[555144], dgn[147456], title_bin[112216], title_cg[167968];
+    static uint8_t rhi[5448], rlow[72332];
+    int bootstrapped = argc == 2 && !strcmp(argv[1], "--bootstrapped");
+    if (argc != 1 && !bootstrapped) return 1;
     static uint8_t bitmap[NEXUS_V1_TITLE_NBG0_BITMAP_BYTES];
     static uint8_t pixels[NEXUS_FB_W * NEXUS_FB_H * 4U], previous_pixels[sizeof(pixels)];
     const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
@@ -27,14 +77,18 @@ int main(void)
     struct Nexus_V1_TitleSession *previous;
     uint32_t head, pool_base, directory_base;
     int ok = 0;
-    if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
-        fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
+    if ((bootstrapped ? (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
+                         fread(rhi, 1, sizeof(rhi), stdin) != sizeof(rhi) ||
+                         fread(rlow, 1, sizeof(rlow), stdin) != sizeof(rlow))
+                      : (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+                         fread(dm, 1, sizeof(dm), stdin) != sizeof(dm))) ||
         fread(dgn, 1, sizeof(dgn), stdin) != sizeof(dgn) ||
         fread(title_bin, 1, sizeof(title_bin), stdin) != sizeof(title_bin) ||
         fread(title_cg, 1, sizeof(title_cg), stdin) != sizeof(title_cg) ||
         fgetc(stdin) != EOF ||
-        !nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
-            vram, sizeof(vram), &head)) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
+        !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram) :
+            nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
+                vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
         memcmp(&layout, &expected_layout, sizeof(layout)) ||
         !nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
@@ -55,7 +109,7 @@ int main(void)
     if (nexus_v1_title_scene_directory_base(dgn, sizeof(dgn), 0x060ff000, &directory_base) ||
         directory_base != 0x060d0564) return 1;
     /* The platform's initial VDP1 command is an end command. */
-    vram[0] = 0x80;
+    if (!bootstrapped) vram[0] = 0x80;
     memcpy(saved, ram, sizeof(ram));
     memcpy(saved_vram, vram, sizeof(vram));
     title.retail_menu_source_bytes = title_bin;
