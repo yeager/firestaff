@@ -31,4 +31,11 @@ int nexus_v1_scene_light_title_update(const uint8_t *dm, size_t dm_size,
 int nexus_v1_scene_light_direction(const Nexus_V1_SceneLight *light,
     const Nexus_V1_SceneCamera *camera, const uint8_t *dm, size_t dm_size,
     const int32_t camera_parent[12], int32_t direction[3]);
+
+/* Evaluate the title light using the current slot angle and the scene
+ * offset in work RAM. The remaining light fields come from the scene. */
+int nexus_v1_scene_light_title_direction(const Nexus_V1_SceneLight *light,
+    uint16_t slot_angle, const uint8_t *work_ram, size_t ram_size,
+    const Nexus_V1_SceneCamera *camera, const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], int32_t direction[3]);
 #endif

@@ -135,7 +135,8 @@ static const Nexus_V1_TitleSceneRenderInput *title_host_scene_for_pose(
         scene = nexus_v1_title_scene_binding_apply(b->verified_scene);
         if (!scene || !nexus_v1_live_scene_pose(&b->camera, b->position, b->angles,
                 b->height_offset, b->vertical_step, &next_camera) ||
-            !nexus_v1_scene_light_direction(&b->verified_scene->state.light, &next_camera,
+            !nexus_v1_scene_light_title_direction(&b->verified_scene->state.light,
+                b->angles[1], scene->work_ram_high, scene->work_ram_size, &next_camera,
                 b->dm, b->dm_size, b->camera_parent, direction)) return NULL;
         *live_scene = *scene;
         live_scene->direction = direction;

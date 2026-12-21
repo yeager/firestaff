@@ -62,6 +62,26 @@ static int verify_title_light(const uint8_t *dm, const uint8_t *captured)
             memcmp(ram + 0x4be32, captured + 0x4be32, 2) ||
             memcmp(ram + 0x9705c, captured + 0x9705c, 20) ||
             memcmp(ram + 0x96a04, captured + 0x96a04, 48)) goto done;
+        {
+            Nexus_V1_SceneCamera camera;
+            Nexus_V1_SceneLight light = {{0x2000, 0x8000, 0}, {0, 0, -65536}};
+            int32_t parent[12], direction[3], expected[3];
+            uint16_t slot_angle = (uint16_t)(((unsigned)captured[slot - 0x06000000u + 16] << 8) |
+                captured[slot - 0x06000000u + 17]);
+            nexus_v1_scene_initial_parent(parent);
+            if (!nexus_v1_scene_camera_decode(captured + 0x9707c, 36, &camera) ||
+                !nexus_v1_scene_light_title_direction(&light, slot_angle, ram, 0x100000,
+                    &camera, dm, 555144, parent, direction)) goto done;
+            for (size_t i = 0; i < 3; ++i)
+                if ((uint32_t)direction[i] != longword(captured + 0x97070 + i*4)) goto done;
+            ram[0x494e4] = 0x80;
+            ram[0x494e5] = 1;
+            light.angles[1] = (uint16_t)(slot_angle + 0x8001u);
+            if (!nexus_v1_scene_light_direction(&light, &camera, dm, 555144, parent, expected) ||
+                !nexus_v1_scene_light_title_direction(&light, slot_angle, ram, 0x100000,
+                    &camera, dm, 555144, parent, direction) ||
+                memcmp(direction, expected, sizeof(expected))) goto done;
+        }
         ram[0x494e4] = 0x80;
         ram[0x494e5] = 1;
         if (!nexus_v1_scene_light_title_update(dm, 555144, ram, 0x100000, 1) ||

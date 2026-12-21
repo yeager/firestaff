@@ -4869,4 +4869,7 @@ direction remains the responsibility of the scene renderer. The per-frame
 update at `060114D0` derives the second angle from the live slot word and
 the offset at `060494E4`. The regression checks this addition, word
 wrapping and rejection of an invalid slot. The title bootstrap applies
-the update after initializing the pose.
+the update after initializing the pose. The title host also derives the
+second light angle from the current pose and scene offset on each render.
+The regression compares the resulting camera-space direction with the
+retained title capture and exercises a changed offset.

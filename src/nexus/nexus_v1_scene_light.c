@@ -124,3 +124,17 @@ int nexus_v1_scene_light_direction(const Nexus_V1_SceneLight *light,
     direction[2] = result[2];
     return 1;
 }
+
+int nexus_v1_scene_light_title_direction(const Nexus_V1_SceneLight *light,
+    uint16_t slot_angle, const uint8_t *ram, size_t ram_size,
+    const Nexus_V1_SceneCamera *camera, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12], int32_t direction[3])
+{
+    Nexus_V1_SceneLight current;
+    if (!light || !ram || ram_size != 0x100000u) return 0;
+    current = *light;
+    /* The render pose carries the same slot angle read at 060114D4.
+     * SH-2 stores the low word of the sum at 060114DE. */
+    current.angles[1] = (uint16_t)(slot_angle + light_word(ram + 0x494e4));
+    return nexus_v1_scene_light_direction(&current, camera, dm, dm_size, parent, direction);
+}
