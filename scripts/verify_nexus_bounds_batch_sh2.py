@@ -239,6 +239,11 @@ def main():
         begin_node = library.nexus_v1_scene_bounds_begin_node
         begin_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                ctypes.POINTER(SceneTransform), ctypes.POINTER(Traversal)]
+        finish_node = library.nexus_v1_scene_bounds_finish_node
+        finish_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                                ctypes.POINTER(Traversal)]
+        endpoints = library.nexus_v1_scene_depth_store_node_endpoints
+        endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -271,6 +276,11 @@ def main():
                 actual, state = ctypes.create_string_buffer(ram, len(ram)), Traversal()
                 if not begin(actual, len(ram), 1, node, context, 0x06096880, a, b, ctypes.byref(state)):
                     raise ValueError("Traversal rejected captured node")
+                before, state_before = actual.raw, bytes(state)
+                if finish_node(actual, len(ram), 1, ctypes.byref(state)) or (
+                    actual.raw != before or bytes(state) != state_before
+                ):
+                    raise ValueError("Premature endpoint selection changed traversal")
                 for phase in range(2):
                     if state.phase != phase or state.executed or state.notification != 0xffff:
                         raise ValueError("Unexpected traversal boundary")
@@ -291,6 +301,16 @@ def main():
                         raise ValueError("Traversal wait failed")
                 if state.phase != 2 or actual.raw != dest.raw:
                     raise ValueError("Traversal result differs from individual operations")
+                selected = ctypes.create_string_buffer(actual.raw, len(ram))
+                if not endpoints(selected, len(ram), 1) or not finish_node(
+                    actual, len(ram), 1, ctypes.byref(state)
+                ) or state.phase != 3 or actual.raw != selected.raw:
+                    raise ValueError("Endpoint selection differs from the live records")
+                before, state_before = actual.raw, bytes(state)
+                if finish_node(actual, len(ram), 1, ctypes.byref(state)) or (
+                    actual.raw != before or bytes(state) != state_before
+                ):
+                    raise ValueError("Repeated endpoint selection changed traversal")
             # Restore the captured call registers in the traversal globals.
             live = ctypes.create_string_buffer(ram, len(ram))
             traversal_node = int.from_bytes(ram[0x97110:0x97114], "big") - BASE

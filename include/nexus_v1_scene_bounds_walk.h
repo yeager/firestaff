@@ -11,4 +11,10 @@
 int nexus_v1_scene_bounds_begin_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsTraversal *traversal);
 
+/* After both hardware passes and any source-directed face submission,
+ * select the live transformed endpoints at 06089E2E..06089E8C. Phase 3
+ * records completion. Invalid calls leave RAM and traversal unchanged. */
+int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
+    Nexus_V1_SceneBoundsTraversal *traversal);
+
 #endif

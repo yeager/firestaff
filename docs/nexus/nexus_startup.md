@@ -5443,6 +5443,12 @@ the handoff with the separate operations using captured matrices and mesh
 data. Its diagnostic setup redirects the traversal node's mesh pointer to
 each traced bounds input. The title scheduler still needs to supply the
 corresponding hardware events.
+After both passes and any source-directed face submission,
+`nexus_v1_scene_bounds_finish_node` selects the transformed endpoints and
+advances the traversal to phase 3. Premature and repeated calls are rejected.
+The trace regression checks the selected RAM against the endpoint operation
+for both callback orders. The caller remains responsible for the optional
+face submission before finishing.
 
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the

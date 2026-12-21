@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_bounds_walk.h"
+#include "nexus_v1_scene_depth_bucket.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -29,4 +30,14 @@ int nexus_v1_scene_bounds_begin_node(uint8_t *ram, size_t size, int verified,
     }
     free(staged);
     return ok;
+}
+
+int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
+    Nexus_V1_SceneBoundsTraversal *traversal)
+{
+    if (!ram || size != 0x100000u || !verified || !traversal ||
+        traversal->phase != 2 || traversal->executed != 3 ||
+        !nexus_v1_scene_depth_store_node_endpoints(ram, size, verified)) return 0;
+    traversal->phase = 3;
+    return 1;
 }
