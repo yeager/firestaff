@@ -2941,3 +2941,16 @@ The normal F31 command panel now draws the selected champion name at
 RECT_61 using the source font. A focused original-media test passes
 with the fix and fails before it. Other command-panel states and full
 pixel parity remain open.
+
+## DOS chest without loadable overlay (2026-12-21)
+
+SKProject `SKWINDOS/dm2byf.cpp:4196-4208` gives a floor chest its open
+overlay only when the class-specific GDAT image `0x14/1/0x48/CLS2` is
+loadable. Original map-18 DB9 `0x240f` is a closed type-0 chest with empty
+children, but its class 3 has no such image. The M11 click therefore picks
+up the whole chest through the ordinary floor-item route. New DOS EN/FR
+original-media tests verify the click target, image admission failure,
+cursor and session snapshot, source tile-chain cut, unchanged closed/empty
+chest fields and raw/pool record mirror. The map-22 loadable chest tests
+still pass. This does not verify opening a loadable empty chest or DOS
+executable pixel parity.

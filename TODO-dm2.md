@@ -5257,9 +5257,13 @@ pool/raw record links. The missing click target came from the bounded
 `DM2_query_1c9a_03cf` creature scan: DOS direction 3 reads two rows in
 the following data-segment table after `table1d62b0`, and each step is
 relative to the input tile. The core helper now models that layout safely.
-Other chest records, an empty-chest click, full-capacity rejection,
-rollback failures, save/reload and original-executable pixel parity remain
-open. The Macintosh adjacent-table bytes remain unverified; its existing
+Original DOS map-18 DB9 `0x240f` is a chest by container type, but its
+GDAT class 3 has no loadable `0x14/1/0x48` overlay. An authentic EN/FR
+click picks up the whole record, preserving the remaining tile chain and
+leaving the chest closed. This is the source fallback, not an empty-chest
+opening test. A loadable empty chest, full-capacity rejection, rollback
+failures, save/reload and original-executable pixel parity remain open.
+The Macintosh adjacent-table bytes remain unverified; its existing
 narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
 wall-ornament entries without F9 through the frame plan. Visible ornaments
 still require their exact source F9 material. Other Macintosh maps and
