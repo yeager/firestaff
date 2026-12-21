@@ -2878,3 +2878,7 @@ alcove click and inventory assertions from viewport pixels. Their first
 candidate can be source-clipped, so the map-7 test owns the positive visual
 regression. This restores transaction coverage without claiming that every
 placed alcove item is visible.
+
+## Four-champion HUD command capacity (2026-12-21)
+
+The HUD command plan can hold all four champions, a selection and aura, and six arrows. A local original-media check consumed 25/25 commands for a four-living-champion scenario.

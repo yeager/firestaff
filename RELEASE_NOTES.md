@@ -53,6 +53,9 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+
+- Allow the DM2 HUD plan to retain all four champions and active arrow commands.
+
 - Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
 
 - Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.

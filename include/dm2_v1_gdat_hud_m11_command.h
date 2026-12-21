@@ -42,7 +42,9 @@ enum {
     DM2_V1_GDAT_HUD_M11_TOWNS_SELECTED_ICON_VARIANT = 0x80
 };
 
-#define DM2_V1_GDAT_HUD_M11_COMMAND_MAX 24
+/* Four Towns heroes can each contribute a formation fill, two icons,
+ * figure and status pane, followed by the selected icon, aura and six arrows. */
+#define DM2_V1_GDAT_HUD_M11_COMMAND_MAX 28
 /* The static source family contains only the four surfaces whose exact
  * address is independently retained here. Hand/action backdrops are dynamic:
  * DRAW_HAND_ACTION_ICONS selects INTERFACE_GENERAL/4 fields 2..5 and
