@@ -7369,6 +7369,15 @@ new original Slices. Plan a source-owned food route and finite recovery before
 the map3 Rockpile corridor; this current replay has not verified map3 first
 resupply, prisoner release, later maps or the ending.
 
+A separate local tactical replay consumed the carried original Apple through
+the native inventory and mouth UI at map3 arrival. WUUF's food rose from
+-88 to 562, and ordinary rest raised his stamina from zero to 116 while all
+three champions survived. The party reached Rockpile29, but the bounded
+strike/retreat policy stopped with it alive at HP111; the fallback adjacent
+melee then let IAIDO die at tick18839. That experiment was reverted. It proves
+the Apple is usable and recovery can reach the Rockpile, but neither a safe
+first resupply nor a prisoner release on this replay.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,
