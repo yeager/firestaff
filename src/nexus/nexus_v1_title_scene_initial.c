@@ -334,6 +334,45 @@ static int initial_title_level_verified(const uint8_t *dgn, size_t size)
     return hash == UINT64_C(0xe715281f66445610);
 }
 
+/* Reconstruct the fresh S1F slot table and its per-row links. The retail
+ * insertion routine at 060159E8 sorts each row by the X coordinate. */
+static int initial_title_placements(const uint8_t *records, size_t count,
+    uint8_t slots[34 * 20], uint8_t rows[128])
+{
+    if (count != 34u) return 0;
+    memset(slots, 0, count * 20u);
+    memset(rows, 0xff, 128);
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *source = records + i * 12u;
+        uint8_t *slot = slots + i * 20u, *link;
+        uint16_t current;
+        if ((source[0] & 0xf0u) != 0x10u || source[1] >= 64u || source[2] >= 64u)
+            return 0;
+        slot[0] = source[0]; slot[1] = source[7];
+        slot[2] = source[1]; slot[3] = source[2];
+        memcpy(slot + 4, source + 3, 4);
+        memset(slot + 16, 0xff, 4);
+        link = rows + (size_t)source[2] * 2u;
+        current = (uint16_t)(((unsigned)link[0] << 8) | link[1]);
+        while (current != UINT16_MAX) {
+            uint8_t *next;
+            if (current >= i) return 0;
+            next = slots + (size_t)current * 20u;
+            if (next[2] == slot[2]) return 0;
+            if (next[2] > slot[2]) break;
+            link = next + 16;
+            current = (uint16_t)(((unsigned)link[0] << 8) | link[1]);
+        }
+        initial_store_word(slot + 16, current);
+        if (link != rows + (size_t)source[2] * 2u)
+            initial_store_word(slot + 18, (uint16_t)((link - slots - 16) / 20));
+        initial_store_word(link, (uint16_t)i);
+        if (current != UINT16_MAX)
+            initial_store_word(slots + (size_t)current * 20u + 18, (uint16_t)i);
+    }
+    return 1;
+}
+
 int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
     uint32_t level_address)
@@ -341,6 +380,7 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     const uint32_t base = UINT32_C(0x06000000);
     uint32_t header, grid_offset, section_offset, rows, models, records;
     uint32_t work_size, destination;
+    uint8_t slots[34 * 20], row_links[128];
     if (!ram || ram_size != 0x100000u ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dgn, dgn_size, ram, ram_size) ||
@@ -363,11 +403,13 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
         section_offset < grid_offset + 32768u || section_offset > dgn_size - header ||
         rows < section_offset || rows > work_size || 128u > work_size - rows ||
         models < rows + 128u || models >= work_size || records < models ||
-        records > work_size || 16u > work_size - records ||
+        records > work_size || 16u + 34u * 12u > work_size - records ||
         !work_size || work_size > dgn_size - header ||
         work_size > 0xf0000u - (level_address - base) ||
         (uint32_t)initial_long(dm + 0x5a3c) != UINT32_C(0x06064dd4)) return 0;
     destination = level_address - base;
+    if ((uint32_t)initial_long(dgn + header + records + 4u) != 34u ||
+        !initial_title_placements(dgn + header + records + 16u, 34u, slots, row_links)) return 0;
     /* Preserve the entire source section, including the model and placement
      * records. The row table is cleared by the retail loop at 06015970. */
     {
@@ -383,7 +425,13 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     initial_store_long(ram + destination + 0x30, level_address + models);
     /* The placement records follow their 16-byte source header. */
     initial_store_long(ram + destination + 0x34, level_address + records + 16u);
-    memset(ram + destination + rows, 0xff, 128u);
+    memcpy(ram + destination + rows, row_links, sizeof(row_links));
+    memcpy(ram + 0x64dd4u, slots, sizeof(slots));
+    for (size_t i = 0; i < 34u; ++i) {
+        const uint8_t *slot = slots + i * 20u;
+        size_t cell = (size_t)slot[3] * 64u + slot[2];
+        ram[destination + grid_offset + cell * 8u + 1u] |= 0x40u;
+    }
     initial_store_long(ram + 0x6457c, level_address);
     return 1;
 }

@@ -335,12 +335,13 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         !nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8000))
         goto done;
     if (memcmp(ram + 0xc8000, captured + 0xc8000, 56) ||
-        memcmp(ram + 0xc8308, level + grid, 32768) ||
+        memcmp(ram + 0xc8308, captured + 0xc8308, 32768) ||
+        memcmp(ram + 0xd030c, captured + 0xd030c, 128) ||
+        memcmp(ram + 0x64dd4, captured + 0x64dd4, 34 * 20) ||
         memcmp(ram + 0xd038c, level + 0x800 + 0x838c, 0x8564 - 0x838c) ||
         longword(ram + 0x6457c) != 0x060c8000 ||
         !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,
                                            1, 0x060ff200)) goto done;
-    for (size_t i = 0; i < 128; ++i) if (ram[0xd030c + i] != 0xff) goto done;
     if (!(longword(ram + 0x64568) == longword(captured + 0x64568) &&
         !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
                 ram + 0xff200, 4) &&

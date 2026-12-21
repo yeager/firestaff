@@ -3922,11 +3922,11 @@ the Continue call path.
 `0x06010000` and applies the entry-time BSS clear.
 `nexus_v1_title_initial_stage_terrain` stages the complete LEV00 work
 section at a caller-owned address. It relocates the header pointers,
-clears the 64-entry row table and binds the current-level pointer for the
+reconstructs the 34 S1F slots and their sorted row links, marks the
+corresponding grid cells and binds the current-level pointer for the
 pose initializer. The model and placement records retain their source
-bytes. The retail slot updates that populate the row table and modify grid
-flags remain separate work. The real-data test compares the header with
-Ymir, checks the source records and runs the pose and scene initializers.
+bytes. The real-data test compares the header, grid, row links and slots
+with Ymir, checks the source records and runs the pose and scene initializers.
 Scene publication rejects allocations overlapping the whole work section.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control

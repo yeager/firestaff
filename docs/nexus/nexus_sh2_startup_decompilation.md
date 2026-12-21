@@ -437,4 +437,7 @@ The terrain staging helper now publishes this pointer alongside the
 existing header pointers. The real-data initialization test compares
 the first 28 header bytes with the captured WRAM.
 
-The work area and later header fields still require separate initialization.
+The subsequent reconstruction also resolves the remaining header pointers
+and builds the S1F row links. The startup test compares all 56 header bytes,
+the complete grid, all 64 row entries and the 34 twenty-byte S1F records
+against the retained capture.
