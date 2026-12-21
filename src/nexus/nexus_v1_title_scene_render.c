@@ -173,22 +173,19 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         for (size_t j = 0; j < f->count; ++j)
             if (!f->order[j].before_node || f->order[j].before_node >= in->node_count ||
                 (j && f->order[j].before_node < f->order[j-1].before_node)) return 0;
-        if (!nexus_v1_floor_texture_schedule_from_work_ram(in->dgn, (size_t)in->dgn_size,
-                in->work_ram_high, in->work_ram_size, in->work_ram_scene_verified, in->window,
-                in->nodes, in->node_count, NULL, 0, &expected_count) ||
-            expected_count != f->count || expected_count > SIZE_MAX / sizeof(*expected)) return 0;
-        if (expected_count) {
-            expected = malloc(expected_count * sizeof(*expected));
+        if (f->count) {
+            expected = malloc(f->count * sizeof(*expected));
             if (!expected) return 0;
-            matches = nexus_v1_floor_texture_schedule_from_work_ram(in->dgn, (size_t)in->dgn_size,
-                in->work_ram_high, in->work_ram_size, in->work_ram_scene_verified, in->window,
-                in->nodes, in->node_count, expected, expected_count, &expected_count);
-            if (matches) for (size_t j = 0; j < expected_count; ++j)
-                if (expected[j].record_index != f->order[j].record_index ||
-                    expected[j].before_node != f->order[j].before_node) { matches = 0; break; }
-            free(expected);
-            if (!matches) return 0;
         }
+        matches = nexus_v1_floor_texture_schedule_from_work_ram(in->dgn, (size_t)in->dgn_size,
+            in->work_ram_high, in->work_ram_size, in->work_ram_scene_verified, in->window,
+            in->nodes, in->node_count, expected, f->count, &expected_count) &&
+            expected_count == f->count;
+        if (matches) for (size_t j = 0; j < expected_count; ++j)
+            if (expected[j].record_index != f->order[j].record_index ||
+                expected[j].before_node != f->order[j].before_node) { matches = 0; break; }
+        free(expected);
+        if (!matches) return 0;
     }
     if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
         (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
