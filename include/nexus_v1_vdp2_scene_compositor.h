@@ -85,6 +85,11 @@ int nexus_v1_vdp1_init_platform_vram(const uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_init_platform_system(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint16_t *system_control);
 
+/* Execute the platform block at 06037BEE..06037C74. */
+int nexus_v1_scene_init_platform(uint8_t *work_ram_high, size_t work_ram_size,
+    int scene_verified, uint8_t *vdp1_vram, size_t vdp1_vram_size,
+    uint16_t *system_control);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

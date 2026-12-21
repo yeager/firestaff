@@ -5072,3 +5072,11 @@ the complete 512 KiB VRAM image. The 06086ECC(1) projection updates
 system state and returns the hardware word for 25D00002. Four SH-2
 comparisons check work RAM and that word. The remaining platform
 setup and transfer sequencing still need integration at the title boundary.
+
+The platform scene initializer now joins the verified block from
+06037BEE through 06037C74. It applies the VDP1 VRAM fills, initial
+work-RAM stores, system control projection and VDP2 setup in source
+order. Four SH-2 comparisons check work RAM, the full VDP1 VRAM image
+and the hardware control word. The caller must supply the state at
+the entry boundary. The preceding 06037BD8 prologue and subsequent
+hardware transfers remain separate.

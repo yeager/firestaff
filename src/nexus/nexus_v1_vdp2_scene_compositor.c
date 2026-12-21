@@ -276,6 +276,21 @@ int nexus_v1_vdp2_scene_init_platform_startup(uint8_t *ram, size_t size,
         nexus_v1_vdp2_scene_init_platform_video(ram, size, verified);
 }
 
+int nexus_v1_scene_init_platform(uint8_t *ram, size_t size, int verified,
+    uint8_t *vram, size_t vram_size, uint16_t *system_control)
+{
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U ||
+        !system_control || bus_long(ram + 0x324U)) return 0;
+    /* 06037BEE writes the initial zero values after 06038108. */
+    if (!nexus_v1_vdp1_init_platform_vram(ram, size, verified, vram, vram_size))
+        return 0;
+    memset(ram + 0x80c6cU, 0, 4);
+    memset(ram + 0x79e14U, 0, 4);
+    memset(ram + 0x80c50U, 0, 8);
+    return nexus_v1_vdp2_scene_init_platform_system(ram, size, verified, system_control) &&
+        nexus_v1_vdp2_scene_init_platform_startup(ram, size, verified);
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)
