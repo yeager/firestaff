@@ -897,12 +897,15 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
 }
 
 int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
-    uint8_t *high, size_t size, const uint8_t *dm, size_t dm_size)
+    uint8_t *high, size_t size, const uint8_t *dm, size_t dm_size,
+    uint8_t *vdp1, size_t vdp1_size)
 {
     uint64_t hash = UINT64_C(1469598103934665603);
     if (!phase || *phase != NEXUS_PLATFORM_WAIT_TITLE_POOL || !high ||
-        size != 0x100000U || !dm || dm_size != 555144U ||
-        !separate_ranges(dm, dm_size, high, size)) return 0;
+        size != 0x100000U || !dm || dm_size != 555144U || !vdp1 ||
+        vdp1_size != 0x80000U || !separate_ranges(dm, dm_size, high, size) ||
+        !separate_ranges(dm, dm_size, vdp1, vdp1_size) ||
+        !separate_ranges(high, size, vdp1, vdp1_size)) return 0;
     for (size_t i = 0; i < dm_size; ++i) {
         hash ^= dm[i];
         hash *= UINT64_C(1099511628211);
@@ -917,6 +920,8 @@ int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
         memcpy(high + 0x95200, previous, sizeof(previous));
         return 0;
     }
+    if (!nexus_v1_scene_title_pool_prepare_tables(high, size, vdp1, vdp1_size, 1))
+        return 0;
     /* 06011676 clears the counter and waits for the interrupt handler. */
     memset(high + 0x4b984U, 0, 4);
     *phase = NEXUS_PLATFORM_WAIT_TITLE_VBLANK;

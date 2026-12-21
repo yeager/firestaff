@@ -41,6 +41,11 @@ int nexus_v1_scene_pool_initialize(const uint8_t *header, size_t header_size,
 /* Perform the same reset using validated initialized pool slots from work
  * RAM. This discards the supplied VRAM's free-list history. Other bytes are
  * preserved. The caller must own the VRAM and establish scene ownership. */
+/* Apply the title initializer's work-table clears and VDP1 free head.
+ * The caller owns the work RAM and VDP1 VRAM images. */
+int nexus_v1_scene_title_pool_prepare_tables(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, int verified);
+
 int nexus_v1_scene_pool_initialize_from_work_ram(const uint8_t *ram, size_t size,
     int scene_verified, uint8_t *vram, size_t vram_size, uint32_t *head);
 

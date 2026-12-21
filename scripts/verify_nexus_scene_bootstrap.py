@@ -66,6 +66,17 @@ def main():
                    for i in (0, 2, 4, 6, 8, 10))
     if actual != expected:
         raise ValueError("Title pool dimensions differ")
+    records = int.from_bytes(high[0x951b8:0x951bc], "big")
+    record_base = int.from_bytes(high[0x951b4:0x951b8], "big") - 0x06000000
+    if not 0 <= record_base <= len(high) - records * 10 or any(
+            high[record_base + i * 10:record_base + i * 10 + 2] != bytes(2)
+            for i in range(records)):
+        raise ValueError("Title work records differ")
+    count = int.from_bytes(high[0x951bc:0x951c0], "big")
+    for pointer, size in ((0x951d4, count * 4), (0x951e0, count * 16)):
+        offset = int.from_bytes(high[pointer:pointer + 4], "big") - 0x06000000
+        if not 0 <= offset <= len(high) - size or high[offset:offset + size] != b"\xff" * size:
+            raise ValueError("Title work table fill differs")
     if high[0x4b984:0x4b988] != bytes.fromhex("00000001"):
         raise ValueError("Title VBlank counter differs")
     damaged = bytearray(dm)

@@ -5250,7 +5250,12 @@ After the sprite window reset, the bootstrap requests the authenticated
 DM program for the title pool layout. The pool initializer writes the
 retail dimensions and pointer slots using the VDP1 bus base. The
 bootstrap regression checks the dimensions against the program header.
-The live VDP1 free-list initialization remains a separate operation.
+The bootstrap also prepares the title work records and the VDP1 free
+head. The first word of each ten-byte record is cleared and the two
+associated byte arrays are filled with FF. The caller supplies the VDP1
+VRAM image. The SH-2 regression compares the work tables and free head
+with the retail routines using poisoned initial records. VDP1 hardware
+reset and interrupt scheduling remain separate runtime responsibilities.
 
 The title pool is followed by the counter clear and interrupt wait at
 06011676..06011680. The bootstrap exposes this as result five. The

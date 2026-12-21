@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_prs3_decode.h"
 #include "nexus_v1_memory_arenas.h"
 #include <stdio.h>
@@ -83,6 +84,22 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--pool-layout-probe")) {
+        static uint8_t dm[555144];
+        if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) || fgetc(stdin) != EOF) return 1;
+        memcpy(ram + 0x10000, dm, sizeof(dm));
+        ram[0x95200] = 0x25; ram[0x95201] = 0xc0;
+        if (!nexus_v1_scene_title_pool_layout_initialize(dm, sizeof(dm), ram, sizeof(ram), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--pool-tables-probe")) {
+        static uint8_t vdp1[0x80000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vdp1, 1, sizeof(vdp1), stdin) != sizeof(vdp1) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_title_pool_prepare_tables(ram, sizeof(ram), vdp1, sizeof(vdp1), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vdp1, 1, sizeof(vdp1), stdout) == sizeof(vdp1) ? 0 : 1;
+    }
     if (argc == 3 && !strcmp(argv[1], "--platform-framebuffer-probe")) {
         Nexus_V1_PlatformFramebufferResult result;
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
@@ -149,7 +166,7 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && !strcmp(argv[1], "--bootstrap-probe")) {
         static uint8_t low[0x100000], dm[555144], rhi[5448], rlow[72332];
-        static uint8_t vram[0x80000], aperture[0x3000];
+        static uint8_t vram[0x80000], vdp1[0x80000], aperture[0x3000];
         uint16_t control = 0;
         Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_START;
         if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
@@ -174,10 +191,10 @@ int main(int argc, char **argv)
             }
             if (result == 4) {
                 dm[sizeof(dm) - 1] ^= 1;
-                if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm)) ||
+                if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1)) ||
                     phase != NEXUS_PLATFORM_WAIT_TITLE_POOL) return 1;
                 dm[sizeof(dm) - 1] ^= 1;
-                if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm))) return 1;
+                if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm), vdp1, sizeof(vdp1))) return 1;
                 continue;
             }
             if (result == 3) {

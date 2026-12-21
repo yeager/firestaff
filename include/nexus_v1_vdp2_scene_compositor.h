@@ -252,9 +252,10 @@ typedef struct {
 int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, uint32_t counter);
 
-/* Initialize the title pool from the authenticated program after result 4. */
+/* Initialize the title pool and its work tables after result 4. */
 int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
-    uint8_t *high, size_t high_size, const uint8_t *dm, size_t dm_size);
+    uint8_t *high, size_t high_size, const uint8_t *dm, size_t dm_size,
+    uint8_t *vdp1, size_t vdp1_size);
 
 /* Supply the actual CD driver results after advance returns 3.
  * The next result follows the same convention as bootstrap_advance. */
