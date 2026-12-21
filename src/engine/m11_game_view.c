@@ -60253,6 +60253,12 @@ static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
             state->v1InventoryDragActive=1;state->v1InventoryDragSourceSlotBox=slot;*dragCommitted=1;
             return M11_GAME_INPUT_REDRAW;
         }
+        /* CLIKCHAM.C F0367:27-43 only accepts C016..019 or C020..027
+         * for a different inventory owner. G0455 leaves the rest of the
+         * status box inactive on PC34. */
+        if(m11_dm1_english_input_identity(state) &&
+           !dm1_v1_champion_status_name_hit_pc34(champion,x,y))
+            return M11_GAME_INPUT_IGNORED;
         return m11_set_active_champion(state,command-12)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
     }
     if(command>=28&&command<=57){
@@ -98444,6 +98450,18 @@ static void m11_clear_csb_v1_message_area_source_owned(
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   messageRect.x, messageRect.y,
                   messageRect.w, messageRect.h, M11_COLOR_BLACK);
+    /* F31E F0696 synchronously scrolls and blits C015. The runtime
+     * retains the native bitmap between presentations. */
+    if (boot_profile && boot_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+        boot_profile->runtime.csb_party_text_rows_receipt.amiga_bound &&
+        framebufferWidth >= 320 && framebufferHeight >= 200) {
+        const CSB_AmigaMessageArea *area =
+            &boot_profile->runtime.csb_party_text_rows_receipt.amiga_area;
+        for (int y = 0; y < CSB_AMIGA_MESSAGE_HEIGHT; ++y)
+            memcpy(framebuffer + (size_t)(173 + y) * framebufferWidth,
+                   area->screen[y], CSB_AMIGA_MESSAGE_WIDTH);
+        return;
+    }
 
     /* CSBWin Timer.cpp::ProcessTT_OPENROOM queues a newly visible DB2 on the
      * party square through QuePrintLines.  The runtime receipt contains only

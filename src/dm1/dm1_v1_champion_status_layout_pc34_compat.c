@@ -115,6 +115,13 @@ int dm1_v1_champion_status_name_rect_pc34(
            copy_rect(&r, out);
 }
 
+int dm1_v1_champion_status_name_hit_pc34(int championSlot, int x, int y) {
+    DM1_V1_ChampionStatusRectPc34 r;
+    /* COMMAND.C G0455:202-206 uses inclusive name bounds. */
+    return dm1_v1_champion_status_name_rect_pc34(championSlot, &r) &&
+           x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+
 int dm1_v1_champion_status_name_text_rect_pc34(
     int championSlot,
     DM1_V1_ChampionStatusRectPc34* out) {

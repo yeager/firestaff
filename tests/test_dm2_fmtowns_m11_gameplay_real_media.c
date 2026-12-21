@@ -1936,6 +1936,34 @@ int main(void)
                         interface_palette.palette16);
                     dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
                     dm2_v1_render_ui_chrome(&chrome);
+                    {
+                        const DM2_V1_GdatHudM11Command *figure =
+                            &plan.commands[3];
+                        const DM2_V1_ViewportRect *well =
+                            &plan.commands[0].destination;
+                        int overlap_samples = 0, overlap_matches = 0;
+                        if (figure->pixels && figure->width == 17 &&
+                            figure->height == 17) {
+                            for (int y = 0; y < 17; ++y) {
+                                for (int x = 0; x < 17; ++x) {
+                                    int fx = figure->destination.x + x;
+                                    int fy = figure->destination.y + y;
+                                    uint8_t pixel = figure->pixels[y * 17 + x];
+                                    if (fx < well->x || fx >= well->x + well->w ||
+                                        fy < well->y || fy >= well->y + well->h ||
+                                        pixel >= 16u || pixel == 2u ||
+                                        figure->palette16[pixel] == interface_palette.palette16[0])
+                                        continue;
+                                    ++overlap_samples;
+                                    if (framebuffer[fy * M11_FB_WIDTH + fx] ==
+                                        figure->palette16[pixel]) ++overlap_matches;
+                                }
+                            }
+                        }
+                        check(palette_ready && overlap_samples > 0 &&
+                                  overlap_matches == overlap_samples,
+                              "FM Towns squad figure remains visible over the cleared formation well");
+                    }
                     check(palette_ready && main_key_sample &&
                               status_key_sample &&
                               figure_key_sample &&
@@ -2184,6 +2212,52 @@ int main(void)
                           DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_STATUS_PANE &&
                       dead_plan.commands[2].gdat_field == 1,
                       "FM Towns zero-HP hero keeps formation, selection and death-pane state without active aura");
+                if (dead_plan.valid && dead_plan.command_count == 9) {
+                    DM2_V1_GdatSceneM11CommandPlan scene_plan;
+                    DM2_V1_InterfacePalette palette;
+                    DM2_V1_ViewportState chrome;
+                    const DM2_V1_ViewportRect *well =
+                        &dead_plan.commands[0].destination;
+                    int samples = 0, matches = 0;
+                    memset(&scene_plan, 0, sizeof(scene_plan));
+                    memset(&palette, 0, sizeof(palette));
+                    memset(framebuffer, 0xfe, sizeof(framebuffer));
+                    dm2_v1_viewport_init(&chrome, framebuffer, M11_FB_WIDTH);
+                    dm2_v1_viewport_set_asset_loader(&chrome,
+                        dm2_v1_boot_asset_loader(profile));
+                    chrome.asset_profile = profile;
+                    int scene_ready = dm2_v1_boot_gdat_scene_m11_command_plan(
+                        (DM2_V1_BootProfile *)profile, 2, &scene_plan);
+                    int palette_ready = dm2_v1_boot_interface_palette(
+                        (DM2_V1_BootProfile *)profile, &palette);
+                    chrome.gdat_scene_material_plan = &scene_plan;
+                    dm2_v1_viewport_set_source_materials_required(&chrome, 1);
+                    dm2_v1_viewport_set_hud_party(&chrome, &squad);
+                    dm2_v1_viewport_set_gdat_interface_palette(&chrome,
+                        palette_ready, palette.hash, palette.palette16);
+                    dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &dead_plan);
+                    dm2_v1_render_ui_chrome(&chrome);
+                    for (int y = well->y; y < well->y + well->h; ++y) {
+                        for (int x = well->x; x < well->x + well->w; ++x) {
+                            int covered = 0;
+                            for (int i = 1; i < dead_plan.command_count; ++i) {
+                                const DM2_V1_ViewportRect *r =
+                                    &dead_plan.commands[i].destination;
+                                if (x >= r->x && x < r->x + r->w &&
+                                    y >= r->y && y < r->y + r->h) covered = 1;
+                            }
+                            if (!covered) {
+                                ++samples;
+                                if (framebuffer[y * M11_FB_WIDTH + x] ==
+                                    palette.palette16[0]) ++matches;
+                            }
+                        }
+                    }
+                    check(scene_ready && palette_ready && samples > 0 &&
+                              matches == samples,
+                          "FM Towns dead squad slot clears its source RECT_4F well");
+                    dm2_v1_gdat_scene_m11_command_plan_free(&scene_plan);
+                }
                 dm2_v1_gdat_hud_m11_command_plan_free(&dead_plan);
             }
         }

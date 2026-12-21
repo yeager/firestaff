@@ -66,6 +66,29 @@ int main(void)
         {0x80, 0x40, 0x20, 0x10, 0x08, 0x04},
         {0xfc, 0x00, 0x84, 0x48, 0x30, 0x0c}
     };
+    {
+        /* F31E F0047 creates the row before printing the substring
+         * preceding a line feed. F0696 copies the staged row immediately. */
+        uint8_t font[768] = {0};
+        unsigned bit = (unsigned)'A' * 8u + 3u;
+        font[bit / 8u] = (uint8_t)(0x80u >> (bit % 8u));
+        csb_amiga_message_init(&a);
+        a.screen[7][10] = 9;
+        CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), "\nA", 5, 10));
+        CHECK(a.screen[0][10] == 9 && a.screen[21][0] == 5);
+        CHECK(a.scrolling_lines == -1 && !a.scroll_pending);
+        CHECK(a.expiry_valid[3] && a.expires[3] == 80);
+        before = a;
+        CHECK(!csb_fmtowns_en_message_print(&a, font, sizeof(font) - 1, "A", 5, 10));
+        CHECK(memcmp(&a, &before, sizeof(a)) == 0);
+        csb_amiga_message_expire(&a, 80);
+        CHECK(a.screen[21][0] == 0 && !a.expiry_valid[3]);
+        csb_amiga_message_init(&a);
+        csb_amiga_message_move(&a, 0, 0);
+        CHECK(csb_fmtowns_en_message_print(&a, font, sizeof(font), "A\nA", 5, 10));
+        CHECK(a.screen[7][0] == 5 && a.screen[7][6] == 0);
+        CHECK(a.row == 1 && a.column == 6);
+    }
     csb_amiga_message_init(&a);
     CHECK(a.row == 3 && a.scrolling_lines == -1 && !a.scroll_pending);
     memset(a.screen[25], 7, sizeof(a.screen[25]) * 2);

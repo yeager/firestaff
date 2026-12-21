@@ -9487,3 +9487,7 @@ The live floor-ornament pass now follows ReDMCSB DUNVIEW.C F0108's
 G0076 parity for center footprints at D1 through D3. Other center ornaments
 remain unflipped. Focused tests cover both parities and all side slots.
 Matched original-frame pixel parity remains unverified.
+
+## PC 3.4 champion name hit zones (2026-12-21)
+
+The source input path now limits inventory-owner selection to the champion name hit zone. Empty status-box gaps no longer select the leader. Focused boundary and input tests cover the distinction.

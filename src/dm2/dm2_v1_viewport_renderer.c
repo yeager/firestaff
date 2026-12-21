@@ -11391,20 +11391,30 @@ static int dm2_v1_render_fmtowns_squad_plan(
         }
 
         if (fill_command) {
+            DM2_V1_BootExpandedRectReceipt rect_receipt;
             expected_flags = DM2_V1_GDAT_HUD_M11_TOWNS_FORMATION_FILL;
             expected_rect = 0x4f + relative;
             if (command->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
                 command->gdat_index != 0 || command->gdat_field != 0 ||
                 command->source_state_flags != expected_flags ||
                 command->destination_rect_id != (uint16_t)expected_rect ||
-                command->pixels || command->width || command->height) {
+                command->pixels || command->width || command->height ||
+                !dm2_v1_boot_query_expanded_rect_receipt(
+                    (const DM2_V1_BootProfile *)s->asset_profile,
+                    (uint16_t)expected_rect, &rect_receipt) ||
+                !rect_receipt.valid ||
+                rect_receipt.raw4_hash != command->destination_table_hash ||
+                command->destination.x != rect_receipt.rect.x / 2 ||
+                command->destination.y != rect_receipt.rect.y / 2 ||
+                command->destination.w != rect_receipt.rect.w / 2 ||
+                command->destination.h != rect_receipt.rect.h / 2) {
                 return 0;
             }
-            /* SKProject's DRAW_SQUAD_POS_INTERFACE keeps the F5 squad
-             * background intact and overlays champion icons directly. The
-             * formation rect is retained here as a source-layout receipt,
-             * but painting it with palette index 0 erases that authored F5
-             * material behind each occupied slot. */
+            /* SKProject DRAW_SQUAD_SPELL_AND_LEADER_ICON:1053-1060
+             * clears RECT_4F+relative before the zero-HP return. F5 is
+             * drawn first, then this black well and the live icons. */
+            dm2_v1_fill_rect(s, &command->destination,
+                dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
             ++s->gdat_hud_material_plan_consumed_count;
             ++formation_receipts;
             continue;

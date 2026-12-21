@@ -580,10 +580,35 @@ cleanup:
     view.world.ownsDungeon=0;M11_GameView_Shutdown(&view);
     return ok;
 }
+
+static int status_name_input_case(void)
+{
+    int ok=0;
+    if(!admitted_view_options_with_leader(M12_PRESENTATION_V1_ORIGINAL,
+        M11_GAME_SOURCE_BUILTIN_CATALOG,2,0,0,DIR_NORTH,0,0))return 0;
+    REQUIRE(view.world.party.activeChampionIndex==0);
+    /* F0367/G0455: the gap below the name is not a leader command. */
+    (void)M11_GameView_HandlePointerButton(&view,70,8,DM1_V1_BUTTON_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(&view);
+    (void)M11_GameView_HandlePointerButtonRelease(&view,70,8,DM1_V1_BUTTON_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(&view);
+    REQUIRE(view.world.party.activeChampionIndex==0&&!view.v1InventoryDragActive);
+    (void)M11_GameView_HandlePointerButton(&view,111,6,DM1_V1_BUTTON_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(&view);
+    (void)M11_GameView_HandlePointerButtonRelease(&view,111,6,DM1_V1_BUTTON_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(&view);
+    REQUIRE(view.world.party.activeChampionIndex==1&&!view.v1InventoryDragActive);
+    REQUIRE(!view.world.pc34NativeTimelineFault);
+    ok=1;
+cleanup:
+    view.world.ownsDungeon=0;M11_GameView_Shutdown(&view);
+    return ok;
+}
 int main(void)
 {
     if(!ordering_case())return 1;
 #ifdef DM1_V1_TYPED_COMMAND_METADATA_PC34_COMPAT
+    if(!status_name_input_case())return 1;
     if(!release_case(0)||!release_case(1)||!gated_bound_event_case()||!gated_arrow_bound_event_case()||!legacy_transition_case()||!freeze_ingress_case(0)||!freeze_ingress_case(1)||!rest_close_case()||!eye_consumer_boundary_case()||!icon_owned_release_case(0)||!icon_owned_release_case(1)||!save_modal_case(0)||!save_modal_case(1)||!save_negative_case(0)||!save_negative_case(1)||!terminal_routing_case(1,0)||!terminal_routing_case(1,1)||!terminal_routing_case(2,0)||!terminal_routing_case(3,1)||!terminal_routing_case(4,0)||!terminal_routing_case(5,0)||!terminal_routing_case(5,1))return 1;
 #endif
     puts("M11 source order/host transition/ordinary drop/reserved cleanup PASS");

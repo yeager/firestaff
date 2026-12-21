@@ -212,3 +212,96 @@ int csb_amiga_message_print(CSB_AmigaMessageArea *area,
     *waited_vblanks = waited;
     return 1;
 }
+
+/* ReDMCSB TEXT.C F0045–F0047/F0646, TEXT2.C F0644 and
+ * DRAWMSGA.C F0696 (MEDIA F31E). The pending bitmap is copied only
+ * after the complete F0047 call. */
+static void fmtowns_en_new_row(CSB_AmigaMessageArea *a)
+{
+    if (a->row < 3) {
+        ++a->row;
+        return;
+    }
+    a->scroll_pending = 1;
+    memmove(a->expires, a->expires + 1, 3 * sizeof(a->expires[0]));
+    memmove(a->expiry_valid, a->expiry_valid + 1, 3);
+    a->expiry_valid[3] = 0;
+}
+
+static void fmtowns_en_fragment(CSB_AmigaMessageArea *a, const uint8_t *font,
+    const char *text, size_t count, uint8_t color, uint32_t now)
+{
+    for (size_t i = 0; i < count; ++i) {
+        unsigned ch = (unsigned char)text[i];
+        for (unsigned y = 0; y < 6; ++y) {
+            for (unsigned x = 0; x < 6; ++x) {
+                size_t dx = (size_t)a->column + i * 6u + x;
+                unsigned bit = ch * 8u + 3u + x;
+                if (dx >= 320u || bit >= 1024u) continue;
+                uint8_t value = (font[y * 128u + bit / 8u] &
+                    (0x80u >> (bit % 8u))) ? color & 15u : 0u;
+                if (a->scroll_pending) a->new_row[y][dx] = value;
+                else a->screen[a->row * 7 + y][dx] = value;
+            }
+        }
+    }
+    a->expires[a->row] = now + 70u;
+    a->expiry_valid[a->row] = a->expires[a->row] != UINT32_MAX;
+}
+
+int csb_fmtowns_en_message_print(CSB_AmigaMessageArea *a,
+    const uint8_t *font, size_t font_size, const char *text, uint8_t color,
+    uint32_t now)
+{
+    CSB_AmigaMessageArea next;
+    size_t pos = 0, len = 0;
+    if (!a || !font || font_size != 768u || !text ||
+        a->row < 0 || a->row > 3 || a->column < 0 || a->column > 320 ||
+        a->scrolling_lines != -1) return 0;
+    while (len < 512u && text[len]) {
+        if ((unsigned char)text[len] >= 128u) return 0;
+        ++len;
+    }
+    if (len == 512u) return 0;
+    next = *a;
+    while (pos < len) {
+        size_t end = pos, space = (size_t)-1;
+        int width = 0, available = 320 - next.column;
+        while (end < len && text[end] != '\n') {
+            if (text[end] == ' ') space = end;
+            if (width + 6 >= available) break;
+            width += 6;
+            ++end;
+        }
+        if (end < len && text[end] != '\n') {
+            size_t resume = end;
+            if (space != (size_t)-1) {
+                end = space;
+                resume = space + 1u;
+            }
+            if (resume == pos) return 0;
+            fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
+            fmtowns_en_new_row(&next);
+            next.column = 12;
+            pos = resume;
+        } else if (end < len) {
+            fmtowns_en_new_row(&next);
+            fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
+            next.column = 0;
+            pos = end + 1u;
+        } else {
+            fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
+            next.column += width;
+            pos = end;
+        }
+    }
+    if (next.scroll_pending) {
+        memmove(next.screen[0], next.screen[7], 20u * 320u);
+        memset(next.screen[20], 0, 7u * 320u);
+        memcpy(next.screen[21], next.new_row[0], 6u * 320u);
+        memset(next.new_row, 0, sizeof(next.new_row));
+        next.scroll_pending = 0;
+    }
+    *a = next;
+    return 1;
+}

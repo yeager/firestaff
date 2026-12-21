@@ -2798,3 +2798,7 @@ The PC and FM Towns HUD draws the scaled stat rectangle's black offset shadow
 and colored fill, leaving the remaining source pane visible as in SKProject
 skguidrw.cpp:218-228. A focused raster test covers partial fill and shadow.
 Full original-frame parity remains open.
+
+## FM Towns squad wells (2026-12-21)
+
+SKProject DRAW_SQUAD_SPELL_AND_LEADER_ICON clears RECT_4F plus the slot index before drawing the champion icon. An original-media raster check verifies 30/30 exposed well pixels and preserves 33/33 overlapping opaque icon pixels. The dead-slot check covers all 108 pixels. Full frame parity remains unverified.
