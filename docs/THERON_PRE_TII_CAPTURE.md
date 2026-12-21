@@ -42,3 +42,24 @@ The `theron_v1_native_pretii` test also requires
 registers, checks the native pad adapter, and executes the original
 source-qualified two-byte transfer. It stops at $C203. The test does not
 replay the preceding collision or input decisions.
+
+## Post-transfer instruction comparison
+
+After applying the pre-TII patch, apply
+`mednafen_1.32.1_theron_posttii_diagnostic.patch` with `patch -p1` and
+rebuild Mednafen. Set `FIRESTAFF_THERON_POST_TII` to a new private file
+path when running the motion capture script. The observer writes twenty-two
+instruction-boundary records beginning at $C1FC. A complete capture logs
+`THERON_POST_TII records=22 complete=1`.
+
+Place two captures named `next22a.bin` and `next22b.bin` in a private directory.
+Set `FIRESTAFF_THERON_POST_TII_CAPTURE_DIR` to that directory and
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the original JP ISO when running
+`theron_v1_native_posttii`. The test authenticates the ISO, checks the
+captured instruction windows against it, and compares twenty-one native
+transitions against the captured CPU registers, MPRs and all 8192 RAM bytes.
+It also tests corrupted and truncated copies of each capture.
+
+The comparison reports native cycle counts but does not compare reference
+timing, interrupts or device state. It begins at the captured transfer
+and does not establish the preceding input-to-position path.

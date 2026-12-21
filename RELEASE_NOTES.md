@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Compare native Theron post-transfer state against two original JP captures. Strict gameplay remains partial.
+
+
 - Extend native Theron regional product and draw-return frame coverage. Strict gameplay remains partial.
 
 - Correct native Theron JP builder instruction boundaries and verify the captured pre-TII transfer. Strict gameplay remains partial.

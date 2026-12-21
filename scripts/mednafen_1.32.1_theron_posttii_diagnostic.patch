@@ -1,0 +1,40 @@
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -28,0 +29,35 @@
++
++// Read-only instruction boundary capture. Records are not save states.
++static void TheronPostTii(unsigned pc, const uint8 *ram, uint8 sp,
++                          uint8 a, uint8 x, uint8 y, uint8 p)
++{
++ static FILE *out=nullptr;
++ static unsigned count=0;
++ static bool done=false;
++ if(done) return;
++ const char *path=getenv("FIRESTAFF_THERON_POST_TII");
++ if(!path || !ram) return;
++ if(!out) {
++  if(pc!=0xc1fc || HuCPU.MPR[1]!=0xf8 || HuCPU.MPR[6]!=0x6e ||
++     !HuCPU.FastMap[0x6e] ||
++     memcmp(HuCPU.FastMap[0x6e]+0x1fc,"\x73\xb4\x20\x40\x20\x02\x00",7) ||
++     ram[0x40]!=2 || ram[0x41]!=3 || ram[0xb4]!=1 || ram[0xb5]!=3) return;
++  char input[256];
++  if(!TheronMotionInputSnapshot(input,sizeof(input)) || !strstr(input,"host=0042")) return;
++  out=fopen(path,"wx");
++  if(!out) { done=true; return; }
++  if(fwrite("TPST0001",1,8,out)!=8) { fclose(out); out=nullptr; done=true; return; }
++ }
++ unsigned offset=pc&0x1fff;
++ const uint8 *map=HuCPU.FastMap[HuCPU.MPR[(pc>>13)&7]];
++ uint8 op[7]={};
++ if(map && offset<=0x1ff9) memcpy(op,map+offset,7);
++ uint8 header[]={uint8(pc),uint8(pc>>8),a,x,y,p,sp};
++ bool ok=fwrite(header,1,7,out)==7 && fwrite(HuCPU.MPR,1,8,out)==8 &&
++         fwrite(op,1,7,out)==7 && fwrite(ram,1,8192,out)==8192;
++ ++count;
++ if(!ok || count>=22) {
++  fclose(out); out=nullptr; done=true;
++  fprintf(stderr,"THERON_POST_TII records=%u complete=%u\n",count,unsigned(ok && count==22));
++ }
++}
+@@ -781,0 +817 @@
++    TheronPostTii(GetRealPC(), HU_Page1,HU_S,HU_A,HU_X,HU_Y,observed_p);

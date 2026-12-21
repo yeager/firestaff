@@ -79630,6 +79630,13 @@ endif()
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
     add_executable(test_theron_v1_native_motion_receipt tests/test_theron_v1_native_motion_receipt.c)
     target_link_libraries(test_theron_v1_native_motion_receipt PRIVATE firestaff_theron)
+    add_executable(test_theron_v1_native_posttii tests/test_theron_v1_native_posttii.c)
+    target_link_libraries(test_theron_v1_native_posttii PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_posttii COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POST_COMPARE=$<TARGET_FILE:test_theron_v1_native_posttii>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_posttii.py")
+    set_tests_properties(theron_v1_native_posttii PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_motion_receipt COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt.py")

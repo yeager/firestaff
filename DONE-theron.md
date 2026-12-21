@@ -1,3 +1,9 @@
+## 2026-12-21 — compare native post-transfer state
+
+Two authentic JP captures verify 21 native transitions against CPU registers,
+MPRs and all 8192 RAM bytes. Strict cold replay reaches JP $C640 frame 3381
+and US $B9CB frame 3143 with zero position changes.
+
 ## 2026-12-21 — extend regional builder and draw returns
 
 Original-media tests cover the JP product and US draw-return frames.

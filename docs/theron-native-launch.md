@@ -2,6 +2,9 @@
 
 ## Current verification status
 
+Two authentic JP captures verify 21 native post-transfer transitions against CPU registers, MPRs and all 8192 RAM bytes. Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143 with zero position changes. Timing and devices remain unverified.
+
+
 Original-media tests cover the JP product and US draw-return frames.
 Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143
 with zero position changes.
