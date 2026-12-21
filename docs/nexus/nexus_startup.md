@@ -5514,3 +5514,7 @@ individually verified vertex helper using 247 captured register inputs and
 the final Ymir RAM image. The test checks buffer preservation and rejection
 paths. Its RAM operands are from the final snapshot and may differ from
 their values at the original instruction.
+The projection call's register and stack argument layout is checked by
+`verify_nexus_bounds_projection_call_sh2.py` against the retail 0608A308
+instructions. Camera output uses node +24 and packed screen output uses
+node +28. The verifier executes the call setup and its delay slot.
