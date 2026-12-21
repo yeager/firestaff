@@ -2,6 +2,7 @@
 #define FIRESTAFF_DM1_V1_CENTER_DOOR_RENDER_PC34_COMPAT_H
 
 #include "dm1_v1_door_source_material_pc34_compat.h"
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +47,9 @@ typedef struct DM1_CenterDoorHostMaterialReceiptPc34 {
 int dm1_v1_f0111_animated_door_flip_mask_pc34(
     int currentMapDoorSet, int doorState, int random4,
     int* outRandomDrawConsumed);
+/* Apply F1006/F1030 to the temporary door before F0109 adds special masks. */
+int dm1_v1_f0111_flip_composite_pc34(
+    unsigned char* pixels, size_t capacity, int width, int height, int flipMask);
 
 /* Map a door-state clipped source coordinate through F0111's final
  * whole-temporary-bitmap flip.  The flip is intentionally relative to the

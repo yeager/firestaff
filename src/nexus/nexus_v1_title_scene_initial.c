@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_saturn_position.h"
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_flat_grid_geometry.h"
@@ -126,12 +127,8 @@ int nexus_v1_title_initial_position(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size)) return 0;
     /* 06021076..06021090 writes the stack position. The vertical
      * constant at 06021128 belongs to the caller's source record. */
-    memcpy(position, control + 4, 4);
-    position[4] = control[8];
-    memcpy(position + 8, control + 12, 4);
-    memcpy(position + 12, control + 16, 4);
-    memcpy(position + 16, dm + 0x11128, 4);
-    return 1;
+    return nexus_v1_saturn_position_argument(control, control_size,
+        initial_long(dm + 0x11128), position, position_size);
 }
 
 int nexus_v1_title_initial_pose_pointers(const uint8_t *dm, size_t size,

@@ -1,5 +1,5 @@
 #include "nexus_v1_scene_face_flags.h"
-#include "nexus_v1_face_visibility.h"
+#include "nexus_v1_scene_vertex.h"
 
 static void vector_words(const Nexus_V1_DgnStructure3Vector *v, int32_t out[3])
 {
@@ -25,12 +25,11 @@ int nexus_v1_scene_geometry_face_flags(
             if (faces[i].vertex_indexes[corner] >= v) return 0;
     }
     for (i = 0; i < n; ++i) {
-        int32_t source[3], normal[3], first[3], second[3];
+        int32_t source[3], first[3], second[3];
         vector_words(&normals[i], source);
         vector_words(&camera_vertices[faces[i].vertex_indexes[0]], first);
         vector_words(&camera_vertices[faces[i].vertex_indexes[1]], second);
-        nexus_v1_face_transform_normal(matrix, source, normal);
-        nexus_v1_face_visibility_flags(normal, direction, first, second, &flags[i]);
+        nexus_v1_scene_normal_code(matrix, source, direction, first, second, &flags[i]);
     }
     return 1;
 }

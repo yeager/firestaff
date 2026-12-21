@@ -37,6 +37,45 @@ static uint16_t rd16le(const uint8_t *p) {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
 }
 
+/* ReDMCSB DUNVIEW.C F0107 and COORD.C F0635: C737 centers the
+ * 32x29 C026 portrait in the native wall zone. The F31 C696 records
+ * resolve to (96,35); C10 (1 in the F31 bitmap) is transparent.
+ * Compare the entire destination, including padding and clipped edges. */
+static void assert_real_f31_wall_portraits(const uint8_t *data, size_t size)
+{
+    uint8_t layout[10000], atlas[256 * 87];
+    uint8_t actual[240 * 136], expected[240 * 136];
+    CSB_V1_FmtownsItemDecodeReceipt lr, ar;
+    int x, y;
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(data, size, 696, layout,
+            sizeof(layout), &lr) ||
+        !csb_v1_fmtowns_graphics_decode_item(data, size, 26, atlas,
+            sizeof(atlas), &ar) || ar.width != 256 || ar.height != 87) {
+        ASSERT(0, "F31 C696/C026 original records decode");
+        return;
+    }
+    ASSERT(csb_v1_media720_f0635_object_origin(layout, lr.stream_byte_count,
+               737, 32, 29, 0, 0, &x, &y) && x == 96 && y == 35,
+           "F31 C737 resolves to the native portrait origin");
+    for (int p = 0; p < 24; ++p) {
+        for (int clipped = 0; clipped < 2; ++clipped) {
+            int w = clipped ? 110 : 224, h = clipped ? 48 : 136;
+            memset(actual, 0x55, sizeof(actual));
+            memset(expected, 0x55, sizeof(expected));
+            for (int row = 0; row < 29 && 35 + row < h; ++row)
+                for (int col = 0; col < 32 && 96 + col < w; ++col) {
+                    uint8_t pixel = atlas[((p / 8) * 29 + row) * 256 +
+                                          (p % 8) * 32 + col];
+                    if (pixel != 1) expected[(35 + row) * 240 + 96 + col] = pixel;
+                }
+            csb_v1_fmtowns_f0107_wall_portrait_blit(layout, lr.stream_byte_count,
+                p, atlas, 256, 87, 256, actual, w, h, 240);
+            ASSERT(memcmp(actual, expected, sizeof(actual)) == 0,
+                   "F31 F0107 original portrait matches C737 clipping and mask");
+        }
+    }
+}
+
 static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
                                               const char *edition, int japanese)
 {
@@ -99,6 +138,38 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
            csb_v1_fmtowns_entrance_primary_command_at_point(
                raw, item.stream_byte_count, 294, 199) == 0,
            "F31 C411 uses the native bottom-left credits anchor");
+    {
+        uint8_t buttons[14 * 39], screen[320 * 200];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int decoded = csb_v1_fmtowns_graphics_decode_item(
+            data, size, 11u, buttons, sizeof(buttons), &receipt);
+        ASSERT(decoded && receipt.width == 14 && receipt.height == 39,
+               "F31 C011 contains the three native button rows");
+        if (decoded && receipt.width == 14 && receipt.height == 39) {
+            ASSERT(memcmp(buttons, buttons + 14 * 13, 14 * 13) != 0,
+                   "F31 Enter and Resume button rows have distinct pixels");
+            for (int resume = 0; resume <= 1; ++resume) {
+                int x0 = 243, y0 = (japanese ? 44 : 46) + 32 * resume;
+                int matches = 1;
+                memset(screen, 0xff, sizeof(screen));
+                if (!csb_v1_fmtowns_entrance_button_blit(
+                        raw, item.stream_byte_count, buttons, 14, 39,
+                        resume, screen, sizeof(screen))) matches = 0;
+                for (int y = 0; matches && y < 200; ++y) {
+                    for (int x = 0; x < 320; ++x) {
+                        uint8_t expected = 0xff;
+                        if (x >= x0 && x < x0 + 14 && y >= y0 && y < y0 + 13)
+                            expected = buttons[(resume * 13 + y - y0) * 14 + x - x0];
+                        if (screen[y * 320 + x] != expected) {
+                            matches = 0;
+                            break;
+                        }
+                    }
+                }
+                ASSERT(matches, "F31 native C435/C436 blits match original C011 pixels");
+            }
+        }
+    }
     {
         uint8_t credits[320 * 200];
         CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -363,6 +434,7 @@ static void test_real_data(void) {
     ASSERT(receipt.payload_fnv1a != 0, "EN payload hash non-zero");
     assert_real_f31_inventory_layout(data, size,
                                      "EN retail C696 is a 9160-byte raw record", 0);
+    assert_real_f31_wall_portraits(data, size);
 
     /* ReDMCSB TEXT.C:2019-2022 opens M653 with NOT_EXPANDED.  Exercise the
      * same raw record path M11 uses rather than accidentally covering it via
@@ -456,6 +528,7 @@ static void test_real_data(void) {
         ASSERT(receipt.item_count == 728, "JP has 728 items");
         assert_real_f31_inventory_layout(data, size,
                                          "JP retail C696 is a 9160-byte raw record", 1);
+        assert_real_f31_wall_portraits(data, size);
         {
             uint8_t raw_font[768];
             CSB_V1_FmtownsItemDecodeReceipt raw_receipt;

@@ -132,6 +132,26 @@ void nexus_champion_recalc_load(Nexus_V1_Champion *c) {
     c->load = total;
     c->attributes |= NEXUS_ATTR_LOAD_CHANGED;
 }
+int nexus_v1_champion_pool_recalc_load(Nexus_V1_ChampionPool *pool)
+{
+    if (!pool || pool->champion_count < 0 ||
+        pool->champion_count > NEXUS_MAX_CHAMPIONS || nexus_itemdef_count() <= 0)
+        return 0;
+    for (int i = 0; i < pool->champion_count; ++i) {
+        const Nexus_V1_Champion *c = &pool->champions[i];
+        for (int j = 0; j < NEXUS_INVENTORY_SLOTS; ++j)
+            if (c->inventory[j] != 0xffU && !nexus_itemdef_get(c->inventory[j]))
+                return 0;
+        for (int j = 0; j < NEXUS_SLOT_COUNT; ++j)
+            if (c->slots[j] < -1 ||
+                (c->slots[j] >= 0 && !nexus_itemdef_get(c->slots[j])))
+                return 0;
+    }
+    for (int i = 0; i < pool->champion_count; ++i)
+        nexus_champion_recalc_load(&pool->champions[i]);
+    return 1;
+}
+
 #if defined(FIRESTAFF_NEXUS_TEST_FIXTURE)
 static const struct { const char *ascii; const char *jp; int cls; int hp; int sta; int mp; int str; int dex; int wis; int vit; } g_nexus_roster[] = {
     {"Syra",      "\xe3\x82\xb7\xe3\x83\xa9", NEXUS_CLASS_FIGHTER, 70, 55, 15, 55, 40, 25, 50},
@@ -172,6 +192,32 @@ void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool) {
 /* DMWeb DMNDataFileDecoder.vbs: DecodeRES/PLRD reads 20 records.  Each
  * record is 6 TABL character indices, three BE16 values (health, stamina,
  * mana), twelve attribute bytes, and twenty BE16 equipment values. */
+int nexus_v1_champion_set_saturn_name(Nexus_V1_Champion *champion,
+    const uint8_t indices[6], const uint8_t *source, size_t source_size)
+{
+    Nexus_V1_ResDecodeResult resources;
+    const Nexus_V1_ResEntry *tabl;
+    uint8_t raw[6];
+    uint16_t codes[6];
+    if (!champion || !indices || !source || source_size > INT_MAX ||
+        !nexus_v1_res_decode(source, (int)source_size, &resources) ||
+        !(tabl = nexus_v1_res_find(&resources, "TABL", 0)) ||
+        tabl->size < 8U + 216U * 2U || memcmp(source + tabl->offset, "TABL", 4))
+        return 0;
+    memcpy(raw, indices, sizeof(raw));
+    for (unsigned i = 0; i < 6U; ++i) {
+        const uint8_t *entry;
+        if (raw[i] >= 216U) return 0;
+        entry = source + tabl->offset + 8U + (size_t)raw[i] * 2U;
+        codes[i] = (uint16_t)((uint16_t)entry[0] << 8 | entry[1]);
+    }
+    memcpy(champion->name_tabl_index, raw, sizeof(raw));
+    memcpy(champion->name_tabl_code, codes, sizeof(codes));
+    memset(champion->name_ascii, 0, sizeof(champion->name_ascii));
+    memset(champion->name_jp, 0, sizeof(champion->name_jp));
+    return 1;
+}
+
 int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
                                          const uint8_t *source,
                                          size_t source_size) {
@@ -268,19 +314,15 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
         c->portrait_index = i;
         for (j = 0; j < 30; ++j) c->inventory[j] = 0xffU;
         for (j = 0; j < NEXUS_SLOT_COUNT; ++j) c->slots[j] = -1;
-        /* The 64-byte PLRD row has only 40 bytes after offset 24. The
-         * existing four-byte-stride item reads therefore fit ten entries;
-         * the eleventh slot would read the next row (or CRET on the final
-         * row). Keep that destination empty until a source-bound mapping is
-         * available. */
-        for (j = 0; j < (64 - 24) / 4 && j < NEXUS_SLOT_COUNT; ++j) {
+        /* Preserve the final three PLRD words in host inventory storage
+         * without assigning them equipment semantics. */
+        for (j = 0; j < (64 - 24) / 4; ++j) {
             uint16_t item = (uint16_t)(((uint16_t)r[24U + 4U * (unsigned)j] << 8) |
                                        r[25U + 4U * (unsigned)j]);
-            c->slots[j] = item == 0xffffU ? -1 : (int)item;
+            int slot = nexus_v1_saturn_equipment_slot((unsigned)j);
+            if (slot >= 0) c->slots[slot] = item == 0xffffU ? -1 : (int)item;
+            else if (item <= 0xfeU) c->inventory[j - 7] = (uint8_t)item;
         }
-        /* The 40-byte tail does not establish separate backpack offsets.
-         * Leave inventory empty rather than leaking bytes from the next
-         * champion/resource into runtime state. */
         c->load = 0; c->max_load = nexus_champion_get_maximum_load(c);
         c->attributes = NEXUS_ATTR_STATISTICS;
     }
@@ -288,6 +330,15 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
     pool->party_count = 0; pool->leader_index = -1;
     *out_pool = candidate;
     return 1;
+}
+
+int nexus_v1_saturn_equipment_slot(unsigned ordinal)
+{
+    static const int slots[] = {
+        NEXUS_SLOT_WEAPON, NEXUS_SLOT_OFFHAND, NEXUS_SLOT_TORSO,
+        NEXUS_SLOT_FEET, NEXUS_SLOT_HANDS, NEXUS_SLOT_SHIELD, NEXUS_SLOT_LEGS
+    };
+    return ordinal < sizeof(slots) / sizeof(slots[0]) ? slots[ordinal] : -1;
 }
 
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index) {
@@ -701,7 +752,7 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
     p = rd32(p, &magic);
     p = rd32(p, &version);
     if (magic != NEXUS_CHAMPION_POOL_SAVE_MAGIC) return -2;
-    if (version != 1 && version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
+    if (version != 1 && version != 2 && version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
 
     /* Pool header */
     p = rd32(p, (uint32_t *)&pool->champion_count);
@@ -763,9 +814,10 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
         /* inventory(30) */
         for (j = 0; j < 30; j++)
             c->inventory[j] = (int8_t)*p++;
-        /* equipment slots(9×4) */
+        /* Older saves reserve slot 0 and have no offhand. */
         for (j = 0; j < NEXUS_SLOT_COUNT; j++)
             p = rd32(p, (uint32_t *)&c->slots[j]);
+        if (version < 3) c->slots[NEXUS_SLOT_OFFHAND] = -1;
         memset(c->name_tabl_index, 0, sizeof(c->name_tabl_index));
         memset(c->name_tabl_code, 0, sizeof(c->name_tabl_code));
         c->luck = 0;

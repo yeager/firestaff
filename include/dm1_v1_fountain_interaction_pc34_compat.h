@@ -51,6 +51,9 @@ typedef struct DM1V1FountainResultPc34Compat {
  * This policy gates bare-hand drinking only, not filling or sensor touch. */
 int DM1V1_Fountain_AllowsBareHandDrinkForGraphicsMd5(const char* graphicsMd5);
 
+/* Viewport-relative C05 zone for the PC 3.4 English front fountain. */
+int DM1V1_Fountain_PointInFrontWallZonePc34Compat(int x, int y);
+
 int DM1V1_Fountain_EvaluateFrontWallClickPc34Compat(
     DM1V1FountainClickInputPc34Compat input,
     DM1V1FountainResultPc34Compat* outResult);

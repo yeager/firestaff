@@ -131,6 +131,26 @@ def main():
 
 def verify_endpoints(ram, native, node_native):
     start, stop = 0x06089e32, 0x06089e8e
+    # Replay the untouched retail snapshot before exercising signed edge cases.
+    # The caller loads the two lower words at 06089E2E and 06089E30.
+    machine = ContextMachine(ram)
+    machine.r[12], machine.r[13] = 0x06096924, 0x06096954
+    machine.r[4] = machine.read(machine.r[13] + 12, 4)
+    machine.r[5] = machine.read(machine.r[12] + 12, 4)
+    machine.run(start, {stop})
+    expected = bytearray(ram)
+    for pc, addr, width, value in machine.stores:
+        expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+    words = [int.from_bytes(ram[offset:offset+4], "big", signed=True)
+             for offset in (0x96930, 0x96960, 0x96934, 0x96964)]
+    if (int.from_bytes(expected[0x970c0:0x970c4], "big", signed=True),
+            int.from_bytes(expected[0x970c4:0x970c8], "big", signed=True)) != (
+            min(words[:2]), max(words[2:])):
+        raise ValueError("Retail snapshot endpoint selection differs from SH-2")
+    if node_native:
+        dest = ctypes.create_string_buffer(ram, len(ram))
+        if not node_native(dest, len(ram), 1) or dest.raw != expected:
+            raise ValueError("Native retail snapshot endpoint selection differs from SH-2")
     a = int.from_bytes(ram[0x970c8:0x970cc], "big", signed=True)
     b = int.from_bytes(ram[0x970cc:0x970d0], "big", signed=True)
     for lower_a, lower_b, upper_a, upper_b in (

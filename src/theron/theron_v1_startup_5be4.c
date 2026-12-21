@@ -27,6 +27,18 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
   eq(b,st(sp,d+14),0x69) && sw(b,sp,d+15,jp?0x4204:0x4207) &&
   sw(b,sp,d+17,0x403f);
 }
+/* Low bitmap lookup retains the local $5B60 return and saved X. */
+static bool low_bitmap_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
+{
+ static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+  0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ if(!sw(b,sp,d+1u,0x5b7e) || !sw(b,sp,d+4u,0xc66c) ||
+    !sw(b,sp,d+6u,0xdbac)) return false;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!eq(b,st(sp,d+8u+i),outer[i])) return false;
+ return eq(b,0x5b7c,0x20) && eq(b,0x5b7d,0xe4) && eq(b,0x5b7e,0x5b) &&
+  eq(b,0xc66a,0x20) && eq(b,0xc66b,0x60) && eq(b,0xc66c,0x5b);
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v?0u:2u)); }
 static void cmp(TheronV1ColdCpu *c,uint8_t v)
@@ -72,7 +84,8 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
   0xc9,0xfa,0xd0,0x02,0x80,0x04,0xc9,0xfa,0xd0,0x07,0x20,0xa6,0x52,
   0xf0,0x02,0xe6,0x8a,0xa5,0x8a,0x60
  };
- uint16_t base=jp?0x5c1f:0x5c21, callsite=jp?0xd81e:0xd831;
+ bool low=jp && cpu->sp==0xe7u && b->mpr[5]==0x70u;
+ uint16_t base=jp?0x5c1f:0x5c21, callsite=low?0x5b7c:jp?0xd81e:0xd831;
  unsigned off=(uint16_t)(cpu->pc-base),len=0;
  switch(off) {
  case 0: case 2: case 7: case 9: case 14: case 16: case 18:
@@ -85,8 +98,8 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
  case 83: len=1; break;
  default: return false;
  }
- if(cpu->sp!=0xf0 || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
-    !frame(b,cpu->sp,2,jp) || !eq(b,callsite,0x20) ||
+ if((!low && cpu->sp!=0xf0) || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
+    !(low?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,2,jp)) || !eq(b,callsite,0x20) ||
     !eq(b,callsite+1,0xe4u+(jp?0u:2u)) || !eq(b,callsite+2,0x5b))
   return false;
  const uint8_t *code=jp?jp_code:us_code;
@@ -189,8 +202,10 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
   *cpu=c; return true;
  }
  if(selected && (cpu->pc==tail || cpu->pc==tail+2u)) {
-  if(cpu->sp!=0xf0u || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
-   !frame(b,cpu->sp,2,jp) ||
+  bool low=jp && cpu->sp==0xe7u && b->mpr[5]==0x70u;
+  if(low) callsite=0x5b7cu;
+  if((!low && cpu->sp!=0xf0u) || !sw(b,cpu->sp,1,(uint16_t)(callsite+2u)) ||
+   !(low?low_bitmap_frame(b,cpu->sp,0):frame(b,cpu->sp,2,jp)) ||
    !eq(b,callsite,0x20) || !eq(b,callsite+1,jp?0xe4:0xe6) || !eq(b,callsite+2,0x5b) ||
    !eq(b,tail,0xa5) || !eq(b,tail+1,0x8a) || !eq(b,tail+2,0x60)) return false;
   TheronV1ColdCpu c=*cpu;

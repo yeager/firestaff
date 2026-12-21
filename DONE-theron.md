@@ -1,4 +1,355 @@
+## 2026-12-21 — compare native facing selection and collision gate
+
+Two authentic JP captures per path verify 121 transitions to $C4DC
+and 123 transitions to $C4E0, including CPU, MPR, main RAM and final CD RAM.
+
+## 2026-12-21 — extend regional row and caller handoffs
+
+Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8
+frame 3143 with zero position changes. The native JP row setup and first
+clocked transfer and the US clip caller have focused bridge coverage.
+
+## 2026-12-21 — compare native facing return
+
+Two authentic JP captures verify 115 transitions through $5104 to $C4A3,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native facing handoff
+
+Two authentic JP captures verify 108 transitions through $C48E to $5104,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native main copy
+
+Two authentic JP captures verify 101 transitions through $C14E to $C48E,
+including CPU, MPR, main RAM and final physical CD RAM. The main-init PLP
+preserves the observed status byte.
+
+## 2026-12-21 — compare native main branch
+
+Two authentic JP captures verify 97 transitions through $C446 to $C14E,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — extend regional startup handoffs
+
+The JP low startup gateway and mapper cover the $C640, $C643, $4B1D,
+$4B29/$4B3F, $4505, $4B11, $B920, $5981 and $B92A paths. The US wait-draw continuation reaches
+$C200 after the clocked transfer. Composed original-media bridge tests
+cover the live stack and reject corrupted frames.
+
+## 2026-12-21 — compare native main selection
+
+Two authentic JP captures verify 93 transitions through $C446, including
+CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare the post-lookup continuation
+
+Two authentic JP captures verify 87 native transitions through $C332,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native tile lookup
+
+Two authentic JP captures verify 79 native transitions through $50FD,
+including CPU, MPR, main RAM and final physical CD RAM.
+
+## 2026-12-21 — compare native post-transfer state
+
+Two authentic JP captures verify 21 native transitions against CPU registers,
+MPRs and all 8192 RAM bytes. Strict cold replay reaches JP $C640 frame 3381
+and US $B9CB frame 3143 with zero position changes.
+
+## 2026-12-21 — extend regional builder and draw returns
+
+Original-media tests cover the JP product and US draw-return frames.
+Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143
+with zero position changes.
+
+## 2026-12-21 — validate JP builder boundaries and captured TII
+
+Original-media tests cover the corrected JP builder and product return.
+Two private pre-TII captures exercise the native transfer with captured RAM and
+registers. Strict cold replay reaches JP $C640 frame 3381 and US $B9CB
+frame 3143 with zero position changes.
+
+## 2026-12-21 — validate regional inline and draw handoffs
+
+Original-media tests cover the JP inline handoff and US draw return.
+Strict cold replay reaches JP $453A frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate the JP VBlank wait continuation
+
+Original-media tests cover the source-qualified wait and return to $C63D.
+Strict cold replay reaches JP $C63D frame 3381 and US $B9CB frame 3143 with
+zero position changes. The replay verifier rejects source changes during a run.
+
+## 2026-12-21 — validate regional dispatch and nested return
+
+Original-media tests cover the JP continuation and the US nested dispatch frame.
+Strict cold replay reaches JP $4629 frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate regional restore continuations
+
+Original-media tests cover the JP continuation and third US dispatch frame.
+Strict cold replay reaches JP $D237 frame 3381 and US $DB6E frame 3143 with
+zero position changes.
+
 ## 2026-12-20 — extend live outline dispatch and menu initialization
+
+## 2026-12-21 — validate the direct mapper and third restore
+
+Original-media tests cover the JP direct mapper and the third US restore.
+Strict cold replay reaches JP $46D2 frame 3381 and US $DB68 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate the third US display handoff
+
+Original-media tests cover the third US display tail and inline handoff.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A1 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — extend nested regional handoffs
+
+Original-media tests cover the JP bank-$6B handoff and US inline return.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A6 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate regional far entry and captured US copy
+
+Original-media tests cover the JP far-call entry and the US reverse-copy
+fixture using values captured from the original replay. Strict cold replay
+reaches JP $D765 frame 3381 and US $D185 frame 3143 with zero position changes.
+
+## 2026-12-21 — validate captured row return and US reverse copy
+
+The authenticated JP dungeon snapshot now follows a complete native tile
+row through $C1F4, including 500 VDC writes across eight subsequent tiles.
+Strict cold replay reaches JP $53EF frame 3381 and US $D185 frame 3143
+with zero position changes.
+
+## 2026-12-21 — validate captured VDC and cursor continuation
+
+The private JP dungeon snapshot now exercises the native tile address, VDC
+kernel and cursor return through $C525. The kernel performs 23 VDC writes
+and the cursor performs 30. Strict cold replay remains partial at JP $53EF
+frame 3381 and US $D1EF frame 3143 with zero position changes.
+
+## 2026-12-21 — extend regional startup frame ownership
+
+Original-media tests cover the JP startup frame and US display continuation.
+Strict cold replay reaches JP $53EF frame 3381 and US $D1EF frame 3143 with
+zero position changes.
+
+## 2026-12-21 — extend regional startup continuations
+
+Original-media tests cover the JP startup continuation and US display return.
+Strict cold replay reaches JP $5BE9 frame 3381 and US $5E78 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate captured tile address and regional returns
+
+The authenticated JP dungeon capture reaches $C70D in 564 native cycles
+with seven verified VDC writes. Strict cold replay reaches JP $53EF and
+US $D1E8 with zero position changes.
+
+## 2026-12-21 — validate JP tile continuation and US glyph return
+
+The private JP dungeon state now covers the native tile-plane continuation
+through $C6B2. Original-media tests cover the US glyph return. Strict replay
+reaches JP $C66A frame 3381 and US $D0EA frame 3143 with zero movement.
+
+## 2026-12-21 — validate native tile helper against a dungeon state
+
+The optional private-state test executes the native $C603 helper from the
+authenticated JP dungeon capture and checks its 31-cycle return. Strict cold
+replay remains partial at JP $C64E and US $A110.
+
+## 2026-12-21 — validate repeated JP tile frames
+
+Original-media tests cover the repeated tile frame. Strict replay reaches
+JP $C64E frame 3381 and US $A110 frame 3143 with zero position changes.
+
+## 2026-12-21 — validate JP slot and US nested glyph
+
+Original-media tests cover the JP $C242 handoff and US nested glyph entry.
+Strict replay reaches JP $C522 frame 3380 and US $A110 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate US selected glyph continuation
+
+Original-media tests cover the US selected glyph return and nested handoff.
+Strict replay reaches US $D1CE frame 3143 and JP $C522 frame 3380 with
+zero position changes. Debug receipts now identify the rejecting source line.
+
+## 2026-12-21 — validate JP inline return
+
+Original-media tests cover the $4911/$4912 return through $4622 to $DB85.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate JP slot and far resume
+
+Original-media tests cover JP slot handoffs and the guarded far resume.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate JP copy entry and US address return
+
+Original-media tests cover the next JP copy handoff and US far return.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate JP render entry and US far return
+
+Original-media tests cover JP $C612/$C64D and the US far glyph frame.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate JP tile setup and US glyph return
+
+Original-media tests cover JP $C597 setup and US $A110 glyph frames.
+Strict replay reaches JP $C64D frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate JP tile and US address frames
+
+Original-media tests cover JP $C1E5 and US $A110. Strict replay reaches
+JP $C597 frame 3380 and US $A110 frame 3143 with zero position changes.
+
+## 2026-12-21 — validate JP clip and US pixel frames
+
+Original-media tests cover JP $C247 and US $5E60. Strict replay reaches
+JP $C1E5 frame 3380 and US $A110 frame 3143 with zero position changes.
+
+## 2026-12-21 — validate configured native debug media
+
+The debug runtime check now fails when a configured original archive is
+missing. Receipt tooling tests and JP/US native debug launches pass.
+Strict replay remains at JP $C247 and US $D0EA with zero position changes.
+
+## 2026-12-21 — validate the US drawing tail
+
+Original-media tests cover the US $D1AA drawing tail. Strict replay reaches
+JP $C247 frame 3380 and US $D0EA frame 3143 with zero position changes.
+
+## 2026-12-21 — validate regional drawing handoffs
+
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+JP $C247 frame 3380 and US $D1AA frame 3143 with zero position changes.
+The native debug launch passed after restoring the original ZIP files on
+the verification host.
+
+## 2026-12-21 — validate regional drawing setup
+
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+both addresses at frames 3380 and 3143 respectively, with zero position
+changes.
+
+## 2026-12-21 — validate JP nested clip and US returns
+
+Original-media tests cover JP $C200 and US $D15D with the updated timed
+handoff assertion. Strict replay reaches JP $C247 frame 3380 and US
+$D15D frame 3143 with zero position changes.
+
+## 2026-12-21 — validate nested regional returns
+
+Original-media tests cover JP $C200 and US $D15D with the corrected JP
+return test. Strict replay reaches both addresses at frames 3380 and 3143
+respectively, with zero position changes.
+
+## 2026-12-21 — validate JP nested drawing and US return paths
+
+Original-media tests cover JP $C1DF through the nested transfer and US
+second-frame returns. Strict replay reaches JP $C200 frame 3380 and US
+$457E frame 3143 with zero position changes.
+
+## 2026-12-21 — validate JP visibility selection
+
+Original-media tests cover JP $C1DF routing and visibility selection through
+$C446. Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143
+with zero position changes.
+
+## 2026-12-21 — validate the live JP mapper route
+
+Original-media tests cover the JP $44FB wrapper and nested index handoffs.
+Strict replay reaches JP $C1DF frame 3380 and US $5A76 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate regional pixel and glyph returns
+
+Original-media tests cover JP $B9CD/$4904 and the US second caller.
+Strict replay reaches JP $44FB frame 3378 and US $5A76 frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate nested JP and US caller paths
+
+Original-media tests cover JP $C1DF/$4904 and the second US glyph return.
+Strict replay stops at JP $44FB frame 3378 and US $5E7B frame 3143 with
+zero position changes.
+
+## 2026-12-21 — validate the second US glyph caller
+
+Original-media tests cover JP $C141 and $B9A1 and the second US
+$A319 caller. Strict replay stops at JP $44FB frame 3378 and US $5E7B
+frame 3143 with zero position changes.
+
+## 2026-12-21 — validate the JP pixel and initialization continuations
+
+Original-media tests cover JP $C141 and $B8C3/$B985 handoffs.
+Strict replay stops at JP $44FB frame 3378 and US $A319 frame 3143
+with zero position changes.
+
+## 2026-12-21 — validate regional startup continuations
+
+Original-media tests cover JP $48FC/$48A8/$B920 and US glyph
+continuations. Strict replay stops at JP $44FB frame 3378 and US $A319
+frame 3143 with zero position changes.
+
+## 2026-12-21 — validate the JP live caller
+
+Original-media tests cover the JP $48A8 caller handoff and US glyph
+return. Strict replay reaches JP $48A8 at frame 3380 and US $A319 at
+frame 3143 with zero position changes.
+
+## 2026-12-21 — validate the JP mapper continuation
+
+Original-media tests cover the JP $4505 handoff and US glyph return.
+Strict replay reaches JP $4505 at frame 3380 and US $A319 at frame 3143
+with zero position changes.
+
+## 2026-12-21 — validate native runtime waits
+
+Original-media tests cover the JP $48B5 handoff and US glyph return.
+Scripted runtime waits use native gameplay readiness. Strict replay reaches
+JP $48B5 at frame 3380 and US $A319 at frame 3143 with zero position changes.
+
+## 2026-12-21 — expose the native runtime snapshot
+
+The runtime probe reports the native session, CPU phase, PC, stack and
+gameplay readiness. Original-media debug launches validate the snapshot
+for JP and US. Strict replay remains at JP $45DD and US $A319 with zero
+position changes.
+
+## 2026-12-21 — validate the live JP far gateways
+
+Original-media tests cover the selected JP far gateways. Strict replay
+reaches JP $45DD at frame 3380 and US $A319 at frame 3143 with zero
+position changes. The SDL keyboard route diagnostic still reports that
+no dungeon loaded.
+
+## 2026-12-21 — validate the selected glyph return fixture
+
+Original-media bridge tests cover the selected glyph return with its
+saved wrapper context. Strict replay remains at JP $DB80 (frame 3380)
+and US $A319 (frame 3143), with zero position changes.
+
+## 2026-12-21 — validate the live JP dispatch
+
+Original-media tests cover the selected JP bank return and dispatch.
+Strict replay reaches JP $DB80 at frame 3380 and US $A319 at frame 3143
+with zero position changes. Native movement and game-driven save and
+reload remain unverified.
 
 ## 2026-12-21 — validate the live JP bank return
 
@@ -17003,3 +17354,55 @@ pointer-short tests pass. The CDDA suite verifies JP subchannel symbols and
 FIFO timing against the original disc layout. The selected display wrappers
 have composed original-media coverage. Strict replay remains at JP $5A74
 (frame 3379) and US $BACD (frame 3142), with zero position changes.
+
+## 2026-12-21 — native scene far handoff and regional startup returns
+
+The JP scene command carries the timed collision path into the $6E:$D156
+far handoff. Two original-media captures compare 181 instruction boundaries,
+including CPU, mapper and main RAM, with physical CD RAM at the handoff.
+The US startup restores its dynamic mapper frame after $4918 and resumes
+the $DB98 prefix. The JP startup follows the $B8FF stride and $B948 row
+return through the selected pixel writer. Native gameplay beyond the far
+handoff and party movement remain unverified.
+
+## 2026-12-21 — timed helper and US startup continuation
+
+The JP far target executes the source-qualified $D156 helper and returns
+to $D15A. An original-media capture compares 214 transitions with CPU,
+mapper, main RAM and final physical CD RAM. The US $DB98 continuation
+preserves the dynamic frame through the selected branch and JSR handoff.
+Strict replay reaches JP $B9A1 and US $C3F8 with no position changes.
+
+## 2026-12-21 — native scene scan and regional startup continuations
+
+The JP far helper, timed TII and selected scan prefix have original-media
+comparisons through $D17E. The transfer uses the native clocked owner.
+Regional startup tests cover the US $DB98 branch and subcall, and the JP
+nested and direct pixel paths through the $B95B mask handoff. Full native
+movement and the remaining scan branches still need verification.
+
+## 2026-12-21 — native collision scan return
+
+The selected JP scan uses the live position arrays and collision flags.
+The authentic trace compares 256 transitions through the $D1B7 return
+to $4578, including CPU, mapper, main RAM and final physical CD RAM.
+The strict cold replay remains partial and has no position changes.
+
+The JP $4578 restore and timed transfer now have a source owner through
+$4622. The US $DBB6/$DBC6 far route and JP $B95B bitmap tail have
+source-qualified startup handoffs. The composed startup tests cover both regional paths.
+
+The JP far helper now returns from $4622 through $C554 with a timed
+memory transfer. The US $D1F2 inline helper returns to $D1F6.
+
+The JP collision helper continues through the second far call to $C559.
+The US startup path remains at the $D1F2 inline helper return.
+
+The JP slot check now follows the returned frame through $C576. An
+original-media capture matches 446 native transitions, including CPU,
+mapper, main RAM and final physical CD RAM. Alternate slot branches
+remain separate handoffs.
+
+The selected JP slot now reaches the $C14E copy entry after its $C160
+branch. A second original-media capture matches 452 transitions through
+the setup, including the live stack and final physical CD RAM.

@@ -45,11 +45,23 @@ static void test_large_elapsed_time_saturates(void)
            UINT64_MAX);
 }
 
+static void test_present_consumes_retrace_wait(void)
+{
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(0u, 0u) == 15u);
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(15u, 23u) == 6u);
+    /* A 60 Hz host present can already have crossed the source retrace. */
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(0u, 17u) == 0u);
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(17u, 34u) == 0u);
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(50u, 58u) == 0u);
+    assert(DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(15u, 14u) == 14u);
+}
+
 int main(void)
 {
     test_rational_retrace_deadlines();
     test_missed_retraces_wait_for_a_future_tick();
     test_large_elapsed_time_saturates();
+    test_present_consumes_retrace_wait();
     puts("PASS dm1_v1_vga_retrace_timing");
     return 0;
 }

@@ -952,7 +952,9 @@ static int verify_retail_movement(const char *path, int level, const char *md5)
         nexus_v1_dgn_structure1_layout(&layout, bytes, (int)size) ||
         !layout.structure1c.valid)
         goto done;
-    engine->source = NEXUS_SRC_ISO;
+    /* This grid test exercises the compatibility movement path. Retail movement
+     * requires a bound Saturn pose and is checked separately. */
+    engine->source = NEXUS_SRC_NONE;
     engine->level_loaded = 1;
     for (y = 0; y < engine->current_level.height; ++y) {
         for (x = 0; x < engine->current_level.width; ++x) {
@@ -1119,6 +1121,7 @@ static int verify_retail_probes(const char *path, const uint8_t *dm, size_t dm_s
         const uint16_t retained[5] = {0x11, 0x22, 0x33, 0x44, 0x55};
         uint16_t secondary[5];
         Nexus_V1_SaturnLevelProbes actual;
+        Nexus_V1_SaturnProbeResolution resolution, unchanged;
         uint32_t expected_response, response = 0x12345678U;
         if (!nexus_v1_level_saturn_collision_probes(level, origin, sizeof(origin),
                 dm, dm_size, 0, 0, 0x9000, &actual)) goto done;
@@ -1128,9 +1131,17 @@ static int verify_retail_probes(const char *path, const uint8_t *dm, size_t dm_s
             secondary[a] = actual.hits[a] == -1 ? retained[a] : actual.secondary[a];
         if (!nexus_v1_saturn_collision_response(actual.hits, 5, secondary, 0,
                 0xffff, actual.initial_status, &expected_response) ||
+            !nexus_v1_saturn_resolve_level_probes(&actual, retained, 0, 0xffff,
+                &resolution) || resolution.response != expected_response ||
+            memcmp(resolution.secondary, secondary, sizeof(secondary)) ||
             !nexus_v1_level_saturn_collision_response(level, origin, sizeof(origin),
                 dm, dm_size, 0, 0, 0x9000, retained, 0xffff, &response) ||
             response != expected_response) goto done;
+        unchanged = resolution;
+        if (nexus_v1_saturn_resolve_level_probes(&actual, NULL, 0, 0xffff,
+                &resolution) || resolution.response != unchanged.response ||
+            memcmp(resolution.secondary, unchanged.secondary,
+                sizeof(resolution.secondary))) goto done;
         response = 0x12345678U;
         if (nexus_v1_level_saturn_collision_response(level, origin, sizeof(origin),
                 dm, 0, 0, 0, 0x9000, retained, 0xffff, &response) ||
@@ -1313,6 +1324,15 @@ int main(int argc, char **argv)
         return verify_probe_stream(argv[2], argv[3]);
     if (argc == 4 && !strcmp(argv[1], "--response-stream"))
         return verify_response_stream(argv[2], argv[3]);
+    if (argc == 4 && !strcmp(argv[1], "--probe-resolution")) {
+        size_t size = 0;
+        uint8_t *dm = read_file(argv[2], &size);
+        int ok = dm && asset_memory_matches_md5(dm, size,
+            "e88d60859f65f08fa622e1992b02280f") && verify_retail_probes(argv[3], dm, size);
+        free(dm);
+        if (ok) puts("Nexus authentic probe resolution: PASS");
+        return ok ? 0 : 1;
+    }
     if (argc > 4) {
         fprintf(stderr, "usage: %s [authentic-DM.BIN [authentic-LEV01.DGN [level-directory]]]\n", argv[0]);
         return 2;

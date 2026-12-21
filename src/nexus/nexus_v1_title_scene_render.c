@@ -7,6 +7,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+int nexus_v1_title_scene_bind_floor_textures(Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dm, size_t dm_size, const Nexus_V1_SceneCamera *camera,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_FloorTextureOrder *order, size_t capacity, Nexus_V1_FloorTextureBinding *binding)
+{
+    if (!scene) return 0;
+    if (!scene->bind_live_floor_textures) return 1;
+    if (!scene->live_grid_required || scene->floor_textures || scene->dgn_size <= 0 ||
+        !nexus_v1_floor_texture_bind(scene->dgn, (size_t)scene->dgn_size, dm, dm_size,
+            scene->work_ram_high, scene->work_ram_size, scene->work_ram_scene_verified,
+            scene->window, scene->nodes, scene->node_count, camera, camera_parent, scene_parent,
+            order, capacity, binding)) return 0;
+    scene->floor_textures = &binding->render;
+    return 1;
+}
+
 static uint32_t render_long(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
@@ -88,7 +104,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderInput shadow_scene;
     uint8_t shadow_registers[0x120];
     HudDrawContext hud_draw;
-    size_t i;
+    size_t i, floor_cursor = 0;
     int32_t grid_near_depth = 0, grid_far_depth = 0;
     int grid_near_valid = 0;
     const uint8_t *live_grid = NULL, *ceiling_ids = NULL;
@@ -138,6 +154,39 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
     if (in->live_grid_required && !render_live_grid(in, &live_grid, &ceiling_ids)) return 0;
+    if (in->floor_textures) {
+        const Nexus_V1_FloorTextureRenderInput *f = in->floor_textures;
+        Nexus_V1_FloorTextureOrder *expected = NULL;
+        size_t expected_count = 0;
+        int matches;
+        if (!in->live_grid_required || !in->work_ram_scene_verified || !in->window ||
+            !f->live.verified || !f->live.dm || !f->live.parent_world || !f->live.camera_view ||
+            f->live.ram != in->work_ram_high || f->live.ram_size != in->work_ram_size ||
+            f->live.dgn != in->dgn || f->live.dgn_size != (size_t)in->dgn_size ||
+            f->node_count != in->node_count || f->count > UINT16_MAX ||
+            (f->count && !f->order) || f->window.x != in->window->x ||
+            f->window.z != in->window->z || f->window.width != in->window->width ||
+            f->window.height != in->window->height || !in->candidates->bank.descriptors ||
+            in->candidates->bank.descriptors != in->bank->descriptors ||
+            in->candidates->bank.first != in->bank->first ||
+            in->candidates->bank.count != in->bank->count) return 0;
+        for (size_t j = 0; j < f->count; ++j)
+            if (!f->order[j].before_node || f->order[j].before_node >= in->node_count ||
+                (j && f->order[j].before_node < f->order[j-1].before_node)) return 0;
+        if (f->count) {
+            expected = malloc(f->count * sizeof(*expected));
+            if (!expected) return 0;
+        }
+        matches = nexus_v1_floor_texture_schedule_from_work_ram(in->dgn, (size_t)in->dgn_size,
+            in->work_ram_high, in->work_ram_size, in->work_ram_scene_verified, in->window,
+            in->nodes, in->node_count, expected, f->count, &expected_count) &&
+            expected_count == f->count;
+        if (matches) for (size_t j = 0; j < expected_count; ++j)
+            if (expected[j].record_index != f->order[j].record_index ||
+                expected[j].before_node != f->order[j].before_node) { matches = 0; break; }
+        free(expected);
+        if (!matches) return 0;
+    }
     if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
         (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
     if ((ws->clear_projection_per_node || ws->clear_projection_per_frame) &&
@@ -152,6 +201,29 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     }
     for (i = 0; i < in->node_count; ++i) {
         size_t vertices, faces, count;
+        while (in->floor_textures && floor_cursor < in->floor_textures->count &&
+               in->floor_textures->order[floor_cursor].before_node == i) {
+            Nexus_V1_FloorTextureLiveInput live = in->floor_textures->live;
+            size_t first = ws->queue->count;
+            if (ws->clear_projection_per_node) {
+                size_t n = ws->projection->projected_vertex_capacity;
+                memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
+                memset(ws->projection->screen, 0, n * sizeof(*ws->projection->screen));
+            }
+            live.record_index = in->floor_textures->order[floor_cursor++].record_index;
+            live.node_index = (uint32_t)i;
+            live.direction = in->direction;
+            live.depth_min = in->depth_min; live.depth_max = in->depth_max;
+            live.scale_x = in->scale_x; live.scale_y = in->scale_y;
+            live.dividend_x = in->dividend_x; live.dividend_y = in->dividend_y;
+            live.backfaces_enabled = in->backfaces_enabled;
+            live.depth_mode = in->depth_mode; live.near_depth = in->near_depth;
+            live.shift = in->depth_shift;
+            if (!nexus_v1_floor_texture_enqueue_live(&live, ws->projection, in->candidates,
+                    ws->queue) || (gameplay_receipt && !include_grid_depths(ws->queue, first,
+                    in->depth_mode, &grid_near_depth, &grid_far_depth, &grid_near_valid))) return 0;
+            ++result.nodes;
+        }
         if (ws->clear_projection_per_node) {
             size_t n = ws->projection->projected_vertex_capacity;
             memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
@@ -305,7 +377,11 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 bound.line_register_count = in->gameplay_line_count;
                 bound.line_registers_verified = in->gameplay_lines_verified;
             }
-            if (bound.party_count) {
+            if (in->magic_ring) {
+                if (!nexus_v1_hud_scene_compose_magic(frame, &bound,
+                        bound.party_count ? &hud_draw.receipt : NULL,
+                        in->magic_ring->menu, in->magic_ring->menu_size, &composed)) return 0;
+            } else if (bound.party_count) {
                 if (!nexus_v1_hud_scene_compose_after_marker(frame, &bound,
                         &hud_draw.receipt, &composed)) return 0;
             } else if (!nexus_v1_hud_scene_compose(frame, &bound, &composed)) return 0;
@@ -656,6 +732,8 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_SceneCamera next_camera;
     Nexus_V1_SceneWindow next_window;
     Nexus_V1_TitleSceneRenderInput scene;
+    Nexus_V1_FloorTextureBinding floor_binding;
+    Nexus_V1_FloorTextureOrder floor_order[NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY];
     size_t count = 0;
     if (!frame || !scene_template || !scene_template->dgn ||
         scene_template->dgn_size <= 0 || !workspace || !workspace->queue ||
@@ -676,6 +754,9 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     scene.nodes = transforms;
     scene.node_count = count;
     scene.window = &next_window;
+    if (!nexus_v1_title_scene_bind_floor_textures(&scene, dm, dm_size, &next_camera,
+            camera_parent, scene_parent, floor_order, NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY,
+            &floor_binding)) return 0;
     if (!nexus_v1_gameplay_scene_render(frame, &scene, workspace, receipt)) return 0;
     *camera = next_camera;
     *window = next_window;

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check validation of native replay receipts without game data."""
 import importlib.util
+import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import sys
 import unittest
@@ -53,6 +56,61 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(replay.executable_digest(binary),
                              "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 
+    def test_source_change_invalidates_replay_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            source = root / "src/theron/example.c"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"initial")
+            expected = provenance.source_digest(root)
+            self.assertTrue(replay.source_unchanged(root, expected))
+            source.write_bytes(b"changed")
+            self.assertFalse(replay.source_unchanged(root, expected))
+            source.unlink()
+            (root / provenance.REQUIRED[0]).unlink()
+            self.assertFalse(replay.source_unchanged(root, expected))
+
+    def test_replay_stops_if_source_changes_during_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            source = root / "src/theron/example.c"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"initial")
+            expected = provenance.source_digest(root)
+            executable = root / "replay"
+            executable.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\nfrom pathlib import Path\n"
+                f"if '--build-provenance' in sys.argv: print({json.dumps(expected)!r})\n"
+                f"else: Path({str(source)!r}).write_bytes(b'changed')\n",
+                encoding="utf-8",
+            )
+            executable.chmod(0o700)
+            media = root / "media"
+            media.write_bytes(b"fixture")
+            env = dict(os.environ, FIRESTAFF_THERON_SYSCARD3_RAW=str(media),
+                       FIRESTAFF_THERON_JP_ZIP=str(media),
+                       FIRESTAFF_THERON_US_ZIP=str(media))
+            output = root / "receipts"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/verify_theron_native_replay.py"),
+                 "--executable", str(executable), "--source-root", str(root),
+                 "--output-dir", str(output)],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            receipts = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(receipts), 1)
+            self.assertEqual(receipts[0]["error"], "native source changed during replay")
+
     def test_stop_diagnostics_keep_last_eight_pcs(self):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "probe.log"
@@ -96,6 +154,7 @@ class ReceiptTests(unittest.TestCase):
             log.write_text(
                 "WORLD bridge boundary phase=6 startup=0 pc=ba56 sp=e7 p=10 "
                 "mpr3=6b mpr6=69 irq=0 ram-graphics=0 vector=0000\n"
+                "WORLD bridge boundary-site line=1234 clip-phase=27 scene-phase=6\n"
                 "WORLD bridge registers a=14 x=02 y=14 mpr=ff f8 68 6b 69 70 69 00\n"
                 "WORLD bridge zero-page 01..04=59 4e 56 ba sprite-far=0 "
                 "c7-sprite=0 scene=0 low-jp=0\n"
@@ -103,6 +162,7 @@ class ReceiptTests(unittest.TestCase):
                 "transfer=1 src=2f2c dst=20a7 index=3 len=21\n", encoding="utf-8")
             bridge = replay.replay_receipt(log)["bridge"]
         self.assertEqual(bridge["pc"], "BA56")
+        self.assertEqual(bridge["site"], {"line": 1234, "clip_phase": 27, "scene_phase": 6})
         self.assertEqual(bridge["registers"], {"a": "14", "x": "02", "y": "14"})
         self.assertEqual(bridge["mpr"], ["FF", "F8", "68", "6B", "69", "70", "69", "00"])
         self.assertEqual(bridge["zero_page_01_04"], ["59", "4E", "56", "BA"])
@@ -245,6 +305,23 @@ class ReceiptTests(unittest.TestCase):
             receipt = replay.replay_receipt(log)
         self.assertEqual(receipt["us_motion"],
                          {"copies": 2, "bad": False, "matched": True})
+
+
+class NativeDebugMediaTests(unittest.TestCase):
+    def test_configured_missing_media_fails_instead_of_skipping(self):
+        script = ROOT / "tests/test_theron_v1_native_debug_runtime.py"
+        missing = ROOT / "tests/__missing_theron_original__.zip"
+        self.assertFalse(missing.exists())
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("FIRESTAFF_THERON_")}
+        for region in ("JP", "US"):
+            with self.subTest(region=region):
+                selected = dict(env, **{f"FIRESTAFF_THERON_{region}_ZIP": str(missing)})
+                result = subprocess.run([sys.executable, str(script), "unused"],
+                                        env=selected, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"configured {region.lower()} native media is unavailable",
+                              result.stderr)
 
 
 if __name__ == "__main__":

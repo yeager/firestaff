@@ -1775,10 +1775,10 @@ static void dm2_v1_fill_rect(DM2_V1_ViewportState *s,
  * transparent, alternating the row phase.  The indexed Towns framebuffer
  * uses the mounted interface palette, so the equivalent source colour is
  * palette entry COLOR_BLACK; this is not a host opacity or flat fill. */
-static void dm2_v1_apply_source_gray_overlay(
-    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
+int dm2_v1_viewport_apply_gray_overlay_pixels(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
+    const DM2_V1_InterfaceRect *group)
 {
-    DM2_V1_InterfaceRect group;
     uint8_t black;
     int local_x;
     int local_y;
@@ -1788,20 +1788,13 @@ static void dm2_v1_apply_source_gray_overlay(
     int x1;
     int y1;
 
-    if (!s || !s->framebuffer || !s->asset_profile || !rect ||
-        !s->gdat_interface_palette_ready ||
-        rect->w <= 0 || rect->h <= 0) {
-        return;
-    }
-    /* DRAW_GRAY_OVERLAY offsets the rectangle into button group 2 before
-     * _44c8_1aca computes its initial phase from the group bitmap stride.
-     * QUERY_EXPANDED_RECT(11) follows the scaled RAW4 anchor chain. */
-    if (!dm2_v1_boot_query_scale_rect(
-            (const DM2_V1_BootProfile *)s->asset_profile,
-            11u, 10000, 10000, &group) || group.w <= 0) return;
-    local_x = rect->x - group.x;
-    local_y = rect->y - group.y;
-    phase = (local_y ^ (local_y * group.w + local_x)) & 1;
+    if (!s || !s->framebuffer || !rect || !group ||
+        !s->gdat_interface_palette_ready || rect->w <= 0 ||
+        rect->h <= 0 || group->w <= 0) return 0;
+    /* DRAW_GRAY_OVERLAY computes its initial phase in the source group. */
+    local_x = rect->x - group->x;
+    local_y = rect->y - group->y;
+    phase = (local_y ^ (local_y * group->w + local_x)) & 1;
     black = s->gdat_interface_palette16[0];
     x0 = rect->x < 0 ? 0 : rect->x;
     y0 = rect->y < 0 ? 0 : rect->y;
@@ -1820,6 +1813,41 @@ static void dm2_v1_apply_source_gray_overlay(
         }
     }
     ++s->gdat_interface_palette_consumed_count;
+    return 1;
+}
+
+static void dm2_v1_apply_source_gray_overlay(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect)
+{
+    DM2_V1_InterfaceRect group;
+    if (!s || !s->asset_profile ||
+        !dm2_v1_boot_query_scale_rect(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            11u, 10000, 10000, &group)) return;
+    (void)dm2_v1_viewport_apply_gray_overlay_pixels(s, rect, &group);
+}
+
+static int dm2_v1_render_source_sleeping_squad_overlay(DM2_V1_ViewportState *s)
+{
+    DM2_V1_BootExpandedRectReceipt panel;
+    DM2_V1_InterfaceRect group;
+    DM2_V1_ViewportRect rect;
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    /* DRAW_SQUAD_POS_INTERFACE uses expanded RECT_47 in button group 2.
+     * The viewport stores the source anchor in doubled coordinates but
+     * retains the native bitmap dimensions, as in the squad backdrop. */
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &panel) ||
+        !panel.valid || !panel.receipt_hash ||
+        panel.rect.x < 0 || panel.rect.y < 0 ||
+        (panel.rect.x & 1) || (panel.rect.y & 1) ||
+        !dm2_v1_boot_query_scale_rect(profile, 11u, 10000, 10000, &group))
+        return 0;
+    rect = (DM2_V1_ViewportRect){
+        panel.rect.x / 2, panel.rect.y / 2, panel.rect.w, panel.rect.h
+    };
+    return dm2_v1_viewport_apply_gray_overlay_pixels(s, &rect, &group);
 }
 
 /* ── Initialization ───────────────────────────────────────────────── */
@@ -5322,6 +5350,11 @@ static int dm2_v1_render_source_teleporters_at_pass(
     return s->asset_teleporter_drawn_count != before;
 }
 
+static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
+    DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
+    int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
+    int src_y, int src_w, int src_h, int src_stride, int transparent_color,
+    int flip_mirror, int *consumed_count, const uint8_t *map);
 static void dm2_v1_blit_scaled_material_bitmap_region_ex(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
@@ -6090,11 +6123,11 @@ static void dm2_v1_blit_scaled_material_bitmap_region(
  * same dtPalIRGB/dtPalette16 binding as dungeon materials. Keep this as a
  * distinct primitive so ordinary fallback pixels cannot be counted as GDAT
  * palette consumption. */
-static void dm2_v1_blit_scaled_material_bitmap_region_ex(
+static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
     int src_y, int src_w, int src_h, int src_stride, int transparent_color,
-    int flip_mirror, int *consumed_count)
+    int flip_mirror, int *consumed_count, const uint8_t *map)
 {
     if (!s || !dst || !src || dst_stride <= 0 || dst_w <= 0 || dst_h <= 0 ||
         src_w <= 0 || src_h <= 0 || src_stride <= 0) return;
@@ -6114,10 +6147,21 @@ static void dm2_v1_blit_scaled_material_bitmap_region_ex(
             if (transparent_color >= 0 && pixel == (uint8_t)transparent_color) {
                 continue;
             }
-            dst[fy * dst_stride + fx] =
+            dst[fy * dst_stride + fx] = map ? map[pixel] :
                 dm2_v1_material_palette_color(s, pixel, consumed_count);
         }
     }
+}
+
+static void dm2_v1_blit_scaled_material_bitmap_region_ex(
+    DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
+    int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
+    int src_y, int src_w, int src_h, int src_stride, int transparent_color,
+    int flip_mirror, int *consumed_count)
+{
+    dm2_v1_blit_scaled_material_bitmap_region_mapped(s, dst, dst_stride,
+        dst_x, dst_y, dst_w, dst_h, src, src_x, src_y, src_w, src_h,
+        src_stride, transparent_color, flip_mirror, consumed_count, NULL);
 }
 
 int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
@@ -6143,7 +6187,8 @@ int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
 static void dm2_v1_blit_scene_plane_clipped(
     DM2_V1_ViewportState *s, uint8_t *dst, int stride,
     int x, int y, int width, int height, const uint8_t *pixels,
-    int source_stride, int clip_top, int clip_bottom, int mirror)
+    int source_stride, int clip_top, int clip_bottom, int mirror,
+    const uint8_t *map)
 {
     DM2_V1_ViewportRect plane = {x, y, width, height}, clipped;
     int source_y = 0;
@@ -6152,10 +6197,10 @@ static void dm2_v1_blit_scene_plane_clipped(
     /* SKULLWIN c_gui_vp.cpp TRIM_BLIT_RECT (7439-7452) changes the
      * clip window. c_xrect.cpp QUERY_BLIT_RECT (439 onward) adjusts
      * the source origin to match, leaving the source scale unchanged. */
-    dm2_v1_blit_scaled_material_bitmap_region_ex(s, dst, stride,
+    dm2_v1_blit_scaled_material_bitmap_region_mapped(s, dst, stride,
         clipped.x, clipped.y, clipped.w, clipped.h, pixels, 0, source_y,
         clipped.w, clipped.h, source_stride, -1, mirror,
-        &s->gdat_material_palette_floor_ceiling_consumed_count);
+        &s->gdat_material_palette_floor_ceiling_consumed_count, map);
 }
 
 static int dm2_v1_prepare_map_chip_frame(int src_w,
@@ -7489,6 +7534,16 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
                 return;
             }
+            if ((floor->lit_palette256_hash &&
+                 floor->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                     floor->lit_palette256, 256, 1, 256)) ||
+                (ceiling->lit_palette256_hash &&
+                 ceiling->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                     ceiling->lit_palette256, 256, 1, 256))) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
+                return;
+            }
             if (floor->decoded_hash !=
                     dm2_v1_gdat_scene_m11_command_pixel_hash(floor) ||
                 ceiling->decoded_hash !=
@@ -7684,7 +7739,9 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
             dm2_v1_blit_scene_plane_clipped(s, vp, stride,
                 ceiling_x, ceiling_y, ceiling_w_dst, ceiling_h, ceiling_pixels,
                 ceiling_stride > 0 ? ceiling_stride : ceiling_w,
-                0, DM2_GFX_BACKBUFFER_H - ceiling_trim, ceiling_mirror);
+                0, DM2_GFX_BACKBUFFER_H - ceiling_trim, ceiling_mirror,
+                s->gdat_scene_material_plan->commands[1].lit_palette256_hash
+                    ? s->gdat_scene_material_plan->commands[1].lit_palette256 : NULL);
         } else {
             /* Focused legacy tests intentionally provide a repeatable
              * texture callback rather than a source RECT_700 transaction. */
@@ -7759,7 +7816,9 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
             dm2_v1_blit_scene_plane_clipped(s, vp, stride,
                 floor_x, floor_y, floor_w_dst, floor_h, floor_pixels,
                 floor_stride > 0 ? floor_stride : floor_w,
-                floor_trim, DM2_GFX_BACKBUFFER_H, floor_mirror);
+                floor_trim, DM2_GFX_BACKBUFFER_H, floor_mirror,
+                s->gdat_scene_material_plan->commands[0].lit_palette256_hash
+                    ? s->gdat_scene_material_plan->commands[0].lit_palette256 : NULL);
         } else {
             dm2_v1_blit_tiled_material_bitmap(s,
                                      vp, stride, floor_x, floor_y,
@@ -11228,6 +11287,51 @@ static int dm2_v1_render_fmtowns_command_slot_button(DM2_V1_ViewportState *s)
     return 1;
 }
 
+/* SKWINDOS/dm2bya.cpp:2515-2521 paints both opaque command-slot
+ * pictures before the name. The DOS images carry their own local palettes. */
+static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
+{
+    static const int fields[2] = {20, 14};
+    static const uint16_t rects[2] = {0x3cu, 0x3bu};
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer)
+        return 0;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        int width = 0, height = 0;
+        int16_t sx = 0, sy = 0;
+        uint8_t palette[16];
+        uint32_t hash = 0u;
+        uint8_t *pixels;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i], palette,
+                &hash) || !hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (format != DM2_IMG_FMT_IMG3 || width != (i == 0 ? 74 : 17) ||
+            height != 9 || !dm2_v1_boot_query_blit_rect_details(
+                (const DM2_V1_BootProfile *)s->asset_profile, rects[i],
+                width, height, &rect, &sx, &sy) || sx < 0 || sy < 0 ||
+            rect.w <= 0 || rect.h <= 0 || sx + rect.w > width ||
+            sy + rect.h > height || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > DM2_VP_WIDTH ||
+            rect.y + rect.h > dm2_v1_viewport_draw_height(s)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t pixel = pixels[(sy + y) * width + sx + x];
+                s->framebuffer[(rect.y + y) * s->fb_stride + rect.x + x] =
+                    pixel < 16u ? palette[pixel] : pixel;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    return 1;
+}
+
 /* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
  * 3-stat rows into the active viewport bitmap. This is separate from the
  * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
@@ -11237,10 +11341,10 @@ static int dm2_v1_render_hud_local_stat_string(
 {
     DM2_V1_SkprojectTextMetricsReceipt metrics;
     DM2_V1_InterfaceRect rect;
-    const int glyph_height = 5;
+    const int query_height = 5;
+    const int glyph_height = 6;
     const int glyph_width = 5;
     const int glyph_advance = 6;
-    const int top_adjust = 1; /* baseline y+4, then gfxstrw3(1)-height+1(-4) */
     size_t length = 0u;
     if (!s || !text || !s->asset_profile || !s->gdat_interface_font_rows ||
         !s->gdat_interface_font_hash) return 0;
@@ -11248,7 +11352,7 @@ static int dm2_v1_render_hud_local_stat_string(
     if (!length || length >= 16u ||
         !dm2_v1_skproject_query_str_metrics(text, &metrics) ||
         !metrics.valid || metrics.width != (int)(length * glyph_advance - 1) ||
-        metrics.height != glyph_height ||
+        metrics.height != query_height ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(
             (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
             metrics.width, metrics.height, &rect) ||
@@ -11271,7 +11375,7 @@ static int dm2_v1_render_hud_local_stat_string(
                     if (bits & (0x10u >> column)) {
                         DM2_V1_ViewportRect pixel = {
                             rect.x + (int)glyph * glyph_advance + column + dx,
-                            rect.y + top_adjust + row + dy, 1, 1 };
+                            rect.y + row + dy, 1, 1 };
                         dm2_v1_fill_rect(s, &pixel, color);
                     }
                 }
@@ -11279,6 +11383,67 @@ static int dm2_v1_render_hud_local_stat_string(
         }
     }
     s->gdat_interface_font_consumed_count += (int)length;
+    return 1;
+}
+
+/* SKWINSPX skguidr5.cpp:4555-4591 draws the food/water and ability
+ * indicators after the selected living hero's stat text. The source blits
+ * INTERFACE_GENERAL/2/{4,5} at the expanded rectangles with color key 12. */
+static int dm2_v1_render_hud_status_indicators(DM2_V1_ViewportState *s)
+{
+    uint8_t fields[2];
+    static const uint16_t rect_ids[2] = {0x221u, 0x222u};
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer ||
+        !dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
+        return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i], palette,
+                &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            width <= 0 || height <= 0 ||
+            /* DM2_guidraw_2405_011f uses the source's 16x16 query
+             * dimensions, then inflates by one on every edge. */
+            !dm2_v1_boot_query_blit_rect_details(profile, rect_ids[i],
+                16, 16, &rect, NULL, NULL) ||
+            rect.w <= 0 || rect.h <= 0 || rect.w + 2 > width ||
+            rect.h + 2 > height) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        --rect.x;
+        --rect.y;
+        rect.w += 2;
+        rect.h += 2;
+        /* DRAW_DIALOGUE_PARTS_PICT always starts at source (0,0). */
+        for (int y = 0; y < rect.h; ++y) {
+            int dy = rect.y + y;
+            if (dy < 0 || dy >= dm2_v1_viewport_draw_height(s)) continue;
+            for (int x = 0; x < rect.w; ++x) {
+                int dx = rect.x + x;
+                uint8_t pixel = pixels[y * width + x];
+                if (dx < 0 || dx >= DM2_VP_WIDTH || pixel == 12u) continue;
+                if (pixel >= 16u) {
+                    dm2_v1_asset_free_pixels(pixels);
+                    return 0;
+                }
+                s->framebuffer[dy * s->fb_stride + dx] = palette[pixel];
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
     return 1;
 }
 
@@ -11292,6 +11457,7 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
         profile->platform != DM2_PLATFORM_PC_FR &&
+        profile->platform != DM2_PLATFORM_PC_JEWEL &&
         !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
           s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
@@ -11322,6 +11488,11 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
                                               draw.stamina.text) ||
         !dm2_v1_render_hud_local_stat_string(s, draw.mana.rect_no,
                                               draw.mana.text)) return 0;
+    /* Towns' native panel has a different presentation path. */
+    if ((profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+        !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
 
@@ -11943,6 +12114,81 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
     return 1;
 }
 
+/* SKWINSPX v5 skguidrw.cpp:5126-5147 draws an enchanted hero's
+ * aura immediately after that hero's formation figure. This is separate
+ * from DRAW_PLAYER_ATTACK_DIR's selected-hero aura at offset 94. */
+static int dm2_v1_render_formation_aura(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    const DM2_V1_HudChampionState *hero, int relative)
+{
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int16_t source_x = 0, source_y = 0;
+    int width = 0, height = 0;
+    uint8_t palette[16], *pixels;
+    uint32_t palette_hash = 0u;
+    int direction;
+    if (!hero->towns_ench_aura_source_bound) return 0;
+    if (!hero->towns_ench_power) return 1;
+    if (!s->hud_party.towns_game_tick_source_bound ||
+        relative < 0 || relative > 3) return 0;
+    if (s->hud_party.dos_squad_route_valid) {
+        if (!hero->dos_absdir_source_bound || hero->dos_absdir > 3u ||
+            s->hud_party.dos_party_direction > 3u) return 0;
+        direction = (hero->dos_absdir + 4 -
+            s->hud_party.dos_party_direction) & 3;
+    } else {
+        if (!hero->towns_absdir_source_bound || hero->towns_absdir > 3u ||
+            s->hud_party.towns_party_direction > 3u) return 0;
+        direction = (hero->towns_absdir + 4 -
+            s->hud_party.towns_party_direction) & 3;
+    }
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    if (!dm2_v1_asset_load_image_metadata(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            &metadata) || metadata.bits_per_pixel != 4u ||
+        metadata.width != 84u || metadata.height != 84u ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            palette, &palette_hash) || !palette_hash ||
+        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(0x53 + relative),
+            21, 21, &rect, &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        source_x + rect.w > 21 || source_y + rect.h > 21) return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+        &width, &height, &format);
+    /* Towns stores U4; DOS stores the same 4-by-4 sheet as IMG3/IMG9.
+     * Each edition supplies its own palette and source rectangle. */
+    if (!pixels || width != 84 || height != 84 ||
+        (format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+         format != DM2_IMG_FMT_IMG9)) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < rect.h; ++y) {
+        int fy = rect.y + y;
+        if ((unsigned)fy >= (unsigned)dm2_v1_viewport_draw_height(s)) continue;
+        for (int x = 0; x < rect.w; ++x) {
+            int fx = rect.x + x;
+            uint8_t pixel = pixels[((s->hud_party.towns_game_tick & 3u) * 21u +
+                (unsigned)source_y + (unsigned)y) * 84u +
+                (unsigned)direction * 21u + (unsigned)source_x + (unsigned)x];
+            if (pixel == 12u ||
+                (unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s)) continue;
+            target[fy * stride + fx] = dm2_v1_material_palette_color(
+                s, pixel, &s->gdat_interface_palette_consumed_count);
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+    return 1;
+}
+
 static int dm2_v1_render_fmtowns_squad_plan(
     DM2_V1_ViewportState *s,
     uint8_t *target,
@@ -11957,6 +12203,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party.dos_drag_position_source_bound ||
+        s->hud_party.dos_drag_position > 4u ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
         (plan->source_push_pull_active != 0 &&
          plan->source_push_pull_active != 1) ||
@@ -11978,7 +12226,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             !hero->towns_current_hp_source_bound ||
             !hero->towns_spell_cooldown_source_bound ||
             hero->towns_party_position > 3u) return 0;
-        if (hero->towns_current_hp != 0) {
+        if (hero->towns_current_hp != 0 &&
+            (((hero->towns_party_position + 4 -
+                s->hud_party.towns_party_direction) & 3) + 1 !=
+             s->hud_party.dos_drag_position)) {
             DM2_V1_GdatImageMetadata figure_metadata;
             figure_raw = dm2_v1_asset_load_typed_sized(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
@@ -12149,6 +12400,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
             const int invisible =
                 s->hud_party.towns_savegames1_b02 != 0u;
             if (hero->towns_current_hp == 0 ||
+                relative + 1 == s->hud_party.dos_drag_position ||
                 !hero->towns_absdir_source_bound ||
                 !s->hud_party.towns_savegames1_b02_source_bound ||
                 command->gdat_category !=
@@ -12219,6 +12471,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
                         &s->gdat_interface_palette_consumed_count);
                 }
             }
+            if (!dm2_v1_render_formation_aura(
+                    s, target, stride, hero, relative)) return 0;
             ++s->gdat_hud_material_plan_consumed_count;
             ++s->asset_hud_portrait_drawn_count;
             ++icons;
@@ -12408,7 +12662,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 !command->material_source_byte_count ||
                 !command->material_receipt_hash ||
                 command->source_state_flags !=
-                    DM2_V1_GDAT_HUD_M11_TOWNS_COLOR_KEY_4 ||
+                    DM2_V1_GDAT_HUD_M11_TOWNS_AURA_COLOR_KEY_12 ||
                 command->decoded_hash !=
                     dm2_v1_gdat_hud_m11_command_pixel_hash(command) ||
                 !dm2_v1_asset_load_image_metadata(
@@ -12450,7 +12704,9 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 for (int x = 0; x < 21; ++x) {
                     const int fx = command->destination.x + x;
                     const uint8_t pixel = command->pixels[y * 21 + x];
-                    if (pixel == 4u || (unsigned)fx >=
+                    /* SKWINSPX v5 skguidrw.cpp:796 passes key 0x0c
+                     * to DM2_image_0b36_11c0 for this aura. */
+                    if (pixel == 12u || (unsigned)fx >=
                             (unsigned)dm2_v1_viewport_draw_width(s)) continue;
                     target[fy * stride + fx] = dm2_v1_material_palette_color(
                         s, pixel, &s->gdat_interface_palette_consumed_count);
@@ -12748,6 +13004,68 @@ static int dm2_v1_render_amiga_status_panes(
     return drawn > 0;
 }
 
+/* SKWINSPX src/v4/skguidrw.cpp:560-575 draws the aura immediately after
+ * each figure, using the figure's RECT_53+relative as the clipping zone.
+ * The 4x4 sheet is indexed by relative facing and game tick respectively. */
+static int dm2_v1_render_amiga_squad_aura(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    const DM2_V1_HudChampionState *hero, int relative, int direction)
+{
+    const DM2_V1_BootProfile *profile;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int16_t source_x = 0, source_y = 0;
+    int width = 0, height = 0;
+    uint8_t palette[16], *pixels;
+    uint32_t palette_hash = 0u;
+    if (!hero->towns_ench_aura_source_bound)
+        return 0;
+    if (!hero->towns_ench_power) return 1;
+    if (!s->hud_party.towns_game_tick_source_bound ||
+        relative < 0 || relative > 3 || direction < 0 || direction > 3)
+        return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    if (!dm2_v1_asset_load_image_metadata(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            &metadata) || metadata.bits_per_pixel != 4u ||
+        metadata.width != 84u || metadata.height != 84u ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+            palette, &palette_hash) || !palette_hash ||
+        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(0x53 + relative),
+            21, 21, &rect, &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        source_x + rect.w > 21 || source_y + rect.h > 21)
+        return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
+        &width, &height, &format);
+    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_IMG3) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    for (int y = 0; y < rect.h; ++y) {
+        int fy = rect.y + y;
+        if ((unsigned)fy >= (unsigned)dm2_v1_viewport_draw_height(s)) continue;
+        for (int x = 0; x < rect.w; ++x) {
+            int fx = rect.x + x;
+            uint8_t pixel = pixels[((s->hud_party.towns_game_tick & 3u) * 21u +
+                (unsigned)source_y + (unsigned)y) * 84u +
+                (unsigned)direction * 21u + (unsigned)source_x + (unsigned)x];
+            if (pixel == 12u ||
+                (unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s)) continue;
+            target[fy * stride + fx] = dm2_v1_material_palette_color(
+                s, pixel, &s->gdat_interface_palette_consumed_count);
+        }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+    return 1;
+}
+
 static int dm2_v1_render_amiga_squad_figures(
     DM2_V1_ViewportState *s, uint8_t *target, int stride,
     const DM2_V1_GdatHudM11CommandPlan *plan)
@@ -12852,6 +13170,8 @@ static int dm2_v1_render_amiga_squad_figures(
                     &s->gdat_interface_palette_consumed_count);
             }
         }
+        if (!dm2_v1_render_amiga_squad_aura(
+                s, target, stride, hero, relative, direction)) return 0;
         seen_positions |= (uint8_t)(1u << relative);
         ++s->gdat_hud_material_plan_consumed_count;
         ++s->asset_hud_portrait_drawn_count;
@@ -13068,6 +13388,10 @@ static int dm2_v1_render_dos_squad_figures(
             }
         }
         dm2_v1_asset_free_pixels(pixels);
+        /* SKWINDOS/dm2bya.cpp:2494-2505 overlays the aura after
+         * each visible figure, before the next figure is painted. */
+        if (!dm2_v1_render_formation_aura(s, target, stride, hero, relative))
+            return 0;
         seen |= (uint8_t)(1u << relative);
         ++s->asset_hud_core_drawn_count;
         s->last_hud_core_pixel_count += 17u * 17u;
@@ -13128,6 +13452,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         }
         if (!dm2_v1_render_fmtowns_squad_plan(
                 s, vp, stride, s->gdat_hud_material_plan)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
+        /* SKWINSPX src/v5/skguidrw.cpp:5035-5075 applies the gray
+         * overlay to expanded RECT_47 after the squad figures. */
+        if (s->hud_party.towns_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
@@ -13580,6 +13912,16 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
         }
+        /* SKWINSPX src/v4/skguidrw.cpp:578-583 applies the sleeping
+         * overlay to RECT_47 after DRAW_SQUAD_POS_INTERFACE's figures. */
+        if (amiga_move_arrow_hud && s->hud_party_valid &&
+            s->hud_party.amiga_squad_route_valid &&
+            s->hud_party.dos_sleeping &&
+            !dm2_v1_render_source_sleeping_squad_overlay(s)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             if (plan.champion_slots[slot].occupied) {
                 if (!dm2_v1_viewport_hud_dynamic_overlay_ready(
@@ -13605,7 +13947,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
                          DM2_PLATFORM_PC_EN ||
                      ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_FR);
+                         DM2_PLATFORM_PC_FR ||
+                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_JEWEL);
                 if (!dead && (!dos_inventory_portrait_only ||
                     s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;
@@ -13755,6 +14099,35 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->source_materials_required) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        }
+        /* SKW_UPDATE_RIGHT_PANEL calls SKW_DRAW_PLAYER_NAME_AT_CMDSLOT
+         * for the normal active panel. The event hero controls name color. */
+        if (source_native_hud && s->hud_party.dos_squad_route_valid &&
+            s->hud_party.dos_command_slot_name_source_bound) {
+            int slot = s->hud_party.dos_command_slot_hero_index;
+            if (slot < 0 || slot >= s->hud_party.champion_count ||
+                !s->hud_party.champions[slot].occupied ||
+                !dm2_v1_render_dos_command_slot_buttons(s) ||
+                !dm2_v1_render_hud_name_at_rect(s, 0x3du,
+                    s->hud_party.champions[slot].name,
+                    slot == s->hud_party.dos_command_slot_event_hero_index)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            }
+        }
+        /* SKWINDOS/dm2bya.cpp:2458-2512, SKW_29ee_0396:
+         * DRAW_SQUAD_POS_INTERFACE applies DRAW_GRAY_OVERLAY to expanded
+         * RECT_47 after the figures when the player is sleeping. */
+        if (source_native_hud && s->asset_loader &&
+            s->asset_loader->gdat_version == 5u &&
+            !s->asset_loader->big_endian && s->hud_party_valid &&
+            s->hud_party.dos_squad_route_valid &&
+            s->hud_party.dos_sleeping_source_bound &&
+            s->hud_party.dos_sleeping) {
+            if (!dm2_v1_render_source_sleeping_squad_overlay(s)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            }
         }
     }
 }
@@ -14200,6 +14573,12 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                         dm2_v1_gdat_scene_m11_command_pixel_hash(ground) ||
                     sky->decoded_hash !=
                         dm2_v1_gdat_scene_m11_command_pixel_hash(sky) ||
+                    (ground->lit_palette256_hash &&
+                     ground->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                         ground->lit_palette256, 256, 1, 256)) ||
+                    (sky->lit_palette256_hash &&
+                     sky->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                         sky->lit_palette256, 256, 1, 256)) ||
                     ground->palette_hash !=
                         dm2_v1_weather_pixels_hash(ground->palette16, 16, 1,
                                                    16) ||
@@ -14361,11 +14740,13 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             /* Outdoor GRAPHICSSET planes use the same DRAW_PICST primitive;
              * they are complete source images, not repeating textures. */
             if (s->source_materials_required && s->gdat_scene_material_plan) {
-                dm2_v1_blit_scaled_material_bitmap_region_ex(
+                dm2_v1_blit_scaled_material_bitmap_region_mapped(
                     s, vp, stride, sky_x, sky_y, sky_w_dst, sky_h_dst, sky_pixels,
                     0, 0, sky_w, sky_h_src,
                     sky_stride > 0 ? sky_stride : sky_w, -1, 0,
-                    &s->gdat_material_palette_floor_ceiling_consumed_count);
+                    &s->gdat_material_palette_floor_ceiling_consumed_count,
+                    s->gdat_scene_material_plan->commands[1].lit_palette256_hash
+                        ? s->gdat_scene_material_plan->commands[1].lit_palette256 : NULL);
             } else {
                 dm2_v1_blit_tiled_material_bitmap(
                     s, vp, stride, sky_x, sky_y, sky_w_dst, sky_h_dst, sky_pixels,
@@ -14411,12 +14792,14 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         }
         if (ground_asset) {
             if (s->source_materials_required && s->gdat_scene_material_plan) {
-                dm2_v1_blit_scaled_material_bitmap_region_ex(
+                dm2_v1_blit_scaled_material_bitmap_region_mapped(
                     s, vp, stride, ground_x, ground_y, ground_w_dst,
                     ground_h_dst, ground_pixels, 0, 0,
                     ground_w, ground_h_src,
                     ground_stride > 0 ? ground_stride : ground_w, -1, 0,
-                    &s->gdat_material_palette_floor_ceiling_consumed_count);
+                    &s->gdat_material_palette_floor_ceiling_consumed_count,
+                    s->gdat_scene_material_plan->commands[0].lit_palette256_hash
+                        ? s->gdat_scene_material_plan->commands[0].lit_palette256 : NULL);
             } else {
                 dm2_v1_blit_tiled_material_bitmap(
                     s, vp, stride, ground_x, ground_y, ground_w_dst,

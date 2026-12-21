@@ -1,6 +1,7 @@
 #include "nexus_v1_hud_scene.h"
 #include "nexus_v1_face_bin.h"
 #include "nexus_v1_stabg_nbg2.h"
+#include "nexus_v1_magic_surface.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -489,7 +490,8 @@ static int compose_hud_layers(Nexus_V1_Vdp2SceneFrame *output,
 
 static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt,
-    const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker)
+    const Nexus_V1_Vdp1YmirCaptureReceipt *drawn_marker, const uint8_t *magic_menu,
+    size_t magic_menu_size)
 {
     Nexus_V1_HudSceneWorkspace *ws;
     Nexus_V1_Vdp2SceneInput scene;
@@ -514,6 +516,11 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
                 if (pixel) ws->vram[(50U + y) * 512U + 271U + x] = pixel;
             }
         }
+    }
+    if (magic_menu || magic_menu_size) {
+        if (!nexus_v1_magic_label_upload(magic_menu, magic_menu_size,
+                ws->vram, sizeof(ws->vram), ws->cram, sizeof(ws->cram),
+                input->scene->registers, input->scene->registers_size)) goto done;
     }
     scene = *input->scene;
     scene.display = &ws->display; scene.vram = ws->vram; scene.cram = ws->cram;
@@ -561,7 +568,7 @@ done:
 int nexus_v1_hud_scene_compose(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, Nexus_V1_HudSceneReceipt *receipt)
 {
-    return compose_hud(output, input, receipt, NULL);
+    return compose_hud(output, input, receipt, NULL, NULL, 0);
 }
 
 int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
@@ -569,5 +576,13 @@ int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
     Nexus_V1_HudSceneReceipt *receipt)
 {
     if (!marker) return 0;
-    return compose_hud(output, input, receipt, marker);
+    return compose_hud(output, input, receipt, marker, NULL, 0);
+}
+
+int nexus_v1_hud_scene_compose_magic(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
+    const uint8_t *menu, size_t menu_size, Nexus_V1_HudSceneReceipt *receipt)
+{
+    if (!menu || !menu_size) return 0;
+    return compose_hud(output, input, receipt, marker, menu, menu_size);
 }

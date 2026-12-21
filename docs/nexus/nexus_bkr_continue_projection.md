@@ -5,6 +5,13 @@ validated payload receipt from `nexus_v1_saturn_bkr_nexus_payload_probe`.
 It provides a candidate native pose and applies the verified health, stamina
 and mana pairs and leader slot to a party whose roster order has already been established.
 
+The desktop Load menu now reads the selected internal or cartridge slot through
+`nexus_v1_bkr_device_presenter_read_selected`. The reader validates the card
+again and checks the entry metadata against the displayed selection before
+publishing the payload. A failed read leaves the title session active. Complete
+world restoration remains unavailable until the saved world is bound to the
+live engine state.
+
 The retail Continue transfer copies payload offsets `+0x10..+0x17` to
 WRAM-HI `0x06064544..0x0606454b`. Paired movement traces map `0x8000` to North and `0x4000` to East.
 The vector producer at `0x0601ac24` adds sine to the first horizontal
@@ -345,6 +352,99 @@ level sections, but an authentic save containing them is still needed for
 runtime verification. The section contents have yet to be applied to the
 native world.
 
+The desktop Continue menu also calls
+`nexus_v1_bkr_continue_describe_world` after reading the selected slot. This
+validates the global section, timeline and each present level layout and object
+stream. The result retains offsets into the selected payload, which must remain
+available to the caller. The four authenticated cards each exercise one level
+section and an empty timeline. Multi-level runtime restoration still needs a
+paired retail capture. The descriptor does not modify the live game world.
+
+The menu then checks the saved pose against the canonical installed DGN with
+`nexus_v1_launcher_bkr_preflight`. It reads and parses the level without
+changing the active engine. Missing or modified level data and blocked cells
+reject the pose. The real-card test can exercise this check by setting
+`FIRESTAFF_NEXUS_BKR_LEVEL_DIR` to the authenticated retail level directory.
+The pose retains the complete saved heading word. Its grid direction uses
+the same quadrant rounding as the live Saturn pose binding. The test checks
+all 65,536 possible heading words against that binding convention. The
+controlled heading sweep establishes the conversion behavior only. The
+authentic cards remain the evidence for the saved tuple layout.
+The Continue caller at `06021076..06021090` builds a 20-byte stack
+argument using the saved X/Y words and bytes from the control record.
+The final long is the literal `0x0000e666`. The shared
+`nexus_v1_saturn_position_argument` preserves stack bytes 5 through 7.
+
+An isolated Ymir replay from the authenticated title state records five
+longword stores in `FUN_0602250e` at `0602254a..0602255a`.
+They copy all 20 bytes from payload offset `0x10` to `06064544`.
+The saved control therefore includes the fields at offsets 8, 12 and 16.
+`nexus_v1_bkr_continue_position_argument` reads the complete saved
+control. `nexus_v1_bkr_continue_bind_game_pose` checks the loaded level,
+collision cell and game pose, applies the zero-index slot's control-byte
+clearing, and binds continuous placement and terrain-derived height.
+The caller supplies the stack seed and authenticated DGN.
+
+The trace and WorkRAM are retained outside Git in
+`nexus_bkr_control_writers_20261221`. Run
+`scripts/verify_nexus_bkr_control_writers.py CARD DUMPS` with that
+directory as DUMPS to check the five stores against the original card.
+The desktop Continue route still requires full saved-world restoration.
+
+With `FIRESTAFF_NEXUS_BKR_CONTEXT_WRAM` and
+`FIRESTAFF_NEXUS_BKR_LEVEL_DIR` set, the real-data test compares the
+bound placement against the captured zero-index slot, checks the height
+calculation and rejects a mismatched level and invalid offsets atomically.
+
+The bounded SH-2 check in `scripts/verify_nexus_bkr_heading_sh2.py` follows
+the retail Continue callback argument through the allocator prefix and into
+the slot heading word. It checks the captured heading and four controlled
+inputs. Indirect allocator effects are outside the check. The captured actor
+word and runtime write context are documented in
+`nexus_bkr_continue_initializer_state.md`.
+
+The importer copies the seven statistic triples from record `+0x0c` to
+runtime `+0x5a`. The New Game initializer fills those runtime triples
+from the PLRD statistics. The native party projection uses the current
+byte of each triple for luck, strength, dexterity, wisdom, vitality,
+antimagic and antifire. The ordering follows PLRD and the
+[ReDMCSB statistic definitions](https://github.com/gondur/ReDMCSB_Release2/blob/master/SOURCE/ENGINE/DEFS.H).
+The native model currently retains one value per statistic. Maximum and
+minimum values remain available in the projected Saturn row.
+The combined party projection also rebuilds the host liveness flag from
+loaded health, following the retail leader selector's zero-health check.
+The regression includes a checksum-repaired zero-health diagnostic copy.
+
+After the caller allocates the object and resolves the two indirect
+destinations, `nexus_v1_bkr_continue_project_object_record` applies the
+header and optional pairs, copies the source word at +0x10 through the
+first destination and sets bit 0x200 through the second when the source
+flag requests an event. The caller handles the event with the allocated
+object's flag pointer. Allocation and pointer resolution remain outside
+the helper. The diagnostic flag card exercises the indirect write and
+failure without a complete destination leaves all buffers unchanged.
+
+The importer expands seven item pairs at record `+0x21` into words
+at runtime `+0x110`. A first byte of `0xff` becomes `-1`. The retail
+display code at `0x0602b660` uses the first word as an ITEM.IBS
+declaration index and reads the second word for item-specific display
+state. The native projection maps the seven ordinals to weapon, offhand,
+torso, feet, hands, shield and legs. The two hand roles are a host
+convention. The remaining armor assignments agree with the carry masks in
+the Japanese retail ITEM.IBS declarations and PLRD rows. The projection
+recalculates carried weight and rejects nonzero secondary bytes until the
+native slot model can retain their state. The remaining native equipment
+slots are cleared.
+
+The three further PLRD words are retained in the first three host inventory
+positions when they contain byte-sized item IDs. Their original runtime
+placement remains unbound. The BKR equipment projection does not restore
+the separate inventory object chain.
+
+Set `FIRESTAFF_NEXUS_BKR_ITEM_IBS` to the authenticated Japanese ITEM.IBS
+to check the four saved parties against the retail declaration weights.
+The test expects the observed four items to weigh 15 in total.
+
 ## Saved level section layout
 
 `FUN_06021844` reads nine offset/count pairs from a saved level
@@ -485,8 +585,9 @@ selected game data. The renderer converts verified frames to an exact
 indexed palette and rejects frames exceeding 256 colors.
 
 The M11 integration currently keeps the title session active when an
-occupied slot is accepted. Complete Saturn world restoration is unavailable,
-so this action reports a load failure. The native quicksave route remains
+occupied slot is accepted. It validates the selected payload and saved-world
+layout, then reports that world restoration is unavailable. Invalid reads
+report a save failure. The native quicksave route remains
 available when neither card path is configured. The real-media M11 test
 exercises menu presentation, navigation, rejected load and return to title.
 
@@ -643,3 +744,96 @@ The projection test also imports these cards through the atomic party and
 pose helper when their paths are supplied. It checks the changed leader,
 the moved and reloaded positions, and the shared saved-level fingerprint.
 The saved-level fingerprint differs from the earlier corpus after gameplay.
+
+### Champion word stores
+
+`nexus_v1_bkr_continue_project_champion_words` reproduces the bounded
+stores at 0602EE76..0602EED8 into a caller-owned Saturn champion record.
+The first six source words are sign-extended to longwords. Two further
+longwords and the direct word stores use their respective runtime offsets.
+Unwritten bytes remain intact. Later instructions and indirect calls are
+outside this projection.
+
+Run `scripts/verify_nexus_bkr_champion_words_sh2.py DM.BIN WRAM CARD
+--native-library LIBRARY` to compare the complete destination record with
+bounded SH-2 execution for both champions in the pinned retail card.
+The four-card C regression also checks the copied words and rejection
+without mutation. The native party still needs the remaining saved fields
+and the world restoration before Continue can enter gameplay.
+
+### Saved champion names
+
+The six bytes at the start of each saved champion record are copied to
+the runtime name slot by the retail loader. The saved FACE.BIN index
+remains independent. The authenticated Japanese RLOWFIX TABL maps the
+observed bytes `a3 88 96 80 80 00` to codes
+`0088 0065 006d 0005 0005 0005`. The latter code terminates the
+existing glyph presentation path.
+
+`nexus_v1_bkr_continue_apply_names` retains the six raw indices and
+their TABL codes for each bound party member. It clears stale host
+labels and rejects out-of-range indices. The caller authenticates
+RLOWFIX. `nexus_v1_bkr_continue_apply_party` stages names together
+with the supported pose, statistics, equipment and vitals. It preserves
+the existing party order and leaves both outputs unchanged on failure.
+The four-card regression verifies the Japanese resource hash, name
+codes, reversed party bindings and failure atomicity.
+
+### Independent saved party
+
+`nexus_v1_bkr_continue_load_party` initializes the authenticated PLRD
+roster and appends one nonselectable native record per saved party slot.
+It binds the party in saved order and applies the supported fields and
+pose. The original 0xe0-byte records are retained alongside the native
+projection. The saved portrait is never used to infer roster identity.
+The caller authenticates RLOWFIX and the loaded level.
+
+The native class of an appended record is marked unknown until its
+saved class fields are decoded. Further runtime fields and world
+restoration remain necessary before the desktop can admit this party
+to gameplay. The four-card regression verifies the original roster is
+unchanged, each saved record is retained, and failure leaves the
+destination unchanged.
+
+### Desktop Continue preparation
+
+The desktop Load menu now calls `nexus_v1_launcher_bkr_prepare`.
+It validates the saved world directory, authenticates the installed
+RLOWFIX and selected DGN, loads the level for collision checks, and
+constructs the independent saved party. The staged result belongs to
+the menu. Preparation leaves the running engine unchanged.
+
+The menu continues to report that world loading is unavailable after
+successful preparation. Installing the saved level tables and their
+runtime consumers is still required before gameplay can begin.
+The real-card regression checks preparation and failure atomicity with
+the installed Japanese resources.
+
+### Staged level tables
+
+`nexus_v1_bkr_continue_project_level_tables` applies the verified direct
+entity, level-state and slot-byte stores to initialized Saturn-order
+tables. It stages all three tables before committing them. The receipt
+records the remaining parts and the number of entity callbacks requiring
+runtime handling. Scratch callbacks, object streams and the other
+unresolved parts remain pending. The desktop does not yet admit this
+partial projection as a playable world.
+
+The optional `FIRESTAFF_NEXUS_BKR_TABLE_SEED_WRAM` regression uses a
+hash-verified Ymir WorkRAM capture to check the composed stores against the
+individual projections and the observed level and slot values. It also
+checks failure atomicity and rejects overlapping destination tables.
+
+### Prepared source lifetime
+
+The prepared world owns a copy of the validated 20 KiB payload.
+`nexus_v1_bkr_continue_world_level` returns a borrowed, bounded level
+section from that copy. The pointer remains valid while the prepared
+world remains at its current address. This allows later runtime consumers
+to read the exact saved bytes after the menu releases its input buffer.
+The four-card test checks source equality, section bounds and unchanged
+outputs for missing levels.
+
+`nexus_v1_bkr_continue_world_project_level` combines the owned section
+lookup with the staged table projection. A missing level leaves the
+caller’s tables and receipt unchanged.

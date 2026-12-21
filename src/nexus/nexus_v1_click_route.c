@@ -89,7 +89,7 @@ static Nexus_ClickResult click_route_inventory(Nexus_MechanicsState *st,
      * This mirrors the DM1 inventory-panel click on an equipped item. */
     if (target->kind == NEXUS_CLICK_TARGET_EQUIPMENT_SLOT) {
         Nexus_V1_Champion *champ = &engine->champions.champions[champ_idx];
-        int equip_slot = target->slot - 1; /* NEXUS_SLOT_* is 1-based */
+        int equip_slot = target->slot;
         if (equip_slot < 0 || equip_slot >= NEXUS_EQUIP_SLOTS)
             return NEXUS_CLICK_RESULT_INVALID;
         if (champ->slots[equip_slot] < 0)

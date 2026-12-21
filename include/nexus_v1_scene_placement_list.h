@@ -7,7 +7,8 @@
 typedef enum {
     NEXUS_V1_PLACEMENT_FLAT = 0,
     NEXUS_V1_PLACEMENT_STRUCTURE1E = 1,
-    NEXUS_V1_PLACEMENT_FLOOR_DECORATION = 2
+    NEXUS_V1_PLACEMENT_FLOOR_DECORATION = 2,
+    NEXUS_V1_PLACEMENT_FLOOR_TEXTURE = 3
 } Nexus_V1_PlacementFamily;
 
 typedef struct {
@@ -35,6 +36,14 @@ int nexus_v1_scene_slot_layout(const uint8_t *dgn, size_t size,
 /* Use live S1F slots, 64 row heads and a 64-by-64 grid.
  * The caller validates the spans in work RAM. */
 int nexus_v1_scene_placement_list_live(const uint8_t *dgn, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);
+/* Include texture-backed floor slots in the same live row and cell order.
+ * Their mesh_index is the Structure2 image ID. Position and angles require
+ * the separate terrain-bound texture builder. The generic placement transform
+ * rejects this family. */
+int nexus_v1_scene_placement_list_live_with_textures(const uint8_t *dgn, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
     Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);

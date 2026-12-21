@@ -3,11 +3,39 @@
 #include "theron_v1_startup_low_us_draw.h"
 #include "theron_v1_startup_low_us_glyph.h"
 #include "theron_v1_startup_ground_glyph_loop.h"
+#include "theron_v1_startup_low_us_render_finish.h"
 
 /* The display's $5E60 call uses the inline $5983 helper with a
  * different enclosing return than the low-US bitmap wrapper. */
+/* The third display JSR replaces the consumed $D1CD return with
+ * $D1EA. The inline helper later saves that return in $2001. */
+static inline bool lus_third_glyph_frame(TheronV1SceneColdMappedBus *b)
+{
+ return lus_third_finish_outer(b) &&
+  (b->mpr[5]==0x70u || b->mpr[5]==0x71u) &&
+  (lub_word(b,0x21e2,0xd1eau) || lub_word(b,0x2001,0xd1eau));
+}
 static inline bool lus_display_glyph_frame(TheronV1SceneColdMappedBus *b)
 {
+ if(lus_third_glyph_frame(b)) return true;
+ /* The selected rectangle's third display call retains the local
+  * $D1CD return and its own $D184/$D19E BSR below $457D. MPR5 changes
+  * during the wrapper, so validate the live outer frame independently. */
+ static const uint8_t selected_outer[]={0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,
+  0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,
+  0x69,0x07,0x42,0x3f,0x40};
+ if(b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+    b->mpr[2]==0x68u && b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
+    (b->mpr[5]==0x70u || b->mpr[5]==0x71u) && b->mpr[6]==0x6cu &&
+    b->mpr[7]==0 && lub_eq(b,0x4036,0x50) &&
+    lub_word(b,0x21e2,0xd1cdu) && lub_word(b,0x21e4,0x457du) &&
+    (lub_word(b,0x21e6,0xd184u) || lub_word(b,0x21e6,0xd19eu)) &&
+    lusdt_code(b,0x21e8,selected_outer,sizeof selected_outer) &&
+    lusdt_code(b,0xd1a6,(const uint8_t[]){0x20,0x40,0x45,0x02,0x0a,0x0a},6) &&
+    lusdt_code(b,0xd1e8,(const uint8_t[]){0x20,0x60,0x5e},3))
+  return true;
+ if (lus_live_finish_outer(b))
+  return lusdt_code(b,0xd1e8,(const uint8_t[]){0x20,0x60,0x5e},3);
  return lusdt_frame(b,false) && lub_word(b,0x21e2,0xd1cd) &&
   lub_word(b,0x21e4,0x457d) && lub_word(b,0x21e6,0xd15c) &&
   lub_word(b,0x21e8,0x457d) &&
@@ -28,10 +56,13 @@ static inline bool lus_display_glyph_step(TheronV1SceneColdMappedBus *b,
  uint8_t sp=pc==0x5e60?0xdfu:pc==0x5983?0xddu:pc==0x5984?0xdeu:
   pc<=0x5991?0xdfu:pc<=0x5994?0xe0u:pc<=0x5997?0xe1u:
   pc==0x5998?0xe0u:0xdfu;
- if(cpu->sp!=sp || (pc!=0x5e60 && pc<0x5997 &&
-     !lub_word(b,0x21e0,0xd1ea)) ||
-     (pc==0x5983 && !lub_word(b,0x21de,0x5e62)) ||
-     (pc==0x5e60 && !lub_word(b,0x21e0,0xd1ea))) return false;
+ bool live=lus_live_finish_outer(b) ||
+  (lus_third_glyph_frame(b) && cpu->sp==(uint8_t)(sp+2u));
+ unsigned delta=live?2u:0u;
+ if(cpu->sp!=(uint8_t)(sp+delta) || (pc!=0x5e60 && pc<0x5997 &&
+     !lub_word(b,(uint16_t)(0x21e0u+delta),0xd1ea)) ||
+     (pc==0x5983 && !lub_word(b,(uint16_t)(0x21deu+delta),0x5e62)) ||
+     (pc==0x5e60 && !lub_word(b,(uint16_t)(0x21e0u+delta),0xd1ea))) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
  switch(pc) {
  case 0x5e60:
@@ -90,7 +121,9 @@ static inline bool lus_display_renderer_step(TheronV1SceneColdMappedBus *b,
  if(c.pc>=0x4501 && c.pc<=0x450a) {
   unsigned q=c.pc-0x4501u;
   uint8_t sp=q==0?0xdcu:q==1?0xdbu:q<=7?0xdau:q==8?0xdbu:0xdcu;
-  if(c.sp!=sp || !lub_word(b,0x21dd,0x5e6a) ||
+  bool live=lus_live_finish_outer(b) ||
+   (lus_third_glyph_frame(b) && c.sp==(uint8_t)(sp+2u));
+  if(c.sp!=(uint8_t)(sp+(live?2u:0u)) || !lub_word(b,live?0x21df:0x21dd,0x5e6a) ||
       b->mpr[5]!=(q>=7?0x71u:0x70u)) return false;
   switch(q) {
   case 0: if(!lus_push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
@@ -115,7 +148,9 @@ static inline bool lus_display_renderer_step(TheronV1SceneColdMappedBus *b,
  } else if(c.pc>=0x5e63 && c.pc<=0x5e75) {
   unsigned d=c.pc-0x5e60u;
   uint8_t sp=d<=5?0xdfu:d<=13?0xdeu:d<=17?0xddu:d<=20?0xdcu:0xdbu;
-  if(c.sp!=sp || b->mpr[5]!=(d<=8?0x70u:0x71u)) return false;
+  bool live=lus_live_finish_outer(b) ||
+   (lus_third_glyph_frame(b) && c.sp==(uint8_t)(sp+2u));
+  if(c.sp!=(uint8_t)(sp+(live?2u:0u)) || b->mpr[5]!=(d<=8?0x70u:0x71u)) return false;
   switch(d) {
   case 3: c.a=b->mpr[5]; c.pc+=2; n=4; break;
   case 5: case 13: case 17: case 20:
@@ -139,19 +174,24 @@ static inline bool lus_display_renderer_step(TheronV1SceneColdMappedBus *b,
 }
 /* The glyph copy and pixel loop share their source with the low-US path,
  * but retain the display's different saved registers and enclosing frame. */
+static inline bool lus_display_tile_live(TheronV1SceneColdMappedBus *b)
+{
+ return lus_live_finish_outer(b) ||
+  (lus_third_glyph_frame(b) && lub_word(b,0x21dc,0x5e77));
+}
 static inline bool lus_display_tile_frame(TheronV1SceneColdMappedBus *b)
 {
  static const uint8_t code[]={0x73,0x8e,0x20,0x09,0x2f,0x18,0x00,
   0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,0x8b};
  return lus_display_glyph_frame(b) && b->mpr[5]==0x71 &&
-  lub_word(b,0x21da,0x5e77) && lub_word(b,0x2001,0xd1ea) &&
+  lub_word(b,lus_display_tile_live(b)?0x21dc:0x21da,0x5e77) && lub_word(b,0x2001,0xd1ea) &&
   lub_word(b,0x2003,0x5e63) && lusdt_code(b,0xa30a,code,sizeof code);
 }
 static inline bool lus_display_tile_begin(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
 {
  if(!t || t->active || !c || (c->p&0x28u) || c->pc!=0xa30a ||
-    c->sp!=0xd9 || (ratio!=3 && ratio!=12) || !lus_display_tile_frame(b))
+    c->sp!=(lus_display_tile_live(b)?0xdbu:0xd9u) || (ratio!=3 && ratio!=12) || !lus_display_tile_frame(b))
   return false;
  *t=(TheronV1NativeLoadedTia){.src=0x208e,.dst=0x2f09,.mode=3,
   .len=24,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
@@ -161,7 +201,7 @@ static inline bool lus_display_tile_begin(TheronV1NativeLoadedTia *t,
 static inline bool lus_display_tile_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles)
 {
- if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xd9 ||
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=(lus_display_tile_live(b)?0xdbu:0xd9u) ||
     !lus_display_tile_frame(b)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
  switch(c.pc) {
@@ -182,6 +222,6 @@ static inline bool lus_display_loop_step(TheronV1SceneColdMappedBus *b,
  return lus_display_tile_frame(b) &&
   gr_glyph_hash(b,0xa2a4,0x5a,0xa7a8cffdu) &&
   gr_glyph_hash(b,0xa283,14,0x5adb6e1au) &&
-  gr_glyph_loop_execute(b,c,cycles,false,0xd9);
+  gr_glyph_loop_execute(b,c,cycles,false,lus_display_tile_live(b)?0xdbu:0xd9u);
 }
 #endif

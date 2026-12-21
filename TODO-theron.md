@@ -1,11 +1,14 @@
 # Theron current priorities
 
-- Continue strict cold replay at JP $DB31 and US $A319.
-- Continue strict cold replay at JP $4578 and US $A319.
-- Continue strict cold replay at JP $5E52 and US $A319.
-- Continue strict cold replay at JP $D1A2 and US $A319.
-- Verify native dungeon movement with keyboard and mouse using original media.
-- Verify automatic stage-completion saves and cold reload using original media.
+- Continue the strict native cold replay from the latest verified JP and US
+  boundaries. Record the program counter, frame and position changes in each
+  verification cycle.
+- Verify native dungeon scanout and keyboard and mouse movement through the
+  complete startup path using original media.
+- Verify game-driven stage-completion saves and cold reload using original
+  media.
+- Resolve any remaining timing and device ownership differences before
+  declaring gameplay parity.
 
 The dated entries below preserve earlier investigation history.
 
@@ -4258,3 +4261,29 @@ movement and game-driven persistent save and reload from a cold launch.
 
 Resolve the live JP $5A74 and US $BACD strict replay boundaries. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP scan body after $D17E and the alternate $D1B7 branch.
+Continue the US $DBB6/$DBC6 and JP $B95B startup handoffs using original
+regional bytes and live frames. Verify cold native dungeon movement with
+keyboard and mouse and the resulting position changes.
+
+Continue the JP $4578 helper return and the alternate scan branches.
+Verify the remaining regional startup handoffs and native movement from
+a cold launch with keyboard and mouse.
+
+Continue from JP $4622 and the US $D1F2 startup handoff. Verify native
+movement and game-driven persistent save and reload from a cold launch
+with keyboard and mouse.
+
+Continue from JP $C554 and US $D1F6. Verify native movement and
+game-driven save and reload after the remaining source handoffs.
+
+Continue JP from $C559 and the US far call at $D1F6. Verify native
+movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $C576 call and alternate $C57B/$C593 paths. Capture the
+US $D1F6 frame with a region-specific startup input sequence. Verify native
+movement and persistent game-driven save and reload from a cold launch.
+
+Continue the JP $C14E clocked copy and its return to $C162. The selected
+slot setup now reaches the copy entry using the captured stack.

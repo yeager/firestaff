@@ -1,3 +1,25 @@
+## PC34 empty line-feed lifetime
+
+F0046 now refreshes the previous message row when F0047 prints an empty
+line-feed buffer. The focused trv2 UBSan test passed 210 checks and
+reproduced the premature expiration on the previous implementation.
+
+## PC34 scroll centering
+
+The PC scroll raster now centers using the source F0645 width of 6*n-1
+for nonempty lines. A focused original-font raster comparison passed
+with zero mismatched pixels and reproduced 55 mismatches before the fix.
+Full interactive M11 frame comparison remains open.
+
+## PC message wrapping and scroll centering
+
+F20E message scanning now uses the available pixel width and preserves
+the source's last-space continuation behavior. Double trailing newlines
+no longer add an extra centered scroll line. The focused trv2 UBSan test
+passed 205 checks, including width and UTF-8 boundaries. Oversized words
+without a space use a safe glyph split where the F20E source leaves the
+result undefined. Interactive frame comparison remains open.
+
 ## Post-step movement timing
 
 After a successful F0267 step, the DM1 runtime now refreshes F0309
@@ -9963,3 +9985,118 @@ F0133 now samples the continuous packed destination rows and overlays the
 reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
 checks, including all 16 planes and four phases. Matching original-frame
 pixel comparison remains open.
+
+## PC 3.4 wall ornament raster coverage
+
+The opt-in original-media test covers all 60 selectors across 15 views
+against an independent ReDMCSB coordinate oracle. All 900 raster cases
+passed in a focused native probe. The probe used current M11 code with
+older support libraries and abort stubs for unrelated symbols. Full
+integrated original-media testing remains open.
+
+## PC 3.4 closed fake-wall ornaments
+
+I34E/I34M closed fake walls now honor the source's shared random-ornament
+flag on all faces. Original dungeon data contains 25 flagged closed
+fake walls. A focused synthetic M11 probe passed 16 direction and wall
+cases on trv2 using an incremental link. The original-media regression
+is registered for local execution.
+
+## Fake-wall scheduler aspects
+
+The DM1 scheduler now receives the F0172 wall or corridor aspect for
+closed or open fake walls. The focused M11 test passed 35 checks on trv2.
+An isolated local I34E probe checked 84 closed and three open fake walls.
+The incremental link and isolated probe do not establish full frame parity.
+
+## PC entrance timing API
+
+The entrance runtime-delay helper now returns the same 55 ms presentation
+cadence as the production PC door transition for all 31 source steps.
+The source schedule still records one logical VBlank per step. The focused
+frontend integration test passed on trv2. This does not establish a measured
+original-PC frame duration.
+
+## PC closed fake-wall ornament ordering
+
+I34E F0172 skips F0171 random ornament selection for closed fake walls.
+Explicit sensor ornaments remain eligible. The viewport also filters random
+alcoves on out-of-map walls as F0171 does. The focused trv2 test passed
+39 assertions with one opt-in skip. The out-of-map branch has source
+review only and still needs an integrated fixture.
+
+## PC entrance and virtual-wall regression coverage
+
+The entrance compositor uses the C004 snapshot taken before drawing the
+closed doors. A source-order screen-space oracle now checks every pixel of
+all 31 opening frames. The left-door bounds use signed arithmetic.
+The focused UBSan test passed on trv2. This does not establish original
+frame timing or matched-capture parity.
+
+The public viewport sampler now has a regression for virtual-wall alcove
+filtering. The focused trv2 test passed 43 assertions with one media skip.
+The prior unfiltered implementation fails the new assertion.
+
+## PC selector presentation pacing
+
+The I34E selector counts a blocking host present toward the next 70 Hz
+source retrace. The focused timing test covers nonblocking, 60 Hz and stalled
+presentations. The current main loop passed a trv2 syntax check. Physical
+display cadence and original-hardware timing still need measurement.
+
+## Diagonal closed fake walls
+
+F0172 clears the object-chain head for closed fake walls diagonal to the
+party after processing wall sensors. M11 now preserves the wall and sensors
+while excluding that chain from floor and live-effect presentation. The
+focused trv2 test passed 97 checks with one original-media skip. The previous
+static path failed four checks. Matched original frames remain to be compared.
+
+## PC message line feeds
+
+Explicit F0047 line feeds now create a row even at the origin and reset the
+cursor to column zero. The 12-pixel indent remains reserved for implicit
+wrapping. The focused trv2 test passed 185 checks, including empty lines.
+
+## PC entrance selector switch sound
+
+The PC34 selector now requests the native switch sample after the selection
+loop, at source volume 3. Authentic PC boot media use the existing Sound
+Blaster bank path. A focused production-path check covers the PC request
+and the separate Atari ownership. Physical audio timing remains unmeasured.
+
+## PC entrance door sound gain
+
+The PC selector's door rattle now uses Sound Blaster volume 3 through the
+resident sample bank. The focused production probe covered 11 audible and
+20 silent steps, with separate Atari volume ownership. Physical playback
+timing remains unmeasured.
+
+## I34E selector sound ownership
+
+The authenticated PC selector submits switch and door samples through its
+resident Sound Blaster bank at volume 3. Quit now plays and drains the switch
+before leaving, as SELECTOR.C:1026–1038 requires. Focused branch tests and
+the main-loop syntax check passed. Full SDL integration remains unverified.
+
+## I34E credits input
+
+The PC selector credits screen now accepts the current mouse-button state
+and repeated keyboard input as SELECTOR.C F8327 does. All dismissal paths
+restore the closed selector palette and frame. Focused source-function tests
+and the main-loop syntax check passed on trv2. Full SDL integration remains
+unverified.
+
+## FM Towns original title frames
+
+The original-media startup test now decodes the title picture from the
+English FM Towns archive and checks all 20 composed frames, palette selection
+and the 18 source VBlank intervals. The test passed with the original ZIP.
+Physical presentation timing and Japanese title composition remain unverified.
+
+## PC 3.4 English front fountain hit area
+
+The front fountain click zone now uses the native 96 by 56 graphic's
+placement from the I34E C696 records and ReDMCSB's F0635/F0791 path.
+Focused tests cover the inclusive edges and points outside the zone.
+Other editions retain their existing hit areas pending their own checks.

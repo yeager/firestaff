@@ -595,6 +595,47 @@ int nexus_v1_bkr_device_presenter_step(Nexus_V1_BkrDevicePresenter *presenter, i
     return result;
 }
 
+int nexus_v1_bkr_device_presenter_read_selected(
+    const Nexus_V1_BkrDevicePresenter *presenter,
+    const Nexus_V1_SaturnBkrEntry *internal,
+    const Nexus_V1_SaturnBkrEntry *const cartridge[4],
+    const char *internal_path, const char *cartridge_path,
+    uint8_t *payload, size_t capacity, Nexus_V1_SaturnBkrNexusFileReceipt *receipt)
+{
+    uint8_t staged[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
+    Nexus_V1_SaturnBkrNexusFileReceipt result;
+    const Nexus_V1_SaturnBkrEntry *expected;
+    const char *path;
+    unsigned im, cm, slot;
+    if (!device_presenter_valid(presenter) || !payload || !receipt ||
+        capacity < sizeof(staged) ||
+        !device_entry_masks(internal, cartridge, &im, &cm) ||
+        im != presenter->navigation.internal_mask || cm != presenter->navigation.cartridge_mask ||
+        presenter->navigation.phase != NEXUS_BKR_LOAD_SLOT) return 0;
+    if (presenter->navigation.device == NEXUS_BKR_DEVICE_INTERNAL) {
+        expected = internal;
+        path = internal_path;
+        slot = 1U;
+    } else if (presenter->navigation.device == NEXUS_BKR_DEVICE_CARTRIDGE &&
+               presenter->navigation.cartridge_row < 4U) {
+        slot = presenter->navigation.cartridge_row + 1U;
+        expected = cartridge[slot - 1U];
+        path = cartridge_path;
+    } else return 0;
+    if (!expected || !path ||
+        !nexus_v1_saturn_bkr_read_nexus_slot(path, slot, staged, sizeof(staged), &result) ||
+        memcmp(expected->name, result.entry.name, sizeof(expected->name)) ||
+        expected->language != result.entry.language ||
+        memcmp(expected->comment, result.entry.comment, sizeof(expected->comment)) ||
+        expected->timestamp_minutes != result.entry.timestamp_minutes ||
+        expected->payload_bytes != result.entry.payload_bytes ||
+        expected->first_block != result.entry.first_block ||
+        expected->allocated_block_count != result.entry.allocated_block_count) return 0;
+    memcpy(payload, staged, sizeof(staged));
+    *receipt = result;
+    return 1;
+}
+
 int nexus_v1_bkr_device_presenter_pointer(Nexus_V1_BkrDevicePresenter *presenter,
     int x, int y, int activate)
 {

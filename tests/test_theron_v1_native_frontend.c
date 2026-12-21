@@ -1910,6 +1910,8 @@ int main(int argc,char **argv)
                         fputc('\n',stderr);
                         fprintf(stderr,"WORLD stopped registers a=%02x x=%02x y=%02x\n",
                             stopped.cpu.a,stopped.cpu.x,stopped.cpu.y);
+                        fprintf(stderr,"WORLD stopped direct-page 2001-2004=%02x,%02x,%02x,%02x\n",
+                            ram[1],ram[2],ram[3],ram[4]);
                         fprintf(stderr,"WORLD stopped ram d6=%02x d8=%02x d9=%02x "
                             "2313=%02x frame=",ram[0xd6],ram[0xd8],ram[0xd9],ram[0x313]);
                         for (unsigned i=0x1e0u;i<0x200u;i++)

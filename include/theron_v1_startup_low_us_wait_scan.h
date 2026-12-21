@@ -119,6 +119,29 @@ static inline bool lub_wait_scan_step(TheronV1SceneColdMappedBus *b,
  (void)lo; (void)hi;
  *cpu=c; *cycles=n; return true;
 }
+/* $B9DC calls the pixel writer at $BA24. */
+static inline bool lub_wait_pixel_call(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cycles || !lub_wait_scan_frame(b,cpu) || cpu->pc!=0xb9dc ||
+    cpu->sp!=0xe6 || !lub_eq(b,0xb9dc,0x44) || !lub_eq(b,0xb9dd,0x46))
+  return false;
+ TheronV1ColdCpu c=*cpu;
+ if(!lub_wait_scan_push(b,&c,0xb9) || !lub_wait_scan_push(b,&c,0xdd)) return false;
+ c.pc=0xba24; *cpu=c; *cycles=8; return true;
+}
+static inline bool lub_wait_resume_tii(TheronV1NativeLoadedTia *t,
+    TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || (ratio!=3 && ratio!=12) || !lub_wait_scan_frame(b,c) ||
+    c->pc!=0xb9d5 || c->sp!=0xe6 || !lub_eq(b,0xb9d5,0x73) ||
+    !lub_word(b,0xb9d6,0x20aa) || !lub_word(b,0xb9d8,0x20b4) ||
+    !lub_word(b,0xb9da,2)) return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x20aa,.dst=0x20b4,.mode=3,.len=2,
+  .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
 static inline bool lub_wait_scan_tii(TheronV1NativeLoadedTia *t,
     TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
 {

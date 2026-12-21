@@ -175,6 +175,33 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
     size_t vdp2_vram_size);
 
+/* Owned platform startup state. Assets are copied or loaded during creation.
+ * Hardware responses are supplied at the boundaries reported by advance. */
+typedef struct Nexus_V1_PlatformCdStatus Nexus_V1_PlatformCdStatus;
+typedef struct Nexus_V1_PlatformBootstrap Nexus_V1_PlatformBootstrap;
+typedef struct {
+    const uint8_t *high, *low, *vdp1, *vdp2, *aperture, *vdp1_registers;
+    uint16_t system_control;
+} Nexus_V1_PlatformBootstrapView;
+
+Nexus_V1_PlatformBootstrap *nexus_v1_platform_bootstrap_create(
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, uint32_t low_arena_base);
+void nexus_v1_platform_bootstrap_destroy(Nexus_V1_PlatformBootstrap *boot);
+/* Return 1 when ready, 2 for a framebuffer interrupt, 3 for CD results,
+ * 5 for the title VBlank, or 0 on failure. Title pool and video setup
+ * are performed internally. Repeated calls preserve a pending boundary. */
+int nexus_v1_platform_bootstrap_advance(Nexus_V1_PlatformBootstrap *boot);
+int nexus_v1_platform_bootstrap_framebuffer(Nexus_V1_PlatformBootstrap *boot, uint16_t edsr);
+int nexus_v1_platform_bootstrap_cd(Nexus_V1_PlatformBootstrap *boot,
+    int32_t first_status, int32_t second_status, Nexus_V1_PlatformCdStatus *result);
+int nexus_v1_platform_bootstrap_vblank(Nexus_V1_PlatformBootstrap *boot, uint32_t counter);
+/* Borrowed spans have sizes 1 MiB per RAM bank, 512 KiB per VRAM bank,
+ * 0x3000 bytes for the aperture and 12 bytes for VDP1 registers.
+ * The view is available only at the completed platform boundary. */
+int nexus_v1_platform_bootstrap_view(const Nexus_V1_PlatformBootstrap *boot,
+    Nexus_V1_PlatformBootstrapView *view);
+
 /* Resume the verified platform sequence at its framebuffer boundaries.
  * The caller services pending framebuffer requests through the emulated
  * interrupt path before calling again. Returns 2 while waiting, 1 when
@@ -243,10 +270,10 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
     uint32_t entry_index, uint32_t *address);
 
-typedef struct {
+struct Nexus_V1_PlatformCdStatus {
     int first_status_error;
     int retry_required;
-} Nexus_V1_PlatformCdStatus;
+};
 
 /* Deliver the scheduler's observed VBlank counter after result 5.
  * A zero counter leaves the startup wait pending. */

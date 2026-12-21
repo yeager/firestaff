@@ -15,6 +15,7 @@ bool theron_v1_startup_5d50_direct_frame(TheronV1SceneColdMappedBus *,uint8_t sp
 /* JP selected bitmap dispatch through the MPR5 mapper. */
 bool theron_v1_startup_4e3b_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_startup_low_jp_48_bitmap_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_jp_shape_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_jp_shape_direct_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_startup_jp_c100_bitmap_frame(TheronV1SceneColdMappedBus *);

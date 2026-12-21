@@ -30,6 +30,16 @@ int nexus_v1_face_transform_normal(const int32_t matrix[12],
     return 1;
 }
 
+int nexus_v1_face_normal_shade(const int32_t normal[3],
+    const int32_t direction[3], uint32_t *shade)
+{
+    uint32_t bucket;
+    if (!normal || !direction || !shade) return 0;
+    bucket = ((mac_fixed(normal, direction) + UINT32_C(65536)) * UINT32_C(16)) >> 16;
+    *shade = bucket < 32 ? bucket : 31;
+    return 1;
+}
+
 int nexus_v1_face_visibility_flags(const int32_t normal[3],
                                     const int32_t direction[3],
                                     const int32_t first[3],
@@ -40,13 +50,13 @@ int nexus_v1_face_visibility_flags(const int32_t normal[3],
     uint32_t bucket, facing, result;
     if (!normal || !direction || !first || !second || !flags) return 0;
     vertex = first[2] ? first : second;
-    if (!vertex[2]) {
+    /* 0608EF12..0608EF1A also skips the depth marker one. */
+    if (!vertex[2] || vertex[2] == 1) {
         *flags = UINT32_C(0xffff0000);
         return 1;
     }
     /* The bucket path increments MACH before XTRCT at 0x0608ef68. */
-    bucket = ((mac_fixed(normal, direction) + UINT32_C(65536)) * UINT32_C(16)) >> 16;
-    if (bucket >= 32) bucket = 31;
+    nexus_v1_face_normal_shade(normal, direction, &bucket);
     facing = mac_fixed(normal, vertex);
     /* SH-2 neg followed by cmp/pl also rejects the INT32_MIN case. */
     result = bucket;

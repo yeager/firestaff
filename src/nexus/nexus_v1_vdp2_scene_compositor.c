@@ -1708,3 +1708,122 @@ failed:
     free(staged);
     return 0;
 }
+
+struct Nexus_V1_PlatformBootstrap {
+    Nexus_V1_PlatformPhase phase;
+    int waiting, failed;
+    uint16_t control;
+    uint8_t *dm;
+    size_t dm_size;
+    uint8_t high[0x100000], low[0x100000];
+    uint8_t vdp1[0x80000], vdp2[0x80000], aperture[0x3000], registers[12];
+};
+
+Nexus_V1_PlatformBootstrap *nexus_v1_platform_bootstrap_create(
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, uint32_t low_arena_base)
+{
+    Nexus_V1_PlatformBootstrap *boot;
+    if (!dm || dm_size != 555144U || !rhi || !rlow) return NULL;
+    boot = calloc(1, sizeof(*boot));
+    if (!boot) return NULL;
+    boot->dm = malloc(dm_size);
+    if (!boot->dm) {
+        free(boot);
+        return NULL;
+    }
+    memcpy(boot->dm, dm, dm_size);
+    boot->dm_size = dm_size;
+    boot->phase = NEXUS_PLATFORM_START;
+    if (!nexus_v1_scene_bootstrap_begin(boot->high, sizeof(boot->high),
+            boot->low, sizeof(boot->low), low_arena_base, boot->dm, dm_size,
+            rhi, rhi_size, rlow, rlow_size)) {
+        nexus_v1_platform_bootstrap_destroy(boot);
+        return NULL;
+    }
+    return boot;
+}
+
+void nexus_v1_platform_bootstrap_destroy(Nexus_V1_PlatformBootstrap *boot)
+{
+    if (!boot) return;
+    free(boot->dm);
+    free(boot);
+}
+
+int nexus_v1_platform_bootstrap_advance(Nexus_V1_PlatformBootstrap *boot)
+{
+    if (!boot || boot->failed) return 0;
+    if (boot->waiting) return boot->waiting;
+    for (unsigned step = 0; step < 4U; ++step) {
+        int result = nexus_v1_scene_bootstrap_advance(&boot->phase,
+            boot->high, sizeof(boot->high), boot->low, sizeof(boot->low),
+            boot->vdp2, sizeof(boot->vdp2), &boot->control,
+            boot->aperture, sizeof(boot->aperture));
+        if (result == 4) {
+            if (!nexus_v1_scene_bootstrap_title_pool(&boot->phase,
+                    boot->high, sizeof(boot->high), boot->dm, boot->dm_size,
+                    boot->vdp1, sizeof(boot->vdp1), boot->registers,
+                    sizeof(boot->registers))) break;
+            continue;
+        }
+        if (result == 6) {
+            if (nexus_v1_scene_bootstrap_title_video(&boot->phase, boot->high,
+                    sizeof(boot->high), boot->registers, sizeof(boot->registers)) != 2) break;
+            continue;
+        }
+        if (result == 2 || result == 3 || result == 5) boot->waiting = result;
+        if (result == 1 || boot->waiting) return result;
+        break;
+    }
+    boot->failed = 1;
+    return 0;
+}
+
+int nexus_v1_platform_bootstrap_framebuffer(Nexus_V1_PlatformBootstrap *boot, uint16_t edsr)
+{
+    Nexus_V1_PlatformFramebufferResult result;
+    if (!boot || boot->failed || boot->waiting != 2 ||
+        !nexus_v1_scene_platform_framebuffer_interrupt(boot->high, sizeof(boot->high),
+            1, edsr, &result)) return 0;
+    if (result.control_written) {
+        boot->registers[2] = (uint8_t)(result.control_word >> 8);
+        boot->registers[3] = (uint8_t)result.control_word;
+    }
+    boot->waiting = 0;
+    return 1;
+}
+
+int nexus_v1_platform_bootstrap_cd(Nexus_V1_PlatformBootstrap *boot,
+    int32_t first_status, int32_t second_status, Nexus_V1_PlatformCdStatus *result)
+{
+    if (!boot || boot->failed || boot->waiting != 3 ||
+        nexus_v1_scene_bootstrap_cd_complete(&boot->phase, boot->high, sizeof(boot->high),
+            first_status, second_status, result) != 2) return 0;
+    boot->waiting = 0;
+    return 1;
+}
+
+int nexus_v1_platform_bootstrap_vblank(Nexus_V1_PlatformBootstrap *boot, uint32_t counter)
+{
+    if (!boot || boot->failed || boot->waiting != 5 ||
+        nexus_v1_scene_bootstrap_title_vblank(&boot->phase, boot->high,
+            sizeof(boot->high), counter) != 1) return 0;
+    boot->waiting = 0;
+    return 1;
+}
+
+int nexus_v1_platform_bootstrap_view(const Nexus_V1_PlatformBootstrap *boot,
+    Nexus_V1_PlatformBootstrapView *view)
+{
+    if (!boot || !view || boot->failed || boot->phase != NEXUS_PLATFORM_BOOTSTRAP_READY)
+        return 0;
+    view->high = boot->high;
+    view->low = boot->low;
+    view->vdp1 = boot->vdp1;
+    view->vdp2 = boot->vdp2;
+    view->aperture = boot->aperture;
+    view->vdp1_registers = boot->registers;
+    view->system_control = boot->control;
+    return 1;
+}

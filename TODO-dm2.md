@@ -1,3 +1,38 @@
+## DOS character-sheet option state
+
+The normal option pictures are drawn, but source UI mode variables
+v1d26a0/2 and option flags v1e100c are not yet owned by the runtime.
+Bind the event-table case 13 transitions and redraw tracking before
+claiming pressed-state and modal parity for the five options.
+
+## Native damage indicator ownership
+
+SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
+damage indicator after distributing pending damage. Firestaff currently
+writes damagesuffered on several paths without assigning an active hero
+timeridx, and the M11 viewport lacks the DRAW_PLAYER_DAMAGE pass from
+skguidr5.cpp:4534–4553. Implement and verify the timer lifecycle before
+binding the native indicator raster. A standalone raster test cannot
+establish natural gameplay parity.
+
+The DM2 opaque floor/ceiling light transform now follows SKProject without
+excluding a scene color key. A focused DOS original-media palette oracle
+passed for six styles and light levels 0–50. Matched-pose RGB comparison
+remains open.
+
+The IMG3 overlay decoder now respects packed even row stride and forward
+spill order. All 425 odd-width Amiga overlay records passed an original-data
+source-command pixel check. The focused trv2 test passed. Native Amiga aura
+asset geometry was verified, while complete original-frame comparison remains open.
+
+DM2 Amiga sleeping-squad overlay now follows the SKProject source pass.
+Original GDAT geometry and palette were checked and the focused raster
+test passed on trv2. Full live frame comparison remains open.
+
+DM2 FM Towns sleeping-squad overlay: source geometry and palette were
+checked against original GDAT, and the focused raster test passed on trv2.
+The new live M11 original-media frame comparison still needs to run.
+
 DM2 Mega CD native stairs: the source-bounded Japanese map block contains
 four stairs, all in graphics set 3. Original GRAPHICS.DAT lacks several
 front direct fields but supplies their SKProject temporary-picture
@@ -5446,3 +5481,11 @@ strengthened cast, but does not verify presented projectile pixels. Find a
 valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
 and an unmodified retail WIELD/Fireball hit. The photographed New Game
 artifacts remain unresolved.
+
+- Compare the complete active DOS squad composition against a matched original
+  frame. The isolated aura raster passes original EN/FR resource comparisons.
+
+- Compare complete JewelCase HUD frames against a matched original capture.
+
+- Bind the remaining DOS right-panel dirty sources and compare complete
+  interactive HUD frames against the original, including special panels.

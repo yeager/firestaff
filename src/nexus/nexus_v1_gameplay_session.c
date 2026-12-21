@@ -138,6 +138,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     Nexus_V1_SceneLight gameplay_light;
     const uint8_t *dm;
     size_t dm_size;
+    uint32_t floor_parent;
     Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
     size_t i;
     int gameplay_profile = 1;
@@ -160,6 +161,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     if (!dm && !dm_size) dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!dm || dm_size < 0x3a1a0u || dm_size > INT_MAX ||
         !nexus_v1_dgn_bytes_match_canonical_md5(dm, (int)dm_size, nexus_v1_known_file_md5("DM.BIN")) ||
+        !nexus_v1_floor_texture_root_from_work_ram(dm, dm_size, ram, size, 1, &floor_parent) ||
         !gameplay_projection_verified(dm, dm_size, &state) ||
         (!reallocate && !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
             state.shading.table_base, seed->vram, seed->vram_size))) return 0;
@@ -197,6 +199,8 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.work_ram_size = size;
     scene.work_ram_scene_verified = 1;
     scene.live_grid_required = 1;
+    scene.floor_textures = NULL;
+    scene.bind_live_floor_textures = 1;
     binding.scene = &scene;
     binding.camera = state.camera;
     for (i = 0; i < 3; ++i) binding.tilt[i] = state.camera.angles[i];
@@ -372,7 +376,7 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
         return 0;
     if (selection < 0) {
         s->scene.magic_ring = NULL;
-        engine->viewport->source_scene_frame_valid = 0;
+        (void)nexus_viewport_request_gameplay_frame(engine->viewport);
         return 1;
     }
     if (after_scene_verified != 1) return 0;
@@ -400,7 +404,7 @@ int nexus_v1_gameplay_session_set_magic_ring(Nexus_V1_Engine *engine,
     if (loaded) s->magic_menu = loaded;
     s->magic_ring = ring;
     s->scene.magic_ring = &s->magic_ring;
-    engine->viewport->source_scene_frame_valid = 0;
+    (void)nexus_viewport_request_gameplay_frame(engine->viewport);
     return 1;
 }
 
@@ -434,6 +438,41 @@ Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_input(
         return NEXUS_MAGIC_COMPOSER_INVALID;
     memcpy(row, next, sizeof(next));
     *cost = charged;
+    return result;
+}
+
+static uint8_t *gameplay_magic_owned_row(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_GameplaySession *s;
+    if (!engine || !(s = engine->gameplay_session) || !s->scene_ram ||
+        !engine->viewport || engine->viewport->source_scene != &s->binding ||
+        !s->scene.magic_ring ||
+        s->scene.work_ram_high != s->scene_ram ||
+        s->scene.work_ram_size != 0x100000u || !s->scene.work_ram_scene_verified) return NULL;
+    return nexus_v1_magic_active_row(s->scene_ram, s->scene.work_ram_size, 1);
+}
+
+Nexus_V1_MagicComposerResult nexus_v1_gameplay_session_magic_owned_input(
+    Nexus_V1_Engine *engine, const Nexus_V1_MagicRingInput *input,
+    int resource_bypass, int32_t *cost)
+{
+    uint8_t *row = gameplay_magic_owned_row(engine);
+    Nexus_V1_GameplaySession *s;
+    if (!row) return NEXUS_MAGIC_COMPOSER_INVALID;
+    s = engine->gameplay_session;
+    return nexus_v1_gameplay_session_magic_input(engine, row, 0x13cu, 1, input,
+        scene_word(s->scene_ram + 0x800f2u), resource_bypass, cost);
+}
+
+int nexus_v1_gameplay_session_magic_owned_submit(Nexus_V1_Engine *engine,
+    Nexus_V1_SaturnEventQueue *queue, uint16_t previous_pad, uint16_t current_pad)
+{
+    uint8_t *row = gameplay_magic_owned_row(engine);
+    int result;
+    if (!row) return -1;
+    result = nexus_v1_magic_composer_row_submit(row, 0x13cu, queue, previous_pad, current_pad);
+    if (result >= 0 && (previous_pad & 0x0200u) && !(current_pad & 0x0200u))
+        (void)nexus_viewport_request_gameplay_frame(engine->viewport);
     return result;
 }
 
@@ -484,6 +523,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     const uint8_t *stabg_tiles = NULL;
     uint8_t back_table[224U * 2U];
     size_t dm_size, offset, bytes;
+    uint32_t floor_parent;
     int32_t vertical_step;
     int gameplay_light = 1;
     if (!engine || !(s = engine->gameplay_session) || !engine->viewport ||
@@ -564,6 +604,10 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         !gameplay_projection_verified(dm, dm_size, &state) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
             state.shading.table_base, s->bank.vram_bus, s->bank.vram_size)) {
+        free(owned_lines); return 0;
+    }
+    if (s->scene.bind_live_floor_textures &&
+        !nexus_v1_floor_texture_root_from_work_ram(dm, dm_size, ram, size, verified, &floor_parent)) {
         free(owned_lines); return 0;
     }
     if (!nexus_v1_gameplay_raster_from_work_ram(dm, dm_size, ram, size, verified,
@@ -720,7 +764,7 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         !seed->level_header ||
         seed->level_header_size < 10u ||
         !source->camera_parent || !source->scene_parent || !source->hud ||
-        source->scene->magic_ring || !source->scene->candidates ||
+        source->scene->magic_ring || source->scene->floor_textures || !source->scene->candidates ||
         !source->scene->bank || !source->scene->raster ||
         !source->scene->packet || !source->scene->display ||
         !source->scene->display->display_state_verified ||

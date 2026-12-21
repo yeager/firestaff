@@ -1,0 +1,15 @@
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -64,10 +64,10 @@
+  bool ok=fwrite(header,1,7,out)==7 && fwrite(HuCPU.MPR,1,8,out)==8 &&
+          fwrite(op,1,7,out)==7 && fwrite(ram,1,8192,out)==8192;
+  ++count;
+- if(!ok || count>=128 || (count>88 && (pc==0xc446 || pc==0xc48b || pc==0x502f))) {
++ if(!ok || count>=128 || (count>94 && (pc==0xc14e))) {
+   if(ok && count<128) ok=TheronDumpCd(out);
+   fclose(out); out=nullptr; done=true;
+-  fprintf(stderr,"THERON_POST_TII records=%u complete=%u\n",count,unsigned(ok && count>88 && count<128 && (pc==0xc446 || pc==0xc48b || pc==0x502f)));
++  fprintf(stderr,"THERON_POST_TII records=%u complete=%u\n",count,unsigned(ok && count>94 && count<128 && (pc==0xc14e)));
+  }
+ }
+ // Read-only instruction-boundary diagnostic, not a save state.

@@ -62,6 +62,7 @@ enum {
 #include "nexus_v1_movement.h"
 #include "nexus_v1_save.h"
 #include "nexus_v1_bkr_load_scene.h"
+#include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_startup_layout.h"
 #include "nexus_v1_startup_menu.h"
 #include "nexus_v1_title.h"
@@ -23993,7 +23994,8 @@ static int m11_csb_compose_fmtowns_entrance(
             M11_AssetLoader_Load(&state->assetLoader, 11u);
         if (!buttons || !buttons->loaded ||
             !csb_v1_fmtowns_entrance_button_blit(layout, size, buttons->pixels,
-                buttons->width, buttons->height, 0, pixels, 320u * 200u))
+                buttons->width, buttons->height, state->csbFmtownsResumePending != 0,
+                pixels, 320u * 200u))
             return 0;
     }
     if (final_frame) return 1;
@@ -34311,14 +34313,20 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
 {
     DM1_V1_SpellAreaRectPc34 parent;
     TouchClickZonePc34Compat zone;
+    const CSB_V1_BootProfile *csb_profile = state && m11_source_is_csb(state)
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const int csb_atari = csb_profile &&
+        (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+    const int csb_native = csb_atari || m11_csb_is_fmtowns_profile(csb_profile) ||
+        m11_csb_is_amiga_profile(csb_profile);
 
     if (!state ||
         !(m11_is_dm1_source_kind(state->sourceKind) ||
           m11_source_is_csb(state)) ||
         state->showDebugHUD ||
         (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
-         !(m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-             (const CSB_V1_BootProfile *)state->csbBootProfile)))) {
+         !csb_native)) {
         return M11_GAME_INPUT_IGNORED;
     }
     /* ReDMCSB PANEL.C:2445 changes only G0442's secondary inventory
@@ -34337,6 +34345,10 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
         y -= 8;
     }
     parent = dm1_v1_spell_area_click_rect_pc34();
+    /* COMMAND.C:101 binds Atari C100 to (233,42)..(319,73).
+     * The C232 magic bitmap extends through y=74, but that last
+     * painted row is outside the source input rectangle. */
+    if (csb_atari) parent.h = 32;
     if (!m11_point_in_rect(x, y, parent.x, parent.y, parent.w, parent.h)) {
         return M11_GAME_INPUT_IGNORED;
     }
@@ -34344,10 +34356,10 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
     /* COMMAND.C F0380:2302-2306 admits C100 only with G0514
      * selected. F0394(CM1_CHAMPION_NONE) clears C013 and the
      * selector. A click cannot implicitly restore the party leader.
-     * Keep this guard on F31's native CSB source route. */
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        ((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime.magic_caster_index < 0)
+     * PANEL.C:2445 changes G0449 only, so the native primary
+     * G0447 C100 remains live while C017 is open. Amiga and F31
+     * C696 C013 resolve to (233,42)..(319,74), or y=50..82 on F31J. */
+    if (csb_native && csb_profile->runtime.magic_caster_index < 0)
         return M11_GAME_INPUT_IGNORED;
 
     /* C100_COMMAND_CLICK_IN_SPELL_AREA enters F0370.  Child zones are not
@@ -38700,6 +38712,9 @@ typedef struct {
     Nexus_V1_BkrDevicePresenter presenter;
     Nexus_V1_SaturnBkrEntry internal, cartridge[4];
     const Nexus_V1_SaturnBkrEntry *internal_slot, *cartridge_slots[4];
+    uint8_t selected_payload[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
+    Nexus_V1_SaturnBkrNexusFileReceipt selected_receipt;
+    Nexus_V1_LauncherBkrPrepared selected_prepared;
     uint8_t *menu, *rhifix;
     size_t menu_size, rhifix_size;
     Nexus_V1_Vdp2SceneFrame frame;
@@ -38811,10 +38826,24 @@ static M11_GameInputResult m11_nexus_bkr_menu_result(M11_GameViewState *state, i
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REQUEST) {
-        /* World restoration is still source-gated. Preserve the active title
-         * session and selected card until that importer can admit it. */
+        int prepared_ok = 0;
+        int readable = nexus_v1_bkr_device_presenter_read_selected(&menu->presenter,
+            menu->internal_slot, menu->cartridge_slots,
+            getenv("FIRESTAFF_NEXUS_INTERNAL_BKR"), getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR"),
+            menu->selected_payload, sizeof(menu->selected_payload), &menu->selected_receipt);
+        if (readable) prepared_ok = nexus_v1_launcher_bkr_prepare(state->nexusEngine,
+            &menu->selected_receipt.entry, menu->selected_payload,
+            sizeof(menu->selected_payload), &menu->selected_prepared);
+        if (!prepared_ok) memset(&menu->selected_prepared, 0, sizeof(menu->selected_prepared));
+        if (!readable) {
+            memset(&menu->selected_receipt, 0, sizeof(menu->selected_receipt));
+            memset(menu->selected_payload, 0, sizeof(menu->selected_payload));
+        }
+        /* World restoration remains source-gated. Keep the title session
+         * intact until the complete saved world can be admitted. */
         menu->dirty = 1;
-        m11_set_status(state, "LOAD", "NEXUS SAVE FAILED");
+        m11_set_status(state, "LOAD", !readable ? "NEXUS SAVE FAILED" :
+            !prepared_ok ? "NEXUS SAVE DATA UNAVAILABLE" : "NEXUS WORLD LOAD UNAVAILABLE");
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REDRAW) {
@@ -46200,6 +46229,32 @@ static int m11_csb_fmtowns_resume_attempt(M11_GameViewState *state)
     return 1;
 }
 
+/* F0441 draws C436, plays C01 and waits 20 VBlanks. C000 skips
+ * F0438 entirely and then calls F0435. Keep the entrance intact on failure. */
+static M11_GameInputResult m11_csb_fmtowns_finish_resume_request(
+    M11_GameViewState *state)
+{
+    int result;
+    state->csbFmtownsResumePending = 0;
+    state->csbState.startup_entrance_opening_active = 0;
+    state->csbState.startup_entrance_opening_delay_ticks = 0;
+    state->csbState.startup_entrance_opening_step = 0;
+    state->csbState.startup_entrance_pending_command = 0;
+    result = m11_csb_fmtowns_resume_attempt(state);
+    if (result > 0) return M11_GAME_INPUT_REDRAW;
+    if (result == -1 || result == 0) {
+        state->csbFmtownsResumeDialogActive = result == -1 ? 3 :
+            (state->csbFmtownsGameHandoffReceipt.language ==
+                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1);
+        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+            state->csbFmtownsResumeDialogActive = 0;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 int M11_GameView_QuickLoad(M11_GameViewState* state) {
     char path[M11_GAME_VIEW_PATH_CAPACITY];
 
@@ -47725,6 +47780,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                         state->csbState.startup_entrance_opening_delay_ticks;
                     if (csb_v1_fmtowns_switch_advance_vblanks(
                             &state->csbFmtownsCreditsVblankPhase, &remaining, 16000u)) {
+                        if (state->csbFmtownsResumePending)
+                            return m11_csb_fmtowns_finish_resume_request(state);
                         state->csbState.startup_entrance_opening_step = 1;
                         /* C03 is started at the first F0438 composite. */
                         m11_audio_emit_source_sound_with_volume(
@@ -58332,27 +58389,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return m11_csb_handle_fmtowns_game_entrance_input(
                         state, M12_MENU_INPUT_ACCEPT);
                 if (command == 202) {
-                    int result = m11_csb_fmtowns_resume_attempt(state);
-                    if (result > 0) return M11_GAME_INPUT_REDRAW;
-                    if (result == -1) {
-                        state->csbFmtownsResumeDialogActive = 3;
-                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
-                            state->csbFmtownsResumeDialogActive = 0;
-                            return M11_GAME_INPUT_IGNORED;
-                        }
-                        return M11_GAME_INPUT_REDRAW;
-                    }
-                    if (result == 0) {
-                        state->csbFmtownsResumeDialogActive =
-                            state->csbFmtownsGameHandoffReceipt.language ==
-                                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1;
-                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
-                            state->csbFmtownsResumeDialogActive = 0;
-                            return M11_GAME_INPUT_IGNORED;
-                        }
-                        return M11_GAME_INPUT_REDRAW;
-                    }
-                    return M11_GAME_INPUT_IGNORED;
+                    M11_GameInputResult result =
+                        m11_csb_handle_fmtowns_game_entrance_input(
+                            state, M12_MENU_INPUT_ACCEPT);
+                    if (result == M11_GAME_INPUT_REDRAW &&
+                        state->csbState.startup_entrance_opening_active)
+                        state->csbFmtownsResumePending = 1;
+                    return result;
                 }
                 if (command == 216)
                     return m11_csb_quit_fmtowns_game_entrance(state);
@@ -58581,15 +58624,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
-            /* COMMAND.C G0447 gives right clicks in C151..154 to
-             * C007..010 before G0448's screen-wide C083. G0449's right
-             * click closes the current inventory when it is open. */
+            /* COMMAND.C:97-100 binds the full 67-pixel Atari status
+             * strips, including the bar graphs, to C007..010. These
+             * precede G0448's C083 and G0449's C011. */
             static const int status_left[4] = {0, 69, 138, 207};
             if (profile->runtime.candidate_champion_ordinal)
                 return M11_GAME_INPUT_IGNORED;
             if (y <= 28) {
                 for (int slot = 0; slot < 4; ++slot) {
-                    if (x >= status_left[slot] && x <= status_left[slot] + 42)
+                    if (x >= status_left[slot] && x <= status_left[slot] + 66)
                         return m11_toggle_champion_inventory(state, slot);
                 }
             }
@@ -61465,6 +61508,19 @@ static int m11_admit_live_object_projectile(const void* owner,
     return slot && slot->loaded && slot->pixels && slot->width > 0 && slot->height > 0;
 }
 
+/* F0172 clears M550 for diagonal closed fake walls after processing
+ * wall sensors. All F0115 consumers, including live-effect discovery, must
+ * respect that same boundary. */
+static int m11_dm1_viewport_clears_fakewall_things(
+    const M11_GameViewState* state, const M11_ViewportCell* cell)
+{
+    return state && cell && m11_is_dm1_source_kind(state->sourceKind) &&
+           cell->elementType == DUNGEON_ELEMENT_FAKEWALL &&
+           !(cell->square & 0x04) &&
+           state->world.party.mapX != cell->mapX &&
+           state->world.party.mapY != cell->mapY;
+}
+
 static int m11_build_dm1_viewport_materialization_decision(
     const M11_GameViewState* state,
     M11_ViewportCell* cell,
@@ -61492,6 +61548,11 @@ static int m11_build_dm1_viewport_materialization_decision(
     input.liveObjectMaterialOwner = state;
     input.admitLiveObjectProjectile = m11_admit_live_object_projectile;
     input.liveExplosions = &state->world.explosions;
+    if (m11_dm1_viewport_clears_fakewall_things(state, cell)) {
+        input.projectileCount = 0;
+        input.liveProjectiles = NULL;
+        input.liveExplosions = NULL;
+    }
     input.hasVisibleChampionMirrorPayload =
         cell->relForward == 1 && cell->relSide == 0 &&
         cell->championPortraitOrdinal >= 0;
@@ -63428,9 +63489,23 @@ static int m11_sample_viewport_cell_for_wall_face(
                                 mapY,
                                 &cell.summary);
     memset(&f0115Candidates, 0, sizeof(f0115Candidates));
-    f0115CandidatesReady = dm1_v1_f0115_world_candidates_pc34(
-        &state->world, state->world.party.mapIndex, mapX, mapY,
-        m11_f0115_mirror_ordinal_lookup, (void*)state, &f0115Candidates);
+    /* ReDMCSB DUNGEON.C F0172:2623-2625 clears M550_FIRST_THING
+     * for a closed fake wall diagonal to the party, after its wall
+     * sensors have been processed. Keep the wall aspect but do not
+     * admit its objects to the subsequent F0115 presentation pass. */
+    if (!m11_dm1_viewport_clears_fakewall_things(state, &cell)) {
+        f0115CandidatesReady = dm1_v1_f0115_world_candidates_pc34(
+            &state->world, state->world.party.mapIndex, mapX, mapY,
+            m11_f0115_mirror_ordinal_lookup, (void*)state, &f0115Candidates);
+    } else {
+        cell.summary.total -= cell.summary.items + cell.summary.groups +
+                              cell.summary.projectiles + cell.summary.explosions;
+        if (cell.summary.total < 0) cell.summary.total = 0;
+        cell.summary.items = 0;
+        cell.summary.groups = 0;
+        cell.summary.projectiles = 0;
+        cell.summary.explosions = 0;
+    }
     if (cell.elementType == DUNGEON_ELEMENT_DOOR) {
         cell.doorState = square & 0x07;
         cell.doorVertical = (square & 0x08) != 0;
@@ -63540,6 +63615,8 @@ static int m11_sample_viewport_cell_for_wall_face(
      * mapY and incremented direction for each call.  We compute the
      * front ornament for center walls (what the player actually sees).
      * ────────────────────────────────────────────────────────────────── */
+    /* I34E F0172:2565-2566,2660-2661 jumps past F0171 for
+     * closed fake walls. Explicit sensors are processed below. */
     if (cell.elementType == DUNGEON_ELEMENT_WALL &&
         cell.wallOrnamentOrdinal < 0 &&
         state->world.dungeon &&
@@ -63586,7 +63663,9 @@ static int m11_sample_viewport_cell_for_wall_face(
                 0x08, /* South: front = North */
                 0x04  /* West:  front = East  */
             };
-            int frontAllowed = (square & frontFaceMask[viewDir & 3]) != 0;
+            int frontAllowed = cell.elementType == DUNGEON_ELEMENT_FAKEWALL
+                ? (square & 0x08) != 0
+                : (square & frontFaceMask[viewDir & 3]) != 0;
 
             if (frontAllowed) {
                 /* F0171 computes the front ornament as the SECOND call
@@ -63629,6 +63708,18 @@ static int m11_sample_viewport_cell_for_wall_face(
                 }
                 if (rndIdx < rwoc) {
                     cell.wallOrnamentOrdinal = rndIdx + 1; /* INDEX_TO_ORDINAL */
+                    /* F0171:2445-2463 removes random alcoves from
+                     * out-of-map walls before F0172 processes sensors. */
+                    if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                        (mapX < 0 || mapY < 0 || mapX >= ornMap->width ||
+                         mapY >= ornMap->height)) {
+                        m11_dm1_wire_current_map_alcove_list(
+                            (M11_GameViewState*)state, state->world.party.mapIndex);
+                        if (dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
+                                cell.wallOrnamentOrdinal)) {
+                            cell.wallOrnamentOrdinal = 0;
+                        }
+                    }
                 }
             }
         }
@@ -63936,6 +64027,18 @@ static const int g_objectPileBoxes[4][4] = {
 
 /* ReDMCSB CLIKVIEW.C C05 door button / wall ornament clickable zone. */
 static const int g_wallOrnamentBox[4] = { 96, 127, 35, 63 };
+
+/* The PC 3.4 English fountain owns the full F0791/C05 bitmap zone.
+ * Other editions retain their existing handling until their own native
+ * layout records are resolved. */
+static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
+    const M11_ViewportCell *front, int x, int y)
+{
+    if (m11_dm1_english_input_identity(state) &&
+        m11_dm1_front_wall_is_fountain(state, front))
+        return DM1V1_Fountain_PointInFrontWallZonePc34Compat(x, y);
+    return m11_point_in_source_box(x, y, g_wallOrnamentBox);
+}
 
 /* F0115's C2548 alcove-object pass may place the real object's clickable
  * material below C05's generic wall-ornament rectangle.  Keep the C05 box
@@ -65235,7 +65338,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         }
         if (facingWall &&
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
             /* CLIKVIEW.C F0377:419-431 retains F0372 after drinking. */
             if (!facingAlcove)
@@ -65258,7 +65361,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         }
         /* Wall ornament zone: alcove grab or wall sensor trigger */
         if (alcoveItemHit ||
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
             if (facingAlcove) {
                 /* Grab from alcove (front cell, view cell 2 = back-right
                  * for front square in DM1's cell numbering) */
@@ -65292,7 +65395,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
          * otherwise a held flask/waterskin can never reach F0601/CLIKVIEW's
          * fill operation. */
         if (facingWall &&
-            m11_point_in_source_box(localX, localY, g_wallOrnamentBox) &&
+            m11_dm1_front_wall_click_point(state, &frontCell, localX, localY) &&
             m11_dm1_apply_fountain_click(state, &frontCell)) {
             /* F0377:480-496 fills first, then touches the same wall's
              * sensors with the updated object still in G4055. */
@@ -65313,7 +65416,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             }
             /* Wall ornament zone → wall sensor touch */
             if (alcoveItemHit ||
-                m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+                m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 M11_GameInputResult sensorResult =
                     m11_c080_process_front_wall_sensor_click(state, &frontCell);
                 if (sensorResult != M11_GAME_INPUT_IGNORED) return sensorResult;
@@ -65321,13 +65424,13 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         } else if (facingWall && frontCell.wallOrnamentOrdinal >= 0 &&
                    !facingAlcove) {
             /* Non-fountain wall ornament with item: touch sensor */
-            if (m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+            if (m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 /* Wall sensor pass-through */
             }
         } else if (facingWall && facingAlcove) {
             /* F0377: Alcove ahead → drop into alcove */
             if (alcoveItemHit ||
-                m11_point_in_source_box(localX, localY, g_wallOrnamentBox)) {
+                m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
                 /* Check if we're dropping champion bones at Vi Altar.
                  * ReDMCSB: G0287_B_FacingViAltar + icon == C147_ICON_JUNK_CHAMPION_BONES
                  * triggers C13_EVENT_VI_ALTAR_REBIRTH.  Vi Altar is a specific
@@ -72231,6 +72334,9 @@ static int m11_draw_dm1_center_door_composite(
             }
         }
     }
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, receipt->panelFlipMask)) return 0;
     if (depthIndex == 0 && state->world.lifecycle.status.thievesEyeCount > 0) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_THIEVES_EYE);
@@ -72264,7 +72370,7 @@ static int m11_draw_dm1_center_door_composite(
                 if (dx < 0 || dx >= fbW) continue;
                 if (!dm1_v1_f0111_composed_source_xy_pc34(
                         panelSlot->width, panelSlot->height,
-                        b->srcX + x, b->srcY + y, receipt->panelFlipMask,
+                        b->srcX + x, b->srcY + y, 0,
                         &sx, &sy)) continue;
                 pixel = compositeSlot.pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
@@ -72765,6 +72871,9 @@ static int m11_draw_dm1_side_door_composite(
         return 0;
     }
     flipMask = composition.flipMask;
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, flipMask)) return 0;
     bitmapOriginX = composition.bitmapOriginX;
     bitmapOriginY = composition.bitmapOriginY;
     if (composition.destroyedMaskBeforeClip) {
@@ -72793,7 +72902,7 @@ static int m11_draw_dm1_side_door_composite(
                 if (dx < 0 || dx >= fbW ||
                     !dm1_v1_f0111_composed_source_xy_pc34(
                         (int)panelSlot->width, (int)panelSlot->height,
-                        b->srcX + x, b->srcY + y, flipMask, &sx, &sy)) continue;
+                        b->srcX + x, b->srcY + y, 0, &sx, &sy)) continue;
                 pixel = pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
             }
@@ -85719,6 +85828,33 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
         }
         return out[0] != '\0';
     }
+    if (m11_dm1_english_input_identity(state) &&
+        dm1_v1_dungeon_get_object_icon_index_pc34(
+            state->world.things, thing, state->world.party.direction) == 147) {
+        const unsigned char *record = dm1_v1_dungeon_get_thing_data_pc34(
+            state->world.things, thing);
+        char iconName[sizeof(state->dm1ObjectNames[0])];
+        char fullName[CHAMPION_NAME_LENGTH + sizeof(iconName)];
+        size_t length;
+        if (!record) return 0;
+        m11_get_source_item_name(state, state->world.things, thing,
+                                 iconName, sizeof(iconName));
+        if (!iconName[0]) return 0;
+        /* OBJECT.C F0034: I34E prefixes M516_CHAMPIONS[ChargeCount].Name
+         * to M564's C147 name without inserting a space (BUG7_00).
+         * DEFS.H stores the junk charge in the high two bits. */
+        (void)snprintf(fullName, sizeof(fullName), "%.*s%s", CHAMPION_NAME_LENGTH,
+            (const char *)state->world.party.champions[record[3] >> 6].name, iconName);
+        length = strlen(fullName);
+        if (length >= (size_t)outSize) {
+            length = (size_t)outSize - 1u;
+            while (length && ((unsigned char)fullName[length] & 0xc0u) == 0x80u)
+                --length;
+        }
+        memcpy(out, fullName, length);
+        out[length] = '\0';
+        return length != 0u;
+    }
     m11_get_source_item_name(state, state ? state->world.things : NULL, thing, out, (size_t)outSize);
     return out[0] != '\0';
 }
@@ -91790,7 +91926,10 @@ static int m11_dm1_f0128_scheduler_element_for_cell(
     case DUNGEON_ELEMENT_TELEPORTER:
         return DM1_V1_F0128_ELEMENT_TELEPORTER;
     case DUNGEON_ELEMENT_FAKEWALL:
-        return DM1_V1_F0128_ELEMENT_FAKEWALL;
+        /* F0172 resolves fake walls to wall or corridor before F0128.
+         * The open bit is bit 2 of the original square. */
+        return (cell->square & 0x04) ? DM1_V1_F0128_ELEMENT_CORRIDOR
+                                    : DM1_V1_F0128_ELEMENT_WALL;
     default:
         return -1;
     }
@@ -91836,7 +91975,7 @@ static void m11_dm1_f0128_scheduler_input_from_cell(
     m11_dm1_wire_current_map_alcove_list((M11_GameViewState*)state,
                                          state->world.party.mapIndex);
     out->frontWallOrnamentIsAlcove =
-        cell->elementType == DUNGEON_ELEMENT_WALL &&
+        out->element == DM1_V1_F0128_ELEMENT_WALL &&
         cell->wallOrnamentOrdinal >= 0 &&
         dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
             cell->wallOrnamentOrdinal);
@@ -92744,6 +92883,9 @@ static void m11_dm1_f0128_dispatch_door_material_square(
         square, -1, 0);
 }
 
+/* A temporary C255 render must not publish its geometry to the V2 cache. */
+static const M11_GameViewState *s_m11_dm1_entrance_view;
+
 static void m11_draw_viewport(M11_GameViewState* state,
                               unsigned char* framebuffer,
                               int framebufferWidth,
@@ -92838,7 +92980,8 @@ static void m11_draw_viewport(M11_GameViewState* state,
                 }
             }
         }
-        if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+            state != s_m11_dm1_entrance_view) {
             m11_v22_shape_cache_update((int)state->world.party.direction,
                                        raw_squares);
         }
@@ -97181,6 +97324,7 @@ static void m11_draw_v1_scroll_text_line(unsigned char* framebuffer,
                                          int framebufferWidth,
                                          int framebufferHeight,
                                          int centerX,
+                                         int sourceMeasuredWidth,
                                          int y,
                                          const char* line,
                                          int foreground,
@@ -97195,7 +97339,9 @@ static void m11_draw_v1_scroll_text_line(unsigned char* framebuffer,
     dm1_v1_text_scroll_encode_line(line, encoded, sizeof(encoded));
     {
         int len = (int)strlen((const char*)encoded);
-        int width = len * 6;
+        /* TEXT.C F0645: the PC source starts at -G2084_C1_ and
+         * adds six per character. PANEL.C F0340 centers using that width. */
+        int width = len * 6 - (sourceMeasuredWidth && len > 0 ? 1 : 0);
         int startX = centerX - (width / 2);
         int ci;
         for (ci = 0; ci < len; ++ci) {
@@ -97270,6 +97416,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
     DM1_V1_ScrollLayout layout;
     int panelX = 0, panelY = 0;
     int centerX;
+    int sourceMeasuredWidth = 0;
     int drewPanel = 0;
     int i;
     DM1_V1_F0341ScrollMaterialReceiptPc34 materialReceipt;
@@ -97340,6 +97487,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
          * F0644:130-143 subtracts four for the six-row raster top.
          * Keep this separate from the older media's F0040 coordinates. */
         centerX = M11_VIEWPORT_X + 163;
+        sourceMeasuredWidth = 1;
         layout.firstLineY = 86 - ((7 * layout.lineCount - 2) / 2) + 6 - 4;
     } else if (state->assetLoader.atariStDm1 ||
                (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)) {
@@ -97352,6 +97500,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
                                      framebufferWidth,
                                      framebufferHeight,
                                      centerX,
+                                     sourceMeasuredWidth,
                                      M11_VIEWPORT_Y + layout.firstLineY +
                                          i * DM1_V1_TEXT_LINE_HEIGHT,
                                      layout.lines[i],
@@ -101122,6 +101271,118 @@ static int m11_draw_dm2_source_inventory_status(
     return 1;
 }
 
+/* SKWIN/SkWinCore.cpp:14852-14868 and SKWINSPX/src/v5/skguidr5.cpp:
+ * 4783-4800 concatenate the selected champion's two live name fields
+ * and draw them in RECT_553 after the character-sheet background. */
+static void m11_draw_dm2_inventory_name(
+    const DM2_V1_BootProfile *profile, uint8_t *framebuffer,
+    int width, int height)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    const uint8_t *font = NULL;
+    uint8_t colors[16];
+    uint32_t font_hash = 0;
+    char name[sizeof(hero.name1) + sizeof(hero.name2) + 2];
+    size_t n = 0;
+    int champion, foreground, event_hero, next_champion;
+    if (!profile || !framebuffer || width <= 0 || height <= 0 ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR)) return;
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (champion < 0 || champion >= DM2_MAX_HEROES ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion) ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &hero) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_interface_action_table((DM2_V1_BootProfile *)profile,
+                                             &actions)) return;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16u, 0u, -1, -1)) return;
+    while (n < sizeof(hero.name1) && hero.name1[n]) {
+        name[n] = hero.name1[n];
+        ++n;
+    }
+    if (!n) return;
+    if (hero.name2[0] != ',' && hero.name2[0] != ';' &&
+        hero.name2[0] != '-') name[n++] = ' ';
+    for (size_t i = 0; i < sizeof(hero.name2) && hero.name2[i]; ++i)
+        name[n++] = hero.name2[i];
+    name[n] = '\0';
+    for (size_t i = 0; i < n; ++i)
+        if ((uint8_t)name[i] >= 128u) return;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            (DM2_V1_BootProfile *)profile, 0x229u, (int)n * 6 - 1, 5,
+            &rect)) return;
+    /* skguidr5.cpp:4783-4800 uses event_heroidx and v1e0288, regardless
+     * of the champion's current redraw flags. A pending recruit enables
+     * the opaque dark-gray background of DRAW_STRONG_TEXT. */
+    foreground = champion == event_hero && next_champion == 0 ? 9 : 15;
+    if (next_champion != 0) {
+        for (int y = rect.y - 1; y < rect.y + 6; ++y)
+            for (int x = rect.x - 1; x < rect.x + (int)n * 6; ++x)
+                if (x >= 0 && x < width && y >= 0 && y < height)
+                    framebuffer[(size_t)y * (size_t)width + (size_t)x] =
+                        colors[1];
+    }
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t i = 0; i < n; ++i)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col) {
+                    int x = rect.x + (int)i * 6 + col + (pass == 1);
+                    int y = rect.y + row + (pass < 2);
+                    if ((font[row * 128 + (uint8_t)name[i]] & (0x10u >> col)) &&
+                        x >= 0 && x < width && y >= 0 && y < height)
+                        framebuffer[(size_t)y * (size_t)width + (size_t)x] =
+                            colors[pass < 2 ? 0 : foreground];
+                }
+}
+
+/* SKWINSPX v5 skguidr5.cpp:4460-4489 redraws the CHARSHEET option
+ * pictures after the background. Opening the sheet invalidates all five
+ * options. v1e0288 suppresses name, disk and sleep during recruitment.
+ * The normal mouse modes v1d26a0/2 default to 7/5, clearing bit 0x10.
+ * Other option bits are set by uiinput.cpp case 13; their modal owners
+ * and v1d26a0/2 settings are not yet bound. Eye hold is v1e0228 and
+ * does not set any of these bits. */
+static void m11_draw_dm2_inventory_options(
+    const M11_GameViewState *state, const DM2_V1_BootProfile *profile,
+    const DM2_V1_AssetLoader *loader, uint8_t *framebuffer, int width, int height)
+{
+    static const struct {
+        uint8_t entry;
+        uint16_t rect, mask;
+    } options[] = {
+        {0x11u, 0x238u, 0x10u}, {0x13u, 0x267u, 0x01u},
+        {0x0fu, 0x232u, 0x08u}, {0x0du, 0x234u, 0x04u},
+        {0x0bu, 0x236u, 0x02u}
+    };
+    int event_hero, next_champion;
+    if (!state || !profile || !loader || !framebuffer ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        dm2_v1_runtime_get_inventory_eye_champion_index() < 0 ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion)) return;
+    (void)event_hero;
+    for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
+        DM2_V1_SkprojectCharsheetOptionIconReceipt icon;
+        const uint16_t active = 0u;
+        if (next_champion != 0 && i >= 1u && i <= 3u) continue;
+        if (!dm2_v1_skproject_draw_charsheet_option_icon(
+                options[i].entry, options[i].rect, options[i].mask,
+                active, &icon) || !icon.valid) continue;
+        m11_draw_dm2_inventory_glyph(framebuffer, width, height, loader,
+                                     icon.cls4_drawn, icon.rect_no);
+    }
+}
+
 static int m11_draw_dm2_source_inventory_panel(
     const M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -101264,6 +101525,10 @@ static int m11_draw_dm2_source_inventory_panel(
         if (is_dos)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);
+        m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
+                                      framebuffer_width, framebuffer_height);
+        m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                                   framebuffer_height);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {
@@ -101278,6 +101543,10 @@ static int m11_draw_dm2_source_inventory_panel(
     m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                         framebuffer_width,
                                         framebuffer_height, loader);
+    m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
+                                  framebuffer_width, framebuffer_height);
+    m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                               framebuffer_height);
     return 1;
 }
 
@@ -102079,6 +102348,83 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
             framebuffer[(size_t)y*(size_t)width+(size_t)x] = native[
                 (size_t)((int64_t)y*200/height)*320U + (size_t)((int64_t)x*320/width)];
     ++state->dm1IigsDrawCount;
+}
+
+/* F0797 builds C255 independently of the campaign. Run the PC34 viewport
+ * against a private world and asset cache. The source stream is opened
+ * separately because F0474 mutates its chunk cache and file position. */
+int M11_GameView_RenderDm1Pc34EntranceC255(
+    const M11_GameViewState* state, uint8_t* viewport_pixels,
+    size_t viewport_pixel_count, int viewport_stride)
+{
+    M11_GameViewState *view;
+    struct DungeonDatState_Compat dungeon = {0};
+    struct DungeonMapDesc_Compat map = {0};
+    struct DungeonMapTiles_Compat tiles = {0};
+    struct DungeonThings_Compat things = {0};
+    struct MemoryGraphicsDatState_Compat stream = {0};
+    unsigned char squares[25] = {0};
+    unsigned char frame[320 * 200] = {0};
+    const M11_GameViewState *saved_draw = g_drawState;
+    const M11_GameViewState *saved_entrance = s_m11_dm1_entrance_view;
+    int opened, y;
+    size_t required;
+
+    if (!m11_dm1_english_input_identity(state) || !state->assetsAvailable ||
+        !state->assetLoader.initialized || state->assetLoader.legacyDm1 ||
+        !state->assetLoader.runtimeState || !state->assetLoader.fileState ||
+        !viewport_pixels || viewport_stride < 224 ||
+        (size_t)viewport_stride > (SIZE_MAX - 224u) / 135u) return 0;
+    required = (size_t)viewport_stride * 135u + 224u;
+    if (viewport_pixel_count < required) return 0;
+    view = (M11_GameViewState *)malloc(sizeof(*view));
+    if (!view) return 0;
+    memcpy(view, state, sizeof(*view));
+    opened = state->assetLoader.ownedBuffer
+        ? F0477_MEMORY_OpenGraphicsDat_FromBuffer_Compat(
+              state->assetLoader.ownedBuffer,
+              (long)state->assetLoader.ownedBufferSize, &stream)
+        : F0477_MEMORY_OpenGraphicsDat_CPSDF_Compat(
+              state->assetLoader.graphicsDatPath, &stream);
+    if (!opened) { free(view); return 0; }
+    view->assetLoader.fileState = &stream;
+    /* The clone owns only its new decoded entries, even if the live cache is full. */
+    memset(view->assetLoader.cache, 0, sizeof(view->assetLoader.cache));
+    view->assetLoader.cacheUsed = 0;
+    for (y = 0; y < 5; ++y) squares[2 * 5 + y] = 32u;
+    squares[7] = 32u;
+    dungeon.header.mapCount = 1u;
+    dungeon.maps = &map;
+    dungeon.tiles = &tiles;
+    dungeon.loaded = dungeon.tilesLoaded = 1;
+    map.width = map.height = 5u;
+    tiles.squareData = squares;
+    tiles.squareCount = 25;
+    things.loaded = 1;
+    view->world.dungeon = &dungeon;
+    view->world.things = &things;
+    view->world.dungeonFingerprint = 0u;
+    view->world.party.mapIndex = 0;
+    view->world.party.mapX = 2;
+    view->world.party.mapY = 0;
+    view->world.party.direction = 2;
+    view->camera_offset_x = view->camera_offset_y = 0;
+    view->showDebugHUD = 0;
+    view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    g_drawState = view;
+    s_m11_dm1_entrance_view = view;
+    m11_draw_viewport(view, frame, 320, 200);
+    s_m11_dm1_entrance_view = saved_entrance;
+    g_drawState = saved_draw;
+    for (y = 0; y < 136; ++y)
+        memcpy(viewport_pixels + (size_t)y * (size_t)viewport_stride,
+               frame + (size_t)(33 + y) * 320u, 224u);
+    /* Only the temporary cache owns these pixels. The runtime header is read-only. */
+    for (y = 0; y < view->assetLoader.cacheUsed; ++y)
+        free(view->assetLoader.cache[y].pixels);
+    F0478_MEMORY_CloseGraphicsDat_CPSDF_Compat(&stream);
+    free(view);
+    return 1;
 }
 
 /* ReDMCSB ENTRANCE.C F0439 constructs a transient 5x5 C255 map before its

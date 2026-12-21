@@ -91,6 +91,22 @@ int main(void) {
                 editions[i].allowsDrink);
     }
 
+    /* I34E C696 record 1033 and native graphic 330, as documented in
+     * the production helper. Include points formerly missed by C05's
+     * fixed rectangle and all four inclusive edges. */
+    {
+        static const struct { int x, y, hit; } points[] = {
+            {64,36,1}, {159,91,1}, {64,91,1}, {159,36,1},
+            {80,75,1}, {145,80,1}, {112,64,1},
+            {63,64,0}, {160,64,0}, {112,35,0}, {112,92,0},
+            {0,0,0}
+        };
+        for (size_t i = 0; i < sizeof(points)/sizeof(points[0]); ++i)
+            ok &= expect_int("PC34 fountain C05 hit",
+                DM1V1_Fountain_PointInFrontWallZonePc34Compat(points[i].x,
+                    points[i].y), points[i].hit);
+    }
+
     memset(&input, 0, sizeof(input));
     input.facingFountain = 1;
     input.leaderIndex = 0;

@@ -200,6 +200,10 @@ is a host keyboard convenience; it does not claim that the retail L/R events
 or an identified guest RAM field have been reproduced. Item use, inventory,
 spells, combat, sensors, doors, and level transitions remain fail-closed.
 
+The retail scene regression cycles the leader in both directions after
+recruitment. It checks that the viewport detects each change, renders the
+updated HUD on the next tick, and preserves pixels outside the HUD.
+
 In a loaded Nexus dungeon, Space toggles Firestaff's host pause when the
 hand pointer is off. With the pointer active, the action key selects the
 movement pad under it. A paused session can still be resumed with Space.

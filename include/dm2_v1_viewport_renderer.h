@@ -1140,11 +1140,17 @@ typedef struct DM2_V1_HudPartyState {
     uint8_t dos_party_direction;
     int dos_invisibility_source_bound;
     uint8_t dos_invisibility;
+    /* Legacy DOS name. Native squad passes share the source's one-based
+     * dragged relative position, or zero when no position is carried. */
     int dos_drag_position_source_bound;
     uint8_t dos_drag_position;
     int dos_spell_selection_source_bound;
     int dos_spell_selected_hero_index;
+    int dos_command_slot_name_source_bound;
+    int dos_command_slot_hero_index;
+    int dos_command_slot_event_hero_index;
     int dos_sleeping_source_bound;
+    /* Global source sleep state; legacy name retained for native squad routes. */
     int dos_sleeping;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
@@ -2465,6 +2471,11 @@ int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell);
 
 /* ── Initialization ────────────────────────────────────────────── */
 void dm2_v1_viewport_init(DM2_V1_ViewportState *s, uint8_t *framebuffer, int stride);
+/* Apply the source gray checker to a rectangle in the supplied source group.
+ * The caller resolves the group from the mounted interface RAW4 table. */
+int dm2_v1_viewport_apply_gray_overlay_pixels(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
+    const DM2_V1_InterfaceRect *group);
 int dm2_v1_viewport_bind_surface(DM2_V1_ViewportState *s, uint8_t *framebuffer,
                                  int stride);
 int dm2_v1_viewport_surface_snapshot(const DM2_V1_ViewportState *s,

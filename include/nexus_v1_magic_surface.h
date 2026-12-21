@@ -9,6 +9,13 @@
 #define NEXUS_V1_MAGIC_SURFACE_HEIGHT 14U
 #define NEXUS_V1_MAGIC_SURFACE_BYTES 224U
 
+/* Upload the retail MAGIC heading to the observed NBG0 bitmap location.
+ * Validate the menu, display profile, palette and destination before writing.
+ * The destination is caller-owned VRAM in Saturn byte order. */
+int nexus_v1_magic_label_upload(const uint8_t *menu, size_t menu_size,
+    uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size);
+
 /* Decode the selected indexed sprite identified by the six paired Japanese
  * retail Ymir captures. Selection is the composer value 0..5. This supplies
  * source indices only. VDP1 color calculation, CLUT, placement and ordering

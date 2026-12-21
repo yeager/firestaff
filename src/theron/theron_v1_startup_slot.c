@@ -37,7 +37,11 @@ static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
 bool theron_v1_startup_slot_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
- if (!cpu || !cycles || (cpu->p&0x28u) || !theron_v1_startup_slot_frame(b,jp) ||
+ bool cc85_tail=cpu && !jp && cpu->sp==0xe7u &&
+     cpu->pc>=0xcc89u && cpu->pc<=0xcca9u &&
+     stackword(b,cpu->sp,0,0x457du) &&
+     theron_v1_native_game_command_us_cc85_frame(b,cpu->sp,2u);
+ if (!cpu || !cycles || (cpu->p&0x28u) || (!cc85_tail && !theron_v1_startup_slot_frame(b,jp)) ||
      b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[7]!=0)
   return false;
  uint16_t base=jp?0xcc77u:0xcc85u,helper=jp?0x453au:0x4540u;
@@ -60,7 +64,7 @@ bool theron_v1_startup_slot_step(TheronV1SceneColdMappedBus *b,
   if (c.sp!=0xf1 || !push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
   c.pc=helper; n=7;
  } else {
-  if (c.sp!=0xef || !stackword(b,c.sp,0,jp?0x4577:0x457d)) return false;
+  if ((!cc85_tail && c.sp!=0xef) || !stackword(b,c.sp,0,jp?0x4577:0x457d)) return false;
   unsigned off=(uint16_t)(c.pc-base); uint8_t v;
   switch(off) {
   case 4: if (!wr(b,0x20bb,c.x)) return false; c.pc+=2; n=4; break;
@@ -80,7 +84,8 @@ bool theron_v1_startup_slot_step(TheronV1SceneColdMappedBus *b,
   case 24: if (!(c.p&2u)) { c.pc+=3; n=4; } else { c.pc+=2; n=2; } break;
   case 26: {
    uint8_t lo,hi;
-   if (!rd(b,0x21f0,&lo) || !rd(b,0x21f1,&hi)) return false;
+   if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+       !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi)) return false;
    c.sp+=2; c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
   }
   case 27: c.a=jp?0x93:0xa1; nz(&c,c.a); c.pc+=2; n=2; break;

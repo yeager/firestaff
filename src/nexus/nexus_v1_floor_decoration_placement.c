@@ -248,6 +248,26 @@ static const uint8_t *ram_span(const uint8_t *ram, uint32_t address, size_t leng
     return ram + (address - base);
 }
 
+int nexus_v1_floor_texture_default_parent(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *output)
+{
+    uint32_t address;
+    const uint8_t *parent;
+    /* The builder calls 060168fc with index zero at 06013bc0. That routine
+     * returns the literal pool base plus the signed index times 52. */
+    if (!verified || !dm || dm_size < 0x6980u || !ram || ram_size != 0x100000u || !output ||
+        memcmp(ram + 0x13bb8u, dm + 0x3bb8u, 0x20u) ||
+        memcmp(ram + 0x13c3cu, dm + 0x3c3cu, 4u) ||
+        memcmp(ram + 0x168fcu, dm + 0x68fcu, 0x12u) ||
+        memcmp(ram + 0x1697cu, dm + 0x697cu, 4u) ||
+        read32(dm + 0x3c3cu) != 0x060168fcu) return 0;
+    address = read32(dm + 0x697cu);
+    if (!(parent = ram_span(ram, address, 52u)) ||
+        !ram_span(ram, read32(parent + 24), 12u)) return 0;
+    *output = address;
+    return 1;
+}
+
 int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
     int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48])
 {
@@ -467,6 +487,8 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     store16(result + 2, (uint16_t)read16(temporary + 10));
     if (position->rotation_offset)
         store16(result + position->rotation_offset - 4u, position->rotation);
+    /* 06013b2e..06013b32 marks the type-two texture node. */
+    store16(result + 6, 2u);
     for (i = 0; i < 3u; ++i) {
         uint32_t value = (uint32_t)position->xyz[i];
         uint8_t *dest = result + 8u + i * 4u;
@@ -474,6 +496,43 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
         store16(dest + 2, (uint16_t)value);
     }
     memcpy(fields, result, sizeof(result));
+    return 1;
+}
+
+int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureGeometry *geometry)
+{
+    Nexus_V1_FloorTextureGeometry result = {0};
+    int32_t width, height;
+    if (!temporary || !geometry || read16(temporary + 4) != 2u) return 0;
+    /* SH-2 0601aeda..0601afe8 scales width by 512 and height by
+     * 1024. The lower edge is at the local origin. */
+    width = (int32_t)signed_word(temporary + 12) * 512;
+    height = (int32_t)signed_word(temporary + 14) * 1024;
+    result.vertices[0][0] = -width;
+    result.vertices[1][0] = width;
+    result.vertices[2][0] = width;
+    result.vertices[3][0] = -width;
+    result.vertices[0][1] = result.vertices[1][1] = height;
+    for (unsigned i = 0; i < 4u; ++i) result.face[i] = (uint16_t)i;
+    result.face[4] = (uint16_t)read16(temporary + 8);
+    result.face[5] = (uint16_t)read16(temporary + 6);
+    *geometry = result;
+    return 1;
+}
+
+int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    if (!cache || !nexus_v1_floor_texture_geometry(temporary, &result.geometry)) return 0;
+    /* 0601aeba..0601aec4 and 0601af56..0601af5e initialize
+     * the descriptor and auxiliary vector for the type-two path. */
+    result.flags = 0x0100u;
+    result.vertex_count = 4u;
+    result.face_count = 1u;
+    result.auxiliary[2] = 0x10000;
+    *cache = result;
     return 1;
 }
 

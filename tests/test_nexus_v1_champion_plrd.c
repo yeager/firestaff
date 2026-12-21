@@ -144,10 +144,17 @@ int main(void) {
                 return 1;
             }
         }
+        /* Version 2 reserved slot zero for no equipment. */
+        saved[7] = 2;
+        if (nexus_v1_champion_pool_deserialize(&restored, saved, saved_size) != 0 ||
+            restored.champions[0].slots[NEXUS_SLOT_OFFHAND] != -1) {
+            free(saved);
+            return 1;
+        }
         /* Remove the v2 extension from each record to exercise old CHPN
          * compatibility with the same retail-derived champion data. */
         {
-            const size_t base = 32 + 64 + 26 * 4 + 30 + NEXUS_SLOT_COUNT * 4;
+            const size_t base = 32 + 64 + 26 * 4 + 30 + 11 * 4;
             const size_t extension = 6 + 6 * 2 + 4 * 4;
             size_t read_pos = 24, write_pos = 24;
             for (row = 0; row < pool.champion_count; ++row) {
@@ -230,19 +237,23 @@ int main(void) {
             const Nexus_V1_Champion *champion = &pool.champions[row];
             int slot;
             int inventory_slot;
-            for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot) {
-                int expected = -1;
-                if (slot < 10) {
-                    uint16_t item = (uint16_t)(
-                        ((uint16_t)source_row[24U + 4U * (unsigned)slot] << 8) |
-                        source_row[25U + 4U * (unsigned)slot]);
-                    expected = item == 0xffffU ? -1 : (int)item;
-                }
-                if (champion->slots[slot] != expected) return 1;
+            static const int slots[7] = { NEXUS_SLOT_WEAPON, NEXUS_SLOT_OFFHAND,
+                NEXUS_SLOT_TORSO, NEXUS_SLOT_FEET, NEXUS_SLOT_HANDS,
+                NEXUS_SLOT_SHIELD, NEXUS_SLOT_LEGS };
+            int expected_slots[NEXUS_SLOT_COUNT];
+            uint8_t expected_inventory[30];
+            for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot) expected_slots[slot] = -1;
+            memset(expected_inventory, 0xff, sizeof(expected_inventory));
+            for (unsigned j = 0; j < 10; ++j) {
+                uint16_t item = (uint16_t)(((uint16_t)source_row[24U + 4U*j] << 8) |
+                                           source_row[25U + 4U*j]);
+                if (j < 7) expected_slots[slots[j]] = item == 0xffffU ? -1 : (int)item;
+                else if (item <= 0xfeU) expected_inventory[j - 7] = (uint8_t)item;
             }
-            for (inventory_slot = 0; inventory_slot < 30; ++inventory_slot) {
-                if (champion->inventory[inventory_slot] != 0xffU) return 1;
-            }
+            for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot)
+                if (champion->slots[slot] != expected_slots[slot]) return 1;
+            for (inventory_slot = 0; inventory_slot < 30; ++inventory_slot)
+                if (champion->inventory[inventory_slot] != expected_inventory[inventory_slot]) return 1;
         }
     }
     if (!nexus_v1_rlowfix_text_parse(bytes, (size_t)size,
@@ -416,6 +427,31 @@ int main(void) {
             !nexus_itemdef_get(0) ||
             nexus_itemdef_get(0)->weight != bank.item_weight[0] ||
             nexus_itemdef_get(0)->name != NULL) return 1;
+        {
+            Nexus_V1_ChampionPool loaded = pool, untouched;
+            for (int row = 0; row < loaded.champion_count; ++row) {
+                loaded.champions[row].load = -1;
+            }
+            untouched = loaded;
+            loaded.champions[loaded.champion_count - 1].slots[0] =
+                NEXUS_V1_ITEM_IBS_DECLARATION_COUNT;
+            {
+                Nexus_V1_ChampionPool invalid = loaded;
+                if (nexus_v1_champion_pool_recalc_load(&loaded) ||
+                    memcmp(&loaded, &invalid, sizeof(loaded))) return 1;
+            }
+            loaded = untouched;
+            if (!nexus_v1_champion_pool_recalc_load(&loaded)) return 1;
+            for (int row = 0; row < loaded.champion_count; ++row) {
+                const Nexus_V1_Champion *c = &loaded.champions[row];
+                int weight = 0;
+                for (int j = 0; j < NEXUS_SLOT_COUNT; ++j)
+                    if (c->slots[j] >= 0) weight += bank.item_weight[c->slots[j]];
+                for (int j = 0; j < NEXUS_INVENTORY_SLOTS; ++j)
+                    if (c->inventory[j] != 0xffU) weight += bank.item_weight[c->inventory[j]];
+                if (c->load != weight) return 1;
+            }
+        }
         nexus_itemdef_clear_ibs_declarations();
         if (nexus_itemdef_count() != 0 || nexus_itemdef_get(0) != NULL)
             return 1;

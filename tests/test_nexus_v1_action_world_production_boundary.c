@@ -1,5 +1,6 @@
 #include "nexus_v1_action_timer.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_game.h"
 #include "nexus_v1_mechanics.h"
 #include "nexus_v1_doors.h"
 #include "nexus_v1_squares.h"
@@ -47,10 +48,12 @@ int main(void)
     engine.current_level.width = NEXUS_MAX_MAP_SIZE;
     engine.current_level.height = NEXUS_MAX_MAP_SIZE;
     engine.level_loaded = 1;
-    (void)nexus_mechanics_tick(&mechanics, &engine);
-    if (mechanics.total_ticks != 1 || mechanics.input_count != 0) {
-        fprintf(stderr,
-                "FAIL: placed retail movement did not run on a loaded DGN\n");
+    /* A loaded map alone cannot authorize retail movement. An unbound
+     * command is consumed without advancing the simulation. */
+    if (nexus_mechanics_tick(&mechanics, &engine) != 0 ||
+        mechanics.total_ticks != 0 || mechanics.input_count != 0 ||
+        mechanics.party_x != 7 || mechanics.party_y != 9) {
+        fprintf(stderr, "FAIL: unbound retail movement escaped pose gate\n");
         return 1;
     }
 
@@ -60,27 +63,35 @@ int main(void)
         nexus_mechanics_tick(&mechanics, &engine) != 0 ||
         mechanics.party_x != -1 || mechanics.party_y != -1 ||
         mechanics.party_dir != 0 ||
-        mechanics.total_ticks != 1 || mechanics.input_count != 1) {
+        mechanics.total_ticks != 0 || mechanics.input_count != 1) {
         fprintf(stderr,
                 "FAIL: retail movement consumed input without party placement\n");
         return 1;
     }
 
-    mechanics.party_x = 7;
-    mechanics.party_y = 9;
+    /* Unit-test the binding boundary with a neutral placement. Original
+     * movement and collision evidence is checked by the real-media tests. */
+    {
+        const uint8_t placement[16] = {0, 7, 0, 9};
+        mechanics.party_x = 7;
+        mechanics.party_y = 9;
+        nexus_v1_game_sync_pose(&engine.game, 1, 7, 9, 0);
+        if (!nexus_v1_game_bind_saturn_pose(&engine.game, placement, 16, 0, 0x8000)) {
+            fprintf(stderr, "FAIL: could not bind unit-test pose\n");
+            return 1;
+        }
+    }
     (void)nexus_mechanics_tick(&mechanics, &engine);
-    if (mechanics.party_dir == 0 || mechanics.total_ticks != 2 ||
-        mechanics.input_count != 0) {
-        fprintf(stderr,
-                "FAIL: placed retail turn did not run on a loaded DGN\n");
+    if (engine.game.saturn_live_heading == 0x8000 ||
+        mechanics.total_ticks != 1 || mechanics.input_count != 0) {
+        fprintf(stderr, "FAIL: bound retail turn did not advance\n");
         return 1;
     }
 
     if (nexus_mechanics_push_command(&mechanics, NEXUS_CMD_INTERACT) != 0 ||
         nexus_mechanics_tick(&mechanics, &engine) != 0 ||
-        mechanics.total_ticks != 2 || mechanics.input_count != 0) {
-        fprintf(stderr,
-                "FAIL: unsupported retail Nexus action escaped the Saturn receipt gate\n");
+        mechanics.total_ticks != 1 || mechanics.input_count != 0) {
+        fprintf(stderr, "FAIL: unsupported retail Nexus action escaped the Saturn receipt gate\n");
         return 1;
     }
 

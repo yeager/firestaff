@@ -48,6 +48,8 @@ class BuilderMachine(AngleMachine):
             r[n] = (r[m] & 0xffff0000) | ((r[m] & 255) << 8) | ((r[m] >> 8) & 255)
         elif op & 0xf00f == 0x0005:  # MOV.W Rm,@(R0,Rn)
             self.write((r[0] + r[n]) & MASK, 2, r[m])
+        elif op & 0xff00 == 0xcb00:  # OR #imm,R0
+            r[0] |= op & 255
         elif op & 0xf0ff in (0x4001, 0x4021):  # SHLR, SHAR
             self.t = bool(r[n] & 1)
             r[n] = ((signed(r[n], 32) if op & 0xf0ff == 0x4021 else r[n]) >> 1) & MASK

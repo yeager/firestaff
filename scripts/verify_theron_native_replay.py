@@ -32,6 +32,14 @@ def verify_build_provenance(executable, source_root):
     return expected
 
 
+def source_unchanged(source_root, provenance):
+    """Reject receipts if source inputs changed while the replay was running."""
+    try:
+        return source_digest(source_root) == provenance
+    except (OSError, ValueError):
+        return False
+
+
 def cold_plan(move):
     events = ["run@240:240", "i@660:240", "i@1020:240"]
     events.extend(f"i@{1500 + 120 * n}:60" for n in range(16))
@@ -63,6 +71,8 @@ def replay_receipt(log):
         r"WORLD bridge boundary phase=(\d+) startup=(\d+) pc=([0-9a-fA-F]{4}) "
         r"sp=([0-9a-fA-F]{2}) p=([0-9a-fA-F]{2}) mpr3=([0-9a-fA-F]{2}) "
         r"mpr6=([0-9a-fA-F]{2}) irq=(\d+) ram-graphics=(\d+) vector=([0-9a-fA-F]{4})")
+    bridge_site = re.compile(
+        r"WORLD bridge boundary-site line=(\d+) clip-phase=(\d+) scene-phase=(\d+)")
     bridge_registers = re.compile(
         r"WORLD bridge registers a=([0-9a-fA-F]{2}) x=([0-9a-fA-F]{2}) "
         r"y=([0-9a-fA-F]{2}) mpr=((?:[0-9a-fA-F]{2} ){7}[0-9a-fA-F]{2})")
@@ -137,6 +147,10 @@ def replay_receipt(log):
                     "mpr6": match[7].upper(), "irq": int(match[8]),
                     "ram_graphics": int(match[9]), "vector": match[10].upper(),
                 }
+            match = bridge_site.search(line)
+            if match and "bridge" in receipt:
+                receipt["bridge"]["site"] = dict(zip(
+                    ("line", "clip_phase", "scene_phase"), map(int, match.groups())))
             match = bridge_registers.search(line)
             if match and "bridge" in receipt:
                 receipt["bridge"]["registers"] = dict(zip(("a", "x", "y"),
@@ -305,6 +319,10 @@ def main():
         if not unchanged:
             status = 1
             receipt["error"] = "native executable changed during replay"
+        same_source = source_unchanged(args.source_root, provenance)
+        if not same_source:
+            status = 1
+            receipt["error"] = "native source changed during replay"
         if status == 0 and not valid_receipt(receipt, mode):
             status = 1
             receipt["error"] = "missing or incomplete native verification receipt"
@@ -316,6 +334,8 @@ def main():
         print(f"{region} {mode}: exit={status} frames={probe.get('frames', '?')} "
               f"pc={probe.get('pc', '?')} log={log}", flush=True)
         failed |= status != 0
+        if not same_source:
+            break
     descriptor = os.open(summary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as output:
         json.dump(results, output, indent=2)

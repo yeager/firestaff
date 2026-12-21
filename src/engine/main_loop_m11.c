@@ -5244,6 +5244,18 @@ static int m11_play_redmcsb_entrance_transition_impl(
     }
 
     M11_GameView_Draw(gameView, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0) {
+        /* F0439/F0438 snapshot F0797's C255 viewport, not the loaded
+         * campaign's current square. Preserve the surrounding screen. */
+        if (!M11_GameView_RenderDm1Pc34EntranceC255(
+                gameView, framebuffer + 33u * M11_FB_WIDTH,
+                (size_t)M11_FB_BYTES - 33u * M11_FB_WIDTH, M11_FB_WIDTH)) {
+            free(dungeonFrame);
+            return 0;
+        }
+    }
     if (gameView->dm1FmtownsStartupReceiptValid) {
         DM1_V1_FmtownsEntranceViewportReceipt c255Receipt;
         int row;
@@ -5321,6 +5333,15 @@ static int m11_play_redmcsb_entrance_transition_impl(
         DM1_V1_StartupEntranceRenderAudioCommand_PC34 command;
         Uint64 presentationStartedMs = 0U;
         if (!ENTRANCE_Compat_GetSourceAnimationStep(sourceStep, &step)) break;
+        /* F0439's F0797 viewport is already in dungeonFrame. The source
+         * keeps it behind the black curtain until C004 and the doors have
+         * been composed. Do not present the campaign HUD or a bare C255
+         * frame at the synthetic preparation step. */
+        if (!amigaReceiptValid &&
+            mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+            strcmp(gameView->sourceId, "dm1") == 0 &&
+            !ENTRANCE_Compat_SourceStepPresentsPc34(&step))
+            continue;
         memset(&command, 0, sizeof(command));
         if (amigaReceiptValid) {
             command.handled = 1;
@@ -5408,8 +5429,23 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 door.leftSourceX = command.door_left_source_x;
                 door.rightSourceX = command.door_right_source_x;
                 if (!amigaReceiptValid && command.audio_request_ready) {
-                    (void)M11_Audio_EmitSourceSoundIndex(
-                        &gameView->audioState, command.audio_sound_index);
+                    if (mediaReceipt->platform ==
+                            DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+                        (!strcmp(gameView->bootAssetMd5,
+                                 "fa6b1aa29e191418713bf2cda93d962e") ||
+                         !strcmp(gameView->bootAssetMd5,
+                                 "f934d97e43e1ba6e5159839acbcd0611"))) {
+                        /* SELECTOR.C:1034 submits graphic 673 through the
+                         * resident PC34 Sound Blaster bank at volume 3. */
+                        (void)M11_Audio_PlayDm1Pc34SoundBlaster(
+                            &gameView->audioState,
+                            gameView->assetLoader.ownedBuffer,
+                            gameView->assetLoader.ownedBufferSize,
+                            command.audio_sound_index, (int)command.audio_volume);
+                    } else {
+                        (void)M11_Audio_EmitSourceSoundIndex(
+                            &gameView->audioState, command.audio_sound_index);
+                    }
                 }
                 if (!m11_draw_entrance_opening_doors_asset(
                         gameView,
@@ -5508,10 +5544,24 @@ static int m11_play_redmcsb_entrance_transition_impl(
                         g_m11_selector_music->audio, 0);
             }
         }
-        if (amigaReceiptValid && command.audio_request_ready &&
+        if (command.audio_request_ready &&
             step.kind == ENTRANCE_COMPAT_SOURCE_EVENT_SWITCH_SOUND) {
-            (void)M11_Audio_EmitSourceSoundIndex(
-                &gameView->audioState, command.audio_sound_index);
+            if (!amigaReceiptValid && mediaReceipt->platform ==
+                    DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+                (!strcmp(gameView->bootAssetMd5,
+                         "fa6b1aa29e191418713bf2cda93d962e") ||
+                 !strcmp(gameView->bootAssetMd5,
+                         "f934d97e43e1ba6e5159839acbcd0611"))) {
+                /* SELECTOR.C:934,1026 owns the PC34 switch sample and
+                 * Sound Blaster gain. The bank remains loader-owned. */
+                (void)M11_Audio_PlayDm1Pc34SoundBlaster(
+                    &gameView->audioState, gameView->assetLoader.ownedBuffer,
+                    gameView->assetLoader.ownedBufferSize,
+                    command.audio_sound_index, (int)command.audio_volume);
+            } else {
+                (void)M11_Audio_EmitSourceSoundIndex(
+                    &gameView->audioState, command.audio_sound_index);
+            }
         }
         {
             unsigned int delayMs;
@@ -8842,29 +8892,30 @@ static int m11_show_dm1_i34e_selector_credits(
                 return M11_ENTRANCE_COMMAND_QUIT;
             }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-            if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
+            if (event.type == SDL_EVENT_KEY_DOWN ||
                 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
 #else
-            if ((event.type == SDL_KEYDOWN && !event.key.repeat) ||
+            if (event.type == SDL_KEYDOWN ||
                 event.type == SDL_MOUSEBUTTONDOWN) {
 #endif
-                if (M11_Render_SetIndexedPaletteRgb8(entrancePalette) !=
-                        M11_RENDER_OK ||
-                    M11_Render_PresentIndexed(closedFrame, M11_FB_WIDTH,
-                                               M11_FB_HEIGHT) !=
-                        M11_RENDER_OK) {
-                    return 0;
-                }
-                m11_capture_dm1_authenticated_startup_frame(
-                    "i34e-selector-credits-return");
-                return 1;
+                goto dismiss;
             }
         }
+        /* SELECTOR.C:185-199 F8327 checks the current mouse button state
+         * as well as buffered keyboard input. The button that opened
+         * Credits can still be held when the first check runs. */
+        if (SDL_GetMouseState(NULL, NULL) != 0) goto dismiss;
         if (m11_phase_duration_expired() || m11_intro_wait_for_focus()) {
             return M11_ENTRANCE_COMMAND_QUIT;
         }
         SDL_Delay(1u);
     }
+dismiss:
+    if (M11_Render_SetIndexedPaletteRgb8(entrancePalette) != M11_RENDER_OK ||
+        M11_Render_PresentIndexed(closedFrame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
+            M11_RENDER_OK) return 0;
+    m11_capture_dm1_authenticated_startup_frame("i34e-selector-credits-return");
+    return 1;
 }
 
 static int m11_play_dm1_i34e_selector_enter_if_available(
@@ -9005,6 +9056,7 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         !getenv("FIRESTAFF_EXIT_AFTER_LAUNCH") &&
         !getenv("FIRESTAFF_AUTOTEST")) {
         int resumeSelected = 0;
+        int quitSelected = 0;
         if (g_m11_debug_startup_detail)
             fprintf(stderr,
                     "firestaff: startup-source-wait game=dm1 platform=pc34 phase=selector action=await-enter-or-click\n");
@@ -9121,9 +9173,9 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                                 "firestaff: startup-source-input game=dm1 platform=pc34 phase=selector command=quit source=keyboard key=%d\n",
                                 (int)event.key.key);
                     }
-                    g_m11_startup_intro_quit_requested = 1;
-                    result = M11_ENTRANCE_COMMAND_QUIT;
-                    goto done;
+                    quitSelected = 1;
+                    accepted = 1;
+                    break;
                 }
                 if (keyDown && event.key.key == SDLK_R) {
                     if (menuState->quickResumeAvailable &&
@@ -9166,9 +9218,9 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                             fprintf(stderr,
                                     "firestaff: startup-source-input game=dm1 platform=pc34 phase=selector command=quit source=hitbox\n");
                         }
-                        g_m11_startup_intro_quit_requested = 1;
-                        result = M11_ENTRANCE_COMMAND_QUIT;
-                        goto done;
+                        quitSelected = 1;
+                        accepted = 1;
+                        break;
                     } else if (sourceX >= 248 && sourceX < 294 &&
                                sourceY >= 186 && sourceY < 200) {
                         creditsClick = 1;
@@ -9199,10 +9251,13 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
             }
             SDL_Delay(1u);
         }
-        if (resumeSelected) {
-            menuState->quickResumeLaunchRequested = 1;
-            (void)M11_Audio_EmitSourceSoundIndex(
-                &gameView->audioState, 1);
+        if (resumeSelected || quitSelected) {
+            /* SELECTOR.C:1026,1038 plays the switch and waits for sound
+             * completion after every exit from the selection loop.
+             * Only Enter proceeds to the door animation. */
+            if (resumeSelected) menuState->quickResumeLaunchRequested = 1;
+            switchSoundQueued = M11_Audio_PlayDm1Pc34SoundBlaster(
+                &gameView->audioState, graphics, graphicsBytes, 1, 3);
             while (!M11_Audio_SfxDrained(&gameView->audioState)) {
                 if (M11_Render_PumpEvents()) {
                     g_m11_startup_intro_quit_requested = 1;
@@ -9210,6 +9265,15 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                     goto done;
                 }
                 SDL_Delay(1u);
+            }
+            if (quitSelected) {
+                if (g_m11_debug_startup_detail)
+                    fprintf(stderr,
+                            "firestaff: startup-source-complete game=dm1 platform=pc34 phase=selector command=quit switch-event-queued=%d\n",
+                            switchSoundQueued);
+                g_m11_startup_intro_quit_requested = 1;
+                result = M11_ENTRANCE_COMMAND_QUIT;
+                goto done;
             }
             if (g_m11_debug_startup_detail) {
                 fprintf(stderr,
@@ -9225,8 +9289,8 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
     }
     vblankStartMs = m11_intro_active_ticks();
     selectorStartMs = vblankStartMs;
-    switchSoundQueued = M11_Audio_EmitSourceSoundIndex(
-        &gameView->audioState, 1);
+    switchSoundQueued = M11_Audio_PlayDm1Pc34SoundBlaster(
+        &gameView->audioState, graphics, graphicsBytes, 1, 3);
     if (g_m11_debug_startup_detail) {
 #if SDL_VERSION_ATLEAST(3, 2, 0)
         SDL_DisplayID displayId = SDL_GetDisplayForWindow(
@@ -9306,16 +9370,14 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         }
         /* SELECTOR.C F8353 -> VIDEODRV.C F8153 polls VGA status port 0x3DA
          * until the next vertical retrace. Model that retrace with Firestaff's
-         * shared 70 Hz VGA clock (DM1_V1_VGA_VBLANK_HZ). Keep the rational
-         * epoch phase, but skip missed retraces so a slow present cannot make
-         * the following door frames catch up in a burst. This path must not
+         * shared 70 Hz VGA clock (DM1_V1_VGA_VBLANK_HZ). A blocking present
+         * may already cross the next retrace. Measure the deadline from
+         * submission so the host does not wait a second time. This path must not
          * use ANIM/TITLE's 18.2 Hz DOS-tick wait. */
         {
-            const uint64_t elapsedMs =
-                m11_intro_active_ticks() - vblankStartMs;
-            const uint64_t targetMs =
-                DM1_V1_VBlankTiming_NextVgaRetraceDeadlineMs(elapsedMs);
-            while (m11_intro_active_ticks() - vblankStartMs < targetMs) {
+            const uint64_t startedMs = presentStartedMs - vblankStartMs;
+            while (DM1_V1_VBlankTiming_VgaWaitAfterPresentMs(
+                       startedMs, m11_intro_active_ticks() - vblankStartMs)) {
                 SDL_Delay(1u);
             }
         }
@@ -9325,7 +9387,8 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         ++doorSoundTimer;
         if (doorSoundTimer > 20u) {
             doorSoundTimer = 0u;
-            if (M11_Audio_EmitSourceSoundIndex(&gameView->audioState, 2))
+            if (M11_Audio_PlayDm1Pc34SoundBlaster(
+                    &gameView->audioState, graphics, graphicsBytes, 2, 3))
                 ++doorSoundCount;
         }
     }
@@ -12207,6 +12270,9 @@ static void m11_write_autotest_runtime_probe(const char* path,
     int drawableWidth = 0;
     DM2_V1_RuntimeFrameOwnershipReceipt dm2FrameOwnership = { 0 };
     DM2_V1_ViewportM11FrameReceipt dm2M11FrameReceipt = { 0 };
+    TheronV1NativeSnapshot theronSnapshot = { 0 };
+    TheronV1NativeFrontend *theronNative = NULL;
+    bool theronSnapshotValid = false;
     int drawableHeight = 0;
     if (!path || path[0] == '\0') {
         return;
@@ -12234,6 +12300,11 @@ static void m11_write_autotest_runtime_probe(const char* path,
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
             csbAmigaLanguageIndex = (int)profile->amiga_language_index;
         }
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        theronNative = M11_GameView_TheronNative(gameView);
+        theronSnapshotValid = theron_v1_native_frontend_snapshot(theronNative,
+                                                                 &theronSnapshot);
     }
     if (gameView && gameView->dm1FmtownsStartupReceiptValid &&
         dm1_v1_fmtowns_startup_receipt_is_native(
@@ -12296,6 +12367,7 @@ static void m11_write_autotest_runtime_probe(const char* path,
             "  \"sourceId\": \"%s\",\n"
             "  \"csbAmigaLanguageIndex\": %d,\n"
             "  \"bootAssetMd5\": \"%s\",\n"
+            "  \"theronNative\": {\"session\": %d, \"gameStarted\": %d, \"gameplayReady\": %d, \"snapshotValid\": %d, \"cpuValid\": %d, \"phaseValid\": %d, \"phase\": %u, \"pc\": %u, \"sp\": %u, \"irqActive\": %d, \"boundary\": %d, \"failed\": %d},\n"
             "  \"dm1FmtownsStartup\": {\"program\": \"%s\", \"programMd5\": \"%s\", \"menuSelectsProgram\": %d},\n"
             "  \"dm2Startup\": {\"platform\": %d, \"movieActive\": %d, \"movieComplete\": %d, \"movieRejected\": %d, \"movieFrame\": %u},\n"
             "  \"dm2RuntimeFrame\": {\"accepted\": %d, \"realAssets\": %d, \"noCoreFallbacks\": %d, \"fallbackDraws\": %d},\n"
@@ -12322,6 +12394,18 @@ static void m11_write_autotest_runtime_probe(const char* path,
             gameView ? gameView->sourceId : "",
             csbAmigaLanguageIndex,
             startupReceipt.bootAssetMd5,
+            theronNative != NULL,
+            theron_v1_native_frontend_game_started(theronNative),
+            theron_v1_native_frontend_gameplay_ready(theronNative),
+            theronSnapshotValid,
+            theronSnapshot.cpu_valid,
+            theronSnapshot.phase_valid,
+            (unsigned)theronSnapshot.phase,
+            (unsigned)theronSnapshot.cpu.pc,
+            (unsigned)theronSnapshot.cpu.sp,
+            theronSnapshot.irq_active,
+            theronSnapshot.boundary,
+            theronSnapshot.failed,
             dm1FmtownsProgram,
             dm1FmtownsProgramMd5,
             dm1FmtownsMenuSelectsProgram,
@@ -18267,8 +18351,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         } else if (scriptWaitForRuntime) {
             M11_BootProbeReceipt runtimeReceipt;
+            TheronV1NativeFrontend *theronNative =
+                M11_GameView_TheronNative(&gameView);
             memset(&runtimeReceipt, 0, sizeof(runtimeReceipt));
-            if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
+            if (theronNative) {
+                if (theron_v1_native_frontend_gameplay_ready(theronNative))
+                    scriptWaitForRuntime = 0;
+            } else if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
                 m11_boot_probe_runtime_receipt_ready(&runtimeReceipt) &&
                 (gameView.sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
                  (!gameView.csbState.startup_title_active &&

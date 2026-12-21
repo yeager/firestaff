@@ -3,7 +3,7 @@
 #include "theron_v1_scene_cold_host.h"
 
 typedef struct {
-    uint8_t startup_call[5], startup_child[26], main[32], wrapper[0x4d], first[15], palette[0x44], mapper[10], upload[0x4b], writer[0x35], draw[0x56], route[6], route_inner[42], sprite[61], nested[0x9e], visibility[0x45], find_slot[0x20], visibility_next[0x20], sample_prepare[0x0c], visibility_scan[0x17], visibility_adj[0x10], visibility_after[0x15], visibility_join[0x73], visibility_post[0x75], index_prepare[6], visibility_bridge[6];
+    uint8_t startup_call[5], startup_child[26], main[32], wrapper[0x4d], first[15], palette[0x44], mapper[10], upload[0x4b], writer[0x35], draw[0x56], route[6], route_inner[42], sprite[61], nested[0x9e], clip_dispatch[0x24], index_child[10], visibility[0x45], find_slot[0x20], visibility_next[0x20], sample_prepare[0x0c], visibility_scan[0x17], visibility_adj[0x10], visibility_after[0x15], visibility_join[0x73], visibility_post[0x75], index_prepare[6], index_post[4], visibility_bridge[6];
     uint16_t wrapper_pc, palette_pc, mapper_pc, upload_pc, writer_pc, draw_pc, route_pc, route_inner_pc, sprite_pc;
     uint32_t tag;
 } TheronV1NativeMainInitSource;
@@ -22,6 +22,8 @@ typedef enum {
     THERON_MAIN_INIT_RETURN
 } TheronV1NativeMainInitResult;
 
+bool theron_v1_native_main_visibility_step(const TheronV1NativeMainInitSource *,
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_native_main_init_read(const uint8_t *,size_t,const char *,
     TheronV1NativeMainInitSource *);
 /* One source instruction. The caller advances clock and samples interrupts.

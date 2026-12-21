@@ -721,6 +721,26 @@ static void check_title_to_menu_boundary(void) {
     expect_i("DM1 Atari media validator rejects a fabricated PC title phase",
              dm1_v1_startup_entrance_timing_receipt_valid_pc34(&badMedia),
              0);
+    expect_i("DM1 PC entrance requests the native switch after selection",
+             ENTRANCE_Compat_GetSourceAnimationStep(5u, &entranceStep) &&
+                 entranceStep.kind == ENTRANCE_COMPAT_SOURCE_EVENT_SWITCH_SOUND &&
+                 dm1_v1_startup_entrance_render_audio_command_pc34(
+                     &media, entranceStep.sourceStepOrdinal,
+                     (int)entranceStep.kind, entranceStep.delayTicks,
+                     entranceStep.vblankLoopCount, &entranceCommand) &&
+                 entranceCommand.audio_request_ready &&
+                 entranceCommand.audio_sound_index == 1 &&
+                 entranceCommand.audio_volume == 3u &&
+                 !entranceCommand.play_door_rattle_sound &&
+                 entranceCommand.delay_ms == 0u,
+             1);
+    expect_i("DM1 Atari switch remains owned by its native audio path",
+             dm1_v1_startup_entrance_render_audio_command_pc34(
+                 &atariMedia, entranceStep.sourceStepOrdinal,
+                 (int)entranceStep.kind, entranceStep.delayTicks,
+                 entranceStep.vblankLoopCount, &entranceCommand) &&
+                 !entranceCommand.audio_request_ready,
+             1);
     expect_i("DM1 entrance command builds rattle door render",
              dm1_v1_startup_entrance_render_audio_command_pc34(
                  &media,
@@ -746,8 +766,18 @@ static void check_title_to_menu_boundary(void) {
                  entranceCommand.play_door_rattle_sound &&
                  entranceCommand.audio_request_ready &&
                  entranceCommand.audio_sound_index == 2 &&
-                 entranceCommand.audio_volume == 145u &&
+                 entranceCommand.audio_volume == 3u &&
                  entranceCommand.delay_ms == ENTRANCE_Compat_GetDoorFrameDelayMs(),
+             1);
+    expect_i("DM1 Atari entrance retains its separate rattle volume",
+             dm1_v1_startup_entrance_render_audio_command_pc34(
+                 &atariMedia, doorStep.sourceStepOrdinal, (int)doorStep.kind,
+                 doorStep.delayTicks, doorStep.vblankLoopCount,
+                 &entranceCommand) &&
+                 entranceCommand.play_door_rattle_sound &&
+                 entranceCommand.audio_request_ready &&
+                 entranceCommand.audio_sound_index == 2 &&
+                 entranceCommand.audio_volume == 145u,
              1);
     expect_i("DM1 entrance command keeps non-rattle door step silent",
              dm1_v1_startup_entrance_render_audio_command_pc34(

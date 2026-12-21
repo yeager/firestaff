@@ -24,6 +24,7 @@
  */
 
 #include "nexus_v1_engine.h"
+#include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_lev_corpus_discovery.h"
 #include "nexus_v1_multi_level_capture_campaign_launcher.h"
@@ -2546,6 +2547,27 @@ int nexus_v1_launcher_boot_level0_runtime_startup_with_debug(
     Nexus_TitleScreen *title,
     Nexus_V1_LauncherRuntimeReceipt *out_receipt,
     int debug_enabled);
+/* Load the authenticated Japanese platform resources from the active
+ * engine source. The returned bootstrap is owned by the caller. Failure
+ * leaves the engine unchanged. */
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base);
+
+/* Verify the selected Saturn pose against the canonical installed DGN.
+ * The active engine and output remain unchanged on failure. */
+int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_BkrContinuePose *pose);
+
+/* Staged source data for a selected Saturn Continue. Preparing it leaves
+ * the active engine unchanged. The saved world still needs installation. */
+typedef struct {
+    Nexus_V1_BkrContinueParty party;
+    Nexus_V1_BkrContinueWorld world;
+} Nexus_V1_LauncherBkrPrepared;
+int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    Nexus_V1_LauncherBkrPrepared *prepared);
+
 int nexus_v1_launcher_resume_from_save_path(
     const char *save_path,
     Nexus_V1_LightRuntime *light_runtime,

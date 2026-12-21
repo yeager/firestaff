@@ -13,8 +13,11 @@ int nexus_v1_face_transform_normal(const int32_t matrix[12],
  * Inputs are the transformed normal, the direction vector, and the first
  * two transformed face vertices. The second vertex is used when the first
  * has zero depth. The low word holds the sort bucket and the high word
- * records the facing rejection. A zero depth for both vertices rejects
- * the face. This does not establish draw ownership or clipping. */
+ * records the facing rejection. Selected depths zero and one are rejected
+ * as markers. This does not establish draw ownership or clipping. */
+/* Compute the 0..31 lighting bucket for a camera-space normal. */
+int nexus_v1_face_normal_shade(const int32_t normal[3],
+    const int32_t direction[3], uint32_t *shade);
 int nexus_v1_face_visibility_flags(const int32_t normal[3],
                                     const int32_t direction[3],
                                     const int32_t first[3],

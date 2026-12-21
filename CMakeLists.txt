@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Firestaff VERSION 3.0.600 LANGUAGES C)
+project(Firestaff VERSION 3.0.601 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
@@ -930,7 +930,9 @@ set_tests_properties(nexus_v1_title_menu_layout_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_menu_publication
-    tests/test_nexus_v1_title_menu_publication.c)
+    tests/test_nexus_v1_title_menu_publication.c
+    src/shared/firestaff_x68k_media_receipt.c
+    src/shared/firestaff_x68k_media_classify.c)
 target_include_directories(test_nexus_v1_title_menu_publication PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_nexus_v1_title_menu_publication PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_menu_publication COMMAND test_nexus_v1_title_menu_publication)
@@ -969,6 +971,12 @@ add_executable(test_nexus_live_scene_placements_real tests/test_nexus_live_scene
 target_link_libraries(test_nexus_live_scene_placements_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_live_scene_placements_real COMMAND test_nexus_live_scene_placements_real)
 set_tests_properties(nexus_live_scene_placements_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
+
+add_executable(test_nexus_floor_texture_candidate_real tests/test_nexus_floor_texture_candidate_real.c)
+target_link_libraries(test_nexus_floor_texture_candidate_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_floor_texture_candidate_real COMMAND test_nexus_floor_texture_candidate_real)
+set_tests_properties(nexus_floor_texture_candidate_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
 
 add_test(NAME nexus_title_vdp1_setup_sh2 COMMAND ${Python3_EXECUTABLE} -B
@@ -14037,6 +14045,19 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM1_FMTOWNS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_FM-Towns_JA-EN.zip"
         LABELS "dm1;fmtowns;real-media;objects;skip-safe")
+
+    add_executable(test_m11_dm1_pc34_entrance_c255
+        tests/test_m11_dm1_pc34_entrance_c255.c)
+    target_link_libraries(test_m11_dm1_pc34_entrance_c255 PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m12 firestaff_m11
+        firestaff_v2 firestaff_m10 SDL3::SDL3)
+    add_test(NAME m11_dm1_pc34_entrance_c255
+        COMMAND test_m11_dm1_pc34_entrance_c255)
+    set_tests_properties(m11_dm1_pc34_entrance_c255 PROPERTIES
+        SKIP_RETURN_CODE 77
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;in-memory;skip-safe")
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_real_object_names.c")
         add_executable(test_m11_dm1_real_object_names
@@ -29853,6 +29874,8 @@ endif()
     add_executable(test_dm1_v1_fmtowns_startup
         tests/test_dm1_v1_fmtowns_startup.c
         src/dm1/dm1_v1_fmtowns_startup.c
+        src/dm1/dm1_v1_fmtowns_pic_library.c
+        src/dm1/dm1_v1_fmtowns_title.c
         src/shared/firestaff_fmtowns_disc.c
         src/shared/fs_portable_compat.c
     )
@@ -59877,6 +59900,15 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         "$<TARGET_FILE:test_theron_v1_dungeon_scanout>")
     set_tests_properties(theron_v1_dungeon_scanout_reference PROPERTIES
         LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_v1_native_dungeon_reference
+        tests/test_theron_v1_native_dungeon_reference.c)
+    target_link_libraries(test_theron_v1_native_dungeon_reference PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_dungeon_reference COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_dungeon_reference.py"
+        "$<TARGET_FILE:test_theron_v1_native_dungeon_reference>")
+    set_tests_properties(theron_v1_native_dungeon_reference PROPERTIES
+        LABELS "theron;real_data;runtime" SKIP_RETURN_CODE 77)
 endif()
 
 # HuC6270 sprite attribute table DMA.
@@ -63998,6 +64030,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_graphics_lzw_pc34_compa
         target_compile_options(test_csb_v1_graphics_lzw_pc34_compat PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME csb_v1_graphics_lzw_pc34_compat COMMAND test_csb_v1_graphics_lzw_pc34_compat)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_memory_graphics_dat_portable_buffer
+        tests/test_memory_graphics_dat_portable_buffer.c
+        src/memory/memory_graphics_dat_header_pc34_compat.c
+        src/memory/memory_graphics_dat_pc34_compat.c
+        src/memory/memory_graphics_dat_metadata_pc34_compat.c)
+    target_include_directories(test_memory_graphics_dat_portable_buffer PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME memory_graphics_dat_portable_buffer
+        COMMAND test_memory_graphics_dat_portable_buffer)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_memory_graphics_dat_header_pc34_compat_integration.c")
@@ -77177,6 +77221,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_native_replay_receipt COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_replay_receipt.py")
     set_tests_properties(theron_native_replay_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_startup_builder_boundaries COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_startup_builder_boundaries.py")
+    set_tests_properties(theron_startup_builder_boundaries PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_pretii_capture COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_pretii_capture.py")
+    set_tests_properties(theron_pretii_capture PROPERTIES
+        LABELS "theron;tooling;real_data" SKIP_RETURN_CODE 77)
     add_test(NAME theron_track02_disassembly COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_track02_disassembly.py")
     set_tests_properties(theron_track02_disassembly PROPERTIES
@@ -78237,7 +78288,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_scene_texture_bank.c
         src/nexus/nexus_v1_scene_texture_upload.c
         src/nexus/nexus_v1_scene_vram_pool.c
-        src/nexus/nexus_v1_scene_vram_init.c)
+        src/nexus/nexus_v1_scene_vram_init.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_bank_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_bank_real
@@ -78270,7 +78323,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         SKIP_RETURN_CODE 77)
     add_executable(test_nexus_scene_texture_upload_real
         tests/test_nexus_scene_texture_upload_real.c
-        src/nexus/nexus_v1_scene_texture_upload.c)
+        src/nexus/nexus_v1_scene_texture_upload.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_upload_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_upload_real
@@ -78283,7 +78338,9 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_scene_texture_corpus_real
         tests/test_nexus_scene_texture_corpus_real.c
         src/nexus/nexus_v1_scene_texture_upload.c
-        src/nexus/nexus_v1_dgn_texture_decode.c)
+        src/nexus/nexus_v1_dgn_texture_decode.c
+        src/nexus/nexus_v1_floor_decoration_placement.c
+        src/nexus/nexus_v1_sh2_trig.c)
     target_include_directories(test_nexus_scene_texture_corpus_real PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME nexus_scene_texture_corpus_real
@@ -78316,6 +78373,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_sh2_trig.c
         src/nexus/nexus_v1_scene_mesh_bind.c
         src/nexus/nexus_v1_relocated_scene_directory.c
+        src/nexus/nexus_v1_scene_material_binding.c
         src/nexus/nexus_v1_flat_scene_placement.c
         src/nexus/nexus_v1_floor_decoration_placement.c
         src/nexus/nexus_v1_structure1e_placement.c
@@ -78869,6 +78927,18 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(nexus_magic_surface_probe tests/nexus_magic_surface_probe.c)
     target_link_libraries(nexus_magic_surface_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_active_row_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_active_row_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_active_row_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_label_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_label_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_label_capture PROPERTIES
+        LABELS "nexus;magic;hud;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_magic_surface_capture
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_surface_capture.py
@@ -79077,6 +79147,7 @@ set_tests_properties(nexus_v1_face_visibility PROPERTIES LABELS "nexus;projectio
 add_executable(test_nexus_v1_scene_face_flags
     tests/test_nexus_v1_scene_face_flags.c
     src/nexus/nexus_v1_scene_face_flags.c
+    src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c)
 target_include_directories(test_nexus_v1_scene_face_flags PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_face_flags COMMAND test_nexus_v1_scene_face_flags)
@@ -79562,9 +79633,90 @@ endif()
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
     add_executable(test_theron_v1_native_motion_receipt tests/test_theron_v1_native_motion_receipt.c)
     target_link_libraries(test_theron_v1_native_motion_receipt PRIVATE firestaff_theron)
+    add_executable(test_theron_v1_native_postlookup tests/test_theron_v1_native_postlookup.c)
+    target_link_libraries(test_theron_v1_native_postlookup PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_facing_select COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_facing_select.py")
+    set_tests_properties(theron_v1_native_facing_select PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postd15e COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postd15e.py")
+    set_tests_properties(theron_v1_native_postd15e PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postd17e COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postd17e.py")
+    set_tests_properties(theron_v1_native_postd17e PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postd156 COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postd156.py")
+    set_tests_properties(theron_v1_native_postd156 PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postfar COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postfar.py")
+    set_tests_properties(theron_v1_native_postfar PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_collision_gate COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_collision_gate.py")
+    set_tests_properties(theron_v1_native_collision_gate PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postreturn COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postreturn.py")
+    set_tests_properties(theron_v1_native_postreturn PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postfacing COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postfacing.py")
+    set_tests_properties(theron_v1_native_postfacing PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postcopy COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postcopy.py")
+    set_tests_properties(theron_v1_native_postcopy PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postbranch COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postbranch.py")
+    set_tests_properties(theron_v1_native_postbranch PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postselect COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postselect.py")
+    set_tests_properties(theron_v1_native_postselect PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postlookup COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postlookup.py")
+    set_tests_properties(theron_v1_native_postlookup PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_lookup tests/test_theron_v1_native_lookup.c)
+    target_link_libraries(test_theron_v1_native_lookup PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_lookup COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_LOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_lookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_lookup.py")
+    set_tests_properties(theron_v1_native_lookup PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_posttii tests/test_theron_v1_native_posttii.c)
+    target_link_libraries(test_theron_v1_native_posttii PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_native_posttii COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POST_COMPARE=$<TARGET_FILE:test_theron_v1_native_posttii>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_posttii.py")
+    set_tests_properties(theron_v1_native_posttii PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_motion_receipt COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt.py")
+    add_test(NAME theron_v1_native_pretii COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_pretii.py")
+    set_tests_properties(theron_v1_native_pretii PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     set_tests_properties(theron_v1_native_motion_receipt PROPERTIES
         LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_motion_receipt_us COMMAND "${CMAKE_COMMAND}" -E env

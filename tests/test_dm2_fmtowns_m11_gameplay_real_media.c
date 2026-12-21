@@ -49,6 +49,7 @@ static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
     memset(&layout, 0, sizeof(layout));
     party.champion_count = 1;
     party.towns_squad_route_valid = 1;
+    party.dos_drag_position_source_bound = 1;
     party.towns_savegames1_b02_source_bound = 1;
     party.towns_status_hero_source_bound = 1;
     party.towns_status_hero_index = -1;
@@ -61,6 +62,7 @@ static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
     party.champions[0].towns_current_hp_source_bound = 1;
     party.champions[0].towns_spell_cooldown_source_bound = 1;
     party.champions[0].towns_absdir_source_bound = 1;
+    party.champions[0].towns_ench_aura_source_bound = 1;
     memcpy(party.champions[0].name, "ALEX", 5);
     if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
         !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2, &scene) ||
@@ -166,6 +168,165 @@ static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
     }
 done:
     dm2_v1_asset_free_pixels(button_pixels);
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    dm2_v1_gdat_scene_m11_command_plan_free(&scene);
+    return ok;
+}
+
+/* SKWINSPX v5 skguidrw.cpp:5126-5147 draws the formation aura
+ * independently of the selected-hero aura at offset 94. */
+static int test_towns_formation_aura(DM2_V1_BootProfile *profile)
+{
+    static DM2_V1_ViewportState viewport;
+    static DM2_V1_GdatHudM11CommandPlan plan;
+    static DM2_V1_GdatSceneM11CommandPlan scene;
+    static uint8_t before[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    static uint8_t after[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_HudPartyState party;
+    DM2_V1_InterfacePalette interface_palette;
+    DM2_V1_InterfaceHudLayout layout;
+    DM2_V1_InterfaceRect rect;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u, palette_hash = 0u;
+    uint8_t palette[16], *pixels = NULL;
+    int16_t sx = 0, sy = 0;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int width = 0, height = 0, changed = 0, ok = 0;
+    memset(&party, 0, sizeof(party));
+    memset(&plan, 0, sizeof(plan));
+    memset(&scene, 0, sizeof(scene));
+    party.champion_count = 1;
+    party.towns_squad_route_valid = 1;
+    party.dos_drag_position_source_bound = 1;
+    party.towns_savegames1_b02_source_bound = 1;
+    party.towns_status_hero_source_bound = 1;
+    party.towns_status_hero_index = -1;
+    party.towns_game_tick_source_bound = 1;
+    party.towns_game_tick = 2;
+    party.champions[0].occupied = 1;
+    party.champions[0].towns_current_hp = 100;
+    party.champions[0].towns_current_hp_source_bound = 1;
+    party.champions[0].towns_party_position_source_bound = 1;
+    party.champions[0].towns_spell_cooldown_source_bound = 1;
+    party.champions[0].towns_absdir_source_bound = 1;
+    party.champions[0].towns_absdir = 1;
+    party.champions[0].towns_ench_aura_source_bound = 1;
+    memcpy(party.champions[0].name, "ALEX", 5);
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
+        !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2, &scene) ||
+        !dm2_v1_boot_interface_palette(profile, &interface_palette) ||
+        !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !dm2_v1_boot_query_blit_rect_details(profile, 0x53, 21, 21,
+                                             &rect, &sx, &sy) ||
+        !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(profile),
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0, palette, &palette_hash))
+        goto done;
+    pixels = dm2_v1_asset_load_image_field(dm2_v1_boot_asset_loader(profile),
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0, &width, &height, &format);
+    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_U4 ||
+        !palette_hash || sx < 0 || sy < 0 || sx + rect.w > 21 ||
+        sy + rect.h > 21 || rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > DM2_VP_WIDTH || rect.y + rect.h > DM2_VP_HEIGHT)
+        goto done;
+    dm2_v1_viewport_init(&viewport, before, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(profile));
+    viewport.asset_profile = profile;
+    viewport.gdat_scene_material_plan = &scene;
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1,
+        interface_palette.hash, interface_palette.palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(before, 0xfe, sizeof(before));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    party.champions[0].towns_ench_power = 1;
+    viewport.framebuffer = after;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    for (int y = 0; y < rect.h; ++y) {
+        for (int x = 0; x < rect.w; ++x) {
+            int offset = (rect.y + y) * DM2_VP_WIDTH + rect.x + x;
+            uint8_t pixel = pixels[(2 * 21 + sy + y) * 84 + 21 + sx + x];
+            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
+            if (after[offset] != expected) goto done;
+            changed += after[offset] != before[offset];
+        }
+    }
+    if (!changed) goto done;
+    /* The selected-hero pass uses the same source sheet at RECT_5E,
+     * with key 0x0c (SKWINSPX v5 skguidrw.cpp:796). */
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.towns_selected_hero_source_bound = 1;
+    party.towns_selected_hero_index = 0;
+    party.champions[0].towns_ench_power = 0;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x5e, 17, 17,
+                                                    &rect)) goto done;
+    viewport.framebuffer = before;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(before, 0xfe, sizeof(before));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.champions[0].towns_ench_power = 1;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+        goto done;
+    viewport.framebuffer = after;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    changed = 0;
+    for (int y = 0; y < 21; ++y) {
+        for (int x = 0; x < 21; ++x) {
+            int fx = rect.x + x, fy = rect.y + y;
+            if (fx < 0 || fy < 0 || fx >= DM2_VP_WIDTH ||
+                fy >= DM2_VP_HEIGHT) goto done;
+            int offset = fy * DM2_VP_WIDTH + fx;
+            uint8_t pixel = pixels[(2 * 21 + y) * 84 + 21 + x];
+            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
+            if (after[offset] != expected) goto done;
+            changed += after[offset] != before[offset];
+        }
+    }
+    if (!changed) goto done;
+    /* A carried formation position is omitted before both its figure and
+     * aura. The selected-hero pass is disabled to isolate this source path. */
+    party.towns_selected_hero_source_bound = 0;
+    for (int relative = 0; relative < 4; ++relative) {
+        int figures = 0;
+        party.champions[0].towns_party_position = (uint8_t)relative;
+        party.dos_drag_position = (uint8_t)(relative + 1);
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+        if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+            goto done;
+        for (int i = 0; i < plan.command_count; ++i)
+            figures += plan.commands[i].kind ==
+                DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FIGURE;
+        if (figures) goto done;
+        viewport.framebuffer = before;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        memset(before, 0xfe, sizeof(before));
+        dm2_v1_render_ui_chrome(&viewport);
+        if (viewport.blocked_material_mask) goto done;
+        party.champions[0].towns_ench_power = 0;
+        viewport.framebuffer = after;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        memset(after, 0xfe, sizeof(after));
+        dm2_v1_render_ui_chrome(&viewport);
+        if (viewport.blocked_material_mask ||
+            memcmp(before, after, sizeof(before)) != 0) goto done;
+        party.champions[0].towns_ench_power = 1;
+    }
+    ok = 1;
+done:
+    dm2_v1_asset_free_pixels(pixels);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
     dm2_v1_gdat_scene_m11_command_plan_free(&scene);
     return ok;
@@ -1008,6 +1169,8 @@ int main(void)
     check(test_towns_command_slot_and_status_text(
               (DM2_V1_BootProfile *)view.dm2BootProfile),
           "FM Towns native command-slot and selected status use source pixels");
+    check(test_towns_formation_aura((DM2_V1_BootProfile *)view.dm2BootProfile),
+          "FM Towns formation aura follows the figure and source transparency");
     /* FM Towns IMG2/IMG6 pixels are physical 16-colour indices.  The runtime
      * scene must therefore install its active GRAPHICSSET palette before the
      * M11 frame is presented; INTERFACE_GENERAL's menu palette produces the
@@ -1887,6 +2050,7 @@ int main(void)
             squad.champion_count = 1;
             squad.leader_index = 0;
             squad.towns_squad_route_valid = 1;
+            squad.dos_drag_position_source_bound = 1;
             squad.towns_savegames1_b02_source_bound = 1;
             squad.towns_status_hero_source_bound = 1;
             squad.towns_status_hero_index = -1;
@@ -1899,6 +2063,7 @@ int main(void)
             squad.champions[0].towns_current_hp = 10;
             squad.champions[0].towns_spell_cooldown_source_bound = 1;
             squad.champions[0].towns_absdir_source_bound = 1;
+            squad.champions[0].towns_ench_aura_source_bound = 1;
             for (int relative = 0; relative < 4; ++relative) {
                 DM2_V1_GdatHudM11CommandPlan plan;
                 DM2_V1_InterfaceRect spell_rect;

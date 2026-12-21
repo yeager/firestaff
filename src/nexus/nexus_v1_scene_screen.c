@@ -1,6 +1,8 @@
 #include "nexus_v1_scene_screen.h"
 #include "nexus_v1_face_visibility.h"
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static int32_t signed_bits(uint32_t value)
 {
@@ -67,4 +69,137 @@ int nexus_v1_scene_screen_vertex(const int32_t matrix[12], const int32_t vertex[
     result.screen_written = 3;
     *output = result;
     return 1;
+}
+
+typedef struct { size_t offset, size; } ScreenSpan;
+
+static int screen_span(uint32_t address, size_t count, size_t stride,
+    unsigned alignment, ScreenSpan *span)
+{
+    if ((address & (alignment - 1u)) || address < UINT32_C(0x06000000) ||
+        count > 0x100000u / stride) return 0;
+    span->offset = address - UINT32_C(0x06000000);
+    span->size = count * stride;
+    return span->offset <= 0x100000u - span->size;
+}
+
+static int screen_overlap(ScreenSpan a, ScreenSpan b)
+{
+    return a.size && b.size && a.offset < b.offset + b.size &&
+        b.offset < a.offset + a.size;
+}
+
+static uint32_t screen_read(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void screen_write_long(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24); p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8); p[3] = (uint8_t)value;
+}
+
+int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    ScreenSpan spans[8];
+    const uint8_t *node, *context;
+    uint32_t count;
+    int32_t matrix[12], bounds[6];
+    uint8_t *staged, *camera;
+    if (!verified || !ram || size != 0x100000u ||
+        !screen_span(node_address, 1, 32, 4, &spans[0]) ||
+        !screen_span(context_address, 1, 72, 4, &spans[1])) return 0;
+    node = ram + spans[0].offset; context = ram + spans[1].offset;
+    count = screen_read(node);
+    if (!count) return 1;
+    if (!screen_span(screen_read(node + 12), count, 12, 4, &spans[2]) ||
+        !screen_span(screen_read(node + 28), count, 4, 2, &spans[3]) ||
+        !screen_span(screen_read(node + 24), count, 12, 4, &spans[4]) ||
+        !screen_span(screen_read(context + 20), 1, 8, 4, &spans[5]) ||
+        !screen_span(screen_read(context + 24), 1, 8, 4, &spans[6]) ||
+        !screen_span(screen_read(context + 28), 1, 8, 4, &spans[7])) return 0;
+    /* The matrix is also read throughout the loop. */
+    {
+        ScreenSpan matrix_span;
+        if (!screen_span(screen_read(context + 68), 1, 48, 4, &matrix_span) ||
+            screen_overlap(matrix_span, spans[3]) || screen_overlap(matrix_span, spans[4]))
+            return 0;
+        for (size_t i = 0; i < 12; ++i)
+            matrix[i] = signed_bits(screen_read(ram + matrix_span.offset + 4*i));
+    }
+    for (size_t i = 0; i < 8; ++i)
+        if (i != 3 && i != 4 &&
+            (screen_overlap(spans[i], spans[3]) || screen_overlap(spans[i], spans[4])))
+            return 0;
+    if (screen_overlap(spans[3], spans[4])) return 0;
+    /* Argument order follows scene_screen_vertex. */
+    for (size_t i = 0; i < 2; ++i) {
+        bounds[i] = signed_bits(screen_read(ram + spans[7].offset + 4*i));
+        bounds[2+i] = signed_bits(screen_read(ram + spans[6].offset + 4*i));
+        bounds[4+i] = signed_bits(screen_read(ram + spans[5].offset + 4*i));
+    }
+    staged = malloc(spans[3].size + spans[4].size);
+    if (!staged) return 0;
+    camera = staged + spans[3].size;
+    memcpy(staged, ram + spans[3].offset, spans[3].size);
+    memcpy(camera, ram + spans[4].offset, spans[4].size);
+    for (size_t i = 0; i < count; ++i) {
+        int32_t point[3];
+        Nexus_V1_SceneScreenVertex result;
+        for (size_t j = 0; j < 3; ++j)
+            point[j] = signed_bits(screen_read(ram + spans[2].offset + 12*i + 4*j));
+        if (!nexus_v1_scene_screen_vertex(matrix, point, bounds[0], bounds[1],
+                bounds[2], bounds[3], bounds[4], bounds[5], &result)) {
+            free(staged);
+            return 0;
+        }
+        for (size_t j = 0; j < 3; ++j)
+            if (result.workspace.written & (1u << j))
+                screen_write_long(camera + 12*i + 4*j, (uint32_t)result.workspace.xyz[j]);
+        for (size_t j = 0; j < 2; ++j)
+            if (result.screen_written & (1u << j)) {
+                staged[4*i + 2*j] = (uint8_t)(result.screen[j] >> 8);
+                staged[4*i + 2*j + 1] = (uint8_t)result.screen[j];
+            }
+    }
+    memcpy(ram + spans[3].offset, staged, spans[3].size);
+    memcpy(ram + spans[4].offset, camera, spans[4].size);
+    free(staged);
+    return 1;
+}
+
+int nexus_v1_scene_bounds_project(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    ScreenSpan node;
+    uint32_t count, direction;
+    uint8_t *staged;
+    int ok;
+    if (!verified || !ram || size != 0x100000u ||
+        !screen_span(node_address, 1, 44, 4, &node)) return 0;
+    count = screen_read(ram + node.offset);
+    if (!count) return 1;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    ok = nexus_v1_scene_bounds_project_vertices(staged, size, 1, node_address, context_address);
+    if (ok && screen_read(staged + node.offset + 20)) {
+        uint32_t screen = screen_read(staged + node.offset + 28);
+        /* 0608ED46..0608EE4C advances R7 between vertices, with no
+         * final increment. 0608A34E passes that live register to 0608EFB8. */
+        if (count - 1u > (UINT32_MAX - screen) / 4u) ok = 0;
+        else {
+            direction = screen + (count - 1u) * 4u;
+            ok = nexus_v1_scene_bounds_normal_shades(staged, size, 1,
+                node_address, context_address, direction);
+        }
+    }
+    if (ok && screen_read(staged + node.offset + 40))
+        ok = nexus_v1_scene_bounds_transform_points(staged, size, 1, node_address, context_address);
+    if (ok) memcpy(ram, staged, size);
+    free(staged);
+    return ok;
 }

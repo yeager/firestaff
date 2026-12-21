@@ -26,6 +26,113 @@ static void expect(int condition, const char *message)
     }
 }
 
+static int verify_original_odd_overlays(const DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    size_t pair_bytes = 0u;
+    const uint8_t *pairs = dm2_v1_asset_load_typed_sized(loader,
+        0, 0, DM2_GDAT_ENTRY_TYPE_RAW8, 0, &pair_bytes);
+    int checked = 0;
+    if (!loader || !loader->big_endian || !pairs) return 0;
+    for (size_t pair = 0u; pair + 3u < pair_bytes && checked < 3; pair += 4u) {
+        uint16_t index = read_source_word(pairs + pair, 1);
+        uint16_t under_index = read_source_word(pairs + pair + 2u, 1);
+        size_t bytes = 0u, cursor = 8u, pos = 0u;
+        const uint8_t *raw;
+        uint8_t palette[5], command, color, *pixels = NULL, *under = NULL;
+        int width = 0, height = 0, uw = 0, uh = 0, ok = 1;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        if (under_index == 0xffffu) continue;
+        raw = dm2_v1_load_gdat_raw_data(loader, index, &bytes);
+        if (!raw || bytes < 10u || !(read_source_word(raw, 1) & 1u)) continue;
+        pixels = dm2_v1_asset_load_raw_image(
+            loader, index, &width, &height, &format);
+        under = dm2_v1_asset_load_raw_image(
+            loader, under_index, &uw, &uh, NULL);
+        if (!pixels || !under || width <= 0 || height <= 0 ||
+            width != uw || height != uh || format != DM2_IMG_FMT_IMG3) {
+            dm2_v1_asset_free_pixels(pixels);
+            dm2_v1_asset_free_pixels(under);
+            return 0;
+        }
+        for (int i = 0; i < 5; ++i)
+            if (!dm2_v1_decode_img3_read_nibble(
+                    raw, bytes, &cursor, &palette[i])) ok = 0;
+        /* Independent source-command oracle in compact coordinates. Packed
+         * row padding is skipped at each row boundary. */
+        while (ok && pos < (size_t)width * (size_t)height) {
+            int run = 1;
+            if (!dm2_v1_decode_img3_read_nibble(raw, bytes, &cursor, &command)) {
+                ok = 0; break;
+            }
+            unsigned code = command & 7u;
+            color = code < 5u ? palette[code] : 0u;
+            if (code == 7u &&
+                !dm2_v1_decode_img3_read_nibble(raw, bytes, &cursor, &color))
+                ok = 0;
+            if ((command & 8u) &&
+                !dm2_v1_decode_img3_read_duration(raw, bytes, &cursor, &run))
+                ok = 0;
+            if (run <= 0 || (size_t)run >
+                    (size_t)width * (size_t)height - pos) ok = 0;
+            for (int i = 0; ok && i < run; ++i, ++pos) {
+                if (code == 6u && pos < (size_t)width) { ok = 0; break; }
+                uint8_t expected = code == 6u ? pixels[pos - (size_t)width]
+                    : code == 5u ? under[pos] : color;
+                if (pixels[pos] != expected) ok = 0;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        dm2_v1_asset_free_pixels(under);
+        if (!ok) return 0;
+        ++checked;
+    }
+    return checked == 3;
+}
+
+static void verify_squad_aura_assets(DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    static const int expected[4][4] = {
+        {232, 62, 0, 0}, {296, 62, 0, 0},
+        {296, 86, 0, 2}, {232, 86, 0, 2}
+    };
+    /* SKWINSPX v4 skguidrw.cpp:560-575 uses the figure's RECT_53+relative
+     * as the clipping zone for the 21x21 aura frame. */
+    for (int relative = 0; relative < 4; ++relative) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx = 0, sy = 0;
+        expect(dm2_v1_boot_query_blit_rect_details(
+                   profile, (uint16_t)(0x53 + relative), 21, 21,
+                   &rect, &sx, &sy) &&
+               rect.x == expected[relative][0] &&
+               rect.y == expected[relative][1] &&
+               rect.w == 21 && rect.h == 19 &&
+               sx == expected[relative][2] && sy == expected[relative][3],
+               "Amiga squad aura source clipping");
+    }
+    for (int field = 0; field <= 6; ++field) {
+        DM2_V1_GdatImageMetadata metadata;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16], *pixels;
+        uint32_t hash = 0u;
+        int width = 0, height = 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field,
+            &width, &height, &format);
+        expect(pixels && width == 84 && height == 84 &&
+               format == DM2_IMG_FMT_IMG3 &&
+               dm2_v1_asset_load_image_metadata(loader,
+                   DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field, &metadata) &&
+               metadata.bits_per_pixel == 4u &&
+               dm2_v1_asset_load_image_local_palette(loader,
+                   DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field,
+                   palette, &hash) && hash,
+               "Amiga squad aura source sheet and palette");
+        dm2_v1_asset_free_pixels(pixels);
+    }
+}
+
 static void verify_chained_wall_overlay(DM2_V1_BootProfile *profile)
 {
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
@@ -373,6 +480,9 @@ int main(void)
         return 1;
     }
     verify_chained_wall_overlay(profile);
+    verify_squad_aura_assets(profile);
+    expect(verify_original_odd_overlays(profile),
+           "Amiga odd-width overlays match source pixel order");
     expect(dm2_v1_boot_prepare_new_game_world(profile) == 1,
            "Amiga materializes the source-owned NEW GAME candidate");
     expect(dm2_v1_boot_new_game_runtime_candidate_readonly(profile) != NULL,
