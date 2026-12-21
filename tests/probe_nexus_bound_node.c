@@ -19,6 +19,60 @@ static uint32_t get32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
+static int check_pair_workspace(const Nexus_V1_SceneTransform *node, const uint8_t *source,
+    size_t size, const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
+    const int32_t direction[3], Nexus_V1_SceneNodeProjectionBuffers *b,
+    const Nexus_V1_DgnStructure3MeshEntryReceipt *mesh)
+{
+    const uint32_t base = 0x06000000u;
+    size_t nv = (size_t)mesh->vertex_count, nf = (size_t)mesh->face_count;
+    size_t camera = 0x10000, screen = camera + nv * 12, flags = screen + nv * 4;
+    uint32_t face_address;
+    uint8_t *ram, *snapshot;
+    Nexus_V1_DgnStructure3MeshEntryReceipt result;
+    int ok = 0;
+    if (size != 0x100000 || flags + nf * 4 >= 0x50000 || node->mesh_address < base ||
+        node->mesh_address - base > size - 24 || !(ram = malloc(size))) return 0;
+    snapshot = malloc(size);
+    if (!snapshot) { free(ram); return 0; }
+    memcpy(ram, source, size);
+    memset(ram + camera, 0, flags + nf * 4 - camera);
+    memset(ram + 0x100, 0, 0x90);
+    face_address = get32(source + (node->mesh_address - base) + 16);
+    put32(ram + 0x100, (uint32_t)(nf / 2));
+    put32(ram + 0x104, face_address);
+    put32(ram + 0x108, base + (uint32_t)flags);
+    put32(ram + 0x140, (uint32_t)(nf - nf / 2));
+    put32(ram + 0x144, face_address + (uint32_t)(nf / 2 * 12));
+    put32(ram + 0x148, base + (uint32_t)(flags + nf / 2 * 4));
+    put32(ram + 0x96880 + 40, base + (uint32_t)camera);
+    put32(ram + 0x96880 + 44, base + (uint32_t)screen);
+    if (!nexus_v1_scene_project_bound_pair_workspace(node, ram, size, 1, base + 0x100, base + 0x140,
+            0x060d0564u, level, dgn, dgn_size, direction, -0x140000, -0x1999,
+            -0x3e800, -0x3e800, 256, 256, b, &result) || result.entry_index != mesh->entry_index)
+        goto done;
+    for (size_t i = 0; i < nv; ++i) {
+        const uint8_t *p = ram + camera + i * 12;
+        if (get32(p) != (uint32_t)b->camera[i].x || get32(p + 4) != (uint32_t)b->camera[i].y ||
+            get32(p + 8) != (uint32_t)b->camera[i].z ||
+            ram[screen + i * 4] != (uint8_t)(b->screen[i][0] >> 8) ||
+            ram[screen + i * 4 + 1] != (uint8_t)b->screen[i][0] ||
+            ram[screen + i * 4 + 2] != (uint8_t)(b->screen[i][1] >> 8) ||
+            ram[screen + i * 4 + 3] != (uint8_t)b->screen[i][1]) goto done;
+    }
+    for (size_t i = 0; i < nf; ++i)
+        if (get32(ram + flags + i * 4) != b->flags[i]) goto done;
+    put32(ram + 0x144, face_address + 2);
+    memcpy(snapshot, ram, size);
+    if (nexus_v1_scene_project_bound_pair_workspace(node, ram, size, 1, base + 0x100, base + 0x140,
+            0x060d0564u, level, dgn, dgn_size, direction, -0x140000, -0x1999,
+            -0x3e800, -0x3e800, 256, 256, b, &result) || memcmp(snapshot, ram, size)) goto done;
+    ok = 1;
+done:
+    free(snapshot); free(ram);
+    return ok;
+}
+
 /* Relocate the renderer workspace independently of the captured source image. */
 static int check_workspace(const Nexus_V1_SceneTransform *node, const uint8_t *source,
     size_t size, const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
@@ -140,6 +194,11 @@ int main(int argc, char **argv)
             memcpy(screen_copy, b.screen, screen_bytes);
             memcpy(mask_copy, b.masks, mask_bytes);
             memcpy(flag_copy, b.flags, flag_bytes);
+            if (!check_pair_workspace(&node, ram, (size_t)ram_size, &level, dgn, dgn_size,
+                    direction, &b, &receipt) ||
+                memcmp(camera_copy, b.camera, camera_bytes) ||
+                memcmp(screen_copy, b.screen, screen_bytes) ||
+                memcmp(mask_copy, b.masks, mask_bytes) || memcmp(flag_copy, b.flags, flag_bytes)) return 11;
             if (!check_workspace(&node, ram, (size_t)ram_size, &level, dgn, dgn_size,
                     direction, &b, &receipt) ||
                 memcmp(camera_copy, b.camera, camera_bytes) ||

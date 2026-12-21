@@ -3,6 +3,7 @@
 
 #include "nexus_v1_scene_project_node.h"
 #include "nexus_v1_scene_project_bound_node.h"
+#include "nexus_v1_scene_processing_pair.h"
 
 /* Bind host projection buffers to a verified renderer node in high work RAM.
  * The node address is the renderer's processing node, which may differ from
@@ -25,6 +26,17 @@ int nexus_v1_scene_project_bound_workspace(
     uint32_t directory_address, const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
     uint8_t *renderer_ram, size_t renderer_size, int verified, uint32_t renderer_node,
     size_t vertices, size_t faces, const int32_t direction[3],
+    int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
+    int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt);
+
+/* Project using the two processing slots created for this scene node.
+ * Both slots must pass the live pointer and count binding. The renderer RAM
+ * contains the source mesh and the shared projection workspaces. */
+int nexus_v1_scene_project_bound_pair_workspace(
+    const Nexus_V1_SceneTransform *node, uint8_t *ram, size_t size, int verified,
+    uint32_t first_slot, uint32_t second_slot, uint32_t directory_address,
+    const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size, const int32_t direction[3],
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
     int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers,
     Nexus_V1_DgnStructure3MeshEntryReceipt *receipt);

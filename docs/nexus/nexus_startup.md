@@ -6014,3 +6014,22 @@ the final frame composition.
 ```sh
 python3 -B scripts/analyze_nexus_live_mesh_initialization.py <capture-directory>
 ```
+
+The [slot trace](
+/Volumes/Extern-disk/firestaff-evidence/nexus/ymir-live-projection-slots-20261221/)
+also records the six stores that initialize the two face-processing slots.
+For all 122 initializations, the first slot receives half the faces rounded
+down and the second receives the remainder. Face pointers advance by 12 bytes
+per face and visibility pointers by four bytes. The native pair binding checks
+these ranges against the scene mesh. The paired projection workspace uses the
+validated slots to load and publish the shared projection results.
+
+The slot verifier replays the observed stores into a RAM image and checks
+binding and rejection of an altered pointer. The bound projection probe also
+compares paired workspace results with direct projection on 59 retail meshes.
+The runtime still needs to supply the active scene transform and renderer
+context at the correct point in the frame.
+
+```sh
+python3 -B scripts/verify_nexus_processing_pair.py <capture-directory> <native-library>
+```
