@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use native Theron gameplay readiness for scripted runtime waits and extend live handoffs.
+
 - Expose native Theron runtime snapshots in the diagnostic probe and extend live glyph coverage.
 
 - Extend native Theron selected far-gateway coverage. Strict gameplay remains partial.

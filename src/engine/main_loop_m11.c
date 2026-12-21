@@ -18288,8 +18288,13 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         } else if (scriptWaitForRuntime) {
             M11_BootProbeReceipt runtimeReceipt;
+            TheronV1NativeFrontend *theronNative =
+                M11_GameView_TheronNative(&gameView);
             memset(&runtimeReceipt, 0, sizeof(runtimeReceipt));
-            if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
+            if (theronNative) {
+                if (theron_v1_native_frontend_gameplay_ready(theronNative))
+                    scriptWaitForRuntime = 0;
+            } else if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
                 m11_boot_probe_runtime_receipt_ready(&runtimeReceipt) &&
                 (gameView.sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
                  (!gameView.csbState.startup_title_active &&

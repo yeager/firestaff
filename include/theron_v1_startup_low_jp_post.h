@@ -343,4 +343,65 @@ static inline bool gr_low_jp_local_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Resume the inline caller after the $C12C copy. The synthetic $4577
+ * return belongs to the inline helper and remains above the original caller. */
+static inline bool gr_low_jp_c130_frame(TheronV1SceneColdMappedBus *b)
+{
+ return gr_low_jp_return_outer(b) && b->mpr[5]==0x70u &&
+  gr_word(b,0x21e9u,0x4577u) && gr_word(b,0x21ebu,0xc63fu) &&
+  gr_word(b,0x21edu,0xdb96u) &&
+  gr_code(b,0xc63du,(const uint8_t[]){0x20,0x2c,0xc1},3) &&
+  gr_code(b,0xc12cu,(const uint8_t[]){0x20,0x3a,0x45,0x06},4);
+}
+static inline bool gr_low_jp_c130_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa9,1,0x85,0xbb,0xad,0x1a,0x2e,0xc9,0xff,0xd0,8,
+  0xad,0x1b,0x2e,0xc9,0xff,0xd0,1,0x60,0x73,0x1a,0x2e,0x36,0x20,2,0,
+  0x20,0x42,0x51};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe8u ||
+    !gr_low_jp_c130_frame(b) || !gr_code(b,0xc130u,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ switch(c.pc) {
+ case 0xc130: c.a=1; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xc132: if(!lus_w(b,0x20bb,c.a)) return false; c.pc+=2; n=4; break;
+ case 0xc134: case 0xc13b:
+  if(!lus_r(b,c.pc==0xc134?0x2e1a:0x2e1b,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xc137: case 0xc13e:
+  v=c.a; c.p=(uint8_t)((c.p&~1u)|(v==0xffu)); gr_nz(&c,(uint8_t)(v-0xffu));
+  c.pc+=2; n=2; break;
+ case 0xc139: case 0xc140:
+  if(!(c.p&2u)) { c.pc=0xc143u; n=4; }
+  else { c.pc+=2; n=2; } break;
+ case 0xc142:
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0x4577u)
+   return false;
+  c.pc=0x4578u; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+static inline bool gr_low_jp_c130_tii(TheronV1NativeLoadedTia *t,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || !c || (c->p&0x28u) || c->pc!=0xc143u || c->sp!=0xe8u ||
+    (ratio!=3u && ratio!=12u) || !gr_low_jp_c130_frame(b) ||
+    !gr_code(b,0xc143u,(const uint8_t[]){0x73,0x1a,0x2e,0x36,0x20,2,0},7))
+  return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x2e1a,.dst=0x2036,.mode=3,.len=2,
+  .ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
+/* The $48B0 entry uses the current $68 mapping and the far wrapper's
+ * adjusted return address. */
+static inline bool gr_low_jp_48b0_frame(TheronV1SceneColdMappedBus *b)
+{
+ return gr_low_jp_return_outer(b) && b->mpr[5]==0x70u &&
+  gr_word(b,0x21eau,0x4621u) && lus_eq(b,0x21ecu,0x6au) &&
+  gr_word(b,0x21edu,0xdb84u) &&
+  gr_code(b,0xdb80u,(const uint8_t[]){0x20,0xdd,0x45,0xb0,0x08},5) &&
+  gr_code(b,0x48b0u,(const uint8_t[]){0x85,0x8a,0x20,0x26,0x45,0xa9,0x07},7);
+}
 #endif

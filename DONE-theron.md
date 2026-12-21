@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate native runtime waits
+
+Original-media tests cover the JP $48B5 handoff and US glyph return.
+Scripted runtime waits use native gameplay readiness. Strict replay reaches
+JP $48B5 at frame 3380 and US $A319 at frame 3143 with zero position changes.
+
 ## 2026-12-21 — expose the native runtime snapshot
 
 The runtime probe reports the native session, CPU phase, PC, stack and

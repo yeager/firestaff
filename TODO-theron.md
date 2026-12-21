@@ -1,5 +1,6 @@
 # Theron current priorities
 
+- Continue strict cold replay at JP $48B5 and US $A319.
 - Continue strict cold replay at JP $45DD and US $A319.
 - Resolve the SDL keyboard route diagnostic reporting no loaded dungeon.
 - Continue strict cold replay at JP $DB80 and US $A319.
