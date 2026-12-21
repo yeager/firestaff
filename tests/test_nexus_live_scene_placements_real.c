@@ -1,6 +1,7 @@
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_texture_upload.h"
+#include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +41,7 @@ static int check_texture_slots_capture(void)
     const char *path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08_RAM");
     const char *level_path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
     uint8_t *ram = NULL, *dgn = NULL, *vram = NULL;
-    uint32_t level, slots, records, first, count, section;
+    uint32_t level, slots, records, first, count, section, rows, grid;
     int ok = 0;
     if (!path) return 1;
     if (!level_path || !(ram = read_file(path, 0x100000)) ||
@@ -54,7 +55,39 @@ static int check_texture_slots_capture(void)
     slots = longword(ram + (level - 0x06000000u) + 0x28);
     records = longword(ram + (level - 0x06000000u) + 0x34);
     if (slots != 0x06064dd4u || records != 0x060d6a78u) goto done;
+    rows = longword(ram + (level - 0x06000000u) + 0x24);
+    grid = longword(ram + (level - 0x06000000u) + 0x14);
+    if (rows != 0x060d6808u || grid != 0x060ce7b8u) goto done;
     section = word(dgn + 0x14) * 2048u;
+    {
+        const uint8_t *s = ram + (slots - 0x06000000u);
+        const uint8_t *r = ram + (rows - 0x06000000u);
+        const uint8_t *g = ram + (grid - 0x06000000u);
+        Nexus_V1_FloorTexturePlacement list[2], saved[2];
+        size_t n = 0;
+        memset(list, 0xa5, sizeof(list));
+        memcpy(saved, list, sizeof(list));
+        if (!nexus_v1_scene_floor_texture_list_live(dgn, 303104, 0, 0, 63, 63,
+                s, r, g, NULL, 0, &n) || n != 2 ||
+            nexus_v1_scene_floor_texture_list_live(dgn, 303104, 0, 0, 63, 63,
+                s, r, g, list, 1, &n) || n != 2 || memcmp(list, saved, sizeof(list)) ||
+            !nexus_v1_scene_floor_texture_list_live(dgn, 303104, 41, 21, 41, 22,
+                s, r, g, list, 2, &n) || n != 2 ||
+            list[0].record_index != 4 || list[1].record_index != 5 ||
+            !nexus_v1_scene_floor_texture_list_live(dgn, 303104, 41, 22, 41, 22,
+                s, r, g, list, 2, &n) || n != 1 || list[0].record_index != 5)
+            goto done;
+        {
+            uint8_t *link = ram + (slots - 0x06000000u) + (first + 4u) * 20u + 16u;
+            uint8_t old[2];
+            memcpy(old, link, 2);
+            link[0] = 0; link[1] = (uint8_t)(first + 4u);
+            memcpy(saved, list, sizeof(list));
+            if (nexus_v1_scene_floor_texture_list_live(dgn, 303104, 0, 0, 63, 63,
+                    s, r, g, list, 2, &n) || memcmp(list, saved, sizeof(list))) goto done;
+            memcpy(link, old, 2);
+        }
+    }
     for (unsigned i = 4; i <= 5; ++i) {
         const uint8_t *slot = ram + (slots - 0x06000000u) + (first + i) * 20u;
         Nexus_V1_FloorTexturePlacement p;

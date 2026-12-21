@@ -207,6 +207,45 @@ int nexus_v1_scene_placement_list_live(const uint8_t *d, size_t size,
     return placement_list(d, size, x0, z0, x1, z1, slots, rows, grid, out, capacity, count);
 }
 
+int nexus_v1_scene_floor_texture_list_live(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_FloorTexturePlacement *out, size_t capacity, size_t *count)
+{
+    uint32_t first, total;
+    size_t ignored, n;
+    if (!slots || !rows || !grid || !count || (!out && capacity) ||
+        x0 > x1 || z0 > z1 || x1 >= 64 || z1 >= 64 ||
+        !nexus_v1_scene_slot_layout(d, size, &first, &total) ||
+        !placement_list(d, size, 0, 0, 0, 0, slots, rows, grid, NULL, 0, &ignored))
+        return 0;
+    /* The shared placement validator checks every row, link and slot before
+     * this traversal. Read the same stable snapshot for both passes. */
+    for (unsigned pass = 0; pass < (out ? 2u : 1u); ++pass) {
+        n = 0;
+        for (unsigned z = z0; z <= z1; ++z) {
+            uint32_t index = word(rows + z * 2u);
+            while (index != UINT16_MAX) {
+                const uint8_t *slot = slots + index * 20u;
+                if (index >= first && slot[0] == 0x11 && slot[1] == 0x82 &&
+                    slot[2] >= x0 && slot[2] <= x1) {
+                    Nexus_V1_FloorTexturePlacement p;
+                    if (!nexus_v1_floor_texture_live(d, size, index - first, slot, &p))
+                        return 0;
+                    if (pass) out[n] = p;
+                    ++n;
+                }
+                index = word(slot + 16);
+            }
+        }
+        if (!pass) {
+            *count = n;
+            if (out && capacity < n) return 0;
+        }
+    }
+    return 1;
+}
+
 int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
     const uint8_t *dm_bin, size_t dm_size, const int32_t parent[12],
     int32_t output[12])

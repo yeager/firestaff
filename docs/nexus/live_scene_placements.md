@@ -52,3 +52,8 @@ Ymir reported heap corruption after writing the dump. The dump confirms slots
 The test also changes the live image selector and checks the corresponding
 retail image and palette upload. Projection and draw submission remain
 unverified.
+
+The live floor texture list enumerates these slots in row order within an
+inclusive grid rectangle. It validates the complete slot links before
+publishing results. The captured LEV08 test covers both records, a single-cell
+window, insufficient capacity and a cyclic link.
