@@ -14,4 +14,9 @@ int nexus_v1_scene_load(const uint8_t *dgn, size_t dgn_size, int verified,
     uint8_t *vram, size_t vram_size, uint32_t *head,
     uint8_t *descriptors, size_t descriptor_size,
     Nexus_V1_GridTextureFlags *flags, Nexus_V1_LoaderBases *bases);
+/* Apply the loader to live high work RAM and an initialized VDP1 free list.
+ * The caller establishes the scene header, descriptor table and VRAM state.
+ * RAM and VRAM are unchanged on failure. Buffers must be distinct. */
+int nexus_v1_scene_load_work_ram(const uint8_t *dgn, size_t dgn_size, int verified,
+    uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size);
 #endif

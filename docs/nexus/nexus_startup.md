@@ -3641,6 +3641,19 @@ TVMD. Unsupported stepper state is rejected atomically. The sequence
 continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
 scene still requires an independent framebuffer comparison.
 
+### Publishing the scene texture bank
+
+`nexus_v1_scene_load_work_ram` loads the verified DGN texture bank using the
+live header, palette base and initialized VDP1 free list. It publishes the
+descriptors, the first 32 grid flags, the source counts and the allocator head
+to work RAM. The caller establishes the scene boundary and owns both memory
+images. Failure leaves both images unchanged.
+
+The title real-data test reconstructs the allocation boundary from the first
+captured descriptor and compares all 82 generated descriptors, the counts and
+the grid flags against Ymir. The preceding VRAM allocations still require their
+own source initialization.
+
 ### VDP1 scene pool initialization
 
 The retail initializer at SH-2 `060830d4..06083198` derives the pool

@@ -4,6 +4,8 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_load.h"
+#include "nexus_v1_scene_vram_pool.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +86,52 @@ static int verify_title_pool(const uint8_t *dm, const uint8_t *captured)
     ok = ram[0x95226] == 0xa5 && ram[0x95248] == 0xa5;
 done:
     free(before);
+    free(ram);
+    return ok;
+}
+
+static int verify_title_texture_load(const uint8_t *dgn, const uint8_t *captured)
+{
+    uint8_t *ram = malloc(0x100000), *vram = calloc(1, 0x80000);
+    uint8_t *before = malloc(0x100000);
+    Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
+    uint32_t head, first, end, allocation;
+    size_t offset, bytes;
+    int ok = 0;
+    if (!ram || !vram || !before ||
+        !nexus_v1_scene_grid_texture_flags(dgn, 147456, &flags) ||
+        !nexus_v1_scene_pool_initialize_from_work_ram(captured, 0x100000, 1,
+            vram, 0x80000, &head)) goto done;
+    offset = 0x4be44u + (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u;
+    bytes = (size_t)flags.descriptor_count * 10u;
+    if (offset > 0x100000u || bytes > 0x100000u - offset) goto done;
+    first = (uint32_t)(((unsigned)captured[offset] << 8) | captured[offset + 1]) * 8u;
+    end = first + (uint32_t)(((unsigned)captured[offset + 8] << 8) | captured[offset + 9]) * 32u;
+    if (end > 0x80000u || (end & 31u) ||
+        !nexus_v1_scene_vram_allocate(vram, 0x80000, &head,
+            (uint16_t)((0x80000u - end) / 32u), &allocation) || allocation != end) goto done;
+    memcpy(ram, captured, 0x100000);
+    store_longword(ram + 0x95248, head);
+    memset(ram + offset, 0xa5, bytes);
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_scene_load_work_ram(dgn, 147456, 0, ram, 0x100000, vram, 0x80000) ||
+        nexus_v1_scene_load_work_ram(dgn, 147456, 1, ram, 0x100000, ram, 0x80000) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_scene_load_work_ram(dgn, 147456, 1, ram, 0x100000, vram, 0x80000) ||
+        memcmp(ram + offset, captured + offset, bytes) ||
+        memcmp(ram + 0x49b08, captured + 0x49b08, 6) ||
+        memcmp(ram + 0x739dc, captured + 0x739dc, 2) ||
+        memcmp(ram + 0x64622, captured + 0x64622, 2) ||
+        (((unsigned)ram[0x49b08] << 8) | ram[0x49b09]) != flags.allocated_count ||
+        (((unsigned)ram[0x49b0c] << 8) | ram[0x49b0d]) != flags.descriptor_count) goto done;
+    for (unsigned i = 0; i < 32; ++i)
+        if ((flags.written_mask & (UINT32_C(1) << i)) &&
+            ((((unsigned)ram[0x64588 + i*2] << 8) | ram[0x64589 + i*2]) != flags.flags[i] ||
+             memcmp(ram + 0x64588 + i*2, captured + 0x64588 + i*2, 2))) goto done;
+    ok = 1;
+done:
+    free(before);
+    free(vram);
     free(ram);
     return ok;
 }
@@ -1168,6 +1216,7 @@ int main(int argc, char **argv)
                 !(f = fopen(level_path,"rb")) || fread(level,1,147456,f) != 147456 ||
                 fgetc(f) != EOF) return 54;
             fclose(f);
+            if (!verify_title_texture_load(level, ram)) return 113;
             if (!verify_boot_terrain(dm, level, ram)) return 112;
             header = longword(ram + pointer) - 0x06000000u;
             if (header > 0xfffe8) return 55;
