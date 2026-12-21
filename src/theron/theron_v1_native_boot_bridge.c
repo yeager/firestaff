@@ -1248,6 +1248,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             !b->startup_scene_far && !b->startup_nested_far) {
             b->startup_phase=START_GAME_ENTRY;
         } else if (b->startup_far_source.jp && h->cpu.pc==0x4622u &&
+            h->cpu.sp==0xebu && h->bus.mpr[6]==0x6au &&
+            startup_jp_eq(&h->bus,0x21ec,0x6a) &&
+            startup_jp_stack_word(&h->bus,0x21ed,0xdb06u)) {
+            b->startup_saved_mpr6=0x6au; b->startup_phase=START_RESTORE;
+        } else if (b->startup_far_source.jp && h->cpu.pc==0x4622u &&
             h->cpu.sp==0xe7u && h->bus.mpr[6]==0x69u &&
             startup_jp_eq(&h->bus,0x21e8,0x6a) &&
             startup_jp_stack_word(&h->bus,0x21e9,0xd9c0u)) {
@@ -1982,6 +1987,9 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                  (b->startup_play_far && c.core.pc==(b->startup_far_source.jp?0x5da2u:0x5da4u)))) {
                 b->startup_nested_far=false; b->startup_phase=START_IDLE;
             }
+            else if (b->startup_far_source.jp && c.core.pc==0xdb07u &&
+                c.core.sp==0xeeu && h->bus.mpr[6]==0x6au)
+                b->startup_phase=START_IDLE;
             else if (b->startup_far_source.jp && c.core.pc==0xd9c1u &&
                 c.core.sp==0xeau && h->bus.mpr[6]==0x6au)
                 b->startup_phase=START_IDLE;
@@ -4080,6 +4088,27 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The direct $4A93 outline can dispatch to the source RTS at
+         * $4AAB. Its caller is the $4621 reverse trampoline. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x4aabu && h->cpu.sp==0xe9u &&
+            startup_jp_direct_frame(&h->bus,0xeeu) &&
+            startup_jp_stack_word(&h->bus,0x2003,0x4aabu) &&
+            startup_jp_stack_word(&h->bus,0x21ea,0x4621u) &&
+            startup_jp_stack_word(&h->bus,0x21ec,0x066au) &&
+            startup_jp_eq(&h->bus,0x4aab,0x60) &&
+            startup_jp_eq(&h->bus,0x4aa3,0x20)) {
+            uint8_t prior=h->cpu.p;
+            h->cpu.sp=(uint8_t)(h->cpu.sp+2u);
+            h->cpu.pc=0x4622u;
+            b->startup_saved_mpr6=0x6au;
+            b->startup_phase=START_RESTORE;
+            b->previous=prior;
+            b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Finish the startup outline and retain the indirect-dispatch
          * provenance while its saved pointer is restored. */
         if ((b->phase==BOOT_LOADED && b->startup_far_source.jp &&
@@ -4092,7 +4121,13 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
               (h->cpu.pc==0xbab4u || h->cpu.pc==0xbabbu || h->cpu.pc==0xbabcu) &&
               (startup_jp_stack_word(&h->bus,0x2001,0x4e59) ||
                startup_jp_stack_word(&h->bus,0x2001,0x4e6d) ||
-               startup_jp_stack_word(&h->bus,0x2001,0x4ea6)) &&
+               startup_jp_stack_word(&h->bus,0x2001,0x4ea6) ||
+               (h->cpu.sp==0xe7u && h->bus.mpr[6]==0x6au &&
+                startup_jp_direct_frame(&h->bus,0xeeu) &&
+                startup_jp_stack_word(&h->bus,0x2001,0x4aa5) &&
+                startup_jp_stack_word(&h->bus,0x21ea,0x4621) &&
+                startup_jp_stack_word(&h->bus,0x21ec,0x066a) &&
+                startup_jp_eq(&h->bus,0x4aa3,0x20))) &&
               startup_jp_stack_word(&h->bus,0x2003,0xba56))) ||
              b->startup_ba_dispatch) {
             const TheronV1NativeSceneMainSource *source=&b->game.scene_main_source;

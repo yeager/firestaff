@@ -467,11 +467,47 @@ static void region(const char *track,bool jp)
    assert(vdc_reg[4+i]==2+(i&1u) &&
           vdc_value[4+i]==read_at(&h.bus,(uint16_t)(0x2800+i)));
  }
+ /* A completed character decrements the cursor, restores the prior
+  * coordinates and saves them again through the alternate caller. */
+ for(unsigned route=0;route<2;route++) {
+  h.cpu=(TheronV1ColdCpu){.pc=jp ? 0x48b3 : 0x488f,.sp=0xd1};
+  stack(1,route ? (jp ? 0x4852 : 0x4840) : (jp ? 0x482d : 0x482a));
+  unsigned outer=route ? 3u : 1u;
+  if(route) stack(3,0x47de);
+  stack(outer+2u,0x4672);stack(outer+4u,0x45e7);
+  stack(outer+6u,0x42be);stack(outer+8u,0x401d);
+  write_at(&h.bus,0x4751,1);write_at(&h.bus,0x475b,2);
+  write_at(&h.bus,0x475e,0x77);write_at(&h.bus,0x475f,0x88);
+  write_at(&h.bus,0x476c,0x12);write_at(&h.bus,0x476d,0x34);
+  bool checked=false;
+  n=0;
+  while(h.cpu.pc!=(jp ? 0x48d2 : 0x48ab) && n++<100) {
+   if(!checked && h.cpu.pc==(jp ? 0x4b21 : 0x4abc)) {
+    uint16_t pc=h.cpu.pc;
+    uint8_t op=read_at(&h.bus,pc);write_at(&h.bus,pc,(uint8_t)(op^1));
+    assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+    write_at(&h.bus,pc,op);
+    uint16_t p=(uint16_t)(0x2100u|(uint8_t)(h.cpu.sp+1u));
+    uint8_t ret=read_at(&h.bus,p);write_at(&h.bus,p,(uint8_t)(ret^1));
+    assert(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles));
+    write_at(&h.bus,p,ret);checked=true;
+   }
+   if(!theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles)) {
+    fprintf(stderr,"save cursor rejected pc=%04x sp=%02x\n",h.cpu.pc,h.cpu.sp);
+    assert(0);
+   }
+  }
+  assert(checked && h.cpu.pc==(jp ? 0x48d2 : 0x48ab) && h.cpu.sp==0xcf &&
+         read_at(&h.bus,0x4751)==0 && read_at(&h.bus,0x475b)==2 &&
+         read_at(&h.bus,0x476c)==0x77 && read_at(&h.bus,0x476d)==0x88 &&
+         read_at(&h.bus,0x475e)==0x77 && read_at(&h.bus,0x475f)==0x88);
+ }
  /* At the exact upper limit the renderer returns carry set without
   * entering the service. The point wrapper restores all four bytes. */
  write_at(&h.bus,0x2000,0x11);write_at(&h.bus,0x2001,0x22);
  write_at(&h.bus,0x2004,0x44);write_at(&h.bus,0x2005,0x55);
  h.cpu=(TheronV1ColdCpu){.pc=0x4800,.sp=0xd1};
+ stack(1,0x4672);stack(3,0x45e7);stack(5,0x42be);stack(7,0x401d);
  write_at(&h.bus,0x476c,0xc1);write_at(&h.bus,0x476d,0x7f);
  n=0;
  while(h.cpu.pc!=0x4803 && n++<80)

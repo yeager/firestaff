@@ -2822,6 +2822,44 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(n<4000000u && records_end==1 && ph->cpu.sp==0xe7u &&
                     ph->bus.mpr[6]==0x6au);
+                /* The final TII and JMP enter the source dispatch with
+                 * the direct $4AA5 far return at the top of the stack. */
+                unsigned end=0,helper=0;
+                uint8_t offset=0;
+                n=0;
+                while(ph->cpu.pc!=0x59b6u && n++<100u) {
+                    if(ph->cpu.pc==0xbab4u) ++end;
+                    if(ph->cpu.pc==0x59a3u) {
+                        ++helper;
+                        offset=ph->cpu.a;
+                        assert(ph->cpu.sp==0xe7u &&
+                            startup_jp_stack_word(&ph->bus,0x2001,0x4aa5) &&
+                            startup_jp_stack_word(&ph->bus,0x21ea,0x4621));
+                    }
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP outline end stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<100u && end==1 && helper==1 && ph->cpu.sp==0xe9u &&
+                    probe->startup_ba_dispatch &&
+                    startup_jp_stack_word(&ph->bus,0x2003,(uint16_t)(0x4aa5u+offset)));
+                probe->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(ph->cpu.pc==0x4aabu && ph->cpu.sp==0xe9u &&
+                    !probe->startup_ba_dispatch && startup_jp_eq(&ph->bus,0x4aab,0x60));
+                n=0;
+                while(ph->cpu.pc!=0xdb07u && n++<20u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP direct return stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<20u && ph->cpu.sp==0xeeu && ph->bus.mpr[6]==0x6au);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));

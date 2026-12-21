@@ -16822,3 +16822,7 @@ zero position changes.
 ## 2026-12-21 — regional drawing and BRAM startup
 
 The composed original-media suite passes 57 focused tests, the targeted input and stage reentry tests, and native debug startup in both regions. Strict cold replay reaches JP $BAB4 at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes. The BRAM directory, selected record copying and regional video initialization have bounded original-media coverage.
+
+## 2026-12-21 — JP outline return and BRAM cursor
+
+The composed original-media suite passes, including the JP outline dispatch and reverse trampoline and both regions’ BRAM cursor save and restore paths. Strict JP replay reaches $DB07 at frame 3379. US reaches $BACD at frame 3142. Both remain partial with zero position changes.
