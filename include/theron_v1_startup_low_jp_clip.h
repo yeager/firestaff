@@ -88,9 +88,27 @@ static inline bool gr_low_jp_finish_frame(TheronV1SceneColdMappedBus *b,
 static inline bool gr_low_jp_caller_frame(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c,uint16_t clear,uint16_t resume)
 {
- if(!b || !c || (c->p&0x28u) || !theron_v1_startup_low_jp_48_bitmap_frame(b))
-  return false;
+ if(!b || !c || (c->p&0x28u)) return false;
  uint16_t pc=c->pc;
+ /* $C1FD jumps to the far resume with the original $490A inline
+  * pointer. The resume consumes the two saved zero-page bytes. */
+ if(pc>=0x59a3u && pc<=0x59b6u) {
+  uint8_t sp=pc<=0x59b0u?0xe6u:pc<=0x59b3u?0xe7u:0xe8u;
+  bool op=pc==0x59a3u || pc==0x59a4u || pc==0x59a6u ||
+   pc==0x59a8u || pc==0x59aau || pc==0x59acu || pc==0x59aeu ||
+   pc==0x59b0u || pc==0x59b1u || pc==0x59b3u || pc==0x59b4u ||
+   pc==0x59b6u;
+  return op && c->sp==sp && theron_v1_startup_low_jp_48_bitmap_frame(b) &&
+   (pc>0x59b0u || ljw_word(b,0x2001u,0x490au));
+ }
+ if(pc==0xc1f4u || pc==0xc1f5u) {
+  TheronV1SceneColdMappedBus anchor=*b;
+  anchor.mpr[3]=0x69u; anchor.mpr[5]=0x70u;
+  return theron_v1_startup_low_jp_48_bitmap_frame(&anchor) &&
+     (pc==0xc1f4u ? c->sp==0xe5u && lus_eq(b,0x21e6u,0x70u) :
+                    c->sp==0xe6u && c->a==0x70u);
+ }
+ if(!theron_v1_startup_low_jp_48_bitmap_frame(b)) return false;
  if(pc==0xc1e5u || pc==0xc1e7u || pc==0xc1eeu || pc==0xc1f0u ||
     pc==0xc1f7u || pc==0xc1fau || pc==0xc1fdu)
   return c->sp==0xe6u;
@@ -192,5 +210,41 @@ static inline bool gr_low_jp_row_frame(TheronV1SceneColdMappedBus *b,
  anchor.mpr[6]=0x69u;
  return theron_v1_startup_low_jp_48_bitmap_frame(&anchor) &&
     ljw_word(b,0x21e4u,0xc1f3u) && lus_eq(b,0x21e6u,0x70u);
+}
+/* The row resume consumes the saved bitmap pointer before the next
+ * iteration. The $C597 helper can itself call $C567. */
+static inline bool gr_low_jp_row_resume_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c, unsigned phase)
+{
+ if(!b || !c || (c->p&0x28u) || b->mpr[6]!=0x69u) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[3]=0x69u; anchor.mpr[5]=0x70u;
+ if(!theron_v1_startup_low_jp_48_bitmap_frame(&anchor) ||
+    !ljw_word(b,0x21e4u,0xc1f3u) || !lus_eq(b,0x21e6u,0x70u))
+  return false;
+ uint16_t pc=c->pc;
+ if(phase==33u) {
+  if(pc==0xc52eu || pc==0xc530u) return c->sp==0xe1u;
+  if(pc==0xc531u || pc==0xc532u || pc==0xc534u || pc==0xc536u)
+   return c->sp==0xe2u;
+  if(pc==0xc537u || pc==0xc539u || pc==0xc53bu || pc==0xc53du ||
+     pc==0xc540u || pc==0xc542u || pc==0xc544u || pc==0xc546u)
+   return c->sp==0xe3u;
+  return false;
+ }
+ if(phase==35u) {
+  if(pc>=0xc597u && pc<=0xc5a4u)
+   return c->sp==0xe1u && ljw_word(b,0x21e2u,0xc53fu);
+  if(pc>=0xc567u && pc<=0xc596u)
+   return c->sp==0xdfu && ljw_word(b,0x21e0u,0xc59eu) &&
+      ljw_word(b,0x21e2u,0xc53fu);
+  return false;
+ }
+ if(phase==36u) {
+  if(pc==0xc518u || pc==0xc51au || pc==0xc51cu || pc==0xc51eu)
+   return c->sp==0xe3u;
+  if(pc==0xc51fu || pc==0xc521u) return c->sp==0xe2u;
+ }
+ return false;
 }
 #endif

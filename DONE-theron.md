@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP slot and far resume
+
+Original-media tests cover JP slot handoffs and the guarded far resume.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate JP copy entry and US address return
 
 Original-media tests cover the next JP copy handoff and US far return.
