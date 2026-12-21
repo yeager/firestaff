@@ -26,6 +26,13 @@ int nexus_v1_scene_transform_point(const int32_t matrix[12],
 int nexus_v1_scene_normal_code(const int32_t matrix[12], const int32_t position[3],
     const int32_t direction[3], const int32_t first[3], const int32_t second[3],
     uint32_t *output);
+/* Execute the point and normal batches used by 0608A308 and 0608A376
+ * using pointers in high work RAM. Points are transformed before normals
+ * read the context's camera vertex base. Output spans must be disjoint
+ * from the source records and each other.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address);
 /* Transform consecutive XYZ records as in the loop at 0608EE7C.
  * Input and output may be identical or disjoint. The matrix must be
  * disjoint from the output. Zero points and partial overlaps are rejected. */

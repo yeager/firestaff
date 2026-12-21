@@ -3759,6 +3759,15 @@ and one both produce `0xffff0000`. The
 operation against `0608EEf0..0608EF94` using 73 index pairs and matrix,
 vector and vertex data from the authenticated work RAM snapshot. Index
 buffers and output addresses are relocated into test workspace.
+
+`nexus_v1_scene_bounds_transform` executes the point and normal batches
+used by the retail traversal. The normal batch sees the transformed camera
+vertices, including when its vertex base aliases the point output. The
+`verify_nexus_scene_bounds_transform_sh2.py` verifier runs the retail
+point loop and normal dispatcher against relocated snapshot records and
+compares the complete resulting RAM outside the SH-2 stack. It also checks
+the unused second-index path and rejects an invalid selected index without
+changing RAM. Matrix-stack composition remains a separate traversal step.
 `nexus_v1_scene_context_finalize` copies the completed endpoints or the
 saved override pair at `060970B8/BC` into the renderer bounds. The verifier
 compares both paths against the retail instructions. Invalid depth bounds
