@@ -166,4 +166,31 @@ static inline bool gr_low_jp_tile_frame(TheronV1SceneColdMappedBus *b,
  }
  return false;
 }
+/* The tile renderer temporarily maps the bitmap planes into MPR3/5.
+ * Validate the retained caller independently of those transient mappings. */
+static inline bool gr_low_jp_render_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c || (c->p&0x28u) || c->sp>0xdfu) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[3]=0x69u;
+ anchor.mpr[5]=0x70u;
+ return theron_v1_startup_low_jp_48_bitmap_frame(&anchor) &&
+    ljw_word(b,0x21e0u,0xc524u) &&
+    ljw_word(b,0x21e4u,0xc1f3u) && lus_eq(b,0x21e6u,0x70u);
+}
+/* Row calls may temporarily replace MPR6 with the callback bank. The
+ * saved bitmap pointer and caller remain on the original stack. */
+static inline bool gr_low_jp_row_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c || (c->p&0x28u) || c->sp<0xd8u || c->sp>0xe1u ||
+    (b->mpr[6]!=0x69u && b->mpr[6]!=0x6du)) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[3]=0x69u;
+ anchor.mpr[5]=0x70u;
+ anchor.mpr[6]=0x69u;
+ return theron_v1_startup_low_jp_48_bitmap_frame(&anchor) &&
+    ljw_word(b,0x21e4u,0xc1f3u) && lus_eq(b,0x21e6u,0x70u);
+}
 #endif

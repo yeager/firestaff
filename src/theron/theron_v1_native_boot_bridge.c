@@ -5653,10 +5653,6 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             collision_glyph_mapper_frame(&h->bus,false,0xd6u)) {
             unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
             if(h->cpu.pc==0x5debu) {
-                /* The optional glyph has an additional $A11D frame.
-                 * Its far gateway needs its own stack-qualified owner. */
-                if(h->cpu.sp==0xd1u && gr_nested_glyph_frame(&h->bus,false,0xd9u))
-                    return boundary(b,0);
                 if(b->startup_far.active || b->startup_display_glyph_far ||
                    (h->cpu.sp!=0xd1u && h->cpu.sp!=0xd4u)) return boundary(b,0);
                 b->startup_display_glyph_far=true; b->startup_phase=START_FAR;
@@ -7217,6 +7213,88 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-JP row loop can draw another tile or enter the
+         * source-owned callback trampoline before resuming the bitmap. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !b->startup_c100_sprite_active && !b->startup_c7_sprite_active &&
+            !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
+            b->startup_sprite_clip_phase==32u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_row_frame(&h->bus,&h->cpu) ||
+                (h->cpu.pc==0xc525u && h->cpu.sp!=0xe1u)) return boundary(b,0);
+            TheronV1NativeRowCallResult r=theron_v1_native_scene_row_call_step(
+                &b->game.scene_row_call,&h->bus,&h->cpu,&cycles);
+            if (r==THERON_NATIVE_ROW_CALL_INVALID || !cycles) return boundary(b,0);
+            if (r==THERON_NATIVE_ROW_CALL_TILE) {
+                if (h->cpu.pc!=0xc522u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                b->startup_sprite_clip_phase=27u;
+            } else if (r==THERON_NATIVE_ROW_CALL_RETURN) {
+                if (h->cpu.pc!=0xc52eu || h->cpu.sp!=0xe1u) return boundary(b,0);
+                b->startup_sprite_clip_phase=33u; /* next row-resume boundary */
+            } else if (r==THERON_NATIVE_ROW_CALL_FAR) {
+                b->startup_sprite_clip_phase=34u; /* external callee boundary */
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* Render the low-JP tile with its saved bitmap frame. The shared
+         * workers check the authenticated instructions and clock VDC writes. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !b->startup_c100_sprite_active && !b->startup_c7_sprite_active &&
+            !b->startup_sprite_far && !t->service_wait && !t->pending_master &&
+            b->startup_sprite_clip_phase>=28u && b->startup_sprite_clip_phase<=31u) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_render_frame(&h->bus,&h->cpu)) return boundary(b,0);
+            switch (b->startup_sprite_clip_phase) {
+            case 28: {
+                TheronV1NativeTilePlanesResult r=theron_v1_native_scene_tile_planes_step(
+                    &b->game.scene_tile_planes,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_PLANES_INVALID) return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_PLANES_READY) {
+                    if (h->cpu.pc!=0xc6b2u) return boundary(b,0);
+                    b->startup_sprite_clip_phase=29u;
+                }
+                break;
+            }
+            case 29: {
+                TheronV1NativeTileAddressResult r=theron_v1_native_scene_tile_address_step(
+                    &b->game.scene_tile_address,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_ADDRESS_INVALID) return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_ADDRESS_TRANSFER) {
+                    if (h->cpu.pc!=0xc70du) return boundary(b,0);
+                    b->startup_sprite_clip_phase=30u;
+                }
+                break;
+            }
+            case 30: {
+                TheronV1NativeVdcKernelResult r=theron_v1_native_scene_vdc_kernel_step(
+                    &b->game.scene_vdc_kernel,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_VDC_KERNEL_INVALID) return boundary(b,0);
+                if (r==THERON_NATIVE_VDC_KERNEL_DONE) {
+                    if (h->cpu.pc!=0xc71au) return boundary(b,0);
+                    b->startup_sprite_clip_phase=31u;
+                }
+                break;
+            }
+            case 31: {
+                TheronV1NativeTileCursorResult r=theron_v1_native_scene_tile_cursor_step(
+                    &b->game.scene_tile_cursor,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_TILE_CURSOR_INVALID) return boundary(b,0);
+                if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
+                    if (h->cpu.pc!=0xc525u || h->cpu.sp!=0xe1u) return boundary(b,0);
+                    b->startup_sprite_clip_phase=32u; /* row-call handoff */
+                }
+                break;
+            }
+            }
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The low-JP tile entry retains the saved bitmap pointer and
          * $C1F3 frame across the nested mapper. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
@@ -7232,7 +7310,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if (r==THERON_NATIVE_TILE_ENTRY_EMPTY || r==THERON_NATIVE_TILE_ENTRY_PLANES) {
                 if (h->cpu.pc!=(r==THERON_NATIVE_TILE_ENTRY_EMPTY?0xc612u:0xc64du))
                     return boundary(b,0);
-                b->startup_sprite_clip_phase=0u; /* tile rendering handoff */
+                b->startup_sprite_clip_phase=
+                    r==THERON_NATIVE_TILE_ENTRY_EMPTY ? 31u : 28u;
             }
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);

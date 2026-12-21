@@ -163,7 +163,13 @@ static bool frame(TheronV1SceneColdMappedBus *b,bool jp,uint8_t sp)
       !eq(b,0xa11b,0x20) || !eq(b,0xa11c,0x91) || !eq(b,0xa11d,0xa2))
     return false;
   } else if(!word(b,sp,8,0xa32b) && !word(b,sp,8,0xa33f)) return false;
-  for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21e2u+i),outer[i])) return false;
+  for(unsigned i=0;i<sizeof outer;i++) {
+   /* The selected display's enclosing local BSR may be at $D184
+    * or $D19E rather than the earlier $D15C site. */
+   if((i==4u || i==5u) && eq(b,0x21e7u,0xd1u) &&
+      (eq(b,0x21e6u,0x84u) || eq(b,0x21e6u,0x9eu))) continue;
+   if(!eq(b,(uint16_t)(0x21e2u+i),outer[i])) return false;
+  }
   return true;
  }
  if(!jp && sp==0xdcu) {
