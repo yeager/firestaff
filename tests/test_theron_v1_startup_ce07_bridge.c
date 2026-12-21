@@ -2123,6 +2123,43 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         }
         assert(n<200u && rh->cpu.sp==0xe3u && ram[0x1e4]==0x7du &&
             ram[0x1e5]==0x45u && ram[0x1e6]==0x84u && ram[0x1e7]==0xd1u);
+        /* The second selected helper returns into the $D184 frame, not
+         * $D15C. Run the actual self-patching stores and clocked TII. */
+        assert(lus_ninth_post_frame(&rh->bus));
+        ram[0x1e6]^=1u;
+        assert(!lus_ninth_post_frame(&rh->bus));
+        ram[0x1e6]^=1u;
+        n=0;
+        while(rh->cpu.pc!=0xd1c2u && n++<40u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<40u && rh->cpu.sp==0xe3u);
+        uint8_t src0,src1,dst0,dst1;
+        assert(lub_r(&rh->bus,0x208c,&src0) && lub_r(&rh->bus,0x208d,&src1));
+        route->remaining=0;
+        TheronV1BootBridgeResult tr=theron_v1_native_boot_bridge_step(route,1000);
+        assert(tr==THERON_BOOT_BRIDGE_STEP || tr==THERON_BOOT_BRIDGE_FRAME);
+        if(tr==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        while(route->tia.active && n++<100u) {
+            route->remaining=0;
+            tr=theron_v1_native_boot_bridge_step(route,1000);
+            assert(tr==THERON_BOOT_BRIDGE_STEP || tr==THERON_BOOT_BRIDGE_FRAME);
+            if(tr==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<100u && rh->cpu.pc==0xd1c9u &&
+            lub_r(&rh->bus,0x20ba,&dst0) && lub_r(&rh->bus,0x20bb,&dst1) &&
+            dst0==src0 && dst1==src1);
+        while(rh->cpu.pc!=0xd0eau && n++<120u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"ninth tail stop pc=%04x sp=%02x n=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<120u && rh->cpu.sp==0xdfu && lub_word(&rh->bus,0x21e0,0xd1e7u) &&
+            lub_word(&rh->bus,0x21e2,0xd1cdu) && lub_word(&rh->bus,0x21e4,0x457du));
         assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459a,old_restore_lo));
         assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459e,old_restore_len));
         rh->cpu=saved_cpu; memcpy(ram,saved_all,sizeof saved_all);

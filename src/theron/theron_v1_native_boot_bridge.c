@@ -4518,6 +4518,38 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The selected US rectangle has its own BSR return below
+         * $457D. Resume the actual inline helper, timed TII and mapper
+         * without admitting the older $D15C caller as this frame. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_low_us_draw_active &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            lus_ninth_post_frame(&h->bus) &&
+            ((h->cpu.sp==0xe3u && ((h->cpu.pc>=0xd1aau && h->cpu.pc<=0xd1c9u) ||
+               h->cpu.pc==0xd1ccu)) ||
+             (h->cpu.sp==0xe1u && (h->cpu.pc==0x43c2u ||
+               h->cpu.pc==0x43c5u || h->cpu.pc==0x43c7u ||
+               h->cpu.pc==0xd1e5u)))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(h->cpu.pc==0xd1c2u) {
+                static const uint8_t op[]={0x73,0x8c,0x20,0xba,0x20,0x02,0x00};
+                if(b->tia.active || !lusdt_code(&h->bus,0xd1c2u,op,sizeof op))
+                    return boundary(b,0);
+                unsigned ratio=b->speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+                b->tia=(TheronV1NativeLoadedTia){.src=0x208c,.dst=0x20ba,
+                    .mode=3,.len=2,.ratio=ratio,.left=17u*ratio,.cpu=h->cpu,.active=true};
+                memcpy(b->tia.mpr,h->bus.mpr,sizeof b->tia.mpr);
+                return step_loaded_tia(b,budget);
+            }
+            bool ok=h->cpu.pc<0xd1c2u && h->cpu.pc>=0xd1aau ?
+                lusd1aa_step(&h->bus,&h->cpu,&cycles) :
+                lusd1c9_step(&h->bus,&h->cpu,&cycles);
+            if(!ok || !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The second display's RTS consumes $457D. Restore the saved
          * context with its remaining $D15C caller still on the stack. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&

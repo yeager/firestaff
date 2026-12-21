@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron US drawing-tail coverage. Strict gameplay remains partial.
+
 - Extend native Theron regional drawing handoffs. Strict gameplay remains partial.
 
 - Extend native Theron regional drawing setup. Strict gameplay remains partial.

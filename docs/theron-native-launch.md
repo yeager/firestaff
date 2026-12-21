@@ -2,6 +2,9 @@
 
 ## Current verification status
 
+Original-media tests cover the US $D1AA drawing tail. Strict replay reaches
+JP $C247 frame 3380 and US $D0EA frame 3143 with zero position changes.
+
 Original-media tests cover JP $C247 and US $4540. Strict replay reaches
 JP $C247 frame 3380 and US $D1AA frame 3143 with zero position changes.
 Native debug launch passed with the restored original ZIP files.
