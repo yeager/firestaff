@@ -45,6 +45,16 @@ int main(int argc,char **argv)
     TheronV1SceneColdMappedBus bus={0};
     if (!theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false)) return 2;
 
+    /* The captured code must still match the original track. */
+    uint8_t opcode=cd_ram[8192u+0x603u];
+    cd_ram[8192u+0x603u]^=1u;
+    unsigned rejected_cycles=0;
+    TheronV1ColdCpu rejected_cpu=cpu;
+    int rejected=theron_v1_native_scene_tile_planes_step(&source,&bus,&rejected_cpu,
+        &rejected_cycles)==THERON_NATIVE_TILE_PLANES_INVALID;
+    cd_ram[8192u+0x603u]=opcode;
+    if (!rejected) return 1;
+
     /* $C603..$C611 is the indexed bitmap helper's second return path.
      * Derive the expected result independently from the captured operands. */
     TheronV1ColdCpu expected=cpu;
@@ -72,6 +82,18 @@ int main(int argc,char **argv)
         cpu.p==expected.p && main_ram[0x15]==high;
     printf("Native captured tile helper: %u steps, %u cycles, return $%04X\n",
         steps,total,cpu.pc);
+    /* Continue the captured tile through the remaining plane setup. */
+    for (unsigned i=0;ok && cpu.pc!=0xc6b2u && i<10000u;i++) {
+        unsigned cycles=0;
+        if (theron_v1_native_scene_tile_planes_step(&source,&bus,&cpu,&cycles)
+                ==THERON_NATIVE_TILE_PLANES_INVALID || !cycles) {
+            fprintf(stderr,"Native tile continuation stopped at $%04X\n",cpu.pc);
+            ok=0; break;
+        }
+        total+=cycles;
+    }
+    printf("Native captured tile continuation: %u cycles, PC $%04X\n",total,cpu.pc);
+    ok=ok && cpu.pc==0xc6b2u && total==435u;
     free(main_ram); free(cd_ram);
     return ok?0:1;
 }

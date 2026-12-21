@@ -52,6 +52,38 @@ static inline bool lus_second_finish_owns(TheronV1SceneColdMappedBus *b,
  }
  }
 }
+/* The third display is entered from the same wrapper with a distinct
+ * selected BSR return below its $457D frame. */
+static inline bool lus_third_finish_outer(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,
+  0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,
+  0x07,0x42,0x3f,0x40};
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
+    b->mpr[6]!=0x6c || b->mpr[7]!=0 || !lus_eq(b,0x4036,0x50) ||
+    !lus_eq(b,0xd1ce,0x20) || !lus_eq(b,0xd1cf,0x60) ||
+    !lus_eq(b,0xd1d0,0x5e) || !lus_eq(b,0xd1e8,0x20) ||
+    !lus_eq(b,0xd1e9,0x60) || !lus_eq(b,0xd1ea,0x5e) ||
+    (!lus_eq(b,0x21e6,0x84) && !lus_eq(b,0x21e6,0x9e)) ||
+    !lus_eq(b,0x21e7,0xd1)) return false;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!lus_eq(b,(uint16_t)(0x21e8u+i),outer[i])) return false;
+ return true;
+}
+static inline bool lus_third_finish_owns(TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c)
+{
+ if(!c || !lus_third_finish_outer(b)) return false;
+ switch(c->pc) {
+ case 0x5e7b: return c->sp==0xddu;
+ case 0x5e7c: case 0x5e7e: return c->sp==0xdeu;
+ case 0x5e7f: case 0x5e82: case 0x5e84: case 0x5e8b: return c->sp==0xdfu;
+ case 0x5e8c: case 0x5e8e: return c->sp==0xe0u;
+ case 0x5e8f: case 0x5e91: case 0x5e92: return c->sp==0xe1u;
+ default: return false;
+ }
+}
 static inline bool lus_display_live_finish_outer(TheronV1SceneColdMappedBus *b)
 {
  return lus_live_finish_outer(b) || lus_second_finish_outer(b);
@@ -66,7 +98,7 @@ static inline bool lus_render_finish_frame(TheronV1SceneColdMappedBus *b,
   0xa2,0x05,0x73,0x09,0x2f,0x8e,0x20,0x18,0x00,0x68,0x53,0x10,
   0x68,0x53,0x20,0x8a,0x4c,0xa5,0x59};
  if(!c || (c->p&0x28u) || !b || !b->bound) return false;
- if(lus_display_live_finish_outer(b)) {
+ if(lus_display_live_finish_outer(b) || lus_third_finish_owns(b,c)) {
   if(b->mpr[5]!=(c->pc>=0x5e91u?0x70u:0x71u)) return false;
  } else if(c->pc<=0x5e8bu) {
   if(!lus_copy_outer(b)) return false;
@@ -92,7 +124,7 @@ static inline bool lus_render_finish_step(TheronV1SceneColdMappedBus *b,
 {
  if(!cycles || !lus_render_finish_frame(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
- bool live=lus_display_live_finish_outer(b);
+ bool live=lus_display_live_finish_outer(b) || lus_third_finish_owns(b,&c);
  switch(c.pc) {
  case 0x5e7b:
   if(c.sp!=(live?0xddu:0xe8u) || !lus_pop(b,&c,&c.a)) return false;
@@ -129,7 +161,7 @@ static inline bool lus_render_finish_step(TheronV1SceneColdMappedBus *b,
 static inline bool lus_render_finish_tii(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
 {
- if(!t || t->active || !c || c->pc!=0x5e84u || c->sp!=(lus_display_live_finish_outer(b)?0xdfu:0xeau) ||
+ if(!t || t->active || !c || c->pc!=0x5e84u || c->sp!=((lus_display_live_finish_outer(b) || lus_third_finish_owns(b,c))?0xdfu:0xeau) ||
     (ratio!=3u && ratio!=12u) || !lus_render_finish_frame(b,c)) return false;
  *t=(TheronV1NativeLoadedTia){.src=0x2f09,.dst=0x208e,.mode=3,
   .len=24,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
@@ -146,7 +178,10 @@ static inline bool lus_post_map_step(TheronV1SceneColdMappedBus *b,
   0x02,0xa5,0x02,0x85,0x04,0x68,0x85,0x01,0x68,0x85,0x02,0x6c,0x03,0x20};
  static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
    0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
- bool live=lus_display_live_finish_outer(b);
+ unsigned off=(uint16_t)(cpu ? cpu->pc-0x59a5u : 0xffffu);
+ bool third=cpu && lus_third_finish_outer(b) &&
+  cpu->sp==(off<=13?0xe1u:off<=16?0xe2u:0xe3u);
+ bool live=lus_display_live_finish_outer(b) || third;
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     (!live && (b->mpr[3]!=0x6f || b->mpr[6]!=0x6a)) ||
@@ -158,7 +193,6 @@ static inline bool lus_post_map_step(TheronV1SceneColdMappedBus *b,
  for(unsigned i=0;i<sizeof code;i++)
   if(!lus_eq(b,(uint16_t)(0x59a5u+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
- unsigned off=(uint16_t)(c.pc-0x59a5u);
  uint8_t sp=live?(off<=13?0xe1u:off<=16?0xe2u:0xe3u):
                  (off<=13?0xecu:off<=16?0xedu:0xeeu);
  if(c.sp!=sp) return false;
@@ -266,7 +300,8 @@ static inline bool lus_live_caller_code(TheronV1SceneColdMappedBus *b)
 {
  static const uint8_t code[]={0xad,0xeb,0xd1,0x18,0x69,0x18,0x8d,0xeb,0xd1,
   0x73,0xba,0x20,0x8a,0x20,0x02,0x00,0x20,0xea,0xd0,0x20,0x60,0x5e};
- if(!lus_display_live_finish_outer(b) || b->mpr[5]!=0x70u) return false;
+ if(!(lus_display_live_finish_outer(b) || lus_third_finish_outer(b)) ||
+    b->mpr[5]!=0x70u) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lus_eq(b,(uint16_t)(0xd1d5u+i),code[i])) return false;
  return true;

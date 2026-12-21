@@ -613,4 +613,37 @@ static inline bool gr_low_jp_4904_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* $DBAA calls the bank-$6A object path directly. The two
+ * branches end at distinct source-owned call boundaries. */
+static inline bool gr_low_jp_c64e_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={
+  0xad,0xf9,0x2d,0xf0,0x14,0xa9,0x05,0x8d,0x09,0x2e,
+  0x20,0xdd,0x45,0xac,0x0a,0x20,0xac,0xca,0x62,0x20,
+  0xdd,0x45,0x50,0x72,0x60,0xa6,0xdb,0xca,0x20,0x60,0x5b};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xecu ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_word(b,0x21edu,0xdbacu) ||
+    !gr_code(b,0xdbaau,(const uint8_t[]){0x20,0x4e,0xc6},3) ||
+    !gr_code(b,0xc64eu,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xc64e:
+  if(!lus_r(b,0x2df9u,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xc651:
+  c.pc=(c.p&2u)?0xc667u:0xc653u; n=(c.p&2u)?4:2; break;
+ case 0xc653: c.a=5; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xc655:
+  if(!lus_w(b,0x2e09u,c.a)) return false;
+  c.pc+=3; n=5; break;
+ case 0xc667:
+  if(!lus_r(b,0x20dbu,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xc669: --c.x; gr_nz(&c,c.x); ++c.pc; n=2; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

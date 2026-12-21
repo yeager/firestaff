@@ -4600,6 +4600,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_far_source.jp && !b->startup_scene_active &&
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             (lus_live_finish_outer(&h->bus) ||
+             lus_third_finish_owns(&h->bus,&h->cpu) ||
+             (h->cpu.pc>=0x59a5u && h->cpu.pc<=0x59b8u &&
+              h->cpu.sp==((h->cpu.pc-0x59a5u)<=13u?0xe1u:
+                           (h->cpu.pc-0x59a5u)<=16u?0xe2u:0xe3u) &&
+              lus_third_finish_outer(&h->bus)) ||
              lus_second_finish_owns(&h->bus,&h->cpu)) &&
             ((h->cpu.pc>=0x5e7bu && h->cpu.pc<=0x5e92u) ||
              (h->cpu.pc>=0x59a5u && h->cpu.pc<=0x59b8u))) {
@@ -5823,6 +5828,12 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             (gr_word(&h->bus,0x2001,0xd1d0u) || gr_word(&h->bus,0x2001,0xd1eau)) &&
             gr_word(&h->bus,0x2003,0x5e63u))
             b->startup_us_display_caller=false;
+        /* The selected third display hands its nested glyph to the
+         * shared owner with the $D184/$D19E frame still live. */
+        if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
+            !b->startup_far_source.jp && h->cpu.pc==0xa110u &&
+            h->cpu.sp==0xd8u && gr_nested_glyph_frame(&h->bus,false,0xdbu))
+            b->startup_us_display_caller=false;
         if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
@@ -6567,9 +6578,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                     !gr_code(&h->bus,h->cpu.pc,(const uint8_t[]){0x20,(uint8_t)target,
                         (uint8_t)(target>>8)},3) || !gr_jsr(&h->bus,&h->cpu,target))
                     return boundary(b,0);
-                if (target!=0xc63du) b->startup_low_jp_resume=false;
+                if (target!=0xc63du && target!=0xc64eu) b->startup_low_jp_resume=false;
                 b->previous=prior;
                 b->remaining=(uint64_t)7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (h->cpu.pc>=0xc64eu && h->cpu.pc<0xc66au &&
+                h->cpu.pc!=0xc658u && h->cpu.pc!=0xc667u+3u /* next JSR */) {
+                if (!gr_low_jp_c64e_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if (h->cpu.pc>=0xdbb3u && h->cpu.pc<=0xdbbdu) {

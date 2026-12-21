@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP tile continuation and US glyph return
+
+The private JP dungeon state now covers the native tile-plane continuation
+through $C6B2. Original-media tests cover the US glyph return. Strict replay
+reaches JP $C66A frame 3381 and US $D0EA frame 3143 with zero movement.
+
 ## 2026-12-21 — validate native tile helper against a dungeon state
 
 The optional private-state test executes the native $C603 helper from the

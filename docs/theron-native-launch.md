@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+The private JP dungeon state covers the native tile-plane continuation
+through $C6B2. Original-media tests cover the US glyph return. Strict replay
+reaches JP $C66A frame 3381 and US $D0EA frame 3143 with zero position changes.
+
 An optional private-state test executes the native $C603 tile helper from
 the authenticated JP dungeon capture and checks its 31-cycle return. Strict
 cold replay remains partial at JP $C64E and US $A110.
