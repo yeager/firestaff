@@ -38,20 +38,28 @@ static int floor_rows(const uint8_t *d, size_t size, const uint8_t **rows,
 int nexus_v1_scene_slot_layout(const uint8_t *d, size_t size,
     uint32_t *floor_offset, uint32_t *slot_count)
 {
-    uint64_t start, length, table;
-    uint32_t first, floor, third;
+    static const unsigned strides[3] = {8u, 12u, 16u};
+    uint64_t start, length, table, cursor;
+    uint32_t counts[3];
     if (!d || size < 20 || !floor_offset || !slot_count) return 0;
     start = (uint64_t)word(d + 12) * 2048u;
     length = longword(d + 16);
     if (!start || start > size || length > size - start || length < 0x38) return 0;
     table = longword(d + start + 0x34);
     if (table > length || length - table < 16) return 0;
-    first = word(d + start + table + 4);
-    floor = word(d + start + table + 6);
-    third = word(d + start + table + 8);
-    if (first + floor + third > 0xffffu) return 0;
-    *floor_offset = first;
-    *slot_count = first + floor + third;
+    cursor = table + 16u;
+    for (unsigned group = 0; group < 3u; ++group) {
+        counts[group] = word(d + start + table + 4u + group * 2u);
+        if (cursor > length || (uint64_t)counts[group] * strides[group] > length - cursor)
+            return 0;
+        for (uint32_t i = 0; i < counts[group]; ++i)
+            if (d[start + cursor + (uint64_t)i * strides[group]] != 0x10u + group)
+                return 0;
+        cursor += (uint64_t)counts[group] * strides[group];
+    }
+    if (counts[0] + counts[1] + counts[2] > 0xffffu) return 0;
+    *floor_offset = counts[0];
+    *slot_count = counts[0] + counts[1] + counts[2];
     return 1;
 }
 

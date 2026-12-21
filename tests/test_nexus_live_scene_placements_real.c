@@ -33,6 +33,32 @@ static uint32_t longword(const uint8_t *p)
     return (word(p) << 16) | word(p + 2);
 }
 
+static int check_texture_level(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
+    uint8_t *dgn;
+    uint32_t first, count, structure, table, floor;
+    unsigned textures = 0;
+    int ok = 0;
+    if (!path) return 1;
+    dgn = read_file(path, 303104);
+    if (!dgn || hash_bytes(dgn, 303104) != UINT64_C(0x48eb598f0abaa771) ||
+        !nexus_v1_scene_slot_layout(dgn, 303104, &first, &count) ||
+        first != 19 || count != 47) goto done;
+    structure = word(dgn + 12) * 2048u;
+    table = structure + longword(dgn + structure + 0x34);
+    floor = table + 16u + first * 8u;
+    for (unsigned i = 0; i < 6; ++i)
+        if (dgn[floor + i * 12u + 7u] == 0x82u) ++textures;
+    if (textures != 2) goto done;
+    dgn[floor] ^= 1u;
+    if (nexus_v1_scene_slot_layout(dgn, 303104, &first, &count)) goto done;
+    ok = 1;
+done:
+    free(dgn);
+    return ok;
+}
+
 int main(void)
 {
     const char *level_path = getenv("FIRESTAFF_NEXUS_LIVE_LEVEL01");
@@ -45,7 +71,8 @@ int main(void)
     if (!level_path || !ram_path) return 77;
     dgn = read_file(level_path, 280576);
     ram = read_file(ram_path, 0x100000);
-    if (!dgn || !ram || hash_bytes(dgn, 280576) != UINT64_C(0xb408ce5cc58f003a) ||
+    if (!dgn || !ram || !check_texture_level() ||
+        hash_bytes(dgn, 280576) != UINT64_C(0xb408ce5cc58f003a) ||
         hash_bytes(ram, 0x100000) != UINT64_C(0xeb8d70d827c3bbf6) ||
         !nexus_v1_scene_slot_layout(dgn, 280576, &offset, &slots) ||
         offset != 8 || slots != 40) goto done;

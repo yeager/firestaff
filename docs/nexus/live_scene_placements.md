@@ -31,3 +31,5 @@ The mixed-slot regression uses Japanese `LEV01.DGN` and the retained
 `FIRESTAFF_NEXUS_LIVE_LEVEL01` and `FIRESTAFF_NEXUS_LIVE_LEVEL01_RAM`
 to their paths when running `nexus_live_scene_placements_real`. The test
 checks both file hashes, a live angle change and rejection of a row cycle.
+Set `FIRESTAFF_NEXUS_SLOT_LEVEL08` to the retail LEV08 file to also verify
+the texture-backed record count and rejection of a damaged group tag.
