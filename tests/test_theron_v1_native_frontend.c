@@ -461,7 +461,9 @@ int main(int argc,char **argv)
     uint8_t post_4a1b_stream[4]={0};
     bool stage_record=false,stage_stream=false,font_bind=false,small_font_bind=false;
     bool list_service=false,panel_write=false,panel_probe=false,key_edges=false;
-    bool pointer_short=false,pointer_stage=false,record_path=true,initializer_probe=true,run_stage=true;
+    bool pointer_short=getenv("FIRESTAFF_THERON_VERIFY_POINTER_SHORT_STAGE")!=NULL;
+    bool pointer_stage=pointer_short;
+    bool record_path=true,initializer_probe=true,run_stage=true;
     bool mapped_stream=getenv("FIRESTAFF_THERON_VERIFY_MAPPED_STREAM")!=NULL;
     bool idle_long=false,idle_extended=false,idle_stage=false;
     const char *corrupt_pad=NULL,*corrupt_stage=NULL;

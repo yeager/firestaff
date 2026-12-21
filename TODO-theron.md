@@ -4252,3 +4252,6 @@ movement and game-driven persistent save and reload from a cold launch.
 
 Continue JP $5A74 and US $5983 source-owned display handoffs. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Resolve the live JP $5A74 and US $BACD strict replay boundaries. Verify native
+movement and game-driven persistent save and reload from a cold launch.

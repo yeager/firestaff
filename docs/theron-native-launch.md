@@ -2,8 +2,11 @@
 
 ## Current verification status
 
-Strict native replay reaches JP $D0EA at frame 3379 and US $BACD at
+Strict native replay reaches JP $5A74 at frame 3379 and US $BACD at
 frame 3142. Both remain partial with zero native position changes.
+
+JP CDDA subchannel symbols and FIFO timing are covered by original-layout
+tests. Both regions have ZIP-backed short-pointer regression tests.
 Complete native movement and game-driven stage save and reload remain
 unverified.
 

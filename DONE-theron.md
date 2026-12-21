@@ -16862,3 +16862,11 @@ The native dungeon pointer uses accepted edges for button chords, preventing
 SDL snapshots from restoring a rejected press after focus loss. The JP
 display continuation reaches $5A74 in strict replay at frame 3379. US remains
 at $BACD at frame 3142. Neither replay moves the party.
+
+## 2026-12-21 — regional display continuation and CD subchannels
+
+The focused original-media suite, native debug startup and the new JP/US ZIP
+pointer-short tests pass. The CDDA suite verifies JP subchannel symbols and
+FIFO timing against the original disc layout. The selected display wrappers
+have composed original-media coverage. Strict replay remains at JP $5A74
+(frame 3379) and US $BACD (frame 3142), with zero position changes.

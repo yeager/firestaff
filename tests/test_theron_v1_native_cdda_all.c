@@ -86,6 +86,55 @@ static void check_range(TheronV1NativeCdda *c,const TheronV1CdToc *toc)
     assert(theron_v1_native_cdda_command(c,toc,tick,start,&status,&done));
     assert(!theron_v1_native_cdda_command(c,toc,tick,end,&status,&done));
 }
+/* Vectors follow Mednafen CDAccess_Image::MakeSubPQ over the original
+ * Rev 1 CUE, including stored pregaps and CRC-16/CCITT. The P channel is
+ * stripped by PCE Fast StuffSubchannel. */
+static void check_jp_subcode(TheronV1NativeCdda *original,TheronV1CdDrive *drive)
+{
+    static const struct { uint32_t lba; uint8_t q[12]; } vectors[]={
+        {3366,{0x01,0x02,0x00,0x00,0x02,0x73,0x00,0x00,0x46,0x66,0x85,0xc3}},
+        {3440,{0x41,0x02,0x00,0x00,0x01,0x74,0x00,0x00,0x47,0x65,0x5d,0xbf}},
+        {3590,{0x41,0x02,0x01,0x00,0x00,0x00,0x00,0x00,0x49,0x65,0xe8,0x43}},
+        {6811,{0x01,0x03,0x00,0x00,0x01,0x74,0x00,0x01,0x32,0x61,0x44,0x9e}},
+        {6961,{0x01,0x03,0x01,0x00,0x00,0x00,0x00,0x01,0x34,0x61,0x78,0xcb}},
+        {101622,{0x01,0x13,0x01,0x00,0x00,0x00,0x00,0x22,0x36,0x72,0xb0,0x93}},
+        {174975,{0x01,0x19,0x00,0x00,0x02,0x73,0x00,0x38,0x55,0x00,0xe4,0xc2}},
+        {175199,{0x41,0x19,0x01,0x00,0x00,0x00,0x00,0x38,0x57,0x74,0xf1,0x6e}}
+    };
+    TheronV1CdSubchannel *sub=drive->subchannel;
+    assert(sub && theron_v1_cd_subchannel_matches_jp_original(sub,&drive->toc));
+    uint8_t v=0;
+    assert(!theron_v1_cd_subchannel_symbol(sub,drive->toc.leadout,0,&v));
+    assert(!theron_v1_cd_subchannel_symbol(sub,0,96,&v));
+    for (unsigned n=0;n<sizeof vectors/sizeof vectors[0];n++) {
+        for (unsigned bit=0;bit<96;bit++) {
+            assert(theron_v1_cd_subchannel_symbol(sub,vectors[n].lba,bit,&v));
+            uint8_t want=(vectors[n].q[bit/8u] & (0x80u>>(bit%8u))) ? 0x40u : 0u;
+            assert(v==want);
+        }
+    }
+    /* Exercise the clocked FIFO on a copy of the real bound transport.
+     * The source track 13 is authenticated by the original JP archive. */
+    TheronV1NativeCdda c=*original;
+    TheronV1CdDrive d=*drive;
+    c.drive=&d; d.cdda=&c; d.port2=0x10;
+    uint8_t start[10]={0xd8,0,0x13,0,0,0,0,0,0,0x80};
+    uint8_t end[10]={0xd9,3,0x14,0,0,0,0,0,0,0x80};
+    uint8_t status; bool done;
+    assert(theron_v1_native_cdda_command(&c,&d.toc,0,start,&status,&done));
+    assert(theron_v1_native_cdda_command(&c,&d.toc,0,end,&status,&done));
+    uint64_t first=c.live.sector*588u;
+    for (unsigned n=0;n<98u;n++) {
+        uint64_t sample=first+n*6u;
+        uint64_t tick=(sample*UINT64_C(37500)*209u+16092u)/16093u;
+        assert(theron_v1_native_cdda_advance(&c,tick,&done) && !done);
+        assert(theron_v1_cd_drive_irq_pending(&d));
+        assert(theron_v1_cd_drive_read(&d,0x1ff807u,&v));
+        uint8_t want=n==0 ? 0 : n==1 ? 0x80u :
+            (vectors[5].q[(n-2u)/8u] & (0x80u>>((n-2u)%8u))) ? 0x40u : 0;
+        assert(v==want && !theron_v1_cd_drive_irq_pending(&d));
+    }
+}
 static void run_us(const char *path)
 {
     TheronV1NativeZip z={0};
@@ -117,9 +166,13 @@ static void run_jp(const char *path)
     assert(theron_v1_native_cdda_bind_jp_original(&c,&d,&dma,z.audio13,z.size13,z.audio17,z.size17));
     assert(theron_v1_native_cdda_enable_jp_zip(&c,path));
     assert(!theron_v1_native_cdda_enable_jp_zip(&c,path));
+    TheronV1CdSubchannel *sub=theron_v1_cd_subchannel_open_jp_original(&z.toc);
+    assert(sub && theron_v1_cd_drive_bind_subchannel(&d,sub));
+    check_jp_subcode(&c,&d);
     check_tracks(&c,&z.toc);
     check_range(&c,&z.toc);
     theron_v1_native_cdda_close(&c);
+    theron_v1_cd_subchannel_close(sub);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m);
     theron_v1_native_jp_zip_close(&z);
 }

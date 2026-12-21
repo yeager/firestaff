@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron display continuation and support JP CD subchannel symbols. Strict gameplay remains partial.
+
 - Preserve native Theron dungeon pointer chord ownership and extend the JP display continuation. Strict gameplay remains partial.
 
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.

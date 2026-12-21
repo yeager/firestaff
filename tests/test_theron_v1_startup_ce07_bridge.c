@@ -3072,6 +3072,51 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     startup_jp_stack_word(&ph->bus,0x21e0,0xd1eau) &&
                     startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu) &&
                     startup_jp_stack_word(&ph->bus,0x21e4,0x4577u));
+                n=0;
+                unsigned helper_seen=0,mapper_seen=0;
+                while(ph->cpu.pc!=0xa47du && n++<100u) {
+                    if(ph->cpu.pc==0x5981u) ++helper_seen;
+                    if(ph->cpu.pc==0x44fbu) ++mapper_seen;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP display wrapper stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<100u && helper_seen==1u && mapper_seen==1u &&
+                    ph->cpu.sp==0xd9u && ph->bus.mpr[5]==0x71u &&
+                    startup_jp_stack_word(&ph->bus,0x21da,0x5e51u) &&
+                    startup_jp_stack_word(&ph->bus,0x21e2,0xd1cdu) &&
+                    startup_jp_stack_word(&ph->bus,0x2001,0xd1eau) &&
+                    startup_jp_stack_word(&ph->bus,0x2003,0x5e3du));
+                uint8_t tiles[24];
+                for(unsigned j=0;j<24;j++) {
+                    tiles[j]=startup_read(&(StartupBus){&ph->bus,false},(uint16_t)(0x208eu+j));
+                    if(poison_tii) assert(theron_v1_scene_cold_bus_write(&ph->bus,
+                        (uint16_t)(0x2f2cu+j),(uint8_t)~tiles[j]));
+                }
+                uint8_t tile_before=startup_read(&(StartupBus){&ph->bus,false},0x2f2b),
+                    tile_after=startup_read(&(StartupBus){&ph->bus,false},0x2f44);
+                uint8_t x=ph->cpu.x,y=ph->cpu.y;
+                n=0;
+                while(ph->cpu.pc!=0xa421u && n++<100u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP A47D stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<100u && ph->cpu.sp==0xd9u && !probe->tia.active &&
+                    ph->cpu.x==x && ph->cpu.y==y &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x209d)==x &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x209e)==y &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x2f2b)==tile_before &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x2f44)==tile_after);
+                for(unsigned j=0;j<24;j++)
+                    assert(startup_read(&(StartupBus){&ph->bus,false},
+                        (uint16_t)(0x2f2cu+j))==tiles[j]);
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
@@ -4797,6 +4842,13 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             probe->startup_low_us_wait_draw_active &&
             ram[1]==0x04 && ram[2]==0x49 && ram[3]==0xad && ram[4]==0xb9 &&
             ram[0x1e7]==0 && ram[0x1e8]==0 && ram[0x1e9]==saved_x);
+        /* Retain the live pre-branch state for the alternate zero-width
+         * path after the ordinary composed path completes. */
+        TheronV1ColdCpu bitmap_cpu=ph->cpu;
+        uint8_t bitmap_ram[8192];
+        memcpy(bitmap_ram,ram,sizeof bitmap_ram);
+        uint8_t packed[21];
+        memcpy(packed,ram+0xf09,sizeof packed);
         /* Run the real bitmap prefix through the public bridge. A damaged
          * outer frame must be rejected before the first store. */
         unsigned body_ticks=0;
@@ -4818,8 +4870,78 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             probe->remaining=0;
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
-        assert(steps<30 && ph->cpu.sp==0xe4 && !probe->startup_low_us_wait_draw_active &&
+        assert(steps<30 && ph->cpu.sp==0xe4 && probe->startup_low_us_wait_draw_active &&
             ram[0x1e5]==0xca && ram[0x1e6]==0xb9);
+        ram[0x1e5]^=1;
+        assert(!lub_wait_scan_step(&ph->bus,&ph->cpu,&body_ticks));
+        ram[0x1e5]^=1;
+        unsigned transfers=0,children=0;
+        bool carry_test=false,carry_done=false;
+        steps=0;
+        while(ph->cpu.pc!=0xb9cbu && steps++<20000u) {
+            /* Exercise both nonzero row counts with controlled operands.
+             * The instructions and transfer bytes remain original US data. */
+            if(ph->cpu.pc==0xb962u) { ram[0xba]=0x18; ram[0xbb]=0x10; }
+            if(ph->cpu.pc==0xb97bu || ph->cpu.pc==0xb98fu) ++transfers;
+            if(ph->cpu.pc==0xb92cu || ph->cpu.pc==0xb93au) ++children;
+            if(ph->cpu.pc==0xb93au && !carry_test) {
+                ram[0xb4]=0xf8; ram[0xb5]=0x22; carry_test=true;
+            }
+            if(ph->cpu.pc==0xb945u && carry_test && !carry_done) {
+                assert(ram[0xb5]==0x23); carry_done=true;
+            }
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<20000 && ph->cpu.pc==0xb9cb && ph->cpu.sp==0xe6 &&
+            !probe->startup_low_us_wait_draw_active && !probe->tia.active &&
+            transfers==2 && children==5 && carry_done);
+        /* Re-enter from the same authentic frame with a zero width. The
+         * mapped descriptor is a controlled branch operand. */
+        memcpy(ram,bitmap_ram,sizeof bitmap_ram);
+        ph->cpu=bitmap_cpu;
+        probe->startup_low_us_wait_draw_active=true;
+        probe->remaining=0;
+        assert(lub_w(&ph->bus,0x4908,0));
+        steps=0;
+        while(ph->cpu.pc!=0xba08u && steps++<30u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<30 && ph->cpu.sp==0xe6);
+        ram[0x1ed]^=1;
+        assert(!lub_wait_zero_tii(&probe->tia,&ph->bus,&ph->cpu,3));
+        ram[0x1ed]^=1;
+        uint8_t oldlo=ram[0x1e7],oldhi=ram[0x1e8];
+        steps=0;
+        while(ph->cpu.pc!=0x490au && steps++<30u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<30 && ph->cpu.sp==0xe8 && !probe->tia.active &&
+            probe->startup_low_us_wait_draw_active && ram[1]==oldlo &&
+            ram[2]==oldhi && ram[3]==0x0a && ram[4]==0x49 &&
+            !memcmp(ram+0xa7,packed,sizeof packed));
+        TheronV1ColdCpu inline_cpu=ph->cpu;
+        uint8_t inline_ram[8192]; memcpy(inline_ram,ram,sizeof inline_ram);
+        steps=0;
+        while(probe->startup_low_us_wait_draw_active && steps++<8u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<8 && ph->cpu.pc==(ram[0x1e9]&0x80u?0x4628u:0xc1dfu));
+        if(ph->cpu.pc==0xc1dfu)
+            assert(ph->cpu.sp==0xe6 && ram[0x1e7]==0x10 && ram[0x1e8]==0x49);
+        else assert(ph->cpu.sp==0xeb);
+        /* Exercise the negative saved-X exit with the same authentic frame. */
+        memcpy(ram,inline_ram,sizeof inline_ram); ph->cpu=inline_cpu;
+        ram[0x1e9]|=0x80u; probe->startup_low_us_wait_draw_active=true;
+        steps=0;
+        while(probe->startup_low_us_wait_draw_active && steps++<8u) {
+            probe->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<8 && ph->cpu.pc==0x4628 && ph->cpu.sp==0xeb && (ph->cpu.x&0x80u));
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);

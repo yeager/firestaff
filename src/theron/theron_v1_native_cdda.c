@@ -616,7 +616,8 @@ bool theron_v1_native_cdda_command(TheronV1NativeCdda *c,const TheronV1CdToc *to
  * A full hardware FIFO drops subsequent symbols until software reads it. */
 static bool advance_subcode(TheronV1NativeCdda *c,TheronV1CddaEvent e,uint64_t tick)
 {
-    if (!c->drive || !theron_v1_cd_subchannel_is_us_original(c->drive->subchannel)) {
+    if (!c->drive || !(theron_v1_cd_subchannel_is_us_original(c->drive->subchannel) ||
+        theron_v1_cd_subchannel_matches_jp_original(c->drive->subchannel,&c->drive->toc))) {
         c->subcode_active=false; return true;
     }
     if (e.sector>UINT64_MAX/588u) return false;
