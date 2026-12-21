@@ -1290,6 +1290,27 @@ int nexus_v1_title_session_move(Nexus_TitleScreen *title,
     return ok;
 }
 
+int nexus_v1_title_session_retry_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t collision_response,
+    int32_t scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_SaturnCollisionRetryCall call;
+    uint32_t slot, placement;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !session->ram ||
+        !state || !retained_secondary || !response || scale < 0) return -1;
+    slot = title_session_read_long(session->ram + 0x64568);
+    placement = title_session_read_long(session->ram + 0x64564);
+    if (slot < 0x06000000u || slot > 0x060fffc4u || (slot & 3u) ||
+        placement != slot + 40u) return -1;
+    if (!nexus_v1_saturn_collision_retry_call(collision_response,
+            session->ram + (slot - 0x06000000u), 60, scale, &call)) return 0;
+    return nexus_v1_title_session_move(title, state, call.angle, call.scale,
+        call.probe_scale, retained_secondary, scratch, response);
+}
+
 static int title_session_resource_overlap(uint32_t a, size_t an, uint32_t b, size_t bn)
 {
     return (uint64_t)a < (uint64_t)b + bn && (uint64_t)b < (uint64_t)a + an;

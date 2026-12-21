@@ -5739,3 +5739,11 @@ and collision retries. The platform integration test compares the staged
 result with the individual source-backed operations using retail level data.
 This test establishes the movement publication path and does not establish
 frame-by-frame visual parity.
+
+The owned session also exposes `nexus_v1_title_session_retry_move`.
+It reads the actor header from the same slot as the placement and applies
+the conditional retry parameters from the source routine. A response that
+does not request a retry leaves the response and session unchanged.
+The platform test compares the retry against a direct movement call using
+the observed Ymir response 0x3a and scale 0x400. The live input scheduler
+still needs to route the initial collision result to this entry point.

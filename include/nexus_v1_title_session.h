@@ -310,4 +310,12 @@ int nexus_v1_title_session_move(Nexus_TitleScreen *title,
     int32_t probe_scale, const uint16_t retained_secondary[5], uint16_t scratch,
     uint32_t *response);
 
+/* Execute the source's single conditional collision retry for the owned
+ * actor. Return 0 when no retry is required, leaving response unchanged.
+ * Otherwise use the same return and publication rules as session_move. */
+int nexus_v1_title_session_retry_move(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t collision_response,
+    int32_t scale, const uint16_t retained_secondary[5], uint16_t scratch,
+    uint32_t *response);
+
 #endif

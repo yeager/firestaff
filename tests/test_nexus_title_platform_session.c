@@ -36,6 +36,43 @@ static int title_movement_test(Nexus_TitleScreen *title,
     if (nexus_v1_title_session_move(title, state, 0, -1, 0, retained, 0, &response) != -1 ||
         response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
         goto done;
+    {
+        Nexus_V1_SaturnCollisionRetryCall call;
+        uint8_t *direct = malloc(0x100000u);
+        uint32_t direct_response = 0x12345678u;
+        int direct_status, retry_status;
+        if (!direct) goto done;
+        /* 0x3a is the response observed in the paired Ymir retry trace. */
+        if (!nexus_v1_saturn_collision_retry_call(0x3au,
+                expected + (slot - 0x06000000u), 60, 0x400, &call)) {
+            free(direct);
+            goto done;
+        }
+        if (nexus_v1_title_session_retry_move(title, state, 0x22u, 0x400,
+                retained, 0, &response) != 0 || response != 0x12345678u ||
+            memcmp(expected, scene->work_ram_high, 0x100000u)) {
+            free(direct);
+            goto done;
+        }
+        direct_status = nexus_v1_title_session_move(title, state, call.angle,
+            call.scale, call.probe_scale, retained, 0, &direct_response);
+        memcpy(direct, scene->work_ram_high, 0x100000u);
+        if (!nexus_v1_title_session_update_from_work_ram(title, expected,
+                0x100000u, 1, state)) {
+            free(direct);
+            goto done;
+        }
+        retry_status = nexus_v1_title_session_retry_move(title, state, 0x3au,
+            0x400, retained, 0, &response);
+        if (direct_status < 0 || retry_status != direct_status ||
+            response != direct_response || memcmp(direct, scene->work_ram_high, 0x100000u) ||
+            !nexus_v1_title_session_update_from_work_ram(title, expected,
+                0x100000u, 1, state)) {
+            free(direct);
+            goto done;
+        }
+        free(direct);
+    }
     for (unsigned i = 0; i < 4; ++i) {
         uint16_t angle = (uint16_t)(i * 0x4000u);
         const uint8_t *origin = expected + (address - 0x06000000u);
