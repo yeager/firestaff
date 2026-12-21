@@ -500,6 +500,21 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
     return 1;
 }
 
+int nexus_v1_structure1f12_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output)
+{
+    uint8_t position_input[24];
+    if (!node || read16(node + 4) > 2u) return 0;
+    /* The position branches at 060139f8..06013afa use the same offsets
+     * for procedural kinds 0, 1 and 2. The texture helper checks kind 2. */
+    memcpy(position_input, node, sizeof(position_input));
+    store16(position_input + 4, 2);
+    return nexus_v1_floor_texture_position_from_work_ram(dm, dm_size, ram, size,
+        verified, parent_address, position_input, grid_x, grid_z, output);
+}
+
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
 {

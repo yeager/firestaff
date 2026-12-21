@@ -22,6 +22,14 @@ including slot 37 at `(24,40)`. The real-data regression checks the full list
 and the single-cell selection. Kind 3 entries remain in the list for separate
 mesh-directory resolution.
 
+The procedural position helper uses the shared terrain-bound calculation at
+`060139f8..06013afa`. The northward 180-frame Ymir capture verifies the
+position of the generated node for slot 37. Set
+`FIRESTAFF_NEXUS_MOVED_TEXTURE_RAM` to its `wram-hi.bin` when running
+`nexus_live_game_graph`. Its SHA-256 is
+`81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5`.
+The helper does not establish the generated mesh geometry or draw ownership.
+
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
 `python3 scripts/verify_nexus_structure1f12_sh2.py DM.BIN WRAM_HI NATIVE_LIBRARY`

@@ -110,6 +110,21 @@ int main(int argc, char **argv)
             directory != expected) return 8;
         return 0;
     }
+    if (argc == 4 && !strcmp(argv[1], "--position12")) {
+        uint8_t temporary[24] = {0};
+        Nexus_V1_FloorTexturePosition position;
+        uint32_t parent;
+        if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
+            !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
+            !nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram, sizeof(ram),
+                1, parent, temporary, 24, 40, &position)) return 14;
+        for (unsigned j = 0; j < 3; ++j)
+            if ((uint32_t)position.xyz[j] != read_be32(ram + 0x6769c + 12 + j * 4)) return 15;
+        if (read_be32(ram + 0x6769c + 24) != 0x0606a564u) return 16;
+        puts("Captured type-0x12 position verified");
+        return 0;
+    }
     if ((!moved && argc != 4) || !read_exact(argv[first], ram, sizeof(ram)) ||
         !read_exact(argv[first + 1], dm, sizeof(dm)) || !read_exact(argv[first + 2], dgn, sizeof(dgn)) ||
         nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||

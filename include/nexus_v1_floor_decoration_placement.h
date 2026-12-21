@@ -100,6 +100,13 @@ typedef struct {
     uint8_t rotation_offset;
 } Nexus_V1_FloorTexturePosition;
 
+/* Resolve the shared terrain-bound position for a procedural type-0x12
+ * temporary record. Kinds 0, 1 and 2 use the same position calculation. */
+int nexus_v1_structure1f12_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output);
+
 /* Resolve the builder's grid lookup, bound, height gate and position from
  * one authenticated snapshot. The caller supplies the scene parent and the
  * initialized temporary node. rotation_offset is 4 or 8 for a slope, zero

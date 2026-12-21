@@ -42,6 +42,15 @@ def main():
             raise ValueError(f"Unexpected SHA-256: {moved}")
         subprocess.run([sys.argv[1], "--moved", str(moved), str(dm),
                         str(data / "LEV01.DGN")], check=True)
+    texture = os.environ.get("FIRESTAFF_NEXUS_MOVED_TEXTURE_RAM")
+    if texture:
+        texture = Path(texture)
+        if not texture.is_file():
+            return 77
+        if hashlib.sha256(texture.read_bytes()).hexdigest() != (
+                "81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5"):
+            raise ValueError(f"Unexpected SHA-256: {texture}")
+        subprocess.run([sys.argv[1], "--position12", str(texture), str(dm)], check=True)
     print("All 16 retail level directories verified")
     return 0
 
