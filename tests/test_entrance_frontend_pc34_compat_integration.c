@@ -69,11 +69,14 @@ int main(void) {
         if (ENTRANCE_Compat_SourceStepPresentsPc34(&step) != (i != 1u)) ok = 0;
         if (i == 5u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 0u) ok = 0;
         if (i == 6u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 400u) ok = 0;
-        if (i == 7u && ENTRANCE_Compat_GetRuntimeDelayMs(&step) != 20u) ok = 0;
+        if (step.kind == ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP &&
+            (step.vblankLoopCount != 1u ||
+             ENTRANCE_Compat_GetRuntimeDelayMs(&step) !=
+                 ENTRANCE_Compat_GetDoorFrameDelayMs())) ok = 0;
     }
     if (ENTRANCE_Compat_GetDoorFrameDelayMs() != 55u) ok = 0;
     printf("preOpenRuntimeDelayMs=400\n");
-    printf("doorStepRuntimeDelayMs=20\n");
+    printf("doorStepRuntimeDelayMs=%u\n", ENTRANCE_Compat_GetDoorFrameDelayMs());
     printf("entranceSourceAnimationScheduleInvariantOk=%d\n", ok);
     return ok ? 0 : 1;
 }

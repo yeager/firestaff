@@ -256,6 +256,43 @@ static int test_towns_formation_aura(DM2_V1_BootProfile *profile)
             changed += after[offset] != before[offset];
         }
     }
+    if (!changed) goto done;
+    /* The selected-hero pass uses the same source sheet at RECT_5E,
+     * with key 0x0c (SKWINSPX v5 skguidrw.cpp:796). */
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.towns_selected_hero_source_bound = 1;
+    party.towns_selected_hero_index = 0;
+    party.champions[0].towns_ench_power = 0;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x5e, 17, 17,
+                                                    &rect)) goto done;
+    viewport.framebuffer = before;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(before, 0xfe, sizeof(before));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.champions[0].towns_ench_power = 1;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+        goto done;
+    viewport.framebuffer = after;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    changed = 0;
+    for (int y = 0; y < 21; ++y) {
+        for (int x = 0; x < 21; ++x) {
+            int fx = rect.x + x, fy = rect.y + y;
+            if (fx < 0 || fy < 0 || fx >= DM2_VP_WIDTH ||
+                fy >= DM2_VP_HEIGHT) goto done;
+            int offset = fy * DM2_VP_WIDTH + fx;
+            uint8_t pixel = pixels[(2 * 21 + y) * 84 + 21 + x];
+            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
+            if (after[offset] != expected) goto done;
+            changed += after[offset] != before[offset];
+        }
+    }
     ok = changed > 0;
 done:
     dm2_v1_asset_free_pixels(pixels);

@@ -6241,3 +6241,10 @@ The primary C100 command remains available with C017 open on Amiga and
 FM Towns. A focused trv2 test passed 196 checks with eight media skips.
 The prior Amiga guard failed four checks. Original C696 rectangles were
 checked for A33 and F31E/J.
+
+## Atari inventory spell-area input
+
+The primary C100 command remains available with C017 open on Atari.
+The input rectangle ends at y=73, one row above the painted bitmap.
+A focused trv2 test passed 204 checks with eight media skips. The prior
+implementation failed four checks.

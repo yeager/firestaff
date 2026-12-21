@@ -34313,15 +34313,20 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
 {
     DM1_V1_SpellAreaRectPc34 parent;
     TouchClickZonePc34Compat zone;
+    const CSB_V1_BootProfile *csb_profile = state && m11_source_is_csb(state)
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    const int csb_atari = csb_profile &&
+        (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+    const int csb_native = csb_atari || m11_csb_is_fmtowns_profile(csb_profile) ||
+        m11_csb_is_amiga_profile(csb_profile);
 
     if (!state ||
         !(m11_is_dm1_source_kind(state->sourceKind) ||
           m11_source_is_csb(state)) ||
         state->showDebugHUD ||
         (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
-         !(m11_source_is_csb(state) &&
-           (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))) {
+         !csb_native)) {
         return M11_GAME_INPUT_IGNORED;
     }
     /* ReDMCSB PANEL.C:2445 changes only G0442's secondary inventory
@@ -34340,6 +34345,10 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
         y -= 8;
     }
     parent = dm1_v1_spell_area_click_rect_pc34();
+    /* COMMAND.C:101 binds Atari C100 to (233,42)..(319,73).
+     * The C232 magic bitmap extends through y=74, but that last
+     * painted row is outside the source input rectangle. */
+    if (csb_atari) parent.h = 32;
     if (!m11_point_in_rect(x, y, parent.x, parent.y, parent.w, parent.h)) {
         return M11_GAME_INPUT_IGNORED;
     }
@@ -34347,13 +34356,10 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
     /* COMMAND.C F0380:2302-2306 admits C100 only with G0514
      * selected. F0394(CM1_CHAMPION_NONE) clears C013 and the
      * selector. A click cannot implicitly restore the party leader.
-     * PANEL.C:2445 changes G0449 only, so the Amiga/F31 primary
+     * PANEL.C:2445 changes G0449 only, so the native primary
      * G0447 C100 remains live while C017 is open. Amiga and F31
      * C696 C013 resolve to (233,42)..(319,74), or y=50..82 on F31J. */
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-         m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) &&
-        ((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime.magic_caster_index < 0)
+    if (csb_native && csb_profile->runtime.magic_caster_index < 0)
         return M11_GAME_INPUT_IGNORED;
 
     /* C100_COMMAND_CLICK_IN_SPELL_AREA enters F0370.  Child zones are not
@@ -63577,11 +63583,9 @@ static int m11_sample_viewport_cell_for_wall_face(
      * mapY and incremented direction for each call.  We compute the
      * front ornament for center walls (what the player actually sees).
      * ────────────────────────────────────────────────────────────────── */
-    /* I34E F0172:2654-2661 supplies the same random-ornament flag
-     * to all four faces of a closed fake wall before calling F0171. */
-    if ((cell.elementType == DUNGEON_ELEMENT_WALL ||
-         (m11_dm1_pc34_ornament_arithmetic(state) &&
-          cell.elementType == DUNGEON_ELEMENT_FAKEWALL && !(square & 0x04))) &&
+    /* I34E F0172:2565-2566,2660-2661 jumps past F0171 for
+     * closed fake walls. Explicit sensors are processed below. */
+    if (cell.elementType == DUNGEON_ELEMENT_WALL &&
         cell.wallOrnamentOrdinal < 0 &&
         state->world.dungeon &&
         state->world.party.mapIndex >= 0 &&
@@ -63672,6 +63676,18 @@ static int m11_sample_viewport_cell_for_wall_face(
                 }
                 if (rndIdx < rwoc) {
                     cell.wallOrnamentOrdinal = rndIdx + 1; /* INDEX_TO_ORDINAL */
+                    /* F0171:2445-2463 removes random alcoves from
+                     * out-of-map walls before F0172 processes sensors. */
+                    if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                        (mapX < 0 || mapY < 0 || mapX >= ornMap->width ||
+                         mapY >= ornMap->height)) {
+                        m11_dm1_wire_current_map_alcove_list(
+                            (M11_GameViewState*)state, state->world.party.mapIndex);
+                        if (dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
+                                cell.wallOrnamentOrdinal)) {
+                            cell.wallOrnamentOrdinal = 0;
+                        }
+                    }
                 }
             }
         }

@@ -385,6 +385,36 @@ static void test_fakewall_resolves_before_scheduling(void)
     }
 }
 
+static void test_pc34_fakewall_skips_random_ornament(void)
+{
+    M11_GameViewState state;
+    TestDungeonFixture fixture;
+    int ordinal = -1;
+
+    seed_fixture(&fixture);
+    seed_state(&state, &fixture);
+    state.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state.sourceId, "dm1");
+    strcpy(state.bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e");
+    fixture.dungeon.header.ornamentRandomSeed = 107;
+    fixture.maps[0].randomWallOrnamentCount = 1;
+    fixture.squareData[5 * TEST_MAP_H + 4] =
+        square_for_test(DUNGEON_ELEMENT_WALL, 2);
+    expect_int("wall.sample", M11_GameView_ProbeViewportRenderMetadata(
+        &state, 1, 0, NULL, NULL, NULL, &ordinal, NULL, NULL, NULL), 1,
+        "public M11 viewport samples the wall");
+    expect_int("wall.random", ordinal, 1, "F0171 selects the normal wall ornament");
+    fixture.squareData[5 * TEST_MAP_H + 4] =
+        square_for_test(DUNGEON_ELEMENT_FAKEWALL, 8);
+    ordinal = -1;
+    expect_int("fakewall.sample", M11_GameView_ProbeViewportRenderMetadata(
+        &state, 1, 0, NULL, NULL, NULL, &ordinal, NULL, NULL, NULL), 1,
+        "public M11 viewport samples the closed fake wall");
+    expect_int("fakewall.no_random", ordinal, -1,
+               "I34E F0172 skips F0171 for closed fake walls");
+    M11_GameView_Shutdown(&state);
+}
+
 int main(void)
 {
     DM1_V1_F0128_PerSquareSchedulerInitPc34Compat();
@@ -395,6 +425,7 @@ int main(void)
     test_door_front_scene_matches_contract_plan();
     test_wall_scene_gates_center_content();
     test_fakewall_resolves_before_scheduling();
+    test_pc34_fakewall_skips_random_ornament();
 
     printf("SUMMARY assertions=%d failures=%d skipped=%d\n",
            g_assertions, g_failures, g_skipped);

@@ -1,5 +1,13 @@
 # Unreleased development notes
 
+- Follow DM1 PC source ordering for closed fake-wall ornaments and out-of-map alcoves.
+
+- Preserve the CSB Atari primary spell command while inventory is open.
+
+- Correct the DM2 FM Towns selected-hero aura color key.
+
+- Align the DM1 PC entrance timing helper with the visible door cadence.
+
 - Draw each enchanted DM2 FM Towns hero’s aura in the formation pass.
 
 - Correct DM1 fake-wall scene scheduling and CSB Amiga inventory spell-area input.

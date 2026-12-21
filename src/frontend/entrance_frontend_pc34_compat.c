@@ -126,7 +126,7 @@ static const char* entrance_event_line(EntranceCompatSourceEventKind kind) {
     case ENTRANCE_COMPAT_SOURCE_EVENT_PRE_OPEN_DELAY:
         return "ENTRANCE.C:935 waits F0022_MAIN_Delay(20), then hides pointer";
     case ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP:
-        return "ENTRANCE.C:142-304 opens doors in 31 source steps with one M526_WaitVerticalBlank() guard each";
+        return "ENTRANCE.C:142-304 opens doors in 31 source steps; PC presentation uses the V1 cadence";
     case ENTRANCE_COMPAT_SOURCE_EVENT_FINAL_DUNGEON_VIEW:
         return "ENTRANCE.C:362-368 waits sound complete/draws micro dungeon or final viewport after door loop";
     }
@@ -184,12 +184,15 @@ int ENTRANCE_Compat_SourceStepPresentsPc34(
 
 unsigned int ENTRANCE_Compat_GetRuntimeDelayMs(const EntranceCompatSourceAnimationStep* step) {
     if (!step) return 0u;
+    /* The schedule records one logical VBlank slot per door step. The PC presentation
+     * path uses the 55 ms V1 cadence for these visible frames. */
+    if (step->kind == ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP)
+        return ENTRANCE_Compat_GetDoorFrameDelayMs();
     /* ReDMCSB ENTRANCE.C PC/F20 timing source-lock:
      * - ENTRANCE.C:850-883 waits on M526_WaitVerticalBlank() while the
      *   entrance waits for input.
      * - ENTRANCE.C:935 calls F0022_MAIN_Delay(20) before door opening.
-     * - ENTRANCE.C:239 guards each F0438 door animation step with one
-     *   M526_WaitVerticalBlank().
+     * - ENTRANCE.C:239 describes a VBlank guard for applicable editions.
      * Runtime expresses those source ticks as 20 ms vblank slots, matching
      * the TITLE frontend cadence helper used for TITLE.C. */
     if (step->delayTicks > 0u) {
