@@ -1826,6 +1826,31 @@ int main(int argc, char **argv)
                             return 59;
                         }
                         {
+                            static Nexus_V1_Vdp2SceneFrame live_reference;
+                            scene.work_ram_high = ram;
+                            scene.work_ram_size = (size_t)ram_size;
+                            scene.work_ram_scene_verified = 1;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                !nexus_v1_title_scene_render(&live_reference, &scene, &work, &rendered)) return 231;
+                            scene.live_scene_root = 0x06049b10u;
+                            scene.live_scene_directory = 0x060d0564u;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                !nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) ||
+                                memcmp(&pipeline_frame, &live_reference, sizeof(live_reference))) return 232;
+                            scene.live_scene_directory += 4;
+                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails,
+                                    512, queue_links, queued_faces, 8192) ||
+                                nexus_v1_title_scene_render(&pipeline_frame, &scene, &work, &rendered) || queue.count)
+                                return 233;
+                            scene.live_scene_root = scene.live_scene_directory = 0;
+                            scene.work_ram_high = NULL;
+                            scene.work_ram_size = 0;
+                            scene.work_ram_scene_verified = 0;
+                            puts("Live scene placement binding matches the source title projection");
+                        }
+                        {
                             const char *prefix_path = getenv("FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX");
                             if (prefix_path && *prefix_path) {
                                 static uint16_t words[NEXUS_FB_W * NEXUS_FB_H];

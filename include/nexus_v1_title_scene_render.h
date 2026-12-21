@@ -49,6 +49,9 @@ typedef struct {
     const Nexus_V1_FloorTextureRenderInput *floor_textures;
     /* Resolve the supported retail floor root for each live gameplay frame. */
     int bind_live_floor_textures;
+    /* Optional live traversal binding. Both addresses must refer to the same
+     * verified work-RAM image. The complete graph is checked before drawing. */
+    uint32_t live_scene_root, live_scene_directory;
 } Nexus_V1_TitleSceneRenderInput;
 
 #define NEXUS_V1_FLOOR_TEXTURE_ORDER_CAPACITY 256u

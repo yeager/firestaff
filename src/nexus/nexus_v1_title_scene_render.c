@@ -4,6 +4,8 @@
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_flat_grid_project.h"
+#include "nexus_v1_title_scene_live_binding.h"
+#include "nexus_v1_scene_project_bound_node.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -103,6 +105,8 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_Vdp2SceneInput display, shadow_display;
     Nexus_V1_TitleSceneRenderInput shadow_scene;
     uint8_t shadow_registers[0x120];
+    uint32_t live_addresses[256];
+    int live_nodes_bound = 0;
     HudDrawContext hud_draw;
     size_t i, floor_cursor = 0;
     int32_t grid_near_depth = 0, grid_far_depth = 0;
@@ -154,6 +158,16 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
     if (in->live_grid_required && !render_live_grid(in, &live_grid, &ceiling_ids)) return 0;
+    if (in->live_scene_root || in->live_scene_directory) {
+        Nexus_V1_TitleSceneNode nodes[256];
+        if (!in->live_scene_root || !in->live_scene_directory || !in->work_ram_scene_verified ||
+            !in->work_ram_high || in->work_ram_size != 0x100000u) return 0;
+        for (size_t j = 0; j < in->node_count; ++j) nodes[j] = in->nodes[j].node;
+        if (!nexus_v1_title_scene_bind_live_nodes(nodes, in->node_count, in->work_ram_high,
+                in->work_ram_size, 1, in->live_scene_root, in->live_scene_directory,
+                in->level, in->dgn, in->dgn_size, live_addresses, 256)) return 0;
+        live_nodes_bound = 1;
+    }
     if (in->floor_textures) {
         const Nexus_V1_FloorTextureRenderInput *f = in->floor_textures;
         Nexus_V1_FloorTextureOrder *expected = NULL;
@@ -270,10 +284,23 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             continue;
         } else {
             Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
-            if (!nexus_v1_title_scene_project_transformed(&in->nodes[i], in->level,
+            int projected;
+            if (live_nodes_bound) {
+                Nexus_V1_SceneTransform node = {0};
+                size_t offset = live_addresses[i] - UINT32_C(0x06000000);
+                node.address = live_addresses[i];
+                node.mesh_address = render_long(in->work_ram_high + offset + 24);
+                memcpy(node.matrix, in->nodes[i].view, sizeof(node.matrix));
+                projected = nexus_v1_scene_project_bound_node(&node, in->work_ram_high,
+                    in->work_ram_size, UINT32_C(0x06000000), in->live_scene_directory,
+                    in->level, in->dgn, in->dgn_size, in->direction, in->depth_min, in->depth_max,
+                    in->scale_x, in->scale_y, in->dividend_x, in->dividend_y, ws->projection, &mesh);
+            } else {
+                projected = nexus_v1_title_scene_project_transformed(&in->nodes[i], in->level,
                     in->dgn, in->dgn_size, in->direction, in->depth_min, in->depth_max,
-                    in->scale_x, in->scale_y, in->dividend_x, in->dividend_y,
-                    ws->projection, &mesh) ||
+                    in->scale_x, in->scale_y, in->dividend_x, in->dividend_y, ws->projection, &mesh);
+            }
+            if (!projected ||
                 !nexus_v1_scene_bank_candidates(&mesh, ws->projection, in->candidates,
                     ws->candidates, ws->candidate_capacity, &count)) return 0;
             vertices = (size_t)mesh.vertex_count;
