@@ -190,6 +190,55 @@ int nexus_v1_vdp2_scene_init_platform_video(uint8_t *ram, size_t size,
         nexus_v1_vdp2_scene_init_platform_display(ram, size, verified);
 }
 
+static uint32_t bus_long(const uint8_t *p)
+{
+    return ((uint32_t)bus_word(p) << 16U) | bus_word(p + 2);
+}
+
+int nexus_v1_vdp1_init_platform_vram(const uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    static const uint32_t addresses[] = {0x25e00000U, 0x25e20000U, 0x25e64000U};
+    static const uint32_t values[] = {0, 0x1000U, 0x3200U};
+    static const struct { unsigned offset, length, value; } fills[] = {
+        {0, 0x100, 0}, {0x20000, 64, 0}, {0x64000, 64, 0},
+        {0x3f000, 0x1000, 0},
+        {0x5c000, 0x4000, 0x1000}, {0x60000, 0x4000, 0x3200},
+        {0x7e000, 32, 0}, {0x7c000, 0x1000, 0x0f000f00}
+    };
+    static const uint32_t tails[] = {0x25e3f000U, 0x25e5c000U, 0x25e60000U};
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        if (bus_long(ram + 0x4b914U + 4U * i) != addresses[i] ||
+            bus_long(ram + 0x4b940U + 4U * i) != values[i] ||
+            bus_long(ram + 0x4b904U + 4U * i) != tails[i]) return 0;
+    }
+    for (unsigned i = 0; i < sizeof(fills) / sizeof(fills[0]); ++i) {
+        uint8_t *p = vram + fills[i].offset;
+        unsigned value = fills[i].value;
+        for (unsigned j = 0; j < fills[i].length; j += 4) {
+            p[j] = (uint8_t)(value >> 24);
+            p[j + 1] = (uint8_t)(value >> 16);
+            p[j + 2] = (uint8_t)(value >> 8);
+            p[j + 3] = (uint8_t)value;
+        }
+    }
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_init_platform_system(uint8_t *ram, size_t size,
+    int verified, uint16_t *system_control)
+{
+    if (!ram || size != 0x100000U || !verified || !system_control) return 0;
+    /* 06086ECC(1) updates three system state fields and the hardware word. */
+    ram[0x97424] = 0; ram[0x97425] = 0;
+    memset(ram + 0x97428U, 0, 8);
+    ram[0x9742b] = 1; ram[0x9742f] = 1;
+    *system_control = bus_word(ram + 0x972beU);
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *ram, size_t size,
     int verified)
 {

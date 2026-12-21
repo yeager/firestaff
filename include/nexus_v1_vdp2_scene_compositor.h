@@ -76,6 +76,15 @@ int nexus_v1_vdp2_scene_set_display_mode(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_init_platform_video(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Apply the VDP1 VRAM fills performed by 06038108. */
+int nexus_v1_vdp1_init_platform_vram(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vram, size_t vram_size);
+
+/* Apply the 06086ECC platform call with argument 1. The caller receives
+ * the word written to system control address 25D00002. */
+int nexus_v1_vdp2_scene_init_platform_system(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint16_t *system_control);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

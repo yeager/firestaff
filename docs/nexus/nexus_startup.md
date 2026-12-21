@@ -5064,3 +5064,11 @@ The platform startup helper now starts at 06037C02 and includes
 at 06000324 to be empty and rejects other states. Four additional SH-2
 comparisons cover the TV mode shadow and dirty flag. Earlier calls
 at 06037BEE and 06037BFC remain to be reconstructed.
+
+The platform calls preceding 06037C02 now have independent projections.
+The VDP1 VRAM initializer at 06038108 checks the retail address and
+value tables before applying the fills. Four SH-2 comparisons check
+the complete 512 KiB VRAM image. The 06086ECC(1) projection updates
+system state and returns the hardware word for 25D00002. Four SH-2
+comparisons check work RAM and that word. The remaining platform
+setup and transfer sequencing still need integration at the title boundary.

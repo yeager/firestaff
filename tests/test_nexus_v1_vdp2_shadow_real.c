@@ -18,6 +18,21 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-vdp1-vram-probe")) {
+        static uint8_t vram[0x80000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vram, 1, sizeof(vram), stdin) != sizeof(vram) || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp1_init_platform_vram(ram, sizeof(ram), 1, vram, sizeof(vram)))
+            return 1;
+        return fwrite(vram, 1, sizeof(vram), stdout) == sizeof(vram) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--platform-system-probe")) {
+        uint16_t control;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_init_platform_system(ram, sizeof(ram), 1, &control)) return 1;
+        if (fwrite(ram, 1, sizeof(ram), stdout) != sizeof(ram)) return 1;
+        return fputc(control >> 8, stdout) == EOF || fputc(control & 255, stdout) == EOF;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-tv-mode-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
             !nexus_v1_vdp2_scene_init_platform_tv_mode(ram, sizeof(ram), 1)) return 1;
