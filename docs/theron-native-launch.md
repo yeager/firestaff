@@ -2,6 +2,11 @@
 
 ## Current verification status
 
+The private JP dungeon snapshot now exercises the native tile address, VDC
+kernel and cursor return through $C525. The kernel performs 23 VDC writes
+and the cursor performs 30. Strict cold replay remains partial at JP $53EF
+frame 3381 and US $D1EF frame 3143 with zero position changes.
+
 Original-media tests cover the JP startup frame and US display continuation.
 Strict cold replay reaches JP $53EF frame 3381 and US $D1EF frame 3143 with
 zero position changes.

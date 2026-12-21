@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate captured VDC and cursor continuation
+
+The private JP dungeon snapshot now exercises the native tile address, VDC
+kernel and cursor return through $C525. The kernel performs 23 VDC writes
+and the cursor performs 30. Strict cold replay remains partial at JP $53EF
+frame 3381 and US $D1EF frame 3143 with zero position changes.
+
 ## 2026-12-21 — extend regional startup frame ownership
 
 Original-media tests cover the JP startup frame and US display continuation.

@@ -42,6 +42,15 @@ def main():
         header=(var("CPU","PC",2)+b"".join(var("CPU",n,1) for n in ("A","X","Y","P","S")))
         payload=(header+var("CPU","MPR",8)+var("MAIN","BaseRAM",8192)+
                  var("HuC","ROMSpace + 0x68 * 8192",262144)+var("HuC","SaveRAM",2048))
+        registers=("MAWR","MARR",None,None,None,"CR","RCR","BXR","BYR",
+                   "MWR","HSR","HDR","VSR","VDR","VCR","DCR","SOUR",
+                   "DESR","LENR","SATB")
+        payload+=var("VDC0","VRAM",65536)
+        payload+=b"".join(var("VDC0",name,2) if name else bytes(2)
+                          for name in registers)
+        payload+=bytes(2*(32-len(registers)))
+        payload+=(var("VDC0","select",1)+var("VDC0","write_latch",1)+
+                  var("VDC0","read_buffer",2)+var("VDC0","status",1))
         return subprocess.run([sys.argv[1],track,md5],input=payload,timeout=30).returncode
     except (OSError,ValueError,StateFormatError,subprocess.SubprocessError) as exc:
         print(f"FAIL: {exc}",file=sys.stderr)

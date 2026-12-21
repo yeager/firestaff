@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Validate native Theron VDC and cursor continuation against the private JP dungeon state.
+
 - Extend native Theron regional startup frame ownership. Strict gameplay remains partial.
 
 - Extend native Theron regional startup continuation checks. Strict gameplay remains partial.
