@@ -5558,3 +5558,11 @@ scene-combined capture against the same retail mesh. The typed and bounds
 paths agree on 242 screen writes across those sets. This is a wiring test
 using captured parameters with a different mesh. It does not establish
 that the mesh was submitted with those parameters in the original game.
+
+The typed mesh projector stages each vertex result once before publishing
+camera and screen writes. This preserves partial-write behavior and leaves
+all workspaces unchanged if a later vertex requires an unsupported division.
+The focused regression covers a zero-depth division after a valid vertex.
+The retail projection comparisons and platform handoff test also exercise
+this path under undefined-behavior sanitization. Frame-time improvement has
+not been benchmarked.

@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_project_mesh.h"
+#include <stdlib.h>
 
 static int project(const int32_t matrix[12], const Nexus_V1_DgnStructure3Vector *v,
                    int32_t zmin, int32_t zmax, int32_t sx, int32_t sy,
@@ -18,7 +19,7 @@ int nexus_v1_scene_project_geometry(
     unsigned *masks, size_t vertex_capacity, uint32_t *flags, size_t face_capacity)
 {
     size_t i, nv, nf;
-    Nexus_V1_SceneScreenVertex result;
+    Nexus_V1_SceneScreenVertex *projected;
     if (!vertex_count || !face_count || !vertices || !faces || !normals ||
         !matrix || !direction || !camera || !screen || !masks || !flags) return 0;
     nv = vertex_count;
@@ -29,20 +30,28 @@ int nexus_v1_scene_project_geometry(
         for (c = 0; c < 4; ++c)
             if (faces[i].vertex_indexes[c] >= nv) return 0;
     }
-    /* Check every division before changing any caller-owned workspace. */
-    for (i = 0; i < nv; ++i)
-        if (!project(matrix, &vertices[i], zmin, zmax, sx, sy, dx, dy, &result)) return 0;
+    /* Stage projection results so a failed divider leaves the workspaces
+     * unchanged without executing the fixed-point projection twice. */
+    if (nv > SIZE_MAX / sizeof(*projected)) return 0;
+    projected = malloc(nv * sizeof(*projected));
+    if (!projected) return 0;
     for (i = 0; i < nv; ++i) {
-        unsigned w;
-        if (!project(matrix, &vertices[i], zmin, zmax, sx, sy, dx, dy, &result)) return 0;
-        w = result.workspace.written;
-        if (w & 1) camera[i].x = result.workspace.xyz[0];
-        if (w & 2) camera[i].y = result.workspace.xyz[1];
-        if (w & 4) camera[i].z = result.workspace.xyz[2];
-        if (result.screen_written & 1) screen[i][0] = result.screen[0];
-        if (result.screen_written & 2) screen[i][1] = result.screen[1];
-        masks[i] = w | (result.screen_written << 3);
+        if (!project(matrix, &vertices[i], zmin, zmax, sx, sy, dx, dy, &projected[i])) {
+            free(projected);
+            return 0;
+        }
     }
+    for (i = 0; i < nv; ++i) {
+        const Nexus_V1_SceneScreenVertex *result = &projected[i];
+        unsigned w = result->workspace.written;
+        if (w & 1) camera[i].x = result->workspace.xyz[0];
+        if (w & 2) camera[i].y = result->workspace.xyz[1];
+        if (w & 4) camera[i].z = result->workspace.xyz[2];
+        if (result->screen_written & 1) screen[i][0] = result->screen[0];
+        if (result->screen_written & 2) screen[i][1] = result->screen[1];
+        masks[i] = w | (result->screen_written << 3);
+    }
+    free(projected);
     return nexus_v1_scene_geometry_face_flags(faces, nf, normals, normal_count,
         camera, nv, matrix, direction, flags, face_capacity);
 }
