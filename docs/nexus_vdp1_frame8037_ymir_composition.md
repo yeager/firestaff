@@ -143,3 +143,10 @@ Use `scripts/compare_nexus_vdp1_surface.py NATIVE VDP1_FBS --bank 1 --captured-o
 to reproduce the word counts and bounds. Add `--runs` to print horizontal runs.
 The native input is the big-endian 320×224 word dump produced by
 `FIRESTAFF_NEXUS_RETAINED_WORDS`.
+
+Enabling the source-owned flat faces adds 28 commands and covers all
+710 captured-only pixels. The resulting 160-command projection matches
+70,229 words and has no occupancy differences. All 1,451 remaining
+differences have indexed captured words, within x=108..210 and y=147..184.
+Their palette ranges are 0x5220, 0x5230, 0x5250 and 0x52c0.
+The separate menu composition test covers the title sprites.

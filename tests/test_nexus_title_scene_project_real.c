@@ -4173,6 +4173,37 @@ int main(int argc, char **argv)
                              * The remaining differences are still measured. */
                             if (same < 69019 || source_only || captured_only > 710 ||
                                 equal < 69725) return 63;
+                            /* Flat faces cover the captured-only pixels in the
+                             * textured-only projection. Keep the two passes
+                             * separate so their evidence remains measurable. */
+                            {
+                                Nexus_V1_TitleSceneRenderReceipt textured_receipt = rendered;
+                                size_t flat_equal = 0, flat_native_only = 0, flat_capture_only = 0;
+                                size_t direct_differences = 0;
+                                int previous_flat = bank_state.flat_enabled;
+                                bank_state.flat_enabled = 1;
+                                work.clear_projection_per_frame = 1;
+                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                    !nexus_v1_title_scene_render(&pipeline_frame, &scene,
+                                        &work, &rendered) || rendered.queued != 160) return 66;
+                                for (pixel = 0; pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                                    uint16_t native = raster_b.words[pixel];
+                                    uint16_t captured = reference.words[pixel];
+                                    flat_equal += native == captured;
+                                    flat_native_only += native != 0 && captured == 0;
+                                    flat_capture_only += native == 0 && captured != 0;
+                                    direct_differences += native != captured && (captured & 0x8000U) != 0;
+                                }
+                                printf("VDP1 with flat faces: %zu equal, %zu native only, %zu captured only\n",
+                                       flat_equal, flat_native_only, flat_capture_only);
+                                if (flat_equal < 70229 || flat_native_only || flat_capture_only ||
+                                    direct_differences) return 66;
+                                bank_state.flat_enabled = previous_flat;
+                                work.clear_projection_per_frame = 0;
+                                pipeline_frame = saved;
+                                rendered = textured_receipt;
+                            }
                             /* The matching display snapshot supplies the menu palette
                              * allocation. Compare its source-owned words and the
                              * composed scene against the captured framebuffer. */
