@@ -6,6 +6,7 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
+#include "nexus_v1_title_scene_graph.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -132,6 +133,33 @@ static int verify_title_texture_load(const uint8_t *dgn, const uint8_t *captured
 done:
     free(before);
     free(vram);
+    free(ram);
+    return ok;
+}
+
+static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8_t *captured)
+{
+    const uint32_t builtin[2] = {UINT32_C(0x0606a514), UINT32_C(0x0606a53c)};
+    uint8_t *ram = malloc(0x100000), *before = malloc(0x100000);
+    int ok = 0;
+    if (!ram || !before) goto done;
+    memcpy(ram, captured, 0x100000);
+    memset(ram + 0x67634, 0xa5, 61 * 0x34);
+    memset(ram + 0x49b10, 0xa5, 36);
+    memcpy(before, ram, 0x100000);
+    if (nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 0, 32, 31,
+            0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+        nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+            0x06067634, 0x06067634, builtin, ram, 0x100000) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_title_scene_publish_graph(dgn, 147456, dm, 555144, 1, 32, 31,
+            0x06067634, 0x060d0564, builtin, ram, 0x100000) ||
+        memcmp(ram + 0x49b10, captured + 0x49b10, 36)) goto done;
+    for (size_t i = 0; i < 61; ++i)
+        if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
+    ok = 1;
+done:
+    free(before);
     free(ram);
     return ok;
 }
@@ -1216,6 +1244,7 @@ int main(int argc, char **argv)
                 !(f = fopen(level_path,"rb")) || fread(level,1,147456,f) != 147456 ||
                 fgetc(f) != EOF) return 54;
             fclose(f);
+            if (!verify_title_graph(dm, level, ram)) return 114;
             if (!verify_title_texture_load(level, ram)) return 113;
             if (!verify_boot_terrain(dm, level, ram)) return 112;
             header = longword(ram + pointer) - 0x06000000u;

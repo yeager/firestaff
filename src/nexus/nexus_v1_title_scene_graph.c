@@ -1,4 +1,5 @@
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_relocated_scene_directory.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -132,4 +133,80 @@ int nexus_v1_title_scene_link_root(const uint8_t *dm, size_t size,
     node[35] = (uint8_t)pool_base;
     memcpy(root, node, sizeof(node));
     return 1;
+}
+
+static uint32_t graph_word(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 8) | p[1];
+}
+
+static int graph_range(uint32_t address, size_t bytes)
+{
+    return address >= UINT32_C(0x06000000) && !(address & 3u) &&
+        address - UINT32_C(0x06000000) <= 0x100000u &&
+        bytes <= 0x100000u - (address - UINT32_C(0x06000000));
+}
+
+static int graph_overlap(uint32_t a, size_t an, uint32_t b, size_t bn)
+{
+    return a <= b ? b - a < an : a - b < bn;
+}
+
+int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, int verified, int32_t cx, int32_t cz,
+    uint32_t pool_base, uint32_t directory_base, const uint32_t builtin[2],
+    uint8_t *ram, size_t ram_size)
+{
+    const uint32_t root_base = UINT32_C(0x06049b10);
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uintptr_t r = (uintptr_t)ram, d = (uintptr_t)dgn, m = (uintptr_t)dm;
+    Nexus_V1_TitleSceneNode nodes[256];
+    uint32_t meshes[256], block, payload_size;
+    uint8_t root[36], *directory = NULL, *pool = NULL;
+    size_t count, payload_offset, pool_size;
+    int ok = 0;
+    if (!verified || !dgn || dgn_size != 147456u || !dm || !ram ||
+        ram_size != 0x100000u || !builtin ||
+        (d <= r && r - d < dgn_size) || (r < d && d - r < ram_size) ||
+        (m <= r && r - m < dm_size) || (r < m && m - r < ram_size) ||
+        !graph_range(builtin[0], 24) || !graph_range(builtin[1], 24)) return 0;
+    for (size_t i = 0; i < dgn_size; ++i) {
+        hash ^= dgn[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xe715281f66445610) ||
+        !nexus_v1_title_scene_graph(dgn, dgn_size, cx, cz, 5, nodes, 256, &count) ||
+        !nexus_v1_title_scene_link_root(dm, dm_size, pool_base, root, sizeof(root))) return 0;
+    pool_size = count * 0x34u;
+    block = graph_word(dgn + 0x1c);
+    payload_size = (graph_word(dgn + 0x20) << 16) | graph_word(dgn + 0x22);
+    payload_offset = (size_t)block * 2048u;
+    if (!block || !payload_size || payload_offset > dgn_size ||
+        payload_size > dgn_size - payload_offset || !graph_range(pool_base, pool_size) ||
+        !graph_range(directory_base, payload_size) ||
+        graph_overlap(pool_base, pool_size, directory_base, payload_size) ||
+        graph_overlap(root_base, sizeof(root), pool_base, pool_size) ||
+        graph_overlap(root_base, sizeof(root), directory_base, payload_size)) return 0;
+    for (size_t i = 0; i < 2; ++i)
+        if (graph_overlap(builtin[i], 24, pool_base, pool_size) ||
+            graph_overlap(builtin[i], 24, directory_base, payload_size) ||
+            graph_overlap(builtin[i], 24, root_base, sizeof(root))) return 0;
+    directory = malloc(payload_size);
+    pool = malloc(pool_size);
+    if (!directory || !pool || !nexus_v1_scene_directory_relocate_headers(
+            dgn + payload_offset, payload_size, directory_base, directory, payload_size)) goto done;
+    meshes[0] = builtin[0];
+    meshes[count - 1] = builtin[1];
+    for (size_t i = 1; i + 1 < count; ++i)
+        if (!nexus_v1_scene_directory_entry_address(directory, payload_size,
+                directory_base, nodes[i].mesh_index, &meshes[i])) goto done;
+    if (!nexus_v1_title_scene_build_pool(nodes, count, meshes, pool, pool_size, pool_base)) goto done;
+    memcpy(ram + (directory_base - UINT32_C(0x06000000)), directory, payload_size);
+    memcpy(ram + (pool_base - UINT32_C(0x06000000)), pool, pool_size);
+    memcpy(ram + (root_base - UINT32_C(0x06000000)), root, sizeof(root));
+    ok = 1;
+done:
+    free(pool);
+    free(directory);
+    return ok;
 }

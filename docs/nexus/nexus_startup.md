@@ -3643,6 +3643,13 @@ scene still requires an independent framebuffer comparison.
 
 ### Publishing the scene texture bank
 
+`nexus_v1_title_scene_publish_graph` constructs the radius-five title traversal
+pool, relocates the retail Structure3 directory and binds the static root in
+high work RAM. The caller supplies the allocated addresses and the two
+initialized built-in meshes. The real-data test compares the root and all 61
+traversal records with Ymir. Face material relocation and built-in mesh
+construction remain separate initialization steps.
+
 `nexus_v1_scene_load_work_ram` loads the verified DGN texture bank using the
 live header, palette base and initialized VDP1 free list. It publishes the
 descriptors, the first 32 grid flags, the source counts and the allocator head
