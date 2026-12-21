@@ -9660,6 +9660,15 @@ the +1 arose during ordinary ticks. The chest, Gem and reused weight
 each retained one owner. Plate `(18,4)` is now empty while its prior
 SET persists. No pose or resource write was used. Two plates remain.
 
+A fifth opt-in original-media replay reclaimed item `0x1810` from
+third plate `(19,3)` through rendered floor input. Sensor262 queued
+no CLEAR. The party then dropped the same uniquely owned item on
+fifth plate `(20,3)` at tick32668. Sensor263 SET targets upper launcher
+`(22,3)` cell3. An immediate south strafe reached `(19,4,E)` at
+tick32670 while the native upper fireball launched. HP stayed
+`36/45/8`; the chest and Green Gem retained unique owners. No pose
+or resource write was used. One plate remains.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
