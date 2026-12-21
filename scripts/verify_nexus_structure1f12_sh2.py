@@ -93,7 +93,7 @@ def main():
     mesh_fields = library.nexus_v1_structure1f12_mesh_fields
     mesh_fields.argtypes = [C.c_void_p, C.c_uint32, C.c_void_p, C.POINTER(C.c_uint32)]
     mesh_fields.restype = C.c_int
-    count = meshes = 0
+    count = meshes = null_mesh_cases = 0
     slots = int.from_bytes(ram[0x6457c:0x64580], "big") - BASE
     slots = int.from_bytes(ram[slots+0x28:slots+0x2c], "big")
     for i in range(40):
@@ -106,6 +106,22 @@ def main():
             output = C.create_string_buffer(seed, 24)
             if native(C.create_string_buffer(slot, 20), 0, 0, output) or output.raw != seed:
                 raise ValueError("Unsupported mesh kind was accepted")
+            for alternate in (False, True):
+                machine = Type12Machine(ram)
+                machine.write(address + 9, 1, (slot[9] & ~8) | (8 if alternate else 0))
+                machine.write(address + (7 if alternate else 6), 1, 255)
+                for j, byte in enumerate(seed):
+                    machine.write(0x060ff000 + j, 1, byte)
+                machine.r[4], machine.r[5], machine.r[15] = address, 0x060ff000, 0x060fe000
+                machine.run(start, {0x060162b0})
+                result = bytes(machine.read(0x060ff000 + j, 1) for j in range(24))
+                offsets = b"".join(signed(slot[j], 8).to_bytes(2, "big", signed=True)
+                                   for j in (4, 5))
+                if (result[:6] != offsets + b"\0\3" or
+                        result[10:12] != bytes((slot[8], 0)) or
+                        result[16:20] != bytes(4) or result[22:24] != b"\xff\xff"):
+                    raise ValueError("Special mesh selector does not produce a null pointer")
+                null_mesh_cases += 1
             selector = slot[7] if slot[9] & 8 else slot[6]
             if selector != 255:
                 index = C.c_uint32()
@@ -157,7 +173,8 @@ def main():
             count += 1
     if not count:
         raise ValueError("No procedural type-0x12 slots found")
-    print(f"Verified {count} procedural cases and {meshes} mesh slots")
+    print(f"Verified {count} procedural cases, {meshes} mesh slots and "
+          f"{null_mesh_cases} null mesh selector cases")
 
 
 if __name__ == "__main__":

@@ -303,6 +303,10 @@ reconstructs and checks this order against work RAM before drawing. Kinds zero
 through two use the procedural quad path and kind three uses the DGN mesh
 projection path. Kind-three selector 255 remains unsupported.
 
+The SH-2 witness exercises both selector-byte branches for kind three.
+Selector 255 leaves the temporary mesh pointer at zero. The native mesh
+lookup rejects this case until the subsequent traversal behavior is verified.
+
 The authenticated geometry capture configured through
 `FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR` exercises the live kind-zero path
 through scene rendering. Its test checks scheduling and successful processing.
