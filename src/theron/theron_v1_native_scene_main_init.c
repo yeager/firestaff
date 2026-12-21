@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_main_init.h"
+#include "theron_v1_native_game_command.h"
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_scene_media_internal.h"
@@ -98,6 +99,7 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
         !code(t,n,md5,base,0x68,s.route_inner_pc,s.route_inner,sizeof s.route_inner) ||
         !code(t,n,md5,base,0x6f,s.sprite_pc,s.sprite,sizeof s.sprite) ||
         !code(t,n,md5,base,0x6e,0xc141,s.nested,sizeof s.nested) ||
+        !code(t,n,md5,base,0x6e,0xc1df,s.clip_dispatch,sizeof s.clip_dispatch) ||
         !code(t,n,md5,base,0x6e,0xc761,s.visibility,sizeof s.visibility) ||
         !code(t,n,md5,base,0x68,jp?0x5b40:0x5b42,s.find_slot,sizeof s.find_slot) ||
         !code(t,n,md5,base,0x6e,0xc7d4,s.visibility_next,sizeof s.visibility_next) ||
@@ -156,6 +158,10 @@ bool theron_v1_native_main_init_read(const uint8_t *t,size_t n,const char *md5,
         s.nested[0]!=0x20 || s.nested[1]!=(jp?0x3a:0x40) ||
         s.nested[2]!=0x45 || memcmp(s.nested+3,(const uint8_t[]){0x18,0x73,0x36,0x20,0xba,0x20,0x02,0x00,0x44,0x1d},10) ||
         s.nested[0x2a]!=0x86 || s.nested[0x35]!=0x64 ||
+        memcmp(s.clip_dispatch,(const uint8_t[]){0xa5,0x29,0x85,0xb0,0x85,0xaf,
+          0xa5,0xaf,0xc5,0x3e,0xd0,0x05,0xff,0xb6,0x02,0xe6,0xaa,0xa5,0xba,
+          0xc9,0xff,0xd0,0x04,0xa5,0xbb,0xc9,0xff,0xd0,0x1c,0x73,0xb4,0x20,
+          0x40,0x20,0x02,0x00},sizeof s.clip_dispatch) ||
         memcmp(s.main,expected,sizeof expected) || memcmp(s.first,first,sizeof first) ||
         s.sprite[0]!=0x20 || s.sprite[1]!=(jp?0x3a:0x40) || s.sprite[2]!=0x45 ||
         s.sprite[3]!=4 || memcmp(s.sprite+4,(const uint8_t[]){0x86,0xbb,0x84,0xba,0xc2,0x5a,0x20},7) ||
@@ -246,7 +252,8 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
     uint8_t v,lo,hi;
     TheronV1NativeMainInitResult result=THERON_MAIN_INIT_STEP;
     if ((c.pc>=0xc877u && c.pc<0xc8ecu) ||
-        (c.pc>=0x532cu && c.pc<=0x5336u) ||
+        (c.pc>=(s->wrapper_pc==0x45ddu?0x532cu:0x5331u) &&
+         c.pc<=(s->wrapper_pc==0x45ddu?0x5331u:0x5336u)) ||
         (c.pc>=0x5d91u && c.pc<=0x5d98u)) {
         bool jp=s->wrapper_pc==0x45ddu;
         uint16_t index=(uint16_t)(jp?0x532cu:0x5331u);
@@ -771,6 +778,62 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
         case 0xc185: NEED(rd(b,0x20ba,&c.x)); nz(&c,c.x); c.pc+=2; n=4; break;
         case 0xc187: NEED(rts(b,&c)); n=7; break;
         default: return THERON_MAIN_INIT_INVALID;
+        }
+    } else if(c.pc>=0xc1dfu && c.pc<=0xc1fau) {
+        /* $C1DF is reached in bank $6E here. Bank $69 uses the
+         * same logical address for a different far gateway. */
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu &&
+            match(b,0xc1df,s->clip_dispatch,sizeof s->clip_dispatch));
+        unsigned off=c.pc-0xc1dfu;
+        uint8_t op=s->clip_dispatch[off];
+        uint8_t arg=s->clip_dispatch[off+1u];
+        switch(c.pc) {
+        case 0xc1df: case 0xc1e5: case 0xc1f0: case 0xc1f6:
+            NEED(rd(b,(uint16_t)(0x2000u|arg),&c.a));
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc1e1: case 0xc1e3:
+            NEED(wr(b,(uint16_t)(0x2000u|arg),c.a)); c.pc+=2; n=4; break;
+        case 0xc1e7: case 0xc1f2: case 0xc1f8:
+            if(op==0xc5) NEED(rd(b,(uint16_t)(0x2000u|arg),&v)); else v=arg;
+            c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u));
+            nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=op==0xc5 ? 4 : 2; break;
+        case 0xc1e9: case 0xc1f4: case 0xc1fa: {
+            bool take=!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take ? (int8_t)arg : 0));
+            n=take ? 4 : 2; break;
+        }
+        case 0xc1eb: {
+            NEED(rd(b,0x20b6u,&v)); bool take=!!(v&0x80u);
+            c.pc=(uint16_t)(c.pc+3u+(take ? (int8_t)s->clip_dispatch[off+2u] : 0));
+            n=take ? 8 : 6; break;
+        }
+        case 0xc1ee:
+            NEED(rd(b,0x20aau,&v)); ++v; NEED(wr(b,0x20aau,v));
+            nz(&c,v); c.pc+=2; n=6; break;
+        default: return THERON_MAIN_INIT_INVALID;
+        }
+    } else if(c.pc==(s->wrapper_pc==0x45ddu?0x5332u:0x5337u)) {
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu &&
+            theron_v1_native_game_command_step(b,&c,s->wrapper_pc==0x45ddu,&n));
+        NEED(c.pc==(s->wrapper_pc==0x45ddu?0x532cu:0x5331u));
+    } else if(c.pc==(s->wrapper_pc==0x45ddu?0x5334u:0x5339u)) {
+        const uint8_t tail[]={0x44,0xf8,0x60};
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu &&
+            match(b,(uint16_t)(c.pc-2u),tail,sizeof tail));
+        uint8_t lo,hi;
+        NEED(rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) &&
+            rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) &&
+            lo==0x30u && hi==0xc2u && rts(b,&c)); n=7;
+    } else if(c.pc>=0xc242u && c.pc<=0xc256u) {
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu &&
+            theron_v1_native_game_command_step(b,&c,s->wrapper_pc==0x45ddu,&n));
+    } else if(c.pc>=0xc203u && c.pc<=0xc23fu) {
+        NEED(f.active && !f.inner && f.target==0xc141u && b->mpr[6]==0x6eu);
+        uint16_t pc=c.pc;
+        NEED(theron_v1_native_game_command_step(b,&c,s->wrapper_pc==0x45ddu,&n));
+        if(pc==0xc22eu || pc==0xc23fu) {
+            f.external_resume_pc=(uint16_t)(pc+3u);
+            result=THERON_MAIN_INIT_FAR_CHILD;
         }
     } else if(c.pc>=0xc141u && c.pc<0xc1dfu) {
         NEED(f.active && b->mpr[6]==0x6eu && match(b,0xc141,s->nested,sizeof s->nested));

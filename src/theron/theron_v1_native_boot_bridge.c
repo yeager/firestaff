@@ -7005,6 +7005,23 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
         }
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0x4904u || h->cpu.pc==0x4905u ||
+             h->cpu.pc==0x4906u || h->cpu.pc==0x4908u ||
+             h->cpu.pc==0x4911u || h->cpu.pc==0x4912u) &&
+            theron_v1_startup_low_jp_48_bitmap_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p; uint16_t pc=h->cpu.pc;
+            if (!gr_low_jp_4904_step(&h->bus,&h->cpu,&cycles)) return boundary(b,0);
+            if (pc==0x4912u) {
+                b->startup_saved_mpr6=0x6a;
+                b->startup_phase=START_RESTORE;
+            }
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* Low-bank JP row pixel writer and its clipping continuation. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_c100_sprite_active &&
@@ -7012,7 +7029,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (theron_v1_startup_4e2c_pixel_frame(&h->bus) ||
-             (theron_v1_startup_low_jp_48_bitmap_frame(&h->bus) && h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xb9ccu) ||
+             (theron_v1_startup_low_jp_48_bitmap_frame(&h->bus) && ((h->cpu.pc>=0xb95bu && h->cpu.pc<=0xba49u) || (h->cpu.pc>=0x59a3u && h->cpu.pc<=0x59b6u) || theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu))) ||
              (theron_v1_startup_jp_shape_frame(&h->bus) &&
               (h->cpu.pc==0xb959u || (h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xba49u) ||
                theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu))))) {

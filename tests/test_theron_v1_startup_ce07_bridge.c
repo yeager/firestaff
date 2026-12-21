@@ -286,7 +286,7 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
             route->remaining=0;
             unsigned oldpc=rh->cpu.pc, oldsp=rh->cpu.sp;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"selected bridge pc=%04x sp=%02x result=%d expected next=%04x n=%u\n",oldpc,oldsp,rr,rc.pc,n);
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"selected bridge pc=%04x sp=%02x result=%d expected next=%04x n=%u\n",oldpc,oldsp,rr,rc.pc,n);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
             assert(route->remaining==cycles*3u && rh->cpu.pc==rc.pc &&
                 rh->cpu.sp==rc.sp && rh->cpu.a==rc.a && rh->cpu.x==rc.x &&
@@ -667,6 +667,8 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
                         assert(rh->cpu.pc==0xb9a1u && rh->cpu.sp==0xe4u);
                         assert(theron_v1_selected_pixel_read(raw,len,md5,&route->startup_pixel_source));
+                        assert(theron_v1_selected_bitmap_read(raw,len,md5,&route->startup_bitmap_source));
+                        assert(theron_v1_selected_rect_address_read(raw,len,md5,&route->startup_rect_source));
                         TheronV1ColdCpu pixel=rh->cpu;
                         uint8_t pixel_ram[8192]; memcpy(pixel_ram,ram,sizeof pixel_ram);
                         assert(theron_v1_startup_low_jp_48_bitmap_frame(&rh->bus));
@@ -674,14 +676,37 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                         assert(!theron_v1_startup_low_jp_48_bitmap_frame(&rh->bus));
                         ram[0x1ed]^=1u;
                         unsigned pk=0;
-                        while(rh->cpu.pc!=0xb9cdu && pk++<100u) {
+                        while(rh->cpu.pc!=0x4904u && pk++<10000u) {
                             route->remaining=0;
                             int rr=theron_v1_native_boot_bridge_step(route,1000);
                             if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                                 "pixel low48 pc=%04x sp=%02x result=%d\n",rh->cpu.pc,rh->cpu.sp,rr);
                             assert(rr==THERON_BOOT_BRIDGE_STEP);
                         }
-                        assert(pk<100u && rh->cpu.sp==0xe4u);
+                        if(pk>=10000u || rh->cpu.sp!=0xe8u) fprintf(stderr,"low48 final pk=%u pc=%04x sp=%02x a=%02x\n",pk,rh->cpu.pc,rh->cpu.sp,rh->cpu.a);
+                        assert(pk<10000u && rh->cpu.sp==0xe8u);
+                        TheronV1ColdCpu draw=rh->cpu;
+                        uint8_t draw_ram[8192]; memcpy(draw_ram,ram,sizeof draw_ram);
+                        for(unsigned sign=0;sign<2u;sign++) {
+                            rh->cpu=draw; memcpy(ram,draw_ram,sizeof draw_ram);
+                            ram[0x1e9]=sign?0x80u:0x05u;
+                            ram[0x1ea]^=1u;
+                            unsigned cycles=0;
+                            assert(!gr_low_jp_4904_step(&rh->bus,&rh->cpu,&cycles));
+                            ram[0x1ea]^=1u;
+                            unsigned steps=0;
+                            while(rh->cpu.pc!=0xc1dfu && rh->cpu.pc!=0x4622u && steps++<8u) {
+                                route->remaining=0;
+                                assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                                assert(route->remaining);
+                            }
+                            assert(steps<8u && rh->cpu.pc==(sign?0x4622u:0xc1dfu));
+                            if(sign) {
+                                assert(rh->cpu.sp==0xebu && route->startup_phase==START_RESTORE);
+                                route->startup_phase=START_IDLE;
+                            } else assert(rh->cpu.sp==0xe6u && gr_word(&rh->bus,0x21e7u,0x490au));
+                        }
+
                         rh->cpu=pixel; memcpy(ram,pixel_ram,sizeof pixel_ram);
 
                         /* The empty descriptor branch restores the saved
@@ -1170,6 +1195,9 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     route->game.scene_main_enabled=true;
     assert(theron_v1_native_main_init_read(raw,len,md5,&route->game.scene_init_source));
     route->game.scene_init_enabled=true;
+    assert(theron_v1_native_scene_tile_gate_read(raw,len,md5,&route->game.scene_gate));
+    assert(theron_v1_native_scene_tile_lookup_read(raw,len,md5,&route->game.scene_lookup));
+    route->game.scene_chain_enabled=true;
     uint8_t xy[2]={ram[0x40],ram[0x41]};
     ram[0xefb]=0xffu;
     n=0;
@@ -1222,6 +1250,76 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         gr_word(&rh->bus,0x21f3u,0xc14du) &&
         gr_word(&rh->bus,0x21f5u,0x4577u) &&
         gr_word(&rh->bus,0x21f7u,0x4621u));
+    /* Bank $6E has a different $C1DF from the bank-$69 far gateway.
+     * Exercise the position-copy branch using the authentic instructions
+     * and deliberately different destination bytes. */
+    ram[0xba]=0xffu; ram[0xbb]=0xffu; ram[0xdb]=1u; ram[0xad]=0u;
+    n=0;
+    while(rh->cpu.pc!=0xc1fcu && n++<32u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<32u && rh->cpu.sp==0xf2u);
+    uint8_t src0=ram[0xb4],src1=ram[0xb5],a=rh->cpu.a,x=rh->cpu.x,
+        y=rh->cpu.y,p=rh->cpu.p,sp=rh->cpu.sp;
+    uint8_t before=ram[0x3f],after=ram[0x42];
+    ram[0x40]=(uint8_t)~src0; ram[0x41]=(uint8_t)~src1;
+    n=0;
+    while(rh->cpu.pc!=0xc203u && n++<1000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && ram[0x40]==src0 && ram[0x41]==src1 &&
+        ram[0x3f]==before && ram[0x42]==after && rh->cpu.a==a &&
+        rh->cpu.x==x && rh->cpu.y==y && rh->cpu.p==p && rh->cpu.sp==sp);
+    /* The alternate mode dispatch calls the index helper before
+     * returning to $C231. Exercise its real BSR and nested JSR frame. */
+    TheronV1NativeBootBridge *saved=malloc(sizeof *saved); assert(saved);
+    *saved=*route;
+    uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
+    ram[0xad]=0x0eu;
+    n=0;
+    while(rh->cpu.pc!=0x51c5u && n++<1000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP selected index pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && route->startup_scene_game.scene_main_waiting &&
+        rh->cpu.sp==0xecu && gr_word(&rh->bus,0x21edu,0x5330u) &&
+        gr_word(&rh->bus,0x21efu,0x5333u) && gr_word(&rh->bus,0x21f1u,0xc230u));
+    *route=*saved; memcpy(ram,saved_ram,sizeof saved_ram); free(saved);
+    /* The ordinary mode enters the bounds gate and the source lookup.
+     * Its returned tile determines the next caller branch. */
+    ram[0xb4]=1u; ram[0xb5]=2u; ram[0x2d]=0x40u; ram[0x2e]=0x40u;
+    bool saw_gate=false,saw_lookup=false;
+    n=0;
+    while(!route->startup_scene_game.scene_main_waiting && n++<1000u) {
+        if(rh->cpu.pc==0x50f1u) saw_gate=true;
+        if(rh->cpu.pc==0x50c7u) saw_lookup=true;
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP selected gate pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && saw_gate && saw_lookup && rh->cpu.sp==0xf2u &&
+        (rh->cpu.pc==0xc258u || rh->cpu.pc==0xc332u || rh->cpu.pc==0xc446u));
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
 
@@ -1697,7 +1795,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         while(rh->cpu.pc!=0xbae5u && n++<80u) {
             route->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"row stopped %04x sp %02x result %u\n",
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"row stopped %04x sp %02x result %u\n",
                 rh->cpu.pc,rh->cpu.sp,(unsigned)rr);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
             assert(route->remaining);
@@ -3200,7 +3298,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         while(ph->cpu.pc!=0xc3a8 && steps++<200u) {
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                 "US sprite rr=%d pc=%04x sp=%02x mpr3=%02x mpr4=%02x\n",
                 rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[3],ph->bus.mpr[4]);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3269,7 +3367,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(probe->startup_sprite_clip_phase!=22u && z++<200u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "US sprite return rr=%d pc=%04x sp=%02x phase=%u\n",
                         rr,ph->cpu.pc,ph->cpu.sp,probe->startup_sprite_clip_phase);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3338,7 +3436,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 visited |= 1u << probe->startup_sprite_clip_phase;
                 probe->remaining=0;
                 TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                     "US tile rr=%d pc=%04x sp=%02x phase=%u mpr5=%02x mpr6=%02x\n",
                     rr,ph->cpu.pc,ph->cpu.sp,probe->startup_sprite_clip_phase,
                     ph->bus.mpr[5],ph->bus.mpr[6]);
@@ -3352,7 +3450,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             while(probe->startup_sprite_clip_phase==11u && steps++<50000u) {
                 probe->remaining=0;
                 TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                     "US row rr=%d pc=%04x sp=%02x mpr6=%02x\n",
                     rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6]);
                 assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3640,7 +3738,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0x59a3 && k++<10000u) {
                         probe->remaining=0;
                         do { int rr=theron_v1_native_boot_bridge_step(probe,1000);
- if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"tail fail pc=%04x sp=%02x p=%02x ptr=%02x%02x dst=%02x%02x rr=%d\n",ph->cpu.pc,ph->cpu.sp,ph->cpu.p,ram[2],ram[1],ram[4],ram[3],rr);
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"tail fail pc=%04x sp=%02x p=%02x ptr=%02x%02x dst=%02x%02x rr=%d\n",ph->cpu.pc,ph->cpu.sp,ph->cpu.p,ram[2],ram[1],ram[4],ram[3],rr);
  assert(rr==THERON_BOOT_BRIDGE_STEP); } while(0);
                     }
                     assert(k<10000 && ph->cpu.sp==0xe4 &&
@@ -3856,7 +3954,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(probe->startup_phase==START_RESTORE && k++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP restore rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
                             rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3867,7 +3965,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(probe->startup_low_jp_resume && k++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP resume rr=%d pc=%04x sp=%02x mpr6=%02x\n",
                             rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6]);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3878,7 +3976,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0x4e2cu && k++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP reentry rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
                             rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3889,7 +3987,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0xb920u && ph->cpu.pc!=0x4e75u && k++<50u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP outline rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u\n",
                             rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -3936,7 +4034,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0x4622u && k++<200000u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP second draw rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u clip=%u\n",
                             rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase,
                             probe->startup_sprite_clip_phase);
@@ -3959,7 +4057,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(probe->startup_low_jp_resume && k++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP second resume rr=%d pc=%04x sp=%02x phase=%u\n",
                             rr,ph->cpu.pc,ph->cpu.sp,probe->startup_phase);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4122,7 +4220,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0x59b6u) ++jumps;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "shape bitmap stop pc=%04x sp=%02x rr=%d n=%u b=%u j=%u ptr=%02x%02x dst=%02x%02x\n",
                         ph->cpu.pc,ph->cpu.sp,rr,n,bitmaps,jumps,ram[2],ram[1],ram[4],ram[3]);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4139,7 +4237,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0x4ee9u) ++final_fall;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "final outline stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4155,7 +4253,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0x4f10u) ++returns;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "direct outline stop pc=%04x sp=%02x n=%u rr=%d ptr=%02x%02x dst=%02x%02x direct=%d shape=%d stack=%02x %02x %02x %02x %02x %02x\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr,ram[2],ram[1],ram[4],ram[3],
                         theron_v1_startup_jp_shape_direct_frame(&ph->bus),
@@ -4191,7 +4289,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0x4a93u) ++bitmap;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP direct bitmap stop pc=%04x sp=%02x n=%u rr=%d gateway=%u bitmap=%u mpr6=%02x\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr,gateway,bitmap,ph->bus.mpr[6]);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4210,7 +4308,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xb8c3u) ++rectangles;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP bitmap resume stop pc=%04x sp=%02x n=%u rr=%d mpr6=%02x\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr,ph->bus.mpr[6]);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4233,7 +4331,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xb91fu) ++row_returns;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP row stop pc=%04x sp=%02x n=%u rr=%d mpr6=%02x\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr,ph->bus.mpr[6]);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4248,7 +4346,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xbacd) ++horizontal;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP horizontal stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4267,7 +4365,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xbacfu) ++caller_return;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP writer stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4280,7 +4378,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xba86u) ++records_end;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP record stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4303,7 +4401,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     }
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP outline end stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4319,7 +4417,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xdb07u && n++<20u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP direct return stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4333,7 +4431,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xdb0fu) ++select;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP repeat stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4354,7 +4452,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     }
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP second bitmap stop pc=%04x sp=%02x n=%u rr=%d mpr6=%02x\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr,ph->bus.mpr[6]);
                     if(rr!=THERON_BOOT_BRIDGE_STEP) {
@@ -4374,7 +4472,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xdb2cu) ++third_call;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP third bitmap stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4391,7 +4489,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xd143u) ++inline_return;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D13F stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4406,7 +4504,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xd1a6u && n++<10u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D15B stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4421,7 +4519,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xd1aau) ++returned;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D1A6 stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4444,7 +4542,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xd1c9u && n++<1000u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D1B2 stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4468,7 +4566,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xd1e5u) ++local_calls;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D1C9 stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4492,7 +4590,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xd12au && ph->cpu.pc!=0xd13eu && n++<200u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D0EA stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4540,7 +4638,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     }
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP divide stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4560,7 +4658,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0x5e3au && n++<4u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP D13E stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4576,7 +4674,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0x44fbu) ++mapper_seen;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP display wrapper stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4600,7 +4698,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xa421u && n++<100u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP A47D stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4622,7 +4720,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     if(ph->cpu.pc==0xa407u) ++helper_calls;
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP A421 stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4636,7 +4734,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                       ph->cpu.pc!=0xa415u && n++<200u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP 5E52 stop pc=%04x sp=%02x n=%u rr=%d\n",
                         ph->cpu.pc,ph->cpu.sp,n,rr);
                     assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4658,7 +4756,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0xa144u && n++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP nested display stop pc=%04x sp=%02x n=%u rr=%d\n",
                             ph->cpu.pc,ph->cpu.sp,n,rr);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4673,7 +4771,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                     while(ph->cpu.pc!=0xa190u && ph->cpu.pc!=0xa2b6u && n++<100u) {
                         probe->remaining=0;
                         TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                        if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                             "JP A144 stop pc=%04x sp=%02x n=%u rr=%d\n",
                             ph->cpu.pc,ph->cpu.sp,n,rr);
                         assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4727,7 +4825,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 probe->remaining=0;
                                 TheronV1BootBridgeResult rr=
                                     theron_v1_native_boot_bridge_step(probe,1000);
-                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                                     "JP BIOS stop pc=%04x sp=%02x n=%u rr=%d\n",
                                     ph->cpu.pc,ph->cpu.sp,n,rr);
                                 assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4742,7 +4840,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 probe->remaining=0;
                                 TheronV1BootBridgeResult rr=
                                     theron_v1_native_boot_bridge_step(probe,1000);
-                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                                     "JP normalize stop pc=%04x sp=%02x n=%u rr=%d\n",
                                     ph->cpu.pc,ph->cpu.sp,n,rr);
                                 assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4766,7 +4864,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 probe->remaining=0;
                                 TheronV1BootBridgeResult rr=
                                     theron_v1_native_boot_bridge_step(probe,1000);
-                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                                     "JP tile stop pc=%04x sp=%02x n=%u rr=%d\n",
                                     ph->cpu.pc,ph->cpu.sp,n,rr);
                                 assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4786,7 +4884,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                 probe->remaining=0;
                                 TheronV1BootBridgeResult rr=
                                     theron_v1_native_boot_bridge_step(probe,1000);
-                                if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                                     "JP A239 stop pc=%04x sp=%02x n=%u rr=%d\n",
                                     ph->cpu.pc,ph->cpu.sp,n,rr);
                                 assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -4813,7 +4911,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 while(ph->cpu.pc!=0xda2fu && n++<40u) {
                     probe->remaining=0;
                     TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                         "JP restore fail rr=%d pc=%04x sp=%02x mpr6=%02x phase=%u restore=%u resume=%u\n",
                         rr,ph->cpu.pc,ph->cpu.sp,ph->bus.mpr[6],probe->startup_phase,
                         probe->startup_low_jp_restore,probe->startup_low_jp_resume);
@@ -6416,7 +6514,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             }
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                 "US combined outline stopped %04x sp %02x rr %d n %u\n",
                 ph->cpu.pc,ph->cpu.sp,rr,n);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
@@ -6493,7 +6591,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             }
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                 "US wait draw stopped %04x sp %02x steps %u",ph->cpu.pc,ph->cpu.sp,steps);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
             if(ph->cpu.pc==0x48bbu) {
@@ -6525,7 +6623,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         while(ph->cpu.pc!=0x5983u && steps++<200u) {
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
                 "US bitmap wait stopped %04x sp %02x steps %u",ph->cpu.pc,ph->cpu.sp,steps);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
@@ -6713,7 +6811,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         while(ph->cpu.pc!=0xb946u && steps++<40u) {
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live BAD9 stop %04x sp %02x\n",
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live BAD9 stop %04x sp %02x\n",
                 ph->cpu.pc,ph->cpu.sp);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
@@ -6730,7 +6828,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         while(ph->cpu.pc!=0xb962u && steps++<40u) {
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live rect stop %04x sp %02x\n",
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live rect stop %04x sp %02x\n",
                 ph->cpu.pc,ph->cpu.sp);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
@@ -6785,7 +6883,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             if(ph->cpu.pc==0xb92cu || ph->cpu.pc==0xb93au) ++children;
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live row stop %04x sp %02x\n",
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live row stop %04x sp %02x\n",
                 ph->cpu.pc,ph->cpu.sp);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }
@@ -6816,7 +6914,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             if(ph->cpu.pc==0xbb65u) { ram[0xb9]=0; ram[0xbb]=0; }
             probe->remaining=0;
             TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
-            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live segment stop %04x sp %02x\n",
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,"live segment stop %04x sp %02x\n",
                 ph->cpu.pc,ph->cpu.sp);
             assert(rr==THERON_BOOT_BRIDGE_STEP);
         }

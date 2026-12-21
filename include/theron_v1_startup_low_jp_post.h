@@ -574,4 +574,41 @@ static inline bool gr_low_jp_48a8_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+/* The bitmap dispatcher restores the original X before entering the
+ * generated low-JP draw stub. Keep the saved X and far frame distinct. */
+static inline bool gr_low_jp_4904_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xfa,0xda,0x30,0x09,0x20,0xdf,0xc1};
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    !gr_word(b,0x21ea,0x4621) || !gr_word(b,0x2003,0x4904) ||
+    !gr_code(b,0x4904,code,sizeof code) ||
+    !gr_code(b,0x4911,(const uint8_t[]){0xfa,0x60},2) ||
+    !gr_code(b,0xc1df,(const uint8_t[]){0x20,0x81,0x59,0x20,0x9e,0xc3},6))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ if(c.sp!=((c.pc==0x4905u || c.pc==0x4912u)?0xe9u:0xe8u)) return false;
+ switch(c.pc) {
+ case 0x4904: case 0x4911:
+  if(!gr_pop(b,&c,&c.x)) return false;
+  gr_nz(&c,c.x); ++c.pc; n=4; break;
+ case 0x4905:
+  if(!gr_push(b,&c,c.x)) return false;
+  ++c.pc; n=3; break;
+ case 0x4906:
+  if(c.p&0x80u) { c.pc=0x4911; n=4; }
+  else { c.pc=0x4908; n=2; } break;
+ case 0x4908:
+  if(!gr_jsr(b,&c,0xc1df)) return false;
+  n=7; break;
+ case 0x4912:
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0x4621u) return false;
+  c.pc=0x4622; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif
