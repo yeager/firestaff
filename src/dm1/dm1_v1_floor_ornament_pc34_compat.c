@@ -119,7 +119,9 @@ int dm1_v1_floor_ornament_outer_plan_pc34(
     outPlan->relForward = 3;
     outPlan->relSide = relSide;
     outPlan->increment = 0;
-    outPlan->flipHorizontal = relSide > 0;
+    /* F0108:3989-3998 does not include C00/C01 D3L2/D3R2 in
+     * the F20E horizontal-flip conditions, even for footprints. */
+    outPlan->flipHorizontal = 0;
     outPlan->blit.graphicIndex = graphic;
     outPlan->blit.srcX = left - x;
     outPlan->blit.srcY = top - y;
