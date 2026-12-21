@@ -214,14 +214,25 @@ int csb_amiga_message_print(CSB_AmigaMessageArea *area,
 }
 
 /* ReDMCSB TEXT.C F0045–F0047/F0646, TEXT2.C F0644 and
- * DRAWMSGA.C F0696 (MEDIA F31E). The pending bitmap is copied only
- * after the complete F0047 call. */
+ * DRAWMSGA.C F0696 (MEDIA F31E). */
+static void fmtowns_en_flush(CSB_AmigaMessageArea *a)
+{
+    memmove(a->screen[0], a->screen[7], 20u * 320u);
+    memset(a->screen[20], 0, 7u * 320u);
+    memcpy(a->screen[21], a->new_row[0], 6u * 320u);
+    a->scroll_pending = 0;
+}
+
 static void fmtowns_en_new_row(CSB_AmigaMessageArea *a)
 {
     if (a->row < 3) {
         ++a->row;
         return;
     }
+    /* F0045 updates an already pending row before clearing the staging
+     * bitmap and starting another scroll. F0047 also updates at exit. */
+    if (a->scroll_pending) fmtowns_en_flush(a);
+    memset(a->new_row, 0, sizeof(a->new_row));
     a->scroll_pending = 1;
     memmove(a->expires, a->expires + 1, 3 * sizeof(a->expires[0]));
     memmove(a->expiry_valid, a->expiry_valid + 1, 3);
@@ -296,11 +307,8 @@ int csb_fmtowns_en_message_print(CSB_AmigaMessageArea *a,
         }
     }
     if (next.scroll_pending) {
-        memmove(next.screen[0], next.screen[7], 20u * 320u);
-        memset(next.screen[20], 0, 7u * 320u);
-        memcpy(next.screen[21], next.new_row[0], 6u * 320u);
+        fmtowns_en_flush(&next);
         memset(next.new_row, 0, sizeof(next.new_row));
-        next.scroll_pending = 0;
     }
     *a = next;
     return 1;

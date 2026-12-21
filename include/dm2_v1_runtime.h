@@ -1915,6 +1915,10 @@ int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the
  * selected pane, and selecting the same living champion toggles it closed. */
 int dm2_v1_runtime_select_status_champion(int champion_index);
+/* SKWINSPX DRAW_EYE_MOUTH_COLORED_RECTANGLE selects GDAT fields 4/5
+ * from the live selected hero's food, water, poison and abilities. */
+int dm2_v1_runtime_get_status_indicator_fields(uint8_t *food_water_field,
+                                               uint8_t *ability_field);
 int dm2_v1_runtime_select_mac_charsheet_champion(int champion_index);
 /* DM2_LOAD_NEW_DUNGEON clears the old party before it admits the new G1
  * structure. This clears only Firestaff's cached representation of that

@@ -3251,3 +3251,10 @@ The HUD highlight now follows the source event hero rather than the last
 drawn hero, as in SKWINSPX v5. An original DOS save probe passed with the
 change and failed against the previous behavior. The probe used incremental
 local linking. Full platform and interactive comparisons remain open.
+
+## DOS selected-hero status indicators
+
+The indoor status panel now draws the source food, water, poison and ability
+indicators from the selected hero. A focused original SKSAVE3 probe passed
+for healthy and depleted states and failed before the change. The trv2
+syntax checks passed. Other platform presentation remains to be verified.

@@ -11341,6 +11341,67 @@ static int dm2_v1_render_hud_local_stat_string(
     return 1;
 }
 
+/* SKWINSPX skguidr5.cpp:4555-4591 draws the food/water and ability
+ * indicators after the selected living hero's stat text. The source blits
+ * INTERFACE_GENERAL/2/{4,5} at the expanded rectangles with color key 12. */
+static int dm2_v1_render_hud_status_indicators(DM2_V1_ViewportState *s)
+{
+    uint8_t fields[2];
+    static const uint16_t rect_ids[2] = {0x221u, 0x222u};
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer ||
+        !dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
+        return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i], palette,
+                &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            width <= 0 || height <= 0 ||
+            /* DM2_guidraw_2405_011f uses the source's 16x16 query
+             * dimensions, then inflates by one on every edge. */
+            !dm2_v1_boot_query_blit_rect_details(profile, rect_ids[i],
+                16, 16, &rect, NULL, NULL) ||
+            rect.w <= 0 || rect.h <= 0 || rect.w + 2 > width ||
+            rect.h + 2 > height) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        --rect.x;
+        --rect.y;
+        rect.w += 2;
+        rect.h += 2;
+        /* DRAW_DIALOGUE_PARTS_PICT always starts at source (0,0). */
+        for (int y = 0; y < rect.h; ++y) {
+            int dy = rect.y + y;
+            if (dy < 0 || dy >= dm2_v1_viewport_draw_height(s)) continue;
+            for (int x = 0; x < rect.w; ++x) {
+                int dx = rect.x + x;
+                uint8_t pixel = pixels[y * width + x];
+                if (dx < 0 || dx >= DM2_VP_WIDTH || pixel == 12u) continue;
+                if (pixel >= 16u) {
+                    dm2_v1_asset_free_pixels(pixels);
+                    return 0;
+                }
+                s->framebuffer[dy * s->fb_stride + dx] = palette[pixel];
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    return 1;
+}
+
 static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
 {
     DM2_V1_SkprojectChampion3StatValues stats;
@@ -11381,6 +11442,10 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
                                               draw.stamina.text) ||
         !dm2_v1_render_hud_local_stat_string(s, draw.mana.rect_no,
                                               draw.mana.text)) return 0;
+    /* Towns' native panel has a different presentation path. */
+    if ((profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR) &&
+        !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
 

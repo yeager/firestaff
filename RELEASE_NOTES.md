@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Draw DM2 DOS selected-hero food and ability status indicators.
+
+- Preserve pending CSB FM Towns message rows across multiple line feeds.
+
+- Correct explicit DM1 PC message line feeds at the text origin.
+
 - Bind the DM2 HUD highlight to the source event hero.
 
 - Hide floor objects on diagonal closed DM1 fake walls as in F0172.

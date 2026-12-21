@@ -30174,6 +30174,32 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     return 1;
 }
 
+int dm2_v1_runtime_get_status_indicator_fields(uint8_t *food_water_field,
+                                               uint8_t *ability_field)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_Hero *hero;
+    int index = rt->source_v1e0976 - 1;
+    if (!food_water_field || !ability_field || !rt->source_party_valid ||
+        index < 0 || index >= rt->source_party.heros_in_party ||
+        index >= DM2_MAX_HEROES) return 0;
+    hero = &rt->source_party.hero[index];
+    if (hero->curHP == 0) return 0;
+    /* SKWINSPX v5 skguidr5.cpp:4555-4591: the source compares signed
+     * food/water and the poison flag, but unsigned ability bytes 1..6.
+     * Enhanced abilities and temporary bonuses do not enter these tests. */
+    *food_water_field = (uint8_t)(
+        hero->food >= 0 && hero->water >= 0 && hero->poisoned == 0 ? 4 : 5);
+    *ability_field = 4;
+    for (int a = 1; a < DM2_NUM_ABILITIES; ++a) {
+        if ((uint8_t)hero->ability[a][0] < (uint8_t)hero->ability[a][1]) {
+            *ability_field = 5;
+            break;
+        }
+    }
+    return 1;
+}
+
 int dm2_v1_runtime_select_mac_charsheet_champion(int champion_index) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     if (!rt->source_party_valid || !rt->session_snapshot_valid ||

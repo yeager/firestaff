@@ -273,9 +273,23 @@ static void test_linefeed(void) {
     dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "Before");
     dm1_v1_text_print_linefeed(&state);
 
-    /* After linefeed, cursor should be at column 0 on a new row */
+    /* F0051 delegates to F0047, which resets the explicit line feed. */
     dm1_v1_text_get_cursor(&state, &col, &row);
     ASSERT_EQ(col, 0, "linefeed cursor col");
+}
+
+static void test_linefeed_at_top_left(void) {
+    DM1_V1_TextMessageState state;
+    int col, row;
+
+    dm1_v1_text_init(&state);
+    dm1_v1_text_move_cursor(&state, 0, 0);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "\n\nX");
+    dm1_v1_text_get_cursor(&state, &col, &row);
+    ASSERT_EQ(row, 2, "F0047 advances for both empty line feeds");
+    ASSERT_EQ(col, DM1_V1_TEXT_CHARACTER_WIDTH, "F0047 linefeed cursor");
+    ASSERT_STR_EQ(dm1_v1_text_get_row(&state, 2)->text, "X", "linefeed text");
+    ASSERT_EQ(dm1_v1_text_get_row(&state, 2)->startX, 0, "linefeed text origin");
 }
 
 /* ── Test: Row expiration (F0044) ───────────────────────────────────── */
@@ -677,6 +691,7 @@ int main(void) {
     test_message_segment_colors();
     test_print_character();
     test_linefeed();
+    test_linefeed_at_top_left();
     test_row_expiration();
     test_tick();
     test_scroll_text();
