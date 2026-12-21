@@ -29,10 +29,24 @@ class SurfaceComparisonTest(unittest.TestCase):
         self.assertEqual(counts["capture_only"], 1)
         self.assertEqual(rows[1]["different_nonzero"], 1)
         self.assertEqual(by_owner[42], 1)
+        runs, values = MODULE.captured_only_regions(native, capture, 1)
+        self.assertEqual(runs, [(1, 3, 3)])
+        self.assertEqual(values[0x8005], 1)
+
+    def test_runs_end_at_row_boundary(self):
+        native = bytes(MODULE.WIDTH * MODULE.HEIGHT * 2)
+        capture = bytearray(MODULE.BANK_BYTES * 2)
+        for y, x in ((0, 318), (0, 319), (1, 0), (1, 1)):
+            struct.pack_into(">H", capture, (y * MODULE.STRIDE + x) * 2, 0x8000)
+        runs, values = MODULE.captured_only_regions(native, capture, 0)
+        self.assertEqual(runs, [(0, 318, 319), (1, 0, 1)])
+        self.assertEqual(values[0x8000], 4)
 
     def test_rejects_truncated_inputs(self):
         with self.assertRaises(ValueError):
             MODULE.compare(b"", b"", 0)
+        with self.assertRaises(ValueError):
+            MODULE.captured_only_regions(b"", b"", 0)
         with self.assertRaises(ValueError):
             MODULE.compare(bytes(MODULE.WIDTH * MODULE.HEIGHT * 2),
                            bytes(MODULE.BANK_BYTES * 2), 0, b"")
