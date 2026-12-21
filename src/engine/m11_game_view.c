@@ -59939,6 +59939,13 @@ static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,in
         return DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
             DM1_V1_MOUSE_LIST_PARTY_RESTING_PC34,x,y,buttonMask,NULL,NULL);
     }
+    /* COMMAND.C G0449 tests C070/C071 before the broad inventory panel.
+     * The eye overlaps a champion status parent in the interface route. */
+    if(state->inventoryPanelActive){
+        int control=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INVENTORY_PC34,x,y,buttonMask,NULL,NULL);
+        if(control==70||control==71)return control;
+    }
     /* This existing producer owns G0447's source parents, unlike the
      * flattened presentation routes' C020..C027 status-hand children. */
     if((buttonMask&DM1_V1_BUTTON_LEFT)&&x>=0&&x<=1&&y>=198&&y<=199)return 147;
