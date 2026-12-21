@@ -5932,6 +5932,19 @@ relocated rows from the pinned Ymir capture. Controlled changes exercise masked
 stores and rejection without modifying the image. This checks serialization,
 not the correctness of the projection or a complete frame.
 
+`nexus_v1_scene_project_bound_workspace` loads the renderer workspace, binds
+the source mesh through the relocated directory, projects it and writes back
+the masked results. The caller supplies the scene-to-processing-node mapping
+and expected vertex and face counts. The source and destination may share an
+image. A failed projection or mismatched face index leaves renderer RAM and
+the receipt unchanged. Host scratch may change.
+
+The bound projection probe compares this path with direct projection for 59
+uniquely bound nodes and 532 faces from the pinned title capture. It relocates
+the destination workspace and checks the serialized values and rejection of
+a changed face index. This does not establish the live node mapping or frame
+scheduling.
+
 ### Live node pointer traces
 
 Three Ymir `--debug` runs loaded the same authenticated Japanese state in

@@ -106,3 +106,31 @@ int nexus_v1_scene_projection_workspace_store(uint8_t *ram, size_t size, int ver
     for (size_t i = 0; i < faces; ++i) write32(ram + s[4].start + i * 4, b->flags[i]);
     return 1;
 }
+
+int nexus_v1_scene_project_bound_workspace(
+    const Nexus_V1_SceneTransform *node, const uint8_t *source_memory, size_t source_size,
+    uint32_t directory_address, const Nexus_V1_Level *level, const uint8_t *dgn, int dgn_size,
+    uint8_t *renderer_ram, size_t renderer_size, int verified, uint32_t renderer_node,
+    size_t vertices, size_t faces, const int32_t direction[3],
+    int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
+    int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers,
+    Nexus_V1_DgnStructure3MeshEntryReceipt *receipt)
+{
+    Nexus_V1_DgnStructure3MeshEntryReceipt projected;
+    Nexus_V1_SceneNodeProjectionBuffers bounded;
+    if (!receipt || !node || !buffers || !source_memory || source_size != 0x100000u ||
+        !nexus_v1_scene_projection_workspace_load(renderer_ram, renderer_size, verified,
+            renderer_node, vertices, faces, buffers)) return 0;
+    bounded = *buffers;
+    bounded.projected_vertex_capacity = vertices;
+    bounded.projected_face_capacity = faces;
+    if (!nexus_v1_scene_project_bound_node(node, source_memory, source_size,
+            UINT32_C(0x06000000), directory_address, level, dgn, dgn_size, direction,
+            depth_min, depth_max, scale_x, scale_y, dividend_x, dividend_y, &bounded, &projected) ||
+        projected.vertex_count <= 0 || (size_t)projected.vertex_count != vertices ||
+        projected.face_count <= 0 || (size_t)projected.face_count != faces ||
+        !nexus_v1_scene_projection_workspace_store(renderer_ram, renderer_size, verified,
+            renderer_node, vertices, faces, buffers)) return 0;
+    *receipt = projected;
+    return 1;
+}
