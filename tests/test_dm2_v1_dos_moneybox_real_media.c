@@ -827,9 +827,10 @@ done:
     return ok;
 }
 
-static int test_hud_unscaled_bar_background(DM2_V1_BootProfile *profile,
+static int test_hud_bar_pixels(DM2_V1_BootProfile *profile,
     const DM2_V1_HudPartyState *hud, const uint8_t *frame, int slot,
-    const DM2_V1_InterfaceRect *bar)
+    const DM2_V1_InterfaceRect *bar, const DM2_V1_InterfaceRect *fill,
+    uint8_t fill_color, uint8_t shadow_color)
 {
     DM2_V1_GdatHudM11CommandPlan plan = {0};
     int ok = 0;
@@ -848,7 +849,20 @@ static int test_hud_unscaled_bar_background(DM2_V1_BootProfile *profile,
             for (int x = bar->x; x < bar->x + bar->w; ++x) {
                 uint8_t pixel = cmd->pixels[(y - cmd->destination.y) * cmd->width +
                                              x - cmd->destination.x];
-                if (pixel >= 16 || frame[y * 320 + x] != cmd->palette16[pixel]) ok = 0;
+                uint8_t expected;
+                if (pixel >= 16) { ok = 0; continue; }
+                expected = cmd->palette16[pixel];
+                if (fill && x >= fill->x + 1 && x < fill->x + fill->w + 1 &&
+                    y >= fill->y + 1 && y < fill->y + fill->h + 1)
+                    expected = shadow_color;
+                if (fill && x >= fill->x && x < fill->x + fill->w &&
+                    y >= fill->y && y < fill->y + fill->h)
+                    expected = fill_color;
+                if (frame[y * 320 + x] != expected) {
+                    fprintf(stderr, "HUD pixel slot=%d xy=%d,%d got=%u expected=%u\n",
+                        slot, x, y, frame[y * 320 + x], expected);
+                    ok = 0;
+                }
             }
         break;
     }
@@ -857,8 +871,8 @@ static int test_hud_unscaled_bar_background(DM2_V1_BootProfile *profile,
 }
 
 /* SKProject DM2_DRAW_PLAYER_3STAT_HEALTH_BAR uses the source RAW4
- * rectangles and the champion's color. Verify framebuffer pixels, including
- * the unfilled portion, after a physical HUD composition. */
+ * rectangles and the champion's color. Verify the fill, offset shadow and
+ * visible source pane after a physical HUD composition. */
 static int test_hud_stat_pixels(DM2_V1_BootProfile *profile,
     const DM2_V1_HudPartyState *hud, const uint8_t *frame)
 {
@@ -891,23 +905,10 @@ static int test_hud_stat_pixels(DM2_V1_BootProfile *profile,
             }
             if (bar.x < 0 || bar.y < 0 || bar.x + bar.w > 320 ||
                 bar.y + bar.h > 200) return 0;
-            if (!hero->stat_scale[stat]) {
-                if (!test_hud_unscaled_bar_background(profile, hud, frame, slot, &bar))
-                    return 0;
-                ++checked;
-                continue;
-            }
-            for (int y = bar.y; y < bar.y + bar.h; ++y)
-                for (int x = bar.x; x < bar.x + bar.w; ++x) {
-                    int lit = x >= fill.x && x < fill.x + fill.w &&
-                              y >= fill.y && y < fill.y + fill.h;
-                    if (frame[y * 320 + x] != palette.palette16[lit ? colors[slot] : 0]) {
-                        fprintf(stderr, "HUD pixel slot=%d stat=%d xy=%d,%d lit=%d got=%u expected=%u scale=%u\n",
-                            slot, stat, x, y, lit, frame[y * 320 + x],
-                            palette.palette16[lit ? colors[slot] : 0], hero->stat_scale[stat]);
-                        return 0;
-                    }
-                }
+            if (!test_hud_bar_pixels(profile, hud, frame, slot, &bar,
+                    hero->stat_scale[stat] ? &fill : NULL,
+                    palette.palette16[colors[slot]], palette.palette16[0]))
+                return 0;
             ++checked;
         }
     }

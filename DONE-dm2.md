@@ -1536,6 +1536,15 @@ withdrawal and return, including preservation of the held coin when
 switching the HUD leader. This synthetic case does not establish an authentic
 retail coin transfer. French DOS also passes the same checks using the
 English backup as a cross-edition fixture.
+An original-media DOS-English M11 pointer fixture now uses the saved DB9
+moneybox and DB10 child with a one-coin denomination adjustment made only
+in memory. Event 233 withdraws and redeposits through the live pointer route;
+the cursor and coin counts pass both postconditions. This does not prove an
+unmodified original-executable moneybox transaction.
+The retail DOS HUD pixel assertion now checks the source status pane under
+the unfilled bar and the one-pixel black shadow. That stage passes with the
+local original media; the broader moneybox test later fails in an unrelated
+magic-map fixture at stage 4, so the complete test is not green.
 
 ## 2026-12-15 — New-game spell controls
 

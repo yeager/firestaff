@@ -4531,9 +4531,12 @@ installed Towns media and authentic RAW4 rectangle IDs DD-E2. These checks
 verify source input admission. The authentic DOS archive also contains a real
 moneybox fixture in `data/sksave2.bak`: hero record 3's second hand owns DB9
 `0x2401`, whose chain contains DB10 currency `0x2805` (class2 112). The corpus
-test now asserts that source record chain. A complete deposit/withdrawal has
-not yet been run through the live M11 runtime against this saved state, so
-end-to-end transaction behavior remains unverified. Macintosh and Amiga native
+test now asserts that source record chain. A DOS-English M11 pointer fixture
+changes the saved DB10 child to a one-coin denomination-5 stack only in
+memory, then uses the source event-233 rectangle to withdraw and redeposit
+it. The cursor and coin-count postconditions pass. The unmodified retail
+transaction, DB9/DB10 byte postconditions, hero weight and other denominations
+remain unverified. Macintosh and Amiga native
 moneybox event owners are authenticated from their retail binaries, but their
 six RAW4 zones resolve at y=220 below M11's 320x200 surface, so those routes
 remain disabled. M11 currently checks Mac/Amiga hand actions, six arrow
@@ -4543,6 +4546,10 @@ and Towns M11 input routes are closed at the routing level.
 Keep gameplay parity partial for DOS and SPX v4/v5, and keep Macintosh, Amiga
 and Mega CD partial, until their distinct input owners and original-media
 transaction state are verified.
+The broader DOS moneybox real-media regression now passes its corrected HUD
+pane comparison but fails the later magic-map fixture at stage 4 (`changed=0`).
+Investigate that separate framebuffer parity gap before treating the full
+regression as green.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:
