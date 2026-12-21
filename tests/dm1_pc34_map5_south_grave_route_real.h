@@ -11,7 +11,8 @@
 #define SG_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"South grave: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 #include "dm1_pc34_map5_south_grave_return_real.h"
 #include "dm1_pc34_map5_south_grave_recovery_real.h"
-static int dm1sg_button_approach(M11_GameViewState *s,int gx,int gy,int gd)
+static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd);
+static int dm1sg_button_approach(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
 {
  static const int ring[8][2]={{17,21},{18,21},{19,21},{19,22},{19,23},{18,23},{17,23},{17,22}};int direction=1;
  for(int decision=0;decision<64&&!pose(s,5,gx,gy,gd);decision++){
@@ -24,7 +25,12 @@ static int dm1sg_button_approach(M11_GameViewState *s,int gx,int gy,int gd)
     int dx=s->world.party.mapX-ring[k][0],dy=s->world.party.mapY-ring[k][1];if(dx<0)dx=-dx;if(dy<0)dy=-dy;
     if(dx+dy<distance){nearest=k;distance=dx+dy;}
    }
-   SG_REQUIRE(nearest>=0&&dm1rr_walk(s,ring[nearest][0],ring[nearest][1],s->world.party.direction),"ordinary C04-aware movement reaches the nearest actual empty lure-ring square");continue;
+   if(nearest>=0){SG_REQUIRE(dm1rr_walk(s,ring[nearest][0],ring[nearest][1],s->world.party.direction),"ordinary C04-aware movement reaches the nearest actual empty lure-ring square");continue;}
+   int staged=0;for(int k=0;k<8&&!staged;k++)if(dm1m4_group(s,5,ring[k][0],ring[k][1])<0){
+    fprintf(stderr,"South ring blocked direct path; fresh F0702 group-aware staging toward %d,%d GT%u\n",ring[k][0],ring[k][1],s->world.gameTick);
+    staged=dm1sg_wait_route(s,fb,ring[k][0],ring[k][1],s->world.party.direction);
+   }
+   SG_REQUIRE(staged,"actual empty southern ring square is reachable after a bounded native-group-aware replan");continue;
   }
   int next=(at+direction+8)%8;
   if(dm1m4_group(s,5,ring[next][0],ring[next][1])>=0){direction=-direction;next=(at+direction+8)%8;}
@@ -87,6 +93,7 @@ static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy
  static const int moves[4]={MOVE_RIGHT,MOVE_FORWARD,MOVE_LEFT,MOVE_BACKWARD};
  static const M12_MenuInput inputs[4]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_DOWN};
  for(int tick=0;tick<256;tick++){
+  SG_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s),"the native movement cooldown settles before each fresh southern F0702 projection");
   if(pose(s,5,gx,gy,gd))return 1;
   if(dm1rr_one(s,gx,gy,gd,0)){if(dm1rr_walk(s,gx,gy,gd))return 1;SG_REQUIRE(dm1wt_poison(s),"a changed native obstruction leaves the campaign state live for a fresh route plan");continue;}
   int best=-1,bestDistance=INT_MAX;struct MovementResult_Compat edge,selected;
@@ -94,7 +101,8 @@ static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy
    unsigned char tile=s->world.dungeon->tiles[5].squareData[edge.newMapX*s->world.dungeon->maps[5].height+edge.newMapY];int element=tile>>5;
    if(dm1m4_group(s,5,edge.newMapX,edge.newMapY)>=0||element==DUNGEON_ELEMENT_STAIRS||(element==DUNGEON_ELEMENT_PIT&&(tile&8)&&!(tile&1))||(element==DUNGEON_ELEMENT_TELEPORTER&&(tile&8)))continue;
    int dx=edge.newMapX-gx,dy=edge.newMapY-gy;if(dx<0)dx=-dx;if(dy<0)dy=-dy;
-   if(dx+dy<bestDistance){best=k;bestDistance=dx+dy;selected=edge;}
+   int currentDistance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy);
+   if(dx+dy<currentDistance&&dx+dy<bestDistance){best=k;bestDistance=dx+dy;selected=edge;}
   }
   if(best<0){
    int fought=0;
@@ -159,7 +167,7 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
  if(!dm1rr_one(s,19,20,3,0)&&dm1rr_one(s,20,23,0,0)){order[0]=1;order[1]=0;}
  fprintf(stderr,"South actual accessible-button order%d,%d ANDinitial3 GT%u\n",buttons[order[0]][0],buttons[order[1]][0],s->world.gameTick);
  for(int n=0;n<2;n++){
-  const int *b=buttons[order[n]];int bit=b[0]==170?0:1;SG_REQUIRE(dm1sg_button_approach(s,b[1],b[2],b[3])&&s->world.things->sensors[b[0]].sensorType==1&&s->world.things->sensors[b[0]].targetMapX==21&&s->world.things->sensors[b[0]].targetMapY==24&&s->world.things->sensors[b[0]].targetCell==bit,"actual source button selects only the two required AND bits");
+  const int *b=buttons[order[n]];int bit=b[0]==170?0:1;SG_REQUIRE(dm1sg_button_approach(s,fb,b[1],b[2],b[3])&&s->world.things->sensors[b[0]].sensorType==1&&s->world.things->sensors[b[0]].targetMapX==21&&s->world.things->sensors[b[0]].targetMapY==24&&s->world.things->sensors[b[0]].targetCell==bit,"actual source button selects only the two required AND bits");
   int wx=b[0]==170?18:20,wy=b[0]==170?20:22,wallCell=(s->world.party.direction+2)&3;
   int actualCellOwner=0;unsigned short wallThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,5,wx,wy);
   for(int guard=0;guard<32&&wallThing!=THING_NONE&&wallThing!=THING_ENDOFLIST;guard++,wallThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,wallThing))actualCellOwner|=wallThing==(unsigned short)((wallCell<<14)|(THING_TYPE_SENSOR<<10)|b[0]);

@@ -30,6 +30,21 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 southern grave and third Iron (2026-12-21)
+
+The continuous original-media replay uses source movement-gate waits and
+strictly goal-improving F0702 edges at the southern ring. When original
+group43 blocks `(17,22)`, ordinary IAIDO Katana action25 produces native
+attack receipts: 81 to 33 HP, damage48 at T32835, then 33 to 0 HP, damage40
+at T32856. Public movement reaches both original wall buttons; their
+separate bits toggle AND166, whose native output opens the key passage.
+The third original Iron282E, icon176 and raw payload0089, moves from its
+original floor stack through the cursor to inventory. All three distinct Iron
+lifetimes retain unique ownership. The southern route passes at T32905 with
+HP 68/67/35. The later Timed Solid route stops at T33240 on map 5 `(21,7,N)`
+with HP 68/67/30, before claiming the Solid key. Full normal-resource
+completion remains open.
+
 ## Normal-resource PC34 southern Door72 checkpoint (2026-12-21)
 
 A continuous original-media replay solves the four-alcove Riddle Room, then
@@ -41,8 +56,8 @@ input places IAIDO in front without advancing dungeon time or RNG. At
 REST with native mana 7/14/12 and an available Des Ven caster. It opens the
 original Door72 through the visible button and reaches T32831 with all three
 alive, HP 68/66/36. Native group443 then occupies `(17,22)` and blocks the
-existing southern ring approach. The third Iron key remains unclaimed; the
-continuous campaign test exits 1 at this later requirement.
+prior southern ring approach. The subsequent source-paid retirement and
+third-Iron passage are verified in the newer checkpoint above.
 
 ## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
 
@@ -56,7 +71,7 @@ Coin127 retain one original owner each across the handoff. The same normal
 run places all four original riddle icons in their native alcoves; source
 counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
 The subsequent southern grave/third-Iron route has a later verified checkpoint
-above, but does not establish the next key or a complete campaign.
+above, but does not establish the Solid key or a complete campaign.
 
 ## Normal-resource PC34 TP54 crossing (2026-12-21)
 

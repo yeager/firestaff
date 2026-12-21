@@ -1,13 +1,23 @@
+## Normal-resource PC34 Timed Solid frontier (2026-12-21)
+
+The continuous original-media replay retires southern group43 with two
+native Katana attack receipts (81 to 33 to 0 HP), toggles the two original
+AND166 inputs, and picks up the third uniquely owned Iron282E at T32905.
+It then reaches map 5 `(21,7,N)` at T33240 with HP 68/67/30. The current
+Timed Solid controller cycles between pad positions while Door131 and the
+teleporter windows change; no original Solid key is claimed. Replan against
+the live clock and pad state with ordinary movement before extending the
+normal-resource campaign checkpoint.
+
 ## Normal-resource PC34 southern ring obstruction (2026-12-21)
 
 The continuous original-media replay transfers an original backpack item to
 make room for paid Vi, raises IAIDO from 51 to 66 HP, applies native F0070
 formation, and opens map 5 Door72 with public input. It reaches `(15,22,E)`
 at T32831 with HP 68/66/36. Live group443 occupies `(17,22)`, cutting off
-the existing empty-ring route to the two southern wall buttons. Replan or
-fight this native obstruction through ordinary input before claiming AND166
-or the third Iron key. No resource or dungeon-state write is part of this
-normal-resource checkpoint.
+the prior empty-ring route to the two southern wall buttons. Its native
+retirement and the third Iron are verified in the newer checkpoint above.
+No resource or dungeon-state write is part of this normal-resource route.
 
 ## Normal-resource PC34 corridor after TP54 (2026-12-21)
 
