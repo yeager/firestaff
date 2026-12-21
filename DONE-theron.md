@@ -1,3 +1,8 @@
+## 2026-12-21 — compare native facing selection and collision gate
+
+Two authentic JP captures per path verify 121 transitions to $C4DC
+and 123 transitions to $C4E0, including CPU, MPR, main RAM and final CD RAM.
+
 ## 2026-12-21 — extend regional row and caller handoffs
 
 Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8

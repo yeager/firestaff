@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify native Theron facing selection and collision gate against authentic JP captures.
+
 - Verify the native Theron facing return against authentic JP captures.
 
 - Verify the native Theron facing handoff against authentic JP captures.

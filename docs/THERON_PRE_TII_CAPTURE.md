@@ -147,3 +147,17 @@ Set `FIRESTAFF_THERON_POSTRETURN_CAPTURE_DIR` to a private directory with
 The `theron_v1_native_postreturn` test shares the post-lookup comparator.
 Two authentic captures verify 115 transitions through $5104 to $C4A3,
 including CPU, MPR, main RAM and final physical CD RAM.
+
+## Facing selection and collision gate
+
+Apply the facing-select and collision-gate diagnostic patches after the
+post-return patch. Set `FIRESTAFF_THERON_FACING_SELECT_CAPTURE_DIR` to
+the private directory containing `select1.bin` and `select2.bin`.
+Set `FIRESTAFF_THERON_COLLISION_GATE_CAPTURE_DIR` to the directory
+containing `gate1.bin` and `gate2.bin`. Both tests also require the
+original JP ISO in `FIRESTAFF_THERON_TRACK02_JP_ISO`.
+
+The facing selection comparison covers 121 transitions to $C4DC.
+The collision gate covers 123 transitions to $C4E0. Both compare CPU,
+MPR and main RAM at every boundary and physical CD RAM at the end.
+The latter reaches the timed scene handoff.

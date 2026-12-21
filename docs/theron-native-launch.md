@@ -2,6 +2,8 @@
 
 ## Current verification status
 
+Authentic JP captures verify 121 native transitions through facing selection to $C4DC and 123 to the collision gate at $C4E0. CPU, MPR, main RAM and final physical CD RAM match.
+
 Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8 frame 3143 with zero position changes. The native JP row setup and first clocked transfer and the US clip caller have focused bridge coverage.
 
 Two authentic JP captures verify 115 native transitions through $5104 to $C4A3, including CPU, MPR, main RAM and final physical CD RAM.

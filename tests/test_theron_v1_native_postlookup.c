@@ -10,7 +10,7 @@
 #include <string.h>
 #define SIZE 8214u
 #define CD_SIZE 262144u
-#define MAX 128u
+#define MAX 192u
 static unsigned char raw[8+2*CD_SIZE+MAX*SIZE], ram[8192], cd[CD_SIZE], backup[2048];
 static int fail(const char *s) { fprintf(stderr,"%s\n",s); return 1; }
 int main(int argc,char **argv)
@@ -45,7 +45,8 @@ int main(int argc,char **argv)
  unsigned final_pc=last[0]|(last[1]<<8);
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
-     final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3))
+     final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -71,12 +72,14 @@ int main(int argc,char **argv)
   if(pc==lookup.lookup_pc && phase==1) phase=2;
   if(pc==0xc332 && phase==3) phase=4;
   if(pc==0xc48e && phase==4) phase=5;
+  if(pc==0xc4a3 && phase==5) phase=6;
+  if(pc==0xc4dc && phase==6) phase=7;
   if(phase==4) {
    TheronV1NativeMainInitResult result=theron_v1_native_main_init_step(
        &main_source,&main_state,&bus,&cpu,&cycles);
    if(result!=THERON_MAIN_INIT_STEP || !cycles) return fail("native main select rejected step");
    boundary=cpu.pc==final_pc;
-  } else if(phase==5) {
+  } else if(phase==5 || phase==6 || phase==7) {
    if(!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) || !cycles)
     return fail("native facing handoff rejected step");
    boundary=cpu.pc==final_pc;
