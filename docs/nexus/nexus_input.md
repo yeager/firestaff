@@ -203,6 +203,9 @@ spells, combat, sensors, doors, and level transitions remain fail-closed.
 In a loaded Nexus dungeon, Space toggles Firestaff's host pause when the
 hand pointer is off. With the pointer active, the action key selects the
 movement pad under it. A paused session can still be resumed with Space.
+F maps to Saturn Start during gameplay and toggles pause in either pointer
+mode. Holding F does not repeatedly toggle pause. Resuming preserves the
+hand-pointer mode and its position.
 Ymir evidence
 records that retail Start displays the `PAUSE` overlay. A controlled Ymir
 replay from that paused checkpoint pressed Start once more and returned to the
@@ -564,6 +567,9 @@ are inside the host surface. Native presentation maps window input directly
 to the 320×224 image. Pointer travel uses the observed gameplay cursor
 bounds of 0,0 through 313,219, including the upper HUD. The indexed fallback
 remains 320×200. The host uses its existing keyboard repeat schedule.
+Desktop mouse motion also shows the source-bound cursor during gameplay when
+keyboard pointer mode is off. Moving the mouse leaves keyboard movement mode
+unchanged. Startup menus retain their own pointer handling.
 Other runtime modes may use different cursor bounds. Pointer actions remain gated.
 
 ## Ymir scheduled mouse port verification
@@ -750,3 +756,19 @@ directory and `FIRESTAFF_NEXUS_PITCH_RELEASE_CAPTURE_ROOT` to the
 pitch-release evidence directory. The command trace and WRAM come from
 separate captures of the same input sequence. Their matching frame geometry
 and depth are checked by the diagnostic.
+
+The hand pointer owns directional input while active. Opening it during a
+camera tilt still allows the pitch to return to neutral on video edges.
+The optional `tests/test_nexus_v1_runtime_pitch_pointer.sh` regression uses
+Xvfb and xdotool to send physical keyboard events to the debug retail scene.
+It requires the same capture variables as the runtime camera input test and
+checks the pitch at both pointer toggles. It also sends F twice with the
+hand pointer active and checks both accepted pause actions.
+
+`tests/test_nexus_v1_runtime_mouse_hold.sh` exercises a physical primary-button
+hold on the movement pad and checks that repeats stop after release. With
+`--debug`, accepted held actions emit `pointer-hold` receipts at the mapped
+source coordinates. The test uses an isolated Xvfb display and the same retail
+capture variables as the camera input test.
+The unavailable native event-stream notice is emitted once per launch, which
+keeps long Nexus debug sessions from repeatedly logging the same limitation.

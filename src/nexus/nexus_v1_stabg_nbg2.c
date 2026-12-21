@@ -7,6 +7,137 @@ static unsigned stabg_word(const uint8_t *p)
     return ((unsigned)p[0] << 8U) | p[1];
 }
 
+static uint32_t stabg_long(const uint8_t *p)
+{
+    return ((uint32_t)stabg_word(p) << 16) | stabg_word(p + 2);
+}
+
+int nexus_v1_stabg_nbg2_initialize_names(const uint8_t *dm, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    const uint32_t vdp2_base = UINT32_C(0x25e00000);
+    uint32_t destination, name;
+    size_t offset, i;
+    /* 060380bc selects layer two. 060380d4 clears its first 64 bytes,
+     * then 060380f8..06038104 fills 0x1000 bytes with the name at
+     * 0604b948 through the 06027ce0 longword fill routine. */
+    if (!verified || !dm || size < 0x3b94cu || !vram || vram_size != 0x80000u ||
+        stabg_word(dm + 0x280d4) != 0xd336u ||
+        stabg_word(dm + 0x280d6) != 0xe540u ||
+        stabg_word(dm + 0x280f8) != 0x954fu ||
+        stabg_word(dm + 0x28104) != 0x422bu ||
+        stabg_word(dm + 0x2819a) != 0x1000u ||
+        stabg_word(dm + 0x17ce8) != 0x2762u ||
+        stabg_word(dm + 0x17cee) != 0x8ffbu) return 0;
+    destination = stabg_long(dm + 0x3b90c);
+    name = stabg_long(dm + 0x3b948);
+    if (destination < vdp2_base || destination - vdp2_base > vram_size - 0x1000u)
+        return 0;
+    offset = destination - vdp2_base;
+    if (offset != 0x60000u) return 0;
+    for (i = 0; i < 0x1000u; i += 4) {
+        vram[offset + i] = (uint8_t)(name >> 24);
+        vram[offset + i + 1] = (uint8_t)(name >> 16);
+        vram[offset + i + 2] = (uint8_t)(name >> 8);
+        vram[offset + i + 3] = (uint8_t)name;
+    }
+    return 1;
+}
+
+int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t size,
+    int verified, size_t count, uint8_t *vram, size_t vram_size)
+{
+    uint32_t name;
+    size_t i;
+    if (!verified || !dm || size < 0x3b94cu || !vram || vram_size != 0x80000u ||
+        count > NEXUS_STABG_NBG2_MAX_SLOTS) return 0;
+    name = stabg_long(dm + 0x3b948);
+    for (i = 0; i < 0x1000u / 4u; ++i) {
+        size_t row = i / 64u, column = i % 64u;
+        if (row < 6u && column >= 1u && column < 1u + count * 8u) continue;
+        if (stabg_long(vram + 0x60000u + i * 4u) != name) return 0;
+    }
+    return nexus_v1_stabg_nbg2_initialize_names(dm, size, verified, vram, vram_size);
+}
+
+const uint8_t *nexus_v1_stabg_nbg2_tiles(const Nexus_UI_Manager *manager)
+{
+    const Nexus_UI_Surface *surface;
+    if (!manager || !manager->stabg_tiles) return NULL;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return NULL;
+    return manager->stabg_tiles->tiles;
+}
+
+int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
+    uint8_t *vram, size_t vram_size)
+{
+    const uint8_t *tiles = nexus_v1_stabg_nbg2_tiles(manager);
+    if (!tiles || !vram || vram_size != 0x80000U) return 0;
+    memcpy(vram + 0x64000U, tiles, 791U * 64U);
+    return 1;
+}
+
+int nexus_v1_stabg_nbg2_initialize_stat_palette(const Nexus_UI_Manager *manager,
+    uint8_t *cram, size_t cram_size)
+{
+    const Nexus_UI_Surface *surface;
+    unsigned slot, entry;
+    if (!nexus_v1_stabg_nbg2_tiles(manager) || !cram || cram_size != 4096U)
+        return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    for (slot = 1; slot <= 4; ++slot) for (entry = 1; entry <= 3; entry += 2) {
+        unsigned index = slot * 16U + entry;
+        uint16_t color = surface->source_palette_bgr555[index];
+        cram[index * 2U] = (uint8_t)(color >> 8);
+        cram[index * 2U + 1U] = (uint8_t)color;
+    }
+    return 1;
+}
+
+int nexus_v1_stabg_nbg2_upload_retail(const Nexus_UI_Manager *manager,
+    const int *maps, size_t count, uint8_t *vram, size_t vram_size,
+    uint8_t *cram, size_t cram_size, uint32_t page)
+{
+    const uint32_t base = 0x64000u;
+    const Nexus_UI_StabgTiles *tiles;
+    const Nexus_UI_Surface *surface;
+    uint8_t used[256] = {0};
+    size_t slot, cell, pixel;
+    if (!manager || !(tiles = manager->stabg_tiles) || !maps || !count || count > 4U ||
+        !vram || vram_size != 0x80000U || !cram || cram_size != 4096U ||
+        page != 0x60000U || stabg_long(vram + page) != 0x00003200u ||
+        memcmp(vram + base, tiles->tiles, sizeof(tiles->tiles))) return 0;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
+    for (slot = 0; slot < count; ++slot) {
+        if (maps[slot] < 1 || maps[slot] > 8) return 0;
+        for (cell = 0; cell < 48U; ++cell) {
+            unsigned tile = (tiles->cells[maps[slot] - 1][cell] >> 1U) & 0x7ffU;
+            if (tile >= 791U) return 0;
+            for (pixel = 0; pixel < 64U; ++pixel) used[tiles->tiles[tile * 64U + pixel]] = 1;
+        }
+    }
+    for (slot = 0; slot < count; ++slot) for (cell = 0; cell < 48U; ++cell) {
+        unsigned source = tiles->cells[maps[slot] - 1][cell];
+        unsigned tile = (source >> 1U) & 0x7ffU;
+        unsigned address = (base + tile * 64U) >> 5U;
+        size_t offset = page + ((cell / 8U) * 64U + 1U + slot * 8U + cell % 8U) * 4U;
+        vram[offset] = source & 0x4000U ? 0x40U : 0U;
+        vram[offset + 1U] = 0;
+        vram[offset + 2U] = (uint8_t)(address >> 8U);
+        vram[offset + 3U] = (uint8_t)address;
+    }
+    for (pixel = 1; pixel < 256U; ++pixel) if (used[pixel]) {
+        uint16_t color = surface->source_palette_bgr555[pixel];
+        cram[pixel * 2U] = (uint8_t)(color >> 8U);
+        cram[pixel * 2U + 1U] = (uint8_t)color;
+    }
+    return 1;
+}
+
 int nexus_v1_stabg_nbg2_detect_panels(const Nexus_UI_Manager *manager,
     const uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
     uint32_t page, size_t *count, int *leader)

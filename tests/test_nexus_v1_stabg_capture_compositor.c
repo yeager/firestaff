@@ -131,6 +131,15 @@ static int test_retail_maps(void)
                 ((uint32_t)source[17] << 16U) |
                 ((uint32_t)source[18] << 8U) | source[19];
             size_t row, col;
+            for (row = 0; ok && row < 256U; ++row) {
+                uint16_t color = (uint16_t)source[palette_offset + row * 2U] |
+                    ((uint16_t)source[palette_offset + row * 2U + 1U] << 8U);
+                uint32_t expected = 0xff000000U |
+                    ((uint32_t)(color & 31U) << 19U) |
+                    ((uint32_t)((color >> 5U) & 31U) << 11U) |
+                    ((uint32_t)((color >> 10U) & 31U) << 3U);
+                ok = manager.surfaces[NEXUS_SURFACE_STABG].source_palette_rgba[row] == expected;
+            }
             memset(rgba, 0x5a, sizeof(rgba));
             ok = !nexus_ui_stabg_composite_panel_rgba(&manager, 1, rgba,
                     sizeof(rgba) - 1U, 320U, 224U, 8U, 0U) &&

@@ -1,4 +1,6 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_vdp2_normal_maps.h"
+#include "nexus_v1_vdp2_normal_format.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -82,23 +84,36 @@ int nexus_v1_vdp2_scene_project_nbg0_format(
     const uint8_t *ram, size_t ram_size, int verified,
     uint8_t *registers, size_t registers_size)
 {
-    const uint8_t *config;
-    uint16_t character, pattern, plane;
-    if (!ram || ram_size != 0x100000U || !verified ||
-        !registers || registers_size < 0x120U) return 0;
-    /* 06038794 selects the NBG0 configuration at 06080AF8.
-     * 060846F2, selector 4, writes CHCTLA, PNCN0 and PLSZ. */
-    config = ram + 0x80af8U;
-    character = (uint16_t)((bus_word(registers + 0x28U) & 0xff80U) |
-        (config[1] & 1U) | ((config[6] & 1U) << 1U) |
-        ((config[4] & 3U) << 2U) | ((config[5] & 7U) << 4U));
-    pattern = (uint16_t)((bus_word(config + 10U) & 0x3fffU) |
-        ((config[2] & 1U) << 15U) | ((config[8] & 1U) << 14U));
-    plane = (uint16_t)((bus_word(registers + 0x3aU) & 0xfffcU) | (config[3] & 3U));
-    store_bus_word(registers + 0x28U, character);
-    store_bus_word(registers + 0x30U, pattern);
-    store_bus_word(registers + 0x3aU, plane);
-    return 1;
+    return nexus_v1_vdp2_normal_format_0(ram, ram_size, verified, registers, registers_size);
+}
+
+int nexus_v1_vdp2_scene_project_nbg1_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    return nexus_v1_vdp2_normal_format_1(ram, ram_size, verified, registers, registers_size);
+}
+
+int nexus_v1_vdp2_scene_project_nbg2_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    return nexus_v1_vdp2_normal_format_2(ram, ram_size, verified, registers, registers_size);
+}
+
+int nexus_v1_vdp2_scene_project_nbg3_format(
+    const uint8_t *ram, size_t ram_size, int verified,
+    uint8_t *registers, size_t registers_size)
+{
+    return nexus_v1_vdp2_normal_format_3(ram, ram_size, verified, registers, registers_size);
+}
+
+int nexus_v1_vdp2_scene_project_nbg01_maps(
+    const uint8_t *ram, size_t ram_size, int verified, unsigned layer,
+    uint8_t *registers, size_t registers_size)
+{
+    return nexus_v1_vdp2_normal_maps(ram, ram_size, verified, layer,
+                                     registers, registers_size);
 }
 
 static uint32_t rgb555(uint16_t word)

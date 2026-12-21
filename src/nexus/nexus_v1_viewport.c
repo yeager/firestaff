@@ -102,6 +102,7 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
         !binding->transforms || !binding->transform_capacity || !binding->frame ||
         !binding->hud || !binding->workspace->queue)) return 0;
     vp->source_scene = binding;
+    vp->render_state_valid = 0;
     memset(&vp->depth_history, 0, sizeof(vp->depth_history));
     vp->source_scene_frame_valid = 0;
     vp->source_scene_status = binding ? NEXUS_VIEWPORT_SCENE_WAITING : NEXUS_VIEWPORT_SCENE_UNBOUND;
@@ -113,6 +114,56 @@ int nexus_viewport_bind_gameplay_scene(Nexus_Viewport *vp,
 int nexus_viewport_source_scene_ready(const Nexus_Viewport *vp)
 {
     return vp && vp->source_scene && vp->source_scene_frame_valid == 1;
+}
+
+static void viewport_hud_state(Nexus_V1_HudVisualState *state, const Nexus_V1_Engine *engine)
+{
+    const Nexus_V1_ChampionPool *pool = &engine->champions;
+    memset(state, 0, sizeof(*state));
+    state->count = pool->party_count;
+    state->leader = pool->leader_index;
+    state->dash = engine->mechanics && engine->mechanics->saturn_dash &&
+        engine->hud_dash_icon_bound;
+    if (pool->party_count < 0 || pool->party_count > NEXUS_MAX_PARTY) return;
+    for (int slot = 0; slot < pool->party_count; ++slot) {
+        int index = pool->party[slot];
+        int *values = state->slots[slot];
+        values[0] = index;
+        if (index < 0 || index >= pool->champion_count || index >= NEXUS_MAX_CHAMPIONS) continue;
+        const Nexus_V1_Champion *c = &pool->champions[index];
+        values[1] = c->health; values[2] = c->max_health;
+        values[3] = c->stamina; values[4] = c->max_stamina;
+        values[5] = c->mana; values[6] = c->max_mana;
+        values[7] = c->portrait_index; values[8] = c->alive;
+    }
+}
+
+int nexus_viewport_hud_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *engine)
+{
+    Nexus_V1_HudVisualState state;
+    if (!vp || !vp->source_scene || !engine) return 0;
+    if (!vp->render_state_valid) return 1;
+    viewport_hud_state(&state, engine);
+    return memcmp(&state, &vp->hud_state, sizeof(state)) != 0;
+}
+
+static void viewport_pose_state(Nexus_V1_ViewportPoseState *state, const Nexus_V1_Engine *engine)
+{
+    memset(state, 0, sizeof(*state));
+    state->bound = engine->game.saturn_live_pose_bound;
+    if (!state->bound) return;
+    memcpy(state->placement, engine->game.saturn_live_placement, sizeof(state->placement));
+    state->height = engine->game.saturn_live_height;
+    state->heading = engine->game.saturn_live_heading;
+}
+
+int nexus_viewport_pose_changed(const Nexus_Viewport *vp, const Nexus_V1_Engine *engine)
+{
+    Nexus_V1_ViewportPoseState state;
+    if (!vp || !vp->source_scene || !engine) return 0;
+    if (!vp->render_state_valid) return 1;
+    viewport_pose_state(&state, engine);
+    return memcmp(&state, &vp->pose_state, sizeof(state)) != 0;
 }
 
 void nexus_viewport_invalidate_gameplay_scene(Nexus_Viewport *vp)
@@ -216,6 +267,9 @@ static void viewport_render_bound_gameplay(Nexus_Viewport *vp, Nexus_V1_Engine *
             &vp->depth_history))
     {
         vp->source_scene_frame_valid = 1;
+        viewport_hud_state(&vp->hud_state, engine);
+        viewport_pose_state(&vp->pose_state, engine);
+        vp->render_state_valid = 1;
         viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_READY);
     }
     else viewport_scene_status(vp, engine, NEXUS_VIEWPORT_SCENE_RENDER_REJECTED);

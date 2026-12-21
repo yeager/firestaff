@@ -52,6 +52,19 @@ def main():
     if m.stores != expected_stores:
         raise ValueError("Title initialization flag stores differ")
     print("PASS: title angle and scene gate initialization stores")
+    # The title frame update copies the live slot's angle plus the scene
+    # offset to the second light word before the direct light setup call.
+    for offset in (None, 0x8001, 0xffff):
+        m = AngleMachine(ram)
+        m.r[8] = 0x0606455c
+        slot = m.read(0x06064568, 4)
+        if offset is not None:
+            m.write(0x060494e4, 2, offset)
+        expected = (m.read(slot + 16, 2) + m.read(0x060494e4, 2)) & 0xffff
+        m.run(0x060114d0, {0x060114e0})
+        if m.stores != [(0x060114de, 0x0604be32, 2, expected)]:
+            raise ValueError("Title light angle update differs")
+    print("PASS: title light angle uses the live slot and wraps the scene offset")
     for mode, boundary in ((0,0x06011100),(1,0x06011140),
                            (2,0x06011120),(3,0x0601112c)):
         m = AngleMachine(ram)

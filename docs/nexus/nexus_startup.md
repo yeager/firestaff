@@ -3641,6 +3641,50 @@ TVMD. Unsupported stepper state is rejected atomically. The sequence
 continues to return `renderer_permitted=0`. Pixel-exact parity for a complete
 scene still requires an independent framebuffer comparison.
 
+### Publishing the scene texture bank
+
+`nexus_v1_title_scene_publish_graph` constructs the radius-five title traversal
+pool, relocates the retail Structure3 directory and binds the static root in
+high work RAM. The caller supplies the allocated addresses and the two
+initialized built-in meshes. The real-data test compares the root and all 61
+traversal records with Ymir. The directory loader also applies the SH-2 mesh
+word and conditional face material relocations. All 19 retail mesh headers
+and their face rows are compared with the captured RAM. Built-in mesh
+construction remains a separate initialization step.
+
+`nexus_v1_title_scene_publish_grid_meshes` generates the two built-in mesh
+headers, floor vertices, face material words and normals from the retail grid
+and loaded material flags. The supported title window has no ceiling faces.
+The caller supplies the allocations. The real-data test compares both headers,
+484 vertices, 121 faces and 121 normals against Ymir.
+
+`nexus_v1_title_scene_publish_live_graph` combines the mesh and traversal
+publication in one transaction. It derives the radius-five window from the
+live position at `06097088` and checks the supplied allocation ranges for
+overlap. The material state and allocation addresses must already be present.
+
+`nexus_v1_scene_load_work_ram` loads the verified DGN texture bank using the
+live header, palette base and initialized VDP1 free list. It publishes the
+descriptors, the first 32 grid flags, the source counts and the allocator head
+to work RAM. The caller establishes the scene boundary and owns both memory
+images. Failure leaves both images unchanged.
+
+The title real-data test reconstructs the allocation boundary from the first
+captured descriptor and compares all 82 generated descriptors, the counts and
+the grid flags against Ymir. The preceding VRAM allocations still require their
+own source initialization.
+
+`nexus_v1_title_scene_bootstrap_loaded` composes the initial pose, texture
+load and live graph publication in a single transaction. The caller supplies
+the preceding allocator state, descriptor prefix, grid flags, VDP1 VRAM and
+scene allocation addresses. The program copy covers the descriptor table and
+resource counters, so the composition restores the caller's live loader
+state before loading the level bank. Failure preserves both memory images.
+The real-data test compares the full result with the independently executed
+stages. Its initial pose differs from the later captured graph position, so
+the graph is checked at the position produced by the bootstrap. This entry
+point still requires earlier title allocations.
+
 ### VDP1 scene pool initialization
 
 The retail initializer at SH-2 `060830d4..06083198` derives the pool
@@ -3666,6 +3710,63 @@ from an already verified `DM.BIN` and checks the caller instructions and
 literals. The pointer in R4 is transient. `06095204` is initialized
 as a buffer selector and later toggled, so it cannot identify the header.
 This title comparison does not establish a gameplay header owner.
+
+`nexus_v1_scene_title_pool_layout_initialize` reproduces the title caller's
+work-RAM stores from the retail header. It requires the VDP1 bus base at
+`06095200` and preserves the intervening pointer slots. The title bootstrap
+sets that platform address and initializes the layout before staging the
+terrain. The real-data test compares the resulting fields with the Ymir
+snapshot. VRAM allocation and subsequent texture uploads remain separate.
+The initializer also restores the header pointer globals and the four table
+indices at `0609522c`, `06095234`, `0609523c` and `06095244`. These indices
+are checked against the title snapshot in the real-data test.
+
+The bootstrap also initializes the depth accumulator and derives the bucket
+shift from the pool count at `060951bc`. `nexus_v1_scene_depth_begin` follows
+the word shifts at `060890ac..060890da`. The title test checks the resulting
+count and shift against the Ymir snapshot. Traversal must subsequently update
+the depth bounds before the renderer context is initialized.
+The SH-2 verifier also compares the complete native initialization result for
+six pool counts, including the zero and high-bit cases.
+
+`nexus_v1_scene_context_initialize` resets the depth accumulator after
+the caller has copied the completed bounds to `060970C8/CC`, calculates
+the shift and publishes the renderer pointers. The
+`verify_nexus_title_render_context_sh2.py` verifier runs the bounded retail
+instructions and compares the complete native RAM result for four depth
+inputs. The caller still owns traversal and the bounds-copy boundary.
+`nexus_v1_scene_depth_store_endpoints` reproduces the signed lower and
+upper selections at `06089E32..06089E8C`. The same verifier checks both
+stores against SH-2 using captured bounds and signed edge cases. The live
+traversal still supplies the four candidate endpoints.
+`nexus_v1_scene_context_finalize` copies the completed endpoints or the
+saved override pair at `060970B8/BC` into the renderer bounds. The verifier
+compares both paths against the retail instructions. Invalid depth bounds
+or a shift base outside the supported range leave RAM unchanged.
+
+A separate Ymir `--debug` capture from the Japanese retail save state
+records 61 lower and upper endpoint stores. Run
+`python3 scripts/verify_nexus_ymir_depth_endpoints.py CAPTURE_DUMPS` to
+check the pinned trace files. The read snapshots establish the lower
+selection and the first upper candidate. The second upper candidate is
+covered by the bounded SH-2 verifier. The capture is retained on trv2 at
+`/home/trv2/.codex-scratch/nexus-bound-read-20261221/dumps`.
+
+The bootstrap also executes the bounded viewport stores at
+`06010FB8..06010FF6`. The right and bottom bounds are reduced by six
+before the signed center calculation. The real-data test compares the
+resulting viewport words with the retained title snapshot. The subsequent
+viewport mode setup remains a separate operation.
+The dispatcher stores its two startup flags at `06011008` and
+`0601100A`. The bootstrap also installs the caller's entry state at
+`0604BE2C`, which the following branch reads. The SH-2 verifier checks
+the flag stores and the captured viewport values.
+
+Source-only title presentation now reconstructs the display layers for
+scene presentation as well as the prompt. The retail regression compares
+the source-only scene against the corresponding bound display. A separate
+host regression changes the live light offset and compares the published
+menu with an explicitly bound render.
 
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
@@ -3816,6 +3917,17 @@ and terrain result with the trace. A paired Ymir read trace and register
 snapshots identify the live source address for the slot. The verifier restores
 the observed words at that address for the native comparison. This witnesses
 the Continue call path.
+
+`nexus_v1_title_initial_boot_program` loads the authenticated DM.BIN at
+`0x06010000` and applies the entry-time BSS clear.
+`nexus_v1_title_initial_stage_terrain` stages the title header's first
+24 bytes and the original LEV00 grid at a caller-owned address. It binds
+the current-level pointer for the existing pose initializer. The remaining
+level sections and runtime state still require initialization. The real-data
+test checks the header against the Ymir capture and runs the pose and scene
+initializers from the reconstructed program and terrain. It also checks the
+resulting projection state.
+
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates
 32,39 with the heading word from DM.BIN. The later camera can move away
@@ -4132,8 +4244,9 @@ camera is held at the captured pose. Automatic camera animation and native
 loader timing remain unimplemented.
 
 The owned session caches the last native menu or configuration frame while
-the camera, visible settings and marker frame remain unchanged. A successful
-work RAM update invalidates the cache. Borrowed source assets must remain
+the input camera, visible settings and marker frame remain unchanged. Cache
+hits restore the resulting camera, window and menu publication alongside the
+pixels. A successful work RAM update invalidates the cache. Borrowed source assets must remain
 immutable for the session's lifetime. The retail M11 integration test compares
 cached output with direct source rendering before and after a RAM update and
 checks that an inactive menu cannot reuse a cached frame.
@@ -4219,6 +4332,47 @@ configuration and deliberately varied diagnostic inputs. The native
 NBG0 portion of PLSZ from the live configuration at 06080AF8. It preserves
 other fields. This projection covers the format fields only, and still
 requires the remaining map, scroll, cycle and display state.
+
+`scripts/verify_nexus_vdp2_nbg0_format_sh2.py` additionally compares 444
+NBG0 format projections with retail execution, including individual source
+bits, mixed configurations and mode flags. Run it through the
+`nexus_vdp2_nbg0_format_sh2` CTest with the retail DM and QEMU configured.
+
+The corresponding `nexus_v1_vdp2_scene_project_nbg1_format` projects the
+high byte of CHCTLA, PNCN1 and the NBG1 plane-size bits from the live
+configuration at `06080b44`. It preserves the other register fields.
+`scripts/verify_nexus_vdp2_nbg1_format_sh2.py` compares the native projection
+with the retail formatter executed under QEMU for 444 cases, including
+individual source bits, mixed configurations and mode flags. All four layer
+verifiers share `scripts/verify_nexus_vdp2_format_sh2.py`. The CTest
+`nexus_vdp2_nbg1_format_sh2` accepts
+`FIRESTAFF_NEXUS_JAPANESE_DM_BIN` and optionally `FIRESTAFF_NEXUS_SH_QEMU`.
+The projection does not initialize the map addresses or display timing.
+
+`nexus_v1_vdp2_scene_project_nbg01_maps` supplies the NBG0 and NBG1
+map bank and plane addresses. The title normal-display handler uses the same
+projection when updating its owned register shadow. The SH-2 verifier
+`scripts/verify_nexus_vdp2_nbg01_maps_sh2.py` checks 480 combinations of
+configuration fields and register seeds. Its CTest is named
+`nexus_vdp2_nbg01_maps_sh2`.
+
+`nexus_v1_vdp2_scene_project_nbg2_format` projects CHCTLB, PNCN2,
+the NBG2 plane size and map bank fields, and the four map registers from
+the live configuration at `06080b90`. The map selection follows the retail
+configuration's bitmap and pattern conditions. The SH-2 verifier
+`scripts/verify_nexus_vdp2_nbg2_format_sh2.py` compares 444 cases, including
+individual source bits, mixed values and mode flags. The CTest
+`nexus_vdp2_nbg2_format_sh2` uses the same retail data and QEMU settings.
+
+`nexus_v1_vdp2_scene_project_nbg3_format` projects the corresponding NBG3
+fields and map registers from `06080bdc`. Its SH-2 verifier covers 444
+cases with independent source bits, mixed values and mode flags. The CTest
+is named `nexus_vdp2_nbg3_format_sh2`. These format projections still require
+the live display state and source-owned VRAM for composition.
+The title normal-display handler shares the format projection code for
+NBG0, NBG1 and NBG2 and publishes the resulting fields to its owned shadow.
+The retail title-display verifier compares the complete work-RAM result for
+both enable states and three register seeds per layer.
 
 The initial mode-zero title call at 06040150 supplies the scale at 06040384
 to both NBG0 axes. `nexus_v1_title_initial_nbg0_zoom` reads that value from
@@ -4728,3 +4882,67 @@ The state-four verifier also compares the native timer and timeout stores
 against the retail SH-2 execution, including signed and wrapping timer values.
 The state-three diagnostic callback marks both R4 and R5 as known in the
 argument mask. M11 covers acceptance and rollback for that callback.
+
+### Retail movement with an unbound pose
+
+All six retail movement commands require a bound Saturn pose, including
+before the first binding. An unbound pose cannot dispatch through the
+cardinal-grid compatibility path. The cold-game integration test exercises
+both values of the pose-required flag with the live retail session and checks
+that position and direction remain unchanged.
+
+A pending video-depth frame is rendered on the next gameplay tick even
+when collision prevents a pose change. The long backward Ymir comparison
+covers this stationary edge and checks the resulting camera state.
+
+### Contact with the southern LEV01 cell
+
+A Japanese retail Ymir run loaded state 7 and held Down from frame 0 for
+160 frames, then captured at frame 162. The input trace and high WRAM are
+pinned by the `nexus_cold_game_down_contact` regression. The final placement
+is `001d002f00c0ffff0000000000170000`, at cell (29,47). The adjacent
+LEV01 Structure1B cell (29,48) contains `c20100008009f002` and has its
+low flag bit set. The native 48-tick comparison matches the captured
+placement, camera and depth. This observation establishes the stopping
+position for this approach. The cell flag's interaction semantics and any
+door-opening action remain unverified.
+
+Set `FIRESTAFF_NEXUS_COLD_GAME_DOWN_CONTACT_DUMP_DIR` to the capture dump
+directory to run the regression with the other cold-game data settings.
+
+### Title light initialization
+
+The title scene initializer now executes the direct angle-copy path at
+`06089240` and reconstructs the light matrix and vector from the live
+`0604BE30` angle record and the retail vector at `06097440`.
+The real-data regression compares the control record, angle words, matrix
+and transformed vector with the retained title capture. The camera-space
+direction remains the responsibility of the scene renderer. The per-frame
+update at `060114D0` derives the second angle from the live slot word and
+the offset at `060494E4`. The regression checks this addition, word
+wrapping and rejection of an invalid slot. The title bootstrap applies
+the update after initializing the pose. The title host also derives the
+second light angle from the current pose and scene offset on each render.
+The regression compares the resulting camera-space direction with the
+retained title capture and exercises a changed offset.
+
+### Mesh descriptor reads
+
+The Ymir debug capture of the call at `06089EAC` records 61 reads of
+the descriptor word at `06089EC4`. The register snapshots identify 18
+distinct LEV00 Structure3 entries and two additional descriptors outside
+that directory. Entry 4 was not observed in this run.
+
+`scripts/verify_nexus_ymir_mesh_descriptor_reads.py DUMP LEV00.DGN`
+checks the pinned trace and high WRAM, the call and read addresses, all
+19 relocated headers, and their vertex streams against the retail file.
+The trace establishes descriptor identity and relocation. It does not
+establish that every entry was rendered or explain the two additional
+descriptors. The retained capture is on trv2 under
+`~/.codex-scratch/nexus-bound-source-20261221/dumps`.
+
+The verifier also checks the face geometry and derives the common material
+offset from the captured faces. Pass `--native-library PATH` to compare
+the native directory relocation against the captured headers, vertex streams
+and faces. The comparison excludes unused trailing payload space, which the
+game has reused for other allocations by capture time.

@@ -216,6 +216,20 @@ python3 scripts/verify_nexus_ymir_scene_texture_face.py \
 
 ## Renderer context and descriptor binding
 
+`nexus_v1_scene_context_initialize` reproduces the context stores at
+`060899BC..06089A40` from the live working values. It calculates the
+depth shift from the current minimum, maximum and base, then copies the
+bucket count, pointers and other context fields. The caller retains
+ownership of the preceding projection and allocation steps.
+
+The Ymir title-flags trace records the first context stores at
+`060899FA..06089A40`. Its trace CSV has SHA-256
+`5cf930dc1dfbbc0a3723cf11684a3b8992fb67f9e9903ebb5733ad2080226155`.
+Set `FIRESTAFF_NEXUS_SCENE_CONTEXT_RAM` to the corresponding
+`wram-hi.bin` to compare the native context fields with the traced stores
+in `nexus_v1_scene_depth_bucket`. The test also checks preservation of
+unwritten fields.
+
 The SH-2 routine loads the renderer context at `0x06096880`.
 Its word at offset 32 points to the 10-byte descriptor table.
 The low eleven rotation-control bits select the descriptor.

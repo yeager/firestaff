@@ -13,6 +13,10 @@ static int expect(int condition, const char* message) {
 
 int main(void) {
     M11_Input_SetDefaults();
+    if (!expect(M11_NexusStartInputFromScancode(SDL_SCANCODE_F) == M12_MENU_INPUT_FREEZE_TOGGLE &&
+                M11_NexusStartInputFromScancode(SDL_SCANCODE_SPACE) == M12_MENU_INPUT_NONE &&
+                M11_NexusStartInputFromScancode(SDL_SCANCODE_Z) == M12_MENU_INPUT_NONE,
+                "Nexus Start is distinct from pointer and action controls")) return 1;
     if (!expect(M11_NexusViewSelectorFromScancode(SDL_SCANCODE_W, 1) == -1 &&
                 M11_NexusViewSelectorFromScancode(SDL_SCANCODE_DOWN, 1) == 1 &&
                 M11_NexusViewSelectorFromScancode(SDL_SCANCODE_KP_8, 1) == -1 &&

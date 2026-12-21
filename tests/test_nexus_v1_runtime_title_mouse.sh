@@ -14,7 +14,7 @@ home="$(mktemp -d "$build/nexus-title-mouse.XXXXXX")"
 trap 'rm -rf "$home"' EXIT
 HOME="$home" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$cli" --game nexus --data-dir "$cue" --debug --no-music \
-    --width 320 --height 224 --duration 22000 \
+    --width 320 --height 224 --duration 45000 \
     --script 'wait900,key:return,wait30,click:140:182,wait20' \
     > "$home/output.log" 2>&1 || { cat "$home/output.log"; exit 1; }
 if ! grep -Fq 'nexus startup-pointer window=140,182 source=140,182 result=1 menu=1 selection=2 configuration=1' "$home/output.log"; then

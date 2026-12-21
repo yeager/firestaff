@@ -88,6 +88,18 @@ the session copies the resolved leader marker and retains the engine UI.
 The supplied VDP2 register snapshot must match the work RAM's shadow-controlled
 registers. Hardware-only register values remain independently supplied.
 
+While the Magic ring is open, the session reuses a successful palette join
+when its owned MENU.BPK and the complete CRAM and register snapshots remain
+unchanged. A changed snapshot is checked against the retail palette again.
+An invalid join leaves the installed scene and the cached valid snapshot intact.
+The retail scene regression exercises repeated ring selections and rejection of
+a changed CRAM snapshot.
+The gameplay render workspace also retains the eight decoded ring sprites.
+It compares the complete menu and display snapshots before reuse and validates
+changed inputs against the retail source. The regression compares all six
+selections with the uncached compositor and checks rejection of changed menu
+and CRAM bytes.
+
 The optional integration case uses
 `FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR` with the pinned New Game work RAM.
 With `FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM` set to the pinned moved-up snapshot,
@@ -225,3 +237,99 @@ fixtures. The CLI probe exercises the mouse movement pad, keyboard turn
 and forward movement at a 320 by 224 window size. It checks the native
 heading and subcell movement. The check uses the debug scene provider and
 does not establish automatic scene binding for ordinary launches.
+
+## Retail texture upload corpus
+
+`nexus_scene_texture_corpus_real` checks the native upload path against the
+Structure2 decoder for every descriptor in the 16 hash-verified Japanese
+retail levels. The corpus contains 1,678 textures, including 1,553 indexed
+textures and 287 palette references without a new palette offset. The test
+checks uploaded image bytes, palette words, descriptor dimensions and allocation
+sizes. It includes the six-pixel-wide LEV05 descriptor 92. The upload addresses
+are test placements, so this check does not establish level allocator history
+or scene rendering parity.
+
+## Source-derived VDP1 viewport geometry
+
+Gameplay session installation derives the centered VDP1 origin and system
+clip from the authenticated DM.BIN viewport constants and the active VDP1
+register shadows. It checks the supplied raster geometry against that result.
+User clipping, palette selection and command ordering remain independently
+bound. The cold-game regression checks the derived 160,112 origin and 319,223
+system clip and starts a native scene from the verified debug capture.
+
+The viewport raster derivation uses the retail VDP1 control-field writers at
+`060837be`, `060837fc` and `06083832` for local, system and user clipping
+commands. The writer preserves packet fields owned by the allocator and linker.
+The caller still supplies the active coordinates and command order. The
+regression checks the user-clip fields against the cold capture coordinates
+and verifies that a changed source literal leaves the packet untouched.
+Executed control packets update the shared raster state in bus byte order.
+Local coordinates use signed 13-bit values and clip coordinates use unsigned
+13-bit values. The regression checks that a local-coordinate update preserves
+the preceding user clip and that skipped commands leave the state unchanged.
+
+Scene refresh also derives VDP1 geometry and the even/odd coordinate selector
+from the current RAM shadows. Unsupported register modes reject the refresh
+before changing the installed scene. The cold-game regression exercises a
+private FBCR shadow change, renders the updated scene, and checks that an
+unsupported mode preserves the previous frame.
+
+For reallocated gameplay banks, the Gouraud table is reconstructed from the
+verified DM.BIN levels at offset `0x3a180`. Its destination is the second
+reserved pool pointer at `06095230`, validated against the initialized pool
+layout. Reallocated texture resources start with a fresh VRAM image. The
+texture loader populates the image and palette regions from DGN data.
+Other reserved regions remain zero in this texture-owned image. When an
+original VDP1 image is supplied, its texture bank is checked independently
+during installation. Reallocation also accepts a missing VDP1 image and
+builds the bank from the verified DGN and work-RAM layout. The cold capture
+test exercises both paths. It clears the table and modifies the first command
+slot in a private copy, then checks all 128 restored words and the untouched
+fresh slot in the installed bank. The scene globals and VDP2 display still
+come from the authenticated capture in this test.
+
+The NBG2 name initializer models the retail fill at `060380bc` for layer two.
+It reads the destination and blank name from DM.BIN at `0604b90c` and
+`0604b948`, then writes the first 4096 bytes of the name page. The remaining
+page and character data retain their existing owners. The cold capture
+regression poisons that span and verifies the restored bytes against the
+authentic VDP2 image.
+
+Verified gameplay sessions also use this fill when preparing the HUD. Before
+reinitializing, the renderer checks every name outside the active panel slots
+against the retail blank name. It retains the existing page if any other names
+are present, then uploads the active panels normally. The cold capture test
+checks both panel replacement and rejection of an incompatible page.
+
+The retail STABG character bank occupies `0x64000..0x705bf` in the
+verified gameplay captures. Pattern names reference the original tile IDs
+relative to that bank and preserve the source horizontal flip bit. The HUD
+uses these names when the complete resident bank matches the source. The
+bank initializer can restore all 791 tiles in a caller-reserved span. The
+frame-300 regression checks the entire VRAM image after restoring the bank
+and both captured panel maps.
+
+Gameplay profiles may reserve the bank with `initialize_stabg_tiles`. Verified
+session installation and capture updates then restore it from STABG before
+identifying panels. The cold-start regression corrupts the input bank and
+checks that the session restores it without modifying the caller's memory.
+The HUD also regenerates occupied panel names from STABG in these profiles.
+The frame-300 regression erases the captured names and compares the resulting
+composition with the original frame.
+
+The viewport records the party values used in each successful HUD render.
+The game tick requests a redraw when health, stamina, mana, their maxima,
+portrait, liveness, leader, party membership or the dash icon changes. The
+cold-start regression changes health without issuing a movement command and
+checks that the next tick updates the composed frame.
+The viewport also records the live placement, height and heading used for the
+last successful frame. A pose change requests a redraw on the next tick even
+when no movement command was queued. The regression changes the heading and
+checks the resulting frame against the preceding one.
+
+The pinned gameplay profiles also initialize the 224-word back table at
+`0x7f000` using the retail DM.BIN initialization endpoint. Installation and
+capture updates require BKTA `8003:f800`. The cold-start test poisons the table
+and verifies restoration against the capture. Profiles with a changing back
+table must leave `initialize_back_table` disabled.

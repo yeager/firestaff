@@ -296,6 +296,13 @@ M12_MenuInput M11_NexusPointerToggleInputFromScancode(int scancode)
         ? M12_MENU_INPUT_NEXUS_POINTER_TOGGLE : M12_MENU_INPUT_NONE;
 }
 
+M12_MenuInput M11_NexusStartInputFromScancode(int scancode)
+{
+    /* F is the host Start binding used in the retail Ymir input captures. */
+    return (SDL_Scancode)scancode == SDL_SCANCODE_F
+        ? M12_MENU_INPUT_FREEZE_TOGGLE : M12_MENU_INPUT_NONE;
+}
+
 int M11_NexusViewSelectorFromScancode(int scancode, int shift_down)
 {
     if (!shift_down) return 0;

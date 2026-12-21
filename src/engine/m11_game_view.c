@@ -53433,18 +53433,18 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* Ymir verifies Start toggles retail PAUSE. Space is Firestaff's host ACTION key;
-     * handle it before the generic pause guard so the same key can resume the
-     * host session. In hand-pointer mode an unpaused action selects the pad.
-     * Keep pause independent from focus loss and timer pausing. */
+    /* Ymir verifies Start toggles retail PAUSE. F maps to the freeze toggle.
+     * Space remains a host pause alias when the hand pointer is inactive.
+     * Handle both before the generic pause guard so they can resume the game. */
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
         state->nexusState.level_loaded &&
         !state->nexusState.title_active &&
         !state->nexusState.startup_save_select_active &&
         !state->nexusState.champion_select_active &&
-        input == M12_MENU_INPUT_ACTION &&
-        (!state->nexusState.hand_pointer_active ||
-         (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) != 0u)) {
+        (input == M12_MENU_INPUT_FREEZE_TOGGLE ||
+         (input == M12_MENU_INPUT_ACTION &&
+          (!state->nexusState.hand_pointer_active ||
+           (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) != 0u)))) {
         const int pause_enabled =
             (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) == 0u;
         M11_GameView_SetPauseReason(state,
@@ -54002,6 +54002,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             }
             state->nexusState.hand_pointer_active =
                 !state->nexusState.hand_pointer_active;
+            state->nexusState.desktop_pointer_active = 0;
             if (state->nexusState.hand_pointer_active &&
                 !state->nexusState.hand_pointer_position_known &&
                 state->nexusEngine &&
@@ -56577,7 +56578,9 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         return M11_GAME_INPUT_REDRAW;
     }
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
-        state->nexusState.hand_pointer_active) {
+        state->nexusState.level_loaded && !state->nexusState.title_active &&
+        !state->nexusState.startup_save_select_active &&
+        !state->nexusState.champion_select_active) {
         int cursor_x, cursor_y;
         if (!nexus_v1_saturn_cursor_host_position(
                 m11_nexus_pointer_frame_height(state), x, y,
@@ -56586,6 +56589,7 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         state->nexusState.hand_pointer_y = cursor_y;
         state->nexusState.hand_pointer_position_known = 1;
         state->nexusState.hand_pointer_fixed_valid = 0;
+        state->nexusState.desktop_pointer_active = 1;
         return M11_GAME_INPUT_REDRAW;
     }
     track_theron_control =
@@ -58534,19 +58538,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->nexusState.hand_pointer_y = cursor_y;
             state->nexusState.hand_pointer_position_known = 1;
             state->nexusState.hand_pointer_fixed_valid = 0;
+            state->nexusState.desktop_pointer_active = 1;
             cursor_updated = 1;
         }
         /* Startup has first refusal above. During gameplay, only the left
          * desktop button drives the Nexus viewport control surface; never
          * fall through to DM1's unrelated object or HUD click routes. */
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
-            return state->nexusState.hand_pointer_active && cursor_updated
+            return (state->nexusState.hand_pointer_active ||
+                    state->nexusState.desktop_pointer_active) && cursor_updated
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         {
             M11_GameInputResult movement = m11_nexus_handle_gameplay_pointer(state, x, y);
             if (movement != M11_GAME_INPUT_IGNORED) return movement;
-            return state->nexusState.hand_pointer_active && cursor_updated
+            return (state->nexusState.hand_pointer_active ||
+                    state->nexusState.desktop_pointer_active) && cursor_updated
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
     }
@@ -59938,6 +59945,13 @@ static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,in
     if(state->resting){
         return DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
             DM1_V1_MOUSE_LIST_PARTY_RESTING_PC34,x,y,buttonMask,NULL,NULL);
+    }
+    /* COMMAND.C G0449 tests C070/C071 before the broad inventory panel.
+     * The eye overlaps a champion status parent in the interface route. */
+    if(state->inventoryPanelActive){
+        int control=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INVENTORY_PC34,x,y,buttonMask,NULL,NULL);
+        if(control==70||control==71)return control;
     }
     /* This existing producer owns G0447's source parents, unlike the
      * flattened presentation routes' C020..C027 status-hand children. */
@@ -89560,6 +89574,9 @@ static void m11_nexus_startup_exec_boot_title_frame(
         (void)nexus_v1_retail_title_prompt_render(
             (const Nexus_TitleScreen*)context->state->nexusTitleScreen, &nexusFb);
     }
+    /* The SDL presentation path owns native RGBA rendering. Rendering it
+     * here as well would advance the source camera twice per displayed frame.
+     * This indexed surface remains available to framebuffer-only callers. */
     for (color = 0; color < 256; ++color) {
         uint32_t rgba = nexusFb.palette[color];
         rgb8[color][0] = (uint8_t)(rgba >> 16);
@@ -104270,7 +104287,8 @@ int M11_GameView_NexusPointerOverlayReady(const M11_GameViewState* state,
         state->nexusState.title_active ||
         state->nexusState.startup_save_select_active ||
         state->nexusState.champion_select_active ||
-        !state->nexusState.hand_pointer_active ||
+        (!state->nexusState.hand_pointer_active &&
+         !state->nexusState.desktop_pointer_active) ||
         !state->nexusState.hand_pointer_position_known ||
         !(engine = state->nexusEngine) ||
         !engine->item_ibs_runtime_source.source_bound ||
@@ -104323,12 +104341,9 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
             const uint16_t bgr555 = palette[color_index];
             unsigned char *pixel = &rgba[(y * 16 + x) * 4];
             if (color_index == 0U) continue;
-            pixel[0] = (unsigned char)(((bgr555 & 0x1fU) << 3) |
-                                        ((bgr555 & 0x1fU) >> 2));
-            pixel[1] = (unsigned char)((((bgr555 >> 5) & 0x1fU) << 3) |
-                                        (((bgr555 >> 5) & 0x1fU) >> 2));
-            pixel[2] = (unsigned char)((((bgr555 >> 10) & 0x1fU) << 3) |
-                                        (((bgr555 >> 10) & 0x1fU) >> 2));
+            pixel[0] = (unsigned char)((bgr555 & 0x1fU) << 3);
+            pixel[1] = (unsigned char)(((bgr555 >> 5) & 0x1fU) << 3);
+            pixel[2] = (unsigned char)(((bgr555 >> 10) & 0x1fU) << 3);
             pixel[3] = 255U;
         }
     }

@@ -3540,6 +3540,8 @@ static struct {
 
 static unsigned int g_m11_theron_spawn_source_debug_launch_serial;
 static unsigned int g_m11_theron_event_stream_debug_launch_serial = ~0u;
+static unsigned int g_m11_unavailable_event_stream_launch_serial = ~0u;
+static int g_m11_unavailable_event_stream_source = -1;
 
 static struct {
     unsigned int launchSerial;
@@ -3754,13 +3756,15 @@ static void m11_debug_native_game_state(const M11_GameViewState* state,
         const Nexus_MechanicsState *mechanics = state->nexusEngine->mechanics;
         fprintf(stderr,
                 "firestaff: nexus-pose level=%d cell=%d,%d direction=%d "
-                "heading=%u height=%d offset=%02x%02x%02x%02x,%02x%02x%02x%02x travel=%d\n",
+                "heading=%u height=%d offset=%02x%02x%02x%02x,%02x%02x%02x%02x pitch=%u travel=%d\n",
                 game->current_level, game->party_x, game->party_y, game->party_dir,
                 (unsigned)game->saturn_live_heading, (int)game->saturn_live_height,
                 game->saturn_live_placement[8], game->saturn_live_placement[9],
                 game->saturn_live_placement[10], game->saturn_live_placement[11],
                 game->saturn_live_placement[12], game->saturn_live_placement[13],
                 game->saturn_live_placement[14], game->saturn_live_placement[15],
+                state->nexusEngine->viewport && state->nexusEngine->viewport->source_scene
+                    ? (unsigned)state->nexusEngine->viewport->source_scene->tilt[0] : 0u,
                 mechanics ? (int)mechanics->saturn_travel_status : -1);
     }
     m11_debug_dm1_world_state(state);
@@ -4280,10 +4284,17 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
         const char* game = state->sourceId[0] ? state->sourceId : "unknown";
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
             state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) return;
-        fprintf(stderr,
-                "firestaff: game-event-stream game=%s source=native-runtime "
-                "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n",
-                game);
+        /* This limitation is constant for the launch. Repeating it on every
+         * frame can fill the disk during long debug sessions. */
+        if (g_m11_unavailable_event_stream_launch_serial != g_m11_sync_launch_serial ||
+            g_m11_unavailable_event_stream_source != (int)state->sourceKind) {
+            fprintf(stderr,
+                    "firestaff: game-event-stream game=%s source=native-runtime "
+                    "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n",
+                    game);
+            g_m11_unavailable_event_stream_launch_serial = g_m11_sync_launch_serial;
+            g_m11_unavailable_event_stream_source = (int)state->sourceKind;
+        }
         return;
     }
     if (g_m11_debug_health_snapshot.launchSerial != g_m11_sync_launch_serial) {
@@ -14006,16 +14017,27 @@ static M11_GameInputResult m11_held_nexus_mouse_motion(M11_GameViewState *view)
     pad = &view->nexusEngine->hud_hit_rects[NEXUS_HIT_MOVEMENT_PAD];
     if (M11_NexusMovementPadInputAt(x, y, pad->x1, pad->y1, pad->x2, pad->y2) ==
         M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
-    return m11_current_mouse_HandlePointerButton(view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    {
+        M11_GameInputResult result = m11_current_mouse_HandlePointerButton(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (result != M11_GAME_INPUT_IGNORED)
+            m11_debug_game_pointer(view, "pointer-hold", x, y, result);
+        return result;
+    }
 }
 
-static int m11_nexus_view_enabled(const M11_GameViewState *view)
+static int m11_nexus_scene_active(const M11_GameViewState *view)
 {
     return view && view->active && view->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
         !M11_GameView_IsPaused(view) && view->nexusEngine && view->nexusEngine->viewport &&
         view->nexusEngine->viewport->source_scene && view->nexusState.level_loaded &&
         !view->nexusState.title_active && !view->nexusState.startup_save_select_active &&
-        !view->nexusState.champion_select_active && !view->nexusState.hand_pointer_active;
+        !view->nexusState.champion_select_active;
+}
+
+static int m11_nexus_view_enabled(const M11_GameViewState *view)
+{
+    return m11_nexus_scene_active(view) && !view->nexusState.hand_pointer_active;
 }
 
 static int m11_nexus_shift_down(void)
@@ -15594,6 +15616,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (gameView->nexusState.level_loaded &&
+                        !gameView->nexusState.title_active &&
+                        !gameView->nexusState.startup_save_select_active &&
+                        !gameView->nexusState.champion_select_active &&
+                        M11_NexusStartInputFromScancode((int)ev.key.scancode) !=
+                            M12_MENU_INPUT_NONE) {
+                        return ev.key.repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_FREEZE_TOGGLE;
+                    }
                     if (!ev.key.repeat)
                         m11_nexus_record_direction_press(gameView, (int)ev.key.scancode);
                     if (m11_nexus_view_enabled(gameView) &&
@@ -16436,6 +16466,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (gameView->nexusState.level_loaded &&
+                        !gameView->nexusState.title_active &&
+                        !gameView->nexusState.startup_save_select_active &&
+                        !gameView->nexusState.champion_select_active &&
+                        M11_NexusStartInputFromScancode((int)ev.key.keysym.scancode) !=
+                            M12_MENU_INPUT_NONE) {
+                        return ev.key.repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_FREEZE_TOGGLE;
+                    }
                     if (!ev.key.repeat)
                         m11_nexus_record_direction_press(gameView, (int)ev.key.keysym.scancode);
                     if (m11_nexus_view_enabled(gameView) &&
@@ -17995,7 +18033,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int timerPauseBefore = gameView.sessionTimerForcedPauseDialogActive;
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
-            if (m11_nexus_view_enabled(&gameView)) {
+            if (m11_nexus_scene_active(&gameView)) {
                 Nexus_Viewport *viewport = gameView.nexusEngine->viewport;
                 int count = 0, up = 0, down = 0, selector, changed = 0;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -18003,7 +18041,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
 #else
                 const Uint8 *keys = SDL_GetKeyboardState(&count);
 #endif
-                if (keys && m11_nexus_shift_down()) {
+                /* The hand pointer owns directional input, but the camera
+                 * still returns to neutral on video edges after it opens. */
+                if (!gameView.nexusState.hand_pointer_active && keys && m11_nexus_shift_down()) {
                     int codes[] = {SDL_SCANCODE_UP, SDL_SCANCODE_W, SDL_SCANCODE_KP_8,
                                    SDL_SCANCODE_DOWN, SDL_SCANCODE_S, SDL_SCANCODE_KP_2};
                     for (int i = 0; i < 6; ++i) {

@@ -9548,3 +9548,49 @@ The D0C front-stair path now draws both source halves on PC34 and MEDIA009. Focu
 ## PC 3.4 ceiling-pit source geometry (2026-12-21)
 
 The authenticated PC 3.4 path now selects MEDIA720 graphics 64–69 and the native C696 anchors. A focused UBSan test covers all nine routes and invalid inputs. Local original graphics confirm the dimensions and anchors. Full matched raster parity remains open.
+## Assisted PC34 map 8 scroll and map 9 stair (2026-12-21)
+
+An original-media replay with explicit early-combat resource assistance
+continued the recruited party through the map 5 Riddle Room, map 7 Solid
+key and Arena, and the original stair into map 8. The original Arena Axe
+was stowed through inventory before REST and equipped afterward; an
+ordinary action destroyed Door152. This avoids the observed Giggler theft
+during a prior REST attempt.
+
+At map 8 `(10,23)`, ordinary pickup transferred original scroll `0x9c0d`
+from the floor to the leader's hand. Native inventory C071 eye input held
+LEFT for the source eight VGA edges and displayed the exact scroll text
+`LIGHTNING BOLT\n\nOH KATH RA.`; release closed the panel. Game tick and RNG
+were unchanged by the eye hold. The source mouse route now gives C070/C071
+priority over the overlapping champion status parent, and the test harness
+supplies current mouse state and monotonic host time through public bindings.
+
+The party waited while original Pain Rat group70 moved off map8 `(2,27)`,
+walked to Door122, opened Door122 and Door132 with rendered button clicks,
+and descended the original stair at `(10,5)` through ordinary input. The
+native map9 arrival was `(12,0,S)` at tick32455, with all three champions
+alive. No pose, HP, mana or door-state injection occurred between map8
+arrival and this handoff. Earlier HP, mana and stamina assistance still
+applies to the run. The map8 chest at `(9,7)` remained on the floor, so
+chest pickup and later natural continuation are not established. The
+continuous normal-resource campaign still stops after prisoner release.
+
+## Assisted PC34 original chest, Green Gem and Door98 (2026-12-21)
+
+An isolated replay of the same original DOS 3.4 archive and explicitly
+resource-assisted recruited-party route continued from the native map8
+Door122/Door132 opening. Ordinary movement triggered once-only sensor252
+at `(9,11)` and deposited unique chest `0x2405` at `(9,7)`. The party
+returned by the up stair at `(11,11)` to map7, crossed to the original
+upper pit at `(1,2)`, and fell to the chest square. Ordinary floor input
+picked up the chest; inventory input opened it and extracted its original
+Green Gem `0x2848`. Dropping that Gem on sensor253 opened Door98, and
+the party retrieved it before walking through the door.
+
+The probe asserted one owner each for the chest and Gem after Door98
+opened at tick32477, with the party alive at map8 `(9,9,N)`. It then
+reached map9 `(12,0,S)` through the native stair at tick32525, with 24
+ordinary route inputs. The map9 floor search reports no chest square
+because the chest is carried in CHANI's action hand. This run uses the
+earlier HP, mana and stamina assists and does not establish a continuous
+normal-resource chest route or later map9 completion.

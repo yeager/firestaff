@@ -78,6 +78,10 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     s->raster.user_clip_verified = s->raster.even_odd_verified = s->raster.vram_verified = 1;
     s->hud.scene = &s->display;
     s->hud.name_page_base = 0x60000u;
+    /* Both pinned gameplay profiles reserve the resident STABG bank. */
+    s->hud.initialize_stabg_tiles = 1;
+    s->hud.initialize_stabg_stat_palette = 1;
+    s->hud.initialize_face_slots = 1;
     /* The populated capture places its character bank at 0x6e640.
      * The cold view has no party panels. */
     s->hud.character_base = 0x6e640u;
@@ -93,6 +97,7 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     s->seed.vram = s->vdp1; s->seed.vram_size = sizeof(s->vdp1);
     s->seed.level_header = s->header; s->seed.level_header_size = sizeof(s->header);
     s->seed.allocator_head = capture_long(s->ram + 0x95248);
+    s->seed.initialize_back_table = 1;
     s->seed.palette_base = state.palette_base; s->seed.scene_state_verified = 1;
     s->seed.capacity = (Nexus_V1_GameplayWorkspaceCapacity){8192, 8192, 8192, 512, 128};
     return s;

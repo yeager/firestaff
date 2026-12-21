@@ -771,11 +771,9 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
         cmd = NEXUS_CMD_NONE;
     }
 
-    /* A continuous pose invalidated by a level or direction change cannot
-     * fall back to the cardinal compatibility turn. Rendering and movement
-     * both require a newly bound source pose in this state. */
-    if (engine->source != NEXUS_SRC_NONE && engine->game.saturn_live_pose_required &&
-        !engine->game.saturn_live_pose_bound &&
+    /* Retail movement always needs a bound Saturn pose, including before
+     * the first binding. Never dispatch it through the compatibility grid. */
+    if (engine->source != NEXUS_SRC_NONE && !engine->game.saturn_live_pose_bound &&
         (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
          cmd == NEXUS_CMD_TURN_LEFT || cmd == NEXUS_CMD_TURN_RIGHT ||
          cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT))
@@ -1068,7 +1066,7 @@ int nexus_mechanics_tick(Nexus_MechanicsState *st, Nexus_V1_Engine *engine) {
                                     NULL, st->party_x, st->party_y, st->party_dir);
                 needs_redraw = 1;
             }
-        } else if (engine->source != NEXUS_SRC_NONE && engine->game.saturn_live_pose_required &&
+        } else if (engine->source != NEXUS_SRC_NONE &&
                    (cmd == NEXUS_CMD_FORWARD || cmd == NEXUS_CMD_BACKWARD ||
                     cmd == NEXUS_CMD_STRAFE_LEFT || cmd == NEXUS_CMD_STRAFE_RIGHT)) {
             needs_redraw |= mechanics_saturn_travel(st, engine, cmd);

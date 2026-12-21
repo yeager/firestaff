@@ -20,6 +20,13 @@ typedef struct {
     size_t remap_size;
 } Nexus_V1_GameplaySceneState;
 
+/* Derive the centered VDP1 coordinate origin and system clip from the
+ * authenticated viewport constants and the active register shadows. User
+ * clipping, palette selection and command order remain caller-owned. */
+int nexus_v1_gameplay_raster_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint16_t tvmd,
+    Nexus_V1_SceneVdp1RasterState *output);
+
 /* Decode the retail renderer's state from bus-order high work RAM. The caller
  * establishes that the bytes belong to the same active scene. The remap view
  * borrows the supplied RAM. Failure leaves the output unchanged. */
@@ -37,11 +44,15 @@ int nexus_v1_engine_hud_bind_resources(Nexus_V1_Engine *engine,
  * header are copied during installation. Optional line snapshots and HUD
  * resources must outlive the session. */
 typedef struct {
+    /* VRAM may be NULL with size zero when reallocation is enabled.
+     * A supplied image is checked against the original texture bank. */
     const uint8_t *vram, *level_header;
     size_t vram_size, level_header_size;
     uint32_t allocator_head, palette_base;
     int scene_state_verified;
     Nexus_V1_GameplayWorkspaceCapacity capacity;
+    /* Restore the retail initialized black back table for this profile. */
+    int initialize_back_table;
 } Nexus_V1_GameplaySessionSeed;
 
 /* Hardware and projection settings for the same verified level snapshot.
@@ -89,7 +100,9 @@ int nexus_v1_gameplay_session_install_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);
 /* Rebuild the texture bank in a reset pool derived from verified work RAM.
  * Allocation addresses can differ from the capture. The supplied VRAM
- * provides reserved display and shading data. Failure preserves the session. */
+ * is checked against the original texture bank when supplied. Reallocated
+ * resources use fresh VRAM and rebuild the Gouraud table from DM.BIN.
+ * Failure preserves the session. */
 int nexus_v1_gameplay_session_install_reallocated_capture(Nexus_V1_Engine *engine,
     const Nexus_V1_GameplayCaptureProfile *profile,
     const Nexus_V1_GameplaySessionSeed *seed, const uint8_t *work_ram_high, size_t size);

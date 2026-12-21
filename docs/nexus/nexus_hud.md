@@ -491,3 +491,45 @@ values before writing any pixels. An invalid final slot leaves the entire
 output unchanged. The full-profile helpers retain their partial-group
 behavior. The real-data test covers both the invalid final slot and the
 pinned partial-health capture.
+
+The verified gameplay capture profile reserves the eight STABG stat colors
+at CRAM indices `0x11/0x13`, `0x21/0x23`, `0x31/0x33` and
+`0x41/0x43`. Session installation and capture refresh restore these words
+from the authenticated STABG palette in the session's private CRAM. Other
+entries remain owned by the display producer. The reservation is opt-in for
+other HUD inputs. The cold-game integration test corrupts the supplied words
+and checks restoration on both paths while preserving the supplied capture.
+
+The verified gameplay session now loads and authenticates FACE.BIN and
+stages the current party's portraits in the reserved VDP2 spans during HUD
+preparation. The HUD workspace caches each decoded slot until its portrait
+index or immutable source changes. The real-media test compares all four
+slots and palettes with the independent batch uploader, checks cache reuse,
+and verifies that an invalid final portrait leaves both memory views intact.
+This establishes staging during gameplay. Visible portrait placement and
+pattern references still require a matching source-bound display trace.
+
+The decoded portrait RGBA palette follows the same Saturn CRAM channel
+order and five-bit expansion as the Ymir VDP2 compositor. The low five bits
+are red and the high five color bits are blue. The real-media test checks
+all 1,280 palette entries against their source words. Raw palette upload
+continues to preserve the original words.
+
+The read-only `scripts/analyze_nexus_face_name_references.py` compares the
+four staged tile and palette spans against the authenticated Japanese
+FACE.BIN and scans a specified two-word NBG2 name page for references to
+those spans. On the frame-300 capture, slots 0 and 1 match portraits 2 and
+3 respectively. The page at `0x60000` contains no references to either
+staged span. Slots 2 and 3 do not match a complete staged portrait.
+A reference alone does not establish visibility. Layer enable, scroll,
+priority and window state still need to be checked for the same frame.
+
+The optional `--viewport` check follows the native NBG2 plane, page, scroll,
+flip and character addressing for the supported two-word 8bpp profile. It
+reports the screen bounds and nonzero pixel count of references into the
+staged portrait spans. On the retained frame-300 capture and the cold-game
+capture, NBG2 is enabled with zero scroll and neither viewport references
+those spans. This rules out that specific placement in these snapshots.
+Layer priority, windows, scanline changes and VDP1 composition remain outside
+the check, so it cannot establish final visibility. The focused Python tests
+exercise a flipped, partially scrolled tile and rejection of a disabled layer.

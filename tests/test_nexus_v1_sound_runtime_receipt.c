@@ -590,6 +590,47 @@ static void test_engine_raw_map_window_handoff_stays_opaque(void) {
     nexus_sound_shutdown(&engine.audio);
 }
 
+/* Compare the diagnostic PCM materialization with every byte-backed retail
+ * descriptor. This does not establish SCSP timing or playback semantics. */
+static int check_retail_pcm_samples(const Nexus_SoundEngine *eng,
+                                    const unsigned char *data, size_t size)
+{
+    size_t base;
+    int tone;
+    if (!eng || !data || eng->sal_tone_bank_offset < 0 ||
+        eng->sal_tone_bank_bytes <= 0) return 0;
+    base = (size_t)eng->sal_tone_bank_offset;
+    if (base > size || (size_t)eng->sal_tone_bank_bytes > size - base) return 0;
+    for (tone = 4; tone < eng->sal_tone_entry_count; ++tone) {
+        size_t descriptor, start, count, width, j;
+        const unsigned char *entry;
+        if ((size_t)(tone * 2 + 2) > (size_t)eng->sal_tone_bank_bytes) return 0;
+        descriptor = ((size_t)data[base + tone * 2] << 8) | data[base + tone * 2 + 1];
+        if (descriptor > (size_t)eng->sal_tone_bank_bytes ||
+            14U > (size_t)eng->sal_tone_bank_bytes - descriptor) return 0;
+        entry = data + base + descriptor;
+        if ((entry[6] & 1U) || (entry[7] & 0x80U)) continue;
+        width = (entry[7] & 0x10U) ? 1U : 2U;
+        start = ((size_t)(entry[7] & 15U) << 16) | ((size_t)entry[8] << 8) | entry[9];
+        count = (((size_t)entry[12] << 8) | entry[13]) + 1U;
+        if (!eng->sal_decoded_samples[tone] ||
+            eng->sal_decoded_sample_count[tone] != (int)count ||
+            start > (size_t)eng->sal_tone_bank_bytes ||
+            count > ((size_t)eng->sal_tone_bank_bytes - start) / width) return 0;
+        for (j = 0; j < count; ++j) {
+            const unsigned char *sample = data + base + start + j * width;
+            int value;
+            if (width == 1) value = (sample[0] < 128 ? sample[0] : (int)sample[0] - 256) * 256;
+            else {
+                value = ((int)sample[0] << 8) | sample[1];
+                if (value >= 32768) value -= 65536;
+            }
+            if (eng->sal_decoded_samples[tone][j] != value) return 0;
+        }
+    }
+    return 1;
+}
+
 static void test_optional_real_sal_corpus_profile(void) {
     const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
     const char *home = getenv("HOME");
@@ -684,6 +725,8 @@ static void test_optional_real_sal_corpus_profile(void) {
               eng.sal_decoded_samples[4] != NULL &&
               eng.sal_decoded_sample_count[4] > 0,
               "SAL DataID 0 memory-backed tones materialize as bounded PCM");
+        CHECK(check_retail_pcm_samples(&eng, sal_data, (size_t)sal_size),
+              "every decoded PCM sample matches its retail descriptor");
         if (level == 0) {
             CHECK(eng.sal_decoded_sample_count[4] == 2710 &&
                   eng.sal_decoded_samples[4][0] == (int16_t)0xfff1 &&
@@ -752,8 +795,11 @@ static void test_optional_real_sal_corpus_profile(void) {
         free(sal_data);
         free(map_data);
     }
+    if (data_dir && data_dir[0])
+        CHECK(seen == 16, "configured retail corpus contains all 16 SAL/MAP pairs");
     if (seen > 0) {
         CHECK(profiled == seen, "all staged real SAL files profile");
+        printf("Verified diagnostic PCM for %d retail SAL banks\n", seen);
     }
 }
 

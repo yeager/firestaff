@@ -1468,6 +1468,8 @@ typedef struct M11_GameViewState {
         /* Retail Z toggles the hand pointer. Click/action routing remains
          * gated until the Saturn callback owners are traced. */
         int hand_pointer_active;
+        /* Desktop mouse visibility is independent of keyboard pointer mode. */
+        int desktop_pointer_active;
         int hand_pointer_x;
         int hand_pointer_y;
         int hand_pointer_fixed_x;

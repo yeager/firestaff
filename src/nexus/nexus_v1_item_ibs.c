@@ -10,10 +10,11 @@ static uint32_t read_be32(const uint8_t *p) {
            ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-static uint32_t bgr555_to_rgba(uint16_t c) {
-    int r = ((c >> 10) & 0x1F) << 3;
+static uint32_t saturn_rgb555_to_rgba(uint16_t c) {
+    /* Saturn VDP1 CLUT words use the same channel order as VDP2 CRAM. */
+    int r = (c & 0x1F) << 3;
     int g = ((c >> 5) & 0x1F) << 3;
-    int b = (c & 0x1F) << 3;
+    int b = ((c >> 10) & 0x1F) << 3;
     return 0xFF000000U | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
 }
 
@@ -61,7 +62,7 @@ static int resolve_floor_palette(const uint8_t *data, int data_size,
         if (abs_palette > (uint32_t)data_size ||
             32U > (uint32_t)data_size - abs_palette) return 0;
         for (int color = 0; color < 16; ++color)
-            out_palette[color] = bgr555_to_rgba(
+            out_palette[color] = saturn_rgb555_to_rgba(
                 read_be16(data + abs_palette + (uint32_t)color * 2U));
         return 1;
     }
@@ -165,7 +166,7 @@ int nexus_v1_item_ibs_decode(const uint8_t *data, int data_size,
     for (pal = 0; pal < hdr.palette_count && pal < NEXUS_ITEM_IBS_MAX_PALETTES; ++pal) {
         for (i = 0; i < NEXUS_ITEM_IBS_PALETTE_COLORS; ++i) {
             uint16_t c = read_be16(data + pal_base + pal * 32 + i * 2);
-            out->palettes[pal][i] = bgr555_to_rgba(c);
+            out->palettes[pal][i] = saturn_rgb555_to_rgba(c);
         }
     }
 
@@ -234,7 +235,7 @@ int nexus_v1_item_ibs_decode(const uint8_t *data, int data_size,
                     uint64_t abs_pal = (uint64_t)floor_base + fd->palette_offset;
                     if (abs_pal + 32U <= (uint64_t)data_size) {
                         for (j = 0; j < 16; ++j)
-                            floor_pals[pid][j] = bgr555_to_rgba(read_be16(data + abs_pal + j * 2));
+                            floor_pals[pid][j] = saturn_rgb555_to_rgba(read_be16(data + abs_pal + j * 2));
                         floor_pal_valid[pid] = 1;
                     }
                 }

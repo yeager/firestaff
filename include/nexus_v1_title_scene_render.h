@@ -57,6 +57,8 @@ typedef struct {
     /* Clear camera and screen once per frame, retaining partial writes
      * between nodes. Mutually exclusive with clear_projection_per_node. */
     int clear_projection_per_frame;
+    /* Optional owned cache for repeated Magic ring frames. */
+    Nexus_V1_MagicRingRenderCache *magic_ring_cache;
 } Nexus_V1_TitleSceneRenderWorkspace;
 
 typedef struct {

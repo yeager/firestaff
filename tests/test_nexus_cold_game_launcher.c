@@ -264,7 +264,12 @@ int main(void)
                        nexus_mechanics_push_command(engine->mechanics, command) != 0) goto done;
             if (!view) nexus_viewport_advance_scene_depth(engine->viewport);
             nexus_v1_tick(engine);
-            if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
+            if (!nexus_viewport_source_scene_ready(engine->viewport)) {
+                fprintf(stderr, "Cold viewport unavailable at step %d command %d status %s pose (%d,%d) heading %u\n",
+                    step, command, nexus_viewport_gameplay_scene_status_name(engine->viewport->source_scene_status),
+                    engine->game.party_x, engine->game.party_y, (unsigned)engine->game.saturn_live_heading);
+                goto done;
+            }
             if (view) {
                 nexus_viewport_render(engine->viewport, engine);
                 if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
@@ -272,7 +277,13 @@ int main(void)
             if (!memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before)) &&
                 !view && !fast_turn && !((command == NEXUS_CMD_BACKWARD || command == NEXUS_CMD_STRAFE_LEFT ||
                    command == NEXUS_CMD_STRAFE_RIGHT) &&
-                  engine->mechanics->saturn_travel_status == NEXUS_SATURN_TRAVEL_COLLISION)) goto done;
+                  engine->mechanics->saturn_travel_status == NEXUS_SATURN_TRAVEL_COLLISION)) {
+                fprintf(stderr, "Cold movement stopped at step %d command %d travel status %d square %d target (%d,%d)\n",
+                    step, command, engine->mechanics->saturn_travel_status,
+                    engine->mechanics->saturn_travel_square,
+                    engine->mechanics->saturn_travel_x, engine->mechanics->saturn_travel_y);
+                goto done;
+            }
         }
         if (view) {
             nexus_viewport_render(engine->viewport, engine);
@@ -328,7 +339,10 @@ int main(void)
     if (nexus_mechanics_push_command(engine->mechanics, NEXUS_CMD_FORWARD) != 0) goto done;
     nexus_v1_tick(engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport) ||
-        !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) goto done;
+        !memcmp(&before, &engine->viewport->source_scene->camera, sizeof(before))) {
+        fputs("Post-recruitment movement did not update the viewport\n", stderr);
+        goto done;
+    }
     puts("PASS: cold-boot capture profile starts and moves through the native viewport");
     result = 0;
 done:

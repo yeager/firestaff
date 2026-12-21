@@ -15486,19 +15486,30 @@ int dm2_v1_skproject_query_1c9a_03cf(
             }
         }
 
-        /* Source: row 2*direction + step of table1d62b0 when a direction is
-           given, otherwise row step of table1d62d0. */
+        /* SKWINDOS dm2byh.cpp::SKW_1c9a_03cf checks the fifth position
+         * before advancing again. The final table read cannot affect its
+         * result and would run past the four-row undirected table. */
+        if (step == 4) break;
+        /* Source offsets are relative to the original input coordinates.
+         * In the DOS data segment table1d62d0 immediately follows the
+         * eight-row table1d62b0, so direction 3's rows 8 and 9 read its
+         * first two rows. Model those reads without out-of-bounds access. */
         if (direction != 0xffu) {
             uint32_t row = 2u * (uint32_t)direction + (uint32_t)step;
-            if (row >= table1d62b0_rows) {
+            const int16_t *offset;
+            if (row < table1d62b0_rows) {
+                offset = table1d62b0[row];
+            } else if (row - table1d62b0_rows < table1d62d0_rows) {
+                offset = table1d62d0[row - table1d62b0_rows];
+            } else {
                 receipt.blocked_table_bounds = 1;
                 receipt.blocked_step_table_bounds = 1;
                 *out_handle = 0xffffu;
                 if (out_receipt) *out_receipt = receipt;
                 return 0;
             }
-            cx = (int16_t)(cx + table1d62b0[row][0]);
-            cy = (int16_t)(cy + table1d62b0[row][1]);
+            cx = (int16_t)(receipt.input_x + offset[0]);
+            cy = (int16_t)(receipt.input_y + offset[1]);
         } else {
             if ((uint16_t)step >= table1d62d0_rows) {
                 receipt.blocked_table_bounds = 1;
@@ -15506,8 +15517,8 @@ int dm2_v1_skproject_query_1c9a_03cf(
                 if (out_receipt) *out_receipt = receipt;
                 return 0;
             }
-            cx = (int16_t)(cx + table1d62d0[step][0]);
-            cy = (int16_t)(cy + table1d62d0[step][1]);
+            cx = (int16_t)(receipt.input_x + table1d62d0[step][0]);
+            cy = (int16_t)(receipt.input_y + table1d62d0[step][1]);
         }
     }
 

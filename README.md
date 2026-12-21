@@ -9,6 +9,8 @@ The reclamation tests cover constructed native and paid-caller cases. A
 continuous original-media DOS 3.4 replay with normal resources now reaches
 the map 3 prisoner release and verifies the four resident Worm transports.
 Its map 4 handoff and full normal-resource campaign remain open.
+In a separate resource-assisted replay, ordinary input now carries the same
+recruited party through the map 8 west doors and original stair into map 9.
 
 Firestaff has bounded native routes for Dungeon Master, Chaos Strikes Back,
 Dungeon Master II: Skullkeep and Theron's Quest using verified original media.
@@ -244,6 +246,8 @@ See [the test, evidence and limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
 | Route | Last verified result | Limitation |
 |---|---|---|
 | Current normal-resource PC34 checkpoint (2026-12-20) | Continuous original-media replay passes map 2 and map 3 west food, kills both generated Door55 Worms by native button input, cures poison with paid potions, and releases the prisoner with an actual Throwing Star. Four resident Worms retain their original HP, possessions, AI owners and source history at map3 `(7,3,S)`, T29049. | The resident fight, map 4 stair handoff and full unassisted ending remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
+| Assisted PC34 map 9 stair (2026-12-21) | Original-media replay reads the map 8 Lightning Bolt scroll through native inventory eye input, waits for the original Pain Rats to vacate Door122's corridor, opens Doors122 and 132 by rendered clicks, then reaches map 9 through the original stair at T32455. | Earlier HP, mana and stamina assists apply. The chest at map8 `(9,7)` remains on the floor; this does not verify its pickup or a normal-resource map 9 route. |
+| Assisted PC34 chest route (2026-12-21) | A later original-media replay takes the upper stair and original pit onto the map8 chest, extracts its Green Gem, opens Door98 through its source sensor, and reaches map9 by the native stair at T32525. | Earlier resource assists apply. This is a bounded chest-route probe; normal-resource survival and later map9 continuation remain open. |
 | Current assisted PC34 ending (2026-12-20) | The original-media Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4 at T66804; the runner exits 0 and checks unchanged media, profile and binary hashes. | Explicit resource assists and dummy SDL video/audio apply. Physical presentation, unassisted completion and remaining editions are unverified. |
 | Normal-resource diagnostic (2026-12-12) | Avoids the fatal prisoner stair approach and passes the recovery-counter stop through actual F0331 phases; all three remain alive at map3 T31214. | Still exits 1 when retreat is blocked and an artificial stamina reserve refuses a strike; no map4 handoff or complete normal-resource campaign. See [the diagnostic profile](docs/testing/campaign_parity_procedure.md#normal-resource-diagnostic-profile). |
 | Fresh assisted PC34 campaign (2026-12-12) | Continuous HoC-to-END, native phase4 at T69396; 900 frames, 43 queued sounds, completed and uninterrupted. Exit 0; process reaped. | Explicit resource assists; dummy-driver transport. Normal resources, physical presentation/audio, manual UX and remaining editions are unverified. |

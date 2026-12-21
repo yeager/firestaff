@@ -194,6 +194,9 @@ typedef struct {
 
 struct Nexus_V1_HudSceneWorkspace {
     Nexus_V1_StabgNbg2Panels panels;
+    Nexus_V1_FaceBinSlot face_slots[4];
+    const uint8_t *face_source;
+    int face_source_size, face_indices[4], face_valid[4];
     Nexus_V1_SceneVdp1WordSurface display;
     Nexus_V1_Vdp2SceneFrame frame;
     HudScanlines lines;
@@ -205,7 +208,7 @@ struct Nexus_V1_HudSceneWorkspace {
 
 Nexus_V1_HudSceneWorkspace *nexus_v1_hud_scene_workspace_create(void)
 {
-    Nexus_V1_HudSceneWorkspace *workspace = malloc(sizeof(*workspace));
+    Nexus_V1_HudSceneWorkspace *workspace = calloc(1, sizeof(*workspace));
     if (!workspace) return NULL;
     workspace->vdp2 = nexus_v1_vdp2_gameplay_workspace_create();
     if (!workspace->vdp2) { free(workspace); return NULL; }
@@ -358,8 +361,51 @@ static int clear_captured_stat_slots(const Nexus_V1_HudSceneInput *input,
     return 1;
 }
 
+/* Stage source portraits in the private display image. Cache decompression
+ * while the immutable source and selected portrait for each slot are unchanged. */
+int nexus_v1_hud_scene_stage_faces(const Nexus_V1_HudSceneInput *input,
+    Nexus_V1_HudSceneWorkspace *ws, uint8_t *vram, size_t vram_size,
+    uint8_t *cram, size_t cram_size)
+{
+    Nexus_V1_FaceBinHeader header;
+    if (!input || !ws || !vram || vram_size != 0x80000U || !cram || cram_size != 4096U)
+        return 0;
+    if (!input->face_source && !input->face_source_size) return 1;
+    if (!input->face_source || input->face_source_size <= 0 ||
+        !input->stat_pool || !nexus_v1_champion_party_renderable(input->stat_pool) ||
+        (size_t)input->stat_pool->party_count != input->party_count ||
+        !nexus_v1_face_bin_parse_header(input->face_source, input->face_source_size, &header))
+        return 0;
+    if (ws->face_source != input->face_source || ws->face_source_size != input->face_source_size) {
+        memset(ws->face_valid, 0, sizeof(ws->face_valid));
+        ws->face_source = input->face_source;
+        ws->face_source_size = input->face_source_size;
+    }
+    for (size_t slot = 0; slot < input->party_count; ++slot) {
+        int index = input->stat_pool->champions[input->stat_pool->party[slot]].portrait_index;
+        if (!ws->face_valid[slot] || ws->face_indices[slot] != index) {
+            ws->face_valid[slot] = 0;
+            if (!nexus_v1_face_bin_prepare_slot(input->face_source, input->face_source_size,
+                    &header, index, (unsigned)slot, &ws->face_slots[slot])) return 0;
+            ws->face_indices[slot] = index;
+            ws->face_valid[slot] = 1;
+        }
+    }
+    for (size_t slot = 0; slot < input->party_count; ++slot) {
+        const Nexus_V1_FaceBinSlot *face = &ws->face_slots[slot];
+        size_t tile = NEXUS_FACE_VDP2_TILE_BASE + slot * NEXUS_FACE_VDP2_TILE_STRIDE;
+        size_t palette = NEXUS_FACE_VDP2_PALETTE_BASE + slot * NEXUS_FACE_VDP2_PALETTE_STRIDE;
+        memcpy(vram + tile, face->tiles, sizeof(face->tiles));
+        for (size_t i = 0; i < NEXUS_FACE_BIN_PALETTE_COLORS; ++i) {
+            cram[palette + i * 2U] = (uint8_t)(face->palette[i] >> 8U);
+            cram[palette + i * 2U + 1U] = (uint8_t)face->palette[i];
+        }
+    }
+    return 1;
+}
+
 static int prepare_hud(const Nexus_V1_HudSceneInput *input,
-    Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
+    Nexus_V1_HudSceneWorkspace *ws, Nexus_V1_StabgNbg2Panels *panels, uint8_t *vram, uint8_t *cram)
 {
     int maps[4];
     if (!input || !panels || !vram || !cram || !input->scene || !input->ui ||
@@ -376,10 +422,27 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
     if (!clear_captured_stat_slots(input, vram, cram)) return 0;
-    if (input->display_panels_present) return 1;
-    if (input->party_count == 0) return clear_captured_slots(input, vram);
-    return clear_captured_slots(input, vram) &&
-        nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
+    if (input->party_count && !nexus_v1_hud_scene_stage_faces(input, ws,
+            vram, 0x80000U, cram, 4096U)) return 0;
+    if (input->display_panels_present) {
+        /* Recreate the panel names from the original STABG maps even when
+         * the rest of the display comes from a captured frame. */
+        if (input->initialize_stabg_tiles && input->party_count)
+            return nexus_v1_stabg_nbg2_upload_retail(input->ui, maps,
+                input->party_count, vram, 0x80000U, cram, 4096U, input->name_page_base);
+        return 1;
+    }
+    if (!clear_captured_slots(input, vram)) return 0;
+    if (input->name_source_verified && input->name_page_base == 0x60000U) {
+        /* An incompatible page retains its existing names. */
+        (void)nexus_v1_stabg_nbg2_rebuild_names(input->name_source_dm,
+            input->name_source_dm_size, 1, input->party_count, vram, 0x80000U);
+    }
+    if (input->party_count == 0) return 1;
+    if (input->name_source_verified && nexus_v1_stabg_nbg2_upload_retail(input->ui,
+            maps, input->party_count, vram, 0x80000U, cram, 4096U,
+            input->name_page_base)) return 1;
+    return nexus_v1_stabg_nbg2_build(panels, input->ui, maps, input->party_count,
                input->character_base) &&
         nexus_v1_stabg_nbg2_upload(panels, vram, 0x80000U, cram, 4096U,
             input->name_page_base, 1U, 0U);
@@ -403,7 +466,7 @@ int nexus_v1_hud_scene_draw_marker(Nexus_V1_SceneVdp1WordSurface *display,
     if (!display || !input || !receipt) return 0;
     owned = input->workspace == NULL;
     ws = owned ? nexus_v1_hud_scene_workspace_create() : input->workspace;
-    ok = ws && prepare_hud(input, &ws->panels, ws->vram, ws->cram) &&
+    ok = ws && prepare_hud(input, ws, &ws->panels, ws->vram, ws->cram) &&
         draw_marker(display, input, ws->cram, receipt);
     if (owned) nexus_v1_hud_scene_workspace_destroy(ws);
     return ok;
@@ -436,7 +499,7 @@ static int compose_hud(Nexus_V1_Vdp2SceneFrame *output,
         (drawn_marker && !drawn_marker->valid)) return 0;
     owned = input->workspace == NULL;
     ws = owned ? nexus_v1_hud_scene_workspace_create() : input->workspace;
-    if (!ws || !prepare_hud(input, &ws->panels, ws->vram, ws->cram)) goto done;
+    if (!ws || !prepare_hud(input, ws, &ws->panels, ws->vram, ws->cram)) goto done;
     ws->display = *input->scene->display;
     memset(&result, 0, sizeof(result));
     if (input->party_count) {

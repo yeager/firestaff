@@ -2,6 +2,10 @@
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_scene_projection.h"
 #include "nexus_v1_flat_grid_geometry.h"
+#include "nexus_v1_vdp2_normal_maps.h"
+#include "nexus_v1_vdp2_normal_format.h"
+#include "nexus_v1_scene_vdp1_packet.h"
+#include "nexus_v1_vdp1_raster_state.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -42,6 +46,29 @@ static void initial_store_long(uint8_t *p, uint32_t v)
 static void initial_store_word(uint8_t *p, uint16_t value)
 {
     p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
+}
+
+int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size)
+{
+    uint32_t clear_start, clear_end;
+    const uint32_t ram_base = UINT32_C(0x06000000);
+    const size_t program_offset = 0x10000u;
+    if (!ram || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) || dm_size > ram_size - program_offset)
+        return 0;
+    /* 06010014 calls 06010026. Its literals at 060465B0 and 060465B4
+     * delimit the byte-clear range. 0601001A clears the word at 06082EA8.
+     * The program image is loaded at 06010000 before these stores. */
+    clear_start = (uint32_t)initial_long(dm + 0x365b0);
+    clear_end = (uint32_t)initial_long(dm + 0x365b4);
+    if (clear_start < ram_base || clear_end < clear_start ||
+        clear_end - ram_base > ram_size) return 0;
+    memcpy(ram + program_offset, dm, dm_size);
+    memset(ram + (clear_start - ram_base), 0, clear_end - clear_start);
+    initial_store_word(ram + 0x82ea8u, 0);
+    return 1;
 }
 
 int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
@@ -277,6 +304,45 @@ static int initial_title_level_verified(const uint8_t *dgn, size_t size)
         hash *= UINT64_C(1099511628211);
     }
     return hash == UINT64_C(0xe715281f66445610);
+}
+
+int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    uint32_t level_address)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t header, grid_offset, data_offset, destination;
+    if (!ram || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dgn, dgn_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) || !initial_title_level_verified(dgn, dgn_size) ||
+        level_address < base + 0x10000u + dm_size ||
+        level_address > base + 0xf0000u || (level_address & 3u) ||
+        (uint32_t)initial_long(dm + 0xac18) != base + 0x6457cu ||
+        memcmp(ram + 0x1ac18, dm + 0xac18, 4) ||
+        memcmp(ram + 0x1ac76, dm + 0xac76, 0x124)) return 0;
+    header = (((uint32_t)dgn[12] << 8) | dgn[13]) * 2048u;
+    if (header > dgn_size || 24u > dgn_size - header ||
+        dgn[header + 2] != 64 || dgn[header + 3] != 64) return 0;
+    grid_offset = (uint32_t)initial_long(dgn + header + 0x14);
+    if (grid_offset < 24u || grid_offset > dgn_size - header) return 0;
+    data_offset = header + grid_offset;
+    destination = level_address - base;
+    if (32768u > dgn_size - data_offset || grid_offset > 0xf0000u - destination ||
+        32768u > 0xf0000u - destination - grid_offset) return 0;
+    /* The captured title header stores the grid and first section as
+     * level-relative pointers. Only the terrain-facing header is staged. */
+    {
+        uint32_t first = (uint32_t)initial_long(dgn + header + 0x10);
+        if (first < 24u || first >= dgn_size - header ||
+            first > 0xf0000u - destination) return 0;
+        memcpy(ram + destination, dgn + header, 24);
+        initial_store_long(ram + destination + 0x10, level_address + first);
+    }
+    initial_store_long(ram + destination + 0x14, level_address + grid_offset);
+    memcpy(ram + destination + grid_offset, dgn + data_offset, 32768u);
+    initial_store_long(ram + 0x6457c, level_address);
+    return 1;
 }
 
 int nexus_v1_title_slot_resolve_height(const uint8_t *dm, size_t dm_size,
@@ -1216,7 +1282,7 @@ int nexus_v1_title_state2_fade(const uint8_t *dm, size_t dm_size,
     initial_store_word(ram + 0x80af0, (uint16_t)(mode == 1U ? 0xff00U | duration :
         mode == 2U ? 0xfff9U : mode == 3U ? (duration == 32U ? 224 : 252) : 7));
     initial_store_word(ram + 0x80af2, (uint16_t)(mode == 2U ? 0xff01U : mode == 4U ? 255 : 0));
-    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? duration :
+    initial_store_word(ram + 0x80af4, (uint16_t)(mode == 1U ? (int)duration :
         mode == 2U || mode == 3U ? -(int)duration : 8));
     initial_store_word(ram + 0x80af6, (uint16_t)mode);
     ram[0x96193] |= 0x47U;
@@ -1326,6 +1392,7 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
          [20]=0x25,[21]=0xe6,[24]=0x25,[25]=0xe6}
     };
     uint8_t *config;
+    uint8_t map_registers[0x120] = {0};
     uint32_t priority;
     int enabled;
     if (!verified || ram_size != 0x100000U || layer > 2U ||
@@ -1337,6 +1404,19 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
     if (memcmp(config + 1, configs[layer] + 1, 31) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
+    memcpy(map_registers + 0x28, ram + 0x952a0, 0x28);
+    if (layer == 0U) {
+        if (!nexus_v1_vdp2_normal_format_0(ram, ram_size, verified,
+                map_registers, sizeof(map_registers))) return 0;
+    } else if (layer == 1U) {
+        if (!nexus_v1_vdp2_normal_format_1(ram, ram_size, verified,
+                map_registers, sizeof(map_registers))) return 0;
+    } else if (!nexus_v1_vdp2_normal_format_2(ram, ram_size, verified,
+                   map_registers, sizeof(map_registers))) return 0;
+    if (layer < 2U) {
+        if (!nexus_v1_vdp2_normal_maps(ram, ram_size, verified,
+                layer, map_registers, sizeof(map_registers))) return 0;
+    }
     enabled = call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL;
     /* 06084E16 divides by the selected VRAM bank. Bank zero records
      * the retail arithmetic diagnostic in 06082EA8. */
@@ -1344,15 +1424,8 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
     config[0] = (uint8_t)enabled;
     if (enabled) ram[0x95299] |= (uint8_t)(1U << layer);
     else ram[0x95299] &= (uint8_t)~(1U << layer);
-    /* Character format, pattern name, plane size and map selection. */
-    if (!layer) ram[0x952a1] = (uint8_t)((ram[0x952a1] & 0x80U) | 0x13U);
-    else if (layer == 1U) ram[0x952a0] &= 0xc0U;
-    else ram[0x952a3] = (uint8_t)((ram[0x952a3] & 0xfcU) | 2U);
-    initial_store_word(ram + 0x952a8 + layer * 2, 0);
-    ram[0x952b3] &= (uint8_t)(layer == 2U ? 0xcfU : layer ? 0xf3U : 0xfcU);
-    if (layer == 2U) ram[0x952b4] &= 0xf0U;
-    else ram[0x952b5] &= (uint8_t)(layer ? 0x0fU : 0xf0U);
-    memset(ram + 0x952b8 + layer * 4, layer == 2U ? 0x18 : layer ? 0x17 : 0, 4);
+    /* Publish the selected format and map fields to the register shadow. */
+    memcpy(ram + 0x952a0, map_registers + 0x28, 0x28);
     /* NBG2 uses the low byte of PRINB, while NBG0/1 use PRINA. */
     ram[layer == 2U ? 0x9617f : 0x9617d - layer] =
         (uint8_t)(enabled ? priority : 0);
@@ -1733,12 +1806,60 @@ int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_initial_dispatch(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t entry_state)
+{
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        memcmp(ram + 0x11000, dm + 0x1000, 12)) return 0;
+    /* 06011000..0601100A sets both flags. The caller supplies the
+     * loader's state read at 0601100E. */
+    initial_store_long(ram + 0x4be28, 1);
+    initial_store_long(ram + 0x494d4, 1);
+    initial_store_long(ram + 0x4be2c, entry_state);
+    return 1;
+}
+
+int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified)
+{
+    int32_t bounds[4], center[2];
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        memcmp(ram + 0x97450, dm + 0x87450, 16)) return 0;
+    /* 06010FB8..06010FF6 derives the viewport from the signed
+     * clip bounds. SHAR rounds negative odd sums downward. */
+    for (size_t i = 0; i < 4; ++i) {
+        bounds[i] = initial_long(ram + 0x97450 + i * 4);
+        if (bounds[i] < INT16_MIN + 6 || bounds[i] > INT16_MAX) return 0;
+    }
+    bounds[1] -= 6;
+    bounds[3] -= 6;
+    if (bounds[0] > bounds[1] || bounds[2] > bounds[3]) return 0;
+    for (size_t i = 0; i < 2; ++i) {
+        int32_t sum = bounds[i * 2] + bounds[i * 2 + 1];
+        center[i] = sum >= 0 ? sum / 2 : -((-sum + 1) / 2);
+    }
+    initial_store_long(ram + 0x645c8, (uint32_t)center[0] << 16);
+    initial_store_long(ram + 0x645cc, (uint32_t)center[1] << 16);
+    for (size_t i = 0; i < 4; ++i)
+        initial_store_word(ram + 0x645d0 + i * 2,
+            (uint16_t)bounds[(i >> 1) + (i & 1u) * 2u]);
+    ram[0x645fc] = 0xff;
+    ram[0x645ff] = 0;
+    return 1;
+}
+
 int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
     const Nexus_V1_SceneClipBounds *bounds, uint16_t tvmr, uint16_t fbcr,
     uint16_t tvmd, uint16_t command_index, Nexus_V1_SceneVdp1RasterState *output)
 {
     Nexus_V1_TitleSceneInitialConstants initial;
     Nexus_V1_SceneVdp1RasterState raster = {0};
+    uint8_t system_packet[32] = {0}, local_packet[32] = {0};
+    uint16_t system[4], local[4];
     if (!bounds || !output || (tvmr & 7u) || (fbcr & 8u) ||
         (tvmd & 0x80f7u) != 0x8000u ||
         !nexus_v1_title_scene_initial_constants(dm, dm_size, &initial) ||
@@ -1747,12 +1868,20 @@ int nexus_v1_title_raster_from_viewport(const uint8_t *dm, size_t dm_size,
         bounds->right - bounds->left != NEXUS_FB_W ||
         bounds->bottom - bounds->top != NEXUS_FB_H ||
         bounds->left != -bounds->right || bounds->top != -bounds->bottom) return 0;
+    system[0] = system[1] = 0;
+    system[2] = (uint16_t)(bounds->right - bounds->left - 1);
+    system[3] = (uint16_t)(bounds->bottom - bounds->top - 1);
+    local[0] = (uint16_t)-bounds->left;
+    local[1] = (uint16_t)-bounds->top;
+    local[2] = local[3] = 0;
+    if (!nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_SYSTEM_CLIP,
+            system, system_packet, sizeof(system_packet)) ||
+        !nexus_v1_scene_vdp1_control_fields(dm, dm_size, 1, NEXUS_V1_VDP1_LOCAL_COORDINATE,
+            local, local_packet, sizeof(local_packet))) return 0;
     raster.state_verified = raster.single_density = raster.even_odd_verified = 1;
     raster.even_odd_coord_select = (fbcr >> 4) & 1u;
-    raster.local_x = -bounds->left;
-    raster.local_y = -bounds->top;
-    raster.sys_clip_h = bounds->right - bounds->left - 1;
-    raster.sys_clip_v = bounds->bottom - bounds->top - 1;
+    if (!nexus_v1_vdp1_raster_apply_control(system_packet, sizeof(system_packet), &raster) ||
+        !nexus_v1_vdp1_raster_apply_control(local_packet, sizeof(local_packet), &raster)) return 0;
     raster.command_index = command_index;
     *output = raster;
     return 1;

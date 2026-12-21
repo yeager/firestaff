@@ -7138,12 +7138,18 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
     query.assets = dm2_v1_boot_asset_loader(rt->boot);
     if (!query.ai_source || !query.assets || !query.assets->loaded) return 0;
     query.runtime = rt;
+    /* DOS/SPX use the adjacent data-segment rows after table1d62b0.
+     * Keep the existing Mac fail-closed boundary and its narrow no-creature
+     * fallback until the Macintosh binary's adjacent bytes are verified. */
     (void)dm2_v1_skproject_query_1c9a_03cf(
         &qx, &qy, direction, dm2_runtime_floor_creature_at,
         dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
         dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
         &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
-        dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
+        dm2_v1_table_1d62d0,
+        rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+        rt->boot->platform == DM2_PLATFORM_MAC_FR ? 0u : 4u,
+        dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, &handle, &receipt);
     if (query.failed || !receipt.valid) {
         /* SKProject advances table1d62b0 even after a scan step;
@@ -7765,9 +7771,9 @@ static int dm2_runtime_floor_gfx_map_chip_material_plan_identity(
     return 1;
 }
 
-/* skproject LOAD_LOCALLEVEL_DYN makes every Map_definitions::WallGraphics()
- * entry loadable before DRAW_MAP_CHIP reaches a wall ornament.  Bind the
- * exact local list to WALL_GFX/index/F9; no generic wall image can stand in. */
+/* SKWIN/SkWinCore.cpp:44934-44951 marks local wall ornament types for
+ * dynamic loading. An unused type need not have an F9 image. The viewport
+ * separately requires the exact F9 material for every visible ornament. */
 static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
     DM2_V1_BootProfile *boot,
     const uint8_t *wall_gfx_list,
@@ -7788,9 +7794,13 @@ static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
         int gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
             wall_gfx_list[i]);
 
+        hash = dm2_runtime_creature_material_plan_step(
+            hash, (uint32_t)wall_gfx_list[i]);
         if (gdat_index == 0 ||
-            !dm2_v1_boot_viewport_asset_evidence(boot, gdat_index, &evidence) ||
-            evidence.category != DM2_GDAT_CATEGORY_WALL_GFX ||
+            !dm2_v1_boot_viewport_asset_evidence(boot, gdat_index, &evidence)) {
+            continue;
+        }
+        if (evidence.category != DM2_GDAT_CATEGORY_WALL_GFX ||
             evidence.entry_index != wall_gfx_list[i] ||
             evidence.field != DM2_GDAT_IMG_MAP_CHIP ||
             dm2_v1_boot_viewport_asset_palette_fetch(
@@ -7798,8 +7808,6 @@ static int dm2_runtime_wall_gfx_map_chip_material_plan_identity(
             palette_hash == 0u) {
             return 0;
         }
-        hash = dm2_runtime_creature_material_plan_step(
-            hash, (uint32_t)wall_gfx_list[i]);
         hash = dm2_runtime_creature_material_plan_step(hash, evidence.raw_hash);
         hash = dm2_runtime_creature_material_plan_step(hash, evidence.decoded_hash);
         hash = dm2_runtime_creature_material_plan_step(hash, palette_hash);
@@ -10538,9 +10546,12 @@ static int dm2_runtime_process_moverec_timer(
               DM2_SQUARE_FLOOR ||
           dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) !=
               DM2_V1_RECORD_HANDLE_NULL)) ||
+        /* SKULLWIN/c_moverec.cpp:965-984 moves a DB4 with CAII byte 0xff
+         * before optionally allocating its first slot at the destination. */
         (record_handle != (int16_t)0xffff &&
-         (!(record = dm2_v1_record_pool_address_mut(
-                &rt->record_pools, record_handle)) || record[5] == 0xffu))) {
+         !(record = dm2_v1_record_pool_address_mut(
+               &rt->record_pools, record_handle)))) {
+        moverec_failure_stage = 6;
         goto moverec_rollback;
     }
 
@@ -28310,7 +28321,10 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
     uint8_t predecessor_link_before[2];
     int contains = 0, budget;
 
-    if (!rt->boot || rt->boot->platform != DM2_PLATFORM_AMIGA_EN ||
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
         target_index < 0 ||
         (target_index >= rt->source_click_target_count &&
          !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
@@ -28346,6 +28360,15 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         dungeon, (uint16_t)target->object_id, NULL, NULL, NULL);
     if (!pool_chest || !raw_chest ||
         memcmp(pool_chest, raw_chest, 8u) != 0) return -1;
+    /* SKWINDOS dm2byf.cpp::SKW_32cb_03a6 admits the chest overlay only
+     * when its class-specific image field 0x48 is loadable. */
+    if (rt->boot->platform != DM2_PLATFORM_AMIGA_EN) {
+        DM2_V1_GdatEntryQueryReceipt image;
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+        if (!loader || !dm2_v1_query_gdat_entry_if_loadable(
+                loader, 0x14, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x48,
+                &image)) return 0;
+    }
     if (rt->leader_hand_object != 0u &&
         rt->leader_hand_object != 0xffffu) {
         int16_t held = (int16_t)(uint16_t)rt->leader_hand_object;

@@ -4,6 +4,12 @@
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_vdp1_command_sequence.h"
 
+/* Apply an executed user clip, system clip or local-coordinate command.
+ * The packet uses Saturn bus byte order. Other raster fields remain owned by
+ * the caller. Skipped, end and drawing commands are rejected without changes. */
+int nexus_v1_vdp1_raster_apply_control(const uint8_t *packet, size_t size,
+    Nexus_V1_SceneVdp1RasterState *state);
+
 /* Reconstruct the common raster state of a contiguous range of draw records
  * from an ordered VDP1 command prefix. Commands contain little-endian words,
  * offsets are byte addresses, and register images use Saturn bus byte order.

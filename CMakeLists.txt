@@ -807,6 +807,10 @@ target_include_directories(test_nexus_v1_frame_clock PRIVATE ${CMAKE_CURRENT_SOU
 add_test(NAME nexus_v1_frame_clock COMMAND test_nexus_v1_frame_clock)
 set_tests_properties(nexus_v1_frame_clock PROPERTIES LABELS "nexus;timing")
 
+add_executable(test_m11_nexus_rgba_overlay
+    tests/test_m11_nexus_rgba_overlay.c src/engine/m11_rgba_overlay.c)
+add_test(NAME m11_nexus_rgba_overlay COMMAND test_m11_nexus_rgba_overlay)
+
 add_executable(test_nexus_v1_title_cg_upload
     tests/test_nexus_v1_title_cg_upload.c
     src/nexus/nexus_v1_title_cg.c)
@@ -8683,6 +8687,7 @@ set(M11_SOURCES
     src/csb/csb_v1_startup_sequence_pc34_compat.c
     src/csb/csb_v1_keyboard_commands_pc34_compat.c
     src/engine/render_sdl_m11.c
+    src/engine/m11_rgba_overlay.c
     src/engine/color_presets_m11.c
     src/engine/colorblind_m11.c
     src/engine/input_remap_m11.c
@@ -67493,6 +67498,23 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media P
 
 add_executable(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
     tests/test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media.c)
+add_executable(test_dm2_v1_dos_sksave1_moverec_caii_real_media
+    tests/test_dm2_v1_dos_sksave1_moverec_caii_real_media.c)
+target_include_directories(test_dm2_v1_dos_sksave1_moverec_caii_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_sksave1_moverec_caii_real_media PRIVATE
+    firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_sksave1_moverec_caii_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_sksave1_moverec_caii_real_media
+    COMMAND test_dm2_v1_dos_sksave1_moverec_caii_real_media)
+set_tests_properties(test_dm2_v1_dos_sksave1_moverec_caii_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    LABELS "tier2;dm2;dos;resume;creature;real-media;in-memory")
 target_include_directories(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
@@ -67661,6 +67683,28 @@ set_tests_properties(dm2_v1_dos_floor_party_move_real_media PROPERTIES
     LABELS "dm2;dos;floor;real-media;in-memory;skip-safe")
 add_executable(test_dm2_v1_dos_large_pile_real_media
     tests/test_dm2_v1_dos_large_pile_real_media.c)
+add_executable(test_dm2_v1_dos_floor_chest_real_media
+    tests/test_dm2_v1_dos_floor_chest_real_media.c)
+target_include_directories(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_floor_chest_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME dm2_v1_dos_floor_chest_real_media
+    COMMAND test_dm2_v1_dos_floor_chest_real_media)
+set_tests_properties(dm2_v1_dos_floor_chest_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;chest;real-media;in-memory;skip-safe")
+add_test(NAME dm2_v1_dos_fr_floor_chest_real_media
+    COMMAND test_dm2_v1_dos_floor_chest_real_media)
+set_tests_properties(dm2_v1_dos_fr_floor_chest_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+    LABELS "dm2;dos;fr;chest;real-media;in-memory;skip-safe")
 target_include_directories(test_dm2_v1_dos_large_pile_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_large_pile_real_media PRIVATE
@@ -78071,6 +78115,19 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     set_tests_properties(nexus_scene_texture_upload_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_scene_texture_corpus_real
+        tests/test_nexus_scene_texture_corpus_real.c
+        src/nexus/nexus_v1_scene_texture_upload.c
+        src/nexus/nexus_v1_dgn_texture_decode.c)
+    target_include_directories(test_nexus_scene_texture_corpus_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_scene_texture_corpus_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_texture_corpus_real.py
+            $<TARGET_FILE:test_nexus_scene_texture_corpus_real>)
+    set_tests_properties(nexus_scene_texture_corpus_real PROPERTIES
+        LABELS "nexus;scene;real-data;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_executable(test_nexus_scene_static_face_binding_real
         tests/test_nexus_scene_static_face_binding_real.c
         src/nexus/nexus_v1_scene_static_face_binding.c
@@ -78137,6 +78194,41 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>)
     set_tests_properties(nexus_v1_vdp2_shadow_real PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
+    add_test(NAME nexus_vdp2_nbg0_format_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_vdp2_nbg0_format_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_vdp2_nbg0_format_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_vdp2_nbg1_format_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_vdp2_nbg1_format_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_vdp2_nbg1_format_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_vdp2_nbg2_format_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_vdp2_nbg2_format_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_vdp2_nbg2_format_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_vdp2_nbg3_format_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_vdp2_nbg3_format_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_vdp2_nbg3_format_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
+    add_test(NAME nexus_vdp2_nbg01_maps_sh2
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_vdp2_nbg01_maps_sh2.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>
+            --scratch ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(nexus_vdp2_nbg01_maps_sh2 PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;sh2;real")
 
     add_executable(test_nexus_title_scene_project_real
         tests/test_nexus_title_scene_project_real.c)
@@ -78457,6 +78549,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     target_link_libraries(test_nexus_v1_viewport_depth_step PRIVATE firestaff_nexus)
     add_test(NAME nexus_v1_viewport_depth_step COMMAND test_nexus_v1_viewport_depth_step)
     set_tests_properties(nexus_v1_viewport_depth_step PROPERTIES LABELS "nexus;viewport")
+    add_test(NAME nexus_cold_game_down_contact
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py
+            $<TARGET_FILE:test_nexus_cold_game_launcher> --down-contact)
+    set_tests_properties(nexus_cold_game_down_contact PROPERTIES
+        LABELS "nexus;movement;scene;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_cold_game_movement_long
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_cold_game_movement.py

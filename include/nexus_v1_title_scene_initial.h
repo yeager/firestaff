@@ -4,6 +4,13 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 
+/* Apply the viewport stores at 06010FB8..06010FF6. */
+int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified);
+/* Install the supplied entry state and the title dispatcher startup flags. */
+int nexus_v1_title_initial_dispatch(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t entry_state);
+
 typedef struct {
     Nexus_V1_SceneClipBounds bounds;
     int32_t light_vector[3];
@@ -18,6 +25,19 @@ typedef struct {
 typedef struct {
     uint32_t pose, angle_target, source, height;
 } Nexus_V1_TitleInitialPosePointers;
+
+/* Load the authenticated Saturn program and execute its entry-time BSS
+ * clear. Memory outside the loaded image and clear range is preserved.
+ * This does not initialize relocated level data or later game state. */
+int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size);
+
+/* Stage the title level's terrain header and grid for the initial pose
+ * calculation. The caller owns the allocation at level_address. Other
+ * level sections are not initialized by this operation. */
+int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint8_t *ram, size_t ram_size,
+    uint32_t level_address);
 
 /* Apply the title-mode-zero control stores at 060110E2..0601111E.
  * The caller supplies the existing 20-byte control record. Unwritten bytes

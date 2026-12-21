@@ -25,6 +25,12 @@ Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_poo
 Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_work_ram(
     const uint8_t *vram, size_t size, const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
+/* Construct an empty texture pool and rebuild its reserved Gouraud table
+ * from verified retail DM.BIN. This owns a fresh VRAM image. Other reserved
+ * regions remain zero and must be populated by their respective owners. */
+Nexus_V1_SceneTextureResources *nexus_v1_scene_texture_resources_create_from_source(
+    const uint8_t *work_ram_high, size_t work_ram_size, int scene_verified,
+    const uint8_t *dm, size_t dm_size, int dm_verified);
 void nexus_v1_scene_texture_resources_destroy(Nexus_V1_SceneTextureResources *resources);
 /* Return the current VDP1 free-list head in Saturn bus address units. */
 /* Restore a captured, already loaded bank. Every descriptor and uploaded

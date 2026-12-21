@@ -1,6 +1,10 @@
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_initial_angle.h"
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_light.h"
+#include "nexus_v1_scene_load.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -183,6 +187,7 @@ int nexus_v1_title_scene_initialize(const uint8_t *dm, size_t dm_size,
     camera_store_long(staged + 0x6460c, 0);
     if (nexus_v1_title_pose_apply(staged, size, verified) &&
         nexus_v1_title_camera_apply(staged, size, verified) &&
+        nexus_v1_scene_light_title_update(dm, dm_size, staged, size, verified) &&
         nexus_v1_scene_camera_decode(staged + 0x9707c, size - 0x9707c, &actual) &&
         !memcmp(actual.first_translation, expected.first_translation, sizeof(actual.first_translation)) &&
         !memcmp(actual.origin_translation, expected.origin_translation, sizeof(actual.origin_translation)) &&
@@ -217,5 +222,95 @@ int nexus_v1_title_scene_initialize_from_start(const uint8_t *dm, size_t dm_size
         nexus_v1_title_scene_initialize(dm, dm_size, entry_state, staged, size, verified);
     if (ok) memcpy(ram, staged, size);
     free(staged);
+    return ok;
+}
+
+static int camera_source_separate(const uint8_t *source, size_t length,
+    const uint8_t *destination, size_t capacity)
+{
+    uintptr_t a = (uintptr_t)source, b = (uintptr_t)destination;
+    return source && destination &&
+        !((a <= b && b - a < length) || (b < a && a - b < capacity));
+}
+
+int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *ram, size_t ram_size, uint32_t level_address,
+    uint32_t position_address)
+{
+    uint8_t *staged;
+    int ok;
+    if (ram_size != 0x100000u ||
+        !camera_source_separate(dm, dm_size, ram, ram_size) ||
+        !camera_source_separate(dgn, dgn_size, ram, ram_size)) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_initial_boot_program(dm, dm_size, staged, ram_size);
+    if (ok) {
+        /* Saturn's VDP1 VRAM bus address, stored by the platform setup. */
+        camera_store_long(staged + 0x95200, UINT32_C(0x25c00000));
+    }
+    ok = ok && nexus_v1_title_initial_viewport(dm, dm_size, staged, ram_size, 1) &&
+        nexus_v1_title_initial_dispatch(dm, dm_size, staged, ram_size, 1, entry_state) &&
+        nexus_v1_scene_title_pool_layout_initialize(dm, dm_size,
+            staged, ram_size, 1) &&
+        nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, level_address) &&
+        nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
+            entry_state, staged, ram_size, 1, position_address) &&
+        nexus_v1_scene_depth_begin(staged, ram_size, 1);
+    if (ok) memcpy(ram, staged, ram_size);
+    free(staged);
+    return ok;
+}
+
+int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
+    uint32_t level_address, uint32_t position_address, uint32_t pool_base,
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout)
+{
+    uint8_t *staged_ram, *staged_vram;
+    size_t descriptor_prefix;
+    int ok;
+    if (ram_size != 0x100000u || vram_size != 0x80000u || !layout ||
+        !camera_source_separate(ram, ram_size, vram, vram_size) ||
+        !camera_source_separate(dm, dm_size, ram, ram_size) ||
+        !camera_source_separate(dgn, dgn_size, ram, ram_size) ||
+        !camera_source_separate(dm, dm_size, vram, vram_size) ||
+        !camera_source_separate(dgn, dgn_size, vram, vram_size)) return 0;
+    descriptor_prefix = (size_t)camera_word(ram + 0x49b0a) * 10u;
+    if (descriptor_prefix > 0x100000u - 0x4be44u) return 0;
+    staged_ram = malloc(ram_size);
+    staged_vram = malloc(vram_size);
+    if (!staged_ram || !staged_vram) {
+        free(staged_ram);
+        free(staged_vram);
+        return 0;
+    }
+    memcpy(staged_ram, ram, ram_size);
+    memcpy(staged_vram, vram, vram_size);
+    ok = nexus_v1_title_scene_bootstrap(dm, dm_size, dgn, dgn_size,
+            entry_state, staged_ram, ram_size, level_address, position_address);
+    if (ok) {
+        /* The program copy covers the resource counters. Restore the live
+         * loader state after that copy and before loading the level bank. */
+        memcpy(staged_ram + 0x49b06, ram + 0x49b06, 2);
+        memcpy(staged_ram + 0x49b0a, ram + 0x49b0a, 2);
+        memcpy(staged_ram + 0x95248, ram + 0x95248, 4);
+        memcpy(staged_ram + 0x4be44, ram + 0x4be44, descriptor_prefix);
+        memcpy(staged_ram + 0x64588, ram + 0x64588, 64);
+    }
+    ok = ok && nexus_v1_scene_load_work_ram(dgn, dgn_size, 1, staged_ram, ram_size,
+            staged_vram, vram_size) &&
+        nexus_v1_title_scene_publish_live_graph(dgn, dgn_size, dm, dm_size, 1,
+            pool_base, directory_base, layout, staged_ram, ram_size);
+    if (ok) {
+        memcpy(ram, staged_ram, ram_size);
+        memcpy(vram, staged_vram, vram_size);
+    }
+    free(staged_ram);
+    free(staged_vram);
     return ok;
 }

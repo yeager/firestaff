@@ -11,6 +11,103 @@ static int64_t signed_word(uint32_t x)
 {
     return (x & UINT32_C(0x80000000)) ? (int64_t)x - INT64_C(0x100000000) : x;
 }
+
+static uint32_t context_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+static void context_store(uint8_t *p, uint32_t value)
+{
+    p[0] = (uint8_t)(value >> 24);
+    p[1] = (uint8_t)(value >> 16);
+    p[2] = (uint8_t)(value >> 8);
+    p[3] = (uint8_t)value;
+}
+
+int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
+{
+    uint16_t count, shifted;
+    uint32_t shift = 0;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    count = (uint16_t)context_long(ram + 0x951bc);
+    shifted = count;
+    /* The source tests the sign bit after shifting the word. */
+    for (unsigned i = 0; i < 16; ++i) {
+        shifted = (uint16_t)(shifted << 1);
+        if (shifted & 0x8000u) break;
+        ++shift;
+    }
+    ram[0x970d0] = (uint8_t)(count >> 8);
+    ram[0x970d1] = (uint8_t)count;
+    context_store(ram + 0x970c0, UINT32_C(0xfff60000));
+    context_store(ram + 0x970c4, 0);
+    context_store(ram + 0x970d4, 0);
+    context_store(ram + 0x970d8, shift);
+    return 1;
+}
+
+int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified,
+    int32_t lower_a, int32_t lower_b, int32_t upper_a, int32_t upper_b)
+{
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* 06089E32..06089E3E selects the smaller lower endpoint.
+     * 06089E44..06089E8C selects the larger upper endpoint. */
+    context_store(ram + 0x970c0, (uint32_t)(lower_a < lower_b ? lower_a : lower_b));
+    context_store(ram + 0x970c4, (uint32_t)(upper_a > upper_b ? upper_a : upper_b));
+    return 1;
+}
+
+int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
+{
+    static const unsigned copied[][2] = {
+        {0x0c, 0x970e4}, {0x10, 0x970e8}, {0x20, 0x951b4},
+        {0x24, 0x970ac}, {0x28, 0x970a4}, {0x2c, 0x970a8}
+    };
+    uint8_t *context;
+    int32_t minimum, maximum, base, shift;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    minimum = (int32_t)signed_word(context_long(ram + 0x970c8));
+    maximum = (int32_t)signed_word(context_long(ram + 0x970cc));
+    base = (int32_t)signed_word(context_long(ram + 0x970d8));
+    if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
+    /* 060899BC..060899C0 resets the depth accumulator after its bounds
+     * have been copied to 060970C8/CC. 060899C6..060899F0 computes
+     * the shift. 060899F2..06089A40
+     * copies the working values and pointers into the renderer context. */
+    context_store(ram + 0x970c0, UINT32_C(0x7fffffff));
+    context_store(ram + 0x970c4, UINT32_C(0x80000000));
+    context_store(ram + 0x970dc, (uint32_t)shift);
+    context = ram + 0x96880;
+    context_store(context, (uint32_t)minimum);
+    context_store(context + 4, (uint32_t)shift);
+    context_store(context + 8, ((uint32_t)ram[0x970d0] << 8) | ram[0x970d1]);
+    for (size_t i = 0; i < sizeof(copied) / sizeof(copied[0]); ++i)
+        context_store(context + copied[i][0], context_long(ram + copied[i][1]));
+    context_store(context + 0x14, UINT32_C(0x060970ec));
+    context_store(context + 0x18, UINT32_C(0x060970f4));
+    context_store(context + 0x1c, UINT32_C(0x060970fc));
+    context_store(context + 0x3c, ((uint32_t)ram[0x951ec] << 8) | ram[0x951ed]);
+    context_store(context + 0x40, UINT32_C(0x06097070));
+    return 1;
+}
+
+int nexus_v1_scene_context_finalize(uint8_t *ram, size_t size, int verified)
+{
+    int32_t minimum, maximum, base, shift;
+    uint32_t bounds;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* A nonzero 060970D4 selects the saved pair at 060970B8/BC. */
+    bounds = context_long(ram + 0x970d4) ? 0x970b8u : 0x970c0u;
+    minimum = (int32_t)signed_word(context_long(ram + bounds));
+    maximum = (int32_t)signed_word(context_long(ram + bounds + 4));
+    base = (int32_t)signed_word(context_long(ram + 0x970d8));
+    if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
+    context_store(ram + 0x970c8, (uint32_t)minimum);
+    context_store(ram + 0x970cc, (uint32_t)maximum);
+    return nexus_v1_scene_context_initialize(ram, size, verified);
+}
 int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift)
 {

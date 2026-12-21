@@ -1269,12 +1269,13 @@ witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
 after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
 The positive-hit fixture explicitly invokes the source moverec activation on
 the authentic map-25 DB4 record in the retained in-memory candidate. Separate
-tests use strengthened and unchanged saved hero stats. The timer-driven
-production `MOVE_RECORD_TO` path already invokes the CAII activation helper
-after relocation (`dm2_v1_runtime.c:10710-10734`); find an authentic moving
-DB4 with AI flags bit 0 clear and no initial slot, then verify allocation,
-timer and RNG postconditions through that path. Natural campaign activation,
-level-up and UI postconditions remain open.
+tests use strengthened and unchanged saved hero stats. An injected source
+`0x3c` timer now moves original SKSAVE1 DB4 `0x1106` from map 2 `(15,7)` to
+`(15,8)` through production `MOVE_RECORD_TO` and allocates its first CAII
+slot. The focused test proves the move, source-cell cut, unchanged HP and
+CAII admission; it does not prove that a campaign event naturally queues
+this timer. Find that producer and verify its RNG postconditions. Natural
+campaign activation, level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
@@ -5249,6 +5250,20 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
+DOS floor-chest interaction is now bound for the tested map-22 DB9 `0xe404`.
+The original-media EN/FR M11 path opens it, withdraws its tail child and
+reinserts that child, preserving its tile root, the cursor/snapshot and
+pool/raw record links. The missing click target came from the bounded
+`DM2_query_1c9a_03cf` creature scan: DOS direction 3 reads two rows in
+the following data-segment table after `table1d62b0`, and each step is
+relative to the input tile. The core helper now models that layout safely.
+Other chest records, an empty-chest click, full-capacity rejection,
+rollback failures, save/reload and original-executable pixel parity remain
+open. The Macintosh adjacent-table bytes remain unverified; its existing
+narrow no-creature fallback is retained. The Mac linked floor-pickup test now passes after allowing unused local
+wall-ornament entries without F9 through the frame plan. Visible ornaments
+still require their exact source F9 material. Other Macintosh maps and
+original-executable pixel parity remain open.
 2026-12-20 live missile pixels: extend source-order drawing beyond the
 verified center-cell current-slot Fireball case. The creature replay branch,
 other tile passes, clipping and animation variants remain partial. Compare

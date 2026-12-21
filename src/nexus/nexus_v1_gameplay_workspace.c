@@ -24,6 +24,7 @@ void nexus_v1_gameplay_workspace_destroy(Nexus_V1_GameplayWorkspace *w)
     free(w->raster.decoded_pixels); free(w->raster.packed_image);
     free(w->nodes);
     nexus_v1_hud_scene_workspace_destroy(w->render.hud_workspace);
+    nexus_v1_magic_ring_render_cache_destroy(w->render.magic_ring_cache);
     free(w);
 }
 
@@ -58,10 +59,11 @@ Nexus_V1_GameplayWorkspace *nexus_v1_gameplay_workspace_create(
     w->raster.packed_image = malloc(texture_bytes);
     w->nodes = calloc(c.nodes, sizeof(*w->nodes));
     w->render.hud_workspace = nexus_v1_hud_scene_workspace_create();
+    w->render.magic_ring_cache = nexus_v1_magic_ring_render_cache_create();
     if (!w->projection.vertices || !w->projection.normals || !w->projection.faces ||
         !w->projection.camera || !w->projection.screen || !w->projection.masks ||
         !w->projection.flags || !w->render.candidates || !heads || !tails || !links ||
-        !faces || !w->render.hud_workspace || !w->render.surface || !w->render.scratch || !w->raster.decoded_pixels ||
+        !faces || !w->render.hud_workspace || !w->render.magic_ring_cache || !w->render.surface || !w->render.scratch || !w->raster.decoded_pixels ||
         !w->raster.packed_image || !w->nodes ||
         !nexus_v1_scene_draw_queue_init(&w->queue, heads, tails, c.buckets, links,
             faces, c.queued_faces)) {

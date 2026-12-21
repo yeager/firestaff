@@ -92,4 +92,14 @@ typedef struct {
     int after_scene_verified;
 } Nexus_V1_MagicRingOverlay;
 
+/* Optional render cache. It retains verified copies of the menu and display
+ * state, and rechecks them when their bytes change. */
+typedef struct Nexus_V1_MagicRingRenderCache Nexus_V1_MagicRingRenderCache;
+Nexus_V1_MagicRingRenderCache *nexus_v1_magic_ring_render_cache_create(void);
+void nexus_v1_magic_ring_render_cache_destroy(Nexus_V1_MagicRingRenderCache *cache);
+int nexus_v1_magic_ring_render_cached(Nexus_V1_MagicRingRenderCache *cache,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
+    const Nexus_V1_MagicRingOverlay *ring, const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size, uint16_t first_command);
+
 #endif

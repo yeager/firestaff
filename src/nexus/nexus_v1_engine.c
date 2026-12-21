@@ -11354,6 +11354,16 @@ void nexus_v1_tick(Nexus_V1_Engine *engine) {
         }
     }
 
+    /* Video-depth edges can invalidate the frame even when movement
+     * collides and the live pose and HUD remain unchanged. */
+    if (engine->game.game_started && engine->viewport &&
+        engine->viewport->source_scene &&
+        engine->viewport->source_scene_status == NEXUS_VIEWPORT_SCENE_WAITING)
+        redraw = 1;
+    /* The live pose and HUD can change without a movement redraw. */
+    if (engine->game.game_started && (nexus_viewport_hud_changed(engine->viewport, engine) ||
+        nexus_viewport_pose_changed(engine->viewport, engine)))
+        redraw = 1;
     if (redraw && engine->game.game_started) {
         engine->game.needs_redraw = 1;
         if (engine->viewport)
