@@ -128,6 +128,10 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
  * the header, auxiliary record and resource binding. */
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
+/* Encode the procedural node fields. Only kind two sets the texture marker
+ * in the node's kind word. Failure preserves the output. */
+int nexus_v1_structure1f12_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
 
 typedef struct {
     int32_t vertices[4][3];

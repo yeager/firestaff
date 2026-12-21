@@ -28,6 +28,17 @@ int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
     return nexus_v1_scene_node_transform(&node, dm, dm_size, parent, output);
 }
 
+int nexus_v1_structure1f12_transform(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12], int32_t output[12])
+{
+    uint8_t bytes[36] = {0};
+    Nexus_V1_SceneNode node;
+    if (!nexus_v1_structure1f12_scene_node_fields(temporary, position, bytes + 4) ||
+        !nexus_v1_scene_node_decode(bytes, sizeof(bytes), &node)) return 0;
+    return nexus_v1_scene_node_transform(&node, dm, dm_size, parent, output);
+}
+
 static int project_cache(const Nexus_V1_FloorTextureCache *cache,
     const int32_t matrix[12], const int32_t direction[3],
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,

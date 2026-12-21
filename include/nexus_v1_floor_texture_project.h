@@ -13,6 +13,10 @@
 int nexus_v1_floor_texture_transform(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
     const int32_t parent[12], int32_t output[12]);
+/* Compose a procedural type-0x12 node with its owning scene parent. */
+int nexus_v1_structure1f12_transform(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12], int32_t output[12]);
 
 /* Project the type-two texture cache using its owning scene matrix. The
  * caller supplies the authenticated temporary record and matching projection

@@ -573,6 +573,22 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     return 1;
 }
 
+int nexus_v1_structure1f12_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
+{
+    uint8_t input[24], result[20];
+    uint32_t kind;
+    if (!temporary || !position || !fields || (kind = read16(temporary + 4)) > 2u)
+        return 0;
+    memcpy(input, temporary, sizeof(input));
+    store16(input + 4, 2u);
+    if (!nexus_v1_floor_texture_scene_node_fields(input, position, result)) return 0;
+    /* SH-2 06013b26..06013b32 sets bit one only for kind two. */
+    if (kind != 2u) store16(result + 6, 0u);
+    memcpy(fields, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
     Nexus_V1_FloorTextureGeometry *geometry)
 {

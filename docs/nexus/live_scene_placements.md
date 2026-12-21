@@ -41,6 +41,9 @@ face words, normal and flags. Scene draw ownership and submission remain unbound
 `nexus_v1_structure1f12_project` projects either generated quad through the
 shared scene geometry path. The live graph regression checks the vertical
 projection against the matching texture quad and checks the horizontal normal.
+The procedural node encoder and transform retain the slope rotation and set
+the texture marker only for kind two. The SH-2 transform witness checks all
+three kinds against the retail marker branch and the shared node traversal.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
