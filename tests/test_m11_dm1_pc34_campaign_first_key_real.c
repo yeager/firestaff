@@ -5544,6 +5544,29 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    if (normal && strcmp(normal, "1") == 0) {
+        unsigned mana = state.world.party.champions[2].mana.current;
+        unsigned wuufHP = state.world.party.champions[2].hp.current;
+        unsigned chaniHP = state.world.party.champions[0].hp.current;
+        REQUIRE(dm1wt_nearest(&state, state.world.party.mapX, state.world.party.mapY) >= 4 &&
+            mana >= 8 && state.world.things->potions[21].type == 20 &&
+            dm1cavern_owners(&state, 0x2015) == 1,
+            "Arena exit has genuine separation, WUUF mana and the original empty flask");
+        REQUIRE(dm1prisoner_prepare_potion(&state, frame, 1) &&
+            dm1cavern_drink_ready_vi(&state, frame, 2) &&
+            dm1prisoner_prepare_potion(&state, frame, 1) &&
+            dm1cavern_drink_ready_vi(&state, frame, 0) &&
+            state.world.party.champions[2].mana.current + 8 == mana &&
+            state.world.party.champions[2].hp.current > wuufHP &&
+            state.world.party.champions[0].hp.current > chaniHP &&
+            state.world.things->potions[21].type == 20 &&
+            dm1cavern_owners(&state, 0x2015) == 1 && dm1iron_party_alive(&state),
+            "two paid WUUF Lo Vi doses heal WUUF and CHANI before the original Arena chest");
+        fprintf(stderr, "Map7 normal paid Arena Vi T%u HP CHANI%u->%u WUUF%u->%u mana%u->%u flaskEmpty1 owner1\n",
+            state.world.gameTick, chaniHP, state.world.party.champions[0].hp.current,
+            wuufHP, state.world.party.champions[2].hp.current,
+            mana, state.world.party.champions[2].mana.current);
+    }
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
@@ -5561,6 +5584,28 @@ int main(void)
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_STAIR_ONLY")) {
+        unsigned char door = state.world.dungeon->tiles[7].squareData[
+            2 * state.world.dungeon->maps[7].height + 12];
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            state.world.party.mapIndex == 8 &&
+            state.world.party.mapX == 12 && state.world.party.mapY == 26 &&
+            dm1iron_party_alive(&state) && (door & 7) == 0 &&
+            dm1cavern_owners(&state, 0x284d) == 0 &&
+            dm1cavern_owners(&state, 0x28cf) == 0;
+        fprintf(stderr, "Map8 normal native stair endpoint T%u pose%d,%d,d%d HP%u/%u/%u SolidOwner%d SkeletonOwner%d door%d\n",
+            state.world.gameTick, state.world.party.mapX, state.world.party.mapY,
+            state.world.party.direction,
+            state.world.party.champions[0].hp.current,
+            state.world.party.champions[1].hp.current,
+            state.world.party.champions[2].hp.current,
+            dm1cavern_owners(&state, 0x284d), dm1cavern_owners(&state, 0x28cf),
+            door & 7);
+        puts(verified ? "PASS normal-resource PC34 Arena keys, Solid lock and native map8 stair" :
+                        "FAIL normal-resource PC34 Arena keys, Solid lock and native map8 stair");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     if (state.world.party.champions[0].hp.current < state.world.party.champions[0].hp.maximum &&
         state.world.party.champions[1].mana.current >= 4) {
         int nearest = 999;

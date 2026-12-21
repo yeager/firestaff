@@ -139,6 +139,23 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+## Normal-resource PC34 Arena keys, Solid lock and map 8 stair (2026-12-21)
+
+From the verified Arena exit at T33759, WUUF pays eight total mana for two
+ordinary Lo Vi casts in the original flask. Native mouth input heals WUUF
+11 to 20 and CHANI 19 to 30 while the nearest group is nine squares away.
+The changed timing avoids a due projectile at the Arena chest approach:
+ordinary rendered pickup retrieves chest `0xA406`, and native chest-slot input
+carries its original Skeleton Key `0x28cf` at T33791. The original Solid Key
+opens sensor225 and Door `(2,12)` at T33835, HP30/35/21. The Skeleton Key
+is then consumed through its two source sensors, opening the Arena shortcut
+fake walls. Ordinary movement reaches the real down stair `(4,20)` and
+transitions to map 8 `(12,26,S)` at T33878. The focused continuous
+original-media replay exits 0 with HP15/35/21, ten live map 8 groups, both
+keys retired with zero owners, and the Solid door open. No resource refills,
+dungeon-state writes, or synthetic combat are used. The later map 8 normal
+resource route remains open.
+
 ## Normal-resource PC34 map 7 Solid Key and Arena exit (2026-12-21)
 
 The continuous original DOS 3.4 replay now takes both source-owned map 6 floor

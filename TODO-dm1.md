@@ -6,16 +6,15 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
-## Normal-resource PC34 Arena chest key and survival (2026-12-21)
+## Normal-resource PC34 map 8 route (2026-12-21)
 
-The source-paid map 6 food and REST route now carries the original map 7
-Solid Key and destroys Arena Door152, with all three alive at T33759
-(HP19/34/11). Continue from that verified endpoint to recover the Arena
-chest key and open the Solid lock. The current exploratory continuation dies
-near `(4,2)` at T33788 while seeking the chest key. Check nearby safe rest,
-finite original food and water, and public-input combat timing before
-claiming the later map 7 or map 8 route. The earlier paid Ghost118 death
-remains a separate verified checkpoint on the no-rest timing.
+The continuous original-media replay now carries and consumes both original
+Arena keys, opens the Solid lock and shortcut, and enters map 8 through the
+native down stair at T33878 with HP15/35/21. Continue from map 8 `(12,26,S)`
+with ten live groups and finite source-paid mana. Establish a public-input
+route through its doors, pressure plates, and surviving creatures before
+claiming the map 9 stair. The separate no-rest Ghost118 checkpoint remains
+verified but is no longer the furthest normal-resource result.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
