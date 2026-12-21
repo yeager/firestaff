@@ -3,6 +3,7 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_capture_source.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -185,6 +186,19 @@ int main(int argc, char **argv)
             title.owned_scene_session == old &&
             nexus_v1_title_session_install_from_bootstrap_engine(boot, &title, engine,
                 0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity);
+        if (installed && getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
+            Nexus_TitleScreen capture = {0};
+            capture.retail_menu_source_bytes = title_bin;
+            capture.retail_menu_source_region = NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE;
+            capture.retail_menu_source_size = sizeof(title_bin);
+            capture.retail_menu_nbg0_bitmap = bitmap;
+            capture.retail_title_cg = title_cg;
+            capture.retail_title_cg_size = sizeof(title_cg);
+            installed = nexus_v1_title_capture_install(&capture, engine,
+                getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) &&
+                nexus_v1_title_session_render_scene(&capture, pixels, sizeof(pixels));
+            nexus_v1_title_session_clear(&capture);
+        }
         if (initialized) nexus_v1_shutdown(engine);
         free(engine);
         if (!installed) { fprintf(stderr, "Engine-backed bootstrap installation failed\n"); goto done; }

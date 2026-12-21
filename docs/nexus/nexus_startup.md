@@ -4299,6 +4299,10 @@ Japanese `wram-hi.bin` and `vdp1-vram.bin`, and launch with `--debug`.
 The RAM is from the title camera evidence and the VRAM is from the verified
 title texture evidence. The loader checks both identities and the title
 session validates the texture and shading joins before publishing the scene.
+The capture installer derives the scene clipping and local coordinates from
+the authenticated program and captured work RAM. The platform regression can
+also exercise this path with `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR` set alongside
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR`.
 An invalid configured capture rejects startup. Normal launches do not read it.
 
 The debug session reconstructs title layers from retail assets and supports
