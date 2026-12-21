@@ -778,3 +778,19 @@ with the supported pose, statistics, equipment and vitals. It preserves
 the existing party order and leaves both outputs unchanged on failure.
 The four-card regression verifies the Japanese resource hash, name
 codes, reversed party bindings and failure atomicity.
+
+### Independent saved party
+
+`nexus_v1_bkr_continue_load_party` initializes the authenticated PLRD
+roster and appends one nonselectable native record per saved party slot.
+It binds the party in saved order and applies the supported fields and
+pose. The original 0xe0-byte records are retained alongside the native
+projection. The saved portrait is never used to infer roster identity.
+The caller authenticates RLOWFIX and the loaded level.
+
+The native class of an appended record is marked unknown until its
+saved class fields are decoded. Further runtime fields and world
+restoration remain necessary before the desktop can admit this party
+to gameplay. The four-card regression verifies the original roster is
+unchanged, each saved record is retained, and failure leaves the
+destination unchanged.

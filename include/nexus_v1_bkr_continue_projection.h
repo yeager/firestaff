@@ -48,6 +48,23 @@ int nexus_v1_bkr_continue_bind_game_pose(struct Nexus_V1_GameState *game,
 int nexus_v1_bkr_continue_project_champion_words(const uint8_t *saved, size_t saved_size,
     uint8_t *record, size_t record_size);
 
+/* A loaded party owns the original record bytes as well as the native
+ * projection. Unmapped fields remain available in the original records. */
+#define NEXUS_V1_BKR_CHAMPION_SAVE_BYTES 0xe0U
+typedef struct {
+    Nexus_V1_ChampionPool pool;
+    Nexus_V1_BkrContinuePose pose;
+    unsigned record_count;
+    uint8_t records[NEXUS_V1_SATURN_BKR_MAX_PARTY][NEXUS_V1_BKR_CHAMPION_SAVE_BYTES];
+} Nexus_V1_BkrContinueParty;
+
+/* Create independent active records after the retail roster. The caller
+ * authenticates RLOWFIX and the loaded level. The saved face index is not
+ * used as a champion identity. Failure leaves the destination unchanged. */
+int nexus_v1_bkr_continue_load_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_BkrContinueParty *party);
+
 /* Restore the supported party fields and names together. The caller
  * authenticates RLOWFIX and binds party slots in save-record order.
  * Failure leaves the pool and pose unchanged. */

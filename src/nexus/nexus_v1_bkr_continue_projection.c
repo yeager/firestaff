@@ -773,3 +773,32 @@ int nexus_v1_bkr_continue_apply_party(const Nexus_V1_SaturnBkrEntry *entry,
     *pose = next_pose;
     return 1;
 }
+
+int nexus_v1_bkr_continue_load_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_BkrContinueParty *party)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_BkrContinueParty next = {0};
+    unsigned base;
+    if (!party || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        receipt.champion_record_stride != NEXUS_V1_BKR_CHAMPION_SAVE_BYTES ||
+        !nexus_v1_champions_init_from_rlowfix(&next.pool, rlowfix, rlowfix_size)) return 0;
+    base = (unsigned)next.pool.champion_count;
+    if (base > NEXUS_MAX_CHAMPIONS ||
+        receipt.champion_count > NEXUS_MAX_CHAMPIONS - base) return 0;
+    next.pool.party_count = (int)receipt.champion_count;
+    next.pool.champion_count += (int)receipt.champion_count;
+    next.record_count = receipt.champion_count;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        next.pool.party[i] = (int)(base + i);
+        memcpy(next.records[i], payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride, NEXUS_V1_BKR_CHAMPION_SAVE_BYTES);
+        /* These are save records, never selectable New Game mirror rows. */
+        next.pool.champions[base + i].primary_class = NEXUS_CLASS_COUNT;
+    }
+    if (!nexus_v1_bkr_continue_apply_party(entry, payload, payload_size, rlowfix,
+            rlowfix_size, level, level_index, &next.pool, &next.pose)) return 0;
+    *party = next;
+    return 1;
+}

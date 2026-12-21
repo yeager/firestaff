@@ -867,6 +867,33 @@ preflight_done:
                                sizeof(names.champions[slot].name_tabl_code))) return 0;
                 }
             }
+            {
+                Nexus_V1_BkrContinueParty loaded, before_loaded;
+                Nexus_V1_ChampionPool roster;
+                memset(&loaded, 0x5a, sizeof(loaded));
+                before_loaded = loaded;
+                if (!nexus_v1_champions_init_from_rlowfix(&roster, rlowfix, (size_t)length) ||
+                    nexus_v1_bkr_continue_load_party(&entries[0], bytes,
+                        entries[0].payload_bytes, rlowfix, 8, &level, 1, &loaded) ||
+                    memcmp(&loaded, &before_loaded, sizeof(loaded)) ||
+                    !nexus_v1_bkr_continue_load_party(&entries[0], bytes,
+                        entries[0].payload_bytes, rlowfix, (size_t)length, &level, 1, &loaded) ||
+                    loaded.record_count != payload.champion_count ||
+                    loaded.pool.party_count != (int)payload.champion_count ||
+                    loaded.pool.champion_count != roster.champion_count + (int)payload.champion_count ||
+                    memcmp(loaded.pool.champions, roster.champions,
+                           (size_t)roster.champion_count * sizeof(roster.champions[0]))) return 0;
+                for (unsigned j = 0; j < loaded.record_count; ++j) {
+                    const uint8_t *saved = bytes + payload.champion_records_offset +
+                        j * payload.champion_record_stride;
+                    int slot = loaded.pool.party[j];
+                    if (slot != roster.champion_count + (int)j ||
+                        loaded.pool.champions[slot].roster_row_available ||
+                        memcmp(loaded.records[j], saved, NEXUS_V1_BKR_CHAMPION_SAVE_BYTES) ||
+                        memcmp(loaded.pool.champions[slot].name_tabl_index, saved, 6) ||
+                        loaded.pool.champions[slot].portrait_index != saved[6]) return 0;
+                }
+            }
             free(rlowfix);
         }
     }
