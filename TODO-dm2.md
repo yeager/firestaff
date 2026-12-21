@@ -5162,6 +5162,26 @@ Find an authentic type-0x32 activation with matching audible-map ownership
 and verify positive queue admission, delayed timer consumption and playback.
 The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
+## DOS dungeon artifact reproduction and alcove visibility
+
+The user supplied two DOS dungeon photos with a large blue and grey graphic
+on the left in one view. The palette appears correct. Local New Game captures
+at map 0 `(1,8,north)` through `(1,1,north)` do not reproduce that scene;
+the photographed save or coordinates are needed to identify its tile pass and
+compare an aligned original frame. The start-corridor occlusion regression
+therefore does not prove this later artifact is fixed.
+
+The current DOS `test_dm2_v1_dos_door_button_real_media` fails at its alcove
+viewport-pixel assertion on the unchanged main baseline. Its first DB3
+candidate is outdoor map 16, where the indoor wall-ornament renderer does not
+run. The first indoor DB2 candidate is map 6 wall `(10,3)`: a source-plan
+trace at the facing pose shows alcove item handles `0x687d` and `0x6408`,
+but both `QUERY_BLIT_RECT` placements are wholly clipped by rectangle 3187.
+The click transaction changes the record state, while the test assumes the
+item must change viewport pixels. Rework the fixture to select a source-visible
+item and keep the click and pixel claims separate. This does not yet establish
+whether the photographed blue graphic comes from an ornament or an item pass.
+
 ## Floor-item creature admission
 
 The live ordinary-item gate now follows SKProject
