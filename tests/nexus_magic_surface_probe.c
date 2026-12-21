@@ -49,6 +49,21 @@ static int probe_label(const char *path)
     if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
             cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
     regs[0x29] ^= 1U;
+    /* A late destination conflict and a used palette mismatch must leave
+     * the complete image untouched. Index 1 occurs in retail entry 64. */
+    {
+        size_t last = 148U * 512U + 311U;
+        uint8_t old = vram[last];
+        vram[last] = 0xffU;
+        if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+                cram, sizeof(cram), regs, sizeof(regs)) || vram[last] != 0xffU) goto done;
+        vram[last] = old;
+        if (memcmp(before, vram, 0x80000U)) goto done;
+        cram[2] ^= 1U;
+        if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+                cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+        cram[2] ^= 1U;
+    }
     if (!nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
             cram, sizeof(cram), regs, sizeof(regs)) ||
         fwrite(vram, 1, 0x80000U, stdout) != 0x80000U) goto done;
