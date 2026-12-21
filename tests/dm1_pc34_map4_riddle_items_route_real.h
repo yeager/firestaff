@@ -15,6 +15,36 @@ static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned c
  if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
     !dm1fd_apply_early_combat_assist_for_test(s,"map4-campaign-route"))return 0;
  M4_REQUIRE(pose(s,4,1,8,3)&&dm1wt_poison(s),"resume only the actual proven map4 checkpoint");dm1m4_frontier(s);
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
+  unsigned hp=s->world.party.champions[1].hp.current;
+  unsigned wuufMana=s->world.party.champions[2].mana.current;
+  uint32_t tick=s->world.gameTick;
+  uint64_t cursor=s->world.dm1RuntimeEventSequence;
+  M4_REQUIRE(s->world.things->potions[21].type==20&&wuufMana>=4&&
+   dm1prisoner_prepare_potion(s,fb,1)&&dm1prisoner_tail_events(s,cursor)&&
+   s->world.party.champions[2].mana.current==wuufMana-4&&
+   dm1cavern_drink_ready_vi(s,fb,1)&&
+   s->world.party.champions[1].hp.current>hp&&
+   s->world.things->potions[21].type==20&&
+   dm1cavern_owners(s,0x2015)==1&&dm1wt_poison(s),
+   "normal-resource map4 arrival pays one original Lo Vi for the exhausted fighter");
+  fprintf(stderr,"Map4 normal paid Vi fighterHP%u->%u WUUFmana%u->%u T%u->%u\n",
+   hp,s->world.party.champions[1].hp.current,wuufMana,
+   s->world.party.champions[2].mana.current,tick,s->world.gameTick);
+  hp=s->world.party.champions[1].hp.current;
+  unsigned iaidoMana=s->world.party.champions[1].mana.current;
+  tick=s->world.gameTick;
+  M4_REQUIRE(iaidoMana>=4&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&
+   s->world.party.champions[1].mana.current==iaidoMana-4&&
+   dm1cavern_drink_ready_vi(s,fb,1)&&
+   s->world.party.champions[1].hp.current>hp&&
+   s->world.things->potions[21].type==20&&
+   dm1cavern_owners(s,0x2015)==1&&dm1wt_poison(s),
+   "normal-resource map4 arrival pays one caster1 Vi for the exhausted fighter");
+  fprintf(stderr,"Map4 normal paid caster1 Vi fighterHP%u->%u IAIDOmana%u->%u T%u->%u\n",
+   hp,s->world.party.champions[1].hp.current,iaidoMana,
+   s->world.party.champions[1].mana.current,tick,s->world.gameTick);
+ }
  unsigned short retained[3*CHAMPION_SLOT_COUNT];int retainedCount=0;for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){unsigned short t=s->world.party.champions[h].inventory[slot];if(t!=THING_NONE){M4_REQUIRE(dm1cavern_owners(s,t)==1,"every original carried owner is authentic before the Bow/Mirror excursion");retained[retainedCount++]=t;}}
 
  fprintf(stderr,"Map4 actual carried inventory lifetimes%d before riddle-items excursion\n",retainedCount);

@@ -1,3 +1,40 @@
+## Normal-resource PC34 corridor after TP54 (2026-12-21)
+
+The continuous original-media route now crosses TP54 at T32169 after its
+native destination occupant moves. At map 4 `(9,17,N)`, group 41 stands on
+the adjacent `(10,17)` tile and blocks every F0702 path to the planned
+`(12,15,E)` approach. A diagnostic 128-tick native idle kept the party alive
+(HP 68/48/35) but did not open a route; no stationary wait is claimed as a
+solution. Seek a source-paid lure, alternate path or real attack that opens
+the corridor while conserving the four riddle items. Door60 and map 5 remain
+unverified with normal resources.
+
+## Normal-resource PC34 TP54 frontier (2026-12-21)
+
+The continuous original-media route now carries the four original Bow,
+Mirror, Blue Gem and Coin riddle icons through the Treasure Stores, and
+closes the native return pit. Three source-owned Worm 33 Rounds pay for the
+Bow return without changing earlier resident combat. At map 4 `(3,20,N)`,
+T32151, HP 68/47/35, the TP54 preflight rejects the combined exact F0704
+projection or unoccupied-destination assertion. Determine whether native
+group occupancy at `(9,17)` or changed source portal geometry blocks that
+hop. Wait for a moving owner only if the live destination is occupied; retain
+actual portal input, sound and ownership checks. Map 5 remains unverified
+with normal resources.
+
+## Normal-resource PC34 Bow return after paid map 4 Vi (2026-12-21)
+
+Two source-paid arrival Vi doses raise IAIDO HP 27 to 57 and permit the
+original Bow pickup. The ordinary upper-shortcut return reaches map 4
+`(0,13)` at T31235, but IAIDO has zero HP. At arrival CHANI has Healing
+skill 1, IAIDO and WUUF skill 4; CHANI's 30 mana cannot fund another native
+Lo Vi at her current skill. The nearest original map 4 floor ration is at
+`(11,8)` with 990 nutrition, but the live F0702 planner cannot reach it from
+`(1,8,W)`. A lower-stair return from the Bow floor was also blocked by live
+map 3 topology at `(10,9)` before any return input. Find source-owned food
+or a shorter safe route while preserving all three living champions; the
+map 5 handoff remains unverified with normal resources.
+
 ## Normal-resource PC34 after native map 4 arrival (2026-12-21)
 
 The continuous original-media normal-resource replay now reaches map 4
@@ -7420,8 +7457,14 @@ The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
 distinct carried original items and launch native fireballs while the
 party escapes to the other row. The fourth, fifth and sixth plates at
 `(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
-CLEAR on removal. Continue toward Door74 and the RA Key from
-this live checkpoint without controlled poses or new resource
-refills. Keep this assisted checkpoint separate from the continuous
-normal-resource route, which still needs to survive the four resident
-Worms after prisoner release.
+CLEAR on removal. A later source-paid waterskin drop covers the vacated
+upper plate and public movement crosses to `(21,3,E)` with HP intact.
+The northwest waypoint `(8,0,E)` and sensor face `(3,2,E)` are now
+reached through ordinary movement. A rendered click now activates
+sensor282 and opens original fake wall `(2,1)`. The party reaches
+northwest chamber `(1,1,E)` while live group74 uniquely carries the
+Skeleton Key. Acquire that key and continue through the Skeleton Stair
+toward Door74 and the RA Key from this live checkpoint without
+controlled poses or new resource refills. Keep this assisted checkpoint
+separate from the continuous normal-resource route, which has crossed
+TP54 and still needs the map 5 handoff.

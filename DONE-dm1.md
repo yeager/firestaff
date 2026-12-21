@@ -23,6 +23,42 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
+## Normal-resource PC34 TP54 crossing (2026-12-21)
+
+At the Treasure Stores return, original group 41 occupies TP54's map 4
+destination `(9,17)` at T32151. Seventeen native idle phases move it away.
+F0704 then projects exactly one audible hop to `(9,17,N)`, and ordinary
+forward input performs that hop at T32168–32169 with the expected BUZZ14
+receipt. All three champions remain alive with HP 68/47/35, and the original
+four riddle-item owners remain unique. Group 41 then occupies `(10,17)` and
+blocks the next source-planned corridor. This verifies TP54 crossing, not
+the Door60 or map 5 handoff.
+
+## Normal-resource PC34 Bow, Mirror and Treasure Stores (2026-12-21)
+
+After the native map 4 arrival and two paid Vi doses, the public-input Bow
+route returns through map 3 `(8,9)`. Three original Worm 33 Rounds remain
+there. The rendered pile selects their actual source identities `a837`,
+`a828` and `2821`; IAIDO eats them at T31061–31064 for exact food changes
+`-532→-182→168→518`. Each pickup, owner retirement and nutrition receipt
+passes. The same continuous original-media replay takes Bow49 and Mirror134,
+crosses six native teleporters, retires Couatl42 behind the closed grate with
+five paid Poison Bolts at T32022, takes BlueGem129 and Coin127 through public
+pickup, and toggles original plate547 twice to close the return pit. All
+three champions remain alive at the TP54 approach, map 4 `(3,20,N)` at
+T32151 with HP 68/47/35. TP54 traversal and map 5 remain open.
+
+## Normal-resource PC34 paid map 4 recovery (2026-12-21)
+
+After the verified native map 4 stair, two actual Lo Vi doses use the same
+original empty flask through public inventory and rune input. WUUF pays mana
+6 to 2 and raises IAIDO HP 27 to 42 at T30870–30871; IAIDO pays mana 4 to 0
+and raises HP 42 to 57 at T30871–30872. Native ownership and poison ledgers
+pass after both drinks. The original Bow is then picked up at map 3 `(10,9)`
+and the party returns through the upper stair to map 4 `(0,13)` at T31235.
+IAIDO reaches zero HP on that return, so this is a bounded recovery receipt,
+not a living Bow/Mirror or map 5 handoff.
+
 ## Normal-resource PC34 map 4 arrival (2026-12-21)
 
 A continuous replay on the original DOS English 3.4 archive reaches map 4
@@ -9708,6 +9744,44 @@ to `(18,3,E)` at tick32690. The lower fireball launched and HP stayed
 `36/45/8`. All six source sensors have been activated through public
 input without a pose or resource write. Door74 and the RA Key remain
 open in this continuous replay.
+
+A further opt-in original-media replay waited for both launch rows to
+go quiet, then used ordinary inventory input to retrieve the uniquely
+carried empty waterskin `0x282a`. A rendered front-floor drop covered
+the previously vacated upper plate `(19,3)` at tick32701. The party
+escaped west and south to `(17,4)` at tick32705, waited for the new
+upper fireball to retire, and used public movement through `(17,3)`
+and the covered upper row to reach `(21,3,E)` at tick32724. HP stayed
+`36/45/8`; the chest, Green Gem and plate weights retained unique
+owners. No pose or resource write was used. Door74 and the RA Key
+remain open from this corridor exit.
+
+A later opt-in original-media replay used ordinary source movement from
+that corridor exit to the adjacent northwest waypoint `(8,0,E)` at
+tick32774. The live and terrain planners both admitted this target;
+the original group75 had occupied the initially chosen `(7,0)` goal.
+HP was `37/46/8` after ordinary regeneration, and the chest and Green
+Gem retained unique owners. No pose or resource write was used.
+The northwest secret, Skeleton Stair and Door74 remain open.
+
+A later original-media replay observed group75 move to `(6,0)` and
+used the live and terrain planners plus ordinary movement to reach the
+northwest sensor face `(3,2,E)` at tick32795. HP stayed `37/46/8`,
+sensor282 retained its source type, and the chest and Green Gem kept
+unique owners. The rendered sensor input and secret opening remain open.
+
+The next opt-in original-media replay clicked sensor282 through the
+rendered viewport at `(3,2,E)`. At tick32798 the one-shot source
+sensor changed type1 to type0 and queued one native SET event for
+fake wall `(2,1)`. At tick32799 the original tile changed `c0→c4`
+and opened. HP remained `37/46/8`; chest and Green Gem ownership
+remained unique. The northwest chamber and Skeleton Stair remain open.
+
+A stricter opt-in original-media replay walked through that open fake
+wall to the northwest chamber `(1,1,E)` at tick32806. HP remained
+`37/46/8`. Original group74 stayed alive and uniquely carried Skeleton
+Key `0x284b`; no floor copy existed. The chest and Green Gem also kept
+unique owners. Key acquisition and the Skeleton Stair remain open.
 
 ## PC 3.4 teleporter field packing
 
