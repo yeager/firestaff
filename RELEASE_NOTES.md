@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Correct native DM1 PC English door-button frames and click placement.
+- Expand source-owned DOS scroll text substitutions in DM2.
+
+- Check the DM1 FM Towns Japanese title frames against the original graphics.
+
 - Match DM1 PC English front ornament hit zones to native placement.
 - Correct CSB FM Towns English message wrapping at LF and NUL boundaries.
 - Resolve DM2 scroll text through the native DB7 and DB2 selectors.

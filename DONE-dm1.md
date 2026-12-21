@@ -10139,3 +10139,16 @@ establish normal-resource completion beyond this arrival.
 Front ornament hit zones now share the checked C696/F0635 placement used by
 the raster path. The focused ornament tests passed on trv2, including clipping
 and source-derived anchors. Interactive click parity remains unverified.
+
+## FM Towns Japanese title frames
+
+The original JDM test now checks all 20 composed title frames against
+JDATA/GRAPHICS.DAT and the source palette and timing receipt. The English
+and Japanese original-media tests passed. Physical presentation timing
+remains unverified.
+
+## PC 3.4 English door button placement
+
+The native PC 3.4 button frames now follow I34E C696 and F0675 scaling.
+The D1C click zone shares the rendered frame. The focused frame test and
+M11 syntax check passed on trv2. Interactive verification remains open.

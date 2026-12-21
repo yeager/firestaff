@@ -39,6 +39,7 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_dos_command_slot_refresh.h"
 #include "dm2_v1_scroll_text_selector.h"
+#include "dm2_v1_scroll_text_format.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
@@ -32008,14 +32009,19 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
             return 0;
         result.text_source = 0u;
     }
-    length = strlen(result.text);
-    if (length == 0u || length >= sizeof(result.text)) return 0;
-    /* DOS FORMAT_SKSTR can substitute runtime-owned champion, map and party
-     * values. Until those inputs are bound for this survey path, reject such
-     * control bytes instead of printing them as glyphs. */
-    for (size_t i = 0u; i < length; ++i) {
-        unsigned char ch = (unsigned char)result.text[i];
-        if (ch >= 128u || (ch < 32u && ch != '\n')) return 0;
+    /* Both GDAT and dungeon strings pass through FORMAT_SKSTR. DOS owns
+     * the initialized drive/path strings; other editions may differ. */
+    {
+        char formatted[sizeof(result.text)];
+        int dos_paths = rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                        rt->boot->platform == DM2_PLATFORM_PC_FR ||
+                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL;
+        if (!dm2_v1_scroll_text_format(result.text, formatted,
+                                        sizeof(formatted), dos_paths))
+            return 0;
+        length = strlen(formatted);
+        if (length == 0u || length >= sizeof(result.text)) return 0;
+        memcpy(result.text, formatted, length + 1u);
     }
     result.text_index = text_index;
     result.valid = 1u;

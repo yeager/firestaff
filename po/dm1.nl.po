@@ -2687,7 +2687,7 @@ msgstr "SPEL BEVROREN"
 #: src/engine/m11_game_view.c:104754 src/engine/m11_game_view.c:104767
 #: src/engine/m11_game_view.c:104786 src/engine/m11_game_view.c:104869
 #: src/engine/m11_game_view.c:104912 src/engine/m11_game_view.c:104924
-#: src/engine/m11_game_view.c:104970
+#: src/engine/m11_game_view.c:104970 src/engine/m11_game_view.c:104980
 msgid "RESTART THIS GAME"
 msgstr "DIT SPEL OPNIEUW STARTEN"
 
@@ -2921,6 +2921,6 @@ msgstr "DIT SPEL OPNIEUW STARTEN"
 #: src/engine/m11_game_view.c:104755 src/engine/m11_game_view.c:104768
 #: src/engine/m11_game_view.c:104787 src/engine/m11_game_view.c:104870
 #: src/engine/m11_game_view.c:104913 src/engine/m11_game_view.c:104925
-#: src/engine/m11_game_view.c:104971
+#: src/engine/m11_game_view.c:104971 src/engine/m11_game_view.c:104981
 msgid "QUIT GAME"
 msgstr "SPEL AFSLUITEN"

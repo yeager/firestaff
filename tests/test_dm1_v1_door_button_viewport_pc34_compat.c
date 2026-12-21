@@ -56,6 +56,29 @@ int main(void)
     int ok = 1;
 
     printf("probe=dm1_v1_door_button_viewport_pc34_compat\n");
+    /* I34E C696 1950..1953 and C315 16x19, centered after
+     * F0675's 14/21/32 scaling and F0635 placement. */
+    {
+        static const int bounds[4][4] = {
+            {195,201,37,44}, {135,141,39,46},
+            {148,157,39,50}, {163,178,38,56}
+        };
+        for (int i = 0; i < 4; ++i) {
+            const DM1_WallFrame* f = dm1_v1_viewport_get_native_pc34_door_button_frame(
+                1, (DM1_ViewDoorButtonIndex)i);
+            ok &= expect_int("native frame exists", f != NULL, 1);
+            if (!f) continue;
+            ok &= expect_int("native left", f->left_x, bounds[i][0]);
+            ok &= expect_int("native right", f->right_x, bounds[i][1]);
+            ok &= expect_int("native top", f->top_y, bounds[i][2]);
+            ok &= expect_int("native bottom", f->bottom_y, bounds[i][3]);
+        }
+        ok &= expect_int("native invalid ordinal",
+            dm1_v1_viewport_get_native_pc34_door_button_frame(0, DM1_VIEW_DOOR_BUTTON_D1C) == NULL, 1);
+        ok &= expect_int("native invalid view",
+            dm1_v1_viewport_get_native_pc34_door_button_frame(1, (DM1_ViewDoorButtonIndex)4) == NULL, 1);
+    }
+
 
     redmcsb_frame = dm1_v1_viewport_get_door_button_frame_pc34(1, DM1_VIEW_DOOR_BUTTON_D3R);
     ok &= expect_int("redmcsb D3R x1", redmcsb_frame ? redmcsb_frame->left_x : -1, 199);
