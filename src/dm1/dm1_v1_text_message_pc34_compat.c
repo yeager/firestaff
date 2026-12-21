@@ -111,9 +111,15 @@ static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
     DM1_V1_MessageRow* row;
     size_t existingLen, addLen, maxLen, copied;
 
-    if (!text || !text[0]) return;
+    if (!text) return;
 
     row = &state->rows[state->cursorRow];
+    /* TEXT.C F0047:1746 calls F0046 even for the empty buffer before LF.
+     * F0046:1662-1664 refreshes the row lifetime without drawing glyphs. */
+    if (!text[0]) {
+        row->expirationTime = state->gameTime + DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS;
+        return;
+    }
     existingLen = strlen(row->text);
     if (existingLen == 0) row->startX = state->cursorColumn;
     addLen = strlen(text);

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Draw the DM2 DOS character-sheet option pictures in their source positions.
+
+- Preserve the previous DM1 PC message row lifetime on an explicit line feed.
+
 - Center DM1 PC scroll text using the source glyph width.
 
 - Draw the selected DM2 DOS inventory champion’s full name with source-owned colors.

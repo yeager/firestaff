@@ -338,6 +338,27 @@ static void test_linefeed_at_top_left(void) {
     ASSERT_EQ(dm1_v1_text_get_row(&state, 2)->startX, 0, "linefeed text origin");
 }
 
+static void test_linefeed_refreshes_previous_row(void) {
+    DM1_V1_TextMessageState state;
+    const DM1_V1_MessageRow* row;
+
+    dm1_v1_text_init(&state);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "ONE");
+    dm1_v1_text_set_game_time(&state, 30);
+    dm1_v1_text_print_linefeed(&state);
+    row = dm1_v1_text_get_row(&state, DM1_V1_MESSAGE_AREA_ROW_COUNT - 2);
+    ASSERT_STR_EQ(row->text, "ONE", "linefeed preserves previous text");
+    ASSERT_EQ(row->textColors[0], DM1_V1_COLOR_WHITE,
+              "empty F0046 does not recolor previous text");
+    ASSERT_EQ(row->expirationTime, 100, "empty F0046 refreshes previous row");
+    dm1_v1_text_set_game_time(&state, 70);
+    dm1_v1_text_clear_expired_rows(&state);
+    ASSERT_STR_EQ(row->text, "ONE", "refreshed row survives original expiry");
+    dm1_v1_text_set_game_time(&state, 100);
+    dm1_v1_text_clear_expired_rows(&state);
+    ASSERT_STR_EQ(row->text, "", "refreshed row expires at its new deadline");
+}
+
 /* ── Test: Row expiration (F0044) ───────────────────────────────────── */
 static void test_row_expiration(void) {
     DM1_V1_TextMessageState state;
@@ -751,6 +772,7 @@ int main(void) {
     test_print_character();
     test_linefeed();
     test_linefeed_at_top_left();
+    test_linefeed_refreshes_previous_row();
     test_row_expiration();
     test_tick();
     test_scroll_text();

@@ -1,3 +1,11 @@
+## FM Towns pressure-plate geometry
+
+A focused original-media probe compared the production geometry with
+C696/F0635 for 44 view/edition pairs. The 36 visible and eight offscreen
+cases matched. Both original executables confirm the zero coordinate
+prefix used for ornament indices 04 and 07. This does not establish
+complete interactive frame parity.
+
 ## FM Towns English message right edge
 
 F0047 now wraps and retries when F0646 returns an empty fragment at

@@ -2734,6 +2734,64 @@ done:
     return ok;
 }
 
+static int dos_inventory_option_pixels(
+    DM2_V1_BootProfile *profile, const DM2_V1_InterfaceRect *name_rect,
+    size_t name_length, int next_champion, const uint8_t *framebuffer)
+{
+    static const struct { uint8_t entry; uint16_t rect; } options[] = {
+        {0x11u, 0x238u}, {0x13u, 0x267u}, {0x0fu, 0x232u},
+        {0x0du, 0x234u}, {0x0bu, 0x236u}
+    };
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    if (!loader) return 0;
+    for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
+        DM2_V1_QueryGdatSummaryImageReceipt summary;
+        DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        int width = 0, height = 0, checked = 0, entry = options[i].entry;
+        uint8_t *pixels;
+        if (next_champion != 0 && i >= 1u && i <= 3u) continue;
+        memset(&summary, 0, sizeof(summary));
+        memset(&placement, 0, sizeof(placement));
+        if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry, &summary) ||
+            !summary.accepted || summary.colors != 16u) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry,
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, options[i].rect, width, height, &placement) ||
+            placement.source_x < 0 || placement.source_y < 0 ||
+            placement.source_x + placement.destination.w > width ||
+            placement.source_y + placement.destination.h > height) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < placement.destination.h; ++y)
+            for (int x = 0; x < placement.destination.w; ++x) {
+                int px = placement.destination.x + x;
+                int py = placement.destination.y + y;
+                uint8_t index = pixels[(placement.source_y + y) * width +
+                                       placement.source_x + x];
+                /* The name pass follows the option pictures. */
+                if (px >= name_rect->x - 1 &&
+                    px < name_rect->x + (int)name_length * 6 &&
+                    py >= name_rect->y - 1 && py < name_rect->y + 7) continue;
+                if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                    py >= M11_FB_HEIGHT || index >= 16u ||
+                    framebuffer[py * M11_FB_WIDTH + px] != summary.palette16[index]) {
+                    dm2_v1_asset_free_pixels(pixels);
+                    return 0;
+                }
+                ++checked;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+        if (!checked) return 0;
+    }
+    return 1;
+}
+
 static int dos_inventory_name_pixels(
     M11_GameViewState *view, DM2_V1_BootProfile *profile, uint8_t *framebuffer)
 {
@@ -2778,6 +2836,8 @@ static int dos_inventory_name_pixels(
                         mask[row + (pass < 2)][i * 6 + col + (pass == 1)] =
                             pass < 2 ? 1u : 2u;
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dos_inventory_option_pixels(profile, &rect, n, next_champion,
+                                      framebuffer)) return 0;
     if (next_champion != 0) {
         for (int y = -1; y < 6; ++y)
             for (int x = -1; x < (int)n * 6; ++x) {
@@ -2801,7 +2861,18 @@ static int dos_inventory_name_pixels(
                     colors[mask[y][x] == 2 ? foreground : 0]) return 0;
             ++checked;
         }
-    return checked > 0;
+    if (!checked || view->dm2State.inventoryEyeHeld) return 0;
+    /* v1e0228 (eye held) affects the eye glyph, not v1e100c's
+     * CHARSHEET option bits. Exercise the presentation state separately. */
+    view->dm2State.inventoryEyeHeld = 1;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    {
+        int ok = dos_inventory_option_pixels(profile, &rect, n,
+                                              next_champion, framebuffer);
+        view->dm2State.inventoryEyeHeld = 0;
+        M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        return ok;
+    }
 }
 
 static int dos_inventory_item_click_roundtrip(

@@ -1,3 +1,9 @@
+## PC34 empty line-feed lifetime
+
+F0046 now refreshes the previous message row when F0047 prints an empty
+line-feed buffer. The focused trv2 UBSan test passed 210 checks and
+reproduced the premature expiration on the previous implementation.
+
 ## PC34 scroll centering
 
 The PC scroll raster now centers using the source F0645 width of 6*n-1
