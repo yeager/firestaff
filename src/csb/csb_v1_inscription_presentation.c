@@ -2264,6 +2264,14 @@ int csb_v1_wall_aspect_inscription_receipt(
             const int reference_i34 =
                 runtime->variant_id == CSB_V1_VARIANT_REFERENCE_I34_EN ||
                 runtime->variant_id == CSB_V1_VARIANT_REFERENCE_I34_MULTI;
+            const int atari = runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                              runtime->variant_id == CSB_V1_VARIANT_ST21_EN;
+            /* DUNGEON.C F0172 MEDIA020 skips relative cell zero before
+             * updating either the face ordinal or G0290. */
+            if (atari && ((cell - runtime->party_dir) & 3) == 0) {
+                thing = csb_v1_runtime_next_thing(dungeon, thing);
+                continue;
+            }
             if (cell == wall_cell) face_has_text = 1;
             /* G0290 is a single square-wide text pointer. ReDMCSB updates
              * it for every visible C02, except I34 which updates only on
@@ -2567,6 +2575,14 @@ int csb_v1_visible_front_inscription_receipt(
         if (type > 3) break; /* F0172's ordered text/sensor prefix. */
         if (type == THING_TYPE_TEXTSTRING &&
             csb_v1_inscription_decode_selected(runtime, thing, decoded)) {
+            const int atari = runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                              runtime->variant_id == CSB_V1_VARIANT_ST21_EN;
+            /* DUNGEON.C F0172 MEDIA020 skips relative cell zero before
+             * updating either the face ordinal or the G0290 text pointer. */
+            if (atari && ((THING_GET_CELL(thing) - runtime->party_dir) & 3) == 0) {
+                thing = csb_v1_runtime_next_thing(dungeon, thing);
+                continue;
+            }
             /* F0172 publishes G0290 for every visible C02 (BUG0_76). */
             selected = thing;
             if ((((int)THING_GET_CELL(thing) - runtime->party_dir) & 3) == 2)

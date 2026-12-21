@@ -6109,3 +6109,8 @@ F0107 dispatch now bypasses the plaque for a valid D1C inscription, as in DUNVIE
 ## Cross-face inscription selection (2026-12-21)
 
 F0107 now honors a face sensor selecting the square-wide inscription slot. A synthetic source-path regression covers the cross-face case and ordinary sensors. The local FM Towns media checked did not contain this combination.
+## Atari ST inscription selection
+
+F0172 now skips relative rear cell zero before updating the text selection
+on ST20/ST21. A focused regression fails on the previous implementation
+and passes with the fix. Original-frame comparison remains open.

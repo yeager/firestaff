@@ -45,10 +45,70 @@ static void expect_plan(const char* name,
     expect_int("plan.maskIndexAndFlip", plan.maskIndexAndFlip, maskIndexAndFlip);
 }
 
+/* Independent byte-stream oracle for I34 F0133. Each row has an even
+ * pixel count, and a source cycle consists of lastUnit 8-byte units. */
+static void check_native_packed_rows(void)
+{
+    uint8_t field[32 * 32];
+    uint8_t mask[224 * 136];
+    static const int phases[] = {0, 1, 15, 31};
+    int i, j, delta, x, y;
+    for (i = 0; i < (int)sizeof(field); ++i) {
+        field[i] = (uint8_t)((i * 3 + i / 32) & 15);
+    }
+    for (i = 0; i < (int)sizeof(mask); ++i) {
+        mask[i] = (uint8_t)(i % 5 == 0 ? 0 : i % 7 == 0 ? 6 : 15);
+    }
+    for (i = 0; i < dm1_v1_field_render_plan_count_pc34(); ++i) {
+        DM1_FieldRenderPlanPc34 plan;
+        if (!dm1_v1_field_render_plan_at_pc34(i, &plan)) {
+            ++g_failed;
+            continue;
+        }
+        for (j = 0; j < (int)(sizeof(phases) / sizeof(phases[0])); ++j) {
+            for (delta = 0; delta < 2; ++delta) {
+                for (y = 0; y < plan.dstH; ++y) {
+                    int xs[] = {0, 1, 15, 16, plan.dstW - 1};
+                    int k;
+                    for (k = 0; k < (int)(sizeof(xs) / sizeof(xs[0])); ++k) {
+                        int stream, expected, actual;
+                        uint8_t pixel = 255;
+                        x = xs[k];
+                        if (x >= plan.dstW) continue;
+                        stream = (phases[j] * 16 + y * ((plan.dstW + 1) & ~1)
+                                  + x) % ((plan.baseStartUnit + delta) * 16);
+                        expected = field[stream];
+                        if (expected == (plan.transparentColor & 15)) expected = 0;
+                        if (plan.maskIndexAndFlip != 0xff) {
+                            int mx = (plan.maskIndexAndFlip & 0x80)
+                                ? plan.dstW - 1 - x : x;
+                            int overlay = mask[y * plan.dstW + mx];
+                            if (overlay != 15) expected = overlay;
+                        }
+                        actual = dm1_v1_field_bitmap_pixel_native_pc34(
+                            &plan, delta, phases[j], x, y, field, 32, 32, 32,
+                            mask, plan.dstW, plan.dstH, plan.dstW, &pixel);
+                        if ((actual ? pixel : 0) != expected) {
+                            printf("FAIL native plan=%d phase=%d delta=%d x=%d y=%d"
+                                   " got=%d/%d expected=%d\n",
+                                   i, phases[j], delta, x, y, actual, pixel, expected);
+                            ++g_failed;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ++g_passed;
+    printf("PASS native packed rows, masks and reflections\n");
+}
+
 int main(void)
 {
     DM1_FieldRenderPlanPc34 plan;
 
+    check_native_packed_rows();
     expect_int("plan.count", dm1_v1_field_render_plan_count_pc34(), 16);
     expect_plan("plan.d3l2", 0, 3, -2, 0, 25, 36, 49, 0x3f, 0x0a, 0x00);
     expect_plan("plan.d3c", 3, 3, 0, 77, 25, 70, 49, 0x3f, 0x8a, 0xff);

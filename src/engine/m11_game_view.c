@@ -67860,13 +67860,17 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
             if (fbX < 0 || fbX >= fbW) {
                 continue;
             }
-            if (!dm1_v1_field_bitmap_pixel_with_phase_pc34(
+            if (!(pc34FinalBlackTransparent
+                ? dm1_v1_field_bitmap_pixel_native_pc34(
                     plan, fieldStartUnitDelta, fieldYPhase, x, y,
                     field->pixels, (int)field->width, (int)field->height,
-                    (int)field->width,
-                    mask ? mask->pixels : NULL,
-                    maskWidth, maskHeight, maskWidth,
-                    &pixel)) {
+                    (int)field->width, mask ? mask->pixels : NULL,
+                    maskWidth, maskHeight, maskWidth, &pixel)
+                : dm1_v1_field_bitmap_pixel_with_phase_pc34(
+                    plan, fieldStartUnitDelta, fieldYPhase, x, y,
+                    field->pixels, (int)field->width, (int)field->height,
+                    (int)field->width, mask ? mask->pixels : NULL,
+                    maskWidth, maskHeight, maskWidth, &pixel))) {
                 continue;
             }
             /* BLITMASK.C F0133: the final F0132 uses C00_COLOR_BLACK

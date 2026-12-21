@@ -2,6 +2,11 @@
 
 - Allow inactive DM2 DOS creatures to acquire CAII after a source move timer; an original-save regression covers the move and activation.
 - Keep DM2 Macintosh linked floor items clickable when an unused local wall ornament has no map-chip image.
+
+- Correct DM1 PC 3.4 teleporter field packing and mask composition.
+- Correct CSB Atari inscription selection for rear-cell sensors.
+- Restore the DM2 FM Towns command-slot champion name.
+- Reject ambiguous JSON state evidence in paired capture comparisons.
 - Preserve CSB inscription dispatch when a wall sensor selects text from another face.
 
 - Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.

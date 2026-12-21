@@ -16832,6 +16832,13 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     if (hud.towns_selected_hero_source_bound) {
         hud.towns_selected_hero_index = rt->source_curacthero - 1;
     }
+    /* skguidr5.cpp:5550-5639 draws the command-slot name when the
+     * normal panel is refreshed. With no pending map flags this is the
+     * source's unconditional name branch. */
+    hud.towns_command_slot_name_source_bound =
+        hud.towns_selected_hero_source_bound &&
+        rt->source_v1e0b6c >= 0 && rt->source_v1e0b6c <= 1 &&
+        rt->source_v1e0b62 == 0;
     /* SKProject c_gui_draw.cpp::DM2_DRAW_PLAYER_3STAT_PANE compares each
      * hero with source global v1e0976 to select INTERFACE_GENERAL/2 state.
      * Zero means no status pane is selected at the initial Towns handoff. */

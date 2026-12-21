@@ -129,7 +129,7 @@ int dm1_v1_field_bitmap_sample_pc34(
         outSample);
 }
 
-int dm1_v1_field_bitmap_sample_with_phase_pc34(
+static int dm1_field_sample_with_phase_pc34(
     const DM1_FieldRenderPlanPc34* plan,
     int startUnitDelta,
     int yPhase,
@@ -139,6 +139,7 @@ int dm1_v1_field_bitmap_sample_with_phase_pc34(
     int fieldHeight,
     int maskWidth,
     int maskHeight,
+    int nativePackedRows,
     DM1_FieldBitmapSamplePc34* outSample)
 {
     int firstUnit;
@@ -170,15 +171,25 @@ int dm1_v1_field_bitmap_sample_with_phase_pc34(
     /* GRAPHICS.DAT rows have a 16-pixel unit stream, with a byte boundary
      * per source row; odd pixel widths use the padded 4bpp byte stride. */
     sourceStride = (fieldWidth + 1) & ~1;
-    unitOrdinal = localY * ((plan->dstW + 15) / 16) + localX / 16;
-    sourceUnit = firstUnit + unitOrdinal;
     if (lastUnit <= 0 || firstUnit >= lastUnit) {
         return 0;
     }
-    if (sourceUnit >= lastUnit) {
-        sourceUnit = (sourceUnit - lastUnit) % lastUnit;
+    if (nativePackedRows) {
+        /* ReDMCSB BLITMASK.C F0133 (I34E/I34M, lines 1118-1191)
+         * copies a continuous byte stream into a (width+1)/2-byte row
+         * buffer. The first copy starts at firstUnit, subsequent copies
+         * restart at zero. There is no 16-pixel padding between rows. */
+        int packedRow = (plan->dstW + 1) & ~1;
+        int offset = localY * packedRow + localX;
+        sourcePixel = (firstUnit * 16 + offset) % (lastUnit * 16);
+    } else {
+        unitOrdinal = localY * ((plan->dstW + 15) / 16) + localX / 16;
+        sourceUnit = firstUnit + unitOrdinal;
+        if (sourceUnit >= lastUnit) {
+            sourceUnit = (sourceUnit - lastUnit) % lastUnit;
+        }
+        sourcePixel = sourceUnit * 16 + (localX & 15);
     }
-    sourcePixel = sourceUnit * 16 + (localX & 15);
     if (sourcePixel >= sourceStride * fieldHeight) {
         return 0;
     }
@@ -196,16 +207,34 @@ int dm1_v1_field_bitmap_sample_with_phase_pc34(
          * mask uses the same sequential unit stream as the source bitmap. */
         outSample->maskPresent = 1;
         outSample->maskFlip = (plan->maskIndexAndFlip & 0x80) ? 1 : 0;
-        maskUnitWidth = (plan->dstW + 15) / 16;
-        maskUnitOrdinal = localY * maskUnitWidth + localX / 16;
-        maskSourcePixel = maskUnitOrdinal * 16 + (localX & 15);
-        outSample->maskX = maskSourcePixel % maskWidth;
-        outSample->maskY = maskSourcePixel / maskWidth;
-        if (outSample->maskFlip) {
-            outSample->maskX = maskWidth - 1 - outSample->maskX;
+        if (nativePackedRows) {
+            /* F0133 blits the mask over the temporary rectangle at its
+             * native size. The caller has already selected its reflection. */
+            outSample->maskX = outSample->maskFlip
+                ? maskWidth - 1 - localX : localX;
+            outSample->maskY = localY;
+        } else {
+            maskUnitWidth = (plan->dstW + 15) / 16;
+            maskUnitOrdinal = localY * maskUnitWidth + localX / 16;
+            maskSourcePixel = maskUnitOrdinal * 16 + (localX & 15);
+            outSample->maskX = maskSourcePixel % maskWidth;
+            outSample->maskY = maskSourcePixel / maskWidth;
+            if (outSample->maskFlip) {
+                outSample->maskX = maskWidth - 1 - outSample->maskX;
+            }
         }
     }
     return 1;
+}
+
+int dm1_v1_field_bitmap_sample_with_phase_pc34(
+    const DM1_FieldRenderPlanPc34* plan, int startUnitDelta, int yPhase,
+    int localX, int localY, int fieldWidth, int fieldHeight,
+    int maskWidth, int maskHeight, DM1_FieldBitmapSamplePc34* outSample)
+{
+    return dm1_field_sample_with_phase_pc34(plan, startUnitDelta, yPhase,
+        localX, localY, fieldWidth, fieldHeight, maskWidth, maskHeight, 0,
+        outSample);
 }
 
 int dm1_v1_field_bitmap_pixel_pc34(
@@ -229,21 +258,12 @@ int dm1_v1_field_bitmap_pixel_pc34(
         maskPixels, maskWidth, maskHeight, maskStride, outPixel);
 }
 
-int dm1_v1_field_bitmap_pixel_with_phase_pc34(
+static int dm1_field_pixel_with_phase_pc34(
     const DM1_FieldRenderPlanPc34* plan,
-    int startUnitDelta,
-    int yPhase,
-    int localX,
-    int localY,
-    const uint8_t* fieldPixels,
-    int fieldWidth,
-    int fieldHeight,
-    int fieldStride,
-    const uint8_t* maskPixels,
-    int maskWidth,
-    int maskHeight,
-    int maskStride,
-    uint8_t* outPixel)
+    int startUnitDelta, int yPhase, int localX, int localY,
+    const uint8_t* fieldPixels, int fieldWidth, int fieldHeight, int fieldStride,
+    const uint8_t* maskPixels, int maskWidth, int maskHeight, int maskStride,
+    int nativePackedRows, uint8_t* outPixel)
 {
     DM1_FieldBitmapSamplePc34 sample;
     uint8_t pixel;
@@ -253,10 +273,10 @@ int dm1_v1_field_bitmap_pixel_with_phase_pc34(
         fieldStride < fieldWidth) {
         return 0;
     }
-    if (!dm1_v1_field_bitmap_sample_with_phase_pc34(
+    if (!dm1_field_sample_with_phase_pc34(
             plan, startUnitDelta, yPhase, localX, localY,
             fieldWidth, fieldHeight, maskPixels ? maskWidth : 0,
-            maskPixels ? maskHeight : 0, &sample)) {
+            maskPixels ? maskHeight : 0, nativePackedRows, &sample)) {
         return 0;
     }
 
@@ -269,7 +289,14 @@ int dm1_v1_field_bitmap_pixel_with_phase_pc34(
         }
         uint8_t maskPixel =
             maskPixels[sample.maskY * maskStride + sample.maskX];
-        if (maskPixel == 0) {
+        if (nativePackedRows) {
+            /* F0133 overlays the mask using F0132 with white transparent,
+             * then blits the composed image with black transparent. */
+            if (maskPixel != 15) {
+                *outPixel = maskPixel;
+                return 1;
+            }
+        } else if (maskPixel == 0) {
             return 0;
         }
     }
@@ -281,6 +308,28 @@ int dm1_v1_field_bitmap_pixel_with_phase_pc34(
     }
     *outPixel = pixel;
     return 1;
+}
+
+int dm1_v1_field_bitmap_pixel_with_phase_pc34(
+    const DM1_FieldRenderPlanPc34* plan, int startUnitDelta, int yPhase,
+    int localX, int localY, const uint8_t* fieldPixels, int fieldWidth,
+    int fieldHeight, int fieldStride, const uint8_t* maskPixels,
+    int maskWidth, int maskHeight, int maskStride, uint8_t* outPixel)
+{
+    return dm1_field_pixel_with_phase_pc34(plan, startUnitDelta, yPhase,
+        localX, localY, fieldPixels, fieldWidth, fieldHeight, fieldStride,
+        maskPixels, maskWidth, maskHeight, maskStride, 0, outPixel);
+}
+
+int dm1_v1_field_bitmap_pixel_native_pc34(
+    const DM1_FieldRenderPlanPc34* plan, int startUnitDelta, int yPhase,
+    int localX, int localY, const uint8_t* fieldPixels, int fieldWidth,
+    int fieldHeight, int fieldStride, const uint8_t* maskPixels,
+    int maskWidth, int maskHeight, int maskStride, uint8_t* outPixel)
+{
+    return dm1_field_pixel_with_phase_pc34(plan, startUnitDelta, yPhase,
+        localX, localY, fieldPixels, fieldWidth, fieldHeight, fieldStride,
+        maskPixels, maskWidth, maskHeight, maskStride, 1, outPixel);
 }
 
 int dm1_v1_field_asset_indices_pc34(

@@ -140,10 +140,14 @@ def _json_pointer(document: Any, pointer: str, label: str) -> Any:
         raise ManifestError(f"{label} must be a JSON Pointer")
     value = document
     for raw_part in pointer[1:].split("/"):
+        if re.search(r"~(?![01])", raw_part):
+            raise ManifestError(f"{label} contains an invalid JSON Pointer escape: {pointer}")
         part = raw_part.replace("~1", "/").replace("~0", "~")
         if isinstance(value, dict) and part in value:
             value = value[part]
         elif isinstance(value, list):
+            if not re.fullmatch(r"0|[1-9][0-9]*", part):
+                raise ManifestError(f"{label} has an invalid array index: {pointer}")
             try:
                 value = value[int(part)]
             except (ValueError, IndexError) as exc:
@@ -151,6 +155,21 @@ def _json_pointer(document: Any, pointer: str, label: str) -> Any:
         else:
             raise ManifestError(f"{label} does not resolve: {pointer}")
     return value
+
+
+def _same_json_value(left: Any, right: Any) -> bool:
+    # Python considers True equal to 1, but JSON booleans and numbers differ.
+    if isinstance(left, bool) or isinstance(right, bool):
+        return type(left) is type(right) and left == right
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(
+            _same_json_value(left[key], right[key]) for key in left
+        )
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _same_json_value(a, b) for a, b in zip(left, right)
+        )
+    return left == right
 
 
 def _validate_state_evidence(base: Path, side: dict[str, Any], label: str,
@@ -185,7 +204,7 @@ def _validate_state_evidence(base: Path, side: dict[str, Any], label: str,
             raise ManifestError(f"{label}.stateEvidence has no JSON Pointer for {key}")
         claimed = _state_value(state, key)
         actual = _json_pointer(document, pointer, f"{label}.stateEvidence.{key}")
-        if claimed != actual:
+        if not _same_json_value(claimed, actual):
             raise ManifestError(
                 f"{label} state evidence mismatch at {key}: "
                 f"manifest={claimed!r}, evidence={actual!r}"
@@ -383,7 +402,7 @@ def compare_manifest(manifest_path: Path, out_dir: Path,
         for key in state_keys:
             reference_value = reference_state_evidence["state"][key]
             firestaff_value = firestaff_state_evidence["state"][key]
-            if reference_value != firestaff_value:
+            if not _same_json_value(reference_value, firestaff_value):
                 raise ManifestError(
                     f"{capture_id}: source-state mismatch at {key}: "
                     f"reference={reference_value!r}, firestaff={firestaff_value!r}"

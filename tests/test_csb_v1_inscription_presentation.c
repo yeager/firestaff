@@ -1085,6 +1085,31 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt) &&
           receipt.selected_text_thing == ((1u << 14) | (2u << 10)),
           "invisible text does not replace the G0290 pointer");
+    /* Atari MEDIA020 excludes the back face before publishing G0290. */
+    {
+        CSB_V1_VisibleInscriptionReceipt front;
+        const CSB_V1_VariantId variants[] = {
+            CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN
+        };
+        make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+        runtime.party_x = 0;
+        runtime.party_y = 2;
+        put16(raw + 68, (unsigned short)((2u << 10) | 1u));
+        dungeon.thing_type_counts[2] = 2;
+        put16(raw + 72, 0xfffeu);
+        put16(raw + 74, 1u);
+        for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+            const unsigned expected = 2u << 14;
+            runtime.variant_id = variants[i];
+            check(csb_v1_wall_aspect_inscription_receipt(
+                      &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt) &&
+                  receipt.selected_text_thing == (expected | (2u << 10)),
+                  "F0172 G0290 obeys edition-specific back-face visibility");
+            check(csb_v1_visible_front_inscription_receipt(&runtime, &front) &&
+                  front.selected_text_thing == (expected | (2u << 10)),
+                  "F0107 front text uses the same edition-specific G0290");
+        }
+    }
     make_wall_text_fixture(&runtime, &dungeon, raw, 1);
     /* The front M648 overlay is gated by the final F0172 ordinal, not
      * merely by the presence of a visible C02 on the front face. */

@@ -2934,3 +2934,10 @@ to empty floor `(15,8)`, and verifies the committed movement receipt, empty
 source cell, unchanged HP and session RNG seed, and an allocated CAII slot.
 Both WIELD hit variants and the Fireball fixture pass.
 This verifies the timer consumer, not a naturally queued campaign timer.
+
+## FM Towns command-slot name
+
+The normal F31 command panel now draws the selected champion name at
+RECT_61 using the source font. A focused original-media test passes
+with the fix and fails before it. Other command-panel states and full
+pixel parity remain open.
