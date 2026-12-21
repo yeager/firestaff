@@ -8,10 +8,25 @@ static void arena_store(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)v;
 }
 
+static uint32_t arena_bank(uint32_t address)
+{
+    if (address >= 0x00200000U && address <= 0x002ffff8U) return 0x00200000U;
+    if (address >= 0x06000000U && address <= 0x060ffff8U) return 0x06000000U;
+    return 0;
+}
+
+static uint8_t *arena_pointer(uint8_t *low, uint8_t *high, uint32_t address)
+{
+    uint32_t bank = arena_bank(address);
+    if (!bank || (address & 7U)) return NULL;
+    return (bank == 0x00200000U ? low : high) + (address - bank);
+}
+
 static int arena_range(uint32_t base, uint32_t bytes)
 {
-    return base >= 0x00200000U && base <= 0x002ffff8U && !(base & 7U) &&
-        bytes >= 8U && (bytes >> 3) <= (0x00300000U - base) / 8U;
+    uint32_t bank = arena_bank(base);
+    return bank && !(base & 7U) && bytes >= 8U &&
+        (bytes >> 3) <= (bank + 0x100000U - base) / 8U;
 }
 
 int nexus_v1_memory_arenas_initialize(uint8_t *low, size_t low_size,
@@ -29,10 +44,12 @@ int nexus_v1_memory_arenas_initialize(uint8_t *low, size_t low_size,
     if (first_base < second_end && second_base < first_end) return 0;
     /* 060281C2 stores each base and its size in units of eight.
      * 060281A4 clears the three allocator bookkeeping words. */
-    arena_store(low + (first_base - 0x00200000U), first_base);
-    arena_store(low + (first_base - 0x00200000U) + 4, first_bytes >> 3);
-    arena_store(low + (second_base - 0x00200000U), second_base);
-    arena_store(low + (second_base - 0x00200000U) + 4, second_bytes >> 3);
+    uint8_t *first = arena_pointer(low, high, first_base);
+    uint8_t *second = arena_pointer(low, high, second_base);
+    arena_store(first, first_base);
+    arena_store(first + 4, first_bytes >> 3);
+    arena_store(second, second_base);
+    arena_store(second + 4, second_bytes >> 3);
     arena_store(high + 0x798bc, first_base);
     arena_store(high + 0x798c0, second_base);
     for (size_t offset = 0x798c4; offset < 0x798d0; offset += 4)
@@ -48,7 +65,7 @@ static uint32_t arena_load(const uint8_t *p)
 
 static int arena_node(uint32_t address)
 {
-    return address >= 0x00200000U && address <= 0x002ffff8U && !(address & 7U);
+    return arena_bank(address) && !(address & 7U);
 }
 
 uint32_t nexus_v1_memory_arena_allocate(uint8_t *low, size_t low_size,
@@ -66,28 +83,29 @@ uint32_t nexus_v1_memory_arena_allocate(uint8_t *low, size_t low_size,
     head = arena_load(high + cursor);
     if (!arena_node(head)) return 0;
     link = head;
-    node = arena_load(low + (link - 0x00200000U));
+    uint32_t bank = arena_bank(head);
+    node = arena_load(arena_pointer(low, high, link));
     /* The source walks a circular list and stops on returning to its head.
      * The bound also rejects malformed cycles that omit the head. */
     for (size_t count = 0; count < low_size / 8U; ++count) {
         uint32_t units, next;
         uint8_t *p;
-        if (!arena_node(node)) return 0;
-        p = low + (node - 0x00200000U);
+        if (!arena_node(node) || arena_bank(node) != bank) return 0;
+        p = arena_pointer(low, high, node);
         units = arena_load(p + 4);
         next = arena_load(p);
-        if (!units || units > (0x00300000U - node) / 8U || !arena_node(next))
+        if (!units || units > (bank + 0x100000U - node) / 8U || !arena_node(next) || arena_bank(next) != bank)
             return 0;
         if (units >= need) {
             uint32_t result;
             if (units == need) {
-                arena_store(low + (link - 0x00200000U), next);
+                arena_store(arena_pointer(low, high, link), next);
                 result = node;
             } else {
                 uint32_t remaining = units - need;
                 result = node + remaining * 8U;
                 arena_store(p + 4, remaining);
-                arena_store(low + (result - 0x00200000U) + 4, need);
+                arena_store(arena_pointer(low, high, result) + 4, need);
             }
             arena_store(high + cursor, link);
             return result + 8U;
@@ -110,23 +128,25 @@ int nexus_v1_memory_arena_free(uint8_t *low, size_t low_size,
         (l <= h ? h - l < low_size : l - h < high_size) ||
         arena > 1 || address < 8U || !arena_node(address - 8U)) return 0;
     node = address - 8U;
-    p = low + (node - 0x00200000U);
+    uint32_t bank = arena_bank(node);
+    p = arena_pointer(low, high, node);
     units = arena_load(p + 4);
-    if (!units || units > (0x00300000U - node) / 8U) return 0;
+    if (!units || units > (bank + 0x100000U - node) / 8U) return 0;
     end = node + units * 8U;
     cursor = 0x798bcU + arena * 4U;
     head = arena_load(high + cursor);
-    if (!arena_node(head)) return 0;
+    if (!arena_node(head) || arena_bank(head) != bank) return 0;
     prev = head;
     /* Validate the complete circular list before changing any links. */
     for (size_t count = 0; count < low_size / 8U; ++count) {
         uint32_t next, size, free_end;
         uint8_t *q;
         if (!arena_node(prev)) return 0;
-        q = low + (prev - 0x00200000U);
+        q = arena_pointer(low, high, prev);
         next = arena_load(q);
         size = arena_load(q + 4);
-        if (!arena_node(next) || !size || size > (0x00300000U - prev) / 8U)
+        if (!arena_node(next) || arena_bank(next) != bank || !size ||
+            size > (bank + 0x100000U - prev) / 8U)
             return 0;
         free_end = prev + size * 8U;
         if (node < free_end && prev < end) return 0;
@@ -139,10 +159,10 @@ int nexus_v1_memory_arena_free(uint8_t *low, size_t low_size,
     if (!insertion) return 0;
     prev = insertion;
     {
-        uint8_t *previous = low + (prev - 0x00200000U);
+        uint8_t *previous = arena_pointer(low, high, prev);
         uint32_t next = arena_load(previous);
         if (end == next) {
-            uint8_t *following = low + (next - 0x00200000U);
+            uint8_t *following = arena_pointer(low, high, next);
             units += arena_load(following + 4);
             arena_store(p + 4, units);
             arena_store(p, arena_load(following));

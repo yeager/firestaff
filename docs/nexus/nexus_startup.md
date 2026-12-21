@@ -5185,3 +5185,8 @@ captured Ymir RAM and rejects a modified source. The allocation addresses
 in the regression come from that capture. The allocator and CD transfer
 timing remain separate. The loader can supply the two PALT records to
 the platform binding once the owning runtime provides both RAM banks.
+
+The work RAM allocator now supports both physical RAM banks. The
+Japanese startup uses the high bank for RHIFIX and the low bank for
+RLOWFIX. The SH regression includes a mixed-bank layout and checks
+allocation, freeing and the high-bank contents against the retail code.
