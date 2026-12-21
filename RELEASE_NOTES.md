@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Flip DM1 PC door composites before applying the native special masks.
+
 - Draw DM2 DOS spell and leader icons from the original GDAT at source
   rectangles, with live selection and cooldown state. A complete retail HUD
   frame and the photographed later dungeon artifacts remain open.

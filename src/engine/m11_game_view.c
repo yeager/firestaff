@@ -72231,6 +72231,9 @@ static int m11_draw_dm1_center_door_composite(
             }
         }
     }
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, receipt->panelFlipMask)) return 0;
     if (depthIndex == 0 && state->world.lifecycle.status.thievesEyeCount > 0) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_THIEVES_EYE);
@@ -72264,7 +72267,7 @@ static int m11_draw_dm1_center_door_composite(
                 if (dx < 0 || dx >= fbW) continue;
                 if (!dm1_v1_f0111_composed_source_xy_pc34(
                         panelSlot->width, panelSlot->height,
-                        b->srcX + x, b->srcY + y, receipt->panelFlipMask,
+                        b->srcX + x, b->srcY + y, 0,
                         &sx, &sy)) continue;
                 pixel = compositeSlot.pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
@@ -72765,6 +72768,9 @@ static int m11_draw_dm1_side_door_composite(
         return 0;
     }
     flipMask = composition.flipMask;
+    if (!dm1_v1_f0111_flip_composite_pc34(pixels,
+            (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
+            panelSlot->height, flipMask)) return 0;
     bitmapOriginX = composition.bitmapOriginX;
     bitmapOriginY = composition.bitmapOriginY;
     if (composition.destroyedMaskBeforeClip) {
@@ -72793,7 +72799,7 @@ static int m11_draw_dm1_side_door_composite(
                 if (dx < 0 || dx >= fbW ||
                     !dm1_v1_f0111_composed_source_xy_pc34(
                         (int)panelSlot->width, (int)panelSlot->height,
-                        b->srcX + x, b->srcY + y, flipMask, &sx, &sy)) continue;
+                        b->srcX + x, b->srcY + y, 0, &sx, &sy)) continue;
                 pixel = pixels[sy * panelSlot->width + sx];
                 if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
             }
