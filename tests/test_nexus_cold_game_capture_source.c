@@ -222,43 +222,44 @@ done:
 static int check_hud_redraw(Nexus_V1_Engine *engine)
 {
     Nexus_V1_Vdp2SceneFrame *before;
-    Nexus_V1_Champion *champion;
     int index, ok = 0;
     if (!engine || !engine->viewport || !engine->viewport->source_scene) return 0;
-    /* Choose a retail roster row with all three resources available. */
-    for (index = 0; index < engine->champions.champion_count; ++index) {
+    /* Use retail rows with all three resources available. */
+    for (index = 0; index < engine->champions.champion_count &&
+         engine->champions.party_count < NEXUS_MAX_PARTY; ++index) {
         const Nexus_V1_Champion *c = &engine->champions.champions[index];
-        if (c->roster_row_available && c->health > 0 && c->stamina > 0 && c->mana > 0)
-            break;
+        if (c->roster_row_available && c->health > 0 && c->stamina > 0 && c->mana > 0 &&
+            nexus_v1_champion_recruit(&engine->champions, index) < 0) return 0;
     }
-    if (index == engine->champions.champion_count ||
-        nexus_v1_champion_recruit(&engine->champions, index) < 0 ||
-        !nexus_v1_champion_activate_new_game_party(&engine->champions)) return 0;
-    if (!nexus_viewport_hud_changed(engine->viewport, engine)) return 0;
+    if (engine->champions.party_count != NEXUS_MAX_PARTY ||
+        !nexus_v1_champion_activate_new_game_party(&engine->champions) ||
+        !nexus_viewport_hud_changed(engine->viewport, engine)) return 0;
     nexus_viewport_render(engine->viewport, engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport) ||
         nexus_viewport_hud_changed(engine->viewport, engine)) return 0;
     before = malloc(sizeof(*before));
     if (!before) return 0;
-    champion = &engine->champions.champions[index];
-    for (int bar = 0; bar < 3; ++bar) {
-        int *value = bar == 0 ? &champion->health :
-                     bar == 1 ? &champion->stamina : &champion->mana;
-        int changed_pixels = 0;
-        *before = *engine->viewport->source_scene->frame;
-        *value /= 2;
-        if (!nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
-        nexus_v1_tick(engine);
-        if (!nexus_viewport_source_scene_ready(engine->viewport) ||
-            nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
-        for (size_t y = 0; y < NEXUS_FB_H; ++y) for (size_t x = 0; x < NEXUS_FB_W; ++x) {
-            size_t p = y * NEXUS_FB_W + x;
-            if (before->rgba[p] == engine->viewport->source_scene->frame->rgba[p]) continue;
-            if (x < (size_t)(17 + bar * 5) || x >= (size_t)(21 + bar * 5) ||
-                y < 18U || y >= 42U) goto done;
-            ++changed_pixels;
+    for (int slot = 0; slot < NEXUS_MAX_PARTY; ++slot) {
+        Nexus_V1_Champion *champion = &engine->champions.champions[engine->champions.party[slot]];
+        for (int bar = 0; bar < 3; ++bar) {
+            int *value = bar == 0 ? &champion->health :
+                         bar == 1 ? &champion->stamina : &champion->mana;
+            int changed_pixels = 0, left = 17 + slot * 64 + bar * 5;
+            *before = *engine->viewport->source_scene->frame;
+            *value /= 2;
+            if (!nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+            nexus_v1_tick(engine);
+            if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+                nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+            for (size_t y = 0; y < NEXUS_FB_H; ++y) for (size_t x = 0; x < NEXUS_FB_W; ++x) {
+                size_t p = y * NEXUS_FB_W + x;
+                if (before->rgba[p] == engine->viewport->source_scene->frame->rgba[p]) continue;
+                if (x < (size_t)left || x >= (size_t)(left + 4) || y < 18U || y >= 42U)
+                    goto done;
+                ++changed_pixels;
+            }
+            if (!changed_pixels) goto done;
         }
-        if (!changed_pixels) goto done;
     }
     ok = 1;
 done:
