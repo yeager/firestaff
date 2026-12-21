@@ -1006,6 +1006,33 @@ static void orch_stage_champion_combat_silent_compat(
             ORCH_PENDING_DAMAGE_NO_SOUND_PC34;
 }
 
+int F0325G_WORLD_StageMovementStaminaDamage_Compat(
+    struct GameWorld_Compat* world, const int damage[CHAMPION_MAX_PARTY])
+{
+    if (!world || !damage) return 0;
+    if (world->gameWon) return 1;
+    /* F0325:2038-2048 calls F0321 with C0_ATTACK_NORMAL. It adds
+     * positive damage directly to G0409 without wounds or RNG. Validate
+     * the whole batch before publishing any of its pending totals. */
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+        if (damage[i] < 0 || (damage[i] > 0 &&
+            (i >= world->party.championCount ||
+             world->pendingChampionCombat[i].damageApplied < 0 ||
+             world->pendingChampionCombat[i].damageApplied > INT_MAX - damage[i])))
+            return 0;
+    }
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+        struct CombatResult_Compat result = {0};
+        if (!damage[i]) continue;
+        result.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+        result.damageApplied = damage[i];
+        /* F0325 has no F0230 hurt cue. Preserve a prior physical cue. */
+        orch_stage_champion_combat_silent_compat(
+            world, i, world->party.champions[i].cell, &result);
+    }
+    return 1;
+}
+
 static int orch_schedule_native_c20_compat(
     struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event);
 

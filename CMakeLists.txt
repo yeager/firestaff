@@ -14226,6 +14226,14 @@ if(BUILD_TESTING)
     set_tests_properties(m11_dm1_post_step_load_timing PROPERTIES
         TIMEOUT 30 LABELS "dm1;source-unit;movement;timing")
 
+    add_executable(test_m11_dm1_movement_stamina_pending
+        tests/test_m11_dm1_movement_stamina_pending.c)
+    target_link_libraries(test_m11_dm1_movement_stamina_pending PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_movement_stamina_pending
+        COMMAND test_m11_dm1_movement_stamina_pending)
+    set_tests_properties(m11_dm1_movement_stamina_pending PROPERTIES
+        TIMEOUT 30 LABELS "dm1;source-unit;movement;stamina")
+
     add_executable(test_m11_dm1_pc34_projectile_impact_real
         tests/test_m11_dm1_pc34_projectile_impact_real.c)
     target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE firestaff_m11)

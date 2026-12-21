@@ -286,6 +286,68 @@ static int test_pit_source_dispatch(void)
     return 1;
 }
 
+static int test_player_tile_pit_source_dispatch(void)
+{
+    uint8_t bytes[544] = {0};
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    DM2_V1_InterfaceRect rect;
+    int16_t sx, sy;
+    static const struct {
+        uint8_t tile, flags, direction, tick, flip, field;
+    } cases[] = {
+        { 0x48, 0, 1, 0, 0, 0x6b },
+        { 0x4c, 0x40, 1, 0, 1, 0x82 },
+        { 0x48, 8, 1, 0, 1, 0x6b },
+        { 0x48, 0x18, 0, 3, 0, 0x6b },
+        { 0x4c, 0x18, 0, 4, 1, 0x82 }
+    };
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[4] = bytes[6] = 0x5e; bytes[5] = bytes[7] = 3;
+    bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x11, 256);
+    for (int row = 0; row < 16; ++row) {
+        bytes[24 + row * 16] = 0x21;
+        bytes[24 + row * 16 + 7] = 0x43;
+    }
+    if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, 0x35e,
+            16, 16, &rect, &sx, &sy) || sx != 0 || rect.w != 16) return 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        entries[1].cls4 = cases[i].field;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        viewport.gdat_scene_flags = cases[i].flags;
+        viewport.party_dir = cases[i].direction;
+        viewport.tick_count = cases[i].tick;
+        viewport.squares[DM2_SQ_D0C].square_type = DM2_SQUARE_PIT;
+        viewport.squares[DM2_SQ_D0C].g1_terrain_source_tile = cases[i].tile;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT)
+            return 0;
+        if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != (cases[i].flip ? 4 : 1) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 15] != (cases[i].flip ? 1 : 4) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + (cases[i].flip ? 14 : 1)] != 0x5a)
+            return 0;
+    }
+    return 1;
+}
+
 static int test_pit_roof_source_dispatch(void)
 {
     /* LOCATE_OTHER_LEVEL resolves the previous level before testing its
@@ -460,6 +522,10 @@ int main(void)
     }
     if (!test_pit_source_dispatch()) {
         fputs("FAIL: native pit source dispatch or material gate\n", stderr);
+        return 1;
+    }
+    if (!test_player_tile_pit_source_dispatch()) {
+        fputs("FAIL: player tile pit source dispatch or flip\n", stderr);
         return 1;
     }
     if (!test_pit_roof_source_dispatch()) {
