@@ -68841,6 +68841,9 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
         blit.height = plan.blit.height;
         if (m11_is_dm1_source_kind(state->sourceKind) &&
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
+                plan.relForward, plan.relSide, ornGlobalIdx,
+                m11_dm1_use_flipped_walls(state));
             /* F0108:3984-3998 flips the native bitmap before F0791
              * clips it to the zone. Flipping only the zone width selects
              * the wrong end of a wider source on right-side floor tiles. */

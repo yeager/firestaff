@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match center footprint orientation to DM1 PC 3.4 source parity.
+
 - Allow CSB FM Towns English and Japanese DSA messages to contain line feeds.
 
 - Preserve signed DM1 PC 3.4 sound volumes during pending-sound arbitration.

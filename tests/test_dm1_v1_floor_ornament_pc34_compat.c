@@ -123,6 +123,21 @@ int main(void)
     expect_int("clip.invalid",
                dm1_v1_floor_ornament_source_x_pc34(48, 48, 1), -1);
 
+    for (int depth = 1; depth <= 3; ++depth) {
+        expect_int("footprints.center.flipped",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 15, 1), 1);
+        expect_int("footprints.center.normal",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 15, 0), 0);
+        expect_int("ordinary.center",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 0, 0, 1), 0);
+        expect_int("footprints.left",
+                   dm1_v1_floor_ornament_flip_pc34(depth, -1, 15, 1), 0);
+        expect_int("footprints.right",
+                   dm1_v1_floor_ornament_flip_pc34(depth, 1, 15, 0), 1);
+    }
+    expect_int("footprints.invalid.depth",
+               dm1_v1_floor_ornament_flip_pc34(0, 0, 15, 1), 0);
+
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
 }
