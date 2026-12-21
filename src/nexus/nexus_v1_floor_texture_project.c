@@ -2,6 +2,7 @@
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_placement_list.h"
 #include "nexus_v1_fixed_projection.h"
+#include <stdlib.h>
 
 static uint16_t word(const uint8_t *p)
 {
@@ -159,4 +160,82 @@ int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *in
     return nexus_v1_floor_texture_queue_append(queue, in->node_index, temporary,
         &placement, resource_base, projection, bank, in->backfaces_enabled,
         in->depth_mode, in->near_depth, in->shift);
+}
+
+int nexus_v1_floor_texture_schedule(const Nexus_V1_ScenePlacement *placements,
+    size_t placement_count, const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
+    Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count)
+{
+    size_t needed = 0;
+    if ((!placements && placement_count) || !nodes || node_count < 2u ||
+        node_count > UINT32_MAX || !count || (!output && capacity) ||
+        nodes[0].node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
+        nodes[0].node.mesh_index != 1u ||
+        nodes[node_count-1u].node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
+        nodes[node_count-1u].node.mesh_index != 2u) return 0;
+    for (unsigned pass = 0; pass < (output ? 2u : 1u); ++pass) {
+        size_t node = 1u, written = 0;
+        for (size_t i = 0; i < placement_count; ++i) {
+            const Nexus_V1_ScenePlacement *p = &placements[i];
+            if (p->family == NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) {
+                if (pass) output[written] = (Nexus_V1_FloorTextureOrder){p->source_index, (uint32_t)node};
+                ++written;
+            } else {
+                const Nexus_V1_TitleSceneNode *n;
+                if (p->family > NEXUS_V1_PLACEMENT_FLOOR_DECORATION || node >= node_count-1u)
+                    return 0;
+                n = &nodes[node].node;
+                if (n->mesh_source != NEXUS_V1_SCENE_RETAIL_MESH || n->mesh_index != p->mesh_index ||
+                    n->placement.family != p->family || n->placement.source_index != p->source_index ||
+                    n->placement.grid_x != p->grid_x || n->placement.grid_z != p->grid_z) return 0;
+                ++node;
+            }
+        }
+        if (node != node_count-1u) return 0;
+        if (!pass) {
+            needed = written;
+            *count = needed;
+            if (output && capacity < needed) return 0;
+        }
+    }
+    return 1;
+}
+
+static const uint8_t *floor_ram_span(const uint8_t *ram, uint32_t address, size_t length)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    if (!ram || (address & 3u) || address < base || length > 0x100000u ||
+        address - base > 0x100000u - length) return NULL;
+    return ram + (address - base);
+}
+
+int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *ram, size_t ram_size, int verified, const Nexus_V1_SceneWindow *window,
+    const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
+    Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count)
+{
+    const uint8_t *context, *slots, *rows, *grid;
+    Nexus_V1_ScenePlacement *placements = NULL;
+    uint32_t first, total;
+    size_t n;
+    int ok = 0;
+    if (!verified || !ram || ram_size != 0x100000u || !window ||
+        !window->width || !window->height || window->x >= 64u || window->z >= 64u ||
+        window->width > 64u-window->x || window->height > 64u-window->z ||
+        !(context = floor_ram_span(ram, longword(ram + 0x6457c), 0x2c)) ||
+        !nexus_v1_scene_slot_layout(dgn, dgn_size, &first, &total) ||
+        !(slots = floor_ram_span(ram, longword(context + 0x28), (size_t)total * 20u)) ||
+        !(rows = floor_ram_span(ram, longword(context + 0x24), 128u)) ||
+        !(grid = floor_ram_span(ram, longword(context + 0x14), 32768u))) return 0;
+    if (!nexus_v1_scene_placement_list_live_with_textures(dgn, dgn_size, window->x, window->z,
+            window->x + window->width - 1u, window->z + window->height - 1u,
+            slots, rows, grid, NULL, 0, &n) || n > SIZE_MAX / sizeof(*placements)) return 0;
+    if (n && !(placements = malloc(n * sizeof(*placements)))) return 0;
+    if ((!n || nexus_v1_scene_placement_list_live_with_textures(dgn, dgn_size,
+            window->x, window->z, window->x + window->width - 1u,
+            window->z + window->height - 1u, slots, rows, grid, placements, n, &n)) &&
+        nexus_v1_floor_texture_schedule(placements, n, nodes, node_count, output, capacity, count))
+        ok = 1;
+    free(placements);
+    return ok;
 }

@@ -8,6 +8,7 @@
 #include "nexus_v1_title_vdp1_bank.h"
 #include "nexus_v1_title_menu_publication.h"
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_floor_texture_project.h"
 
 typedef struct {
     const Nexus_V1_TitleSceneTransform *nodes;
@@ -44,6 +45,8 @@ typedef struct {
     const Nexus_V1_MagicRingOverlay *magic_ring;
     /* Bind terrain projection to the current level in work RAM. */
     int live_grid_required;
+    /* Optional verified live floor texture order and scene parent. */
+    const Nexus_V1_FloorTextureRenderInput *floor_textures;
 } Nexus_V1_TitleSceneRenderInput;
 
 typedef struct {

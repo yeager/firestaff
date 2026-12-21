@@ -73,6 +73,32 @@ int main(void)
             }
         }
         if (j != a || textures != 2u) goto done;
+        {
+            Nexus_V1_TitleSceneNode graph[64];
+            Nexus_V1_TitleSceneTransform transforms[64] = {0};
+            Nexus_V1_FloorTextureOrder schedule[2], saved[2];
+            Nexus_V1_SceneWindow window = {40, 21, 3, 3};
+            size_t graph_count, ordered_count, schedule_count;
+            if (!nexus_v1_scene_placement_list_live_with_textures(dgn, 303104,
+                    40, 21, 42, 23, slots, rows, grid, ordered, 64, &ordered_count) ||
+                !nexus_v1_title_scene_graph_from_work_ram(dgn, 303104, ram, 0x100000, 1,
+                    41, 22, 1, graph, 64, &graph_count)) goto done;
+            for (size_t i = 0; i < graph_count; ++i) transforms[i].node = graph[i];
+            if (!nexus_v1_floor_texture_schedule(ordered, ordered_count, transforms,
+                    graph_count, NULL, 0, &schedule_count) || schedule_count != 2u ||
+                !nexus_v1_floor_texture_schedule(ordered, ordered_count, transforms,
+                    graph_count, schedule, 2, &schedule_count) ||
+                schedule[0].record_index != 4u || schedule[1].record_index != 5u ||
+                schedule[0].before_node > schedule[1].before_node ||
+                schedule[1].before_node >= graph_count) goto done;
+            memcpy(saved, schedule, sizeof(saved));
+            if (!nexus_v1_floor_texture_schedule_from_work_ram(dgn, 303104, ram, 0x100000,
+                    1, &window, transforms, graph_count, schedule, 2, &schedule_count) ||
+                schedule_count != 2u || memcmp(saved, schedule, sizeof(saved))) goto done;
+            if (nexus_v1_floor_texture_schedule(ordered, ordered_count, transforms,
+                    graph_count, schedule, 1, &schedule_count) ||
+                memcmp(saved, schedule, sizeof(saved))) goto done;
+        }
     }
     for (unsigned slot = 23; slot <= 24; ++slot) {
         const uint8_t *s = ram + 0x64dd4 + 20u * slot;

@@ -198,3 +198,12 @@ cell and family order while including texture slots. Texture entries retain
 the source record index and image ID. Their terrain-dependent position is
 resolved by the texture builder. The retail LEV08 test checks both texture
 entries and the order of the remaining placements.
+
+`nexus_v1_floor_texture_schedule_from_work_ram` matches that order against
+the scene graph for the same window and work-RAM snapshot. It returns each
+texture record and the node before which it is submitted. The scene renderer
+can accept the resulting order through `floor_textures`. It checks the order
+against live placements before submitting textures alongside the other nodes.
+The caller must bind the verified owning parent address and world transform,
+camera view and retail DM.BIN. Gameplay still needs to establish that binding
+for each active scene before enabling this path automatically.

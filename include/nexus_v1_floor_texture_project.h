@@ -5,6 +5,8 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_floor_decoration_placement.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_title_scene_transforms.h"
+#include "nexus_v1_scene_placement_list.h"
 
 /* Compose the type-two node's matrix with its owning scene parent.
  * The position must have been resolved for this temporary record. */
@@ -65,5 +67,31 @@ typedef struct {
 int nexus_v1_floor_texture_enqueue_live(const Nexus_V1_FloorTextureLiveInput *input,
     Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneBankCandidateState *bank, Nexus_V1_SceneDrawQueue *queue);
+
+typedef struct {
+    uint32_t record_index, before_node;
+} Nexus_V1_FloorTextureOrder;
+
+/* Match the live placement order against an existing scene graph. Texture
+ * records are scheduled before the indicated node, including the ceiling.
+ * Query with NULL output and zero capacity. Failure preserves output. */
+int nexus_v1_floor_texture_schedule(const Nexus_V1_ScenePlacement *placements,
+    size_t placement_count, const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
+    Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count);
+/* Resolve the ordered placements from the authenticated work-RAM scene.
+ * The graph must describe the same window and snapshot. */
+int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *ram, size_t ram_size, int verified, const Nexus_V1_SceneWindow *window,
+    const Nexus_V1_TitleSceneTransform *nodes, size_t node_count,
+    Nexus_V1_FloorTextureOrder *output, size_t capacity, size_t *count);
+
+typedef struct {
+    const Nexus_V1_FloorTextureOrder *order;
+    size_t count;
+    Nexus_V1_SceneWindow window;
+    size_t node_count;
+    /* Scene renderer supplies the DGN, RAM, projection and depth state. */
+    Nexus_V1_FloorTextureLiveInput live;
+} Nexus_V1_FloorTextureRenderInput;
 
 #endif
