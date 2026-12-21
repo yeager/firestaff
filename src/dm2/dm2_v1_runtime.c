@@ -4387,14 +4387,22 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         int forward;
         int lateral;
         int source_cell;
+        int face_lateral;
     } visible_cells[] = {
         /* Source table1d6ad0 cells 0..13 map to the D0..D3 center/side rows. */
-        { DM2_SQ_D0C, 0,  0,  0 }, { DM2_SQ_D1C, 1,  0,  3 },
-        { DM2_SQ_D2C, 2,  0,  6 }, { DM2_SQ_D3C, 3,  0, 11 },
-        { DM2_SQ_D0L, 0, -1,  1 }, { DM2_SQ_D0R, 0,  1,  2 },
-        { DM2_SQ_D1L, 1, -1,  4 }, { DM2_SQ_D1R, 1,  1,  5 },
-        { DM2_SQ_D2L, 2, -1,  7 }, { DM2_SQ_D2R, 2,  1,  8 },
-        { DM2_SQ_D3L, 3, -1, 12 }, { DM2_SQ_D3R, 3,  1, 13 },
+        { DM2_SQ_D0C, 0,  0,  0,  0 }, { DM2_SQ_D1C, 1,  0,  3,  0 },
+        { DM2_SQ_D2C, 2,  0,  6,  0 }, { DM2_SQ_D3C, 3,  0, 11,  0 },
+        { DM2_SQ_D0L, 0, -1,  1, -1 }, { DM2_SQ_D0R, 0,  1,  2,  1 },
+        { DM2_SQ_D1L, 1, -1,  4, -1 }, { DM2_SQ_D1R, 1,  1,  5,  1 },
+        { DM2_SQ_D2L, 2, -1,  7, -1 }, { DM2_SQ_D2R, 2,  1,  8,  1 },
+        { DM2_SQ_D3L, 3, -1, 12, -1 }, { DM2_SQ_D3R, 3,  1, 13,  1 },
+        /* Source DRAW_WALL_TILE makes front-before-side calls for 14/15. */
+        { DM2_SQ_COUNT + 0, 2, -2,  9, -2 },
+        { DM2_SQ_COUNT + 1, 2,  2, 10,  2 },
+        { DM2_SQ_COUNT + 2, 3, -2, 14,  0 },
+        { DM2_SQ_COUNT + 3, 3, -2, 14, -2 },
+        { DM2_SQ_COUNT + 4, 3,  2, 15,  0 },
+        { DM2_SQ_COUNT + 5, 3,  2, 15,  2 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -4421,6 +4429,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         &rt->timer_queue);
     dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     viewport->skproject_wall_cell_mask = 0u;
+    memset(viewport->outer_wall_ornament_squares, 0,
+           sizeof(viewport->outer_wall_ornament_squares));
     for (int cell = 0; cell < DM2_V1_SKPROJECT_VIEW_CELL_COUNT; ++cell) {
         int map_x = party_x + dx[dir] * source_forward[cell] -
             dy[dir] * source_lateral[cell];
@@ -4472,7 +4482,10 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             if (square_type < 0) continue;
         }
         {
-            DM2_ViewSquare *surface = &viewport->squares[visible_cells[i].square];
+            DM2_ViewSquare *surface = visible_cells[i].square < DM2_SQ_COUNT
+                ? &viewport->squares[visible_cells[i].square]
+                : &viewport->outer_wall_ornament_squares[
+                    visible_cells[i].square - DM2_SQ_COUNT];
             /* Retain the source tile address for dynamic wall owners such as
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
@@ -4515,8 +4528,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                     map_y >= 0 && map_y < dd->level_heights[rt->dungeon_level]) {
                     int first_thing = dm2_v1_dungeon_get_first_thing(
                         dd, rt->dungeon_level, map_x, map_y);
-                    int side_index = visible_cells[i].lateral < 0 ? 1 :
-                        (visible_cells[i].lateral > 0 ? 3 : 2);
+                    int side_index = visible_cells[i].face_lateral < 0 ? 1 :
+                        (visible_cells[i].face_lateral > 0 ? 3 : 2);
                     if (first_thing >= 0 &&
                         first_thing != DM2_THING_END_MARKER) {
                         DM2_V1_SkprojectQuery0cee1a46Receipt decoration;
@@ -4568,7 +4581,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                                 }
                                 if (dm2_v1_wall_ornament_rect_number(
                                         visible_cells[i].source_cell,
-                                        visible_cells[i].lateral,
+                                        visible_cells[i].face_lateral,
                                         position, &rect_number)) {
                                     surface->wall_ornate_rect_number = rect_number;
                                     surface->wall_ornate_ref_point = ref_point;
@@ -18123,11 +18136,14 @@ static void dm2_runtime_bind_wall_ornament_plan(
     viewport->wall_ornament_plan_status_gdat_index = 0u;
     viewport->wall_ornament_plan_status_image_field = 0u;
     viewport->wall_ornament_plan_failure_stage = 0u;
-    for (int square = 0; square < DM2_SQ_COUNT; ++square) {
-        DM2_ViewSquare *surface = &viewport->squares[square];
+    for (int square = 0; square < DM2_V1_WALL_ORNAMENT_RENDER_MAX; ++square) {
+        DM2_ViewSquare *surface = square < DM2_SQ_COUNT
+            ? &viewport->squares[square]
+            : &viewport->outer_wall_ornament_squares[square - DM2_SQ_COUNT];
         DM2_V1_WallOrnamentReceipt receipt;
         DM2_V1_QueryGdatSummaryImageReceipt summary_image;
         DM2_V1_WallOrnamentBlitRect blit;
+        DM2_V1_WallOrnamentBlitStatus blit_status;
         DM2_V1_WallOrnamentRender *entry;
         int distance, lateral, stretch_x, stretch_y, mirror_flip = 0;
         int image_field;
@@ -18161,6 +18177,12 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_D3C: distance = 3; lateral = 0; break;
         case DM2_SQ_D3L: distance = 3; lateral = -1; break;
         case DM2_SQ_D3R: distance = 3; lateral = 1; break;
+        case DM2_SQ_COUNT + 0: distance = 2; lateral = -2; break;
+        case DM2_SQ_COUNT + 1: distance = 2; lateral = 2; break;
+        case DM2_SQ_COUNT + 2: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 3: distance = 3; lateral = -2; break;
+        case DM2_SQ_COUNT + 4: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 5: distance = 3; lateral = 2; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;
@@ -18294,12 +18316,24 @@ static void dm2_runtime_bind_wall_ornament_plan(
         picture_offset_y = dm2_v1_viewport_calc_stretched_size(
             summary_image.metadata.query_offset_y, stretch_y);
         if (mirror_flip & 1) picture_offset_x = -picture_offset_x;
-        if (scaled_width <= 0 || scaled_height <= 0 ||
-            !dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset(
+        blit_status = scaled_width > 0 && scaled_height > 0
+            ? dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset_status(
                 loader, surface->wall_ornate_rect_number,
                 surface->wall_ornate_ref_point,
                 scaled_width, scaled_height, picture_offset_x,
-                picture_offset_y, &blit)) {
+                picture_offset_y, &blit)
+            : DM2_V1_WALL_BLIT_INVALID;
+        /* QUERY_BLIT_RECT may reject an otherwise valid outer-lane image
+         * because it lies wholly beyond its parent clip. DRAW_TEMP_PICST
+         * then contributes no pixels, so do not block the frame for it. */
+        if (square >= DM2_SQ_COUNT &&
+            blit_status == DM2_V1_WALL_BLIT_CLIPPED &&
+            receipt.alcove_type != 2u) {
+            surface->wall_ornate_gfx_index = 0u;
+            surface->wall_ornate_gfx_field = 0u;
+            continue;
+        }
+        if (blit_status != DM2_V1_WALL_BLIT_VISIBLE) {
             viewport->wall_ornament_plan_status_code = 4u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;
             return;

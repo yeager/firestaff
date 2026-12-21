@@ -517,7 +517,11 @@ typedef struct DM2_V1_DoorRenderPlan {
     int door_count;
 } DM2_V1_DoorRenderPlan;
 
-#define DM2_V1_WALL_ORNAMENT_RENDER_MAX DM2_SQ_COUNT
+/* SKProject DRAW_WALL_TILE makes six additional ornament calls for the four
+ * outer wall cells. These are source calls, not ordinary view squares. */
+#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 6
+#define DM2_V1_WALL_ORNAMENT_RENDER_MAX \
+    (DM2_SQ_COUNT + DM2_V1_OUTER_WALL_ORNAMENT_COUNT)
 
 typedef struct {
     uint8_t valid;
@@ -908,8 +912,8 @@ typedef struct {
     int wall_ornament_command_consumed;
     uint16_t dungeon_wall_material_required_mask;
     uint16_t dungeon_wall_material_consumed_mask;
-    uint16_t wall_ornament_material_required_mask;
-    uint16_t wall_ornament_material_consumed_mask;
+    uint32_t wall_ornament_material_required_mask;
+    uint32_t wall_ornament_material_consumed_mask;
     int scene_control_command_consumed;
     int creature_command_consumed;
     int item_command_consumed;
@@ -1950,6 +1954,7 @@ typedef struct {
 
     /* View squares — populated by the world model (Phase 3) */
     DM2_ViewSquare squares[DM2_SQ_COUNT];
+    DM2_ViewSquare outer_wall_ornament_squares[DM2_V1_OUTER_WALL_ORNAMENT_COUNT];
     /* Wall classes for Skproject's complete 23-cell view lattice. */
     uint32_t skproject_wall_cell_mask;
 
@@ -2203,8 +2208,8 @@ typedef struct {
     uint16_t last_dungeon_wall_material_consumed_mask;
     uint32_t last_dungeon_wall_source_cell_required_mask;
     uint32_t last_dungeon_wall_source_cell_consumed_mask;
-    uint16_t last_wall_ornament_material_required_mask;
-    uint16_t last_wall_ornament_material_consumed_mask;
+    uint32_t last_wall_ornament_material_required_mask;
+    uint32_t last_wall_ornament_material_consumed_mask;
     /* --debug runtime-probe reason for a rejected wall plan; 11 means the
      * source-selected GDAT image is absent and correctly resolves to no draw. */
     uint8_t wall_ornament_plan_status_code;

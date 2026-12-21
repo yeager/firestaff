@@ -1452,23 +1452,23 @@ both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full
 viewports, then isolate any mismatch by source pass.
 
-Outer-lane wall ornaments remain unbound. SKProject draws source cells 9,
-10, 14 and 15 through `DM2_DRAW_WALL_TILE`; Firestaff's wall-panel mask
-covers these cells, but its 12-square ornament summary and material plan do
-not. An authenticated DOS map-0 fixture now establishes a concrete case:
-wall `(2,5)` has a source side-0 WALL_GFX 91 image field 1, and floor party
-pose `(4,8,north)` projects that wall to source cell 14. SKProject's
-`table1d7012[14] == 3` invokes this side-0 ornament query before its
-side -2 query. Cell 9 instead queries side -2; its ornament at the nearby
-`(4,7,north)` pose is unverified. No outer-lane ornament pixels are claimed.
-Bind these four cells with their source face values and placement, then
-compare captures before claiming visual parity.
-For source cell 14, SKProject v5 `skguivwp.cpp:6703-6739` invokes
-`DM2_guivp_32cb_15b8(14, 0, 1)` before `(14, -2, 1)`. The latter's
-`ptr1e1044 + 18*cell + 2*side + 2` lookup (`skguivwp.cpp:6119-6139`)
-addresses the preceding summary cell's final word. It cannot be populated
-by repeating cell 14's side-0 query. Reconstruct the adjacent summary slot
-and verify its image variant and clipping before binding the side face.
+Outer-lane wall ornaments now have six dedicated source calls for cells 9,
+10, 14 and 15, with front-before-side ordering for 14/15. SKProject v5
+`skguivwp.cpp:6119-6139,6703-6739` converts the lateral
+argument to summary slot 4, 5 or 6 before indexing the current cell's
+ornament words. For cell 14 it calls lateral 0 (slot 5, relative side 2),
+then lateral -2 (slot 4, relative side 1). The prior fixture at wall `(2,5)`
+and party `(4,8,north)` found WALL_GFX 91 on relative side 0 (slot 3), which
+neither call selects. The authentic fixture now explicitly checks that
+slots 4 and 5 are empty. At the same floor pose, wall `(6,6)` projects to
+source cell 10, whose lateral +2 call selects relative side 3 and WALL_GFX
+91 field 1. The accepted DOS frame consumes that material, but the final
+indexed image is unchanged when outer calls are removed: nearer walls hide
+it. At `(4,5,north)`, source cell 15 selects a right-side ornament from
+wall `(6,2)`; the accepted indexed viewport does change when outer calls
+are removed. This is a Firestaff regression baseline, not a match to an
+instrumented original DOS frame. Compare that same original pose and other
+outer-wall cases before claiming pixel parity or cross-platform coverage.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
@@ -5161,6 +5161,26 @@ establish that the relay is player-clickable.
 Find an authentic type-0x32 activation with matching audible-map ownership
 and verify positive queue admission, delayed timer consumption and playback.
 The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
+
+## DOS dungeon artifact reproduction and alcove visibility
+
+The user supplied two DOS dungeon photos with a large blue and grey graphic
+on the left in one view. The palette appears correct. Local New Game captures
+at map 0 `(1,8,north)` through `(1,1,north)` do not reproduce that scene;
+the photographed save or coordinates are needed to identify its tile pass and
+compare an aligned original frame. The start-corridor occlusion regression
+therefore does not prove this later artifact is fixed.
+
+The current DOS `test_dm2_v1_dos_door_button_real_media` fails at its alcove
+viewport-pixel assertion on the unchanged main baseline. Its first DB3
+candidate is outdoor map 16, where the indoor wall-ornament renderer does not
+run. The first indoor DB2 candidate is map 6 wall `(10,3)`: a source-plan
+trace at the facing pose shows alcove item handles `0x687d` and `0x6408`,
+but both `QUERY_BLIT_RECT` placements are wholly clipped by rectangle 3187.
+The click transaction changes the record state, while the test assumes the
+item must change viewport pixels. Rework the fixture to select a source-visible
+item and keep the click and pixel claims separate. This does not yet establish
+whether the photographed blue graphic comes from an ornament or an item pass.
 
 ## Floor-item creature admission
 

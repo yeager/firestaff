@@ -301,8 +301,8 @@ typedef struct {
     int floor_ceiling_materials_complete;
     int blocked_material_draws;
     uint32_t blocked_material_mask;
-    uint16_t wall_ornament_material_required_mask;
-    uint16_t wall_ornament_material_consumed_mask;
+    uint32_t wall_ornament_material_required_mask;
+    uint32_t wall_ornament_material_consumed_mask;
     uint8_t wall_ornament_plan_status_code;
     int8_t wall_ornament_plan_status_square;
     uint8_t wall_ornament_plan_status_gdat_index;
