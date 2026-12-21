@@ -136,6 +136,10 @@ int main(int argc, char **argv)
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
             if (result == 4) {
+                dm[sizeof(dm) - 1] ^= 1;
+                if (nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm)) ||
+                    phase != NEXUS_PLATFORM_WAIT_TITLE_POOL) return 1;
+                dm[sizeof(dm) - 1] ^= 1;
                 if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm))) return 1;
                 continue;
             }
