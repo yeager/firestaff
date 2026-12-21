@@ -386,6 +386,28 @@ static int check_card(const char *root, const Corpus *c)
             entries[0].payload_bytes, &payload) ||
         payload.champion_count != c->count || payload.party_leader_index != c->leader)
         return 0;
+    {
+        Nexus_V1_BkrContinueWorld world, previous;
+        uint8_t damaged[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
+        uint32_t checksum = 0;
+        unsigned offset = payload.level_sections[0].offset;
+        if (!nexus_v1_bkr_continue_describe_world(&entries[0], bytes,
+                entries[0].payload_bytes, &world) ||
+            world.level_mask != 1U || world.timeline_count != 0U ||
+            world.levels[0].section_bytes != payload.level_sections[0].bytes ||
+            world.objects[0].object_count != 4U) return 0;
+        previous = world;
+        memcpy(damaged, bytes, sizeof(damaged));
+        damaged[offset] ^= 0x80U;
+        for (unsigned j = 4; j < be16(damaged + 0x0a); ++j) checksum += damaged[j];
+        damaged[2] = (uint8_t)(checksum >> 8);
+        damaged[3] = (uint8_t)checksum;
+        if (!nexus_v1_saturn_bkr_nexus_payload_probe(&entries[0], damaged,
+                sizeof(damaged), &invalid) ||
+            nexus_v1_bkr_continue_describe_world(&entries[0], damaged,
+                sizeof(damaged), &world) || memcmp(&world, &previous, sizeof(world)))
+            return 0;
+    }
     if (payload.global_section.offset > payload.declared_payload_span ||
         payload.global_section.bytes > payload.declared_payload_span - payload.global_section.offset ||
         !check_global_section(bytes + payload.global_section.offset, payload.global_section.bytes,

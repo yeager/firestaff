@@ -352,6 +352,14 @@ level sections, but an authentic save containing them is still needed for
 runtime verification. The section contents have yet to be applied to the
 native world.
 
+The desktop Continue menu also calls
+`nexus_v1_bkr_continue_describe_world` after reading the selected slot. This
+validates the global section, timeline and each present level layout and object
+stream. The result retains offsets into the selected payload, which must remain
+available to the caller. The four authenticated cards each exercise one level
+section and an empty timeline. Multi-level runtime restoration still needs a
+paired retail capture. The descriptor does not modify the live game world.
+
 ## Saved level section layout
 
 `FUN_06021844` reads nine offset/count pairs from a saved level
@@ -492,8 +500,9 @@ selected game data. The renderer converts verified frames to an exact
 indexed palette and rejects frames exceeding 256 colors.
 
 The M11 integration currently keeps the title session active when an
-occupied slot is accepted. Complete Saturn world restoration is unavailable,
-so this action reports a load failure. The native quicksave route remains
+occupied slot is accepted. It validates the selected payload and saved-world
+layout, then reports that world restoration is unavailable. Invalid reads
+report a save failure. The native quicksave route remains
 available when neither card path is configured. The real-media M11 test
 exercises menu presentation, navigation, rejected load and return to title.
 

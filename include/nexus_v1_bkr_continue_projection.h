@@ -157,6 +157,23 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count);
 
+/* Validated saved-world directory and source-relative level layouts.
+ * Level indices correspond to the eight directory entries. The caller retains
+ * the payload and owns allocation and interpretation of the saved records. */
+typedef struct {
+    Nexus_V1_SaturnBkrNexusPayloadReceipt payload;
+    Nexus_V1_BkrGlobalState global;
+    Nexus_V1_BkrLevelLayout levels[8];
+    Nexus_V1_BkrLevelObjects objects[8];
+    unsigned level_mask, timeline_count;
+    uint8_t timeline[NEXUS_V1_BKR_CONTINUE_TIMELINE_BYTES];
+} Nexus_V1_BkrContinueWorld;
+
+/* Validate all present level sections and the global and timeline records.
+ * Failure leaves the destination unchanged. No live world state is modified. */
+int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_BkrContinueWorld *world);
+
 /* FUN_0602d650 called by the flagged object path appends an eight-byte
  * event to the first free timeline slot. object_flags is the source pointer
  * from object +0x58. Return 1 on append, 0 when full, or -1 on invalid input. */

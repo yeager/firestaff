@@ -369,6 +369,39 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_BkrContinueWorld *world)
+{
+    Nexus_V1_BkrContinueWorld next = {0};
+    const Nexus_V1_SaturnBkrSection *global;
+    unsigned i;
+    if (!world || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size,
+            &next.payload)) return 0;
+    global = &next.payload.global_section;
+    if (global->offset > next.payload.declared_payload_span ||
+        global->bytes > next.payload.declared_payload_span - global->offset ||
+        !nexus_v1_bkr_continue_project_global(payload + global->offset, global->bytes,
+            &next.global) ||
+        !nexus_v1_bkr_continue_project_timeline(entry, payload, payload_size,
+            next.timeline, sizeof(next.timeline), &next.timeline_count)) return 0;
+    for (i = 0; i < 8U; ++i) {
+        const Nexus_V1_SaturnBkrSection *section = &next.payload.level_sections[i];
+        const Nexus_V1_BkrLevelPart *objects;
+        if (!section->bytes) continue;
+        if (section->offset > next.payload.declared_payload_span ||
+            section->bytes > next.payload.declared_payload_span - section->offset ||
+            !nexus_v1_bkr_continue_level_layout(payload + section->offset, section->bytes,
+                &next.levels[i])) return 0;
+        objects = &next.levels[i].parts[8];
+        if (!nexus_v1_bkr_continue_level_objects(
+                payload + section->offset + objects->offset, objects->span,
+                &next.objects[i])) return 0;
+        next.level_mask |= 1U << i;
+    }
+    *world = next;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
     uint32_t object_flags)
 {

@@ -62,6 +62,7 @@ enum {
 #include "nexus_v1_movement.h"
 #include "nexus_v1_save.h"
 #include "nexus_v1_bkr_load_scene.h"
+#include "nexus_v1_bkr_continue_projection.h"
 #include "nexus_v1_startup_layout.h"
 #include "nexus_v1_startup_menu.h"
 #include "nexus_v1_title.h"
@@ -38650,6 +38651,7 @@ typedef struct {
     const Nexus_V1_SaturnBkrEntry *internal_slot, *cartridge_slots[4];
     uint8_t selected_payload[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
     Nexus_V1_SaturnBkrNexusFileReceipt selected_receipt;
+    Nexus_V1_BkrContinueWorld selected_world;
     uint8_t *menu, *rhifix;
     size_t menu_size, rhifix_size;
     Nexus_V1_Vdp2SceneFrame frame;
@@ -38765,9 +38767,13 @@ static M11_GameInputResult m11_nexus_bkr_menu_result(M11_GameViewState *state, i
             menu->internal_slot, menu->cartridge_slots,
             getenv("FIRESTAFF_NEXUS_INTERNAL_BKR"), getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR"),
             menu->selected_payload, sizeof(menu->selected_payload), &menu->selected_receipt);
+        if (readable) readable = nexus_v1_bkr_continue_describe_world(
+            &menu->selected_receipt.entry, menu->selected_payload,
+            sizeof(menu->selected_payload), &menu->selected_world);
         if (!readable) {
             memset(&menu->selected_receipt, 0, sizeof(menu->selected_receipt));
             memset(menu->selected_payload, 0, sizeof(menu->selected_payload));
+            memset(&menu->selected_world, 0, sizeof(menu->selected_world));
         }
         /* World restoration remains source-gated. Keep the title session
          * intact until the complete saved world can be admitted. */
