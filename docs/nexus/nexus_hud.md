@@ -508,3 +508,12 @@ slots and palettes with the independent batch uploader, checks cache reuse,
 and verifies that an invalid final portrait leaves both memory views intact.
 This establishes staging during gameplay. Visible portrait placement and
 pattern references still require a matching source-bound display trace.
+
+The read-only `scripts/analyze_nexus_face_name_references.py` compares the
+four staged tile and palette spans against the authenticated Japanese
+FACE.BIN and scans a specified two-word NBG2 name page for references to
+those spans. On the frame-300 capture, slots 0 and 1 match portraits 2 and
+3 respectively. The page at `0x60000` contains no references to either
+staged span. Slots 2 and 3 do not match a complete staged portrait.
+A reference alone does not establish visibility. Layer enable, scroll,
+priority and window state still need to be checked for the same frame.
