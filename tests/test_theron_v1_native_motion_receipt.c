@@ -13,8 +13,49 @@ static unsigned hex(const char *s, unsigned limit)
     return (unsigned)v;
 }
 
+static int snapshot_transfer(const char *path, const char *code_hex)
+{
+    uint8_t main_ram[THERON_COLD_BUS_MAIN_BYTES]={0};
+    uint8_t cd_ram[THERON_COLD_BUS_CD_BYTES]={0};
+    uint8_t backup[THERON_COLD_BUS_BACKUP_BYTES]={0};
+    uint8_t record[8207], code[7];
+    FILE *f=fopen(path,"rb");
+    if (!f) return 2;
+    bool complete=fread(record,1,sizeof record,f)==sizeof record &&
+        fgetc(f)==EOF && !ferror(f);
+    fclose(f);
+    if (!complete || strlen(code_hex)!=14 || record[0]!=0xfc ||
+        record[1]!=0xc1 || record[8]!=0xf8 || record[13]!=0x6e) return 2;
+    for (unsigned i=0;i<7;i++) {
+        char byte[3]={code_hex[2*i],code_hex[2*i+1],0};
+        code[i]=(uint8_t)hex(byte,255);
+    }
+    memcpy(main_ram,record+15,8192);
+    memcpy(cd_ram+(0x6e - 0x68)*8192+0x1fc,code,sizeof code);
+    TheronV1PadReads reads=theron_v1_host_pad_reads(0x42);
+    TheronV1SceneJoypadIrq pad={0};
+    if (reads.first!=0x0b || reads.second!=0x0d ||
+        theron_v1_host_pad_latch(&pad,0x42)==THERON_PAD_INVALID ||
+        pad.input_28b8!=0x42) return 1;
+    TheronV1SceneColdBusStorage storage={main_ram,sizeof main_ram,cd_ram,sizeof cd_ram,
+        backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+    TheronV1SceneColdMappedBus bus;
+    TheronV1ColdCpu cpu={.pc=0xc1fc,.a=record[2],.x=record[3],.y=record[4],
+                         .p=record[5],.sp=record[6]}, before=cpu;
+    unsigned cycles=0;
+    if (!theron_v1_scene_cold_bus_bind(&bus,&storage,record+7,false)) return 1;
+    if (!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+        cpu.pc!=0xc203 || cpu.sp!=before.sp || cpu.a!=before.a ||
+        cpu.x!=before.x || cpu.y!=before.y || cpu.p!=before.p || cycles!=29 ||
+        main_ram[0x40]!=main_ram[0xb4] || main_ram[0x41]!=main_ram[0xb5] ||
+        memcmp(main_ram+0x40,record+15+0xb4,2)) return 1;
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
+    if (argc==4 && !strcmp(argv[1],"--snapshot"))
+        return snapshot_transfer(argv[2],argv[3]);
     uint8_t main_ram[THERON_COLD_BUS_MAIN_BYTES]={0};
     uint8_t cd_ram[THERON_COLD_BUS_CD_BYTES]={0};
     uint8_t backup[THERON_COLD_BUS_BACKUP_BYTES]={0};

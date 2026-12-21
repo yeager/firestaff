@@ -1,0 +1,36 @@
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -28,0 +29,21 @@
++// Read-only instruction-boundary diagnostic, not a save state.
++static void TheronPreTii(unsigned pc, const uint8 *ram, uint8 sp,
++                          uint8 a, uint8 x, uint8 y, uint8 p)
++{
++ const char *path=getenv("FIRESTAFF_THERON_PRE_TII");
++ static bool captured=false;
++ if(!path || captured || pc!=0xc1fc || !ram || HuCPU.MPR[1]!=0xf8 ||
++    HuCPU.MPR[6]!=0x6e || !HuCPU.FastMap[0x6e] ||
++    memcmp(HuCPU.FastMap[0x6e]+0x1fc,"\x73\xb4\x20\x40\x20\x02\x00",7)) return;
++ char input[256];
++ if(!TheronMotionInputSnapshot(input,sizeof(input)) ||
++    !strstr(input,"host=0042") || ram[0x40]!=2 || ram[0x41]!=3 ||
++    ram[0xb4]!=1 || ram[0xb5]!=3) return;
++ FILE *f=fopen(path,"wx");
++ if(!f) return;
++ uint8 header[]={uint8(pc),uint8(pc>>8),a,x,y,p,sp};
++ bool ok=fwrite(header,1,sizeof(header),f)==sizeof(header) &&
++    fwrite(HuCPU.MPR,1,8,f)==8 && fwrite(ram,1,8192,f)==8192;
++ fclose(f);
++ if(ok) { captured=true; fprintf(stderr,"THERON_PRE_TII%s\n",input); }
++}
+@@ -753 +774,10 @@
+-	  TheronObserveMotion(GetRealPC(), HU_Page1, HU_S);
++	  {
++#ifdef HUC6280_LAZY_FLAGS
++    uint8 observed_p=(HU_P & ~(N_FLAG | Z_FLAG)) |
++      ((HU_ZNFlags >> 24) & 0x80) | ((HU_ZNFlags & 0xff) ? 0 : Z_FLAG);
++#else
++    uint8 observed_p=HU_P;
++#endif
++    TheronPreTii(GetRealPC(), HU_Page1, HU_S,HU_A,HU_X,HU_Y,observed_p);
++   }
++   TheronObserveMotion(GetRealPC(), HU_Page1, HU_S);

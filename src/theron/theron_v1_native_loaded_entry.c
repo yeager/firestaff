@@ -21482,6 +21482,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_type(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+static bool loaded_low_jp_wait_frame(TheronV1SceneColdMappedBus *b);
 /* Startup type selection maps the data bank through MPR3. The saved
  * status and accumulator are on the stack while the mapper runs. */
 static TheronV1LoadedEntryResult loaded_startup_first_map(
@@ -21498,8 +21499,10 @@ static TheronV1LoadedEntryResult loaded_startup_first_map(
     bool record=cpu->sp==(uint8_t)((jp?0xecu:0xedu)-depth) &&
         dir_frame(b,cpu->sp,depth,jp?0xdab8u:0xdbf1u) &&
         dir_frame(b,cpu->sp,depth+2u+(jp?1u:0u),jp?0x4577u:0x457du);
+    bool wait=jp && cpu->sp==(uint8_t)(0xe2u-depth) &&
+        dir_frame(b,cpu->sp,depth,0x5177u) && loaded_low_jp_wait_frame(b);
     if (!cycles || (cpu->p&0x28u) || off>9u || off==4u || off==6u ||
-        (!project && !record) || !loaded_startup_first_child_frame(b,jp) ||
+        (!wait && ((!project && !record) || !loaded_startup_first_child_frame(b,jp))) ||
         !loaded_cd_code_matches(b,base,code,sizeof code))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
@@ -21595,10 +21598,12 @@ static TheronV1LoadedEntryResult loaded_startup_first_project_return(
         0x85,0x3c,0x20,jp?0xe7:0xed,0x44,0x60};
     unsigned off=(uint16_t)(cpu->pc-base);
     unsigned depth=off==0u?1u:0u;
+    bool wait=jp && cpu->sp==(off==0u?0xe3u:0xe4u) &&
+        loaded_low_jp_wait_frame(b);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        cpu->sp!=(off==0u?0xecu:0xedu) ||
-        !dir_frame(b,cpu->sp,depth,jp?0xda78u:0xdbacu) ||
-        !loaded_startup_first_child_frame(b,jp) ||
+        (!wait && (cpu->sp!=(off==0u?0xecu:0xedu) ||
+         !dir_frame(b,cpu->sp,depth,jp?0xda78u:0xdbacu) ||
+         !loaded_startup_first_child_frame(b,jp))) ||
         !loaded_cd_code_matches(b,base,code,sizeof code))
         return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
@@ -22247,6 +22252,33 @@ static bool loaded_low_jp_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp
         loaded_cd_code_matches(b,0xd9d9u,(const uint8_t[]){0x20,0xb9,0x59},3);
 }
 
+/* The display-wait builder saves X above the enclosing $C14C frame.
+ * This is distinct from the ordinary first-child and low-coordinate paths. */
+static bool loaded_low_jp_wait_frame(TheronV1SceneColdMappedBus *b)
+{
+    static const uint8_t outer[]={0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,
+        0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    uint8_t v;
+    if (!b || !b->bound) return false;
+    for (unsigned i=0;i<sizeof outer;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21efu+i),&v) ||
+            v!=outer[i]) return false;
+    return b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+        b->mpr[2]==0x68u &&
+        b->mpr[5]==0x70u && b->mpr[6]==0x6au && b->mpr[7]==0 &&
+        dir_frame(b,0xe4u,0,0xc14cu) && dir_frame(b,0xe4u,2,0x4577u) &&
+        dir_frame(b,0xe4u,4,0xc63fu) && dir_frame(b,0xe4u,6,0xc6adu) &&
+        dir_frame(b,0xe4u,8,0xdbacu) &&
+        loaded_cd_code_matches(b,0x5142u,(const uint8_t[]){0x20,0x0c,0x51,
+            0xaa,0xa9,0x0c,0x20,0xe7,0x44,0xda,0xbd,0xe3,0x69,0x85,0x16,
+            0x64,0x17,0xa5,0x36,0x85,0x14,0xa5,0x37,0x29,0x03,0x85,0x15,
+            0x20,0xb9,0x59},30);
+}
+static bool loaded_low_jp_wait_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    return sp==0xe1u && loaded_low_jp_wait_frame(b) && dir_frame(b,sp,0,0x515fu);
+}
+
 /* The source product routine uses four zero-page accumulator bytes.
  * Each instruction is a separate IRQ sampling point. */
 static TheronV1LoadedEntryResult loaded_startup_first_product(
@@ -22287,10 +22319,11 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
         theron_v1_scene_cold_bus_read(b,0x21e3u,&selected_x) && selected_x<=15u &&
         dir_frame(b,cpu->sp,0,jp?0x515fu:0x5164u) &&
         theron_v1_startup_cf91_nested_frame(b,jp);
+    bool low_wait=jp && loaded_low_jp_wait_product_frame(b,cpu->sp);
     bool low_jp=jp && loaded_low_jp_product_frame(b,cpu->sp);
     bool low_us=!jp && lub_product_frame(b,cpu->sp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !direct_slot && !low_jp && !low_us))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !direct_slot && !low_wait && !low_jp && !low_us))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -22355,6 +22388,13 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cpu->pc>=0x5160u && cpu->pc<=0x5178u &&
+        (cpu->sp==0xe3u || cpu->sp==0xe4u) && loaded_low_jp_wait_frame(b))
+        return loaded_startup_first_project_return(b,cpu,cycles,true);
+    if (b && b->bound && cpu && cpu->pc>=0x44e7u && cpu->pc<=0x44f0u &&
+        cpu->sp>=0xe0u && cpu->sp<=0xe2u && loaded_low_jp_wait_frame(b))
+        return loaded_startup_first_map(b,cpu,cycles,true);
+
     /* The delay loop executes at $4F80/$4F81 many times per frame.
      * The callback validates the complete frame after this dispatch. */
     if (b && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
@@ -22399,6 +22439,12 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_direct_slot_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,true);
+    if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
+        loaded_low_jp_wait_product_frame(b,cpu->sp)) {
+        uint8_t region;
+        if (theron_v1_scene_cold_bus_read(b,0x4036,&region) && region==0x4au)
+            return loaded_startup_first_product(b,cpu,cycles,true);
+    }
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_low_jp_product_frame(b,cpu->sp)) {
         uint8_t region;

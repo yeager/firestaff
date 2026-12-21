@@ -77211,6 +77211,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_native_replay_receipt COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_native_replay_receipt.py")
     set_tests_properties(theron_native_replay_receipt PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_startup_builder_boundaries COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_startup_builder_boundaries.py")
+    set_tests_properties(theron_startup_builder_boundaries PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_pretii_capture COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_pretii_capture.py")
+    set_tests_properties(theron_pretii_capture PROPERTIES
+        LABELS "theron;tooling;real_data" SKIP_RETURN_CODE 77)
     add_test(NAME theron_track02_disassembly COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_track02_disassembly.py")
     set_tests_properties(theron_track02_disassembly PROPERTIES
@@ -79606,6 +79613,11 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
     add_test(NAME theron_v1_native_motion_receipt COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt.py")
+    add_test(NAME theron_v1_native_pretii COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_pretii.py")
+    set_tests_properties(theron_v1_native_pretii PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     set_tests_properties(theron_v1_native_motion_receipt PROPERTIES
         LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_motion_receipt_us COMMAND "${CMAKE_COMMAND}" -E env

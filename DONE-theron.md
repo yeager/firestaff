@@ -1,3 +1,10 @@
+## 2026-12-21 — validate JP builder boundaries and captured TII
+
+Original-media tests cover the corrected JP builder and product return.
+Two private pre-TII captures exercise the native transfer with captured RAM and
+registers. Strict cold replay reaches JP $C640 frame 3381 and US $B9CB
+frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate regional inline and draw handoffs
 
 Original-media tests cover the JP inline handoff and US draw return.

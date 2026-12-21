@@ -2,6 +2,11 @@
 
 ## Current verification status
 
+The corrected JP builder and product return have original-media coverage.
+Two private [pre-TII captures](THERON_PRE_TII_CAPTURE.md) exercise the native
+transfer with captured RAM and registers. Strict cold replay reaches JP $C640
+frame 3381 and US $B9CB frame 3143 with zero position changes.
+
 Original-media tests cover the JP inline handoff and US draw return.
 Strict cold replay reaches JP $453A frame 3381 and US $B9CB frame 3143 with
 zero position changes.
