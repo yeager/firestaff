@@ -6,18 +6,16 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
-## Normal-resource PC34 map 7 needs and Solid Key (2026-12-21)
+## Normal-resource PC34 Arena chest key and survival (2026-12-21)
 
-The original-media opt-in replay pays CHANI's 12-mana Lo Des Ew at T33421
-and verifies native Ghost118 death at T33426 with raw/typed retirement and
-zero owners. The live route to Solid Key `(20,2)` opens with party HP13/10/5.
-An exploratory full continuation then loses IAIDO at T33454 before key
-pickup while his food and water are depleted. Find source-owned food or water,
-or a faster public-input route, before claiming the key. Map 7 floor food
-is currently observed at `(1,8)` twice and `(2,11)`, far from the eastern
-stair. The retained original flask is empty (native potion type20) after
-IAIDO's paid Vi, so a further source-paid brew remains possible if mana,
-Healing skill and native timing allow.
+The source-paid map 6 food and REST route now carries the original map 7
+Solid Key and destroys Arena Door152, with all three alive at T33759
+(HP19/34/11). Continue from that verified endpoint to recover the Arena
+chest key and open the Solid lock. The current exploratory continuation dies
+near `(4,2)` at T33788 while seeking the chest key. Check nearby safe rest,
+finite original food and water, and public-input combat timing before
+claiming the later map 7 or map 8 route. The earlier paid Ghost118 death
+remains a separate verified checkpoint on the no-rest timing.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 

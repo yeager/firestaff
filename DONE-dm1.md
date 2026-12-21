@@ -125,6 +125,24 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+## Normal-resource PC34 map 7 Solid Key and Arena exit (2026-12-21)
+
+The continuous original DOS 3.4 replay now takes both source-owned map 6 floor
+rations at `(28,24)` through ordinary pickup and mouth input. IAIDO receives
+600 and 500 food; the intervening original floor item is stowed through public
+inventory input with one owner. At the same square, 160 native REST phases
+advance T33384 to T33544 with all three alive. Mana changes 13/0/5 to
+18/5/10 and stamina 0/0/16 to 112/314/162. Ordinary movement reaches map 7
+through the original stair at T33550. In this timing the live route opens
+without a Ghost cast. Public inventory transfer restores two-tick movement,
+and ordinary pickup carries original Solid Key `0x684d` from `(20,2)` at
+T33670. Ordinary Axe actions destroy buttonless Arena Door152 by T33759.
+The focused original-media endpoint exits 0 with HP19/34/11, one carried key,
+one physical key owner, and the Arena exit open. It uses no state writes,
+resource refills, or synthetic combat. A further exploratory continuation
+loses the party near map 7 `(4,2)` at T33788 while seeking the Arena chest
+key, so full normal-resource completion remains open.
+
 
 ## Normal-resource PC34 native Ghost118 death (2026-12-21)
 
