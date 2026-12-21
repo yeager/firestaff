@@ -6260,4 +6260,6 @@ syntax check passed. Matched original final-frame comparison remains open.
 
 The F31E/J C20 dispatch test now checks the party position at playback time
 against SOUND.C F0064. All 24 new checks passed in an incremental trv2 link.
-Eight existing F31 G0407 scent checks also failed in the unchanged baseline.
+The incremental archive initially failed eight F31 G0407 scent checks.
+Recompiling the current runtime object resolved them without source changes.
+The full focused test then passed 4,065 checks on trv2.
