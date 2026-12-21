@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Delay CSB FM Towns resume loading by the native 20 VBlanks without opening the entrance doors.
+
 - Limit DM1 and CSB chained movement to the source's 99 processed squares.
 
 - Apply the native DOS squad gray overlay while sleeping, using the source rectangle and palette.

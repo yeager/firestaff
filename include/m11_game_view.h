@@ -1915,6 +1915,8 @@ typedef struct M11_GameViewState {
     int csbFmtownsEntrancePaletteValid;
     /* 0 closed, 1 Load/Cancel, 2 Japanese preliminary OK, 3 damaged-save OK. */
     int csbFmtownsResumeDialogActive;
+    /* F31 F0441: C436 waits 20 VBlanks before F0435, without F0438. */
+    int csbFmtownsResumePending;
     uint8_t csbFmtownsDungeonPaletteRgb6[6][16][3];
     /* F31 G8183 dungeon registers belong to the game session. LIGHT3
      * omits register 0x17, so its value survives source palette changes. */

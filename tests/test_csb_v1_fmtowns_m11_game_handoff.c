@@ -7794,6 +7794,86 @@ int main(int argc, char **argv)
      * primary-mouse command (COMMAND.C:342; layout-696 (244,45) 55x14).
      * Exercise the real F31E/F31J Game handoff through that visible box,
      * rather than using a host-only keyboard shortcut. */
+    /* F0441 C436 is selected before F0022(20). C000 skips F0438,
+     * so missing or damaged saves reach F0435 with the doors still shut. */
+    {
+        char directory[] = "firestaff-csb-resume-XXXXXX";
+        char path[sizeof(directory) + sizeof("/CSBGAME.DAT")];
+        int ready = 0, rx = -1, ry = -1;
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)view.csbBootProfile;
+#ifdef _WIN32
+        if (_mktemp_s(directory, sizeof(directory)) == 0 &&
+            _mkdir(directory) == 0) ready = 1;
+#else
+        if (mkdtemp(directory)) ready = 1;
+#endif
+        if (ready) {
+            int n = snprintf(path, sizeof(path), "%s/CSBGAME.DAT", directory);
+            ready = n > 0 && (size_t)n < sizeof(path) &&
+                test_set_env("FIRESTAFF_QUICKSAVE_PATH", path);
+        }
+        if (profile) {
+            for (int y = 0; y < 200 && rx < 0; ++y)
+                for (int x = 0; x < 320; ++x)
+                    if (csb_v1_fmtowns_entrance_primary_command_at_point(
+                            profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, x, y) == 202) {
+                        rx = x; ry = y; break;
+                    }
+        }
+        CHECK(ready && rx >= 0, "F31 resume fixture has an isolated slot and native C409");
+        if (ready && rx >= 0) {
+            for (int damaged = 0; damaged < 2; ++damaged) {
+                int ticks = 0, closed = 1;
+                if (damaged) {
+                    int written = write_damaged_file(path);
+                    CHECK(written, "F31 resume fixture creates a damaged private slot");
+                    if (!written) break;
+                }
+                result = M11_GameView_HandlePointerButton(
+                    &view, rx, ry, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(result == M11_GAME_INPUT_REDRAW &&
+                          view.csbFmtownsResumePending &&
+                          view.csbState.startup_entrance_opening_delay_ticks == 20 &&
+                          !view.csbFmtownsResumeDialogActive,
+                      "F31 resume selects C436 before the load");
+                while (view.csbFmtownsResumePending && ticks < 32) {
+                    if (view.csbState.startup_entrance_opening_step != 0 ||
+                        view.csbFmtownsEntranceFinalFrame) closed = 0;
+                    (void)M11_GameView_AdvanceIdleTick(&view);
+                    ++ticks;
+                    if (view.csbFmtownsResumePending &&
+                        view.csbFmtownsResumeDialogActive) closed = 0;
+                }
+                CHECK(ticks == 21 && closed && !view.csbFmtownsResumePending &&
+                          !view.csbState.startup_entrance_opening_active &&
+                          view.csbState.startup_entrance_active &&
+                          view.csbFmtownsResumeDialogActive ==
+                              (damaged ? 3 : (language == CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1)),
+                      "F31 resume waits 20 VBlanks without opening doors before F0435 failure");
+                if (!damaged && view.csbFmtownsResumeDialogActive) {
+                    if (view.csbFmtownsResumeDialogActive == 2)
+                        (void)M11_GameView_HandlePointerButton(
+                            &view, 100, 145, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 100, 145, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                }
+                /* The damaged-save acknowledgement exits to SWITCHTW. The
+                 * fixture only needs to retire this modal before testing C200. */
+                if (damaged) view.csbFmtownsResumeDialogActive = 0;
+            }
+        }
+        (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+        if (ready) {
+            (void)remove(path);
+#ifdef _WIN32
+            (void)_rmdir(directory);
+#else
+            (void)rmdir(directory);
+#endif
+        }
+    }
     /* F0814 arms the fade after the switch sound without resetting the
      * source CDDA volume, even if a previous fade was interrupted. */
     view.csbFmtownsCddaFadeInitialized = 1;
