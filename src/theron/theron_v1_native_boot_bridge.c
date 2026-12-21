@@ -5850,11 +5850,29 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             ((h->cpu.pc>=0xd185u && h->cpu.pc<=0xd19fu) ||
-             h->cpu.pc==0xd1a2u || h->cpu.pc==0xd1a4u) &&
+             h->cpu.pc==0xd1a2u || h->cpu.pc==0xd1a4u || h->cpu.pc==0xd1a6u) &&
             lus_third_display_tail_owns(&h->bus,&h->cpu)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if(!lus_third_display_tail_step(&h->bus,&h->cpu,&cycles) || !cycles)
                 return boundary(b,0);
+            b->startup_low_us_draw_active=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The third display's inline helper retains its own $D19E
+         * BSR below the synthetic $457D return. */
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.sp>=0xe1u && h->cpu.sp<=0xe3u &&
+            h->cpu.pc>=0x4540u && h->cpu.pc<=0x457du &&
+            lus_third_display_tail_frame(&h->bus) &&
+            gr_word(&h->bus,0x21e6u,0xd19eu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,false,&cycles) || !cycles)
+                return boundary(b,0);
+            b->startup_low_us_draw_active=false;
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

@@ -25,7 +25,7 @@ static inline bool lus_third_display_tail_owns(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {
  if(!c || !lus_third_display_tail_frame(b)) return false;
- if(c->pc==0xd1a2u || c->pc==0xd1a4u)
+ if(c->pc==0xd1a2u || c->pc==0xd1a4u || c->pc==0xd1a6u)
   return c->sp==0xe5u && gr_word(b,0x21e6,0xd19eu);
  if(c->pc==0xd185u || c->pc==0xd187u || c->pc==0xd18au ||
     c->pc==0xd18cu || c->pc==0xd18fu || c->pc==0xd191u ||
@@ -39,7 +39,7 @@ static inline bool lus_third_display_tail_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles)
 {
  if(!cpu || !cycles || (cpu->p&0x28u) || !lus_third_display_tail_owns(b,cpu)) return false;
- bool sub=cpu->pc==0xd1a2u || cpu->pc==0xd1a4u;
+ bool sub=cpu->pc==0xd1a2u || cpu->pc==0xd1a4u || cpu->pc==0xd1a6u;
  if(cpu->sp!=(sub?0xe5u:0xe7u) ||
     (sub && !gr_word(b,0x21e6,0xd19eu))) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
@@ -63,6 +63,7 @@ static inline bool lus_third_display_tail_step(TheronV1SceneColdMappedBus *b,
   c.pc=0xd1a2; n=8; break;
  case 0xd1a2: c.x=0x37; gr_nz(&c,c.x); c.pc+=2; n=2; break;
  case 0xd1a4: c.a=4; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd1a6: if(!gr_jsr(b,&c,0x4540)) return false; n=7; break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

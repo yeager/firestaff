@@ -3629,6 +3629,24 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         }
         assert(n<40u && nested_tail && table_copied && rh->cpu.pc==0xd1a6u && rh->cpu.sp==0xe5u &&
             rh->cpu.x==0x37u && rh->cpu.a==4u);
+        /* The real third inline descriptor consumes $D1A8 and returns
+         * $D1AA while retaining the $457D and $D19E frames. */
+        assert(lub_word(&rh->bus,0x21e6,0xd19e));
+        bool third_helper=false;
+        for(n=0;n<200u && rh->cpu.pc!=0xd1aau;n++) {
+            if(rh->cpu.pc==0x4540u) {
+                third_helper=true;
+                assert(rh->cpu.sp==0xe3u && lub_word(&rh->bus,0x21e4,0xd1a8));
+            }
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"third helper stop %04x sp %02x n %u\n",rh->cpu.pc,rh->cpu.sp,n);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(third_helper && n<200u && rh->cpu.pc==0xd1aau && rh->cpu.sp==0xe3u &&
+               lub_word(&rh->bus,0x21e4,0x457d) && lub_word(&rh->bus,0x21e6,0xd19e));
 
 
 
