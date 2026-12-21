@@ -77,12 +77,16 @@ int csb_v1_fmtowns_resume_dialog_text_open(
 CSB_V1_FmtownsResumeChoice csb_v1_fmtowns_resume_dialog_choice(
     int screen_x, int screen_y, int left_button, int notice)
 {
-    /* C696 C454/C456/C457, C005 centered viewport, COMMAND.C G0472. */
-    int x = screen_x - 48, y = screen_y - 32;
-    if (!left_button || x < 16 || x > 207) return CSB_FMTOWNS_RESUME_NO_CHOICE;
-    if (notice) return y >= 104 && y <= 120 ? CSB_FMTOWNS_RESUME_ACK : CSB_FMTOWNS_RESUME_NO_CHOICE;
-    if (y >= 67 && y <= 83) return CSB_FMTOWNS_RESUME_RETRY;
-    if (y >= 104 && y <= 120) return CSB_FMTOWNS_RESUME_CANCEL;
+    /* F0435 runs before F0462 selects viewport dialogs. DIALOG.C:248
+     * initializes G2062 to screen; F0424 selects G0476/G0475, whose
+     * inclusive screen bounds are in COMMAND.C:1923-1926. */
+    if (!left_button || screen_x < 63 || screen_x > 254)
+        return CSB_FMTOWNS_RESUME_NO_CHOICE;
+    if (notice)
+        return screen_y >= 138 && screen_y <= 152
+            ? CSB_FMTOWNS_RESUME_ACK : CSB_FMTOWNS_RESUME_NO_CHOICE;
+    if (screen_y >= 101 && screen_y <= 115) return CSB_FMTOWNS_RESUME_RETRY;
+    if (screen_y >= 138 && screen_y <= 152) return CSB_FMTOWNS_RESUME_CANCEL;
     return CSB_FMTOWNS_RESUME_NO_CHOICE;
 }
 
