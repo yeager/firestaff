@@ -244,6 +244,16 @@ static void screen_traversal_register(Nexus_V1_SceneBoundsTraversal *t,
     t->notification = batch->notification;
 }
 
+int nexus_v1_scene_bounds_wait(uint8_t status, uint16_t priority,
+    Nexus_V1_SceneBoundsWait *result)
+{
+    if (!result) return 0;
+    if (!(status & 0x80u)) return 2;
+    result->status_value = 0;
+    result->priority_value = (uint16_t)(priority | 0x10u);
+    return 1;
+}
+
 int nexus_v1_scene_bounds_begin(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t preparation_context, uint32_t projection_context,
     uint32_t argument5, uint32_t argument6, Nexus_V1_SceneBoundsTraversal *traversal)

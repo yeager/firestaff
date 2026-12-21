@@ -5412,6 +5412,10 @@ time. It must service the hardware wait before registering the next pass.
 `nexus_v1_scene_bounds_begin` and `nexus_v1_scene_bounds_service` now own
 that sequence for one source node. The scheduler reports direct calls,
 callbacks and completed waits. Phase 2 indicates both passes have finished.
+`nexus_v1_scene_bounds_wait` checks the observed status bit at FFFFFE11
+and returns the writes required at FFFFFE11 and FFFFFE92. The scheduler
+applies those writes before reporting the completed wait. The SH-2 verifier
+checks the polling and writes with a controlled hardware response.
 `nexus_v1_scene_bounds_begin_from_work_ram` also resolves the source node
 and matrix-stack arguments from the live traversal globals at 06097110
 and 060971D7. The two retail call sites use the same signed-byte stack

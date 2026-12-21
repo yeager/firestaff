@@ -46,6 +46,15 @@ enum {
     NEXUS_BOUNDS_CALLBACK = 1,
     NEXUS_BOUNDS_WAIT_COMPLETE = 2
 };
+/* 0608D328 waits for bit 7 at FFFFFE11. When ready, the caller writes
+ * status_value to FFFFFE11 and priority_value to FFFFFE92, then reports
+ * WAIT_COMPLETE. Return 2 while pending and leave output unchanged. */
+typedef struct {
+    uint8_t status_value;
+    uint16_t priority_value;
+} Nexus_V1_SceneBoundsWait;
+int nexus_v1_scene_bounds_wait(uint8_t status, uint16_t priority,
+    Nexus_V1_SceneBoundsWait *result);
 int nexus_v1_scene_bounds_begin(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t preparation_context, uint32_t projection_context,
     uint32_t argument5, uint32_t argument6, Nexus_V1_SceneBoundsTraversal *traversal);

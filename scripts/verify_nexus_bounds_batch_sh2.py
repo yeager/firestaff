@@ -52,6 +52,48 @@ class BoundsCall(ctypes.Structure):
                 ("argument6", ctypes.c_uint32)]
 
 
+class Wait(ctypes.Structure):
+    _fields_ = [("status_value", ctypes.c_uint8), ("priority_value", ctypes.c_uint16)]
+
+
+class WaitMachine(Machine):
+    def __init__(self, ram, priority):
+        super().__init__(ram)
+        self.status_reads = 0
+        self.priority = priority
+        self.writes = []
+
+    def read(self, address, size):
+        if address == 0xfffffe11 and size == 1:
+            self.status_reads += 1
+            return 0 if self.status_reads == 1 else 0x80
+        if address == 0xfffffe92 and size == 2:
+            return self.priority
+        return super().read(address, size)
+
+    def write(self, address, size, value):
+        if (address, size) in ((0xfffffe11, 1), (0xfffffe92, 2)):
+            self.writes.append((address, value & ((1 << (size * 8)) - 1)))
+        else:
+            super().write(address, size, value)
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        if op & 0xf00f == 0x6000:
+            self.r[n] = signed(self.read(self.r[m], 1), 8) & 0xffffffff
+        elif op & 0xf00f == 0x600c:
+            self.r[n] = self.r[m] & 255
+        elif op & 0xf00f == 0x3000:
+            self.t = self.r[n] == self.r[m]
+        elif op & 0xf00f == 0x2000:
+            self.write(self.r[n], 1, self.r[m])
+        elif op & 0xff00 == 0xcb00:
+            self.r[0] |= op & 255
+        else:
+            super().plain(pc)
+
+
 class Traversal(ctypes.Structure):
     _fields_ = [("preparation_context", ctypes.c_uint32), ("projection_context", ctypes.c_uint32),
                 ("target", ctypes.c_uint32), ("direct_node", ctypes.c_uint32),
@@ -71,7 +113,8 @@ def main():
         raise ValueError("Input identity mismatch")
     for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328),
                        (0x06089534, 0x06089558), (0x06089c42, 0x06089c66),
-                       (0x06089d66, 0x06089d6e), (0x06089d7a, 0x06089d7c)):
+                       (0x06089d66, 0x06089d6e), (0x06089d7a, 0x06089d7c),
+                       (0x0608d328, 0x0608d344)):
         if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
             raise ValueError("Retail instructions differ")
 
@@ -101,6 +144,21 @@ def main():
         raise ValueError(f"Unexpected call sequence {calls}")
 
     library = ctypes.CDLL(str(args.native_library.resolve()))
+    wait = library.nexus_v1_scene_bounds_wait
+    wait.argtypes = [ctypes.c_uint8, ctypes.c_uint16, ctypes.POINTER(Wait)]
+    for priority in (0, 0x1234, 0xffff):
+        machine = WaitMachine(ram, priority)
+        machine.pr = 0x060ff000
+        machine.run(0x0608d328, {machine.pr})
+        result = Wait(0x55, 0x5555)
+        if wait(0, priority, ctypes.byref(result)) != 2 or (
+            result.status_value, result.priority_value
+        ) != (0x55, 0x5555):
+            raise ValueError("Pending hardware wait changed output")
+        if wait(0x80, priority, ctypes.byref(result)) != 1 or machine.writes != [
+            (0xfffffe11, result.status_value), (0xfffffe92, result.priority_value)
+        ] or machine.status_reads != 2:
+            raise ValueError("Hardware wait writes differ")
     resolve = library.nexus_v1_scene_bounds_call_from_work_ram
     resolve.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(BoundsCall)]
     source = ctypes.create_string_buffer(ram, len(ram))
