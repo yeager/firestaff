@@ -5,6 +5,7 @@
 
 #include "dm2_v1_boot.h"
 #include "dm2_v1_p41a.h"
+#include "dm2_v1_amiga_music.h"
 #include <stdint.h>
 #include "dm2_v1_asset_loader.h"
 #include "dm2_v1_gdat_scene_m11_command.h"
@@ -203,6 +204,15 @@ int main(void)
                        "decoded track matches the libxmp reference receipt");
             }
             free(decoded);
+            DM2_V1_AmigaMusicDecoder *music = dm2_v1_amiga_music_decoder_open(
+                profile.amiga_mod_bytes[track], profile.amiga_mod_sizes[track]);
+            expect(music != NULL, "libxmp admits the original depacked module");
+            if (music) {
+                int16_t pcm[4096];
+                expect(dm2_v1_amiga_music_decoder_render(music, pcm, sizeof(pcm)),
+                       "original module renders stereo PCM");
+                dm2_v1_amiga_music_decoder_close(music);
+            }
         }
     }
     for (int map = 0; map < 44; ++map) {

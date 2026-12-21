@@ -19,6 +19,7 @@ mkdir -p "${APK_STAGING}/lib/arm64-v8a"
 mkdir -p "${APK_STAGING}/assets"
 mkdir -p "${RELEASE_DIR}"
 
+bash "$(dirname "$0")/package_license_notice.sh" "${APK_STAGING}/assets/licenses"
 cp "${BUILD_DIR}/libmain.so" "${APK_STAGING}/lib/arm64-v8a/libmain.so"
 
 SDL3_SO=""

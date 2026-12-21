@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Retain hash-verified DM2 Amiga P41A music resources and resolve them through CD.DAT. Playback remains pending.
+- Play DM2 Amiga CD.DAT-selected P41A modules through the SDL music stream using statically linked libxmp-lite.
 
 - Correct CSB Amiga D1 side-wall ornament bitmap selection.
 

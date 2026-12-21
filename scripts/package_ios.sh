@@ -13,6 +13,7 @@ BUNDLE_DIR="${STAGING_DIR}/Payload/${APP_NAME}.app"
 mkdir -p "${BUNDLE_DIR}"
 mkdir -p "${RELEASE_DIR}"
 
+bash "$(dirname "$0")/package_license_notice.sh" "${BUNDLE_DIR}/licenses"
 cp "${BUILD_DIR}/firestaff" "${BUNDLE_DIR}/firestaff"
 
 sed "s/\${FIRESTAFF_VERSION}/${VERSION}/g" "${PLIST_SRC}" > "${BUNDLE_DIR}/Info.plist"

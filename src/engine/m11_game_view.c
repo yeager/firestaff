@@ -150,6 +150,7 @@ enum {
 #include "csb_v2_runtime.h"
 #include "csb_v2_smooth_movement.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_amiga_music.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_boot_startup_view_model.h"
 #include "dm2_v1_game.h"
@@ -2288,6 +2289,50 @@ static int m11_dm1_hoc_floor_item_capture_observed(int itemPresent)
 static void m11_dm2_mirror_session_party(
     M11_GameViewState *state, const DM2_V1_SessionState *session);
 
+/* The live map receipt owns CD.DAT selection. A repeated map receipt must
+ * preserve the decoder position; only a changed track replaces playback. */
+static void m11_dm2_sync_amiga_music(M11_GameViewState *state)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    DM2_V1_RuntimeMusicMapReceipt receipt;
+    DM2_V1_AmigaMusic *music = state->dm2AmigaMusic;
+    const uint8_t *packed;
+    size_t size = 0u;
+    int track;
+    if (!profile || profile->platform != DM2_PLATFORM_AMIGA_EN) return;
+    if (!dm2_v1_runtime_last_music_map_receipt(&receipt) ||
+        !receipt.valid || receipt.blocked_no_session ||
+        receipt.selected_track < 0 || receipt.selected_track >= 10) {
+        if (music) dm2_v1_amiga_music_stop(music);
+        state->dm2AmigaMusicAttempt = 0;
+        state->dm2AmigaMusicRetryAfterMs = 0u;
+        return;
+    }
+    track = receipt.selected_track;
+    if (state->dm2AmigaMusicAttempt != track + 1) {
+        state->dm2AmigaMusicAttempt = track + 1;
+        state->dm2AmigaMusicRetryAfterMs = 0u;
+        dm2_v1_amiga_music_stop(music);
+    }
+    /* A device may be temporarily unavailable. Retry at most once per
+     * two seconds, preserving a successfully playing track's position. */
+    if (dm2_v1_amiga_music_track(music) != track &&
+        SDL_GetTicks() >= state->dm2AmigaMusicRetryAfterMs) {
+        packed = dm2_v1_boot_amiga_mod_for_level(profile, receipt.map_index, &size);
+        if (!music) {
+            music = dm2_v1_amiga_music_create();
+            state->dm2AmigaMusic = music;
+        }
+        if (!music || !packed ||
+            !dm2_v1_amiga_music_play(music, packed, size, track,
+                state->audioState.masterVolume, state->audioState.musicVolume,
+                state->audioState.hostPaused))
+            state->dm2AmigaMusicRetryAfterMs = SDL_GetTicks() + 2000u;
+    }
+    dm2_v1_amiga_music_set_volume(music, state->audioState.masterVolume,
+                                   state->audioState.musicVolume);
+}
+
 static void m11_sync_dm2_state_from_runtime(M11_GameViewState *state)
 {
     DM2_V1_BootRuntimeReceipt receipt;
@@ -2300,6 +2345,7 @@ static void m11_sync_dm2_state_from_runtime(M11_GameViewState *state)
             &receipt)) {
         return;
     }
+    m11_dm2_sync_amiga_music(state);
     state->dm2State.party_x = receipt.party_x;
     state->dm2State.party_y = receipt.party_y;
     state->dm2State.party_dir = receipt.party_dir;
@@ -38415,6 +38461,10 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         csb_v2_runtime_cleanup();
     }
+    dm2_v1_amiga_music_destroy(state->dm2AmigaMusic);
+    state->dm2AmigaMusic = NULL;
+    state->dm2AmigaMusicAttempt = 0;
+    state->dm2AmigaMusicRetryAfterMs = 0u;
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
         /* The SDL device is a host resource, while decoded PCM remains
          * owned by the verified GDAT loader in the DM2 boot profile. */
@@ -46275,6 +46325,8 @@ void M11_GameView_SetPauseReason(M11_GameViewState* state,
     }
     /* Idempotent audio owners also permit retry after an SDL failure. */
     (void)M11_Audio_SetHostPaused(&state->audioState, paused);
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT)
+        dm2_v1_amiga_music_set_paused(state->dm2AmigaMusic, paused);
     if (state->dm2DosMveIntroActive)
         (void)dm2_v1_mve_audio_sdl_owner_set_host_paused(
             &state->dm2DosMvePresenter.audio, paused);

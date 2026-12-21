@@ -3,7 +3,10 @@
 The boot profile retains all ten original P41A modules after checking their
 individual sizes and MD5 hashes. CD.DAT resolves each map to a borrowed
 module until boot cleanup. The original-media test covers routing and
-rejects a modified module. Decoding and playback remain open.
+rejects a modified module. The P41A decoder matches the reference output
+for all ten tracks. The SDL transport renders the selected module through
+libxmp-lite, preserving playback across repeated map receipts and handling
+pause, volume and shutdown. Original-device listening parity remains unverified.
 
 ## FM Towns selected hero statistics (2026-12-21)
 
