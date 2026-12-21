@@ -30,6 +30,7 @@ bool theron_v1_native_game_command_reference_exit_frame(
 /* Check the remaining live stack after the second display's RTS. */
 bool theron_v1_native_game_command_us_second_restore_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_native_game_command_us_third_restore_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_native_game_command_us_outer_restore_frame(TheronV1SceneColdMappedBus *);
 /* Reverse the selected-reference $453A/$4540 saved RAM context after
  * the target returns to $4578/$457E. The caller clocks each instruction. */
 bool theron_v1_native_game_command_reference_restore_step(

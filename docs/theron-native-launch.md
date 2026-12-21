@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP direct mapper and the third US restore.
+Strict cold replay reaches JP $46D2 frame 3381 and US $DB68 frame 3143 with
+zero position changes.
+
 Original-media tests cover the third US display tail and inline handoff.
 Strict cold replay reaches JP $D221 frame 3381 and US $D1A1 frame 3143 with
 zero position changes.

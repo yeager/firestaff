@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the direct mapper and third restore
+
+Original-media tests cover the JP direct mapper and the third US restore.
+Strict cold replay reaches JP $46D2 frame 3381 and US $DB68 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate the third US display handoff
 
 Original-media tests cover the third US display tail and inline handoff.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron direct mapper and third restore checks. Strict gameplay remains partial.
+
 - Extend native Theron third US display handoff checks. Strict gameplay remains partial.
 
 - Extend native Theron nested regional handoff checks. Strict gameplay remains partial.
