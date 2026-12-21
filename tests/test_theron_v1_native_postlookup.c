@@ -49,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -76,7 +76,7 @@ int main(int argc,char **argv)
   if(bank<0x68 || bank>0x87 || off>8192-7 ||
      memcmp(cd+(bank-0x68)*8192+off,r+15,7)) return fail("live instruction window mismatch");
   if(phase==10 && pc>=0x4622u && pc<=0x4629u) phase=9;
-  if(phase==9 && pc==0xc51fu && !far.phase) phase=11;
+  if(phase==9 && (pc==0xc51fu || pc==0xc559u) && !far.phase) phase=11;
   if(pc==0xd156 && phase==9) phase=10;
   if(pc==0x45dd && phase==8) {
    if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("far begin rejected");
@@ -157,7 +157,7 @@ int main(int argc,char **argv)
     if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("repeat far begin rejected");
     phase=9;
    }
-   boundary=cpu.pc==final_pc && final_pc==0xc554u;
+   boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u);
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");

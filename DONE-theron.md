@@ -17397,3 +17397,8 @@ memory transfer. The US $D1F2 inline helper returns to $D1F6.
 
 The JP collision helper continues through the second far call to $C559.
 The US startup path remains at the $D1F2 inline helper return.
+
+The JP slot check now follows the returned frame through $C576. An
+original-media capture matches 446 native transitions, including CPU,
+mapper, main RAM and final physical CD RAM. Alternate slot branches
+remain separate handoffs.

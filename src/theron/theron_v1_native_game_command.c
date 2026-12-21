@@ -5804,6 +5804,45 @@ bool theron_v1_native_game_command_us_second_restore_frame(TheronV1SceneColdMapp
 bool theron_v1_native_game_command_postwait_return_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The second far return resumes the selected slot check. */
+    if (b && b->bound && cpu && cycles && cpu->pc>=0xc559u && cpu->pc<=0xc576u) {
+        static const uint8_t code[]={0x68,0x85,0xb2,0xa6,0xaf,0xe4,0xb0,
+            0xf0,0x03,0x20,0x34,0xc7,0xff,0xb6,0x2b,0xa5,0xba,
+            0xc9,0xff,0xd0,0x04,0xa5,0xbb,0xc9,0xff,0xd0,0x07,0xa5,0xa8};
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6eu || !bytes(b,0xc559u,code,sizeof code) ||
+            !word(b,0x21f0u,0x4621u) ||
+            cpu->sp!=(cpu->pc==0xc559u?0xeau:0xebu)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        switch(c.pc) {
+        case 0xc559: if (!pop(b,&c,&c.a)) return false;
+            nz(&c,c.a); ++c.pc; n=4; break;
+        case 0xc55a: if (!wr(b,0x20b2u,c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0xc55c: if (!rd(b,0x20afu,&c.x)) return false;
+            nz(&c,c.x); c.pc+=2; n=4; break;
+        case 0xc55e: { uint8_t v; if (!rd(b,0x20b0u,&v)) return false;
+            cmp(&c,c.x,v); c.pc+=2; n=4; break; }
+        case 0xc560: if (c.p&2u) { c.pc=0xc565u; n=4; }
+            else { c.pc+=2; n=2; } break;
+        case 0xc562: if (!push(b,&c,0xc5u) || !push(b,&c,0x64u)) return false;
+            c.pc=0xc734u; n=7; break;
+        case 0xc565: { uint8_t v; if (!rd(b,0x20b6u,&v)) return false;
+            if (v&0x80u) { c.pc=0xc593u; n=8; }
+            else { c.pc=0xc568u; n=6; } break; }
+        case 0xc568: case 0xc56e: case 0xc574:
+            if (!rd(b,c.pc==0xc568u?0x20bau:c.pc==0xc56eu?0x20bbu:0x20a8u,&c.a))
+                return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xc56a: case 0xc570: cmp(&c,c.a,0xffu); c.pc+=2; n=2; break;
+        case 0xc56c: case 0xc572:
+            if (!(c.p&2u)) { c.pc=c.pc==0xc56cu?0xc572u:0xc57bu; n=4; }
+            else { c.pc+=2; n=2; } break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     static const uint8_t code[]={
         0x73,0x2b,0x29,0x2e,0x29,0x03,0x00,0xee,0x8e,0x2d,
         0xad,0x87,0x2d,0xf0,0x06,0xad,0x8e,0x2d,0x8d,0x91,0x2d,

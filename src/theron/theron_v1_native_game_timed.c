@@ -1974,8 +1974,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (d!=THERON_STAGE2_TIMED_READY) goto fault;
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
-    if (g->direction_source.jp && !g->pose_far.phase && g->pose_far.caller==0xc51au &&
-        cpu->pc>=0xc51fu && cpu->pc<=0xc554u) {
+    if (g->direction_source.jp && !g->pose_far.phase &&
+        ((g->pose_far.caller==0xc51au && cpu->pc>=0xc51fu && cpu->pc<=0xc554u) ||
+         (g->pose_far.caller==0xc554u && cpu->pc>=0xc559u && cpu->pc<=0xc574u))) {
         TheronV1SceneColdMappedBus *b=&t->host->bus;
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
         if (cpu->pc==0xc51fu) {
@@ -1995,13 +1996,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
         TheronV1AdpcmSchedule probe=*t->audio->audio;
-        if (!theron_v1_host_line_clock_can_advance(t->audio->line,7u*ratio,budget) ||
-            theron_v1_adpcm_schedule_advance(&probe,7u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,8u*ratio,budget) ||
+            theron_v1_adpcm_schedule_advance(&probe,8u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
             goto fault;
         uint8_t previous=cpu->p;
         unsigned cycles=0;
         if (!theron_v1_native_game_command_postwait_return_step(b,cpu,&cycles) ||
-            !cycles || cycles>7u) goto fault;
+            !cycles || cycles>8u) goto fault;
         if (cpu->pc==0x45ddu &&
             !theron_v1_native_pose_far_begin(b,cpu,true,&g->pose_far)) goto fault;
         g->previous_p=previous;

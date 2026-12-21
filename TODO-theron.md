@@ -4280,3 +4280,7 @@ game-driven save and reload after the remaining source handoffs.
 
 Continue JP from $C559 and the US far call at $D1F6. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $C576 call and alternate $C57B/$C593 paths. Capture the
+US $D1F6 frame with a region-specific startup input sequence. Verify native
+movement and persistent game-driven save and reload from a cold launch.

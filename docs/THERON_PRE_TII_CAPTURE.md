@@ -219,3 +219,9 @@ Apply the post-$C554 diagnostic after the post-$4622 diagnostic.
 Set `FIRESTAFF_THERON_POSTC554_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The post-$D17E test discovers the comparison.
 It checks 433 transitions through the second far call to $C559.
+
+## Selected slot check
+
+Set `FIRESTAFF_THERON_POSTC559_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The post-$D17E comparison checks 446 transitions
+through $C576 against the captured CPU, mapper and memory state.
