@@ -119,7 +119,8 @@ static inline bool lus_display_renderer_step(TheronV1SceneColdMappedBus *b,
   switch(d) {
   case 3: c.a=b->mpr[5]; c.pc+=2; n=4; break;
   case 5: case 13: case 17: case 20:
-   if(!lus_push(b,&c,c.a)) return false; ++c.pc; n=3; break;
+   if(!lus_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
   case 6: c.a=9; lus_nz(&c,c.a); c.pc+=2; n=2; break;
   case 8:
    if(!lus_push(b,&c,0x5e) || !lus_push(b,&c,0x6a)) return false;

@@ -13,6 +13,21 @@
 static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t sp)
 {
+ /* The live JP extra glyph calls $A415 directly. Its enclosing
+  * $A120 and $A4A8 returns remain above the saved registers. */
+ if(jp && sp==0xd4u) {
+  static const uint8_t outer[]={0x77,0x45,0x5c,0xd1,0x77,0x45,0x21,0x46,
+   0x6a,0x30,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,
+   0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+   b->mpr[2]==0x68 && b->mpr[5]==0x71 && b->mpr[6]==0x6c &&
+   b->mpr[7]==0 && gr_eq(b,0x4036,0x4a) &&
+   gr_word(b,0x21d5,0xa12e) && gr_word(b,0x21d9,0xa4aa) &&
+   gr_word(b,0x21dc,0x5e54) && gr_code(b,0x21e4,outer,sizeof outer) &&
+   gr_code(b,0xa12c,(const uint8_t[]){0x20,0x15,0xa4},3) &&
+   gr_code(b,0xa4a7,(const uint8_t[]){0x5a,0x20,0x20,0xa1},4) &&
+   gr_return_code(b,true);
+ }
  /* The low-JP wrapper has its own live return and saved mapper banks. */
  if(jp && sp==0xe3u)
   return gr_low_jp_frame(b,false) &&
@@ -333,7 +348,7 @@ static inline bool theron_v1_collision_glyph_address_step(
     if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
     uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
     if(raw!=(glyph_sp==0xecu?(jp?0x5e0eu:0x5e1au):
-             ((jp && glyph_sp==0xe5u) || (!jp && glyph_sp==0xe6u))?
+             ((jp && (glyph_sp==0xe5u || glyph_sp==0xd4u)) || (!jp && glyph_sp==0xe6u))?
                (jp?0xa12eu:0xa11du):direct?0xa4b8u:jp?0xa12eu:0xa11du) &&
        !(!jp && direct && glyph_sp!=0xecu && (raw==0xa32bu || raw==0xa33fu))) return false;
     c.pc=(uint16_t)(raw+1u); n=7; break;

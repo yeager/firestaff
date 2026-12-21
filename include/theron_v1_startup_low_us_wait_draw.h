@@ -67,9 +67,11 @@ static inline bool lub_wait_draw_step(TheronV1SceneColdMappedBus *b,
   c.pc+=2; n=5; break;
  case 0x4512: if(!lusdt_pop(b,&c,&c.a)) return false; lub_nz(&c,c.a); ++c.pc; n=4; break;
  case 0x4513: if(!lusdt_pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;
- case 0x4514: if(!lusdt_pop(b,&c,&lo) || !lusdt_pop(b,&c,&hi) || lo!=0xca || hi!=0x48)
-  return false;
+ case 0x4514: {
+  if(!lusdt_pop(b,&c,&lo) || !lusdt_pop(b,&c,&hi) || lo!=0xca || hi!=0x48)
+   return false;
   c.pc=0x48cb; n=7; break;
+ }
  case 0x48cb: c.a=c.x; lub_nz(&c,c.a); ++c.pc; n=2; break;
  case 0x48cc: c.pc=(c.p&0x80u)?0x48ce:0x48d2; n=(c.p&0x80u)?2:4; break;
  case 0x48ce: c.a=0; lub_nz(&c,c.a); c.pc+=2; n=2; break;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional live glyph return coverage. Strict gameplay remains partial.
+
 - Extend native Theron selected JP tile return and live US glyph gateway coverage. Strict gameplay remains partial.
 
 - Extend native Theron live JP selected tile-wrapper coverage. Strict gameplay remains partial.

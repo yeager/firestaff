@@ -30,6 +30,20 @@ static inline bool gr_us_display_live_outer(TheronV1SceneColdMappedBus *b)
 static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
                                           uint8_t sp)
 {
+ /* The live JP extra glyph retains the outer $DB30 frame. Its
+  * wrapper return and saved registers are below the far-call frame. */
+ if(jp && sp==0xdbu && b && b->bound) {
+  static const uint8_t outer[]={0x77,0x45,0x5c,0xd1,0x77,0x45,0x21,0x46,
+   0x6a,0x30,0xdb,0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,
+   0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  if(b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[2]==0x68 &&
+     b->mpr[5]==0x71 && b->mpr[6]==0x6c && b->mpr[7]==0 &&
+     gr_eq(b,0x4036,0x4a) && gr_code(b,0x21e4,outer,sizeof outer) &&
+     gr_word(b,0x21d9,0xa4aa) && gr_word(b,0x21dc,0x5e54) &&
+     gr_code(b,0xa4a7,(const uint8_t[]){0x5a,0x20,0x20,0xa1},4) &&
+     gr_code(b,0xa12c,(const uint8_t[]){0x20,0x15,0xa4},3) &&
+     gr_return_code(b,true)) return true;
+ }
  if(!jp && sp==0xdbu)
   return gr_us_display_live_outer(b);
  /* The second display wrapper retains its own inline caller. */
@@ -156,7 +170,11 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
     gr_code(b,0xd1e8u,(const uint8_t[]){0x20,0x3a,0x5e},3)) ||
    (!jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdabcu)) ||
    (jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdaa9u))) &&
-  gr_word(b,0x2003u,w+3u) &&
+  /* The live bitmap's inline helper replaces $2003 with $DA48.
+   * The enclosing $A4AA/$5E54 frame still identifies this caller. */
+  (gr_word(b,0x2003u,w+3u) ||
+   (jp && entry_sp==0xdbu && gr_word(b,0x21d9u,0xa4aau) &&
+    gr_word(b,0x21dcu,0x5e54u) && gr_word(b,0x2003u,0xda48u))) &&
   gr_return_code(b,jp);
 }
 static inline bool gr_nested_glyph_step(TheronV1SceneColdMappedBus *b,

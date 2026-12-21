@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP selected glyph continuation and US
+live glyph return. Strict replay reaches JP $D1CE at frame 3379 and US
+$A319 at frame 3143 with zero position changes.
+
 Original-media tests cover the selected JP tile return and live US glyph
 gateway. Strict replay reaches JP $D1CE at frame 3379 and US $A319 at
 frame 3143 with zero position changes.

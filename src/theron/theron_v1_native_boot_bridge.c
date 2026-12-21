@@ -4913,6 +4913,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*ratio;
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The live JP extra glyph directly calls the address body.
+         * Its frame differs from the selected display's mapper saves. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            ((h->cpu.pc>=0xa421u && h->cpu.pc<=0xa47cu) ||
+             (h->cpu.pc>=0xa407u && h->cpu.pc<=0xa414u)) &&
+            collision_glyph_direct_frame(&h->bus,true,0xd4u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!theron_v1_collision_glyph_address_step(&h->bus,&h->cpu,&cycles,true,0xd4u) ||
+               !cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The second local display retains two additional BSR bytes
          * while its $A47D tile copy and glyph loop execute. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&

@@ -499,6 +499,39 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     }
     assert(n<20u && rh->cpu.sp==0xd4u && ram[0x9d]==0x5a &&
            ram[0x9e]==0 && rh->cpu.a==ram[7] && route->startup_phase==START_IDLE);
+    assert(collision_glyph_direct_frame(&rh->bus,true,0xd4u));
+    ram[0x1d5]^=1u;
+    assert(!collision_glyph_direct_frame(&rh->bus,true,0xd4u));
+    ram[0x1d5]^=1u;
+    n=0;
+    while(rh->cpu.pc!=0xa12fu && n++<10000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock));
+            continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<10000u && rh->cpu.sp==0xd6u && rh->bus.mpr[6]==0x6cu);
+    assert(gr_nested_glyph_frame(&rh->bus,true,0xdbu));
+    ram[3]^=1u;
+    assert(!gr_nested_glyph_frame(&rh->bus,true,0xdbu));
+    ram[3]^=1u;
+    ram[0x1e4]^=1u;
+    assert(!gr_nested_glyph_frame(&rh->bus,true,0xdbu));
+    ram[0x1e4]^=1u;
+    n=0;
+    while(rh->cpu.pc!=0xa144u && n++<100u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock));
+            continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<100u && rh->cpu.sp==0xd8u && ram[0xa1]==7 && ram[0xa2]==0xfe);
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
 
@@ -629,6 +662,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<12u && rh->cpu.sp==0xdd);
+            ram[0x1ff]=0x42; ram[0x100]=0x3f; ram[0x101]=0x40;
             /* A vertical-tab byte exercises the nested address JSR. */
             rh->cpu=(TheronV1ColdCpu){.pc=0xa319,.sp=0xdb,.a=6,.x=0,.y=0x72,.p=0};
             ram[0]=0x68; ram[1]=0xb0; ram[2]=0x20; ram[0xb3]=0xb0; ram[0xb4]=0x20;
@@ -654,6 +688,29 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 assert(rr==THERON_BOOT_BRIDGE_STEP);
             }
             assert(steps<100u && rh->bus.mpr[6]==0x6du);
+            assert(theron_v1_startup_glyph_target_read(raw,(size_t)len,md5,
+                &route->startup_glyph_target_source));
+            TheronV1NativeBootBridge *saved_route=malloc(sizeof *route);
+            Theron_V1_VdcDevice *saved_vdc=malloc(sizeof *vdc);
+            assert(saved_route && saved_vdc);
+            *saved_route=*route; *saved_vdc=*vdc;
+            TheronV1HostLineClock saved_line=line;
+            TheronV1HostAudioClockBridge saved_clock=clock;
+            TheronV1AdpcmSchedule saved_audio=audio;
+            TheronV1VdcDisplayClock saved_display=display;
+            steps=0;
+            while(rh->cpu.pc!=0x5df0u && steps++<20000u) {
+                route->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
+                if(rr==THERON_BOOT_BRIDGE_FRAME) {
+                    assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+                }
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<20000u && rh->bus.mpr[6]==0x6cu);
+            *route=*saved_route; *vdc=*saved_vdc;
+            line=saved_line; clock=saved_clock; audio=saved_audio; display=saved_display;
+            free(saved_vdc); free(saved_route);
             route->startup_phase=START_IDLE; route->startup_display_glyph_far=false;
             route->startup_ground_glyph_target_active=false;
             route->startup_far=(TheronV1StartupFarEntry){0};

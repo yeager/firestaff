@@ -509,4 +509,5 @@ done:if(f)fclose(f);free(raw);free(ar);free(br);free(ac);free(bc);return ok;
 }
 int main(void)
 {const char *j=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),*u=getenv("FIRESTAFF_THERON_TRACK02_RAW");
- if(!j||!u)return 77;return !(run(j,THERON_TRACK02_MD5_JP_BIN,true)&&run(u,THERON_TRACK02_MD5_US_BIN,false));}
+ if(!j||!u)return 77;
+ return !(run(j,THERON_TRACK02_MD5_JP_BIN,true)&&run(u,THERON_TRACK02_MD5_US_BIN,false));}

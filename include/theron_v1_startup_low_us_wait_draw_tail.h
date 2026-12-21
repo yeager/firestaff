@@ -85,9 +85,11 @@ static inline bool lub_wait_draw_tail(TheronV1SceneColdMappedBus *b,
    ((~(old^v)&(old^c.a)&0x80u)?0x40u:0u));
   lub_nz(&c,c.a); c.pc+=2; n=4; break;
  }
- case 0x4506: if(c.a!=0x70 || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a))
-  return false;
+ case 0x4506: {
+  if(c.a!=0x70 || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a))
+   return false;
   c.pc+=2; n=5; break;
+ }
  case 0x4508: if(!lusdt_pop(b,&c,&c.a)) return false;
   lub_nz(&c,c.a); ++c.pc; n=4; break;
  case 0x4509: if(!lusdt_pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;

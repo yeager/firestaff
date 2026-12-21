@@ -260,7 +260,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
            (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6cu))
             return THERON_START_FRET_INVALID;
     } else if (!s->jp && saved==0x6cu &&
-        c->core.sp==(off<=2?0xceu:0xcfu) &&
+        c->core.sp==(off<=2?0xd0u:0xd1u) &&
         pair(b,c->core.sp,off<=2?4u:3u,0xa293u)) {
         static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
           0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
@@ -271,10 +271,10 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
            mpr[6]!=(off<=3?0x6du:0x6cu) ||
            (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6c) ||
            !pair(b,c->core.sp,n,0x5defu) ||
-           !pair(b,c->core.sp,n+4u,0xa293u) ||
-           !pair(b,c->core.sp,n+6u,0xa11du) ||
-           !pair(b,c->core.sp,n+9u,0xa331u) ||
-           !pair(b,c->core.sp,n+12u,0x5e7au) ||
+           !pair(b,c->core.sp,n+2u,0xa293u) ||
+           !pair(b,c->core.sp,n+4u,0xa11du) ||
+           !pair(b,c->core.sp,n+7u,0xa331u) ||
+           !pair(b,c->core.sp,n+10u,0x5e7au) ||
            b->peek(b->context,0x4036u)!=0x50u) return THERON_START_FRET_INVALID;
         for(unsigned i=0;i<sizeof outer;i++)
             if(b->peek(b->context,(uint16_t)(0x21e4u+i))!=outer[i])
@@ -356,7 +356,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     }
     if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_display || glyph_direct ||
         (!s->jp && saved==0x6cu &&
-         c->core.sp==(off<=2?0xceu:0xcfu) &&
+         c->core.sp==(off<=2?0xd0u:0xd1u) &&
          pair(b,c->core.sp,off<=2?4u:3u,0xa293u) &&
          pair(b,c->core.sp,off<=2?6u:5u,0xa11du))) {
         /* The glyph caller and its enclosing mapper frames were checked above. */
@@ -385,7 +385,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
         return THERON_START_FRET_INVALID;
     if (jp_bitmap || low_loop || low_direct || low_us_direct || low_collision || glyph_far || glyph_display || glyph_direct ||
         (!s->jp && saved==0x6cu &&
-         c->core.sp==(off<=2?0xceu:0xcfu) &&
+         c->core.sp==(off<=2?0xd0u:0xd1u) &&
          pair(b,c->core.sp,off<=2?4u:3u,0xa293u) &&
          pair(b,c->core.sp,off<=2?6u:5u,0xa11du))) {
         /* Caller and mapper source were validated above. */
