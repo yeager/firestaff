@@ -3206,6 +3206,54 @@ static int dos_selected_status_material(void)
     return 0;
 }
 
+static int dos_squad_backdrop_matches_source(
+    DM2_V1_BootProfile *profile, int map_index,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    const DM2_V1_DungeonData *dungeon = profile
+        ? (const DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_BootExpandedRectReceipt rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *pixels;
+    int width = 0, height = 0, style;
+    int opaque = 0, matched = 0;
+    if (!loader || !dungeon || !framebuffer ||
+        (style = dm2_v1_dungeon_get_map_graphics_style(
+            dungeon, map_index)) < 0 ||
+        !dm2_v1_query_gdat_summary_image_receipt(
+            loader, DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
+            &summary) || !summary.accepted || summary.colors != 16u ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &rect) ||
+        !rect.valid || rect.rect.x != 506 || rect.rect.y != 124 ||
+        rect.rect.w != 43 || rect.rect.h != 43) return 0;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
+        &width, &height, &format);
+    if (!pixels || width != 43 || height != 43 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            uint8_t pixel = pixels[y * width + x];
+            uint8_t expected = pixel < 16u
+                ? summary.palette16[pixel] : pixel;
+            if (expected == 0u) continue;
+            ++opaque;
+            if (framebuffer[(rect.rect.y / 2 + y) * M11_FB_WIDTH +
+                            rect.rect.x / 2 + x] == expected)
+                ++matched;
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    printf("DM2 DOS F5 style %d source pixels %d matched %d\n",
+           style, opaque, matched);
+    return opaque > 1000 && matched == opaque;
+}
+
 static int nonpc_title_resume_rejects_dos_saves(
     const char *platform_archive,
     const char *dos_archive,
@@ -5127,6 +5175,13 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    if (!dos_squad_backdrop_matches_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 0, framebuffer)) {
+        fputs("FAIL: DOS New Game F5 squad backdrop does not match GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     if (!dos_status_pane_runtime_geometry_check(
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DM2 DOS runtime status pane does not use its full RAW4 rectangle\n",
@@ -5449,6 +5504,12 @@ int main(int argc, char **argv)
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
         if (!dos_squad_hand_items_match_retail_gdat(profile, framebuffer)) {
             fputs("FAIL: resumed DM2 DOS squad hand item icons differ from retail GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_squad_backdrop_matches_source(profile, 11, framebuffer)) {
+            fputs("FAIL: resumed DOS F5 squad backdrop does not match GDAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

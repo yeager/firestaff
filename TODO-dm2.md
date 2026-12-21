@@ -5389,9 +5389,11 @@ verified in DONE-dm2.md.
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
 draws a champion picture only for the selected inventory hero.
 SKProject `UPDATE_RIGHT_PANEL` (11421-11563) draws hand icons, spell/leader
-icons and squad position with no command hero selected; the Firestaff DOS
-plan has no equivalent complete pass. Implement that pass, then compare
-real M11 Resume framebuffer regions against the original DOS capture.
+icons and squad position with no command hero selected. The DOS F5
+squad-position backdrop now matches original GDAT in both New Game and
+SKSAVE0 Resume, as recorded in DONE-dm2.md. Implement its dynamic formation
+figures and remaining spell/leader icons, then compare the complete M11
+Resume frame against the original DOS executable capture.
 This saved-game HUD finding does not identify the cause of the
 reported New Game dungeon artifacts.
 

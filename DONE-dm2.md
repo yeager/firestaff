@@ -3154,3 +3154,16 @@ candidate decode TORHAM, BANE, SERI and EQUUS, while preserving the map-11
 the original-media archive test checks all four names. The revised DOS M11
 New Game/Resume, WIELD, moverec and Fireball tests pass. This does not
 establish full saved-game parity or fix the photographed New Game artifacts.
+
+## DOS squad-position backdrop (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:7816-7845` draws
+`GRAPHICSSET/<glbSquadInterfaceMapGfxSet>/F5` at RECT_47 before dynamic
+formation icons. The DOS source-native HUD now draws that local asset at the
+authenticated 43×43 rectangle, accepting the original IMG9 and IMG3 forms.
+The original-media M11 test compares nonzero pixels against the GDAT image
+and local palette: all 1,818 match in map-0 New Game (style 2), and all 1,833
+match in map-11 SKSAVE0 Resume (style 3). The DOS M11 regression, SKSAVE1 CLI
+portrait check and Amiga M12 runtime test pass. This proves the unoccluded
+backdrop material and placement, not dynamic formation icons, an aligned
+DOS-executable full frame, or the photographed later dungeon scene.

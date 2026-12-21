@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. Dynamic formation icons and the photographed later dungeon artifacts remain open.
+
 - Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
 
 - Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.

@@ -12328,12 +12328,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             expected_count;
 }
 
-/* SKProject SKWIN/SkWinCore.cpp::DRAW_SQUAD_POS_INTERFACE draws
+/* SKProject SKWIN/SkWinCore.cpp:7816-7845 DRAW_SQUAD_POS_INTERFACE draws
  * GRAPHICSSET/<MapGraphicsStyle>/0xF5 to RECT_47 before it paints the
- * dynamic party icons into RECT_53..RECT_56.  Towns has no PC static HUD
- * background, so leaving this pass out produces the large black right side
- * seen in the reported screenshot. */
-static int dm2_v1_render_fmtowns_squad_backdrop(
+ * dynamic party icons into RECT_53..RECT_56. */
+static int dm2_v1_render_squad_backdrop(
     DM2_V1_ViewportState *s, uint8_t *target, int stride)
 {
     const DM2_V1_GdatSceneM11CommandPlan *scene;
@@ -12341,17 +12339,24 @@ static int dm2_v1_render_fmtowns_squad_backdrop(
     DM2_V1_GdatGfxRawMaterialReceipt raw_material;
     DM2_V1_BootExpandedRectReceipt destination;
     uint8_t palette16[16];
+    uint8_t prior_palette16[16];
     uint8_t *pixels;
     uint32_t palette_hash = 0u;
+    uint32_t prior_palette_hash;
+    int prior_palette_ready;
     int width = 0;
     int height = 0;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
 
+    const int towns = s && s->asset_loader &&
+        s->asset_loader->gdat_version == 4u;
+    const int dos = s && s->asset_loader &&
+        s->asset_loader->gdat_version == 5u && !s->asset_loader->big_endian;
     if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
-        s->asset_loader->gdat_version != 4u || !s->asset_profile ||
+        (!towns && !dos) || !s->asset_profile ||
         !s->gdat_scene_material_plan ||
         !s->gdat_scene_material_plan->valid ||
-        !s->hud_party_valid || !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party_valid || (towns && !s->hud_party.towns_squad_route_valid) ||
         !s->gdat_interface_palette_ready) return 0;
     scene = s->gdat_scene_material_plan;
     if (!dm2_v1_query_gdat_summary_image_receipt(
@@ -12377,29 +12382,40 @@ static int dm2_v1_render_fmtowns_squad_backdrop(
     pixels = dm2_v1_asset_load_image_field(
         s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
         scene->graphicsset, 0xf5, &width, &height, &format);
-    if (!pixels || width <= 0 || height <= 0 || format != DM2_IMG_FMT_U4 ||
+    if (!pixels || width <= 0 || height <= 0 ||
+        (towns ? format != DM2_IMG_FMT_U4 :
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) ||
         width != destination.rect.w || height != destination.rect.h ||
         width > stride || destination.rect.x / 2 + width > DM2_VP_WIDTH ||
         destination.rect.y / 2 + height > dm2_v1_viewport_draw_height(s)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    memcpy(prior_palette16, s->active_asset_palette16, sizeof(prior_palette16));
+    prior_palette_hash = s->active_asset_palette_hash;
+    prior_palette_ready = s->active_asset_palette_ready;
     memcpy(s->active_asset_palette16, palette16, sizeof(palette16));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             uint8_t pixel = pixels[y * width + x];
-            /* FM Towns U4 selectors are already physical GRAPHICSSET palette
-             * indices; applying the PC interface palette remaps them twice. */
             target[(destination.rect.y / 2 + y) * stride +
-                   destination.rect.x / 2 + x] = pixel;
+                   destination.rect.x / 2 + x] = towns ? pixel :
+                dm2_v1_material_palette_color(
+                    s, pixel, &s->gdat_interface_palette_consumed_count);
         }
     }
     s->last_hud_core_gdat_hash = dm2_v1_viewport_hash_gdat_asset(
         s->last_hud_core_gdat_hash, 0x08f5, width, height);
     s->last_hud_core_pixel_count += (uint32_t)(width * height);
     ++s->asset_hud_core_drawn_count;
+    if (dos) {
+        memcpy(s->active_asset_palette16, prior_palette16,
+               sizeof(prior_palette16));
+        s->active_asset_palette_hash = prior_palette_hash;
+        s->active_asset_palette_ready = prior_palette_ready;
+    }
     dm2_v1_asset_free_pixels(pixels);
     return 1;
 }
@@ -12648,7 +12664,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->asset_loader && s->asset_loader->gdat_version == 4u;
     if (fmtowns_unmapped_chrome && s->hud_party_valid &&
         s->hud_party.towns_squad_route_valid) {
-        if (!dm2_v1_render_fmtowns_squad_backdrop(s, vp, stride)) {
+        if (!dm2_v1_render_squad_backdrop(s, vp, stride)) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
@@ -13056,6 +13072,14 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->gdat_hud_material_plan &&
         (s->gdat_hud_material_plan->source_native_layout ||
          amiga_move_arrow_hud);
+    if (!plan.outdoor && source_native_hud &&
+        s->asset_loader && s->asset_loader->gdat_version == 5u &&
+        !s->asset_loader->big_endian &&
+        !dm2_v1_render_squad_backdrop(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
     /* SKProject c_gui_draw.cpp:390-411 crops INTERFACE_GENERAL/6/heroIndex
      * by the hero's relative direction for RECT 0x5e. Its field zero is
      * therefore not a full-width top bar. c_gui_draw.cpp:1732-1768 uses
