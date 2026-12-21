@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+The selected glyph return fixture has original-media coverage with its
+saved wrapper context. Strict replay remains at JP $DB80 (frame 3380)
+and US $A319 (frame 3143) with zero position changes.
+
 Original-media tests cover the selected JP bank return and dispatch.
 Strict replay reaches JP $DB80 at frame 3380 and US $A319 at frame 3143
 with zero position changes.

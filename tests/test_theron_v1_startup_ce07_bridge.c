@@ -813,6 +813,58 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         assert(theron_v1_scene_cold_bus_read(&rh->bus,(uint16_t)(0x208eu+i),&v));
         assert(v==expected[i]);
     }
+    /* The fixture begins inside the far call. Supply the saved-context
+     * length at the index used by the authentic reverse gateway. */
+    ram[0x2ffu]=7u;
+    /* The enclosing far call saved a second seven-byte context.
+     * Restoring the inner one moves $D6 from $00 to $F8. */
+    ram[0x3f7u]=7u;
+    /* Continue the actual selected return through the reverse gateway. */
+    n=0;
+    while(rh->cpu.pc!=0xd15du && n++<1000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<1000u && rh->cpu.sp==0xe7u && rh->bus.mpr[6]==0x6cu);
+    assert(gr_jp_selected_post_reverse_frame(&rh->bus));
+    ram[0x1e8]^=1u;
+    assert(!gr_jp_selected_post_reverse_frame(&rh->bus));
+    ram[0x1e8]^=1u;
+    /* The restored caller sets up the first divide, preserving the
+     * enclosing selected frame and the real JSR return. */
+    n=0;
+    while(rh->cpu.pc!=0x5a74u && n++<32u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<32u && rh->cpu.sp==0xe5u &&
+           gr_word(&rh->bus,0x21e6u,0xd16au) &&
+           gr_jp_selected_post_reverse_divide(&rh->bus,&rh->cpu));
+    ram[0x1e6]^=1u;
+    assert(!gr_jp_selected_post_reverse_divide(&rh->bus,&rh->cpu));
+    ram[0x1e6]^=1u;
+    /* Execute both source-owned divisions and the two local coordinate
+     * setup calls, stopping before the next glyph call. */
+    n=0;
+    while(rh->cpu.pc!=0x4622u && n++<50000u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock)); continue;
+        }
+        if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+            "JP selected setup pc=%04x sp=%02x step=%u\n",rh->cpu.pc,rh->cpu.sp,n);
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<50000u && rh->cpu.sp==0xebu && rh->bus.mpr[6]==0x6cu);
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
 

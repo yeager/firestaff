@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the selected glyph return fixture
+
+Original-media bridge tests cover the selected glyph return with its
+saved wrapper context. Strict replay remains at JP $DB80 (frame 3380)
+and US $A319 (frame 3143), with zero position changes.
+
 ## 2026-12-21 — validate the live JP dispatch
 
 Original-media tests cover the selected JP bank return and dispatch.

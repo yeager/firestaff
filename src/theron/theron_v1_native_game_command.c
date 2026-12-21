@@ -4828,8 +4828,8 @@ bool theron_v1_native_game_command_reference_restore_step(
     bool live_outer=jp && cpu && b && b->bound && cpu->sp==0xe9u &&
         b->mpr[0]==0xffu && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[5]==0x70u && b->mpr[6]==0x6cu && b->mpr[7]==0 &&
-        /* The TIA saves three registers over the consumed BSR slot. */
-        (cpu->pc>=0x459au || word(b,0x21e6u,0xd184u) || word(b,0x21e6u,0xd19eu)) &&
+        /* The selected caller has consumed its local return. Only the
+         * enclosing far frame remains live here. */
         bytes(b,0x21eau,live_outer_frame,sizeof live_outer_frame) &&
         bytes(b,0xd1a2u,(const uint8_t[]){0xa2,0x37,0xa9,0x04,0x20,0x3a,0x45},7) &&
         bytes(b,0xd183u,(const uint8_t[]){0x44,0x1d},2) &&
