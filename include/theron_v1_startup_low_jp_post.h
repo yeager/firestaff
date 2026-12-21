@@ -1204,11 +1204,68 @@ static inline bool gr_low_jp_4b1d_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+
+/* $4B2B's BSR enters a second bitmap setup with its own mapper frame. */
+static inline bool gr_low_jp_4b8b_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t setup[]={0xa9,0x08,0x20,0xfb,0x44,0xa9,0x02,0x20,0x4a,0xba};
+ static const uint8_t map[]={0x08,0x48,0x18,0x65,0,0x53,0x20,0x68,0x28,0x60};
+ if(!b || !cpu || !cycles || (cpu->p&0x28u) ||
+    b->mpr[5]<0x68u || b->mpr[5]>0x87u) return false;
+ TheronV1SceneColdMappedBus anchor=*b;
+ anchor.mpr[5]=0x70u;
+ if(b->mpr[6]==0x69u) anchor.mpr[6]=0x6au;
+ if(!gr_low_jp_4b1d_frame(&anchor) || !gr_word(b,0x21e3u,0x4b2cu) ||
+    !gr_code(b,0x4b8bu,setup,sizeof setup) ||
+    !gr_code(b,0x44fbu,map,sizeof map)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
+ bool mapper=c.pc>=0x44fbu && c.pc<=0x4504u;
+ if(mapper && !gr_word(b,0x21e1u,0x4b8fu)) return false;
+ switch(c.pc) {
+ case 0x4b8b: case 0x4b90:
+  if(c.sp!=0xe2u) return false;
+  c.a=c.pc==0x4b8bu?8:2; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0x4b8d: case 0x4b92:
+  if(c.sp!=0xe2u || !gr_jsr(b,&c,c.pc==0x4b8du?0x44fbu:0xba4au)) return false;
+  n=7; break;
+ case 0x44fb: if(c.sp!=0xe0u || !gr_push(b,&c,(uint8_t)(c.p|0x10u))) return false;
+  ++c.pc; n=3; break;
+ case 0x44fc: if(c.sp!=0xdfu || !gr_push(b,&c,c.a)) return false;
+  ++c.pc; n=3; break;
+ case 0x44fd: if(c.sp!=0xdeu) return false; c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 0x44fe: if(c.sp!=0xdeu || !lus_r(b,0x2000u,&v)) return false;
+  gr_adc(&c,v); c.pc+=2; n=4; break;
+ case 0x4500: if(c.sp!=0xdeu || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a))
+  return false;
+  c.pc+=2; n=5; break;
+ case 0x4502: if(c.sp!=0xdeu || !gr_pop(b,&c,&c.a)) return false;
+  gr_nz(&c,c.a); ++c.pc; n=4; break;
+ case 0x4503: if(c.sp!=0xdfu || !gr_pop(b,&c,&c.p)) return false;
+  ++c.pc; n=4; break;
+ case 0x4504: if(c.sp!=0xe0u || !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+  (lo|((unsigned)hi<<8))!=0x4b8fu) return false;
+  c.pc=0x4b90u; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 /* The two paths following $4B27 retain the index saved at $4B1D.
  * The BSR has a different return address from a three-byte JSR. */
 static inline bool gr_low_jp_4b29_frame(TheronV1SceneColdMappedBus *b)
 {
- return gr_low_jp_4b1d_frame(b) &&
+ if(!b || !b->bound) return false;
+ /* The bitmap helper restores MPR6 to $69. The enclosing $C643
+  * gateway was entered with $6A; validate that source frame on an
+  * anchor without changing the live mapper. */
+ TheronV1SceneColdMappedBus anchor=*b;
+ if(b->mpr[6]==0x69u) {
+  if(b->mpr[5]!=0x70u || (!gr_word(b,0x21e3u,0x4b2au) &&
+      !gr_word(b,0x21e3u,0x4b2cu))) return false;
+  anchor.mpr[6]=0x6au;
+ }
+ return gr_low_jp_4b1d_frame(&anchor) &&
   gr_code(b,0x4b29u,(const uint8_t[]){0x44,0xe1},2) &&
   gr_code(b,0x4b0cu,(const uint8_t[]){0xa9,0x01,0x20,0x05,0x45},5) &&
   gr_code(b,0x4b3fu,(const uint8_t[]){0xfa,0xda,0xbd,0x63,0x29,0xf0,0x10,

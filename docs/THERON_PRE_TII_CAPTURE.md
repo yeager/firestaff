@@ -285,3 +285,7 @@ The 742- and 788-record captures have SHA-256
 Set `FIRESTAFF_THERON_POST5021_CAPTURE_DIR` for the JP square scan.
 The 820-record capture has SHA-256
 `9a5f7c1a35106a7d0a60799e1b817879b9cce58b99b99d080c710cb7aa8e396d`.
+
+The JP startup path now owns the $4B8B mapper setup through the $BA4A call.
+The US wait return restores the saved MPR5 bank after the row callback.
+Native movement and persistent save and reload remain unverified.

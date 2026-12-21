@@ -4034,6 +4034,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             b->startup_low_jp_resume && !b->startup_scene_active &&
             !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            (h->cpu.pc==0x4b8bu || h->cpu.pc==0x4b8du ||
+             h->cpu.pc==0x4b90u || h->cpu.pc==0x4b92u ||
+             (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u &&
+              gr_word(&h->bus,0x21e1u,0x4b8fu))) &&
+            gr_word(&h->bus,0x21e3u,0x4b2cu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!gr_low_jp_4b8b_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            b->startup_low_jp_resume && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
             (((h->cpu.pc>=0x4505u && h->cpu.pc<=0x450eu) ||
               (h->cpu.pc>=0x44fbu && h->cpu.pc<=0x4504u) ||
               (h->cpu.pc>=0x48a8u && h->cpu.pc<=0x48adu))) &&
@@ -6602,9 +6617,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 b->startup_low_us_resume=false;
                 b->startup_low_us_restore=true;
                 b->startup_phase=START_FAR;
-            } else if (h->cpu.pc==0xc650u || h->cpu.pc==0xc661u ||
-                       h->cpu.pc==0xdbb6u)
+            } else if (h->cpu.pc==0xdbb6u)
                 b->startup_low_us_resume=false;
+            /* Keep the resume owner for the C650/C661 subcall. */
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

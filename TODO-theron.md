@@ -4327,3 +4327,7 @@ save and reload remain unverified.
 The JP square scan now reaches $5021 against captured CPU and RAM state.
 The startup return at $4B1C and the US row callback retain their source
 frames. Native movement and persistent save and reload remain unverified.
+
+The JP startup path now owns the $4B8B mapper setup through the $BA4A call.
+The US wait return restores the saved MPR5 bank after the row callback.
+Native movement and persistent save and reload remain unverified.
