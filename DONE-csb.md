@@ -6105,3 +6105,7 @@ The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. 
 ## Front inscription presentation (2026-12-21)
 
 F0107 dispatch now bypasses the plaque for a valid D1C inscription, as in DUNVIEW.C. A focused source-plan regression fails on the previous path and passes after the change. Full image comparison remains open.
+
+## Cross-face inscription selection (2026-12-21)
+
+F0107 now honors a face sensor selecting the square-wide inscription slot. A synthetic source-path regression covers the cross-face case and ordinary sensors. The local FM Towns media checked did not contain this combination.

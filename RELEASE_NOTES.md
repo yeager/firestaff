@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve CSB inscription dispatch when a wall sensor selects text from another face.
+
 - Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.
 
 - Correct DM2 DOS alcove item offsets using the original slot displacement table. An authentic-media viewport regression covers one visible alcove pose; full DOS pixel parity remains open.
