@@ -1557,7 +1557,8 @@ static bool command_exit_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
         uint8_t a=(uint8_t)(c->sp+off);
         if (!rd(b,(uint16_t)(0x2100u|a),&lo) ||
             !rd(b,(uint16_t)(0x2100u|(uint8_t)(a+1u)),&hi) ||
-            !((lo==0x61u || lo==0x6du || lo==0x8du) && hi==0xc4u)) return false;
+            !(((lo==0x61u || lo==0x6du || lo==0x8du) && hi==0xc4u) ||
+              (lo==0x95u && hi==0xc5u))) return false;
         if (c->pc==0xc14eu) {
             if (!push(b,c,(uint8_t)(c->p|0x10u))) return false;
             ++c->pc; n=3;
@@ -1753,6 +1754,45 @@ static bool command_post_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
             if (!rd(b,0x27f1,&c->a)) return false;
             nz(c,c->a); c->pc+=3; n=5; break;
         case 0xc4c9: case 0xc4d9: c->pc=0xc6fcu; n=4; break;
+        default: return false;
+        }
+    } else if (jp && ((c->pc>=0xc4dcu && c->pc<=0xc4deu) ||
+        (c->pc>=0xc55cu && c->pc<=0xc567u) || c->pc==0xc593u ||
+        (c->pc>=0xc596u && c->pc<=0xc5a6u))) {
+        const uint8_t test[]={0xa5,0xda,0xf0,0x7c};
+        const uint8_t select[]={0xa6,0xaf,0xe4,0xb0,0xf0,0x03,0x20,0x34,0xc7,0xff,0xb6,0x2b};
+        const uint8_t copy[]={0x20,0x4e,0xc1,0x7f,0xb4,0x03,0x4c,0xfc,0xc6};
+        const uint8_t slot[]={0xa5,0xba,0xc9,0xff,0xd0,0x06,0xa5,0xbb,0xc9,0xff,0xf0,0x03,
+                              0x4c,0xef,0xc5};
+        if (!bytes(b,0xc4dc,test,sizeof test) || !bytes(b,0xc55c,select,sizeof select) ||
+            !bytes(b,0xc593,copy,sizeof copy) || !bytes(b,0xc59c,slot,sizeof slot)) return false;
+        switch(c->pc) {
+        case 0xc4dc: if (!rd(b,0x20da,&c->a)) return false;
+            nz(c,c->a); c->pc+=2; n=4; break;
+        case 0xc4de: case 0xc560: case 0xc5a0: case 0xc5a6: {
+            bool take=c->pc==0xc5a0u ? !(c->p&2u) : !!(c->p&2u);
+            uint16_t dest=c->pc==0xc4deu?0xc55cu:c->pc==0xc560u?0xc565u:
+                c->pc==0xc5a0u?0xc5a8u:0xc5abu;
+            c->pc=take?dest:(uint16_t)(c->pc+2u); n=take?4:2; break;
+        }
+        case 0xc55c: if (!rd(b,0x20af,&c->x)) return false;
+            nz(c,c->x); c->pc+=2; n=4; break;
+        case 0xc55e: if (!rd(b,0x20b0,&v)) return false;
+            cmp(c,c->x,v); c->pc+=2; n=4; break;
+        case 0xc565: case 0xc596: {
+            if (!rd(b,c->pc==0xc565u?0x20b6u:0x20b4u,&v)) return false;
+            bool take=c->pc==0xc565u ? !!(v&0x80u) : !(v&0x80u);
+            uint16_t dest=c->pc==0xc565u?0xc593u:0xc59cu;
+            c->pc=take?dest:(uint16_t)(c->pc+3u); n=take?8:6; break;
+        }
+        case 0xc593:
+            if (!push(b,c,0xc5) || !push(b,c,0x95)) return false;
+            c->pc=0xc14e; n=7; break;
+        case 0xc59c: case 0xc5a2:
+            if (!rd(b,c->pc==0xc59cu?0x20bau:0x20bbu,&c->a)) return false;
+            nz(c,c->a); c->pc+=2; n=4; break;
+        case 0xc59e: case 0xc5a4: cmp(c,c->a,0xffu); c->pc+=2; n=2; break;
+        case 0xc599: c->pc=0xc6fcu; n=4; break;
         default: return false;
         }
     } else if (c->pc==(jp?0x4fa6u:0x4fabu)) {
@@ -4475,6 +4515,9 @@ bool theron_v1_native_game_command_step(TheronV1SceneColdMappedBus *b,
     if (b && b->bound && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
         b->mpr[6]==0x6eu && cpu && cycles && !(cpu->p&0x28u) &&
         ((cpu->pc>=0xc4a3u && cpu->pc<0xc4dcu) ||
+         (jp && ((cpu->pc>=0xc4dcu && cpu->pc<=0xc4deu) ||
+          (cpu->pc>=0xc55cu && cpu->pc<=0xc567u) || cpu->pc==0xc593u ||
+          (cpu->pc>=0xc596u && cpu->pc<=0xc5a6u))) ||
          cpu->pc==(jp?0x4fa6u:0x4fabu) ||
          (cpu->pc>=(jp?0x44e7u:0x44edu) && cpu->pc<(jp?0x44f1u:0x44f7u))))
         return command_post_step(b,cpu,jp,cycles);

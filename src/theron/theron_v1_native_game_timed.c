@@ -834,7 +834,7 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
         g->scene_init.target==0xc141u && pc==0xc14fu;
     if (g->scene_tii.active || (!init_copy && !g->scene_command_reference_active) ||
         (!init_copy && g->scene_phase!=72u &&
-         !((g->scene_phase==75u || g->scene_phase==77u) && pc==0xc14fu)) ||
+         !((g->scene_phase==75u || g->scene_phase==77u || g->scene_phase==79u) && pc==0xc14fu)) ||
         (pc!=0xc44fu && pc!=0xc14fu) ||
         (cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu)
         return false;
@@ -844,9 +844,9 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
         uint8_t sp=cpu->sp;
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&lo) ||
             !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&hi) ||
-            hi!=0xc4u || (init_copy ? lo!=0x8du :
-                (g->scene_phase==75u || g->scene_phase==77u ?
-                lo!=(g->scene_phase==77u?0x6du:g->direction_source.jp?0x61u:0x6du) :
+            hi!=(g->scene_phase==79u?0xc5u:0xc4u) || (init_copy ? lo!=0x8du :
+                (g->scene_phase==75u || g->scene_phase==77u || g->scene_phase==79u ?
+                lo!=(g->scene_phase==79u?0x95u:g->scene_phase==77u?0x6du:g->direction_source.jp?0x61u:0x6du) :
                 (lo!=0x61u && lo!=0x8du)))) return false;
     }
     for (unsigned j=0;j<2;j++)
@@ -915,7 +915,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                g->scene_tii.mode==3u && g->scene_tii.src==0x20bau &&
                g->scene_tii.dst==0x2036u && g->scene_tii.len==2u &&
                t->host->bus.mpr[6]==0x6eu) &&
-             !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u)) &&
+             !(g->scene_command_reference_active && (g->scene_phase==72u || g->scene_phase==75u || g->scene_phase==77u || g->scene_phase==79u)) &&
              !(g->save_boot_phase==2u && cpu->pc==0x4002u) &&
              g->save_boot_phase!=8u && !(g->pose_far.phase==2u && g->pose_far.caller==0xc2d5u) &&
              !((g->direction_enabled || (g->scene_init_active &&
@@ -2979,6 +2979,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (cpu->pc==0xc474u) g->scene_phase=76;
             break;
         }
+        /* The facing/visibility checks can branch to the scene slot path.
+         * Its $C593 copy has its own live JSR return word. */
+        case 79:
+            if (!g->direction_source.jp || !g->scene_command_reference_active ||
+                bus->mpr[1]!=0xf8u || bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu) goto fault;
+            if (cpu->pc==0xc14fu) {
+                if (!scene_command_tii_begin(g,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            if (!theron_v1_native_game_command_step(bus,cpu,true,&cycles)) goto fault;
+            if (cpu->pc==0xc5abu || cpu->pc==0xc562u || cpu->pc==0xc568u ||
+                cpu->pc==0xc599u || cpu->pc==0xc5a8u || cpu->pc==0xc4e0u) {
+                g->scene_main_waiting=true;
+                g->scene_main_resume_pc=cpu->pc;
+                g->scene_main_resume_sp=cpu->sp;
+                g->scene_command_reference_active=false;
+                g->scene_phase=0;
+            }
+            break;
         /* $C48E follows the empty-tile copy. The facing JSR and its
          * return retain the scene's live frame. */
         case 78:
@@ -3014,7 +3033,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (!g->scene_command_reference_active || bus->mpr[1]!=0xf8u ||
                 bus->mpr[2]!=0x68u || bus->mpr[6]!=0x6eu ||
                 !theron_v1_native_game_command_step(bus,cpu,jp,&cycles)) goto fault;
-            if (cpu->pc==0xc29eu || cpu->pc==(jp?0x4f77u:0x4f7cu) ||
+            if (jp && cpu->pc==0xc4dcu) g->scene_phase=79u;
+            else if (cpu->pc==0xc29eu || cpu->pc==(jp?0x4f77u:0x4f7cu) ||
                 cpu->pc==0xc4dcu || cpu->pc==0xc6fcu) {
                 g->scene_command_reference_active=false;
                 g->scene_phase=0;

@@ -40,4 +40,26 @@ static inline bool gr_low_jp_clip_call(TheronV1SceneColdMappedBus *b,
  if(!lus_push(b,&c,0xc3u) || !lus_push(b,&c,0xa7u)) return false;
  c.pc=0xc200u; *cpu=c; *cycles=7; return true;
 }
+/* After the TAI and JSR, $C200 classifies the descriptor and calls
+ * the two bank mappers. The mapper saves its own registers on this frame. */
+static inline bool gr_low_jp_descriptor_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c)
+{
+ if(!b || !c || (c->p&0x28u) ||
+    !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
+    !ljw_word(b,0x21e5u,0xc1e4u) || !ljw_word(b,0x2001u,0x490au) ||
+    !ljw_word(b,0x2003u,0xc1e2u)) return false;
+ if(c->pc>=0xc200u && c->pc<=0xc244u)
+  return c->sp==0xe2u && ljw_word(b,0x21e3u,0xc3a7u);
+ if(c->pc>=0x44e7u && c->pc<=0x44fau) {
+  unsigned off=(unsigned)(c->pc-0x44e7u);
+  if(off==4u || off==6u || off==14u || off==16u) return false;
+  unsigned k=off%10u;
+  unsigned extra=k==0u?0u:k==1u?1u:k==8u?1u:k==9u?0u:2u;
+  return c->sp==(uint8_t)(0xe0u-extra) &&
+      ljw_word(b,0x21e1u,off<10u?0xc242u:0xc246u) &&
+      ljw_word(b,0x21e3u,0xc3a7u);
+ }
+ return false;
+}
 #endif

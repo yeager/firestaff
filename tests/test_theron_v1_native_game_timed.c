@@ -1441,8 +1441,13 @@ int main(int argc,char **argv)
                                 entry,host->cpu.pc,game.scene_phase,r,steps);
                             assert(r==THERON_NATIVE_GAME_TIMED_STEP);
                         }
-                        assert(steps<250u && game.scene_phase==0 &&
-                            !game.scene_command_reference_active);
+                        /* JP $C4DC now hands the empty-tile path to phase 79.
+                         * The command remains active until that owner returns. */
+                        bool jp_empty_handoff=jp && entry==0xc48bu && host->cpu.pc==0xc4dcu;
+                        assert(steps<250u &&
+                            (jp_empty_handoff ?
+                                (game.scene_phase==79u && game.scene_command_reference_active) :
+                                (game.scene_phase==0 && !game.scene_command_reference_active)));
                         assert(entry==0xc27du ? (host->cpu.pc==(jp?0x4f77u:0x4f7cu) ||
                             host->cpu.pc==0xc29eu) :
                             entry==0xc44cu ? host->cpu.pc==(jp?0x45ddu:0x45e3u) :

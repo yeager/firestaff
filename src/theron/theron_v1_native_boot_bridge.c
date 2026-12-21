@@ -7063,6 +7063,28 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The low-JP descriptor and its bank mappers retain the
+         * $C1E4 and $4621 frames below the $C3A7 call. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            gr_low_jp_descriptor_frame(&h->bus,&h->cpu)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            uint16_t pc=h->cpu.pc;
+            if (pc>=0xc200u && pc<0xc240u) {
+                TheronV1NativeClipEntryResult r=theron_v1_native_scene_clip_entry_step(
+                    &b->game.scene_clip,&h->bus,&h->cpu,&cycles);
+                if (r==THERON_NATIVE_CLIP_ENTRY_INVALID) return boundary(b,0);
+            } else {
+                if (theron_v1_native_scene_clip_mapper_step(&b->game.scene_clip_mapper,
+                    &h->bus,&h->cpu,&cycles)==THERON_NATIVE_CLIP_MAPPER_INVALID)
+                    return boundary(b,0);
+            }
+            if (!cycles) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The low-JP inline caller retains its own outer frame across
          * the clocked $C39E transfer and the following JSR $C200. */
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&

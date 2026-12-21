@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate JP nested clip and US returns
+
+Original-media tests cover JP $C200 and US $D15D with the updated timed
+handoff assertion. Strict replay reaches JP $C247 frame 3380 and US
+$D15D frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate nested regional returns
 
 Original-media tests cover JP $C200 and US $D15D with the corrected JP
