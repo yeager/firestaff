@@ -35,7 +35,8 @@ def main():
     maxima = [r for r in writes if r["instruction_pc"] == "0x6089e8c"]
     if any(len(rows) != 61 for rows in (lower, upper, minima, maxima)):
         raise ValueError("Unexpected endpoint trace length")
-    for lo, hi, minimum, maximum in zip(lower, upper, minima, maxima):
+    previous_min, previous_max = 0x7fffffff, -0x80000000
+    for index, (lo, hi, minimum, maximum) in enumerate(zip(lower, upper, minima, maxima)):
         if any(r["sh2"] != "master" for r in (lo, hi, minimum, maximum)):
             raise ValueError("Unexpected CPU owner")
         if (int(lo["address"], 0), int(hi["address"], 0),
@@ -45,10 +46,14 @@ def main():
         if min(signed(lo["r4"]), signed(lo["r5"])) != signed(lo["r2"]) or \
                 signed(lo["r2"]) != signed(minimum["value"]):
             raise ValueError("Lower endpoint selection differs")
+        if (index and signed(lo["r5"]) != previous_min) or signed(minimum["value"]) > previous_min or \
+                signed(maximum["value"]) < previous_max:
+            raise ValueError("Depth accumulator did not retain its bounds")
         # The read snapshot precedes the second upper load. The trace
         # establishes this inequality, while the SH-2 verifier checks both inputs.
         if signed(maximum["value"]) < signed(hi["r5"]):
             raise ValueError("Upper endpoint is below the first candidate")
+        previous_min, previous_max = signed(minimum["value"]), signed(maximum["value"])
     print("PASS: 61 Ymir lower selections and upper candidate bounds")
 
 
