@@ -54,6 +54,14 @@ The decompressed DOS FIRES executable confirms the F0311 random draw order: base
 
 Native DM1 throwing now uses the original action-hand wound bit. A public action regression checks kinetic energy with a wounded hand.
 
+## Native PC34 pit hop injury (2026-12-21)
+
+Native pit traversal now applies the source rope stamina cost on the first
+hop and source injury, wounds and scream on later hops. A focused two-hop
+regression and an original-media PC34 A-pit fall passed with newly compiled
+engine objects. The original-media checkpoint uses a test-only approach pose;
+broader campaign and viewport parity remain open.
+
 ## DM1 rope descent capacity (2026-12-17)
 
 CLIMB DOWN now obtains current F0309 capacity before computing rope stamina. A public action regression covers a stale capacity cache.
