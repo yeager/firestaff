@@ -466,25 +466,36 @@ static int32_t scene_signed_word(uint32_t value)
     return value <= INT32_MAX ? (int32_t)value : -1 - (int32_t)(UINT32_MAX - value);
 }
 
-int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
-    const Nexus_V1_SceneShadeState *state, uint16_t *table)
+int nexus_v1_scene_shade_index(uint32_t visibility, const int32_t depths[4],
+    int32_t depth_bias, uint32_t *index)
 {
-    uint32_t sum = 0, shifted, shade;
+    uint32_t sum = 0, lighting, shifted;
     int32_t average, depth;
-    uint64_t product;
+    int64_t product;
     unsigned i;
-    if (!depths || !state || !table) return 0;
+    if (!depths || !index) return 0;
     for (i = 0; i < 4; ++i) sum += (uint32_t)depths[i];
     /* SH-2 arithmetic right shift of the wrapped sum. */
     average = scene_signed_word((sum >> 2) | ((sum & UINT32_C(0x80000000)) ?
                                 UINT32_C(0xc0000000) : 0));
-    depth = scene_signed_word((uint32_t)state->depth_bias + (uint32_t)average);
-    shade = 0;
+    depth = scene_signed_word((uint32_t)depth_bias + (uint32_t)average);
+    lighting = visibility & 255u;
+    if (visibility & UINT32_C(0x80000000)) lighting = 31u - lighting;
+    lighting = shar(lighting, 1) + 17u;
     if (depth > 0) {
         shifted = (uint32_t)depth >> 3;
-        product = (uint64_t)(((visibility & 255u) >> 1) + 17u) * shifted;
-        shade = (uint32_t)(product >> 16);
-    }
+        product = (int64_t)scene_signed_word(lighting) * shifted;
+        *index = (uint32_t)((uint64_t)product >> 16);
+    } else *index = 0;
+    return 1;
+}
+
+int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
+    const Nexus_V1_SceneShadeState *state, uint16_t *table)
+{
+    uint32_t shade;
+    if (!state || !table || !nexus_v1_scene_shade_index(visibility, depths,
+            state->depth_bias, &shade)) return 0;
     if (shade > UINT16_MAX - (uint32_t)state->table_base) return 0;
     *table = (uint16_t)(state->table_base + shade);
     return 1;

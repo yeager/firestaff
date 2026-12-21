@@ -5852,3 +5852,10 @@ The caller supplies the lighting index held in R11 and places the returned
 word at command offset 28. Invalid or overlapping spans leave RAM unchanged.
 The SH-2 replay compares both workspace paths using controlled pointers into
 the captured RAM and its retained lookup table.
+
+`nexus_v1_scene_shade_index` returns the raw lighting index used in R11
+before the palette workspace step. It applies the source's visibility-byte
+reversal for accepted backfaces. The existing shade-table helper adds the
+table base when the result fits a VDP1 address. The gate replay compares the
+raw index to the SH-2 multiply and extraction instructions, including
+controlled backface cases.

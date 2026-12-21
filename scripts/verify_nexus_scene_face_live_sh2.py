@@ -46,6 +46,13 @@ class GateMachine(MaterialMachine):
             r[n] = (signed(r[n], 32) >> 1) & 0xffffffff
         elif op & 0xf0ff in (0x4019, 0x4009):
             r[n] >>= 8 if op & 255 == 0x19 else 2
+        elif op & 0xf00f == 0x300d:
+            product = (signed(r[n], 32) * signed(r[m], 32)) & 0xffffffffffffffff
+            self.mach, self.macl = product >> 32, product & 0xffffffff
+        elif op & 0xf0ff == 0x000a:
+            r[n] = self.mach
+        elif op & 0xf00f == 0x200d:
+            r[n] = ((r[m] << 16) | (r[n] >> 16)) & 0xffffffff
         else:
             super().plain(pc)
 
@@ -124,6 +131,9 @@ def main():
     palette = library.nexus_v1_scene_face_palette_live
     palette.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                         ctypes.c_uint32, ctypes.POINTER(Palette)]
+    shade = library.nexus_v1_scene_shade_index
+    shade.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_int32), ctypes.c_int32,
+                      ctypes.POINTER(ctypes.c_uint32)]
     seen, counts = set(), [0] * 4
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -157,7 +167,7 @@ def main():
                 camera-BASE+max(indices)*12+12 > len(ram)
             ):
                 continue
-            stage = check(image, node, face, vis_end, screen, camera, fn, bucket)
+            stage = check(image, node, face, vis_end, screen, camera, fn, bucket, shade)
             if stage == 3 and not derived_seed:
                 derived_seed = (image, node, face, vis_end, screen, camera)
             counts[stage] += 1
@@ -184,7 +194,7 @@ def main():
                     put(screen + index*4, 0x80000000)
                 else:
                     put(camera + index*12 + 8, 0)
-        actual = check(changed, node, face, vis_end, screen, camera, fn, bucket)
+        actual = check(changed, node, face, vis_end, screen, camera, fn, bucket, shade)
         if actual != expected:
             raise ValueError(f"Derived gate {actual} != {expected}")
     # Exercise the source depth-choice overrides and the zero-material exit.
@@ -194,16 +204,22 @@ def main():
             changed[node-BASE+40:node-BASE+44] = mode.to_bytes(4, "big")
             changed[node-BASE+44:node-BASE+48] = (0x12340001).to_bytes(4, "big")
             changed[face-BASE+8:face-BASE+10] = flags.to_bytes(2, "big")
-            if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+            if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
                 raise ValueError("Derived depth-choice face was culled")
+    for light in (0, 27, 31, 127, 255):
+        changed = bytearray(image)
+        changed[0x96880+48:0x96880+52] = (0x1000).to_bytes(4, "big")
+        changed[vis_end-BASE-4:vis_end-BASE] = (0x80000000 | light).to_bytes(4, "big")
+        if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
+            raise ValueError("Derived backface lighting was culled")
     changed = bytearray(image)
     changed[node-BASE+44:node-BASE+48] = bytes(4)
     changed[face-BASE+8:face-BASE+12] = bytes(4)
-    if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+    if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
         raise ValueError("Derived direct material did not reach material")
     changed[face-BASE+8:face-BASE+12] = bytes.fromhex("40000800")
     changed[0x747a8:0x747a8+16] = bytes(16)
-    if check(changed, node, face, vis_end, screen, camera, fn, bucket) != 3:
+    if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
         raise ValueError("Derived remapped material did not reach material")
     check_texture(image, node, vis_end, bucket, texture, clip)
     check_palette(image, node, palette)
@@ -303,7 +319,7 @@ def check_texture(image, node, vis_end, bucket, texture, clip):
             raise ValueError("Texture descriptor differs")
 
 
-def check(image, node, face, vis_end, screen, camera, fn, bucket):
+def check(image, node, face, vis_end, screen, camera, fn, bucket, shade):
     indices = [int.from_bytes(image[face-BASE+i*2:face-BASE+i*2+2], "big") for i in range(4)]
     machine = GateMachine(bytes(image))
     stack = BASE + 0xff000
@@ -343,6 +359,10 @@ def check(image, node, face, vis_end, screen, camera, fn, bucket):
             # Run the retail depth choice using the gate's live sum, min and max.
             machine.run(0x608f29c, {0x608f2d2})
             selected = signed(machine.r[0], 32)
+            machine.run(0x608f2d2, {0x608f2f4})
+            index = ctypes.c_uint32()
+            if not shade(result.visibility, result.depths, 0x80000, ctypes.byref(index)) or index.value != machine.r[11]:
+                raise ValueError(f"Lighting index differs: {index.value:x} != {machine.r[11]:x}")
             # Derive a valid renderer depth range from these captured depths.
             changed = bytearray(image)
             near = min(result.depths)

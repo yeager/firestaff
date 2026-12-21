@@ -95,6 +95,11 @@ typedef struct {
     uint16_t table_base;
 } Nexus_V1_SceneShadeState;
 
+/* Return the raw R11 lighting index at 0608F2F4. The source reverses the
+ * visibility byte for accepted backfaces before calculating the index. */
+int nexus_v1_scene_shade_index(uint32_t visibility, const int32_t depths[4],
+    int32_t depth_bias, uint32_t *index);
+
 /* Compute the per-face Gouraud table address using the retained visibility
  * and camera depths. The caller binds the lighting state to this scene. */
 int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
