@@ -148,3 +148,17 @@ retains the texture flags and resource index from the temporary record.
 Run `scripts/verify_nexus_floor_geometry_sh2.py` with the same three paths
 as the position witness to compare 260 controlled inputs with the retail code.
 The geometry still requires scene transformation and rendering admission.
+
+The type-two cache payload also contains flags `0x0100`, four vertices,
+one face and the auxiliary vector `(0, 0, 65536)`. The allocator supplies
+its pointer fields. `nexus_v1_floor_texture_cache` reconstructs the payload.
+`scripts/verify_nexus_floor_cache_sh2.py` compares it with the retail builder
+for 128 controlled inputs.
+
+`nexus_v1_floor_texture_project` passes this payload through the shared scene
+projection code using the caller's scene matrix and projection state. It
+retains the texture selector and face flags. The projection witness
+`scripts/verify_nexus_floor_texture_project.py` takes the authenticated work RAM
+and a shared library and checks the captured slots against the individual
+projection primitives. Texture residency, palette state and draw submission
+remain separate requirements.

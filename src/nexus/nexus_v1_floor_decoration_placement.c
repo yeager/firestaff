@@ -501,6 +501,21 @@ int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
     return 1;
 }
 
+int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    if (!cache || !nexus_v1_floor_texture_geometry(temporary, &result.geometry)) return 0;
+    /* 0601aeba..0601aec4 and 0601af56..0601af5e initialize
+     * the descriptor and auxiliary vector for the type-two path. */
+    result.flags = 0x0100u;
+    result.vertex_count = 4u;
+    result.face_count = 1u;
+    result.auxiliary[2] = 0x10000;
+    *cache = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

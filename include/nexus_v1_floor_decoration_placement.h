@@ -112,6 +112,17 @@ typedef struct {
 int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
     Nexus_V1_FloorTextureGeometry *geometry);
 
+typedef struct {
+    uint16_t flags, vertex_count, face_count;
+    int32_t auxiliary[3];
+    Nexus_V1_FloorTextureGeometry geometry;
+} Nexus_V1_FloorTextureCache;
+
+/* Reconstruct the type-two cache payload after allocation. Pointer fields
+ * remain owned by the caller's allocator. Failure leaves output unchanged. */
+int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(
