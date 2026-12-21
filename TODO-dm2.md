@@ -1452,6 +1452,18 @@ both poses. The next visual parity check needs an original DOS capture with
 instrumented map coordinate and direction; compare corresponding full
 viewports, then isolate any mismatch by source pass.
 
+Outer-lane wall ornaments remain unbound. SKProject draws source cells 9,
+10, 14 and 15 through `DM2_DRAW_WALL_TILE`; Firestaff's wall-panel mask
+covers these cells, but its 12-square ornament summary and material plan do
+not. An authenticated DOS map-0 fixture now establishes a concrete case:
+wall `(2,5)` has a source side-0 WALL_GFX 91 image field 1, and floor party
+pose `(4,8,north)` projects that wall to source cell 14. SKProject's
+`table1d7012[14] == 3` invokes this side-0 ornament query before its
+side -2 query. Cell 9 instead queries side -2; its ornament at the nearby
+`(4,7,north)` pose is unverified. No outer-lane ornament pixels are claimed.
+Bind these four cells with their source face values and placement, then
+compare captures before claiming visual parity.
+
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with
 `FIRESTAFF_MAIN_MENU_GAME=dm2-amiga` (90.80 s) against the installed original

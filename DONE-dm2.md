@@ -2695,6 +2695,16 @@ fallback draws; updated full-viewport RGB regressions, M11 New Game, and
 focused wall-ornament tests pass. Exact original-coordinate and full-frame
 pixel parity remain unverified.
 
+## DOS outer-lane ornament source fixture (2026-12-21)
+
+An original-media query of the unmodified map-0 wall `(2,5)` returns
+WALL_GFX 91, image field 1 for source side 0. The floor party pose
+`(4,8,north)` projects this wall into cell 14. SKProject draws that cell's
+side-0 ornament before querying side -2; the focused DOS fixture verifies
+the first source call's inputs. The side -2 result and cells 9, 10 and 15
+remain unverified. Firestaff has no outer-lane ornament material path yet,
+so rendered pixels are not verified.
+
 ## DOS live Fireball source pixels, 2026-12-20
 
 SKProject `DM2_DRAW_FLYING_ITEM` selects a GDAT missile field from the
