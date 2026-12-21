@@ -17,7 +17,7 @@ static const uint8_t *span(const uint8_t *p, size_t size, uint64_t offset,
     return p + (size_t)offset;
 }
 
-int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
+static int structure1e_placement(const uint8_t *dgn, size_t size, const uint8_t *live_grid,
                                    unsigned x, unsigned z,
                                    Nexus_V1_Structure1EPlacement output[2])
 {
@@ -44,7 +44,7 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
         begin < (uint64_t)grid_offset + 64 * 64 * 8 ||
         begin > end || end > useful || (end - begin) % 16)
         return 0;
-    grid = structure + grid_offset;
+    grid = live_grid ? live_grid : structure + grid_offset;
     if (!(grid[8 * (z * 64 + x) + 1] & 1)) return 0;
     /* 0601a2e2 copies the first generated vertex height. The
      * zero-offset records below retain that height. */
@@ -90,4 +90,18 @@ int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
     output[0] = result[0];
     output[1] = result[1];
     return 1;
+}
+
+int nexus_v1_structure1e_placement(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, Nexus_V1_Structure1EPlacement output[2])
+{
+    return structure1e_placement(dgn, size, NULL, x, z, output);
+}
+
+int nexus_v1_structure1e_placement_live(const uint8_t *dgn, size_t size,
+    const uint8_t *grid, size_t grid_size, unsigned x, unsigned z,
+    Nexus_V1_Structure1EPlacement output[2])
+{
+    if (!grid || grid_size != 64u * 64u * 8u) return 0;
+    return structure1e_placement(dgn, size, grid, x, z, output);
 }

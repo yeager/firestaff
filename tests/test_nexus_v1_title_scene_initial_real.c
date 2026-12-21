@@ -8,6 +8,8 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_flat_scene_placement.h"
+#include "nexus_v1_structure1e_placement.h"
 #include "nexus_v1_relocated_scene_directory.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -268,6 +270,57 @@ done:
     return ok;
 }
 
+static int verify_live_placements(const uint8_t *dgn, const uint8_t *captured)
+{
+    uint8_t *ram = malloc(0x100000), *grid;
+    uint32_t level, address;
+    unsigned flat_count = 0, pair_count = 0;
+    int ok = 0;
+    size_t count = 0;
+    if (!ram) return 0;
+    memcpy(ram, captured, 0x100000);
+    level = longword(ram + 0x6457c);
+    if (level < 0x06000000u || level > 0x060fffc8u) goto done;
+    address = longword(ram + (level - 0x06000000u) + 0x14);
+    if (address < 0x06000000u || address > 0x060f8000u) goto done;
+    grid = ram + (address - 0x06000000u);
+    if (nexus_v1_title_scene_graph_from_work_ram(dgn, 147456, ram, 0x100000, 0,
+            32, 31, 5, NULL, 0, &count) ||
+        !nexus_v1_title_scene_graph_from_work_ram(dgn, 147456, ram, 0x100000, 1,
+            32, 31, 5, NULL, 0, &count) || count != 61) goto done;
+    for (unsigned z = 0; z < 64; ++z) for (unsigned x = 0; x < 64; ++x) {
+        uint8_t *cell = grid + (z * 64u + x) * 8u;
+        Nexus_V1_FlatScenePlacement a, b;
+        Nexus_V1_Structure1EPlacement p[2], q[2];
+        uint16_t ka, kb;
+        if (nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32768,
+                x, z, &a, &ka)) {
+            ++flat_count;
+            cell[3] ^= 1u;
+            if (!nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32768,
+                    x, z, &b, &kb) || ka != kb || a.position[1] == b.position[1])
+                goto done;
+            cell[3] ^= 1u;
+            if (nexus_v1_flat_scene_placement_live(dgn, 147456, grid, 32767,
+                    x, z, &b, &kb)) goto done;
+        }
+        if (nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32768, x, z, p)) {
+            ++pair_count;
+            cell[3] ^= 1u;
+            if (!nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32768,
+                    x, z, q) || p[0].position[1] == q[0].position[1] ||
+                    p[1].position[1] == q[1].position[1]) goto done;
+            cell[3] ^= 1u;
+            if (nexus_v1_structure1e_placement_live(dgn, 147456, grid, 32767, x, z, q))
+                goto done;
+        }
+    }
+    ok = flat_count && pair_count;
+done:
+    free(ram);
+    return ok;
+}
+
 static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8_t *captured)
 {
     const uint32_t builtin[2] = {UINT32_C(0x0606a514), UINT32_C(0x0606a53c)};
@@ -276,7 +329,8 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
     Nexus_V1_TitleGridMeshLayout invalid = layout;
     uint8_t *ram = malloc(0x100000), *before = malloc(0x100000);
     int ok = 0;
-    if (!ram || !before || !verify_retail_ceiling(dgn, captured)) goto done;
+    if (!ram || !before || !verify_retail_ceiling(dgn, captured) ||
+        !verify_live_placements(dgn, captured)) goto done;
     memcpy(ram, captured, 0x100000);
     memset(ram + 0x67634, 0xa5, 61 * 0x34);
     memset(ram + 0x49b10, 0xa5, 36);

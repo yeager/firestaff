@@ -117,13 +117,16 @@ static int placement_list(const uint8_t *d, size_t size,
                 Nexus_V1_FlatScenePlacement flat;
                 Nexus_V1_Structure1EPlacement pair[2];
                 uint16_t key;
-                if (nexus_v1_flat_scene_placement_keyed(d, size, x, z, &flat, &key)) {
+                if (grid ? nexus_v1_flat_scene_placement_live(d, size, grid, 32768,
+                        x, z, &flat, &key) :
+                        nexus_v1_flat_scene_placement_keyed(d, size, x, z, &flat, &key)) {
                     append(dst, &n, NEXUS_V1_PLACEMENT_FLAT, flat.structure1a_index,
                         flat.structure3_index,
                         x, z, flat.grid_rotation, flat.position, flat.angles);
                     if (dst) dst[n - 1].resource_key = key;
                 }
-                if (nexus_v1_structure1e_placement(d, size, x, z, pair))
+                if (grid ? nexus_v1_structure1e_placement_live(d, size, grid, 32768,
+                        x, z, pair) : nexus_v1_structure1e_placement(d, size, x, z, pair))
                     for (i = 0; i < 2; ++i)
                         append(dst, &n, NEXUS_V1_PLACEMENT_STRUCTURE1E, pair[i].record_index,
                             pair[i].structure3_index, x, z, 0, pair[i].position, pair[i].angles);

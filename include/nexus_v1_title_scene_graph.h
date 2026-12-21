@@ -36,6 +36,12 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     int32_t center_x, int32_t center_z, uint32_t radius,
     Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
 
+/* Build placements from verified high work RAM, retaining DGN model records. */
+int nexus_v1_title_scene_graph_from_work_ram(const uint8_t *dgn, size_t size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    int32_t center_x, int32_t center_z, uint32_t radius,
+    Nexus_V1_TitleSceneNode *output, size_t capacity, size_t *count);
+
 /* Materialize the supported fresh title hierarchy in 0x34-byte traversal
  * records. Mesh addresses must be resolved by the caller in graph order,
  * including the two built-in meshes. The observed fresh allocation uses

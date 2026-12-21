@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int graph_range(uint32_t address, size_t bytes);
+static uint32_t graph_long(const uint8_t *p);
+
 int nexus_v1_scene_window(int32_t cx, int32_t cz, uint32_t radius,
     uint32_t width, uint32_t height, Nexus_V1_SceneWindow *output)
 {
@@ -87,6 +90,29 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     Nexus_V1_TitleSceneNode *out, size_t capacity, size_t *count)
 {
     return title_scene_graph(dgn, size, cx, cz, radius, NULL, NULL, NULL, out, capacity, count);
+}
+
+int nexus_v1_title_scene_graph_from_work_ram(const uint8_t *dgn, size_t size,
+    const uint8_t *ram, size_t ram_size, int verified,
+    int32_t cx, int32_t cz, uint32_t radius,
+    Nexus_V1_TitleSceneNode *out, size_t capacity, size_t *count)
+{
+    uint32_t level, rows, grid, length;
+    const uint8_t *header;
+    if (!verified || !dgn || size < 0x38 || !ram || ram_size != 0x100000u) return 0;
+    length = graph_long(dgn + 0x10);
+    level = graph_long(ram + 0x6457c);
+    if (length < 32768u || !graph_range(level, length)) return 0;
+    header = ram + (level - UINT32_C(0x06000000));
+    rows = graph_long(header + 0x24);
+    grid = graph_long(header + 0x14);
+    if (graph_long(header + 0x28) != UINT32_C(0x06064dd4) ||
+        !graph_range(rows, 128) || !graph_range(grid, 32768) ||
+        rows < level || rows - level > length - 128u ||
+        grid < level || grid - level > length - 32768u) return 0;
+    return title_scene_graph(dgn, size, cx, cz, radius, ram + 0x64dd4,
+        ram + (rows - UINT32_C(0x06000000)), ram + (grid - UINT32_C(0x06000000)),
+        out, capacity, count);
 }
 
 int nexus_v1_title_scene_build_pool(const Nexus_V1_TitleSceneNode *nodes,

@@ -31,6 +31,16 @@ int nexus_v1_scene_live_transforms(const uint8_t *dgn, size_t dgn_size,
     const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
     Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
     size_t capacity, size_t *count);
+
+/* Compose the verified work-RAM scene placements with the current camera. */
+int nexus_v1_scene_live_transforms_from_work_ram(const uint8_t *dgn, size_t size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t radius,
+    const Nexus_V1_SceneCamera *previous, const int32_t position[3],
+    const uint16_t angles[3], int32_t height, int16_t step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count);
 /* Build a cell-centered gameplay scene from the current grid cell.
  * Entity angles and vertical offsets are supplied by their runtime owner.
  * This entry point does not interpolate movement between cells. */

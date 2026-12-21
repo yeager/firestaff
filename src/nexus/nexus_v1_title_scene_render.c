@@ -573,7 +573,13 @@ static int render_live_title_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !workspace->queue || workspace->queue->count)
         return 0;
     scene = *scene_template;
-    if (!nexus_v1_title_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
+    if (scene.live_grid_required ?
+        !nexus_v1_scene_live_transforms_from_work_ram(scene.dgn, (size_t)scene.dgn_size,
+            scene.work_ram_high, scene.work_ram_size, scene.work_ram_scene_verified, 5,
+            previous_camera, entity_position, entity_angles, height_offset,
+            vertical_step, dm, dm_size, camera_parent, scene_parent,
+            &next_camera, &next_window, transforms, transform_capacity, &count) :
+        !nexus_v1_title_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
             previous_camera, entity_position, entity_angles, height_offset,
             vertical_step, dm, dm_size, camera_parent, scene_parent,
             &next_camera, &next_window, transforms, transform_capacity, &count))
@@ -656,7 +662,13 @@ int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
         workspace->queue->count || !transforms || !camera || !window || !receipt)
         return 0;
     scene = *scene_template;
-    if (!nexus_v1_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
+    if (scene.live_grid_required ?
+        !nexus_v1_scene_live_transforms_from_work_ram(scene.dgn, (size_t)scene.dgn_size,
+            scene.work_ram_high, scene.work_ram_size, scene.work_ram_scene_verified,
+            radius, previous_camera, position, angles, height_offset, vertical_step,
+            dm, dm_size, camera_parent, scene_parent, &next_camera, &next_window,
+            transforms, capacity, &count) :
+        !nexus_v1_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
             radius, previous_camera, position, angles, height_offset, vertical_step,
             dm, dm_size, camera_parent, scene_parent, &next_camera, &next_window,
             transforms, capacity, &count))
