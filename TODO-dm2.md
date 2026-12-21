@@ -5473,3 +5473,6 @@ strengthened cast, but does not verify presented projectile pixels. Find a
 valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
 and an unmodified retail WIELD/Fireball hit. The photographed New Game
 artifacts remain unresolved.
+
+- Compare the active DOS squad aura raster against a matched original frame;
+  the current original-media checks cover resources and clipping only.

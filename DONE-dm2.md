@@ -3282,3 +3282,10 @@ The indoor status panel now draws the source food, water, poison and ability
 indicators from the selected hero. A focused original SKSAVE3 probe passed
 for healthy and depleted states and failed before the change. The trv2
 syntax checks passed. Other platform presentation remains to be verified.
+
+## DOS squad formation auras
+
+The DOS squad pass now draws each enchanted hero's source aura immediately
+after the figure, using the live direction and game tick. Original EN and
+FR media probes verified the aura materials and clipped rectangles. The
+focused checks do not establish full live-frame raster parity.

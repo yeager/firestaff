@@ -10057,3 +10057,10 @@ static path failed four checks. Matched original frames remain to be compared.
 Explicit F0047 line feeds now create a row even at the origin and reset the
 cursor to column zero. The 12-pixel indent remains reserved for implicit
 wrapping. The focused trv2 test passed 185 checks, including empty lines.
+
+## PC entrance selector switch sound
+
+The PC34 selector now requests the native switch sample after the selection
+loop, at source volume 3. Authentic PC boot media use the existing Sound
+Blaster bank path. A focused production-path check covers the PC request
+and the separate Atari ownership. Physical audio timing remains unmeasured.

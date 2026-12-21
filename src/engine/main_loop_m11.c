@@ -5529,10 +5529,24 @@ static int m11_play_redmcsb_entrance_transition_impl(
                         g_m11_selector_music->audio, 0);
             }
         }
-        if (amigaReceiptValid && command.audio_request_ready &&
+        if (command.audio_request_ready &&
             step.kind == ENTRANCE_COMPAT_SOURCE_EVENT_SWITCH_SOUND) {
-            (void)M11_Audio_EmitSourceSoundIndex(
-                &gameView->audioState, command.audio_sound_index);
+            if (!amigaReceiptValid && mediaReceipt->platform ==
+                    DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
+                (!strcmp(gameView->bootAssetMd5,
+                         "fa6b1aa29e191418713bf2cda93d962e") ||
+                 !strcmp(gameView->bootAssetMd5,
+                         "f934d97e43e1ba6e5159839acbcd0611"))) {
+                /* SELECTOR.C:934,1026 owns the PC34 switch sample and
+                 * Sound Blaster gain. The bank remains loader-owned. */
+                (void)M11_Audio_PlayDm1Pc34SoundBlaster(
+                    &gameView->audioState, gameView->assetLoader.ownedBuffer,
+                    gameView->assetLoader.ownedBufferSize,
+                    command.audio_sound_index, (int)command.audio_volume);
+            } else {
+                (void)M11_Audio_EmitSourceSoundIndex(
+                    &gameView->audioState, command.audio_sound_index);
+            }
         }
         {
             unsigned int delayMs;

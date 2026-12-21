@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Play the DM1 PC entrance selector switch through its native sound bank.
+
+- Draw source-backed enchantment auras for DM2 DOS squad figures.
+
 - Draw the DM2 DOS character-sheet option pictures in their source positions.
 
 - Preserve the previous DM1 PC message row lifetime on an explicit line feed.

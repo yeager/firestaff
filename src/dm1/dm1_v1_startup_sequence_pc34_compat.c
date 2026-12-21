@@ -5507,10 +5507,21 @@ int dm1_v1_startup_entrance_render_audio_command_pc34(
             break;
         case ENTRANCE_COMPAT_SOURCE_EVENT_DRAW_ENTRANCE_SCREEN:
         case ENTRANCE_COMPAT_SOURCE_EVENT_WAIT_FOR_INPUT:
-        case ENTRANCE_COMPAT_SOURCE_EVENT_SWITCH_SOUND:
         case ENTRANCE_COMPAT_SOURCE_EVENT_PRE_OPEN_DELAY:
             command.render_kind =
                 DM1_V1_STARTUP_ENTRANCE_RENDER_CLOSED_DOORS_PC34;
+            break;
+        case ENTRANCE_COMPAT_SOURCE_EVENT_SWITCH_SOUND:
+            command.render_kind =
+                DM1_V1_STARTUP_ENTRANCE_RENDER_CLOSED_DOORS_PC34;
+            /* SELECTOR.C:934,1026 loads graphic 672 and requests the
+             * switch at volume 3, 6000 Hz after the selection loop.
+             * Other media use their own audio owners. */
+            if (media_receipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34) {
+                command.audio_request_ready = 1;
+                command.audio_sound_index = 1;
+                command.audio_volume = 3U;
+            }
             break;
         case ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP:
             command.render_kind =

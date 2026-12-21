@@ -3534,6 +3534,52 @@ static int dos_squad_backdrop_matches_source(
     return opaque > 1000 && matched == opaque;
 }
 
+/* SKWINDOS/dm2bya.cpp:2494-2505 selects a 4x4 aura sheet,
+ * with direction in X and game tick in Y. Check the original DOS
+ * materials and clipped placement without extracting game data. */
+static int dos_squad_aura_assets_match_source(DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    static const int expected[4][4] = {
+        {232, 62, 0, 0}, {296, 62, 0, 0},
+        {296, 86, 0, 2}, {232, 86, 0, 2}
+    };
+    if (!loader) return 0;
+    for (int relative = 0; relative < 4; ++relative) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx = 0, sy = 0;
+        if (!dm2_v1_boot_query_blit_rect_details(profile,
+                (uint16_t)(0x53 + relative), 21, 21, &rect, &sx, &sy) ||
+            rect.x != expected[relative][0] ||
+            rect.y != expected[relative][1] ||
+            rect.w != 21 || rect.h != 19 ||
+            sx != expected[relative][2] || sy != expected[relative][3])
+            return 0;
+    }
+    for (int field = 0; field < 7; ++field) {
+        DM2_V1_GdatImageMetadata metadata;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16], *pixels;
+        uint32_t hash = 0u;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_metadata(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field, &metadata) ||
+            metadata.bits_per_pixel != 4u ||
+            !dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field, palette, &hash) ||
+            !hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field,
+            &width, &height, &format);
+        int valid = pixels && width == 84 && height == 84 &&
+            (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_IMG9);
+        dm2_v1_asset_free_pixels(pixels);
+        if (!valid) return 0;
+    }
+    return 1;
+}
+
 static int dos_squad_figures_match_source(
     DM2_V1_BootProfile *profile,
     const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
@@ -5639,6 +5685,13 @@ int main(int argc, char **argv)
     if (!dos_squad_backdrop_matches_source(
             (DM2_V1_BootProfile *)view.dm2BootProfile, 0, framebuffer)) {
         fputs("FAIL: DOS New Game F5 squad backdrop does not match GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_squad_aura_assets_match_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile)) {
+        fputs("FAIL: DOS squad aura source material or clipping differs\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
