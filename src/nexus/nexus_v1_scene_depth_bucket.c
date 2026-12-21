@@ -109,6 +109,34 @@ int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     return 1;
 }
 
+int nexus_v1_scene_bounds_dispatch(const uint8_t *ram, size_t size, int verified,
+    uint32_t context_address, uint32_t frame_address, uint32_t stack_word,
+    Nexus_V1_SceneBoundsDispatch *dispatch)
+{
+    size_t context_offset, frame_offset;
+    uint32_t target, mode;
+    Nexus_V1_SceneBoundsDispatch result = {0};
+    if (!verified || !ram || size != 0x100000u || !dispatch ||
+        !bounds_span(context_address, 52, &context_offset)) return 0;
+    target = context_long(ram + context_offset + 44);
+    mode = context_long(ram + context_offset + 48) & UINT32_C(0xff000000);
+    if (target && (mode == 0 || mode == UINT32_C(0x01000000))) {
+        result.invoke = 1;
+        result.target = target;
+        result.argument4 = context_address;
+        if (mode == 0) {
+            if (!bounds_span(frame_address, 16, &frame_offset)) return 0;
+            result.argument5 = context_long(ram + frame_offset + 8);
+            result.argument6 = context_long(ram + frame_offset + 4);
+            result.argument7 = context_long(ram + frame_offset + 12);
+        } else {
+            result.argument5 = stack_word;
+        }
+    }
+    *dispatch = result;
+    return 1;
+}
+
 int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified,
     int32_t lower_a, int32_t lower_b, int32_t upper_a, int32_t upper_b)
 {

@@ -5494,3 +5494,11 @@ It checks that the upper result includes the first upper candidate. The
 second upper candidate is absent from these register snapshots, so this
 capture does not independently establish the full upper selection. The
 retail instruction replay checks both candidates.
+
+The optional bounds callback at 06089DFE..06089E2C is decoded by
+`nexus_v1_scene_bounds_dispatch`. It preserves the four callback arguments
+and distinguishes the frame record, stack word, and skipped call paths.
+`verify_nexus_bounds_dispatch_sh2.py` compares these paths against the
+retail instructions using the pinned Ymir work RAM image. Conditional
+cases change only the callback and mode fields. The helper resolves the
+call and does not execute the callback or establish the enclosing traversal.

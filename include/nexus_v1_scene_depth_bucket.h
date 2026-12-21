@@ -20,6 +20,16 @@ int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t argument5,
     uint32_t argument6);
+/* Resolve the optional bounds callback at 06089DFE..06089E2C.
+ * The frame supplies the R9 record and the word at the caller's stack
+ * pointer. A skipped callback is a successful result with invoke == 0. */
+typedef struct {
+    uint32_t target, argument4, argument5, argument6, argument7;
+    int invoke;
+} Nexus_V1_SceneBoundsDispatch;
+int nexus_v1_scene_bounds_dispatch(const uint8_t *ram, size_t size, int verified,
+    uint32_t context_address, uint32_t frame_address, uint32_t stack_word,
+    Nexus_V1_SceneBoundsDispatch *dispatch);
 /* Store the signed lower and upper endpoint selections at 060970C0/C4,
  * matching 060899E32..060899E8C. The caller supplies the two lower
  * candidates and the two upper candidates from the live traversal. */
