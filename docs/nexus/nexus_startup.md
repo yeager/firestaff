@@ -5102,3 +5102,8 @@ The fourth background setup is projected through 06037EDC, including
 its VRAM clears, priority and cycle-pattern table copy. Four SH-2
 comparisons cover the combined second through fourth setup. The remaining
 color, display and transfer calls follow this boundary.
+
+The platform color selections and interrupt initialization have separate
+SH-2 comparisons. The color projection preserves unrelated ratio bytes.
+The interrupt projection initializes the bookkeeping and the VDP1 command
+area. The intervening command-table initialization remains to be joined.

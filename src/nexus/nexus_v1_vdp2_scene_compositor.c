@@ -462,6 +462,41 @@ int nexus_v1_scene_init_platform_fourth_background(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *ram, size_t size,
+    int verified)
+{
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 06085C94(5,16) selects the color mode. The four 06085E94
+     * calls select the calculation modes and their ratio bytes. */
+    ram[0x96164] = 5;
+    uint16_t control = (uint16_t)((bus_word(ram + 0x96170U) & 0xfcbfU) | 0x0040U);
+    ram[0x96170] = (uint8_t)(control >> 8);
+    ram[0x96171] = (uint8_t)control;
+    ram[0x96182] = 16;
+    ram[0x96183] = 0;
+    ram[0x96184] = ram[0x96185] = 16;
+    ram[0x961a4] |= 0x90U;
+    return 1;
+}
+
+int nexus_v1_scene_init_platform_interrupts(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    /* 06023BF2 and 06023E52 initialize the interrupt bookkeeping. */
+    memset(ram + 0x79678U, 0, 0x14U);
+    ram[0x7967b] = 1;
+    ram[0x7968b] = 6;
+    memset(ram + 0x79794U, 0, 8);
+    ram[0x7979b] = 28;
+    ram[0x79683] = 1;
+    for (unsigned i = 0x7c000U; i < 0x7d000U; i += 2) {
+        vram[i] = 0x0f; vram[i + 1] = 0;
+    }
+    return 1;
+}
+
 int nexus_v1_scene_request_framebuffer(uint8_t *ram, size_t size, int verified)
 {
     if (!ram || size != 0x100000U || !verified) return 0;

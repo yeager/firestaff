@@ -131,6 +131,16 @@ int nexus_v1_scene_init_platform_fourth_background(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
     size_t vdp1_vram_size);
 
+/* Apply the four color selections at 06037F2C..06037F4A. */
+int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Apply the two platform interrupt and VDP1 command setup calls at
+ * 06037F4C..06037F56. */
+int nexus_v1_scene_init_platform_interrupts(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
