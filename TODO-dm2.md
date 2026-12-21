@@ -5184,6 +5184,21 @@ real-media regression covers one already visible alcove item. Neither test
 locates the photographed scene or proves whether its blue graphic comes from
 an ornament or an item pass.
 
+A read-only DOS map-style-2 pose scan found a possible investigation lead at
+map 0 `(1,1,north)`: wall `(0,1)` has DB3 handle `0x4c00`, DB2 handle
+`0x4969` (W2 `0x02e2`), four DB6 records and one DB9 record. A temporary
+ornament trace at that pose included left rectangles `(0,0,31,136)` and
+`(0,0,98,136)`; successive direct-pose frames followed a four-frame cycle.
+A normal walked capture of the same reported pose showed a narrow left strip.
+The probe was removed. It does not identify the user's saved pose or prove a
+renderer defect. SKProject `SkWinCore.cpp:9475-9616` and Firestaff's
+`dm2_v1_skproject_query_0cee_1a46_ext_impl` agree on the tick-based
+resuscitation-actuator frame-selection branch. The authentic DB3 record has
+W2 `0x027e`, W4 `0x1084` (once-only set), and wall-GFX ordinal 1 selects
+GDAT index 91 with animation field `0x0004`; the observed four-frame cadence
+therefore follows the source selector. Compare occlusion and an aligned
+original-executable capture before changing this path.
+
 ## Floor-item creature admission
 
 The live ordinary-item gate now follows SKProject
