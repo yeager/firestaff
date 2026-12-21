@@ -5598,6 +5598,14 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The second glyph has its own live frame. Release the wrapper
+         * owner after its JSR so the qualified glyph owner can resume. */
+        if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
+            !b->startup_far_source.jp && h->cpu.pc==0xa319u &&
+            h->cpu.sp==0xdbu && h->bus.mpr[5]==0x71u &&
+            lus_us_caller_outer(&h->bus) && gr_word(&h->bus,0x21dc,0x5e7au) &&
+            gr_word(&h->bus,0x2001,0xd1d0u) && gr_word(&h->bus,0x2003,0x5e63u))
+            b->startup_us_display_caller=false;
         if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
@@ -7004,6 +7012,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
             (theron_v1_startup_4e2c_pixel_frame(&h->bus) ||
+             (theron_v1_startup_low_jp_48_bitmap_frame(&h->bus) && h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xb9ccu) ||
              (theron_v1_startup_jp_shape_frame(&h->bus) &&
               (h->cpu.pc==0xb959u || (h->cpu.pc>=0xb9a1u && h->cpu.pc<=0xba49u) ||
                theron_v1_selected_bitmap_tail_owns(&b->startup_bitmap_source,&h->bus,&h->cpu))))) {

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the second US glyph caller
+
+Original-media tests cover JP $C141 and $B9A1 and the second US
+$A319 caller. Strict replay stops at JP $44FB frame 3378 and US $5E7B
+frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate the JP pixel and initialization continuations
 
 Original-media tests cover JP $C141 and $B8C3/$B985 handoffs.

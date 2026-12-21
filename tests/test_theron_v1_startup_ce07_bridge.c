@@ -666,6 +666,24 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                         route->remaining=0;
                         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
                         assert(rh->cpu.pc==0xb9a1u && rh->cpu.sp==0xe4u);
+                        assert(theron_v1_selected_pixel_read(raw,len,md5,&route->startup_pixel_source));
+                        TheronV1ColdCpu pixel=rh->cpu;
+                        uint8_t pixel_ram[8192]; memcpy(pixel_ram,ram,sizeof pixel_ram);
+                        assert(theron_v1_startup_low_jp_48_bitmap_frame(&rh->bus));
+                        ram[0x1ed]^=1u;
+                        assert(!theron_v1_startup_low_jp_48_bitmap_frame(&rh->bus));
+                        ram[0x1ed]^=1u;
+                        unsigned pk=0;
+                        while(rh->cpu.pc!=0xb9cdu && pk++<100u) {
+                            route->remaining=0;
+                            int rr=theron_v1_native_boot_bridge_step(route,1000);
+                            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                                "pixel low48 pc=%04x sp=%02x result=%d\n",rh->cpu.pc,rh->cpu.sp,rr);
+                            assert(rr==THERON_BOOT_BRIDGE_STEP);
+                        }
+                        assert(pk<100u && rh->cpu.sp==0xe4u);
+                        rh->cpu=pixel; memcpy(ram,pixel_ram,sizeof pixel_ram);
+
                         /* The empty descriptor branch restores the saved
                          * zero-page pointer through the timed $B985 transfer. */
                         rh->cpu=bitmap; memcpy(ram,bitmap_ram,sizeof bitmap_ram);
@@ -1574,7 +1592,22 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
         }
         assert(n<100000u && rh->cpu.sp==0xdbu && route->startup_us_display_caller);
-        route->startup_us_display_caller=false;
+        /* The strict US replay arrives here with the $457D/$D15C
+         * outer frame, not the $D1CD display frame. The caller must
+         * hand off before the first instruction of the second glyph. */
+        assert(lus_us_caller_outer(&rh->bus) && gr_us_display_live_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        assert(!gr_us_display_live_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        TheronV1ColdCpu saved_cpu=rh->cpu;
+        uint8_t saved_stack[256]; memcpy(saved_stack,ram+0x100,256);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(!route->startup_us_display_caller && rh->cpu.pc==0xa2feu &&
+               rh->cpu.sp==0xd9u && (route->remaining==24u || route->remaining==96u));
+        assert(ram[0x1da]==0x1au && ram[0x1db]==0xa3u);
+        rh->cpu=saved_cpu; memcpy(ram+0x100,saved_stack,256);
+        route->remaining=0; route->startup_us_display_caller=false;
         /* Independently check the wrapper epilogue after the glyph returns.
          * The gateway above remains a separate ownership boundary. */
         ram[0x1e2]=0xcd; ram[0x1e3]=0xd1;
