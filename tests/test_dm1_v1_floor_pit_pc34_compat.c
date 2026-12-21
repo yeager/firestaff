@@ -83,6 +83,40 @@ int main(void)
     expect_int("at.null",
                dm1_v1_floor_pit_render_plan_at_pc34(0, 0), 0);
 
+    {
+        static const int visible[4][3] = {
+            {55,56,55}, {53,54,53}, {51,52,51}, {49,50,49}
+        };
+        static const int hidden[3][3] = {
+            {61,62,61}, {59,60,59}, {57,58,57}
+        };
+        for (int forward = 0; forward <= 3; ++forward) {
+            for (int side = -1; side <= 1; ++side) {
+                int graphic = -1;
+                const int* frame = 0;
+                expect_int("media009.visible",
+                    dm1_v1_floor_pit_media009_plan_pc34(
+                        forward, side, 0x48, &graphic, &frame), 1);
+                expect_int("media009.visible.graphic", graphic, visible[forward][side+1]);
+                expect_int("media009.frame.top", frame ? frame[2] : -1,
+                           (int[]){124,93,77,66}[forward]);
+                expect_int("media009.hidden",
+                    dm1_v1_floor_pit_media009_plan_pc34(
+                        forward, side, 0x4c, &graphic, &frame), forward < 3);
+                if (forward < 3)
+                    expect_int("media009.hidden.graphic", graphic, hidden[forward][side+1]);
+            }
+        }
+        {
+            int graphic;
+            const int* frame;
+            expect_int("media009.outer", dm1_v1_floor_pit_media009_plan_pc34(
+                3, 2, 0x48, &graphic, &frame), 0);
+            expect_int("media009.closed", dm1_v1_floor_pit_media009_plan_pc34(
+                1, 0, 0x40, &graphic, &frame), 0);
+        }
+    }
+
     printf("# passed=%d failed=%d\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

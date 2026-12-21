@@ -68574,6 +68574,17 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         if (!dm1_v1_floor_pit_square_draws_pc34(cell.square)) {
             continue;
         }
+        if (m11_is_dm1_media009(state)) {
+            int graphic;
+            const int* frame;
+            /* MEDIA009 F0116..F0127 select G0140..G0151 and M754..M767.
+             * The later PC34 C-zone plan has an extra D3 outer lane. */
+            if (dm1_v1_floor_pit_media009_plan_pc34(
+                    plan.relForward, plan.relSide, cell.square, &graphic, &frame))
+                (void)m11_dm1_media009_blit(state, (unsigned)graphic, frame,
+                    plan.relSide > 0, framebuffer, fbW, fbH);
+            continue;
+        }
         if (dm1_v1_floor_pit_square_uses_invisible_pc34(cell.square)) {
             if (!plan.hasInvisibleBlit) {
                 continue;

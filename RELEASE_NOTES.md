@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Use native MEDIA009 floor-pit graphics for DM1 Atari and Amiga.
+
 - Preserve the DM2 FM Towns normal name color during champion selection.
 
 - Bind the DM2 FM Towns HUD selection to the source event hero.

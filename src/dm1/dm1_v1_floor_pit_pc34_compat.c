@@ -2,6 +2,20 @@
 
 #include <string.h>
 
+#include "firestaff/dm1/v1/G0140_pc34_compat.h"
+#include "firestaff/dm1/v1/G0141_pc34_compat.h"
+#include "firestaff/dm1/v1/G0142_pc34_compat.h"
+#include "firestaff/dm1/v1/G0143_pc34_compat.h"
+#include "firestaff/dm1/v1/G0144_pc34_compat.h"
+#include "firestaff/dm1/v1/G0145_pc34_compat.h"
+#include "firestaff/dm1/v1/G0146_pc34_compat.h"
+#include "firestaff/dm1/v1/G0147_pc34_compat.h"
+#include "firestaff/dm1/v1/G0148_pc34_compat.h"
+#include "firestaff/dm1/v1/G0149_pc34_compat.h"
+#include "firestaff/dm1/v1/G0150_pc34_compat.h"
+#include "firestaff/dm1/v1/G0151_pc34_compat.h"
+
+
 /* ReDMCSB DEFS.H lines 2332-2346 define the PC34 floor-pit graphics and
  * lines 4197-4208 define the matching floor-pit zones.  DUNGEON.C F0172
  * line 2629 sets M554 only for MASK0x0008_PIT_OPEN; closed pits render as
@@ -83,6 +97,30 @@ int dm1_v1_floor_pit_render_plan_pc34(
         }
     }
     return 0;
+}
+
+int dm1_v1_floor_pit_media009_plan_pc34(
+    int relForward, int relSide, int square,
+    int* graphicIndex, const int** frame)
+{
+    typedef const int* (*FrameGetter)(void);
+    static const FrameGetter frames[4][3] = {
+        {dm1_v1_g0140_table_pc34, dm1_v1_g0141_table_pc34, dm1_v1_g0142_table_pc34},
+        {dm1_v1_g0143_table_pc34, dm1_v1_g0144_table_pc34, dm1_v1_g0145_table_pc34},
+        {dm1_v1_g0146_table_pc34, dm1_v1_g0147_table_pc34, dm1_v1_g0148_table_pc34},
+        {dm1_v1_g0149_table_pc34, dm1_v1_g0150_table_pc34, dm1_v1_g0151_table_pc34},
+    };
+    int invisible;
+    if (!graphicIndex || !frame || relForward < 0 || relForward > 3 ||
+        relSide < -1 || relSide > 1 || !dm1_v1_floor_pit_square_draws_pc34(square))
+        return 0;
+    invisible = dm1_v1_floor_pit_square_uses_invisible_pc34(square);
+    /* F0116..F0127 do not draw an invisible D3 pit. */
+    if (invisible && relForward == 3) return 0;
+    *graphicIndex = (invisible ? 57 + (2 - relForward) * 2 :
+                                 49 + (3 - relForward) * 2) + (relSide == 0);
+    *frame = frames[3 - relForward][relSide + 1]();
+    return 1;
 }
 
 int dm1_v1_floor_pit_square_draws_pc34(int square)

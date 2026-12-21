@@ -9499,3 +9499,11 @@ after the ordinary floor ornament, using the F0172/F0315 scent window and
 F0108's native bitmap orientation. Focused tests cover the window, newest
 matching scent, map and square boundaries. Matched original-frame pixels
 remain unverified.
+
+## MEDIA009 floor pits (2026-12-21)
+
+DM1 Atari ST and legacy big-endian Amiga now select the source G0140–G0151
+frames and M754–M767 graphics for open floor pits. The later PC34 C-zone
+layout is unchanged. The focused test covers visible and invisible pits at
+all supported depths and sides, including the absent invisible D3 bitmap.
+Matched original viewport pixels remain unverified.
