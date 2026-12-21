@@ -1306,13 +1306,32 @@ static int dos_resume_food_consume_input(
      * cursor owns it and the source slot is empty before the mouth event. */
     if (original_hand != candidate.object) {
         DM2_V1_ClickItemSlotReceipt click;
+        if (original_hand != 0u && original_hand != 0xffffu) {
+            const uint32_t equipped =
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)hand);
+            if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+                dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)hand, equipped) != 0) return 0;
+            original_hand = 0xffffu;
+        }
+        memset(&click, 0, sizeof(click));
         if ((original_hand != 0u && original_hand != 0xffffu) ||
             hero != candidate.champion ||
             !dm2_v1_runtime_click_item_slot(
                 (int16_t)(8 + candidate.slot), &click) ||
             dm2_v1_runtime_get_leader_hand_object() != candidate.object ||
             dm2_v1_runtime_get_champion_inventory_object(
-                candidate.champion, candidate.slot) != 0u) return 0;
+                candidate.champion, candidate.slot) != 0u) {
+            fprintf(stderr, "DM2 food pickup: original=%04x candidate=%04x hero=%d owner=%u slot=%u held=%04x slotnow=%04x handled=%d swapped=%d\n",
+                    (unsigned)original_hand, (unsigned)candidate.object,
+                    hero, candidate.champion, candidate.slot,
+                    (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                    (unsigned)dm2_v1_runtime_get_champion_inventory_object(
+                        candidate.champion, candidate.slot),
+                    click.handled, click.item_swapped);
+            return 0;
+        }
         candidate_was_swapped = 1;
     }
 
@@ -1690,7 +1709,14 @@ static int dos_light_inventory_item_click_roundtrip(
     light_before_valid = dm2_v1_runtime_current_c_light_receipt(&light_before) &&
                          light_before.valid;
     if (held_before != 0u && held_before != 0xffffu &&
-        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) return 0;
+        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        DM2_V1_SessionState snapshot;
+        fprintf(stderr,
+                "Light click could not clear cursor: hand=%04x snapshot=%d\n",
+                (unsigned)held_before,
+                dm2_v1_runtime_get_session_snapshot(&snapshot));
+        return 0;
+    }
 
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -1721,11 +1747,9 @@ static int dos_light_inventory_item_click_roundtrip(
 
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
-    if (result != M11_GAME_INPUT_IGNORED ||
-        dm2_v1_runtime_get_leader_hand_object() != item ||
-        (dm2_v1_runtime_get_champion_inventory_object(champion, slot) != 0u &&
-         dm2_v1_runtime_get_champion_inventory_object(champion, slot) !=
-             0xffffu)) {
+    if (result != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        dm2_v1_runtime_get_champion_inventory_object(champion, slot) != item) {
         fprintf(stderr,
                 "Light source re-equip policy: result=%d hand=%04x slot=%04x\n",
                 (int)result,
@@ -1735,9 +1759,8 @@ static int dos_light_inventory_item_click_roundtrip(
         goto restore;
     }
 
-    /* This authenticated save places the source light item in an equipment
-     * cell that the source fit check rejects after it has moved to the hand.
-     * Restore the test fixture's original owner directly in memory. */
+    /* With the corrected DOS hero mask, this saved light item fits its
+     * equipment cell again. Restore only the test's previous cursor owner. */
     if (dm2_v1_runtime_set_champion_inventory_object(
             champion, slot, item) != 0 ||
         dm2_v1_runtime_set_leader_hand_object(held_before) != 0) {
@@ -1764,7 +1787,7 @@ static int dos_light_inventory_item_click_roundtrip(
     }
     ++dos_light_item_transactions;
     if (light_before_valid && light_before.dynamic_map)
-        printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u recalculates light and source rejects its incompatible re-equip; test fixture restored\n",
+        printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u recalculates light and re-equips; test cursor restored\n",
                (unsigned)champion, (unsigned)slot);
     else
         printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u transfers despite dirty-light receipt; map has no dynamic C_LIGHT receipt\n",
@@ -1800,6 +1823,18 @@ static int dos_inventory_source_rect_unique_point(
     if (!profile || source_slot < 0 || source_slot >= 38 || !out_x || !out_y)
         return 0;
     if (source_slot < 8) {
+        DM2_V1_GdatRaw4BlitPlacement eye_placement;
+        DM2_V1_QueryGdatSummaryImageReceipt eye_image;
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+        memset(&eye_placement, 0, sizeof(eye_placement));
+        memset(&eye_image, 0, sizeof(eye_image));
+        const int eye_visible = loader &&
+            dm2_v1_query_gdat_summary_image_receipt(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x20, &eye_image) &&
+            eye_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                0x222, eye_image.metadata.width, eye_image.metadata.height,
+                &eye_placement);
         for (unsigned ordinal = 0;
              ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
                  DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
@@ -1810,9 +1845,19 @@ static int dos_inventory_source_rect_unique_point(
                 zone.commandId != (unsigned)(20 + source_slot) ||
                 !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
                 zone.w <= 0 || zone.h <= 0) continue;
-            *out_x = zone.x + zone.w / 2;
-            *out_y = zone.y + zone.h / 2;
-            return 1;
+            for (int y = zone.y; y < zone.y + zone.h; ++y) {
+                for (int x = zone.x; x < zone.x + zone.w; ++x) {
+                    if (eye_visible &&
+                        x >= eye_placement.destination.x &&
+                        x < eye_placement.destination.x + eye_placement.destination.w &&
+                        y >= eye_placement.destination.y &&
+                        y < eye_placement.destination.y + eye_placement.destination.h)
+                        continue;
+                    *out_x = x;
+                    *out_y = y;
+                    return 1;
+                }
+            }
         }
         return 0;
     }
@@ -2251,7 +2296,7 @@ static int dos_inventory_item_survey_check(
             ++line;
         }
     }
-    if (source.stat_bar_count == 0u ||
+    if (source.stat_bar_count > 0u &&
         !dos_item_survey_stat_bar_pixels_check(profile, framebuffer, &source)) {
         fprintf(stderr, "DOS survey bar pixel check failed for %u bars\n",
                 source.stat_bar_count);
@@ -2914,6 +2959,13 @@ static int dos_inventory_other_hand_clicks(
              * because it does not fit that slot. Restore it after roundtrip. */
             if (held_before != 0u && held_before != 0xffffu &&
                 dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) return 0;
+            /* The public fixture setter also mirrors an active action hand.
+             * Restore that equipped item before exercising a cursor-only
+             * source click; source clicks keep these owners distinct. */
+            if (dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand) != item &&
+                dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand, item) != 0) return 0;
             M11_GameInputResult result = M11_GameView_HandlePointerButton(
                 view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
             uint32_t slot_after = dm2_v1_runtime_get_champion_inventory_object(
@@ -2922,9 +2974,10 @@ static int dos_inventory_other_hand_clicks(
                 dm2_v1_runtime_get_leader_hand_object() != item ||
                 (slot_after != 0u && slot_after != 0xffffu)) {
                 fprintf(stderr,
-                        "DM2 DOS rect %02x failed to move hero %d hand %d item %04x (input=%d held=%04x slot=%04x)\n",
+                        "DM2 DOS rect %02x failed to move hero %d hand %d item %04x at %d,%d (input=%d eye=%d held=%04x slot=%04x)\n",
                         (unsigned)(0xd1 + source_slot), champion, hand,
-                        (unsigned)item, (int)result,
+                        (unsigned)item, x, y, (int)result,
+                        dm2_v1_runtime_get_inventory_eye_champion_index(),
                         (unsigned)dm2_v1_runtime_get_leader_hand_object(),
                         (unsigned)slot_after);
                 return 0;

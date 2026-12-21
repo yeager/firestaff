@@ -67580,8 +67580,8 @@ set_tests_properties(test_dm2_v1_dos_sksave1_wield_retail_stats_hit_real_media P
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;in-memory;retail-stats-fixture")
 
-add_executable(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
-    tests/test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media.c)
+add_executable(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media
+    tests/test_dm2_v1_dos_saved_fireball_hit_fixture_real_media.c)
 add_executable(test_dm2_v1_dos_sksave1_moverec_caii_real_media
     tests/test_dm2_v1_dos_sksave1_moverec_caii_real_media.c)
 target_include_directories(test_dm2_v1_dos_sksave1_moverec_caii_real_media PRIVATE
@@ -67599,20 +67599,20 @@ set_tests_properties(test_dm2_v1_dos_sksave1_moverec_caii_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
     LABELS "tier2;dm2;dos;resume;creature;real-media;in-memory")
-target_include_directories(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+target_include_directories(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+target_link_libraries(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
     firestaff_dm2)
 if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PRIVATE
+    target_compile_options(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PRIVATE
         -Wall -Wextra -Werror -O2)
 endif()
-add_test(NAME test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media
-    COMMAND test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media)
-set_tests_properties(test_dm2_v1_dos_sksave1_fireball_hit_fixture_real_media PROPERTIES
+add_test(NAME test_dm2_v1_dos_saved_fireball_hit_fixture_real_media
+    COMMAND test_dm2_v1_dos_saved_fireball_hit_fixture_real_media)
+set_tests_properties(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     ENVIRONMENT
-        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
     LABELS "tier2;dm2;dos;resume;spell;fireball;creature;real-media;in-memory;strengthened-fixture")
 
 add_executable(test_dm2_v1_dos_sksave_archive_resume_real_media

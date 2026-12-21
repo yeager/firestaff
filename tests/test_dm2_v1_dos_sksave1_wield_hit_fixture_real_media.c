@@ -29,8 +29,6 @@ int main(int argc, char **argv)
     const char *save = getenv("FIRESTAFF_DM2_SKSAVE1");
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
-    DM2_V1_GameLoadMoverecCaiiReceipt activation;
-    DM2_V1_BootRuntimeInventoryReceipt swap;
     DM2_V1_CreatureScheduleReceipt schedule;
     DM2_V1_EngageCommandReceipt attack;
     DM2_V1_RuntimeWieldAttackReceipt wield;
@@ -40,7 +38,6 @@ int main(int argc, char **argv)
     int64_t xp_delta = 0;
     uint32_t changed_skills = 0u;
     int skill_changes = 0;
-    int original_map;
     DM2_V1_Hero saved_hero;
     uint32_t saved_random_seed;
     int ok = 0;
@@ -56,8 +53,6 @@ int main(int argc, char **argv)
         return 77;
     }
     memset(&launch, 0, sizeof(launch));
-    memset(&activation, 0, sizeof(activation));
-    memset(&swap, 0, sizeof(swap));
     memset(&schedule, 0, sizeof(schedule));
     memset(&attack, 0, sizeof(attack));
     memset(&wield, 0, sizeof(wield));
@@ -75,34 +70,21 @@ int main(int argc, char **argv)
     REQUIRE(candidate && candidate->party.heros_in_party >= 4,
             "SKSAVE1 party candidate");
     REQUIRE(dm2_v1_get_creature_at(&candidate->record_pools,
-                                  &candidate->dungeon, 25, 3, 3) == 0x1091,
-            "authentic map-25 DB4 target");
-    saved_hero = candidate->party.hero[3];
+                                  &candidate->dungeon, 3, 8, 11) == 0x1000,
+            "authentic map-3 DB4 target");
+    saved_hero = candidate->party.hero[0];
     saved_random_seed = candidate->source_random_seed;
 
-    /* SKProject c_moverec.cpp:980-984 can activate a moved nonstatic DB4.
-     * Invoke that existing candidate owner with the authentic record and
-     * restore its map before commit. This is an explicit test fixture, not
-     * a claim that the saved campaign has already triggered that move. */
-    original_map = candidate->current_map;
-    REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(
-                candidate, 25), "candidate map-25 context");
-    REQUIRE(dm2_v1_game_load_runtime_session_candidate_activate_moverec_caii(
-                candidate, 0x1091, 3, 3, &activation) &&
-            activation.valid && activation.allocation_performed,
-            "source moverec CAII activation");
-    REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(
-                candidate, original_map), "candidate map restore");
     if (retail_stats)
-        REQUIRE(memcmp(&candidate->party.hero[3], &saved_hero,
+        REQUIRE(memcmp(&candidate->party.hero[0], &saved_hero,
                        sizeof(saved_hero)) == 0 &&
                 candidate->source_random_seed == saved_random_seed,
-                "CAII activation changed saved hero or RNG seed");
+                "retail candidate changed saved hero or RNG seed");
 
-    /* The default fixture strengthens hero 3 in memory. The retail-stat mode
+    /* The default fixture strengthens hero 0 in memory. The retail-stat mode
      * retains all saved hero values. Both keep the original archive read-only. */
     if (!retail_stats) {
-        DM2_V1_Hero *hero = &candidate->party.hero[3];
+        DM2_V1_Hero *hero = &candidate->party.hero[0];
         for (int ability = 0; ability < DM2_NUM_ABILITIES; ++ability) {
             hero->ability[ability][0] = 100;
             hero->ability[ability][1] = 100;
@@ -115,43 +97,40 @@ int main(int argc, char **argv)
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile),
             "SKSAVE1 commit");
 
-    REQUIRE(dm2_v1_boot_runtime_swap_inventory_slot(
-                launch.profile, 2, 7, &swap) && swap.status,
-            "retail inventory hand swap");
-    dm2_v1_runtime_set_position(25, 3, 4, 0);
-    REQUIRE(dm2_v1_runtime_query_creature_at(25, 3, 3,
-                &before.record_handle) && before.record_handle == 0x1091,
+    dm2_v1_runtime_set_position(3, 8, 10, 2);
+    REQUIRE(dm2_v1_runtime_query_creature_at(3, 8, 11,
+                &before.record_handle) && before.record_handle == 0x1000,
             "active DB4 cell");
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1091, &before) &&
-            before.caii_slot != 255 && before.hp > 2,
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &before) &&
+            before.caii_slot != 255 && before.hp == 10261,
             "active damageable DB4 receipt");
     for (int skill = 0; skill < 20; ++skill)
         REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(
-                    3, (uint8_t)skill, &skill_before[skill]),
+                    0, (uint8_t)skill, &skill_before[skill]),
                 "pre-attack hero XP");
 
     /* The source 0x21/0x22 producer also binds the live think owner. */
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(25, 3, 3, &schedule) &&
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(3, 8, 11, &schedule) &&
             schedule.valid && schedule.enqueued,
             "pre-attack creature schedule");
     for (int cycle = 0;
-         cycle < 4 && dm2_v1_runtime_get_active_champion_index() != 3;
+         cycle < 4 && dm2_v1_runtime_get_active_champion_index() != 0;
          ++cycle)
         REQUIRE(dm2_v1_runtime_cycle_action_champion(),
-                "select WIELD hero 3");
-    REQUIRE(dm2_v1_runtime_get_active_champion_index() == 3 &&
-            dm2_v1_runtime_activate_action_hand(3, 0),
-            "hero 3 hand admission");
-    REQUIRE(dm2_v1_runtime_proceed_hand_command(0, &attack) &&
+                "select WIELD hero 0");
+    REQUIRE(dm2_v1_runtime_get_active_champion_index() == 0 &&
+            dm2_v1_runtime_activate_action_hand(0, 0),
+            "hero 0 hand admission");
+    REQUIRE(dm2_v1_runtime_proceed_hand_command(1, &attack) &&
             dm2_v1_runtime_last_wield_attack_receipt(&wield) &&
             wield.valid && wield.calculation_valid && wield.calculation_hit &&
             wield.final_damage == 2 && wield.hp_applied &&
             wield.skill_exp_awarded == 4 && wield.skill_exp_applied &&
-            wield.creature_record == 0x1091,
+            wield.creature_record == 0x1000,
             "positive source WIELD/CAII receipt");
     for (int skill = 0; skill < 20; ++skill) {
         REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(
-                    3, (uint8_t)skill, &skill_after[skill]),
+                    0, (uint8_t)skill, &skill_after[skill]),
                 "post-attack hero XP");
         if (skill_after[skill] > skill_before[skill]) {
             ++skill_changes;
@@ -162,27 +141,27 @@ int main(int argc, char **argv)
         xp_delta += (int64_t)skill_after[skill] - skill_before[skill];
     }
     /* SKProject c_hero.cpp:1178-1237 halves this saved combat window's
-     * four-XP award, scales it by map difficulty nine, then writes 18 to
+     * four-XP award, scales it by map difficulty ten, then writes 20 to
      * both the learned and aggregate skill entries. */
     REQUIRE(skill_changes == 2 && changed_skills == 0x21u &&
-            skill_after[0] - skill_before[0] == 18 &&
-            skill_after[5] - skill_before[5] == 18 && xp_delta == 36,
+            skill_after[0] - skill_before[0] == 20 &&
+            skill_after[5] - skill_before[5] == 20 && xp_delta == 40,
             "WIELD XP did not match live learned and aggregate skill deltas");
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1091, &pending) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &pending) &&
             pending.hp == before.hp && pending.pending_damage == 2,
             "source CAII damage accumulator");
 
     memset(&schedule, 0, sizeof(schedule));
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(25, 3, 3, &schedule) &&
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(3, 8, 11, &schedule) &&
             schedule.valid && schedule.enqueued,
             "post-hit creature think schedule");
     dm2_v1_runtime_tick();
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1091, &after) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &after) &&
             before.hp - after.hp == pending.pending_damage &&
             after.pending_damage == 0 &&
             dm2_v1_runtime_last_creature_damage_receipt(&wound) &&
             wound.valid && wound.wound_applied &&
-            wound.creature_record == 0x1091 &&
+            wound.creature_record == 0x1000 &&
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "think timer did not apply pending damage to DB4 HP");
 

@@ -1,8 +1,8 @@
 2026-12-19 DM2 DOS inventory-slot ownership: the slot swap now changes only
 the clicked hero slot and the cursor, including rollback. An authentic
 SKSAVE1 test covers an unrelated hero slot and a round-trip of the active
-action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
-the miss fixture explicitly equips its weapon. Full inventory click routing,
+action-hand slot; the corrected-save WIELD calculation and positive HP/XP
+fixtures pass. Full inventory click routing,
 other editions, and save/reload persistence remain open. Floor placement and
 alcove and keyhole transfers now have separate DOS cursor-ownership tests.
 DOS EN/FR authentic floor-placement tests now cover pre-mutation rejection
@@ -80,6 +80,11 @@ The separate strengthened SKSAVE1 fixture in DONE-dm2.md now proves a
 positive hit with creature HP and hero XP postconditions. A second fixture
 keeps the saved hero stats and RNG seed, and proves the same HP/XP outcome
 after in-memory CAII activation, hero selection, hand swap and party pose.
+The saved-state examples in this paragraph were decoded with the old DOS
+hero mask and are superseded. With the corrected mask, the authentic
+SKSAVE1 WIELD test verifies a damage-calculation hit but no applied HP;
+the separate retail-stat and strengthened fixtures hit already-active
+DB4 `0x1000` and verify HP/XP after only the party pose is moved in memory.
 Natural CAII activation and a continuous retail input/RNG trace remain open.
 
 2026-12-18 DM2 DOS inventory eye: mouse-down holds the source
@@ -1267,15 +1272,14 @@ high-defense records. Scheduling a think timer alone does not allocate CAII.
 The authentic SKSAVE0 push/pull body at map 11 `(7,10)` is not an activation
 witness: its AI flags are `0x0045` (bit 0 set), and its CAII byte stays `0xff`
 after arrow-1 movement, matching the `c_moverec.cpp:980-984` allocation gate.
-The positive-hit fixture explicitly invokes the source moverec activation on
-the authentic map-25 DB4 record in the retained in-memory candidate. Separate
-tests use strengthened and unchanged saved hero stats. An injected source
-`0x3c` timer now moves original SKSAVE1 DB4 `0x1106` from map 2 `(15,7)` to
-`(15,8)` through production `MOVE_RECORD_TO` and allocates its first CAII
-slot. The focused test proves the movement receipt, source-cell cut,
-unchanged HP and RNG seed, and CAII admission; it does not prove that a
-campaign event naturally queues this timer. Find that producer. Natural
-campaign activation, level-up and UI postconditions remain open.
+The earlier map-25 positive-hit and SKSAVE1 `0x1106` CAII-allocation
+fixtures used an incorrectly decoded save and are superseded by the
+corrected-mask evidence at the end of this file. The revised WIELD fixture
+hits an already-active authentic DB4 on map 3 with both retail and
+strengthened hero statistics. An injected source `0x3c` timer moves that
+already-active DB4 from `(8,11)` to `(8,10)` and retains its CAII slot.
+Find an authentic inactive nonstatic creature and a natural campaign timer
+producer to prove allocation. Level-up and UI postconditions remain open.
 
 Source anchors:
 `SKULLWIN/c_hero.cpp:232-430,1166-1360`,
@@ -2241,15 +2245,16 @@ Consume the authenticated live-missile source draw plan through the source
 post-cast viewport pixels and source order. The existing hit test alone proves
 gameplay state, not projectile rendering.
 
-2026-12-20 DOS live missile viewport-plan follow-up: the strengthened
-SKSAVE1 Fireball fixture has a valid center-tile DB14, but two neighboring
-DB4 roots in that loaded map have `0xffff` next links. The strict batched G1
+2026-12-20 DOS live missile viewport-plan follow-up (superseded fixture): the
+strengthened SKSAVE1 Fireball fixture used an incorrectly decoded save. Its
+apparent center-tile DB14 and two neighboring
+DB4 roots in that loaded map had `0xffff` next links. The strict batched G1
 snapshot rejects those cells and previously discarded the entire viewport
 missile plan. The viewport now snapshots each source-visible cell separately,
 keeps valid events, and marks the plan partial when a cell is rejected; the
-lower-level graph validator remains atomic. The DOS fixture proves that the
-Fireball reaches a source current-slot draw call at pass 20 while the plan is
-partial. The FMTowns current-slot and lower-level invalid-graph tests pass.
+lower-level graph validator remains atomic. The retired DOS fixture cannot
+prove that a correctly decoded Fireball reaches source pass 20. The FMTowns
+current-slot and lower-level invalid-graph tests pass.
 This is scheduling evidence only: the source `TEMP_PICST` image choice and
 transform are still needed before the missile becomes visible.
 
@@ -2382,9 +2387,11 @@ only hero 3's spell skill and mana in memory, then cast YA-FUL-IR toward DB4
 creature-impact receipt. Its authentic AI flags `0x0240` include
 `ABSORBS_MISSILE`; it is unsuitable for a Fireball damage fixture. A separate
 original DB4 `0x1012` takes the hit and queues damage in CAII, but its AI row
-has armor `0xff`, so the source think path does not wound it. A woundable
-original DB4 `0x1106` proves the DOS cast-to-impact-to-HP handoff in a
-strengthened in-memory fixture. An unmodified retail DOS successful cast,
+has armor `0xff`, so the source think path does not wound it. The later
+SKSAVE1 DB4 `0x1106` claim used an incorrectly decoded save and is invalid.
+The revised original-media SKSAVE3.bak fixture proves DOS cast-to-impact-to-HP
+against DB4 `0x1003` with a strengthened caster. An unmodified retail DOS
+successful cast,
 other creatures, and edition parity remain open. The distinct legacy
 draw-cache handoff is
 still unconnected: production leaves `g_dm2_projectile_drain_count` at zero
@@ -5355,17 +5362,16 @@ narrow no-creature fallback is retained. The Mac linked floor-pickup test now pa
 wall-ornament entries without F9 through the frame plan. Visible ornaments
 still require their exact source F9 material. Other Macintosh maps and
 original-executable pixel parity remain open.
-2026-12-20 live missile pixels: extend source-order drawing beyond the
-verified center-cell current-slot Fireball case. The creature replay branch,
+2026-12-20 live missile pixels: establish a corrected-save center-cell
+current-slot Fireball case and then extend source-order drawing. The creature
+replay branch,
 other tile passes, clipping and animation variants remain partial. Compare
 indexed/RGB output with an instrumented original executable before claiming
-full projectile or dungeon pixel parity. The two malformed neighboring DB4
-chains in DOS SKSAVE1 remain separate from this valid DB14 evidence.
-2026-12-21 replay-fixture probe: the authenticated DOS Fireball fixture draws
-one current-slot missile but places its woundable DB4 on the next tile, so it
-cannot verify creature-triggered replay pixels. Casting from the DB4 tile
-failed before missile creation. A test-only candidate move of that DB4 onto
-the caster tile was rejected by the destination-chain guard. No saved media
+full projectile or dungeon pixel parity. The old SKSAVE1 neighboring DB4
+chains do not establish valid current-slot DB14 evidence.
+2026-12-21 replay-fixture probe (superseded): the earlier DOS Fireball fixture
+used an incorrectly decoded save. Its current-slot and woundable DB4
+observations cannot verify creature-triggered replay pixels. No saved media
 was changed. Establish an admitted same-cell live missile/creature pose before
 enabling the recorded seven-slot replay calls in the painter.
 
@@ -5388,3 +5394,18 @@ plan has no equivalent complete pass. Implement that pass, then compare
 real M11 Resume framebuffer regions against the original DOS capture.
 This saved-game HUD finding does not identify the cause of the
 reported New Game dungeon artifacts.
+
+2026-12-21 DOS save-mask audit: SKWINDOS
+`src/dm2data.cpp:201` defines a 263-byte hero suppression mask. The four
+bytes at offsets 171–174 are `E0 FF FF 1F`; Firestaff's old zeroes decoded
+SKSAVE1's champion names and inventory incorrectly. The corrected mask
+restores TORHAM, BANE, SERI and EQUUS. The focused save-mask, SKSAVE archive,
+M11 New Game/Resume, WIELD hit, WIELD calculation/drop, active-creature
+moverec and saved Fireball HP-hit tests pass with revised fixtures. The
+earlier saved-creature CAII allocation and SKSAVE1 Fireball visual claims
+used creatures absent from the correctly decoded save and are invalid. The
+new original-media SKSAVE3.bak Fireball fixture proves HP 16 to 11 after a
+strengthened cast, but does not verify presented projectile pixels. Find a
+valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
+and an unmodified retail WIELD/Fireball hit. The photographed New Game
+artifacts remain unresolved.

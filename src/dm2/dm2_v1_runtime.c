@@ -5932,6 +5932,23 @@ static int dm2_runtime_spell_create_missile(
     /* Newly-created runtime timers use source index zero, matching the
      * queue's source-index contract and the STEP_MISSILE owner check. */
     dm2_runtime_record_wr16(rt, record + 6, 0u);
+    /* GAME_LOAD keeps a decoded pool beside the original c_map bytes.
+     * Reusing a free DB14 slot changes the pool record, but the raw slot
+     * still holds its saved payload. STEP_MISSILE checks both views of the
+     * timer backlink, so publish the new DB14 payload to the raw slot too. */
+    {
+        int raw_size = 0;
+        uint8_t *raw_record = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(dungeon,
+                (uint16_t)record_handle, NULL, NULL, &raw_size);
+        if (raw_record) {
+            if (raw_size < 8) {
+                if (out_failure_stage) *out_failure_stage = 8;
+                goto missile_cast_rollback;
+            }
+            memcpy(raw_record, record, 8u);
+        }
+    }
     if (out_record) *out_record = record_handle;
     if (out_object) *out_object = object;
     if (out_damage) *out_damage = (uint8_t)damage;
