@@ -67331,8 +67331,18 @@ set_tests_properties(test_dm2_v1_amiga_lzx_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
     LABELS "dm2;amiga;lzx;real-media;in-memory;skip-safe")
 
+# Data-free P41A bounds and event regression.
+add_executable(test_dm2_v1_p41a
+    tests/test_dm2_v1_p41a.c
+    src/dm2/dm2_v1_p41a.c)
+target_include_directories(test_dm2_v1_p41a PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_p41a PRIVATE -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_p41a COMMAND test_dm2_v1_p41a)
+
 # Opt-in: proves the real Amiga installer reaches the normal DM2 boot owner
-# from nested media in memory.  Copyrighted media stays user supplied and the
+# from nested media in memory. Copyrighted media stays user supplied and the
 # test cleanly skips unless FIRESTAFF_DM2_AMIGA_ROOT is configured.
 add_executable(test_dm2_v1_amiga_boot_real_media
     tests/test_dm2_v1_amiga_boot_real_media.c
