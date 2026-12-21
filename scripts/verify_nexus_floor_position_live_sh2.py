@@ -126,6 +126,18 @@ def main():
             raise ValueError(f"Scene node differs in case {i}: {encoded.raw.hex()} vs "
                              f"{bytes(machine.read(dest+j, 1) for j in range(28)).hex()} "
                              f"stack rotation {machine.read(stack+42, 2):04x}")
+    before = bytes(result)
+    for verified, parent_arg, x_arg, z_arg in ((0, parent, x, z), (1, 0, x, z),
+                                              (1, parent, 64, z), (1, parent, x, 64)):
+        if (native(source, len(dm), buf, len(memory), verified, parent_arg,
+                   C.create_string_buffer(bytes(node)), x_arg, z_arg, C.byref(result)) or
+                bytes(result) != before):
+            raise ValueError("Invalid live position was not rejected atomically")
+    invalid = C.create_string_buffer(20)
+    before = invalid.raw
+    result.rotation_offset = 3
+    if encode(C.create_string_buffer(bytes(node)), C.byref(result), invalid) or invalid.raw != before:
+        raise ValueError("Invalid rotation offset was not rejected atomically")
     print("PASS: 120 assembled floor positions match retail SH-2")
 
 
