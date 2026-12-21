@@ -4,6 +4,7 @@
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
@@ -47,6 +48,22 @@ typedef struct {
  * Hardware display state must describe the same title boundary. The seed
  * images remain unchanged, and failure preserves the previous session. */
 int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
+    const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
+    uint32_t position_address, uint32_t pool_base, uint32_t directory_base,
+    const Nexus_V1_TitleGridMeshLayout *layout,
+    const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
+/* Install from the completed platform bootstrap and its matching VDP1 image.
+ * The caller supplies the scene traversal bounds and hardware state.
+ * Failure preserves the previous session and both seed images. */
+int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,
+    Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
     const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,

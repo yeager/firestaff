@@ -1136,7 +1136,7 @@ int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
         buttons, probe_result, call, context, result);
 }
 
-int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
+static int title_session_install_bootstrap(Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
     uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
     const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
@@ -1146,7 +1146,8 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
     const Nexus_V1_TitleSceneHardware *hardware,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     const Nexus_V1_RetailTitleMenuState *state,
-    Nexus_V1_GameplayWorkspaceCapacity capacity)
+    Nexus_V1_GameplayWorkspaceCapacity capacity,
+    int use_platform, Nexus_V1_PlatformPhase phase)
 {
     Nexus_V1_TitleSceneHardware bound;
     Nexus_V1_TitleSceneState scene_state;
@@ -1162,7 +1163,11 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
     if (!ram || !vram) goto done;
     memcpy(ram, ram_seed, ram_size);
     memcpy(vram, vram_seed, vram_size);
-    if (!nexus_v1_title_scene_bootstrap_loaded(dm, dm_size, dgn, dgn_size,
+    if (use_platform) {
+        if (!nexus_v1_title_scene_bootstrap_loaded_from_platform(phase, dm, dm_size,
+                dgn, dgn_size, entry_state, ram, ram_size, vram, vram_size,
+                level_address, position_address, pool_base, directory_base, layout)) goto done;
+    } else if (!nexus_v1_title_scene_bootstrap_loaded(dm, dm_size, dgn, dgn_size,
             entry_state, ram, ram_size, vram, vram_size, level_address,
             position_address, pool_base, directory_base, layout)) goto done;
     /* Program loading replaces the shadow area. Restore the caller's
@@ -1212,6 +1217,41 @@ done:
     free(vram);
     free(ram);
     return ok;
+}
+
+int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
+    const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
+    uint32_t position_address, uint32_t pool_base, uint32_t directory_base,
+    const Nexus_V1_TitleGridMeshLayout *layout,
+    const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    return title_session_install_bootstrap(title, dgn, dgn_size, dm, dm_size, entry_state, ram_seed, ram_size,
+        vram_seed, vram_size, level_address, position_address, pool_base, directory_base,
+        layout, depth, hardware, camera_parent, scene_parent, state, capacity, 0, NEXUS_PLATFORM_START);
+}
+
+int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,
+    Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
+    const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
+    uint32_t position_address, uint32_t pool_base, uint32_t directory_base,
+    const Nexus_V1_TitleGridMeshLayout *layout,
+    const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    return title_session_install_bootstrap(title, dgn, dgn_size, dm, dm_size, entry_state, ram_seed, ram_size,
+        vram_seed, vram_size, level_address, position_address, pool_base, directory_base,
+        layout, depth, hardware, camera_parent, scene_parent, state, capacity, 1, phase);
 }
 
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,

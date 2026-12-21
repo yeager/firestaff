@@ -265,11 +265,40 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
     return ok;
 }
 
-int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
+int nexus_v1_title_scene_bootstrap_from_platform(Nexus_V1_PlatformPhase phase,
+    const uint8_t *dm, size_t dm_size, const uint8_t *dgn, size_t dgn_size,
+    uint32_t entry_state, uint8_t *ram, size_t ram_size,
+    uint32_t level_address, uint32_t position_address)
+{
+    Nexus_V1_ScenePoolLayout pool;
+    uint8_t *staged;
+    int ok;
+    if (phase != NEXUS_PLATFORM_BOOTSTRAP_READY || ram_size != 0x100000u ||
+        !camera_source_separate(dm, dm_size, ram, ram_size) ||
+        !camera_source_separate(dgn, dgn_size, ram, ram_size) ||
+        !nexus_v1_scene_pool_layout_from_work_ram(ram, ram_size, 1, &pool) ||
+        nexus_v1_scene_poll_framebuffer(ram, ram_size, 1) != 1) return 0;
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    ok = nexus_v1_title_initial_viewport(dm, dm_size, staged, ram_size, 1) &&
+        nexus_v1_title_initial_dispatch(dm, dm_size, staged, ram_size, 1, entry_state) &&
+        nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,
+            staged, ram_size, level_address) &&
+        nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
+            entry_state, staged, ram_size, 1, position_address) &&
+        nexus_v1_scene_depth_begin(staged, ram_size, 1);
+    if (ok) memcpy(ram, staged, ram_size);
+    free(staged);
+    return ok;
+}
+
+static int title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
     const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
     uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
     uint32_t level_address, uint32_t position_address, uint32_t pool_base,
-    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout)
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout,
+    int use_platform, Nexus_V1_PlatformPhase phase)
 {
     uint8_t *staged_ram, *staged_vram;
     size_t descriptor_prefix;
@@ -291,9 +320,13 @@ int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
     }
     memcpy(staged_ram, ram, ram_size);
     memcpy(staged_vram, vram, vram_size);
-    ok = nexus_v1_title_scene_bootstrap(dm, dm_size, dgn, dgn_size,
+    if (use_platform)
+        ok = nexus_v1_title_scene_bootstrap_from_platform(phase, dm, dm_size, dgn, dgn_size,
             entry_state, staged_ram, ram_size, level_address, position_address);
-    if (ok) {
+    else
+        ok = nexus_v1_title_scene_bootstrap(dm, dm_size, dgn, dgn_size,
+            entry_state, staged_ram, ram_size, level_address, position_address);
+    if (ok && !use_platform) {
         /* The program copy covers the resource counters. Restore the live
          * loader state after that copy and before loading the level bank. */
         memcpy(staged_ram + 0x49b06, ram + 0x49b06, 2);
@@ -313,4 +346,26 @@ int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
     free(staged_ram);
     free(staged_vram);
     return ok;
+}
+
+int nexus_v1_title_scene_bootstrap_loaded(const uint8_t *dm, size_t dm_size,
+    const uint8_t *dgn, size_t dgn_size, uint32_t entry_state,
+    uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
+    uint32_t level_address, uint32_t position_address, uint32_t pool_base,
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout)
+{
+    return title_scene_bootstrap_loaded(dm, dm_size, dgn, dgn_size, entry_state,
+        ram, ram_size, vram, vram_size, level_address, position_address, pool_base,
+        directory_base, layout, 0, NEXUS_PLATFORM_START);
+}
+
+int nexus_v1_title_scene_bootstrap_loaded_from_platform(Nexus_V1_PlatformPhase phase,
+    const uint8_t *dm, size_t dm_size, const uint8_t *dgn, size_t dgn_size,
+    uint32_t entry_state, uint8_t *ram, size_t ram_size, uint8_t *vram, size_t vram_size,
+    uint32_t level_address, uint32_t position_address, uint32_t pool_base,
+    uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout)
+{
+    return title_scene_bootstrap_loaded(dm, dm_size, dgn, dgn_size, entry_state,
+        ram, ram_size, vram, vram_size, level_address, position_address, pool_base,
+        directory_base, layout, 1, phase);
 }

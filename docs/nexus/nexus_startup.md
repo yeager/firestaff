@@ -5282,3 +5282,16 @@ The interrupt projection handles the mode-two end flag and preserves
 the pending state when the flag is clear. Hardware scheduling, CD
 operations and the subsequent title renderer still require runtime
 integration.
+
+
+The completed platform state can now be passed to
+`nexus_v1_title_scene_bootstrap_loaded_from_platform`. This path retains
+the initialized work RAM and VDP1 allocations while loading the retail
+level, textures and title graph. The matching session installer is
+`nexus_v1_title_session_install_from_platform`. It accepts the same
+hardware and traversal bounds as the existing bootstrap installer.
+
+The retail handoff regression checks the video shadows, fixed resources,
+title graph and VDP1 texture data. It also checks that a damaged level
+and an incomplete platform phase leave the seed images unchanged.
+The caller still supplies the hardware state and traversal bounds.

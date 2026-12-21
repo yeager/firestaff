@@ -1,5 +1,6 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_scene_pool_layout.h"
+#include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_prs3_decode.h"
 #include "nexus_v1_memory_arenas.h"
 #include <stdio.h>
@@ -84,6 +85,48 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--title-platform-loaded-probe")) {
+        static uint8_t dm[555144], dgn[147456], saved[0x100000], vdp1[0x80000], saved_vdp1[0x80000];
+        const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+            0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+        uint32_t head;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
+            fread(dgn, 1, sizeof(dgn), stdin) != sizeof(dgn) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
+                vdp1, sizeof(vdp1), &head)) return 1;
+        vdp1[0] = 0x80;
+        memcpy(saved, ram, sizeof(ram));
+        memcpy(saved_vdp1, vdp1, sizeof(vdp1));
+        dgn[sizeof(dgn) - 1] ^= 1;
+        if (nexus_v1_title_scene_bootstrap_loaded_from_platform(NEXUS_PLATFORM_BOOTSTRAP_READY,
+                dm, sizeof(dm), dgn, sizeof(dgn), 0, ram, sizeof(ram), vdp1, sizeof(vdp1),
+                0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, &layout) ||
+            memcmp(saved, ram, sizeof(ram)) || memcmp(saved_vdp1, vdp1, sizeof(vdp1))) return 1;
+        dgn[sizeof(dgn) - 1] ^= 1;
+        if (nexus_v1_title_scene_bootstrap_loaded_from_platform(NEXUS_PLATFORM_WAIT_TITLE_VIDEO,
+                dm, sizeof(dm), dgn, sizeof(dgn), 0, ram, sizeof(ram), vdp1, sizeof(vdp1),
+                0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, &layout) ||
+            memcmp(saved, ram, sizeof(ram)) || memcmp(saved_vdp1, vdp1, sizeof(vdp1)) ||
+            !nexus_v1_title_scene_bootstrap_loaded_from_platform(NEXUS_PLATFORM_BOOTSTRAP_READY,
+                dm, sizeof(dm), dgn, sizeof(dgn), 0, ram, sizeof(ram), vdp1, sizeof(vdp1),
+                0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, &layout)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vdp1, 1, sizeof(vdp1), stdout) == sizeof(vdp1) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--title-platform-probe")) {
+        static uint8_t dm[555144], dgn[147456], saved[0x100000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
+            fread(dgn, 1, sizeof(dgn), stdin) != sizeof(dgn) || fgetc(stdin) != EOF) return 1;
+        memcpy(saved, ram, sizeof(ram));
+        if (nexus_v1_title_scene_bootstrap_from_platform(NEXUS_PLATFORM_WAIT_TITLE_VIDEO,
+                dm, sizeof(dm), dgn, sizeof(dgn), 0, ram, sizeof(ram), 0x060c8000, 0x060ff200) ||
+            memcmp(saved, ram, sizeof(ram)) ||
+            !nexus_v1_title_scene_bootstrap_from_platform(NEXUS_PLATFORM_BOOTSTRAP_READY,
+                dm, sizeof(dm), dgn, sizeof(dgn), 0, ram, sizeof(ram), 0x060c8000, 0x060ff200)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--pool-video-probe")) {
         static uint8_t vdp1[0x80000], registers[12];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
