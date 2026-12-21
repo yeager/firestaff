@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+The authenticated JP dungeon capture reaches $C70D in 564 native cycles
+with seven verified VDC writes. Strict cold replay reaches JP $53EF and
+US $D1E8 with zero position changes.
+
 The private JP dungeon state covers the native tile-plane continuation
 through $C6B2. Original-media tests cover the US glyph return. Strict replay
 reaches JP $C66A frame 3381 and US $D0EA frame 3143 with zero position changes.

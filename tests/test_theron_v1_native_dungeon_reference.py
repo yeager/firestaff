@@ -18,7 +18,8 @@ def main():
     if len(sys.argv)!=2:
         return 2
     state=os.environ.get("FIRESTAFF_THERON_DUNGEON_STATE")
-    track=os.environ.get("FIRESTAFF_THERON_TRACK02_JP_RAW")
+    track=os.environ.get("FIRESTAFF_THERON_TRACK02_JP_RAW") or \
+        os.environ.get("FIRESTAFF_THERON_TRACK02_JP_ISO")
     if not state or not track:
         print("SKIP: private dungeon state and original JP track required")
         return 77

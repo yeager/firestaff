@@ -2018,7 +2018,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         bool pose_target=(slot_next && (cpu->pc==0xc23eu ||
             (cpu->pc>=0xc242u && cpu->pc<=0xc27du) ||
             (cpu->pc>=0x510cu && cpu->pc<=0x5112u) ||
-            (cpu->pc>=0x5bc6u && cpu->pc<=0x5bd2u) ||
+            (cpu->pc>=0x5bc6u && cpu->pc<=0x5be0u) ||
+            (cpu->pc>=0x5259u && cpu->pc<=0x5271u) ||
+            (cpu->pc>=0x53efu && cpu->pc<=0x5433u) ||
             cpu->pc==0x5be1u || cpu->pc==0x5be3u)) || slot_target ||
             (pose_root && cpu->pc>=target && cpu->pc<=target+0x32u);
         uint16_t sub=jp?0x5c73u:0x5c75u, inner=jp?0x5cbau:0x5cbcu,

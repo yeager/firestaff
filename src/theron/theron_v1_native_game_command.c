@@ -2263,6 +2263,144 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
         }
         *cpu=c; *cycles=n; return true;
     }
+    /* The direct slot's type decoder calls these three packed-field
+     * readers. The reader's JSR retains the decoder and slot frames. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au &&
+        (cpu->pc>=0x5259u && cpu->pc<=0x5271u)) {
+        static const uint8_t code[]={
+            0xa9,0x04,0x20,0xc5,0x51,0x4a,0x29,0x03,0x60,
+            0xa9,0x02,0x20,0xc5,0x51,0x29,0x7f,0x60,
+            0xa9,0x03,0x20,0xc5,0x51,0x29,0x7f,0x60};
+        uint8_t lo,hi,bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || cpu->sp!=0xe3u ||
+            !bytes(b,0x5259u,code,sizeof code) ||
+            !rd(b,pose_stack(cpu->sp,1),&lo) || !rd(b,pose_stack(cpu->sp,2),&hi))
+            return false;
+        uint16_t raw=(uint16_t)(lo|((unsigned)hi<<8));
+        bool field9=raw==0x5400u;
+        bool field3=raw==0x542cu;
+        bool field2=raw==0x540bu || raw==0x5416u || raw==0x5421u;
+        if ((!field9 && !field3 && !field2) ||
+            !word(b,pose_stack(cpu->sp,3),0x5bd4u) ||
+            !word(b,pose_stack(cpu->sp,5),0xc26eu) ||
+            !word(b,pose_stack(cpu->sp,7),0x4577u) ||
+            !word(b,pose_stack(cpu->sp,9),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,11),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,12),0x5d4eu) ||
+            !word(b,pose_stack(cpu->sp,14),0xc5e2u)) return false;
+        uint16_t base=field9?0x5259u:field3?0x526au:0x5262u;
+        unsigned off=(uint16_t)(cpu->pc-base),n;
+        TheronV1ColdCpu c=*cpu;
+        if (off==0u) { c.a=field9?4u:field3?3u:2u; nz(&c,c.a); c.pc+=2; n=2; }
+        else if (off==2u) {
+            uint16_t ret=(uint16_t)(c.pc+2u);
+            if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+            c.pc=0x51c5u; n=7;
+        } else if (field9 && off==5u) {
+            c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); ++c.pc; n=2;
+        } else if (off==(field9?6u:5u)) {
+            c.a&=field9?3u:0x7fu; nz(&c,c.a); c.pc+=2; n=2;
+        } else if (off==(field9?8u:7u)) {
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+        } else return false;
+        *cpu=c; *cycles=n; return true;
+    }
+    /* The direct second slot calls the shared type decoder with its own
+     * $5BD4 return frame. The decoder's table readers and projector are
+     * separate handoffs. */
+    if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
+        far->caller==0x5d4au &&
+        ((cpu->pc>=0x53efu && cpu->pc<=0x5433u) ||
+         (cpu->pc>=0x510cu && cpu->pc<=0x5112u) ||
+         (cpu->pc>=0x5bd5u && cpu->pc<=0x5be0u))) {
+        static const uint8_t code[]={
+            0x20,0x0c,0x51,0xaa,0xe0,0x07,0xd0,0x03,0xa9,0x00,0x60,
+            0xe0,0x09,0xd0,0x07,0x20,0x59,0x52,0x18,0x69,0x01,0x60,
+            0xe0,0x0a,0xd0,0x07,0x20,0x62,0x52,0x18,0x69,0x7f,0x60,
+            0xe0,0x05,0xd0,0x07,0x20,0x62,0x52,0x18,0x69,0x17,0x60,
+            0xe0,0x06,0xd0,0x07,0x20,0x62,0x52,0x18,0x69,0x45,0x60,
+            0xe0,0x08,0xd0,0x07,0x20,0x6a,0x52,0x18,0x69,0x02,0x60,
+            0xa9,0xff,0x60};
+        static const uint8_t leaf[]={0xa5,0x37,0x29,0x3c,0x4a,0x4a,0x60};
+        bool inner=cpu->pc>=0x510cu && cpu->pc<=0x5112u;
+        uint8_t bank;
+        if ((cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+            b->mpr[6]!=0x6du || cpu->sp!=(inner?0xe3u:0xe5u) ||
+            !bytes(b,0x53efu,code,sizeof code) || !bytes(b,0x510cu,leaf,sizeof leaf) ||
+            (inner && !word(b,pose_stack(cpu->sp,1),0x53f1u)) ||
+            !word(b,pose_stack(cpu->sp,inner?3u:1u),0x5bd4u) ||
+            !word(b,pose_stack(cpu->sp,inner?5u:3u),0xc26eu) ||
+            !word(b,pose_stack(cpu->sp,inner?7u:5u),0x4577u) ||
+            !word(b,pose_stack(cpu->sp,inner?9u:7u),0x4621u) ||
+            !rd(b,pose_stack(cpu->sp,inner?11u:9u),&bank) || bank!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,inner?12u:10u),0x5d4eu) ||
+            !word(b,pose_stack(cpu->sp,inner?14u:12u),0xc5e2u)) return false;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n;
+        uint16_t off=(uint16_t)(c.pc-0x53efu);
+        if (inner) {
+            switch(c.pc) {
+            case 0x510c: if (!rd(b,0x2037u,&c.a)) return false;
+                nz(&c,c.a); c.pc+=2; n=4; break;
+            case 0x510e: c.a&=0x3cu; nz(&c,c.a); c.pc+=2; n=2; break;
+            case 0x5110: case 0x5111:
+                c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1;
+                nz(&c,c.a); ++c.pc; n=2; break;
+            case 0x5112: { uint8_t lo,hi;
+                if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+                c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break; }
+            default: return false;
+            }
+        } else if (c.pc==0x5bd5u) { cmp(&c,c.a,0xffu); c.pc+=2; n=2; }
+        else if (c.pc==0x5bd7u) {
+            bool take=!!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?8u:0u)); n=take?4u:2u;
+        } else if (c.pc==0x5bd9u) {
+            if (!push(b,&c,0x5bu) || !push(b,&c,0xdbu)) return false;
+            c.pc=0x5434u; n=7;
+        } else if (c.pc==0x5bdcu) { c.y=0; nz(&c,c.y); c.pc+=2; n=2; }
+        else if (c.pc==0x5bdeu) {
+            uint8_t lo,hi;
+            if (!rd(b,0x2014u,&lo) || !rd(b,0x2015u,&hi) ||
+                !rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=7;
+        } else if (c.pc==0x5be0u) {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
+        } else switch(off) {
+        case 0: if (!push(b,&c,0x53u) || !push(b,&c,0xf1u)) return false;
+            c.pc=0x510cu; n=7; break;
+        case 3: c.x=c.a; nz(&c,c.x); ++c.pc; n=2; break;
+        case 4: case 11: case 22: case 33: case 44: case 55:
+            cmp(&c,c.x,code[off+1]); c.pc+=2; n=2; break;
+        case 6: case 13: case 24: case 35: case 46: case 57: {
+            bool take=!(c.p&2u);
+            c.pc=(uint16_t)(c.pc+2u+(take?(int8_t)code[off+1]:0));
+            n=take?4u:2u; break;
+        }
+        case 8: case 66: c.a=code[off+1]; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 15: case 26: case 37: case 48: case 59: {
+            uint16_t raw=(uint16_t)(c.pc+2u);
+            if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
+            c.pc=(uint16_t)(code[off+1]|((unsigned)code[off+2]<<8)); n=7; break;
+        }
+        case 18: case 29: case 40: case 51: case 62:
+            c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+        case 19: case 30: case 41: case 52: case 63:
+            adc(&c,code[off+1]); c.pc+=2; n=2; break;
+        case 10: case 21: case 32: case 43: case 54: case 65: case 68: {
+            uint8_t lo,hi;
+            if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
+            c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+        }
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
     /* The selected slot's far target calls the ordinary square reference.
      * Its enclosing far frame remains live across the reference call. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&

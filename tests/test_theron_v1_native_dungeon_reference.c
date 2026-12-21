@@ -1,6 +1,7 @@
 /* Exercise the native tile helper at an authenticated gameplay snapshot.
  * The driver supplies live RAM and CPU state from the private reference. */
 #include "theron_v1_native_scene_tile_planes.h"
+#include "theron_v1_native_scene_tile_address.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,22 @@
 #include <fcntl.h>
 #include <io.h>
 #endif
+
+typedef struct {
+    uint32_t address[16];
+    uint8_t value[16];
+    unsigned count;
+} VdcWrites;
+
+static bool record_vdc_write(void *context,uint32_t address,uint8_t value)
+{
+    VdcWrites *writes=context;
+    if (address<0x1fe000u || address>0x1fe003u || writes->count>=16u)
+        return false;
+    writes->address[writes->count]=address;
+    writes->value[writes->count++]=value;
+    return true;
+}
 
 static int read_exact(void *out,size_t size)
 {
@@ -32,6 +49,9 @@ int main(int argc,char **argv)
     TheronV1NativeSceneTilePlanesSource source={0};
     if (!ok || !theron_v1_native_scene_tile_planes_read(media,(size_t)length,argv[2],&source))
         return 2;
+    TheronV1NativeSceneTileAddressSource address_source={0};
+    if (!theron_v1_native_scene_tile_address_read(media,(size_t)length,argv[2],
+            &address_source)) return 2;
     free(media);
     uint8_t header[7],mpr[8];
     if (!read_exact(header,sizeof header) || !read_exact(mpr,sizeof mpr) ||
@@ -40,8 +60,9 @@ int main(int argc,char **argv)
     TheronV1ColdCpu cpu={(uint16_t)(header[0]|((unsigned)header[1]<<8)),
         header[2],header[3],header[4],header[5],header[6]};
     if (cpu.pc!=0xc603u || mpr[1]!=0xf8u || mpr[6]!=0x69u) return 2;
+    VdcWrites writes={0};
     TheronV1SceneColdBusStorage storage={main_ram,8192,cd_ram,262144,backup,2048,
-        NULL,0,NULL,NULL,NULL};
+        NULL,0,NULL,record_vdc_write,&writes};
     TheronV1SceneColdMappedBus bus={0};
     if (!theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false)) return 2;
 
@@ -94,6 +115,27 @@ int main(int argc,char **argv)
     }
     printf("Native captured tile continuation: %u cycles, PC $%04X\n",total,cpu.pc);
     ok=ok && cpu.pc==0xc6b2u && total==435u;
+    for (unsigned i=0;ok && cpu.pc!=0xc70du && i<10000u;i++) {
+        unsigned cycles=0;
+        if (theron_v1_native_scene_tile_address_step(&address_source,&bus,&cpu,&cycles)
+                ==THERON_NATIVE_TILE_ADDRESS_INVALID || !cycles) {
+            fprintf(stderr,"Native tile address stopped at $%04X\n",cpu.pc);
+            ok=0; break;
+        }
+        total+=cycles;
+    }
+    static const uint32_t ports[]={0x1fe000u,0x1fe002u,0x1fe003u,
+        0x1fe000u,0x1fe002u,0x1fe003u,0x1fe000u};
+    uint8_t low=(uint8_t)(main_ram[0x21]+main_ram[0x92]);
+    ok=ok && cpu.pc==0xc70du && total==564u && writes.count==7u;
+    for (unsigned i=0;ok && i<7u;i++) ok=writes.address[i]==ports[i];
+    ok=ok && writes.value[0]==1u && writes.value[1]==low &&
+        writes.value[2]==main_ram[0x22] && writes.value[3]==0u &&
+        writes.value[4]==low && writes.value[5]==main_ram[0x22] &&
+        writes.value[6]==2u && main_ram[0x99]==(uint8_t)(low+8u) &&
+        main_ram[0x9a]==main_ram[0x22];
+    printf("Native captured tile address: %u cycles, PC $%04X, %u VDC writes\n",
+        total,cpu.pc,writes.count);
     free(main_ram); free(cd_ram);
     return ok?0:1;
 }

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate captured tile address and regional returns
+
+The authenticated JP dungeon capture reaches $C70D in 564 native cycles
+with seven verified VDC writes. Strict cold replay reaches JP $53EF and
+US $D1E8 with zero position changes.
+
 ## 2026-12-21 — validate JP tile continuation and US glyph return
 
 The private JP dungeon state now covers the native tile-plane continuation
