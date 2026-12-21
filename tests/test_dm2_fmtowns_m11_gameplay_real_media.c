@@ -8,6 +8,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_asset_loader.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
+#include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_dungeon_input_owner.h"
@@ -19,6 +20,86 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Exercise the native F31 squad dispatch with the authentic font and RECT_61.
+ * The two passes differ only in the source-owned command-slot name request. */
+static int test_towns_command_slot_name(DM2_V1_BootProfile *profile)
+{
+    static DM2_V1_ViewportState viewport;
+    static DM2_V1_GdatHudM11CommandPlan plan;
+    static DM2_V1_GdatSceneM11CommandPlan scene;
+    static uint8_t before[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    static uint8_t after[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_HudPartyState party;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_InterfaceHudLayout layout;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    int ok = 0, changed = 0;
+
+    memset(&party, 0, sizeof(party));
+    memset(&plan, 0, sizeof(plan));
+    memset(&scene, 0, sizeof(scene));
+    memset(&palette, 0, sizeof(palette));
+    memset(&layout, 0, sizeof(layout));
+    party.champion_count = 1;
+    party.towns_squad_route_valid = 1;
+    party.towns_savegames1_b02_source_bound = 1;
+    party.towns_status_hero_source_bound = 1;
+    party.towns_status_hero_index = -1;
+    party.towns_selected_hero_source_bound = 1;
+    party.towns_selected_hero_index = 0;
+    party.champions[0].occupied = 1;
+    party.champions[0].leader = 1;
+    party.champions[0].towns_current_hp = 100;
+    party.champions[0].towns_party_position_source_bound = 1;
+    party.champions[0].towns_current_hp_source_bound = 1;
+    party.champions[0].towns_spell_cooldown_source_bound = 1;
+    party.champions[0].towns_absdir_source_bound = 1;
+    memcpy(party.champions[0].name, "ALEX", 5);
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
+        !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2, &scene) ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x3d, 23, 5,
+                                                     &rect)) goto done;
+    dm2_v1_viewport_init(&viewport, before, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(profile));
+    viewport.asset_profile = profile;
+    viewport.gdat_scene_material_plan = &scene;
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1, palette.hash,
+                                               palette.palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(before, 0xfe, sizeof(before));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    party.towns_command_slot_name_source_bound = 1;
+    viewport.framebuffer = after;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    for (int y = 0; y < DM2_VP_HEIGHT; ++y) {
+        for (int x = 0; x < DM2_VP_WIDTH; ++x) {
+            if (before[y * DM2_VP_WIDTH + x] == after[y * DM2_VP_WIDTH + x])
+                continue;
+            if (x < rect.x || x > rect.x + rect.w ||
+                y < rect.y || y > rect.y + rect.h + 1) goto done;
+            ++changed;
+        }
+    }
+    ok = changed > 0;
+done:
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    dm2_v1_gdat_scene_m11_command_plan_free(&scene);
+    return ok;
+}
 
 static int is_loose_fmtowns_root(const char *root)
 {
@@ -854,6 +935,8 @@ int main(void)
                   (DM2_V1_BootProfile *)view.dm2BootProfile,
                   &runtime_receipt) && runtime_receipt.runtime_ready,
               "FM Towns M11 publishes the complete source GAME_LOAD session");
+    check(test_towns_command_slot_name((DM2_V1_BootProfile *)view.dm2BootProfile),
+          "FM Towns native command-slot name uses RECT_61 and source font");
     /* FM Towns IMG2/IMG6 pixels are physical 16-colour indices.  The runtime
      * scene must therefore install its active GRAPHICSSET palette before the
      * M11 frame is presented; INTERFACE_GENERAL's menu palette produces the

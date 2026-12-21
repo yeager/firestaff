@@ -1138,6 +1138,8 @@ typedef struct DM2_V1_HudPartyState {
     DM2_V1_HudChampionState champions[DM2_V1_HUD_CHAMPION_SLOT_COUNT];
     /* SKProject ddat.v1e0288, nonzero while selecting the next champion. */
     int towns_next_champion_number;
+    /* F31 command-slot name is refreshed only while the normal panel owns it. */
+    int towns_command_slot_name_source_bound;
 } DM2_V1_HudPartyState;
 
 typedef struct {

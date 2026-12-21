@@ -9594,3 +9594,10 @@ ordinary route inputs. The map9 floor search reports no chest square
 because the chest is carried in CHANI's action hand. This run uses the
 earlier HP, mana and stamina assists and does not establish a continuous
 normal-resource chest route or later map9 completion.
+
+## PC 3.4 teleporter field packing
+
+F0133 now samples the continuous packed destination rows and overlays the
+reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
+checks, including all 16 planes and four phases. Matching original-frame
+pixel comparison remains open.

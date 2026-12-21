@@ -17,6 +17,9 @@ JSON Pointer in that artifact. The evidence must also bind `captureId` and
 side's exact image SHA-256. The tool verifies both file hashes and all state
 and image bindings before comparing pixels. This prevents a valid state receipt
 from being reused with an unrelated image or checkpoint.
+JSON Pointer array indices must use canonical nonnegative decimal notation.
+Boolean state values are distinct from numbers, including inside arrays and
+objects, when validating receipts and comparing the two captures.
 
 Every checkpoint pair also requires a `provenance` object. Its
 `authenticMedia.receipt` is a hash-verified JSON receipt that asserts

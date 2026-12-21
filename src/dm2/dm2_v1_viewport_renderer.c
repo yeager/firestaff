@@ -10526,12 +10526,12 @@ static int dm2_v1_render_hud_source_font(
 /* SKWIN/SkWinCore.cpp:7948-7984, 7910-7946 and 33297-33405.
  * QUERY_STR_METRICS uses a six-pixel advance and QUERY_FONT expands
  * each row into six pixels. DRAW_STRONG_TEXT adds two shadow passes. */
-static int dm2_v1_render_hud_champion_name(
-    DM2_V1_ViewportState *s, int slot, const char *name, int leader)
+static int dm2_v1_render_hud_name_at_rect(
+    DM2_V1_ViewportState *s, uint16_t rect_id, const char *name, int leader)
 {
     DM2_V1_InterfaceRect rect;
     size_t length = 0;
-    if (!s || !name || slot < 0 || slot >= 4) return 0;
+    if (!s || !name) return 0;
     while (length < DM2_V1_HUD_CHAMPION_NAME_MAX && name[length]) {
         if ((unsigned char)name[length] >= 128u) return 1;
         ++length;
@@ -10539,7 +10539,7 @@ static int dm2_v1_render_hud_champion_name(
     if (!length) return 1;
     if (!s->asset_profile || !s->gdat_interface_font_rows || !s->gdat_interface_font_hash ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(
-            (const DM2_V1_BootProfile *)s->asset_profile, (uint16_t)(165 + slot),
+            (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
             (int)length * 6 - 1, 5, &rect)) return 0;
     for (int pass = 0; pass < 3; ++pass) {
         int dx = pass == 1, dy = pass < 2;
@@ -10562,6 +10562,14 @@ static int dm2_v1_render_hud_champion_name(
     }
     s->gdat_interface_font_consumed_count += (int)length;
     return 1;
+}
+
+static int dm2_v1_render_hud_champion_name(
+    DM2_V1_ViewportState *s, int slot, const char *name, int leader)
+{
+    if (slot < 0 || slot >= 4) return 0;
+    return dm2_v1_render_hud_name_at_rect(s, (uint16_t)(165 + slot),
+                                          name, leader);
 }
 
 /* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
@@ -12258,6 +12266,20 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 return;
+            }
+        }
+        /* skguidr5.cpp:282-287 draws the active hero's name at RECT_61
+         * after the squad pass, with the live event hero controlling color. */
+        if (s->hud_party.towns_command_slot_name_source_bound) {
+            const int slot = s->hud_party.towns_selected_hero_index;
+            if (!s->hud_party.towns_selected_hero_source_bound || slot < 0 ||
+                slot >= s->hud_party.champion_count ||
+                !s->hud_party.champions[slot].occupied ||
+                !dm2_v1_render_hud_name_at_rect(s, 0x3du,
+                    s->hud_party.champions[slot].name,
+                    s->hud_party.champions[slot].leader)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             }
         }
         return;
