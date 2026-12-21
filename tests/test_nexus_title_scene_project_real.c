@@ -737,7 +737,7 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
     if (!path || !*path) return 1;
     f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3,visibility,z0,z1,z2,z3,gouraud\n");
+    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3,visibility,z0,z1,z2,z3,gouraud,floor_texture\n");
     for (bucket = 0; bucket < queue->bucket_count; ++bucket) {
         int n = queue->heads[bucket];
         while (n >= 0) {
@@ -755,8 +755,9 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
                 uint16_t table = 0;
                 if (shading && !nexus_v1_scene_shade_table(entry->visibility,
                         entry->camera_depths, shading, &table)) { fclose(f); return 0; }
-                fprintf(f, ",%u,%d,%d,%d,%d,%u\n", entry->visibility, entry->camera_depths[0],
-                        entry->camera_depths[1], entry->camera_depths[2], entry->camera_depths[3], table);
+                fprintf(f, ",%u,%d,%d,%d,%d,%u,%u\n", entry->visibility, entry->camera_depths[0],
+                        entry->camera_depths[1], entry->camera_depths[2], entry->camera_depths[3],
+                        table, entry->floor_texture);
             }
             n = queue->links[n];
         }
@@ -4359,6 +4360,8 @@ int main(int argc, char **argv)
                                                                     0x100000u, 1, &live_window, live_nodes, n12 + 1u,
                                                                     order12, 256, &count12) || !count12) return 243;
                                                             if (order12[0].kind != 0u) return 245;
+                                                            if (!dump_queue(getenv("FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"),
+                                                                    &queue, &shade)) return 250;
                                                             printf("Live procedural scene: %zu kind-zero slots processed\n",
                                                                 count12);
                                                             {

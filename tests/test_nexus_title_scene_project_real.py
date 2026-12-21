@@ -147,6 +147,7 @@ def main():
         hashes = {
             "wram-hi.bin": "06ccf86adc2cbf1ac89d70f20a61c030fef51e90b97fe100bca63179aa81edf8",
             "vdp1-vram.bin": "e5ecc531e4b5abf0747db3539ef91d930e9433dfdbd01e546c9b1def8f17322d",
+            "vdp1-command-trace.csv": "75f803d2d74b1955a20e540228fa3c221749907147d6aaabaf0b36f461b4f20f",
             "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
             "vdp2-cram.bin": "519311c6165a6661a552aa0d53625c3e98786862867aac984463477352258a1c",
             "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
@@ -217,6 +218,9 @@ def main():
             prefix.write_bytes(read_prefix(bundle, trace))
             env["FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX"] = str(prefix)
         game_queue = str(Path(directory) / "new-game-queue.csv")
+        procedural_queue = str(Path(directory) / "procedural-queue.csv")
+        if procedural_capture:
+            env["FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"] = procedural_queue
         if new_game:
             packets = []
             with (Path(new_game) / "vdp1-command-trace.csv").open(newline="") as trace_file:
@@ -239,6 +243,17 @@ def main():
         if result.returncode:
             return result.returncode
         comparison = Path(__file__).resolve().parents[1] / "scripts" / "compare_nexus_scene_queue_trace.py"
+        if procedural_capture:
+            result = subprocess.run([
+                sys.executable, "-B", str(comparison), procedural_queue,
+                str(Path(procedural_capture) / "vdp1-command-trace.csv"),
+                "--frame", "208", "--vdp1-vram", str(Path(procedural_capture) / "vdp1-vram.bin"),
+                "--ignore-clipped-capture", "--require-clipped-capture", "4",
+                "--require-matches", "73", "--require-ordered", "73",
+                "--require-shading", "73", "--require-packet", "73", "--require-bucket-order"
+            ], check=False)
+            if result.returncode:
+                return result.returncode
         if trace:
             result = subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
                                      "--frame", "8037", "--require-matches", "132",

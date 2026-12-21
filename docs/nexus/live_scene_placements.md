@@ -315,6 +315,14 @@ window and updates its linked row entries before rendering. This controlled
 case checks mesh integration. Neither case establishes pixel parity for the
 procedural slots.
 
+The geometry capture's frame 208 also provides a VDP1 command trace.
+The regression compares all 73 submitted source commands with the captured
+texture, corners, material and Gouraud bytes in order. Four additional
+captured commands have four identical clip sentinel corners. The comparison
+counts and excludes those commands, which the host queue currently omits.
+The capture has no queued procedural faces, so this comparison does not
+establish procedural pixel parity.
+
 The gameplay session enables `bind_live_floor_textures` for verified work-RAM
 scenes. Rendering resolves the binding after building the live graph. A root,
 matrix or schedule mismatch rejects the frame. The order workspace supports

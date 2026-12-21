@@ -20,6 +20,10 @@ def main():
                         help="require matching geometry, shading and VDP1 packet fields")
     parser.add_argument("--require-bucket-order", action="store_true",
                         help="require unique matches and no inversions across depth buckets")
+    parser.add_argument("--ignore-clipped-capture", action="store_true",
+                        help="exclude captured commands with four clip sentinel corners")
+    parser.add_argument("--require-clipped-capture", type=int,
+                        help="require this many excluded captured commands")
     parser.add_argument("--details", action="store_true",
                         help="report unmatched commands with source ownership")
     args = parser.parse_args()
@@ -49,6 +53,7 @@ def main():
         for key, row in zip(source_order, rows)
         if all(field in row for field in ("control", "pmod", "colour", "gouraud")))
     captured_order = []
+    clipped = 0
     captured_indices = []
     captured_shading = collections.Counter()
     captured_packets = collections.Counter()
@@ -58,6 +63,9 @@ def main():
                 continue
             key = (int(row["word4"], 0), int(row["word5"], 0),
                    *(int(row[f"word{i}"], 0) for i in range(6, 14)))
+            if args.ignore_clipped_capture and key[2:] == (0xffff, 0xff80) * 4:
+                clipped += 1
+                continue
             captured_order.append(key)
             captured_indices.append(int(row["index"], 0))
             captured_shading[(*key, shade(int(row["word14"], 0)))] += 1
@@ -93,6 +101,8 @@ def main():
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
           f"Gouraud matches: {shading}, full packet matches: {packets}")
+    if args.ignore_clipped_capture:
+        print(f"Excluded clipped capture commands: {clipped}")
     if args.details:
         remaining = captured.copy()
         for key, row in zip(source_order, rows):
@@ -123,6 +133,8 @@ def main():
     return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
                  and shading >= args.require_shading
                  and packets >= args.require_packet
+                 and (args.require_clipped_capture is None or
+                      (args.ignore_clipped_capture and clipped == args.require_clipped_capture))
                  and (not args.require_bucket_order or bucket_order_ok)) else 1
 
 
