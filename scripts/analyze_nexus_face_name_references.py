@@ -54,10 +54,11 @@ def analyze(face: bytes, vram: bytes, cram: bytes, page: int) -> dict:
         for name_offset in range(page, page + 0x4000, 4):
             attr = int.from_bytes(vram[name_offset:name_offset + 2], "big")
             address = (int.from_bytes(vram[name_offset + 2:name_offset + 4], "big") & 0x7FFF) * 32
-            if base <= address and address + 64 <= base + SLOT_BYTES and (address - base) % 64 == 0:
+            if address < base + SLOT_BYTES and address + 64 > base:
                 cell = (name_offset - page) // 4
                 refs.append({"column": cell % 64, "row": cell // 64,
-                             "tile": (address - base) // 64, "attributes": attr})
+                             "byte_offset": address - base, "tile_aligned": (address - base) % 64 == 0,
+                             "attributes": attr})
         slots.append({"slot": slot, "matching_portraits": matches, "references": refs})
     return {"name_page": page, "slots": slots}
 
