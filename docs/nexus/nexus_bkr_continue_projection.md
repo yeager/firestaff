@@ -370,6 +370,12 @@ the same quadrant rounding as the live Saturn pose binding. The test checks
 all 65,536 possible heading words against that binding convention. The
 controlled heading sweep establishes the conversion behavior only. The
 authentic cards remain the evidence for the saved tuple layout.
+The bounded SH-2 check in `scripts/verify_nexus_bkr_heading_sh2.py` follows
+the retail Continue callback argument through the allocator prefix and into
+the slot heading word. It checks the captured heading and four controlled
+inputs. Indirect allocator effects are outside the check. The captured actor
+word and runtime write context are documented in
+`nexus_bkr_continue_initializer_state.md`.
 
 ## Saved level section layout
 
