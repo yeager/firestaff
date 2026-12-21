@@ -9648,6 +9648,18 @@ cell3; its native upper-row fireball launched. HP stayed `35/45/8`, and
 the chest, Gem and all three plate weights retained one owner each.
 No pose or resource write was used in this segment. Three plates remain.
 
+At the fourth plate, the party had no spare item from the original
+candidate list. A further opt-in original-media replay used rendered
+floor input to reclaim `0x1827` from plate `(18,4)`. Source sensor258
+remained SET and queued no CLEAR on removal. Ordinary movement returned
+to `(18,4,E)`, then front-floor input dropped the same uniquely owned
+item on `(19,4)` at tick32652. Sensor259 SET targets lower launcher
+`(22,4)` cell3. An immediate north strafe reached `(18,3,E)` at
+tick32654 and a native lower-row fireball launched. HP was `36/45/8`;
+the +1 arose during ordinary ticks. The chest, Gem and reused weight
+each retained one owner. Plate `(18,4)` is now empty while its prior
+SET persists. No pose or resource write was used. Two plates remain.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
