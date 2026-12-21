@@ -5429,3 +5429,17 @@ handoff and the full bootstrap mode when its real-data inputs are set.
 This establishes a source-driven platform-to-scene path. The test still
 supplies traversal depth bounds and hardware configuration. It does not
 establish pixel parity or a complete interactive cold boot.
+
+The platform sequence is now also available as an owned
+`Nexus_V1_PlatformBootstrap`. Creation loads the authenticated fixed
+resources and retains the program image. Advance reports framebuffer,
+CD and title VBlank boundaries. The host supplies the corresponding
+hardware responses through the service functions. The completed view
+borrows the two RAM banks, VRAM banks, aperture and VDP1 registers from
+the bootstrap owner.
+
+The title handoff regression compares both complete RAM banks with the
+existing platform sequence and renders the title from the owned view.
+It also checks rejected resources and out-of-order hardware responses.
+The desktop startup still needs to own and schedule this platform state
+and derive traversal depth and display state for interactive use.
