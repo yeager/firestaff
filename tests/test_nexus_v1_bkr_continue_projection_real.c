@@ -33,7 +33,7 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *receipt, const Nexus_V1_Level *level)
 {
     Nexus_V1_ChampionPool pool = {0}, original, expected;
-    Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1}, sentinel = pose;
+    Nexus_V1_BkrContinuePose pose = {-1,-1,-1,-1,-1}, sentinel = pose;
     uint8_t damaged[20480];
     pool.champion_count = pool.party_count = (int)receipt->champion_count;
     for (unsigned i = 0; i < receipt->champion_count; ++i)
@@ -602,7 +602,7 @@ preflight_done:
         if (level_dir && *level_dir) {
             static Nexus_V1_Level level;
             unsigned char *dgn = NULL;
-            Nexus_V1_BkrContinuePose resolved, sentinel = {-1, -1, -1, -1};
+            Nexus_V1_BkrContinuePose resolved, sentinel = {-1, -1, -1, -1, -1};
             long size;
             if (payload.loader_tuple.level != 1U) return 0;
             n = snprintf(path, sizeof(path), "%s/LEV01.DGN", level_dir);
@@ -719,8 +719,8 @@ preflight_done:
     invalid = payload;
     invalid.loader_tuple.heading = 0x1234;
     unchanged = pose;
-    if (nexus_v1_bkr_continue_pose(&invalid, &pose) ||
-        memcmp(&pose, &unchanged, sizeof(pose))) return 0;
+    if (!nexus_v1_bkr_continue_pose(&invalid, &pose) ||
+        pose.heading != 0x1234 || pose.direction != NEXUS_DIR_SOUTH) return 0;
     {
         static const unsigned headings[] = {0x0000U, 0x4000U, 0x8000U, 0xc000U};
         static const int directions[] = {NEXUS_DIR_SOUTH, NEXUS_DIR_EAST,
@@ -729,7 +729,14 @@ preflight_done:
             invalid = payload;
             invalid.loader_tuple.heading = headings[i];
             if (!nexus_v1_bkr_continue_pose(&invalid, &pose) ||
-                pose.direction != directions[i]) return 0;
+                pose.direction != directions[i] || pose.heading != (int)headings[i]) return 0;
+        }
+        /* The live pose binding rounds at half-quadrant boundaries. */
+        for (i = 0; i < 65536U; ++i) {
+            invalid = payload;
+            invalid.loader_tuple.heading = (uint16_t)i;
+            if (!nexus_v1_bkr_continue_pose(&invalid, &pose) || pose.heading != (int)i ||
+                pose.direction != (int)(((uint16_t)(0x8000U - i + 0x2000U)) >> 14)) return 0;
         }
         pose = unchanged;
     }

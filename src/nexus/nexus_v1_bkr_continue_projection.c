@@ -493,7 +493,8 @@ int nexus_v1_bkr_continue_pose(
     result.level = tuple->level;
     result.x = tuple->x;
     result.y = tuple->y;
-    if (!nexus_v1_saturn_heading_direction(tuple->heading, &result.direction)) return 0;
+    result.heading = tuple->heading;
+    result.direction = (int)(((uint16_t)(0x8000U - tuple->heading + 0x2000U)) >> 14);
     *pose = result;
     return 1;
 }

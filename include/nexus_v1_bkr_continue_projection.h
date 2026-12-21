@@ -7,19 +7,19 @@
 
 typedef struct {
     int level, x, y, direction;
+    int heading;
 } Nexus_V1_BkrContinuePose;
 
-/* Decode cardinal headings using the retail vector producer and paired
- * movement captures. Noncardinal headings fail and leave the destination
- * unchanged. The caller must validate the map cell
+/* Preserve the source heading and derive the nearest grid direction using
+ * the live pose binding convention. The caller must validate the map cell
  * against the loaded level before entering gameplay. */
 int nexus_v1_bkr_continue_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     Nexus_V1_BkrContinuePose *pose);
 
 /* Resolve the saved pose against the authenticated level loaded by the
- * caller. loaded_level_index must identify that DGN. A mismatched level,
- * invalid heading or blocked cell leaves the destination unchanged. */
+ * caller. loaded_level_index must identify that DGN. A mismatched level
+ * or blocked cell leaves the destination unchanged. */
 int nexus_v1_bkr_continue_resolve_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,
     const Nexus_V1_Level *loaded_level, int loaded_level_index,

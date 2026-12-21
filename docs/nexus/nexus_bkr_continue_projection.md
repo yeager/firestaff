@@ -365,6 +365,11 @@ The menu then checks the saved pose against the canonical installed DGN with
 changing the active engine. Missing or modified level data and blocked cells
 reject the pose. The real-card test can exercise this check by setting
 `FIRESTAFF_NEXUS_BKR_LEVEL_DIR` to the authenticated retail level directory.
+The pose retains the complete saved heading word. Its grid direction uses
+the same quadrant rounding as the live Saturn pose binding. The test checks
+all 65,536 possible heading words against that binding convention. The
+controlled heading sweep establishes the conversion behavior only. The
+authentic cards remain the evidence for the saved tuple layout.
 
 ## Saved level section layout
 
