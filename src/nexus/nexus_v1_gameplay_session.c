@@ -196,6 +196,7 @@ static int gameplay_session_install_from_work_ram(Nexus_V1_Engine *engine,
     scene.work_ram_high = ram;
     scene.work_ram_size = size;
     scene.work_ram_scene_verified = 1;
+    scene.live_grid_required = 1;
     binding.scene = &scene;
     binding.camera = state.camera;
     for (i = 0; i < 3; ++i) binding.tilt[i] = state.camera.angles[i];
@@ -299,6 +300,7 @@ struct Nexus_V1_GameplaySession {
     Nexus_V1_MagicRingOverlay magic_ring;
     uint8_t *magic_menu;
     uint8_t *face_source;
+    uint8_t *scene_ram;
     /* A successful join is reusable while the owned menu and display state
      * remain identical. Keep copies independent of the mutable display. */
     uint8_t magic_palette_cram[4096], magic_palette_registers[0x120];
@@ -317,6 +319,7 @@ static void session_destroy(Nexus_V1_GameplaySession *session)
     free(session->owned_lines);
     free(session->magic_menu);
     free(session->face_source);
+    free(session->scene_ram);
     free(session);
 }
 
@@ -503,6 +506,12 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
         state.material_base != s->bank.first || state.descriptor_count != s->bank.count ||
         state.bucket_count != s->binding.workspace->queue->bucket_count ||
         !s->bank.descriptors) return 0;
+    if (s->scene_ram) {
+        size_t graph_count;
+        if (!nexus_v1_title_scene_graph_from_work_ram(s->scene.dgn,
+                (size_t)s->scene.dgn_size, ram, size, verified, 0, 0, 0,
+                NULL, 0, &graph_count)) return 0;
+    }
     /* Preserve the source pitch contribution to the live camera's Y position.
      * The viewport's video-step path adds the signed pitch delta in the same way. */
     vertical_step = (int32_t)s->binding.vertical_step +
@@ -671,6 +680,7 @@ static int gameplay_session_update(Nexus_V1_Engine *engine,
     s->binding.tilt[2] = state.camera.angles[2];
     s->binding.vertical_step = (int16_t)vertical_step;
     s->binding.light = gameplay_light ? NULL : &s->light;
+    if (s->scene_ram) memmove(s->scene_ram, ram, 0x100000u);
     return 1;
 }
 
@@ -834,9 +844,17 @@ static int gameplay_session_install(Nexus_V1_Engine *engine,
         if (!nexus_v1_vdp2_scene_registers_from_shadow(source->scene->work_ram_high,
                 source->scene->work_ram_size, source->scene->work_ram_scene_verified,
                 session->display_registers, sizeof(session->display_registers))) goto fail;
-        session->scene.work_ram_high = NULL;
-        session->scene.work_ram_size = 0;
-        session->scene.work_ram_scene_verified = 0;
+        if (session->scene.live_grid_required) {
+            if (!source->scene->work_ram_scene_verified ||
+                source->scene->work_ram_size != 0x100000u ||
+                !(session->scene_ram = malloc(0x100000u))) goto fail;
+            memcpy(session->scene_ram, source->scene->work_ram_high, 0x100000u);
+            session->scene.work_ram_high = session->scene_ram;
+        } else {
+            session->scene.work_ram_high = NULL;
+            session->scene.work_ram_size = 0;
+            session->scene.work_ram_scene_verified = 0;
+        }
     }
     session->scene.display = &session->display;
     session->packet = *source->scene->packet;

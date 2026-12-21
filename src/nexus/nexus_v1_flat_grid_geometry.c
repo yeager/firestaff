@@ -67,13 +67,13 @@ int nexus_v1_grid_cell_vertices(const uint8_t *d, size_t size,
     return grid_cell_vertices(source_grid(d, size), x, z, out);
 }
 
-int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
+static int grid_center_position(const uint8_t *grid,
     uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
 {
     Nexus_V1_GridVertex corners[4];
     uint32_t y;
     int32_t result[3];
-    if (!position || !nexus_v1_grid_cell_vertices(d, size, x, z, corners))
+    if (!position || !grid_cell_vertices(grid, x, z, corners))
         return 0;
     /* SH-2 0601ac8c..0601acb4 scales the signed ten-bit actor height
      * by 2048. Terrain vertices use 4096. The interpolation at
@@ -86,6 +86,19 @@ int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
         (int32_t)((int64_t)y - INT64_C(4294967296));
     memcpy(position, result, sizeof(result));
     return 1;
+}
+
+int nexus_v1_grid_center_position(const uint8_t *d, size_t size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
+{
+    return grid_center_position(source_grid(d, size), x, z, vertical_offset, position);
+}
+
+int nexus_v1_grid_center_position_live(const uint8_t *grid, size_t grid_size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3])
+{
+    if (!grid || grid_size != 32768u) return 0;
+    return grid_center_position(grid, x, z, vertical_offset, position);
 }
 
 int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,

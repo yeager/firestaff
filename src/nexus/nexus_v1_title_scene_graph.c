@@ -97,7 +97,7 @@ int nexus_v1_title_scene_graph_from_work_ram(const uint8_t *dgn, size_t size,
     int32_t cx, int32_t cz, uint32_t radius,
     Nexus_V1_TitleSceneNode *out, size_t capacity, size_t *count)
 {
-    uint32_t level, rows, grid, length;
+    uint32_t level, rows, grid, slots, floor_offset, slot_count, length;
     const uint8_t *header;
     if (!verified || !dgn || size < 0x38 || !ram || ram_size != 0x100000u) return 0;
     length = graph_long(dgn + 0x10);
@@ -106,11 +106,13 @@ int nexus_v1_title_scene_graph_from_work_ram(const uint8_t *dgn, size_t size,
     header = ram + (level - UINT32_C(0x06000000));
     rows = graph_long(header + 0x24);
     grid = graph_long(header + 0x14);
-    if (graph_long(header + 0x28) != UINT32_C(0x06064dd4) ||
+    slots = graph_long(header + 0x28);
+    if (!nexus_v1_scene_slot_layout(dgn, size, &floor_offset, &slot_count) ||
+        !graph_range(slots, (size_t)slot_count * 20u) ||
         !graph_range(rows, 128) || !graph_range(grid, 32768) ||
         rows < level || rows - level > length - 128u ||
         grid < level || grid - level > length - 32768u) return 0;
-    return title_scene_graph(dgn, size, cx, cz, radius, ram + 0x64dd4,
+    return title_scene_graph(dgn, size, cx, cz, radius, ram + (slots - UINT32_C(0x06000000)),
         ram + (rows - UINT32_C(0x06000000)), ram + (grid - UINT32_C(0x06000000)),
         out, capacity, count);
 }

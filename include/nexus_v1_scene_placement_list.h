@@ -28,8 +28,11 @@ typedef struct {
 int nexus_v1_scene_placement_list(const uint8_t *dgn, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);
-/* Use the title's 34 live S1F slots, 64 row heads and 64-by-64 grid.
- * The caller validates these fixed-size spans in work RAM. */
+/* Resolve the first three linked placement groups and the floor group offset. */
+int nexus_v1_scene_slot_layout(const uint8_t *dgn, size_t size,
+    uint32_t *floor_offset, uint32_t *slot_count);
+/* Use live S1F slots, 64 row heads and a 64-by-64 grid.
+ * The caller validates the spans in work RAM. */
 int nexus_v1_scene_placement_list_live(const uint8_t *dgn, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,

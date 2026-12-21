@@ -6,11 +6,25 @@ rotation and heights, including the adjacent cell for directional steps.
 The supported two-part Structure1E placements also use live cell heights.
 Their model records and resource identities still come from the DGN.
 
-The work-RAM graph entry point validates the level, row and grid spans before
-building nodes. The source-only entry point remains available for callers
+The work-RAM graph entry point validates the level, slot, row and grid spans
+before building nodes. The first three source table counts determine the
+linked slot range and the floor-decoration group within it. Row links can
+include other placement types and multiple slots at the same cell.
+The source-only entry point remains available for callers
 without a live scene. Both use the same fixed-point transform pipeline.
 
 The retail title regression checks the captured graph and mutates real
 placement cells to verify that heights follow work RAM. The platform handoff
 regression exercises the rendered title with authenticated retail assets.
 These checks do not establish gameplay or pixel parity for every level.
+
+The gameplay session owns a copy of verified high work RAM when live-grid
+rendering is enabled. Accepted capture updates replace that copy after
+validation. Actor cell centers and scene placements read from the same
+snapshot.
+
+The mixed-slot regression uses Japanese `LEV01.DGN` and the retained
+`camera-up-evidence/wram-hi.bin` capture. Set
+`FIRESTAFF_NEXUS_LIVE_LEVEL01` and `FIRESTAFF_NEXUS_LIVE_LEVEL01_RAM`
+to their paths when running `nexus_live_scene_placements_real`. The test
+checks both file hashes, a live angle change and rejection of a row cycle.

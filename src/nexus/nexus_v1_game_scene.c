@@ -3,7 +3,54 @@
 #include "nexus_v1_flat_grid_geometry.h"
 #include "nexus_v1_scene_depth_bucket.h"
 
-int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
+static uint32_t game_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+static int game_center_position(const Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dgn, size_t size, uint32_t x, uint32_t z, int32_t offset,
+    int32_t position[3])
+{
+    uint32_t level, grid, length;
+    const uint8_t *ram;
+    if (!scene || !scene->live_grid_required)
+        return nexus_v1_grid_center_position(dgn, size, x, z, offset, position);
+    ram = scene->work_ram_high;
+    if (!ram || scene->work_ram_size != 0x100000u ||
+        !scene->work_ram_scene_verified || !dgn || size < 20) return 0;
+    level = game_long(ram + 0x6457c);
+    length = game_long(dgn + 0x10);
+    if (level < 0x06000000u || level > 0x060fffc8u || (level & 3u) ||
+        length < 32768u || length > 0x06100000u - level) return 0;
+    grid = game_long(ram + (level - 0x06000000u) + 0x14);
+    if (grid < level || grid - level > length - 32768u || (grid & 3u)) return 0;
+    return nexus_v1_grid_center_position_live(ram + (grid - 0x06000000u),
+        32768u, x, z, offset, position);
+}
+
+static int game_live_transforms(const Nexus_V1_TitleSceneRenderInput *scene,
+    const uint8_t *dgn, size_t size, uint32_t radius,
+    const Nexus_V1_SceneCamera *previous, const int32_t position[3],
+    const uint16_t angles[3], int32_t height, int16_t step,
+    const uint8_t *dm, size_t dm_size, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], Nexus_V1_SceneCamera *camera,
+    Nexus_V1_SceneWindow *window, Nexus_V1_TitleSceneTransform *output,
+    size_t capacity, size_t *count)
+{
+    if (scene && scene->live_grid_required)
+        return nexus_v1_scene_live_transforms_from_work_ram(dgn, size,
+            scene->work_ram_high, scene->work_ram_size, scene->work_ram_scene_verified,
+            radius, previous, position, angles, height, step, dm, dm_size,
+            camera_parent, scene_parent, camera, window, output, capacity, count);
+    return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+        angles, height, step, dm, dm_size, camera_parent, scene_parent,
+        camera, window, output, capacity, count);
+}
+
+static int game_scene_transforms(const Nexus_V1_TitleSceneRenderInput *scene,
+    const Nexus_V1_GameState *game,
     int dgn_level, const uint8_t *dgn, size_t size, uint32_t radius,
     int32_t vertical_offset, const uint16_t tilt[3],
     const Nexus_V1_SceneCamera *previous, int32_t height_offset,
@@ -31,7 +78,7 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
                 game->saturn_live_height, position))
             return 0;
         angles[1] = game->saturn_live_heading;
-        return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+        return game_live_transforms(scene, dgn, size, radius, previous, position,
             angles, height_offset, vertical_step, dm, dm_size, camera_parent,
             scene_parent, camera, window, output, capacity, count);
     }
@@ -48,11 +95,19 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
         int32_t center[3], position[3];
         if (((unsigned)placement[0] << 8 | placement[1]) != (unsigned)game->party_x ||
             ((unsigned)placement[2] << 8 | placement[3]) != (unsigned)game->party_y ||
-            !nexus_v1_grid_center_position(dgn, size, (uint32_t)game->party_x,
+            !game_center_position(scene, dgn, size, (uint32_t)game->party_x,
                 (uint32_t)game->party_y, NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, center) ||
             !nexus_v1_saturn_placement_position(placement, 16, center[1], position))
             return 0;
-        return nexus_v1_scene_live_transforms(dgn, size, radius, previous, position,
+        return game_live_transforms(scene, dgn, size, radius, previous, position,
+            angles, height_offset, vertical_step, dm, dm_size, camera_parent,
+            scene_parent, camera, window, output, capacity, count);
+    }
+    if (scene && scene->live_grid_required) {
+        int32_t position[3];
+        if (!game_center_position(scene, dgn, size, (uint32_t)game->party_x,
+                (uint32_t)game->party_y, vertical_offset, position)) return 0;
+        return game_live_transforms(scene, dgn, size, radius, previous, position,
             angles, height_offset, vertical_step, dm, dm_size, camera_parent,
             scene_parent, camera, window, output, capacity, count);
     }
@@ -60,6 +115,20 @@ int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
         (uint32_t)game->party_y, radius, vertical_offset, angles, previous,
         height_offset, vertical_step, dm, dm_size, camera_parent, scene_parent,
         camera, window, output, capacity, count);
+}
+
+int nexus_v1_game_scene_transforms(const Nexus_V1_GameState *game,
+    int dgn_level, const uint8_t *dgn, size_t size, uint32_t radius,
+    int32_t vertical_offset, const uint16_t tilt[3],
+    const Nexus_V1_SceneCamera *previous, int32_t height_offset,
+    int16_t vertical_step, const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_TitleSceneTransform *output, size_t capacity, size_t *count)
+{
+    return game_scene_transforms(NULL, game, dgn_level, dgn, size, radius,
+        vertical_offset, tilt, previous, height_offset, vertical_step, dm, dm_size,
+        camera_parent, scene_parent, camera, window, output, capacity, count);
 }
 
 int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
@@ -83,7 +152,7 @@ int nexus_v1_game_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
         workspace->queue->count || !camera || !window || !receipt)
         return 0;
     scene = *scene_template;
-    if (!nexus_v1_game_scene_transforms(game, dgn_level, scene.dgn,
+    if (!game_scene_transforms(&scene, game, dgn_level, scene.dgn,
             (size_t)scene.dgn_size, radius, vertical_offset, tilt, previous,
             height_offset, vertical_step, dm, dm_size, camera_parent,
             scene_parent, &next_camera, &next_window, transforms, capacity, &count))
@@ -136,7 +205,7 @@ int nexus_v1_game_scene_render_hud_depth(Nexus_V1_Vdp2SceneFrame *frame,
         workspace->queue->count || !camera || !window || !receipt)
         return 0;
     scene = *scene_template;
-    if (!nexus_v1_game_scene_transforms(game, dgn_level, scene.dgn,
+    if (!game_scene_transforms(&scene, game, dgn_level, scene.dgn,
             (size_t)scene.dgn_size, radius, vertical_offset, tilt, previous,
             height_offset, vertical_step, dm, dm_size, camera_parent,
             scene_parent, &next_camera, &next_window, transforms, capacity, &count))
@@ -238,7 +307,13 @@ int nexus_v1_game_scene_render_pose_hud(Nexus_V1_Vdp2SceneFrame *frame,
         !receipt || !hud || !hud_receipt)
         return 0;
     scene = *scene_template;
-    if (!nexus_v1_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
+    if (scene.live_grid_required ?
+        !nexus_v1_scene_live_transforms_from_work_ram(scene.dgn, (size_t)scene.dgn_size,
+            scene.work_ram_high, scene.work_ram_size, scene.work_ram_scene_verified,
+            radius, previous, position, angles, height_offset, vertical_step,
+            dm, dm_size, camera_parent, scene_parent, &next_camera, &next_window,
+            transforms, capacity, &count) :
+        !nexus_v1_scene_live_transforms(scene.dgn, (size_t)scene.dgn_size,
             radius, previous, position, angles, height_offset, vertical_step,
             dm, dm_size, camera_parent, scene_parent, &next_camera, &next_window,
             transforms, capacity, &count))

@@ -187,6 +187,22 @@ static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size
     /* Exercise the FBCR shadow transition on a private copy of the capture. */
     changed[0x972bf] ^= 0x10u;
     if (!nexus_v1_gameplay_session_update_from_work_ram(engine, changed, size, 1)) goto done;
+    {
+        const Nexus_V1_TitleSceneRenderInput *scene = engine->viewport->source_scene->scene;
+        const uint8_t *owned = scene->work_ram_high;
+        uint8_t saved_pointer[4], saved_byte;
+        if (!scene->live_grid_required || !owned || owned == changed ||
+            scene->work_ram_size != size || memcmp(owned, changed, size)) goto done;
+        saved_byte = changed[0];
+        changed[0] ^= 1u;
+        if (owned[0] != saved_byte) goto done;
+        changed[0] = saved_byte;
+        memcpy(saved_pointer, changed + 0x6457c, sizeof(saved_pointer));
+        memset(changed + 0x6457c, 0, sizeof(saved_pointer));
+        if (nexus_v1_gameplay_session_update_from_work_ram(engine, changed, size, 1) ||
+            memcmp(owned + 0x6457c, saved_pointer, sizeof(saved_pointer))) goto done;
+        memcpy(changed + 0x6457c, saved_pointer, sizeof(saved_pointer));
+    }
     raster = engine->viewport->source_scene->scene->raster;
     if (!raster->even_odd_verified || raster->even_odd_coord_select != ((changed[0x972bf] >> 4) & 1u))
         goto done;

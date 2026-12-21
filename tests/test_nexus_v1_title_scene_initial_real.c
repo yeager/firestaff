@@ -288,6 +288,16 @@ static int verify_live_placements(const uint8_t *dgn, const uint8_t *captured)
             32, 31, 5, NULL, 0, &count) ||
         !nexus_v1_title_scene_graph_from_work_ram(dgn, 147456, ram, 0x100000, 1,
             32, 31, 5, NULL, 0, &count) || count != 61) goto done;
+    {
+        int32_t a[3], b[3];
+        uint8_t *cell = grid + (31u * 64u + 32u) * 8u;
+        if (!nexus_v1_grid_center_position_live(grid, 32768, 32, 31, 0, a)) goto done;
+        cell[3] ^= 1u;
+        if (!nexus_v1_grid_center_position_live(grid, 32768, 32, 31, 0, b) ||
+            a[0] != b[0] || a[2] != b[2] || a[1] == b[1]) goto done;
+        cell[3] ^= 1u;
+        if (nexus_v1_grid_center_position_live(grid, 32767, 32, 31, 0, b)) goto done;
+    }
     for (unsigned z = 0; z < 64; ++z) for (unsigned x = 0; x < 64; ++x) {
         uint8_t *cell = grid + (z * 64u + x) * 8u;
         Nexus_V1_FlatScenePlacement a, b;

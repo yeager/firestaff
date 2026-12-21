@@ -20,6 +20,10 @@ int nexus_v1_grid_cell_vertices(const uint8_t *dgn, size_t size,
 int nexus_v1_grid_center_position(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3]);
 
+/* Resolve the same actor center from a complete live grid. */
+int nexus_v1_grid_center_position_live(const uint8_t *grid, size_t grid_size,
+    uint32_t x, uint32_t z, int32_t vertical_offset, int32_t position[3]);
+
 /* Resolve the terrain height written at placement +16 by SH-2 0601ac76.
  * The first 16 bytes are a normalized Saturn placement. The caller owns
  * the separate vertical offset. Output is unchanged on failure. */
