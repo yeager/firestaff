@@ -281,8 +281,11 @@ static int check_level_tables(const uint8_t *initial, size_t initial_size, size_
     }
 }
 
-static int check_level_projection(const uint8_t *section, size_t size)
+static int check_level_projection(const Nexus_V1_BkrContinueWorld *world)
 {
+    const uint8_t *section;
+    size_t size;
+    if (!nexus_v1_bkr_continue_world_level(world, 0, &section, &size)) return 0;
     const char *path = getenv("FIRESTAFF_NEXUS_BKR_TABLE_SEED_WRAM");
     static uint8_t ram[0x100000], entities[512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
     static uint8_t expected_entities[sizeof(entities)];
@@ -312,7 +315,10 @@ static int check_level_projection(const uint8_t *section, size_t size)
     memcpy(expected_slots, slots, sizeof(slots));
     memset(&result, 0x5a, sizeof(result));
     before = result;
-    if (nexus_v1_bkr_continue_project_level_tables(section, size,
+    if (nexus_v1_bkr_continue_world_project_level(world, 1,
+            entities, sizeof(entities), levels, sizeof(levels),
+            slots, sizeof(slots), &result) ||
+        nexus_v1_bkr_continue_project_level_tables(section, size,
             entities, sizeof(entities), levels, sizeof(levels) - 16U,
             slots, sizeof(slots), &result) ||
         nexus_v1_bkr_continue_project_level_tables(section, size,
@@ -332,7 +338,7 @@ static int check_level_projection(const uint8_t *section, size_t size)
                 p[3].span, p[3].count, expected_levels, sizeof(expected_levels)) ||
             !nexus_v1_bkr_continue_project_slot_bytes(section + p[7].offset,
                 p[7].span, p[7].count, expected_slots, sizeof(expected_slots)) ||
-            !nexus_v1_bkr_continue_project_level_tables(section, size,
+            !nexus_v1_bkr_continue_world_project_level(world, 0,
                 entities, sizeof(entities), levels, sizeof(levels), slots, sizeof(slots), &result) ||
             memcmp(entities, expected_entities, sizeof(entities)) ||
             memcmp(levels, expected_levels, sizeof(levels)) ||
@@ -583,6 +589,7 @@ static int check_card(const char *root, const Corpus *c)
             world.level_mask != 1U || world.timeline_count != 0U ||
             world.levels[0].section_bytes != payload.level_sections[0].bytes ||
             world.objects[0].object_count != 4U) return 0;
+        if (c == &corpus[0] && !check_level_projection(&world)) return 0;
         {
             const uint8_t *section = NULL, *sentinel;
             size_t section_size = 0;
@@ -682,7 +689,6 @@ preflight_done:
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
-        if (c == &corpus[0] && !check_level_projection(bytes + level->offset, level->bytes)) return 0;
         if (c == &corpus[0] && !check_level_tables(
                 bytes + level->offset + layout.parts[0].offset,
                 layout.parts[0].span, layout.parts[0].count,

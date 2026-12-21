@@ -833,3 +833,7 @@ world remains at its current address. This allows later runtime consumers
 to read the exact saved bytes after the menu releases its input buffer.
 The four-card test checks source equality, section bounds and unchanged
 outputs for missing levels.
+
+`nexus_v1_bkr_continue_world_project_level` combines the owned section
+lookup with the staged table projection. A missing level leaves the
+caller’s tables and receipt unchanged.

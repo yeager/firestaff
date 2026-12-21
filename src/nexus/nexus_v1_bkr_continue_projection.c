@@ -520,6 +520,18 @@ int nexus_v1_bkr_continue_world_level(const Nexus_V1_BkrContinueWorld *world,
     return 1;
 }
 
+int nexus_v1_bkr_continue_world_project_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, uint8_t *entities, size_t entities_size,
+    uint8_t *levels, size_t levels_size, uint8_t *slots, size_t slots_size,
+    Nexus_V1_BkrLevelProjection *projection)
+{
+    const uint8_t *section;
+    size_t size;
+    if (!nexus_v1_bkr_continue_world_level(world, index, &section, &size)) return 0;
+    return nexus_v1_bkr_continue_project_level_tables(section, size,
+        entities, entities_size, levels, levels_size, slots, slots_size, projection);
+}
+
 int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
     uint32_t object_flags)
 {

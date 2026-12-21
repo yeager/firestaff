@@ -271,6 +271,13 @@ int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
 int nexus_v1_bkr_continue_world_level(const Nexus_V1_BkrContinueWorld *world,
     unsigned index, const uint8_t **section, size_t *size);
 
+/* Project one prepared level into caller-owned initialized tables.
+ * Missing levels and failed projections leave all destinations unchanged. */
+int nexus_v1_bkr_continue_world_project_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, uint8_t *entities, size_t entities_size,
+    uint8_t *levels, size_t levels_size, uint8_t *slots, size_t slots_size,
+    Nexus_V1_BkrLevelProjection *projection);
+
 /* FUN_0602d650 called by the flagged object path appends an eight-byte
  * event to the first free timeline slot. object_flags is the source pointer
  * from object +0x58. Return 1 on append, 0 when full, or -1 on invalid input. */
