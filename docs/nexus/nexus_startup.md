@@ -5449,6 +5449,9 @@ advances the traversal to phase 3. Premature and repeated calls are rejected.
 The trace regression checks the selected RAM against the endpoint operation
 for both callback orders. The caller remains responsible for the optional
 face submission before finishing.
+`nexus_v1_scene_bounds_face_dispatch` resolves that optional call from the
+live traversal node, frame at 060969AC and saved stack argument. Its trace
+regression exercises both argument modes and the skipped-call paths.
 
 The point transform also accepts consecutive XYZ records through
 `nexus_v1_scene_transform_points`. The SH-2 regression checks the

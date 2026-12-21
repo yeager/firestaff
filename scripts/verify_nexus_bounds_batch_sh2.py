@@ -244,6 +244,13 @@ def main():
                                 ctypes.POINTER(Traversal)]
         endpoints = library.nexus_v1_scene_depth_store_node_endpoints
         endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        class FaceDispatch(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_uint32) for name in
+                        ("target", "argument4", "argument5", "argument6", "argument7")] + [
+                            ("invoke", ctypes.c_int)]
+        face_dispatch = library.nexus_v1_scene_bounds_face_dispatch
+        face_dispatch.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                                  ctypes.POINTER(Traversal), ctypes.POINTER(FaceDispatch)]
         project = library.nexus_v1_scene_bounds_project
         flags_fn = library.nexus_v1_scene_bounds_face_flags
         for fn in (project, flags_fn):
@@ -301,6 +308,27 @@ def main():
                         raise ValueError("Traversal wait failed")
                 if state.phase != 2 or actual.raw != dest.raw:
                     raise ValueError("Traversal result differs from individual operations")
+                # Exercise the retail optional-call modes with the traced mesh.
+                probe = ctypes.create_string_buffer(actual.raw, len(ram))
+                traversal_node = int.from_bytes(ram[0x97110:0x97114], "big") - BASE
+                ctypes.memmove(ctypes.addressof(probe) + traversal_node + 24, node.to_bytes(4, "big"), 4)
+                for target, mode in ((0x0608f040, 0), (0x0608f040, 0x01000000),
+                                     (0x0608f040, 0x02000000), (0, 0)):
+                    ctypes.memmove(ctypes.addressof(probe) + node - BASE + 44,
+                                   struct.pack(">II", target, mode), 8)
+                    result = FaceDispatch()
+                    if not face_dispatch(probe, len(ram), 1, ctypes.byref(state), ctypes.byref(result)):
+                        raise ValueError("Live face dispatch rejected")
+                    offset = ((probe.raw[0x971d7] ^ 1) * 48) & 255
+                    offset = offset if offset < 128 else offset - 256
+                    read = lambda address: struct.unpack_from(">I", probe, address - BASE)[0]
+                    expected = (0,) * 6
+                    if target and mode == 0:
+                        expected = (target, node, read(0x060969b4), read(0x060969b0), read(0x060969b8), 1)
+                    elif target and mode == 0x01000000:
+                        expected = (target, node, 0x06097174 + offset, 0, 0, 1)
+                    if tuple(getattr(result, name) for name, _ in FaceDispatch._fields_) != expected:
+                        raise ValueError("Live face dispatch arguments differ")
                 selected = ctypes.create_string_buffer(actual.raw, len(ram))
                 if not endpoints(selected, len(ram), 1) or not finish_node(
                     actual, len(ram), 1, ctypes.byref(state)
