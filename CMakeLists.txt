@@ -3852,8 +3852,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_dgn_source_provenance
         firestaff_nexus
     )
     if(NOT MSVC)
+        # The launcher exposes the C11 anonymous union in the BKR receipt.
         target_compile_options(test_nexus_v1_dgn_source_provenance_gate PRIVATE
-            -std=c99 -Wall -Wextra -Werror -pedantic
+            -std=c11 -Wall -Wextra -Werror -pedantic
         )
     endif()
     add_test(
