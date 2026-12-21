@@ -132,6 +132,16 @@ static void test_nexus_keyboard_pause_toggle(void) {
                     (!view.audioState.initialized || !view.audioState.hostPaused),
                 "Nexus ACTION resumes the live dungeon and host audio");
 
+    view.nexusState.hand_pointer_active = 1;
+    expect_true(M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE) ==
+                    M11_GAME_INPUT_REDRAW && M11_GameView_IsPaused(&view) &&
+                    view.nexusState.hand_pointer_active,
+                "Nexus Start pauses even with the hand pointer active");
+    expect_true(M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE) ==
+                    M11_GAME_INPUT_REDRAW && !M11_GameView_IsPaused(&view) &&
+                    view.nexusState.hand_pointer_active,
+                "Nexus Start resumes without changing pointer mode");
+
     M11_GameView_Shutdown(&view);
 }
 

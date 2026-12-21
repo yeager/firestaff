@@ -53380,18 +53380,18 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return M11_GAME_INPUT_IGNORED;
     }
 
-    /* Ymir verifies Start toggles retail PAUSE. Space is Firestaff's host ACTION key;
-     * handle it before the generic pause guard so the same key can resume the
-     * host session. In hand-pointer mode an unpaused action selects the pad.
-     * Keep pause independent from focus loss and timer pausing. */
+    /* Ymir verifies Start toggles retail PAUSE. F maps to the freeze toggle.
+     * Space remains a host pause alias when the hand pointer is inactive.
+     * Handle both before the generic pause guard so they can resume the game. */
     if (state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
         state->nexusState.level_loaded &&
         !state->nexusState.title_active &&
         !state->nexusState.startup_save_select_active &&
         !state->nexusState.champion_select_active &&
-        input == M12_MENU_INPUT_ACTION &&
-        (!state->nexusState.hand_pointer_active ||
-         (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) != 0u)) {
+        (input == M12_MENU_INPUT_FREEZE_TOGGLE ||
+         (input == M12_MENU_INPUT_ACTION &&
+          (!state->nexusState.hand_pointer_active ||
+           (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) != 0u)))) {
         const int pause_enabled =
             (state->pauseReasons & M11_GAME_PAUSE_REASON_INPUT) == 0u;
         M11_GameView_SetPauseReason(state,

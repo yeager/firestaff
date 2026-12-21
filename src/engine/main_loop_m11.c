@@ -15574,6 +15574,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (gameView->nexusState.level_loaded &&
+                        !gameView->nexusState.title_active &&
+                        !gameView->nexusState.startup_save_select_active &&
+                        !gameView->nexusState.champion_select_active &&
+                        M11_NexusStartInputFromScancode((int)ev.key.scancode) !=
+                            M12_MENU_INPUT_NONE) {
+                        return ev.key.repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_FREEZE_TOGGLE;
+                    }
                     if (!ev.key.repeat)
                         m11_nexus_record_direction_press(gameView, (int)ev.key.scancode);
                     if (m11_nexus_view_enabled(gameView) &&
@@ -16416,6 +16424,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return mappedInput;
                     }
                 } else if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+                    if (gameView->nexusState.level_loaded &&
+                        !gameView->nexusState.title_active &&
+                        !gameView->nexusState.startup_save_select_active &&
+                        !gameView->nexusState.champion_select_active &&
+                        M11_NexusStartInputFromScancode((int)ev.key.keysym.scancode) !=
+                            M12_MENU_INPUT_NONE) {
+                        return ev.key.repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_FREEZE_TOGGLE;
+                    }
                     if (!ev.key.repeat)
                         m11_nexus_record_direction_press(gameView, (int)ev.key.keysym.scancode);
                     if (m11_nexus_view_enabled(gameView) &&

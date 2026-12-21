@@ -203,6 +203,9 @@ spells, combat, sensors, doors, and level transitions remain fail-closed.
 In a loaded Nexus dungeon, Space toggles Firestaff's host pause when the
 hand pointer is off. With the pointer active, the action key selects the
 movement pad under it. A paused session can still be resumed with Space.
+F maps to Saturn Start during gameplay and toggles pause in either pointer
+mode. Holding F does not repeatedly toggle pause. Resuming preserves the
+hand-pointer mode and its position.
 Ymir evidence
 records that retail Start displays the `PAUSE` overlay. A controlled Ymir
 replay from that paused checkpoint pressed Start once more and returned to the
