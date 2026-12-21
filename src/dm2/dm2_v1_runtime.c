@@ -7138,12 +7138,18 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
     query.assets = dm2_v1_boot_asset_loader(rt->boot);
     if (!query.ai_source || !query.assets || !query.assets->loaded) return 0;
     query.runtime = rt;
+    /* DOS/SPX use the adjacent data-segment rows after table1d62b0.
+     * Keep the existing Mac fail-closed boundary and its narrow no-creature
+     * fallback until the Macintosh binary's adjacent bytes are verified. */
     (void)dm2_v1_skproject_query_1c9a_03cf(
         &qx, &qy, direction, dm2_runtime_floor_creature_at,
         dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
         dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
         &query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
-        dm2_v1_table_1d62d0, 4u, dm2_v1_table_1d62e0, 4u,
+        dm2_v1_table_1d62d0,
+        rt->boot->platform == DM2_PLATFORM_MAC_EN ||
+        rt->boot->platform == DM2_PLATFORM_MAC_FR ? 0u : 4u,
+        dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, &handle, &receipt);
     if (query.failed || !receipt.valid) {
         /* SKProject advances table1d62b0 even after a scan step;
@@ -28310,7 +28316,10 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
     uint8_t predecessor_link_before[2];
     int contains = 0, budget;
 
-    if (!rt->boot || rt->boot->platform != DM2_PLATFORM_AMIGA_EN ||
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
         target_index < 0 ||
         (target_index >= rt->source_click_target_count &&
          !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
@@ -28346,6 +28355,15 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         dungeon, (uint16_t)target->object_id, NULL, NULL, NULL);
     if (!pool_chest || !raw_chest ||
         memcmp(pool_chest, raw_chest, 8u) != 0) return -1;
+    /* SKWINDOS dm2byf.cpp::SKW_32cb_03a6 admits the chest overlay only
+     * when its class-specific image field 0x48 is loadable. */
+    if (rt->boot->platform != DM2_PLATFORM_AMIGA_EN) {
+        DM2_V1_GdatEntryQueryReceipt image;
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+        if (!loader || !dm2_v1_query_gdat_entry_if_loadable(
+                loader, 0x14, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x48,
+                &image)) return 0;
+    }
     if (rt->leader_hand_object != 0u &&
         rt->leader_hand_object != 0xffffu) {
         int16_t held = (int16_t)(uint16_t)rt->leader_hand_object;

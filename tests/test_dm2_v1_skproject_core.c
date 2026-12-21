@@ -6983,6 +6983,32 @@ static void test_skwin_core_symbol_batch_cycle14(void)
     x = 10;
     y = 20;
     CHECK(!dm2_v1_skproject_query_1c9a_03cf(
+              &x, &y, 3u, cycle14_creature_at, cycle14_record16_accessor,
+              cycle14_ai_spec_fn, cycle14_pos5x5_fn, cycle14_q098d_fn, &cdb,
+              table2752, 4u, table62b0, 8u, table62d0, 5u,
+              table62e0, 4u, table62e8, 4u, &handle32, &q03cf) &&
+              q03cf.valid && !q03cf.blocked_step_table_bounds &&
+              q03cf.steps == 5u && handle32 == 0xffffu,
+          "DM2_query_1c9a_03cf exhausts direction-3 scan through adjacent table");
+    cdb.creature_x = 11;
+    cdb.creature_y = 20;
+    cdb.creature = 0x9004;
+    cdb.spec.word34 = 0x0300u;
+    cdb.pos5x5 = 11u;
+    x = 10;
+    y = 20;
+    CHECK(dm2_v1_skproject_query_1c9a_03cf(
+              &x, &y, 3u, cycle14_creature_at, cycle14_record16_accessor,
+              cycle14_ai_spec_fn, cycle14_pos5x5_fn, cycle14_q098d_fn, &cdb,
+              table2752, 4u, table62b0, 8u, table62d0, 5u,
+              table62e0, 4u, table62e8, 4u, &handle32, &q03cf) == 1 &&
+              q03cf.valid && q03cf.found && q03cf.steps == 4u &&
+              handle32 == 0x9004u && x == 11 && y == 20,
+          "DM2_query_1c9a_03cf uses input-relative adjacent-table offsets");
+    cdb.creature = -1;
+    x = 10;
+    y = 20;
+    CHECK(!dm2_v1_skproject_query_1c9a_03cf(
               &x, &y, 0x05u, cycle14_creature_at, cycle14_record16_accessor,
               cycle14_ai_spec_fn, cycle14_pos5x5_fn, cycle14_q098d_fn, &cdb,
               table2752, 4u, table62b0, 8u, table62d0, 5u,

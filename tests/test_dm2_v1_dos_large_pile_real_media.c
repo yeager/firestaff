@@ -64,6 +64,23 @@ int main(void)
     if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) goto fail;
     view.dm2State.startup_menu_active = 0;
     view.dm2State.level_loaded = 1;
+    {
+        int chest_click = 0;
+        dm2_v1_runtime_set_position(22, 3, 6, 3);
+        view.dm2State.party_x = 3;
+        view.dm2State.party_y = 6;
+        view.dm2State.party_dir = 3;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (int sy = 40; sy < 176 && !chest_click; ++sy)
+            for (int sx = 0; sx < 224; ++sx)
+                if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
+                    hit.accepted && hit.target_kind == 1u &&
+                    (uint16_t)hit.object_id == 0xe404u) {
+                    chest_click = 1;
+                    break;
+                }
+        if (!chest_click) goto fail;
+    }
     for (int pose = 0; pose < 2 && x < 0; ++pose) {
         int party_x = pose == 0 ? 3 : 1;
         int direction = pose == 0 ? 3 : 1;

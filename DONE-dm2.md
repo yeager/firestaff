@@ -2544,6 +2544,26 @@ remains unverified.
 Mac and DOS floor pickup/placement regressions pass after the shared path
 change.
 
+## DM2 DOS floor chest transaction (2026-12-21)
+
+SKWINDOS `dm2byh.cpp::SKW_1c9a_03cf` scans five creature positions relative
+to the input tile. Its direction-3 walk crosses the eight-row
+`table1d62b0` into the adjacent `table1d62d0` data, and the final scan
+step has no useful next-position read. Firestaff's bounded helper previously
+stopped at that table boundary and also accumulated offsets from the prior
+step. A focused core regression now checks the full no-creature walk and a
+creature at the input-relative overflow position.
+
+The original DOS EN and FR map-22 floor chest `0xe404` becomes clickable
+from `(3,6,west)` after that correction. M11 opens the closed chest, takes
+its original tail child into the cursor, and reinserts it on the next held
+click. The test verifies the unchanged tile root, child/predecessor links,
+pool/raw mirror and cursor snapshot. DOS chest admission checks the source
+class-specific loadable GDAT image `0x48` before using the shared chest
+transaction. The original-media large-pile and DOS floor-pickup tests pass
+alongside the new chest fixture. This covers one original DOS chest and
+the tested transfer sequence, not every chest, rollback path or pixel parity.
+
 ## DM2 Amiga floor chest opening and withdrawal (2026-12-19)
 
 The original Amiga New Game DB9 chest `0x240e` on map 14 at `(6,13)` has an

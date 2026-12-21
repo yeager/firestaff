@@ -5249,18 +5249,19 @@ requires GDAT image field `0x48` to be loadable for this path, yet the Amiga
 loader's direct query rejects that field while the painted chest click target
 exists; reconcile the loader/source discrepancy before claiming the exact
 image eligibility gate.
-DOS floor-chest interaction remains unbound: `SKWINDOS/dm2byf.cpp`'s
-`SKW_32cb_03a6` opens a closed chest and withdraws or inserts children when
-its class-specific GDAT image `0x48` is loadable, while the live Firestaff
-`dm2_v1_runtime_click_floor_chest` currently admits only Amiga. A read-only
-retail DOS census found floor DB9 chest candidates at map 15 `(15,6)`
-`0xa415`, map 22 `(3,6)` `0xe404`, and map 36 `(13,4)` `0xa414`, each
-with loadable image `0x48` and a nonempty child chain. A temporary New Game
-M11 scan of their same-square and neighboring floor poses exposed no accepted
-chest click target, so simply opening the platform gate did not pass an
-end-to-end test and was reverted. Locate a naturally clickable DOS chest
-pose or establish its missing renderer admission before binding the source
-transaction; verify open, withdrawal, insertion and record mirrors there.
+DOS floor-chest interaction is now bound for the tested map-22 DB9 `0xe404`.
+The original-media EN/FR M11 path opens it, withdraws its tail child and
+reinserts that child, preserving its tile root, the cursor/snapshot and
+pool/raw record links. The missing click target came from the bounded
+`DM2_query_1c9a_03cf` creature scan: DOS direction 3 reads two rows in
+the following data-segment table after `table1d62b0`, and each step is
+relative to the input tile. The core helper now models that layout safely.
+Other chest records, an empty-chest click, full-capacity rejection,
+rollback failures, save/reload and original-executable pixel parity remain
+open. The Macintosh adjacent-table bytes remain unverified; its existing
+narrow no-creature fallback is retained. The Mac linked floor-pickup test
+fails to find its final click target even with the core/runtime at the
+preceding `main` baseline, so that separate regression remains open.
 2026-12-20 live missile pixels: extend source-order drawing beyond the
 verified center-cell current-slot Fireball case. The creature replay branch,
 other tile passes, clipping and animation variants remain partial. Compare
