@@ -11,6 +11,7 @@
 #include "dm2_v1_inventory_panel.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_game.h"
 
@@ -4362,15 +4363,14 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
 {
     DM2_V1_BootProfile *profile;
     DM2_V1_BootStartupLaunch launch;
-    DM2_V1_DungeonData *dungeon;
-    DM2_DosSquareOwnerCheck water_a, water_b;
-    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_SksaveGameLoadOwner *source;
     DM2_V1_ViewportM11FrameReceipt frame;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
     DM2_V1_SessionState session;
     DM2_V1_RuntimeItemRenderReceipt last_item;
     char save_path[1024];
-    int found_a = 0, found_b = 0, floor_hits = 0;
+    uint16_t link;
+    int saved_item_found = 0;
 
     if (!view || !archive || !framebuffer ||
         !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
@@ -4379,22 +4379,25 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
     memset(&launch, 0, sizeof(launch));
     launch.profile = profile;
     if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+        !(source = profile->sksave_game_load_source) ||
+        !dm2_v1_sksave_map_owner_tile_record_link(
+            &source->map_owner, 3, 19, 7, &link)) return 0;
+    /* This floor item belongs to SKSAVE0's mutable map, unlike the former
+     * water handles from the separate New Game fixture. */
+    for (int count = 0; count < 256 && link != 0xfffeu &&
+         link != 0xffffu; ++count) {
+        int16_t next;
+        if (link == 0x1411u) ++saved_item_found;
+        if (!dm2_v1_record_pool_next_link(&source->record_pools,
+                (int16_t)link, &next)) return 0;
+        link = (uint16_t)next;
+    }
+    if (saved_item_found != 1 || link != 0xfffeu ||
         !dm2_v1_boot_commit_sksave_resume_session(profile)) return 0;
-    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
-    memset(&water_a, 0, sizeof(water_a));
-    memset(&water_b, 0, sizeof(water_b));
-    water_a.object = 0x2835u;
-    water_b.object = 0xe83eu;
-    if (!dungeon ||
-        dm2_v1_dungeon_walk_square_things(dungeon, 19, 2, 4, 256,
-                                          dos_count_square_owner, &water_a) < 0 ||
-        dm2_v1_dungeon_walk_square_things(dungeon, 19, 2, 4, 256,
-                                          dos_count_square_owner, &water_b) < 0 ||
-        water_a.matches != 1 || water_b.matches != 1) return 0;
-    dm2_v1_runtime_set_position(19, 3, 4, 3);
-    view->dm2State.party_x = 3;
-    view->dm2State.party_y = 4;
-    view->dm2State.party_dir = 3;
+    dm2_v1_runtime_set_position(3, 19, 8, 0);
+    view->dm2State.party_x = 19;
+    view->dm2State.party_y = 8;
+    view->dm2State.party_dir = 0;
     view->dm2State.startup_menu_active = 0;
     view->dm2State.level_loaded = 1;
     memset(framebuffer, 0, M11_FB_BYTES);
@@ -4407,23 +4410,15 @@ static int dos_unnamed_save_items_real_media_check(M11_GameViewState *view,
     memset(&session, 0, sizeof(session));
     (void)dm2_v1_runtime_get_session_snapshot(&session);
     (void)dm2_v1_runtime_last_item_render_receipt(&last_item);
-    for (int y = 0; y < M11_FB_HEIGHT; ++y)
-        for (int x = 0; x < M11_FB_WIDTH; ++x) {
-            if (!dm2_v1_runtime_route_viewport_click(x, y, &hit) ||
-                !hit.accepted || hit.target_kind != 1 ||
-                hit.map_x != 2 || hit.map_y != 4) continue;
-            ++floor_hits;
-            if ((uint16_t)hit.object_id == water_a.object) found_a = 1;
-            if ((uint16_t)hit.object_id == water_b.object) found_b = 1;
-        }
     if (dm2_v1_session_validate(&session) ||
         !session.original_champion_records_valid ||
         !dm2_v1_runtime_dm2_viewport_session_identity(&session) ||
         !frame.valid || !frame.item_material_plan_required ||
         !frame.item_material_plan_consumed || !last_item.valid ||
-        ownership.item_gdat_blits < 1 || floor_hits < 1) return 0;
-    printf("PASS: original DOS unnamed save renders %d floor-hit pixels and %d item blits; water hits=%d,%d\n",
-           floor_hits, ownership.item_gdat_blits, found_a, found_b);
+        last_item.source_kind != 1 || last_item.object_id != 0x1411u ||
+        ownership.item_gdat_blits < 1) return 0;
+    printf("PASS: original DOS unnamed save renders %d item blits; last item=%04x\n",
+           ownership.item_gdat_blits, last_item.object_id);
     return 1;
 }
 

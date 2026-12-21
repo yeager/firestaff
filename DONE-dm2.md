@@ -2133,9 +2133,11 @@ regression verifies that unnamed original slots are accepted while
 out-of-range coordinates remain rejected. At this stage the charged water
 deeper in the 42-item pile remained unreachable through the eight-item
 budget; the following entry records the larger-pile pickup route.
-The current local rerun of this test fails without a diagnostic even at the
-unchanged saved-map record-count guard; see TODO-dm2.md. The earlier passing
-run remains historical evidence, not a current green regression.
+The former map-19 assertion mixed New Game handles with SKSAVE0's mutable
+record chain and failed on the current archive. The corrected test uses the
+saved map-3 root at `(19,7)` and confirms a floor-item receipt for `0x1411`,
+one material blit, and an owned viewport session after Resume. It no longer
+claims a clickable pixel; see TODO-dm2.md for that outstanding check.
 
 ## DM2 DOS large floor pile pickup (2026-12-19)
 

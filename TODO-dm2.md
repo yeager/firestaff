@@ -4554,13 +4554,14 @@ uses the saved metadata. A saved graph can also have more visible records
 than the original File_header declared; the local scan uses the mutable pool
 capacity as its bound. These synthetic save mutations do not establish an
 unmodified original-executable moneybox or magic-map pixel comparison.
-The separate `dm2_v1_dos_unnamed_save_items_real_media` regression currently
-fails both with and without the saved-map record-count correction. A local
-trace found that `SKSAVE0` map 19 `(2,4)` has saved root `0x0ea7` followed by
-the end marker; the test's hard-coded water-item handles `0x2835` and
-`0xe83e` are absent from that tile. Locate an authentic saved floor-item pose
-for this archive and rebuild the render/click assertion before relying on the
-older DONE entry for current green coverage.
+The DOS unnamed-save regression now uses authentic SKSAVE0 map 3 `(19,7)`
+record `0x1411` and verifies the floor-item render receipt after Resume.
+The former hard-coded water handles `0x2835` and `0xe83e` belong to a
+separate New Game fixture; SKSAVE0 map 19 `(2,4)` has only root `0x0ea7`.
+Two saved item poses rendered their item but yielded no accepted floor-item
+click pixels in a full-frame click scan. A source-aligned click pose and
+post-click transaction remain to be verified separately. This fixture does
+not establish pixel parity or resolve the photographed dungeon artifact.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:
