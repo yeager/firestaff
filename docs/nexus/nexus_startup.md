@@ -5097,3 +5097,8 @@ The second and third background setup projections cover the format,
 priority and VRAM map fills through 06037DE4 and 06037E38 respectively.
 Their SH-2 comparisons bypass the interrupt wait with the system disabled.
 The fourth background and subsequent transfer setup remain separate.
+
+The fourth background setup is projected through 06037EDC, including
+its VRAM clears, priority and cycle-pattern table copy. Four SH-2
+comparisons cover the combined second through fourth setup. The remaining
+color, display and transfer calls follow this boundary.

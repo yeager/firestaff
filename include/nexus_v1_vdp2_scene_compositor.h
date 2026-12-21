@@ -126,6 +126,11 @@ int nexus_v1_scene_init_platform_third_background(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
     size_t vdp1_vram_size);
 
+/* Apply the fourth background and cycle-pattern setup through 06037EDC. */
+int nexus_v1_scene_init_platform_fourth_background(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp1_vram,
+    size_t vdp1_vram_size);
+
 /* Apply 060840B4 with zero arguments and no installed callback. */
 int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

@@ -424,6 +424,44 @@ int nexus_v1_scene_init_platform_third_background(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_init_platform_fourth_background(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    uint8_t registers[0x120] = {0};
+    uint8_t *config;
+    uint32_t priority;
+    uint16_t color;
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    priority = bus_long(ram + 0x4b958U);
+    if (priority > 7U) return 0;
+    config = ram + 0x80bdcU;
+    memset(config, 0, 9);
+    config[0] = config[2] = config[8] = 1;
+    config[10] = 0; config[11] = 0x2c;
+    for (unsigned i = 12; i < 28; i += 4) {
+        config[i] = 0x25; config[i + 1] = 0xe7;
+        config[i + 2] = 0xc0; config[i + 3] = 0;
+    }
+    memcpy(registers + 0x28U, ram + 0x952a0U, 0x28U);
+    if (!nexus_v1_vdp2_normal_format_3(ram, size, verified, registers, sizeof(registers)))
+        return 0;
+    memcpy(ram + 0x952a0U, registers + 0x28U, 0x28U);
+    ram[0x95299] |= 8U;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    if (!nexus_v1_vdp2_scene_priority(ram, size, verified, 32, (uint8_t)priority))
+        return 0;
+    memset(vram + 0x7c000U, 0, 0x1000U);
+    memset(vram + 0x7e000U, 0, 32);
+    /* 06084FBC copies eight cycle-pattern words from the source table. */
+    memcpy(ram + 0x95288U, ram + 0x4b8f4U, 16);
+    color = (uint16_t)((bus_word(ram + 0x9616eU) & 0xffc0U) | 0x15U);
+    ram[0x9616e] = (uint8_t)(color >> 8);
+    ram[0x9616f] = (uint8_t)color;
+    ram[0x961a4] |= 0x80U;
+    return 1;
+}
+
 int nexus_v1_scene_request_framebuffer(uint8_t *ram, size_t size, int verified)
 {
     if (!ram || size != 0x100000U || !verified) return 0;
