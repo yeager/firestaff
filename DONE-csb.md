@@ -6220,3 +6220,10 @@ The original F31E/J executables contain the nine-zero C1500–1508 prefix
 immediately before the unique G0196 signature. This matches the ReDMCSB
 F31 table and the runtime's existing set 0. The byte match establishes table
 identity only. Executed selection, clipping and raster parity remain open.
+
+## FM Towns wall portrait raster coverage
+
+The original-media graphics test now compares all 24 C026 portraits at
+the C737 origin, with full and clipped destinations, for English and
+Japanese F31 media. The focused run passed 493 checks. Interactive frame
+comparison remains open.

@@ -9963,3 +9963,11 @@ F0133 now samples the continuous packed destination rows and overlays the
 reflected native mask for DM1 PC 3.4. The focused UBSan test covers 138
 checks, including all 16 planes and four phases. Matching original-frame
 pixel comparison remains open.
+
+## PC 3.4 wall ornament raster coverage
+
+The opt-in original-media test covers all 60 selectors across 15 views
+against an independent ReDMCSB coordinate oracle. All 900 raster cases
+passed in a focused native probe. The probe used current M11 code with
+older support libraries and abort stubs for unrelated symbols. Full
+integrated original-media testing remains open.
