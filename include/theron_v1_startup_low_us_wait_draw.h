@@ -35,8 +35,8 @@ static inline bool lub_wait_draw_step(TheronV1SceneColdMappedBus *b,
  uint8_t sp=map ? (off==0 ? 0xe6 : off==1 ? 0xe5 : off<=7 ? 0xe4 :
                          off==8 ? 0xe5 : 0xe6) :
     cpu->pc<=0x48c5 ? 0xe9 : 0xe8;
- if(cpu->sp!=sp || b->mpr[6]!=(map && off>=7 ? 0x69 : 0x6a) &&
-    !( !map && cpu->pc>=0x48cb && b->mpr[6]==0x69)) return false;
+ if(cpu->sp!=sp || (b->mpr[6]!=(map && off>=7 ? 0x69 : 0x6a) &&
+    !(!map && cpu->pc>=0x48cb && b->mpr[6]==0x69))) return false;
  if(!lub_wait_outer_frame(b,frame,sizeof frame)) return false;
  for(unsigned i=0;i<sizeof head;i++)
   if(!lub_eq(b,(uint16_t)(0x48bb+i),head[i])) return false;
@@ -68,7 +68,8 @@ static inline bool lub_wait_draw_step(TheronV1SceneColdMappedBus *b,
  case 0x4512: if(!lusdt_pop(b,&c,&c.a)) return false; lub_nz(&c,c.a); ++c.pc; n=4; break;
  case 0x4513: if(!lusdt_pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;
  case 0x4514: if(!lusdt_pop(b,&c,&lo) || !lusdt_pop(b,&c,&hi) || lo!=0xca || hi!=0x48)
-  return false; c.pc=0x48cb; n=7; break;
+  return false;
+  c.pc=0x48cb; n=7; break;
  case 0x48cb: c.a=c.x; lub_nz(&c,c.a); ++c.pc; n=2; break;
  case 0x48cc: c.pc=(c.p&0x80u)?0x48ce:0x48d2; n=(c.p&0x80u)?2:4; break;
  case 0x48ce: c.a=0; lub_nz(&c,c.a); c.pc+=2; n=2; break;

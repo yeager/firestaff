@@ -66,7 +66,8 @@ static inline bool lub_wait_draw_tail(TheronV1SceneColdMappedBus *b,
   uint16_t dst=c.pc==0x48df?0x4906:c.pc==0x48e2?0x4915:
     c.pc==0x48e8?0x4907:c.pc==0x48eb?0x4916:
     c.pc==0x48f3?0x4911:c.pc==0x48f9?0x4912:0x4913;
-  if(!lub_w(b,dst,c.a)) return false; c.pc+=3; n=5; break;
+  if(!lub_w(b,dst,c.a)) return false;
+  c.pc+=3; n=5; break;
  }
  case 0x48ee: if(!lub_r(b,0x208a,&c.x)) return false;
   lub_nz(&c,c.x); c.pc+=2; n=4; break;
@@ -85,12 +86,14 @@ static inline bool lub_wait_draw_tail(TheronV1SceneColdMappedBus *b,
   lub_nz(&c,c.a); c.pc+=2; n=4; break;
  }
  case 0x4506: if(c.a!=0x70 || !theron_v1_scene_cold_bus_set_mpr(b,5,c.a))
-  return false; c.pc+=2; n=5; break;
+  return false;
+  c.pc+=2; n=5; break;
  case 0x4508: if(!lusdt_pop(b,&c,&c.a)) return false;
   lub_nz(&c,c.a); ++c.pc; n=4; break;
  case 0x4509: if(!lusdt_pop(b,&c,&c.p)) return false; ++c.pc; n=4; break;
  case 0x450a: if(!lusdt_pop(b,&c,&lo) || !lusdt_pop(b,&c,&hi) ||
-   lo!=0xb2 || hi!=0x48) return false; c.pc=0x48b3; n=7; break;
+  lo!=0xb2 || hi!=0x48) return false;
+  c.pc=0x48b3; n=7; break;
  case 0x48b3: c.pc=0xb9a3; n=4; break;
  default: return false;
  }

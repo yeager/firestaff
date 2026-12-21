@@ -247,6 +247,44 @@ static inline bool gr_jp_selected_post_body_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* $D1C9 calls the flag mapper, then BSRs the local call wrapper.
+ * The helper's RTS consumes only its own JSR frame. */
+static inline bool gr_jp_selected_post_map_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t call[]={0x20,0xbf,0x43,0x44,0x17};
+ static const uint8_t mapper[]={0xad,0xa1,0x27,0x85,0x07,0x60};
+ static const uint8_t child[]={0x20,0xea,0xd0,0x20,0x3a,0x5e};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !gr_jp_selected_post_body_frame(b) ||
+    !gr_jp_selected_post_body_code(b) || !gr_code(b,0xd1c9,call,sizeof call) ||
+    !gr_code(b,0x43bf,mapper,sizeof mapper) ||
+    !gr_code(b,0xd1e5,child,sizeof child)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ bool sub=c.pc==0x43bfu || c.pc==0x43c2u || c.pc==0x43c4u;
+ if(c.sp!=((sub || c.pc==0xd1e5u)?0xe1u:0xe3u)) return false;
+ if(sub && !gr_word(b,0x21e2,0xd1cbu)) return false;
+ if(c.pc==0xd1e5u && !gr_word(b,0x21e2,0xd1cdu)) return false;
+ switch(c.pc) {
+ case 0x43bf:
+  if(!theron_v1_scene_cold_bus_read(b,0x27a1,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x43c2:
+  if(!theron_v1_scene_cold_bus_write(b,0x2007,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0x43c4:
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
+     (lo|((unsigned)hi<<8))!=0xd1cbu) return false;
+  c.pc=0xd1cc; n=7; break;
+ case 0xd1cc:
+  if(!gr_push(b,&c,0xd1) || !gr_push(b,&c,0xcd)) return false;
+  c.pc=0xd1e5; n=8; break;
+ case 0xd1e5:
+  if(!gr_jsr(b,&c,0xd0ea)) return false;
+  n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 static inline bool gr_jp_selected_post_reverse_divide(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {

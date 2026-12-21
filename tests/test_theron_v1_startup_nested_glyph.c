@@ -481,6 +481,21 @@ static bool run(const char *path,const char *md5,bool jp)
       CHECK(gr_jp_selected_post_body_step(&x,&a,&cycles) && cycles==7 &&
             a.pc==0x43bfu && a.sp==0xe1u && rd(&x,0x21e2u)==0xcbu &&
             rd(&x,0x21e3u)==0xd1u);
+      {uint8_t v=rd(&x,0x43bfu); wr(&x,0x43bfu,(uint8_t)(v^1u));
+       CHECK(!gr_jp_selected_post_map_step(&x,&a,&cycles)); wr(&x,0x43bfu,v);}
+      CHECK(a.pc==0x43bfu && a.sp==0xe1u);
+      {uint8_t v=rd(&x,0x27a1u);
+       CHECK(gr_jp_selected_post_map_step(&x,&a,&cycles) && cycles==5 &&
+             a.pc==0x43c2u && a.a==v);
+       CHECK(gr_jp_selected_post_map_step(&x,&a,&cycles) && cycles==4 && a.pc==0x43c4u);
+       CHECK(gr_jp_selected_post_map_step(&x,&a,&cycles) && cycles==7 &&
+             a.pc==0xd1ccu && a.sp==0xe3u);
+       CHECK(gr_jp_selected_post_map_step(&x,&a,&cycles) && cycles==8 &&
+             a.pc==0xd1e5u && a.sp==0xe1u && rd(&x,0x21e2u)==0xcdu &&
+             rd(&x,0x21e3u)==0xd1u);
+       CHECK(gr_jp_selected_post_map_step(&x,&a,&cycles) && cycles==7 &&
+             a.pc==0xd0eau && a.sp==0xdfu && rd(&x,0x21e0u)==0xe7u &&
+             rd(&x,0x21e1u)==0xd1u);}
       }
      wr(&x,0xd1ebu,prior);
     }

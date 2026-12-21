@@ -35,7 +35,8 @@ static inline bool lub_wait_bitmap_body_step(TheronV1SceneColdMappedBus *b,
  }
  case 8: case 15: case 22: {
   uint16_t dst=(uint16_t)(0x2000u| (c.pc==0xb9b5?0xbau:c.pc==0xb9bc?0xb9u:0xb8u));
-  if(!lub_w(b,dst,c.a)) return false; c.pc+=2; n=4; break;
+  if(!lub_w(b,dst,c.a)) return false;
+  c.pc+=2; n=4; break;
  }
  case 10: case 17: case 24: ++c.y; lub_nz(&c,c.y); ++c.pc; n=2; break;
  case 13: case 20:

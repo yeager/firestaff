@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — dispatch the live JP display and US glyph tail
+
+Original-media tests cover the selected JP display dispatch and the US
+live glyph-tail frame. Strict replay reaches JP $D1A2 at frame 3379 and
+US $A319 at frame 3143 with zero position changes. Native movement and
+game-driven save and reload remain unverified.
+
 ## 2026-12-21 — validate regional glyph caller continuations
 
 Original-media tests cover the selected JP wrapper and clocked tile path,

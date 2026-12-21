@@ -18,6 +18,7 @@
 #include "theron_v1_native_stage_343f.h"
 #include "theron_v1_startup_selected_slot.h"
 #include "theron_v1_startup_selected_map.h"
+#include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_selected_glyph.h"
 #include "theron_v1_startup_selected_caller.h"
 #include "theron_v1_syscard_psg_dispatch.h"
@@ -30,7 +31,6 @@
 #include "theron_v1_startup_ground_next.h"
 #include "theron_v1_startup_real_slot.h"
 #include "theron_v1_startup_real_draw_suffix.h"
-#include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_nested_dispatch.h"
 #include "theron_v1_startup_jp_bios_tai.h"
 #include "theron_v1_startup_jp_normalize.h"
@@ -4395,6 +4395,30 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The post-reverse display calls $D0EA with its own $D1E7
+         * return above the synthetic $4577 and the selected outer frame.
+         * Route both its instructions and its nested decimal helper here. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master) {
+            uint16_t pc=h->cpu.pc;
+            unsigned depth=pc>=0xd124u && pc<=0xd131u ? 1u:0u;
+            bool display=pc>=0xd0eau && pc<=0xd13eu &&
+                selected_display_frame(&h->bus,true,h->cpu.sp,depth) &&
+                gr_word(&h->bus,(uint16_t)(0x2100u|
+                    (uint8_t)(h->cpu.sp+depth+1u)),0xd1e7u);
+            bool divide=pc>=0x5a74u && pc<=0x5abcu &&
+                selected_display_divide_frame(&h->bus,&h->cpu,true) &&
+                gr_jp_selected_post_reverse_frame(&h->bus);
+            if(display || divide) {
+                unsigned cycles=0; uint8_t prior=h->cpu.p;
+                if(!theron_v1_native_selected_display_step(&h->bus,&h->cpu,
+                        &cycles,true) || !cycles) return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+        }
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
@@ -4412,6 +4436,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master && h->cpu.pc==0xd1e8u &&
+            !(h->cpu.sp==0xe3u && gr_jp_selected_caller_outer(&h->bus)) &&
             (startup_jp_d1a6_frame(&h->bus) ||
              startup_jp_display_divide_frame(&h->bus))) {
             uint8_t lo,hi,patched_lo,patched_hi;
@@ -4487,6 +4512,11 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 }
                 ok=gr_jp_selected_post_body_step(&h->bus,&h->cpu,&cycles);
             }
+            else if((h->cpu.pc==0x43bfu || h->cpu.pc==0x43c2u ||
+                     h->cpu.pc==0x43c4u || h->cpu.pc==0xd1ccu ||
+                     h->cpu.pc==0xd1e5u) &&
+                    gr_jp_selected_post_body_frame(&h->bus))
+                ok=gr_jp_selected_post_map_step(&h->bus,&h->cpu,&cycles);
             else if(h->cpu.pc>=0x453au && h->cpu.pc<=0x4577u &&
                     h->cpu.sp<=0xe3u && h->cpu.sp>=0xe0u &&
                     h->bus.mpr[6]==0x6cu &&
@@ -5146,7 +5176,9 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            h->cpu.pc>=0xa342u && h->cpu.pc<=0xa361u &&
+            ((h->cpu.pc>=0xa342u && h->cpu.pc<=0xa361u) ||
+             (h->cpu.pc>=0xa277u && h->cpu.pc<=0xa282u) ||
+             (h->cpu.pc>=0xa332u && h->cpu.pc<=0xa336u)) &&
             gr_us_extra_tail_parent(&h->bus,0xd9u)) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if(!gr_us_extra_tail_step(&h->bus,&h->cpu,&cycles,0xd9u) || !cycles)
