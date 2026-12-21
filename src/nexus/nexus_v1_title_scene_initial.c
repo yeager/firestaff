@@ -339,7 +339,8 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
     uint32_t level_address)
 {
     const uint32_t base = UINT32_C(0x06000000);
-    uint32_t header, grid_offset, section_offset, data_offset, destination;
+    uint32_t header, grid_offset, section_offset, rows, models, records;
+    uint32_t work_size, destination;
     if (!ram || ram_size != 0x100000u ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dgn, dgn_size, ram, ram_size) ||
@@ -354,25 +355,35 @@ int nexus_v1_title_initial_stage_terrain(const uint8_t *dm, size_t dm_size,
         dgn[header + 2] != 64 || dgn[header + 3] != 64) return 0;
     grid_offset = (uint32_t)initial_long(dgn + header + 0x14);
     section_offset = (uint32_t)initial_long(dgn + header + 0x18);
+    rows = (uint32_t)initial_long(dgn + header + 0x24);
+    models = (uint32_t)initial_long(dgn + header + 0x30);
+    records = (uint32_t)initial_long(dgn + header + 0x34);
+    work_size = (uint32_t)initial_long(dgn + 0x10);
     if (grid_offset < 28u || grid_offset > dgn_size - header ||
         section_offset < grid_offset + 32768u || section_offset > dgn_size - header ||
-        section_offset > 0xf0000u - (level_address - base)) return 0;
-    data_offset = header + grid_offset;
+        rows < section_offset || rows > work_size || 128u > work_size - rows ||
+        models < rows + 128u || models >= work_size || records < models ||
+        records > work_size || 16u > work_size - records ||
+        !work_size || work_size > dgn_size - header ||
+        work_size > 0xf0000u - (level_address - base) ||
+        (uint32_t)initial_long(dm + 0x5a3c) != UINT32_C(0x06064dd4)) return 0;
     destination = level_address - base;
-    if (32768u > dgn_size - data_offset || grid_offset > 0xf0000u - destination ||
-        32768u > 0xf0000u - destination - grid_offset) return 0;
-    /* The captured title header also relocates the pointer immediately
-     * following the grid. The pointed-to work area is initialized separately. */
+    /* Preserve the entire source section, including the model and placement
+     * records. The row table is cleared by the retail loop at 06015970. */
     {
         uint32_t first = (uint32_t)initial_long(dgn + header + 0x10);
-        if (first < 24u || first >= dgn_size - header ||
-            first > 0xf0000u - destination) return 0;
-        memcpy(ram + destination, dgn + header, 28);
+        if (first < 56u || first >= work_size || grid_offset + 32768u > work_size) return 0;
+        memcpy(ram + destination, dgn + header, work_size);
         initial_store_long(ram + destination + 0x10, level_address + first);
     }
     initial_store_long(ram + destination + 0x14, level_address + grid_offset);
     initial_store_long(ram + destination + 0x18, level_address + section_offset);
-    memcpy(ram + destination + grid_offset, dgn + data_offset, 32768u);
+    initial_store_long(ram + destination + 0x24, level_address + rows);
+    initial_store_long(ram + destination + 0x28, UINT32_C(0x06064dd4));
+    initial_store_long(ram + destination + 0x30, level_address + models);
+    /* The placement records follow their 16-byte source header. */
+    initial_store_long(ram + destination + 0x34, level_address + records + 16u);
+    memset(ram + destination + rows, 0xff, 128u);
     initial_store_long(ram + 0x6457c, level_address);
     return 1;
 }

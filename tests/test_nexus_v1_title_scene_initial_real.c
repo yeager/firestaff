@@ -334,11 +334,13 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
         memcmp(ram, before, 0x100000) ||
         !nexus_v1_title_initial_stage_terrain(dm, 555144, level, 147456, ram, 0x100000, 0x060c8000))
         goto done;
-    if (memcmp(ram + 0xc8000, captured + 0xc8000, 28) ||
+    if (memcmp(ram + 0xc8000, captured + 0xc8000, 56) ||
         memcmp(ram + 0xc8308, level + grid, 32768) ||
+        memcmp(ram + 0xd038c, level + 0x800 + 0x838c, 0x8564 - 0x838c) ||
         longword(ram + 0x6457c) != 0x060c8000 ||
         !nexus_v1_title_initial_pose_setup(dm, 555144, level, 147456, ram, 0x100000,
                                            1, 0x060ff200)) goto done;
+    for (size_t i = 0; i < 128; ++i) if (ram[0xd030c + i] != 0xff) goto done;
     if (!(longword(ram + 0x64568) == longword(captured + 0x64568) &&
         !memcmp(ram + (longword(ram + 0x64568) - 0x06000000u) + 40,
                 ram + 0xff200, 4) &&
@@ -417,6 +419,18 @@ static int verify_loaded_bootstrap(const uint8_t *dm, const uint8_t *dgn,
     memcpy(ram + 0x4be44, saved_ram + 0x4be44,
         (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u);
     memcpy(ram + 0x64588, saved_ram + 0x64588, 64);
+    memcpy(expected, ram, 0x100000);
+    {
+        Nexus_V1_TitleGridMeshLayout overlapping = layout;
+        overlapping.normals = 0x060d038c;
+        if (nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x060d030c, 0x060d0564, &layout, ram, 0x100000) ||
+            nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x06067634, 0x060d030c, &layout, ram, 0x100000) ||
+            nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+                0x06067634, 0x060d0564, &overlapping, ram, 0x100000) ||
+            memcmp(expected, ram, 0x100000)) goto done;
+    }
     if (!nexus_v1_scene_load_work_ram(dgn, 147456, 1, ram, 0x100000, vram, 0x80000) ||
         !nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
             0x06067634, 0x060d0564, &layout, ram, 0x100000)) goto done;

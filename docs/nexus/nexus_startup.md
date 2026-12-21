@@ -3920,13 +3920,14 @@ the Continue call path.
 
 `nexus_v1_title_initial_boot_program` loads the authenticated DM.BIN at
 `0x06010000` and applies the entry-time BSS clear.
-`nexus_v1_title_initial_stage_terrain` stages the title header's first
-24 bytes and the original LEV00 grid at a caller-owned address. It binds
-the current-level pointer for the existing pose initializer. The remaining
-level sections and runtime state still require initialization. The real-data
-test checks the header against the Ymir capture and runs the pose and scene
-initializers from the reconstructed program and terrain. It also checks the
-resulting projection state.
+`nexus_v1_title_initial_stage_terrain` stages the complete LEV00 work
+section at a caller-owned address. It relocates the header pointers,
+clears the 64-entry row table and binds the current-level pointer for the
+pose initializer. The model and placement records retain their source
+bytes. The retail slot updates that populate the row table and modify grid
+flags remain separate work. The real-data test compares the header with
+Ymir, checks the source records and runs the pose and scene initializers.
+Scene publication rejects allocations overlapping the whole work section.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates
