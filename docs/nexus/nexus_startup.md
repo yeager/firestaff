@@ -5339,3 +5339,10 @@ literal words at 06017264..06017278 supply the floor header and geometry
 arrays, and the retail code places the ceiling header 40 bytes after the
 floor header. The platform session regression uses this path and checks
 the extracted addresses and rejection of a modified program image.
+
+A zero pool base resolves the static title traversal pool from the
+authenticated program literal at 0601697C. Scene publication also
+protects the live level header and grid from overlapping pool, directory
+or geometry writes. The platform session regression rejects a directory
+placed inside the live grid and verifies that the previous session remains
+usable. The directory allocation address is still supplied by the caller.

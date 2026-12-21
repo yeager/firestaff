@@ -68,6 +68,9 @@ typedef struct {
  * The ceiling header follows the floor header by 40 bytes. */
 int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t dm_size,
     Nexus_V1_TitleGridMeshLayout *output);
+/* Resolve the static traversal pool used by 0601690E from retail DM.BIN. */
+int nexus_v1_title_scene_pool_base(const uint8_t *dm, size_t dm_size,
+    uint32_t *output);
 
 /* Generate the title's floor and empty-ceiling mesh headers and geometry.
  * The caller owns the listed allocations and has loaded the material flags

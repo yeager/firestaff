@@ -25,7 +25,7 @@ int main(void)
     Nexus_V1_RetailTitleMenuState state;
     Nexus_TitleScreen title = {0};
     struct Nexus_V1_TitleSession *previous;
-    uint32_t head;
+    uint32_t head, pool_base;
     int ok = 0;
     if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
         fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
@@ -36,11 +36,15 @@ int main(void)
         !nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
             vram, sizeof(vram), &head)) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
-        memcmp(&layout, &expected_layout, sizeof(layout))) return 1;
+        memcmp(&layout, &expected_layout, sizeof(layout)) ||
+        !nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
+        pool_base != 0x06067634) return 1;
     saved_layout = layout;
     dm[0] ^= 1;
     if (nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
-        memcmp(&layout, &saved_layout, sizeof(layout))) return 1;
+        memcmp(&layout, &saved_layout, sizeof(layout)) ||
+        nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
+        pool_base != 0x06067634) return 1;
     dm[0] ^= 1;
     /* The platform's initial VDP1 command is an end command. */
     vram[0] = 0x80;
@@ -69,10 +73,11 @@ int main(void)
     hw.display.display_state_verified = 1;
     hw.flat_enabled = 1;
     nexus_v1_retail_title_menu_init(&state);
-#define INSTALL(phase, bounds) nexus_v1_title_session_install_from_platform(phase, &title, \
+#define INSTALL_AT(phase, bounds, directory) nexus_v1_title_session_install_from_platform(phase, &title, \
     dgn, sizeof(dgn), dm, sizeof(dm), 0, ram, sizeof(ram), vram, sizeof(vram), \
-    0x060c8000, 0x060ff200, 0x06067634, 0x060d0564, NULL, bounds, &hw, \
+    0x060c8000, 0x060ff200, 0, directory, NULL, bounds, &hw, \
     parent, parent, &state, capacity)
+#define INSTALL(phase, bounds) INSTALL_AT(phase, bounds, 0x060d0564)
     if (INSTALL(NEXUS_PLATFORM_WAIT_TITLE_VIDEO, &depth)) { fprintf(stderr, "Unexpected early admission\n"); goto done; }
     if (!INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth)) { fprintf(stderr, "Platform session installation failed\n"); goto done; }
     previous = title.owned_scene_session;
@@ -85,7 +90,8 @@ int main(void)
         printf("Title composition: %zu nonblack pixels\n", visible);
     }
     memcpy(previous_pixels, pixels, sizeof(pixels));
-    if (INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &invalid) ||
+    if (INSTALL_AT(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth, 0x060c8308) ||
+        INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &invalid) ||
         title.owned_scene_session != previous ||
         !nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) ||
         memcmp(pixels, previous_pixels, sizeof(pixels)) ||

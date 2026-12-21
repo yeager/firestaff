@@ -204,6 +204,15 @@ int nexus_v1_title_grid_mesh_layout(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_scene_pool_base(const uint8_t *dm, size_t size, uint32_t *output)
+{
+    if (!output || !graph_verified_dm(dm, size)) return 0;
+    /* 06016928 loads R10 from the literal at 0601697C.
+     * The static pool is independent of the work-RAM arena allocator. */
+    *output = graph_long(dm + 0x697c);
+    return 1;
+}
+
 int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
     const uint8_t *dm, size_t dm_size, int verified, int32_t cx, int32_t cz,
     uint32_t pool_base, uint32_t directory_base, const uint32_t builtin[2],
@@ -339,7 +348,7 @@ int nexus_v1_title_scene_publish_live_graph(const uint8_t *dgn, size_t dgn_size,
     uint8_t *ram, size_t ram_size)
 {
     const uint32_t root = UINT32_C(0x06049b10);
-    uint32_t x, z, directory_size, addresses[5];
+    uint32_t x, z, directory_size, addresses[5], level, grid;
     int32_t xz[2];
     int16_t center[2];
     Nexus_V1_SceneWindow w;
@@ -365,10 +374,22 @@ int nexus_v1_title_scene_publish_live_graph(const uint8_t *dgn, size_t dgn_size,
     lengths[0] = lengths[1] = 24;
     lengths[2] = (size_t)w.width * w.height * 48u;
     lengths[3] = lengths[4] = (size_t)w.width * w.height * 12u;
+    /* The level header and grid remain live throughout scene publication.
+     * A caller-supplied directory or pool must not overwrite either. */
+    level = graph_long(ram + 0x6457c);
+    if (!graph_range(level, 24)) return 0;
+    grid = graph_long(ram + (level - UINT32_C(0x06000000)) + 0x14);
+    if (!graph_range(grid, 32768u) ||
+        graph_overlap(pool_base, pool_size, level, 24) ||
+        graph_overlap(pool_base, pool_size, grid, 32768u) ||
+        graph_overlap(directory_base, directory_size, level, 24) ||
+        graph_overlap(directory_base, directory_size, grid, 32768u)) return 0;
     for (size_t i = 0; i < 5; ++i)
         if (!graph_range(addresses[i], lengths[i]) ||
             graph_overlap(addresses[i], lengths[i], pool_base, pool_size) ||
             graph_overlap(addresses[i], lengths[i], directory_base, directory_size) ||
+            graph_overlap(addresses[i], lengths[i], level, 24) ||
+            graph_overlap(addresses[i], lengths[i], grid, 32768u) ||
             graph_overlap(addresses[i], lengths[i], root, 36)) return 0;
     staged = malloc(ram_size);
     if (!staged) return 0;
