@@ -2811,3 +2811,7 @@ The Towns HUD now draws the first champion name after the squad plan, following 
 ## FM Towns event hero selection (2026-12-21)
 
 The Towns HUD uses the source event hero for selection before the last-drawn hero state catches up. The focused test covers both directions and invalid indices. A separate runtime comparison passed on trv2.
+
+## FM Towns champion selection color (2026-12-21)
+
+The source selection state suppresses the orange leader-name color while choosing the next champion. A local original-media comparison verifies 47/47 expected white glyph pixels after the fix.

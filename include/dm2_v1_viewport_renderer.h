@@ -1132,6 +1132,8 @@ typedef struct DM2_V1_HudPartyState {
     uint32_t towns_game_tick;
     int towns_sleeping;
     DM2_V1_HudChampionState champions[DM2_V1_HUD_CHAMPION_SLOT_COUNT];
+    /* SKProject ddat.v1e0288, nonzero while selecting the next champion. */
+    int towns_next_champion_number;
 } DM2_V1_HudPartyState;
 
 typedef struct {

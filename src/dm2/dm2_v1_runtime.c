@@ -16812,6 +16812,7 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
      * hero with source global v1e0976 to select INTERFACE_GENERAL/2 state.
      * Zero means no status pane is selected at the initial Towns handoff. */
     hud.towns_status_hero_source_bound = hud.towns_squad_route_valid;
+    hud.towns_next_champion_number = rt->source_next_champion_number;
     hud.towns_status_hero_index = rt->source_v1e0976 > 0 &&
         rt->source_v1e0976 <= rt->source_party.heros_in_party
             ? rt->source_v1e0976 - 1 : -1;

@@ -12216,7 +12216,8 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 s->hud_party.towns_status_hero_index == slot) continue;
             if (!dm2_v1_render_hud_champion_name(
                     s, slot, hero->name,
-                    hero->towns_current_hp != 0 && hero->leader)) {
+                    hero->towns_current_hp != 0 && hero->leader &&
+                    s->hud_party.towns_next_champion_number == 0)) {
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 return;

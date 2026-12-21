@@ -2021,6 +2021,39 @@ int main(void)
                               framebuffer[figure_key_y * M11_FB_WIDTH + figure_key_x] ==
                                   figure_underlay_expected,
                     "FM Towns squad renderer draws the living figure after icons and preserves source index-2 transparency");
+                    {
+                        DM2_V1_HudPartyState selecting = squad;
+                        DM2_V1_InterfaceRect name_rect;
+                        int samples = 0, matches = 0;
+                        selecting.champions[0].leader = 1;
+                        selecting.towns_next_champion_number = 1;
+                        dm2_v1_viewport_set_hud_party(&chrome, &selecting);
+                        memset(framebuffer, 0xfe, sizeof(framebuffer));
+                        dm2_v1_render_ui_chrome(&chrome);
+                        if (name_font_ready &&
+                            dm2_v1_boot_query_blit_rect_for_dimensions(
+                                profile, 165, 23, 5, &name_rect)) {
+                            for (int glyph = 0; glyph < 4; ++glyph) {
+                                for (int y = 0; y < 6; ++y) {
+                                    uint8_t bits = name_font[y * 128 +
+                                        (unsigned char)"ALEX"[glyph]];
+                                    for (int x = 0; x < 5; ++x) {
+                                        if (!(bits & (0x10u >> x))) continue;
+                                        ++samples;
+                                        if (framebuffer[(name_rect.y + y) *
+                                                M11_FB_WIDTH + name_rect.x +
+                                                glyph * 6 + x] ==
+                                            interface_palette.palette16[15])
+                                            ++matches;
+                                    }
+                                }
+                            }
+                        }
+                        check(palette_ready && samples > 0 && matches == samples &&
+                                  interface_palette.palette16[9] !=
+                                      interface_palette.palette16[15],
+                              "FM Towns champion selection suppresses the event hero's orange name");
+                    }
                     dm2_v1_gdat_scene_m11_command_plan_free(&scene_plan);
                 }
                 dm2_v1_gdat_hud_m11_command_plan_free(&plan);

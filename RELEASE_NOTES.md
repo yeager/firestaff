@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the DM2 FM Towns normal name color during champion selection.
+
 - Bind the DM2 FM Towns HUD selection to the source event hero.
 
 - Render DM1 PC magic footprints from the active scent window.
