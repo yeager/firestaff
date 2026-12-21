@@ -195,7 +195,8 @@ typedef enum {
     NEXUS_PLATFORM_WAIT_CD_STATUS,
     NEXUS_PLATFORM_WAIT_NBG0_DISABLED,
     NEXUS_PLATFORM_WAIT_NBG1_DISABLED,
-    NEXUS_PLATFORM_WAIT_NBG2_DISABLED
+    NEXUS_PLATFORM_WAIT_NBG2_DISABLED,
+    NEXUS_PLATFORM_WAIT_TITLE_POOL
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -219,7 +220,8 @@ int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
     const uint8_t *rlow, size_t rlow_size);
 
 /* Advance startup. Service framebuffer interrupts on result 2, supply
- * CD status results on result 3, and continue until result 1. */
+ * CD status results on result 3, initialize the title pool on result 4,
+ * and continue until result 1. */
 int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
     uint8_t *vram, size_t vram_size, uint16_t *system_control,
@@ -241,6 +243,10 @@ typedef struct {
     int first_status_error;
     int retry_required;
 } Nexus_V1_PlatformCdStatus;
+
+/* Initialize the title pool from the authenticated program after result 4. */
+int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, const uint8_t *dm, size_t dm_size);
 
 /* Supply the actual CD driver results after advance returns 3.
  * The next result follows the same convention as bootstrap_advance. */

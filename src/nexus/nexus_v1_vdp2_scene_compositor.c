@@ -4,6 +4,7 @@
 #include "nexus_v1_prs3_decode.h"
 #include "nexus_v1_memory_arenas.h"
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_scene_pool_layout.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -802,6 +803,7 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
         !separate_ranges(high, high_size, low, low_size)) return 0;
     if (*phase == NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
     if (*phase == NEXUS_PLATFORM_WAIT_CD_STATUS) return 3;
+    if (*phase == NEXUS_PLATFORM_WAIT_TITLE_POOL) return 4;
     if (*phase == NEXUS_PLATFORM_WAIT_NBG3) {
         int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
         if (wait != 1) return wait;
@@ -816,8 +818,8 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
         if (wait != 1) return wait;
         if (*phase == NEXUS_PLATFORM_WAIT_NBG2_DISABLED) {
             if (!nexus_v1_scene_reset_platform_sprite_window(high, high_size, 1)) return 0;
-            *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
-            return 1;
+            *phase = NEXUS_PLATFORM_WAIT_TITLE_POOL;
+            return 4;
         }
         unsigned next = *phase == NEXUS_PLATFORM_WAIT_NBG0_DISABLED ? 1U : 2U;
         if (!nexus_v1_scene_disable_platform_background(high, high_size, 1, next)) return 0;
@@ -865,6 +867,31 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
         cursor += 12U;
     }
     return 0;
+}
+
+int nexus_v1_scene_bootstrap_title_pool(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t size, const uint8_t *dm, size_t dm_size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!phase || *phase != NEXUS_PLATFORM_WAIT_TITLE_POOL || !high ||
+        size != 0x100000U || !dm || dm_size != 555144U ||
+        !separate_ranges(dm, dm_size, high, size)) return 0;
+    for (size_t i = 0; i < dm_size; ++i) {
+        hash ^= dm[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x8d82bb551f4c5b67)) return 0;
+    /* 0601166E calls the pool initializer with the VDP1 bus base. */
+    uint8_t previous[4];
+    memcpy(previous, high + 0x95200, sizeof(previous));
+    high[0x95200] = 0x25; high[0x95201] = 0xc0;
+    high[0x95202] = high[0x95203] = 0;
+    if (!nexus_v1_scene_title_pool_layout_initialize(dm, dm_size, high, size, 1)) {
+        memcpy(high + 0x95200, previous, sizeof(previous));
+        return 0;
+    }
+    *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
+    return 1;
 }
 
 int nexus_v1_scene_reset_platform_sprite_window(uint8_t *high, size_t size, int verified)
@@ -1166,12 +1193,6 @@ int nexus_v1_vdp2_scene_project_normal_display(
     offset = 0xf8U + (layer ^ 1U);
     registers[offset] = (uint8_t)priority;
     return 1;
-}
-
-static void store_bus_word(uint8_t *p, uint16_t value)
-{
-    p[0] = (uint8_t)(value >> 8U);
-    p[1] = (uint8_t)value;
 }
 
 int nexus_v1_vdp2_scene_project_nbg0_format(

@@ -55,6 +55,17 @@ def main():
         raise ValueError("Background selection differs")
     if high[0x7921c:0x79220] != bytes(4):
         raise ValueError("CD status classification differs")
+    if high[0x95200:0x95204] != bytes.fromhex("25c00000"):
+        raise ValueError("Title VDP1 base differs")
+    header = dm[0x394e8:0x394e8 + 36]
+    a = int.from_bytes(header[0:2], "big") + 4
+    b = (int.from_bytes(header[2:4], "big") + 3) & ~3
+    c = int.from_bytes(header[4:6], "big")
+    expected = (a, a, b, b // 4, c, c)
+    actual = tuple(int.from_bytes(high[0x9520c + i:0x9520e + i], "big")
+                   for i in (0, 2, 4, 6, 8, 10))
+    if actual != expected:
+        raise ValueError("Title pool dimensions differ")
     damaged = bytearray(dm)
     damaged[-1] ^= 1
     rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)

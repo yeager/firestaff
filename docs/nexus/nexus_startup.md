@@ -5244,3 +5244,10 @@ After the ninth wait, the bootstrap projects 06038A24(0,0,0).
 The sprite window reset sets the control fields, clears the paired fields
 and marks the sprite shadow dirty. Four SH-2 comparisons verify the
 result with different initial register values.
+
+
+After the sprite window reset, the bootstrap requests the authenticated
+DM program for the title pool layout. The pool initializer writes the
+retail dimensions and pointer slots using the VDP1 bus base. The
+bootstrap regression checks the dimensions against the program header.
+The live VDP1 free-list initialization remains a separate operation.

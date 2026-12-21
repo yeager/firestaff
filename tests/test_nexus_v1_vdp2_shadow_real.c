@@ -135,6 +135,10 @@ int main(int argc, char **argv)
             int result = nexus_v1_scene_bootstrap_advance(&phase, ram, sizeof(ram), low, sizeof(low),
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
+            if (result == 4) {
+                if (!nexus_v1_scene_bootstrap_title_pool(&phase, ram, sizeof(ram), dm, sizeof(dm))) return 1;
+                continue;
+            }
             if (result == 3) {
                 Nexus_V1_PlatformCdStatus cd;
                 /* Exercise the caller with the accepted status from the SH regression. */
