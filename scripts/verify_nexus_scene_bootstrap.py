@@ -51,7 +51,7 @@ def main():
             raise ValueError(f"TEXT {i} binding differs")
     if int.from_bytes(high[0x80cc0:0x80cc4], "big") != directory[b"TABL", 0]:
         raise ValueError("TABL binding differs")
-    if [high[0x80af8 + i * 0x4c] for i in range(4)] != [0, 0, 0, 1]:
+    if [high[0x80af8 + i * 0x4c] for i in range(4)] != [0, 0, 0, 0]:
         raise ValueError("Background selection differs")
     if high[0x7921c:0x79220] != bytes(4):
         raise ValueError("CD status classification differs")
@@ -73,7 +73,7 @@ def main():
     rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)
     if rejected.returncode == 0 or rejected.stdout:
         raise ValueError("Modified program was accepted")
-    print("PASS: retail bootstrap, nine framebuffer waits, resource binding and supplied CD status")
+    print("PASS: retail bootstrap, ten framebuffer waits, resource binding and supplied CD status")
     return 0
 
 

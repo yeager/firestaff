@@ -198,7 +198,8 @@ typedef enum {
     NEXUS_PLATFORM_WAIT_NBG2_DISABLED,
     NEXUS_PLATFORM_WAIT_TITLE_POOL,
     NEXUS_PLATFORM_WAIT_TITLE_VBLANK,
-    NEXUS_PLATFORM_TITLE_VBLANK_READY
+    NEXUS_PLATFORM_TITLE_VBLANK_READY,
+    NEXUS_PLATFORM_WAIT_TITLE_VIDEO
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -280,6 +281,16 @@ int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
 /* Disable NBG3 and set its priority at 060388A0 before its VBlank wait. */
 int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
+
+/* Project the VDP1 and framebuffer setup after the title VBlank.
+ * registers is the 12-byte VDP1 register image in bus order. */
+int nexus_v1_scene_bootstrap_title_video(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, uint8_t *registers, size_t registers_size);
+
+/* Project 0608D41C and return its TVMR hardware write. */
+int nexus_v1_scene_platform_tvmr(uint8_t *high, size_t size, int verified,
+    uint16_t mode, uint16_t clock_index, uint16_t double_clock,
+    uint16_t *tvmr_write);
 
 /* Apply the startup sprite window reset at 06038A24(0,0,0). */
 int nexus_v1_scene_reset_platform_sprite_window(uint8_t *high, size_t size, int verified);

@@ -83,6 +83,33 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 3 && !strcmp(argv[1], "--platform-framebuffer-probe")) {
+        Nexus_V1_PlatformFramebufferResult result;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1,
+                (uint16_t)strtoul(argv[2], NULL, 10), &result)) return 1;
+        uint16_t word = result.control_written ? result.control_word : 0x55aa;
+        uint8_t bytes[2] = {(uint8_t)(word >> 8), (uint8_t)word};
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(bytes, 1, sizeof(bytes), stdout) == sizeof(bytes) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--platform-title-video-probe")) {
+        uint8_t registers[12] = {0};
+        Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_TITLE_VBLANK_READY;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_bootstrap_title_video(&phase, ram, sizeof(ram), registers, sizeof(registers))) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(registers, 1, sizeof(registers), stdout) == sizeof(registers) ? 0 : 1;
+    }
+    if (argc == 5 && !strcmp(argv[1], "--platform-tvmr-probe")) {
+        uint16_t write;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_platform_tvmr(ram, sizeof(ram), 1,
+                (uint16_t)strtoul(argv[2], NULL, 10), (uint16_t)strtoul(argv[3], NULL, 10),
+                (uint16_t)strtoul(argv[4], NULL, 10), &write) ||
+            write != (strtoul(argv[2], NULL, 10) & 7U)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-sprite-window-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
             !nexus_v1_scene_reset_platform_sprite_window(ram, sizeof(ram), 1)) return 1;
@@ -135,6 +162,11 @@ int main(int argc, char **argv)
             int result = nexus_v1_scene_bootstrap_advance(&phase, ram, sizeof(ram), low, sizeof(low),
                 vram, sizeof(vram), &control, aperture, sizeof(aperture));
             if (result == 1) break;
+            if (result == 6) {
+                uint8_t registers[12] = {0};
+                result = nexus_v1_scene_bootstrap_title_video(&phase, ram, sizeof(ram),
+                    registers, sizeof(registers));
+            }
             if (result == 5) {
                 if (nexus_v1_scene_bootstrap_title_vblank(&phase, ram, sizeof(ram), 0) != 5 ||
                     nexus_v1_scene_bootstrap_title_vblank(&phase, ram, sizeof(ram), 1) != 1) return 1;
@@ -156,11 +188,11 @@ int main(int argc, char **argv)
                 result = 2;
             }
             Nexus_V1_PlatformFramebufferResult interrupt;
-            if (result != 2 || ++waits > 9 ||
+            if (result != 2 || ++waits > 10 ||
                 !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
                     &interrupt)) return 1;
         }
-        if (waits != 9 || phase != NEXUS_PLATFORM_TITLE_VBLANK_READY) return 1;
+        if (waits != 10 || phase != NEXUS_PLATFORM_BOOTSTRAP_READY) return 1;
         return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
             fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
     }

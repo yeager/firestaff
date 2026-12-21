@@ -5256,5 +5256,18 @@ The title pool is followed by the counter clear and interrupt wait at
 06011676..06011680. The bootstrap exposes this as result five. The
 scheduler supplies its observed counter through the VBlank API. The
 regression checks that a zero counter leaves the wait pending and that
-the supplied counter is recorded. Subsequent VDP1 and peripheral setup
-remains to be integrated.
+the supplied counter is recorded.
+
+The next bootstrap transition projects the title video setup at
+06011682. It applies the TVMR clock selection, erase bounds and
+framebuffer control writes, clears the two title globals and disables
+NBG3. Result six requests the transition. The caller supplies the VDP1
+register image and services the framebuffer wait before bootstrap
+becomes ready. The bootstrap regression now covers ten framebuffer waits.
+
+The TVMR, title video and framebuffer interrupt regressions compare
+work RAM and VDP1 writes against the authenticated retail SH-2 program.
+The interrupt projection handles the mode-two end flag and preserves
+the pending state when the flag is clear. Hardware scheduling, CD
+operations and the subsequent title renderer still require runtime
+integration.

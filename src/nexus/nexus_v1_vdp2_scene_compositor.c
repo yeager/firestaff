@@ -530,7 +530,26 @@ int nexus_v1_scene_platform_framebuffer_interrupt(uint8_t *ram, size_t size,
 {
     Nexus_V1_PlatformFramebufferResult r = {0};
     if (!ram || size != 0x100000U || !verified || !result ||
-        bus_word(ram + 0x97424U) != 0 || !bus_long(ram + 0x97434U)) return 0;
+        !bus_long(ram + 0x97434U)) return 0;
+    if (bus_word(ram + 0x97424U) == 2U) {
+        /* 06087042..060870F0 waits for the VDP1 end flag when
+         * 0609747C is set, then writes the framebuffer control word. */
+        if (bus_long(ram + 0x9747cU) && !(edsr & 2U)) {
+            memset(ram + 0x97438U, 0, 4);
+            ram[0x9743b] = 1;
+            ram[0x967fc] = ram[0x967fd] = ram[0x967fe] = 0;
+            ram[0x967ff] = 2;
+        } else {
+            memset(ram + 0x967fcU, 0, 4);
+            memset(ram + 0x97438U, 0, 4);
+            r.control_written = 1;
+            r.control_word = (uint16_t)(bus_word(ram + 0x972beU) | 3U);
+        }
+        memset(ram + 0x97434U, 0, 4);
+        *result = r;
+        return 1;
+    }
+    if (bus_word(ram + 0x97424U) != 0 || !bus_long(ram + 0x97434U)) return 0;
     /* 0608700C selects operation 4 in mode zero. The pending operation
      * completes at 0608707E..060870F0. */
     memset(ram + 0x967fcU, 0, 4);
@@ -805,7 +824,13 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
     if (*phase == NEXUS_PLATFORM_WAIT_CD_STATUS) return 3;
     if (*phase == NEXUS_PLATFORM_WAIT_TITLE_POOL) return 4;
     if (*phase == NEXUS_PLATFORM_WAIT_TITLE_VBLANK) return 5;
-    if (*phase == NEXUS_PLATFORM_TITLE_VBLANK_READY) return 1;
+    if (*phase == NEXUS_PLATFORM_TITLE_VBLANK_READY) return 6;
+    if (*phase == NEXUS_PLATFORM_WAIT_TITLE_VIDEO) {
+        int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
+        if (wait != 1) return wait;
+        *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
+        return 1;
+    }
     if (*phase == NEXUS_PLATFORM_WAIT_NBG3) {
         int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
         if (wait != 1) return wait;
@@ -909,6 +934,65 @@ int nexus_v1_scene_bootstrap_title_vblank(Nexus_V1_PlatformPhase *phase,
     high[0x4b986] = (uint8_t)(counter >> 8);
     high[0x4b987] = (uint8_t)counter;
     *phase = NEXUS_PLATFORM_TITLE_VBLANK_READY;
+    return 1;
+}
+
+int nexus_v1_scene_bootstrap_title_video(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t size, uint8_t *registers, size_t registers_size)
+{
+    uint16_t tvmr, framebuffer;
+    if (!phase || *phase != NEXUS_PLATFORM_TITLE_VBLANK_READY || !high ||
+        size != 0x100000U || !registers || registers_size < 12U ||
+        !separate_ranges(high, size, registers, 12)) return 0;
+    /* 06011682 calls 06083282, 0608329C(0), then 06083288(-1). */
+    if (!nexus_v1_scene_platform_tvmr(high, size, 1, 0, 0, 0, &tvmr)) return 0;
+    registers[0] = 0; registers[1] = (uint8_t)tvmr;
+    uint16_t last = (uint16_t)(bus_word(high + 0x972b6U) - 1U);
+    uint16_t tail = (uint16_t)(bus_word(high + 0x972baU) - 1U);
+    uint16_t width = (uint16_t)(((uint32_t)((uint16_t)(last + 1U) >> 3U) << 9U) + tail);
+    memset(high + 0x97484U, 0, 10);
+    high[0x9748a] = (uint8_t)(last >> 8); high[0x9748b] = (uint8_t)last;
+    high[0x9748c] = (uint8_t)(tail >> 8); high[0x9748d] = (uint8_t)tail;
+    high[0x97482] = (uint8_t)(width >> 8); high[0x97483] = (uint8_t)width;
+    registers[6] = registers[7] = registers[8] = registers[9] = 0;
+    registers[10] = (uint8_t)(width >> 8); registers[11] = (uint8_t)width;
+    high[0x9524c] = high[0x9524d] = 0;
+    high[0x9524e] = high[0x9524f] = 0xff;
+    high[0x97424] = 0; high[0x97425] = 2;
+    memset(high + 0x97428U, 0, 4);
+    high[0x9742c] = high[0x9742d] = 0;
+    high[0x9742e] = high[0x9742f] = 0xff;
+    framebuffer = bus_word(high + 0x972beU) | 3U;
+    registers[2] = (uint8_t)(framebuffer >> 8);
+    registers[3] = (uint8_t)framebuffer;
+    memset(high + 0x4be1cU, 0, 4);
+    memset(high + 0x4be24U, 0, 4);
+    if (!nexus_v1_scene_disable_platform_nbg3(high, size, 1)) return 0;
+    *phase = NEXUS_PLATFORM_WAIT_TITLE_VIDEO;
+    return nexus_v1_scene_request_framebuffer(high, size, 1);
+}
+
+int nexus_v1_scene_platform_tvmr(uint8_t *high, size_t size, int verified,
+    uint16_t mode, uint16_t clock_index, uint16_t double_clock,
+    uint16_t *tvmr_write)
+{
+    if (!high || size != 0x100000U || !verified || !tvmr_write) return 0;
+    unsigned index = clock_index <= 7U ? clock_index : 0U;
+    uint16_t first = bus_word(high + 0x97490U + index * 4U);
+    uint16_t second = bus_word(high + 0x97492U + index * 4U);
+    uint32_t first_long = (first & 0x8000U) ? 0xffff0000U | first : first;
+    uint32_t second_long = (second & 0x8000U) ? 0xffff0000U | second : second;
+    if (double_clock == 1U) second_long <<= 1U;
+    *tvmr_write = mode & 7U;
+    high[0x972bc] = 0; high[0x972bd] = (uint8_t)*tvmr_write;
+    for (unsigned i = 0; i < 4; ++i) {
+        high[0x972b4U + i] = (uint8_t)(first_long >> (24U - i * 8U));
+        high[0x972b8U + i] = (uint8_t)(second_long >> (24U - i * 8U));
+    }
+    high[0x9748e] = 0;
+    high[0x9748f] = mode == 1U || mode == 3U;
+    high[0x972c0] = 0; high[0x972c1] = double_clock ? 8 : 0;
+    high[0x972c2] = high[0x972c3] = 0;
     return 1;
 }
 
