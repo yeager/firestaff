@@ -76,11 +76,19 @@ pointer spans against the supplied authenticated snapshot.
 
 The horizontal position helper applies the retail cell-center and signed
 offset arithmetic at `060139f8` and `06013ac0`. It returns 16.16 X and Z.
-The height, camera projection, clipping and draw submission remain separate.
+The flat position helper also resolves Y from the selected terrain bound at
+offset 4. The builder copies that word when its alternate height flag is clear
+and the cell has no slope flag. The bound lookup follows the parent pointer
+at offset 24 and the table pointer at offset 8, using a 48-byte cell stride.
+The caller supplies the scene parent and cell index from the same verified
+snapshot. Sloped cells and the alternate height path remain unsupported.
+Camera projection, clipping and draw submission remain separate.
 
 Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
 NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library
 containing the initializer. The witness executes the retail instructions for
 both captured slots and checks signed offsets and wrapping with altered inputs.
 It also compares the horizontal coordinates against the corresponding SH-2
-instruction sequences.
+instruction sequences. The witness executes the bound selection and flat
+height branches with captured bytes and signed boundary heights. Invalid
+pointers, out-of-range indices and sloped cells are rejected.

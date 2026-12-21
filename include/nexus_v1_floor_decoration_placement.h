@@ -52,6 +52,16 @@ int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
  * The caller supplies the owning grid cell. Height is resolved separately. */
 int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
     unsigned grid_x, unsigned grid_z, int32_t xz[2]);
+/* Resolve the flat branch of the node builder. The caller supplies the
+ * selected 48-byte terrain bound and must establish that the alternate
+ * height mode is clear. Sloped cells are rejected. Coordinates are 16.16. */
+int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, const uint8_t cell[8],
+    const uint8_t bound[48], int32_t xyz[3]);
+/* Follow the retail scene parent's terrain-bound table in verified high RAM.
+ * The caller supplies the parent address and linear grid cell index. */
+int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48]);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */

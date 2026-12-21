@@ -219,6 +219,53 @@ int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
     return 1;
 }
 
+int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
+    unsigned grid_x, unsigned grid_z, const uint8_t cell[8],
+    const uint8_t bound[48], int32_t xyz[3])
+{
+    int32_t xz[2], result[3];
+    uint32_t height;
+    if (!cell || !bound || !xyz || (cell[1] & 0x20u) ||
+        !nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz))
+        return 0;
+    /* SH-2 06013a32..06013a3e copies bound+4 to the temporary
+     * position. The caller has selected the branch with stack flag +52 clear. */
+    height = read32(bound + 4);
+    result[0] = xz[0];
+    result[1] = (int32_t)(height <= INT32_MAX ? (int64_t)height :
+                          (int64_t)height - INT64_C(4294967296));
+    result[2] = xz[1];
+    memcpy(xyz, result, sizeof(result));
+    return 1;
+}
+
+static const uint8_t *ram_span(const uint8_t *ram, uint32_t address, size_t length)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    if (!ram || (address & 3u) || address < base ||
+        length > 0x100000u || address - base > 0x100000u - length) return NULL;
+    return ram + (address - base);
+}
+
+int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48])
+{
+    const uint8_t *parent, *directory, *entry;
+    uint32_t table_address;
+    uint64_t address;
+    if (!verified || size != 0x100000u || !bound || cell_index >= 64u * 64u ||
+        !(parent = ram_span(ram, parent_address, 28)) ||
+        !(directory = ram_span(ram, read32(parent + 24), 12))) return 0;
+    table_address = read32(directory + 8);
+    address = (uint64_t)table_address + (uint64_t)cell_index * 48u;
+    if (address > UINT32_MAX || !(entry = ram_span(ram, (uint32_t)address, 48)))
+        return 0;
+    /* SH-2 0601391c..0601393a follows parent+24, directory+8
+     * and indexes 48-byte records using the incoming cell index. */
+    memmove(bound, entry, 48);
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

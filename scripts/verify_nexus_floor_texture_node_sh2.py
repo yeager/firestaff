@@ -58,7 +58,8 @@ def main():
     start, end = 0x060160ac, 0x060162b2
     if ram[start-BASE:end-BASE] != dm[start-CODE:end-CODE]:
         raise ValueError("Initializer code differs")
-    for begin, stop in ((0x060139f8, 0x06013a18), (0x06013ac0, 0x06013afa)):
+    for begin, stop in ((0x0601391c, 0x0601393c), (0x060139f8, 0x06013a18),
+                        (0x06013a32, 0x06013a40), (0x06013ac0, 0x06013afa)):
         if ram[begin-BASE:stop-BASE] != dm[begin-CODE:stop-CODE]:
             raise ValueError("Position code differs")
     native = C.CDLL(str(args.native_library.resolve())).nexus_v1_floor_texture_node_initialize
@@ -67,6 +68,11 @@ def main():
     position = C.CDLL(str(args.native_library.resolve())).nexus_v1_floor_texture_node_position_xz
     position.argtypes = [C.c_void_p, C.c_uint, C.c_uint, C.POINTER(C.c_int32)]
     position.restype = C.c_int
+    library = C.CDLL(str(args.native_library.resolve()))
+    flat = library.nexus_v1_floor_texture_node_position_flat
+    flat.argtypes = [C.c_void_p, C.c_uint, C.c_uint, C.c_void_p, C.c_void_p,
+                     C.POINTER(C.c_int32)]
+    flat.restype = C.c_int
     for slot_index in (23, 24):
         for variant in (False, True):
             machine = FloorMachine(ram)
@@ -111,7 +117,68 @@ def main():
             before = dest.raw
             if native(source, resource, texture, dest) or dest.raw != before:
                 raise ValueError("Occupied destination was not rejected atomically")
-    print("PASS: live floor texture initialization matches retail SH-2")
+            dest[20] = b"\x00"
+            # The builder's flat branch takes Y from the selected terrain bound.
+            # Exercise both captured bytes and signed boundary values.
+            for height in (None, 0x80000000, 0x7fffffff, 0xffffc000):
+                cell_addr, bound_addr, temporary = 0x060fd100, 0x060fd200, 0x060fd300
+                cell = bytes(machine.read(0x060cbff8 + j, 1) for j in range(8))
+                cell = cell[:1] + bytes([cell[1] & ~0x20]) + cell[2:]
+                bound = bytearray(machine.read(0x0606d918 + j, 1) for j in range(48))
+                if height is not None:
+                    bound[4:8] = height.to_bytes(4, "big")
+                for address, data in ((cell_addr, cell), (bound_addr, bound)):
+                    for j, byte in enumerate(data):
+                        machine.write(address + j, 1, byte)
+                machine.r[8], machine.r[11], machine.r[12] = cell_addr, bound_addr, temporary
+                machine.run(0x06013a32, {0x06013ac0})
+                expected_y = machine.read(temporary + 4, 4)
+                xyz = (C.c_int32 * 3)()
+                if (not flat(dest, gx, gz, C.create_string_buffer(cell),
+                             C.create_string_buffer(bytes(bound)), xyz) or
+                        [v & MASK for v in xyz] != [expected_xz[0], expected_y, expected_xz[1]]):
+                    raise ValueError("Flat position differs from retail SH-2")
+                before_xyz = bytes(xyz)
+                slope = bytearray(cell)
+                slope[1] |= 0x20
+                if flat(dest, gx, gz, C.create_string_buffer(bytes(slope)),
+                        C.create_string_buffer(bytes(bound)), xyz) or bytes(xyz) != before_xyz:
+                    raise ValueError("Sloped cell was not rejected atomically")
+    verify_bounds(ram, library)
+    print("PASS: live floor texture initialization and flat position match retail SH-2")
+
+
+def verify_bounds(ram, library):
+    resolve = library.nexus_v1_floor_texture_bound_from_work_ram
+    resolve.argtypes = [C.c_void_p, C.c_size_t, C.c_int, C.c_uint32, C.c_uint, C.c_void_p]
+    resolve.restype = C.c_int
+    parent, directory, table, cell, stack = (
+        0x060f9000, 0x060f9100, 0x060f8000, 0x060fa000, 0x060fe000)
+    for index in (0, 1, 7, 23):
+        machine = FloorMachine(ram)
+        seed = bytearray(ram)
+        for address, width, value in ((parent + 24, 4, directory), (directory + 8, 4, table),
+                                      (stack + 20, 4, parent), (stack + 24, 4, index),
+                                      (cell + 1, 1, 0)):
+            machine.write(address, width, value)
+            seed[address-BASE:address-BASE+width] = value.to_bytes(width, "big")
+        machine.r[15], machine.r[8] = stack, cell
+        machine.run(0x0601391c, {0x06013960})
+        if machine.r[11] != table + index * 48:
+            raise ValueError("Unexpected SH-2 terrain bound address")
+        expected = bytes(machine.read(machine.r[11] + j, 1) for j in range(48))
+        memory = C.create_string_buffer(bytes(seed), len(seed))
+        output = C.create_string_buffer(48)
+        if not resolve(memory, len(seed), 1, parent, index, output) or output.raw != expected:
+            raise ValueError("Native terrain bound differs from retail SH-2")
+        before = output.raw
+        for verified, address, invalid_index in ((0, parent, index), (1, parent + 1, index),
+                                                  (1, parent, 4096), (1, 0, index)):
+            if resolve(memory, len(seed), verified, address, invalid_index, output) or output.raw != before:
+                raise ValueError("Invalid terrain bound was not rejected atomically")
+        memory[directory-BASE+8:directory-BASE+12] = b"\xff" * 4
+        if resolve(memory, len(seed), 1, parent, index, output) or output.raw != before:
+            raise ValueError("Invalid terrain table was not rejected atomically")
 
 
 if __name__ == "__main__":
