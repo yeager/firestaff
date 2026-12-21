@@ -1398,6 +1398,16 @@ static bool startup_us_second_divide_frame(TheronV1SceneColdMappedBus *b)
   startup_jp_stack_word(b,0x21e2,0xd1e7u) &&
   startup_jp_stack_word(b,0xd12a,0x7620u) && startup_jp_eq(b,0xd12c,0x5a);
 }
+/* Both coordinate divides retain their own live return above the
+ * enclosing selected-display frame. */
+static bool startup_us_post_divide_frame(TheronV1SceneColdMappedBus *b)
+{
+ return lus_second_post_frame(b) &&
+  ((startup_jp_stack_word(b,0x21e6,0xd16au) &&
+    startup_jp_stack_word(b,0xd168,0x7620u) && startup_jp_eq(b,0xd16a,0x5a)) ||
+   (startup_jp_stack_word(b,0x21e6,0xd17cu) &&
+    startup_jp_stack_word(b,0xd17a,0x7620u) && startup_jp_eq(b,0xd17c,0x5a)));
+}
 static bool startup_us_display_divide_frame(TheronV1SceneColdMappedBus *b)
 {
  static const uint8_t outer[]={0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
@@ -1416,8 +1426,11 @@ static inline bool startup_us_display_divide_step(TheronV1SceneColdMappedBus *b,
 {
     static const uint8_t code[]={0xc9, 0x00, 0xf0, 0x42, 0x84, 0x0d, 0xa0, 0xff, 0x84, 0x13, 0xc2, 0xc5, 0x0d, 0x90, 0x02, 0xd0, 0x06, 0xc8, 0x0a, 0x06, 0x13, 0x80, 0xf4, 0x85, 0x11, 0x5a, 0x98, 0x18, 0x69, 0x08, 0xa8, 0xa5, 0x0d, 0x22, 0x0a, 0x22, 0x2a, 0xb0, 0x04, 0xc5, 0x11, 0x90, 0x03, 0xe5, 0x11, 0xe8, 0x88, 0xd0, 0xf0, 0x85, 0x0d, 0x25, 0x13, 0x7a, 0xf0, 0x04, 0x4a, 0x88, 0xd0, 0xfc, 0x85, 0x0b, 0xa5, 0x13, 0x49, 0xff, 0x25, 0x0d, 0xa8, 0x60, 0xaa, 0xa8, 0x60};
     if (!cpu || !cycles || (cpu->p&0x28u)) return false;
+    bool post= !selected && startup_us_post_divide_frame(b);
     if (selected) {
         if (!selected_display_divide_frame(b,cpu,false)) return false;
+    } else if (post) {
+        /* The caller return is checked by startup_us_post_divide_frame. */
     } else if (startup_us_second_divide_frame(b)) {
         if (!startup_jp_stack_word(b,0x21df,0xd12cu)) return false;
     } else if (!startup_us_display_divide_frame(b) ||
@@ -1430,7 +1443,8 @@ static inline bool startup_us_display_divide_step(TheronV1SceneColdMappedBus *b,
     unsigned off=(uint16_t)(cpu->pc-0x5a76u);
     switch(off) { case 0x00u: case 0x02u: case 0x04u: case 0x06u: case 0x08u: case 0x0au: case 0x0bu: case 0x0du: case 0x0fu: case 0x11u: case 0x12u: case 0x13u: case 0x15u: case 0x17u: case 0x19u: case 0x1au: case 0x1bu: case 0x1cu: case 0x1eu: case 0x1fu: case 0x21u: case 0x22u: case 0x23u: case 0x24u: case 0x25u: case 0x27u: case 0x29u: case 0x2bu: case 0x2du: case 0x2eu: case 0x2fu: case 0x31u: case 0x33u: case 0x35u: case 0x36u: case 0x38u: case 0x39u: case 0x3au: case 0x3cu: case 0x3eu: case 0x40u: case 0x42u: case 0x44u: case 0x45u: case 0x46u: case 0x47u: case 0x48u: break; default: return false; }
     uint8_t sp=cpu->pc>=0x5a90u && cpu->pc<=0x5aabu?0xdbu:0xdcu;
-    if(!selected && startup_us_second_divide_frame(b)) sp=(uint8_t)(sp+2u);
+    if(post) sp=(uint8_t)(sp+9u);
+    else if(!selected && startup_us_second_divide_frame(b)) sp=(uint8_t)(sp+2u);
     if((!selected && cpu->sp!=sp) || !gr_code(b,cpu->pc,code+off,(code[off]==0xc2 || code[off]==0xc8 || code[off]==0x0a || code[off]==0x5a || code[off]==0x98 || code[off]==0x18 || code[off]==0xa8 || code[off]==0x22 || code[off]==0x2a || code[off]==0xe8 || code[off]==0x88 || code[off]==0x7a || code[off]==0x4a || code[off]==0x60 || code[off]==0xaa ? 1u : 2u))) return false;
     TheronV1ColdCpu c=*cpu; unsigned n=2; uint8_t v=0,lo=0,hi=0;
     uint8_t op=code[off], arg=off+1u<sizeof code?code[off+1u]:0;
@@ -1477,9 +1491,16 @@ static inline bool startup_us_display_divide_step(TheronV1SceneColdMappedBus *b,
     case 0x4a: c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; gr_nz(&c,c.a); ++c.pc; break;
     case 0x49: c.a^=arg; gr_nz(&c,c.a); c.pc+=2; break;
     case 0xaa: c.x=c.a; gr_nz(&c,c.x); ++c.pc; break;
-    case 0x60: if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
-        (lo|((unsigned)hi<<8))!=0xd12cu) return false;
-        c.pc=0xd12du; n=7; break;
+    case 0x60: if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+        if(post) {
+            unsigned ret=lo|((unsigned)hi<<8);
+            if(ret!=0xd16au && ret!=0xd17cu) return false;
+            c.pc=(uint16_t)(ret+1u);
+        } else {
+            if((lo|((unsigned)hi<<8))!=0xd12cu) return false;
+            c.pc=0xd12du;
+        }
+        n=7; break;
     default: return false;
     }
 #undef R
@@ -4454,6 +4475,32 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.sp==0xe7u && h->cpu.pc>=0xd15du && h->cpu.pc<=0xd17fu &&
+            lus_second_post_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!lus_second_post_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_low_us_draw_active &&
+            !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.sp<=0xe7u && h->cpu.sp>=0xe3u &&
+            h->cpu.pc>=0xd181u && h->cpu.pc<=0xd1a6u &&
+            lus_second_post_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!lus_second_setup_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The second display's RTS consumes $457D. Restore the saved
          * context with its remaining $D15C caller still on the stack. */
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
@@ -5811,7 +5858,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !t->service_wait && !t->pending_master &&
             h->cpu.pc>=0x5a76u && h->cpu.pc<=0x5aeeu &&
             (startup_us_display_divide_frame(&h->bus) ||
-             startup_us_second_divide_frame(&h->bus))) {
+             startup_us_second_divide_frame(&h->bus) ||
+             startup_us_post_divide_frame(&h->bus))) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
             if (!startup_us_display_divide_step(&h->bus,&h->cpu,&cycles,false) || !cycles)
                 return boundary(b,0);

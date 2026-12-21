@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional drawing setup
+
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+both addresses at frames 3380 and 3143 respectively, with zero position
+changes.
+
 ## 2026-12-21 — validate JP nested clip and US returns
 
 Original-media tests cover JP $C200 and US $D15D with the updated timed

@@ -299,4 +299,107 @@ static inline bool lus_live_caller_tii(TheronV1NativeLoadedTia *t,
  for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
  return true;
 }
+/* The second display has consumed $D15C. Its local caller now
+ * prepares the first coordinate divide with the enclosing frame live. */
+static inline bool lus_second_post_frame(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,
+  0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
+    b->mpr[5]!=0x70 || b->mpr[6]!=0x6c || b->mpr[7]!=0 ||
+    !lus_eq(b,0x4036,0x50) || !lus_eq(b,0xd1ce,0x20) ||
+    !lus_eq(b,0xd1cf,0x60) || !lus_eq(b,0xd1d0,0x5e)) return false;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!lus_eq(b,(uint16_t)(0x21e8u+i),outer[i])) return false;
+ return true;
+}
+static inline bool lus_second_post_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa6,0xbb,0xbd,0x88,0x29,0xbc,0x8c,0x29,
+  0xaa,0xa9,0x0a,0x20,0x76,0x5a,0x86,0x8a,0x84,0x8b,
+  0xa6,0xbb,0xbd,0x90,0x29,0xbc,0x94,0x29,0xaa,0xa9,0x0a,
+  0x20,0x76,0x5a,0x86,0x8c,0x84,0x8d};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe7u ||
+    !lus_second_post_frame(b)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lus_eq(b,(uint16_t)(0xd15du+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xd15d: case 0xd16f:
+  if(!lus_r(b,0x20bb,&c.x)) return false;
+  lus_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xd15f: case 0xd162: case 0xd171: case 0xd174:
+  if(!lus_r(b,(uint16_t)((c.pc==0xd15fu?0x2988u:c.pc==0xd162u?
+     0x298cu:c.pc==0xd171u?0x2990u:0x2994u)+c.x),&v)) return false;
+  if(c.pc==0xd15fu || c.pc==0xd171u) c.a=v; else c.y=v;
+  lus_nz(&c,v); c.pc+=3; n=5; break;
+ case 0xd165: case 0xd177: c.x=c.a; lus_nz(&c,c.x); ++c.pc; n=2; break;
+ case 0xd166: case 0xd178: c.a=10; lus_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd168: case 0xd17a:
+  if(!lus_push(b,&c,0xd1) || !lus_push(b,&c,c.pc==0xd168u?0x6au:0x7cu))
+   return false;
+  c.pc=0x5a76; n=7; break;
+ case 0xd16b: case 0xd16d: case 0xd17d: case 0xd17f:
+  if(!lus_w(b,(uint16_t)(0x208au+(c.pc>=0xd17du?2u:0u)+
+      (c.pc==0xd16du || c.pc==0xd17fu?1u:0u)),
+      (c.pc==0xd16bu || c.pc==0xd17du)?c.x:c.y)) return false;
+  c.pc+=2; n=4; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+/* The selected display's two coordinate divides return to $D16B/$D17D.
+ * The following local setup has its own BSR and inline gateway frame. */
+static inline bool lus_second_setup_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa0,0x7a,0x44,0x1d,0xa6,0xbb,
+  0xbd,0x98,0x29,0x85,0x8a,0xbd,0x9c,0x29,0x85,0x8b,
+  0xbd,0xa0,0x29,0x85,0x8c,0xbd,0xa4,0x29,0x85,0x8d,
+  0xa0,0x82,0x44,0x03,0xa6,0xbb,0x60,0xa2,0x37,0xa9,0x04,
+  0x20,0x40,0x45,0x02};
+ if(!cpu || !cycles || (cpu->p&0x28u) || !lus_second_post_frame(b))
+  return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lus_eq(b,(uint16_t)(0xd181u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
+ bool sub=c.pc==0xd1a2u || c.pc==0xd1a4u || c.pc==0xd1a6u;
+ if(sub ? (c.sp!=0xe5u || (!lus_eq(b,0x21e6,0x84) &&
+                            !lus_eq(b,0x21e6,0x9e)) ||
+           !lus_eq(b,0x21e7,0xd1)) : c.sp!=0xe7u) return false;
+ switch(c.pc) {
+ case 0xd181: case 0xd19b:
+  c.y=c.pc==0xd181u?0x7au:0x82u; lus_nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0xd183: case 0xd19d: {
+  uint16_t ret=(uint16_t)(c.pc+1u);
+  if(!lus_push(b,&c,(uint8_t)(ret>>8)) || !lus_push(b,&c,(uint8_t)ret))
+   return false;
+  c.pc=0xd1a2; n=8; break;
+ }
+ case 0xd185: case 0xd19f:
+  if(!lus_r(b,0x20bb,&c.x)) return false;
+  lus_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xd187: case 0xd18c: case 0xd191: case 0xd196:
+  if(!lus_r(b,(uint16_t)(0x2998u+(c.pc-0xd187u)/5u*4u+c.x),&c.a))
+   return false;
+  lus_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xd18a: case 0xd18f: case 0xd194: case 0xd199:
+  v=(uint8_t)(0x8au+(c.pc-0xd18au)/5u);
+  if(!lus_w(b,(uint16_t)(0x2000u|v),c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0xd1a1:
+  if(!lus_pop(b,&c,&lo) || !lus_pop(b,&c,&hi) || hi!=0xd1u ||
+     (lo!=0x84u && lo!=0x9eu)) return false;
+  c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
+ case 0xd1a2: c.x=0x37; lus_nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0xd1a4: c.a=4; lus_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd1a6:
+  if(!lus_push(b,&c,0xd1) || !lus_push(b,&c,0xa8)) return false;
+  c.pc=0x4540; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

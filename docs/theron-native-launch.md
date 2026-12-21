@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+both addresses at frames 3380 and 3143 respectively, with zero position
+changes.
+
 Original-media tests cover JP $C200 and US $D15D with the updated timed
 handoff assertion. Strict replay reaches JP $C247 frame 3380 and US
 $D15D frame 3143 with zero position changes.
