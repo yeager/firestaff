@@ -1,10 +1,8 @@
-DM2 Mega CD native stairs: the original Japanese DUNGEON.DAT contains
-stairs in graphics sets 1, 2 and 3. The direct-only stair renderer is not
-bound for this edition. Original GRAPHICS.DAT exposes the tested direct
-stair fields in set 3, while sets 1 and 2 lack several queried fields.
-SKProject has a temporary-picture branch for front stairs. Its applicability
-and asset ownership for these Mega CD sets remain unverified. Trace that
-path and the missing fields before enabling Mega CD stair rendering.
+DM2 Mega CD native stairs: the source-bounded Japanese map block contains
+four stairs, all in graphics set 3. Original GRAPHICS.DAT lacks several
+front direct fields but supplies their SKProject temporary-picture
+alternatives. Implement and verify the source's horizontally flipped
+temporary-picture fallback before enabling the Mega CD stair renderer.
 
 2026-12-19 DM2 DOS inventory-slot ownership: the slot swap now changes only
 the clicked hero slot and the cursor, including rollback. An authentic

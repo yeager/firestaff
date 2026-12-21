@@ -5,6 +5,10 @@
   icons and the photographed later dungeon artifacts remain open.
 
 - Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
+
+- Restore native DM1 PC door-ornament placement from the I34E coordinate zones.
+- Match CSB Amiga and FM Towns floor click-zone ordering to MEDIA720.
+- Read the DM2 Mega CD map block from its declared position after the record pools.
 - Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
 
 - Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.
