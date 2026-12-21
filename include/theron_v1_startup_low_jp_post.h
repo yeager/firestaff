@@ -199,6 +199,96 @@ static inline bool gr_low_jp_dispatch_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Resume the low-JP command after the split at $DB42/$DB76/$DB85.
+ * Local and far calls remain explicit handoffs. */
+static inline bool gr_low_jp_command_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={
+  0xbd,0x43,0x29,0x38,0xe5,0x3f,0x29,0x03,0xa4,0x8a,
+  0x20,0xdd,0x45,0xb0,0x08,0xa5,0xb9,0x29,0x08,0xf0,0x28,
+  0xa5,0xba,0xf0,0x24,0xad,0x04,0x2e,0xf0,0x05,0x20,0x3d,0xc6,
+  0x80,0x14,0xad,0x02,0x2e,0xf0,0x0c,0xad,0xf7,0x2d,0xf0,0x05,
+  0x20,0xdd,0x45,0xf2,0x91,0x80,0x03,0x20,0x4e,0xc6,
+  0xa5,0xb9,0x09,0x40,0x85,0xb9};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_code(b,0xdb76,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xdb76:
+  if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2943u+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xdb79:
+  c.p|=1u; ++c.pc; n=2; break;
+ case 0xdb7a: {
+  if(!theron_v1_scene_cold_bus_read(b,0x203f,&v)) return false;
+  uint8_t a=c.a; gr_adc(&c,(uint8_t)~v); (void)a; c.pc+=2; n=4; break;
+ }
+ case 0xdb7c: case 0xdb87:
+  c.a&=c.pc==0xdb7c?3u:8u; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdb7e: c.y=0; /* replaced by actual zero-page load below */
+  if(!theron_v1_scene_cold_bus_read(b,0x208a,&c.y)) return false;
+  gr_nz(&c,c.y); c.pc+=2; n=4; break;
+ case 0xdb83: c.pc=(c.p&1u)?0xdb85u:0xdb8du; n=(c.p&1u)?2:4; break;
+ case 0xdb85: case 0xdb8b:
+  if(!theron_v1_scene_cold_bus_read(b,c.pc==0xdb85?0x20b9:0x20ba,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdb89: case 0xdb8d: case 0xdb92: case 0xdb9c: case 0xdba1:
+  if(c.pc==0xdb89) c.pc=(c.p&2u)?0xdbb3u:0xdb8bu;
+  else if(c.pc==0xdb8d) c.pc=(c.p&2u)?0xdbb3u:0xdb8fu;
+  else if(c.pc==0xdb92) c.pc=(c.p&2u)?0xdb99u:0xdb94u;
+  else if(c.pc==0xdb9c) c.pc=(c.p&2u)?0xdbaau:0xdb9eu;
+  else c.pc=(c.p&2u)?0xdba8u:0xdba3u;
+  n=(c.pc==0xdbb3u || c.pc==0xdb99u || c.pc==0xdbaau || c.pc==0xdba8u)?4:2;
+  break;
+ case 0xdb8f: case 0xdb99: case 0xdb9e:
+  if(!theron_v1_scene_cold_bus_read(b,c.pc==0xdb8f?0x2e04u:
+      c.pc==0xdb99?0x2e02u:0x2df7u,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xdb97: case 0xdba8: c.pc=c.pc==0xdb97?0xdbadu:0xdbadu; n=4; break;
+ case 0xdbad:
+  if(!theron_v1_scene_cold_bus_read(b,0x20b9,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdbaf: c.a|=0x40; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbb1:
+  if(!theron_v1_scene_cold_bus_write(b,0x20b9,c.a)) return false;
+  c.pc+=2; n=4; break;
+ /* $DB80/$DB94/$DBA3/$DBAA are separate call boundaries. */
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* The upper command branch either clears the indexed flag and returns
+ * through the saved trampoline or calls the object renderer. */
+static inline bool gr_low_jp_upper_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0xa5,0xb9,0x29,0x80,0xf0,0x16,0xa9,0x01,
+  0xa6,0xbb,0x20,0x9c,0xd6};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
+    !gr_low_jp_return_outer(b) || b->mpr[5]!=0x70u ||
+    !gr_code(b,0xdbb3,code,sizeof code)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xdbb3:
+  if(!theron_v1_scene_cold_bus_read(b,0x20b9,&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdbb5: c.a&=0x80u; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbb7: c.pc=(c.p&2u)?0xdbcfu:0xdbb9u; n=(c.p&2u)?4:2; break;
+ case 0xdbb9: c.a=1; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbbb:
+  if(!theron_v1_scene_cold_bus_read(b,0x20bb,&c.x)) return false;
+  gr_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xdbbd:
+  if(!gr_jsr(b,&c,0xd69cu)) return false;
+  n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 /* The $DB5B local call preserves X around the $5B97 predicate.
  * A nonzero predicate reaches the separate far call at $D695. */
 static inline bool gr_low_jp_local_step(TheronV1SceneColdMappedBus *b,

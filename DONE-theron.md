@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate the live JP dispatch
+
+Original-media tests cover the selected JP bank return and dispatch.
+Strict replay reaches JP $DB80 at frame 3380 and US $A319 at frame 3143
+with zero position changes. Native movement and game-driven save and
+reload remain unverified.
+
 ## 2026-12-21 — validate the live JP bank return
 
 Original-media tests cover the selected JP bank restoration to $DB31 and

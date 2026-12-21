@@ -476,6 +476,98 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
         }
         assert(steps<30u && rh->cpu.sp==0xeeu && rh->bus.mpr[6]==0x6au &&
                route->startup_phase==START_IDLE);
+        assert(route->startup_low_jp_resume && gr_low_jp_return_outer(&rh->bus));
+        /* The dispatcher branches on the live $B9/$BA fields. Exercise
+         * each source path with the actual restored enclosing frame. */
+        static const uint8_t fields[][2]={{0x00,0x00},{0x20,0x00},
+            {0x20,0x01},{0x04,0x00}};
+        uint8_t saved_ram[8192];
+        memcpy(saved_ram,ram,sizeof saved_ram);
+        TheronV1ColdCpu saved_cpu=rh->cpu;
+        for(unsigned fi=0;fi<sizeof fields/sizeof fields[0];fi++) {
+            memcpy(ram,saved_ram,sizeof saved_ram);
+            rh->cpu=saved_cpu; rh->bus.mpr[5]=0x70u; rh->bus.mpr[6]=0x6au;
+            route->startup_low_jp_resume=true; route->startup_phase=START_IDLE;
+            ram[0xb9]=fields[fi][0]; ram[0xba]=fields[fi][1];
+            unsigned count=0;
+            while(rh->cpu.pc!=0xdb42u && rh->cpu.pc!=0xdb76u &&
+                  rh->cpu.pc!=0xdb85u && count++<30u) {
+                route->remaining=0;
+                TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+                if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                    "live dispatch pc=%04x sp=%02x result=%d field=%u\n",
+                    rh->cpu.pc,rh->cpu.sp,result,fi);
+                assert(result==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(count<30u);
+            assert(rh->cpu.pc==(fi==0u?0xdb85u:fi==3u?0xdb76u:0xdb42u));
+            if (rh->cpu.pc==0xdb42u) {
+                route->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(rh->cpu.pc==0xd69cu && rh->cpu.sp==0xebu &&
+                    gr_word(&rh->bus,0x21ec,0xdb44u) && !route->startup_low_jp_resume);
+            } else {
+                count=0;
+                while(rh->cpu.pc!=0xdb80u && rh->cpu.pc!=0xdb94u &&
+                      rh->cpu.pc!=0xdba3u && rh->cpu.pc!=0xdbaau &&
+                      rh->cpu.pc!=0xdbb3u && count++<40u) {
+                    route->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                    assert(route->remaining);
+                }
+                assert(count<40u && rh->cpu.pc==(fi==3u?0xdb80u:0xdbb3u));
+            }
+            if (fi==0u) {
+                TheronV1ColdCpu entry=rh->cpu;
+                uint8_t before[8192]; memcpy(before,ram,sizeof before);
+                for(unsigned bit=0;bit<2;bit++) {
+                    rh->cpu=entry; memcpy(ram,before,sizeof before);
+                    route->startup_low_jp_resume=true;
+                    ram[0xb9]=bit?0x80u:0u; ram[0xbb]=3u;
+                    ram[0x1ef]^=1u;
+                    unsigned cycles=0;
+                    assert(!gr_low_jp_upper_step(&rh->bus,&rh->cpu,&cycles));
+                    ram[0x1ef]^=1u;
+                    unsigned n=0;
+                    while(rh->cpu.pc!=0xdbcfu && rh->cpu.pc!=0xd69cu && n++<10u) {
+                        route->remaining=0;
+                        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                        assert(route->remaining);
+                    }
+                    assert(n<10u && rh->cpu.pc==(bit?0xd69cu:0xdbcfu));
+                    assert(rh->cpu.sp==(bit?0xecu:0xeeu));
+                    if(bit) assert(gr_word(&rh->bus,0x21ed,0xdbbfu) &&
+                        !route->startup_low_jp_resume);
+                    else {
+                        ram[0x972]=0xffu;
+                        for(unsigned k=0;k<3;k++) {
+                            route->remaining=0;
+                            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                        }
+                        assert(rh->cpu.pc==0x4578u && rh->cpu.sp==0xf0u &&
+                            ram[0x972]==0 && !route->startup_low_jp_resume);
+                    }
+                }
+                for(unsigned call=0;call<2;call++) {
+                    rh->cpu=entry; memcpy(ram,before,sizeof before);
+                    route->startup_low_jp_resume=true;
+                    rh->cpu.pc=call?0xdbaau:0xdb94u;
+                    route->remaining=0;
+                    assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                    assert(rh->cpu.pc==(call?0xc64eu:0xc63du) && rh->cpu.sp==0xecu &&
+                        gr_word(&rh->bus,0x21edu,call?0xdbacu:0xdb96u) &&
+                        !route->startup_low_jp_resume);
+                }
+                rh->cpu=entry; memcpy(ram,before,sizeof before);
+                route->startup_low_jp_resume=true; rh->cpu.pc=0xdba3u;
+                route->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                assert(rh->cpu.pc==0x45ddu && rh->cpu.sp==0xec &&
+                    gr_word(&rh->bus,0x21edu,0xdba5u) && !route->startup_low_jp_resume);
+                memcpy(ram,before,sizeof before); rh->cpu=entry;
+            }
+        }
+
 
 
 
@@ -694,6 +786,33 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         assert(result==THERON_BOOT_BRIDGE_STEP);
     }
     assert(n<100000u && rh->cpu.sp==0xddu);
+    /* The fixture begins inside the glyph far call. Seed the live
+     * wrapper saves from the corresponding bus state. */
+    ram[0x1de]=ram[0x9f];
+    assert(theron_v1_scene_cold_bus_read(&rh->bus,0x2873,&ram[0x1df]));
+    ram[0x1e0]=rh->bus.mpr[4]; ram[0x1e1]=0x70u;
+    assert(gr_jp_selected_return_outer(&rh->bus) && gr_jp_selected_return_pointer(&rh->bus));
+    uint8_t expected[24];
+    for(unsigned i=0;i<sizeof expected;i++)
+        assert(theron_v1_scene_cold_bus_read(&rh->bus,(uint16_t)(0x2f2cu+i),&expected[i]));
+    n=0;
+    while(((rh->cpu.pc>=0x5e55u && rh->cpu.pc<=0x5e6cu) ||
+           (rh->cpu.pc>=0x59a3u && rh->cpu.pc<=0x59b6u)) && n++<100u) {
+        route->remaining=0;
+        TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+        if(result==THERON_BOOT_BRIDGE_FRAME) {
+            assert(theron_v1_host_audio_clock_next_frame(&clock));
+            continue;
+        }
+        assert(result==THERON_BOOT_BRIDGE_STEP);
+    }
+    assert(n<100u && rh->cpu.pc==0xd1efu && rh->cpu.sp==0xe3u &&
+           rh->bus.mpr[5]==0x70u);
+    for(unsigned i=0;i<sizeof expected;i++) {
+        uint8_t v;
+        assert(theron_v1_scene_cold_bus_read(&rh->bus,(uint16_t)(0x208eu+i),&v));
+        assert(v==expected[i]);
+    }
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
 
@@ -861,7 +980,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             TheronV1AdpcmSchedule saved_audio=audio;
             TheronV1VdcDisplayClock saved_display=display;
             steps=0;
-            while(rh->cpu.pc!=0xd1d5u && steps++<20000u) {
+            while(rh->cpu.pc!=0x5a76u && rh->cpu.pc!=0xd1e8u && steps++<22000u) {
                 if(rh->cpu.pc==0x5e7bu) {
                     assert(rh->cpu.sp==0xddu && lus_live_finish_outer(&rh->bus));
                     ram[0x1e4]^=1; assert(!lus_live_finish_outer(&rh->bus)); ram[0x1e4]^=1;
@@ -873,7 +992,8 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 }
                 assert(rr==THERON_BOOT_BRIDGE_STEP);
             }
-            assert(steps<20000u && rh->bus.mpr[5]==0x70u && rh->bus.mpr[6]==0x6cu && rh->cpu.sp==0xe3u);
+            assert(rh->cpu.pc==0xd1e8u && rh->cpu.sp==0xe3u && steps<22000u);
+            assert(rh->bus.mpr[5]==0x70u && rh->bus.mpr[6]==0x6cu);
             *route=*saved_route; *vdc=*saved_vdc;
             line=saved_line; clock=saved_clock; audio=saved_audio; display=saved_display;
             free(saved_vdc); free(saved_route);
@@ -5289,6 +5409,26 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                                                 &host.bus,&host.cpu,&cycles) && cycles);
                                         assert(host.cpu.pc==(path<2?0xdb42u:path==2?0xdb5bu:
                                             path==3?0xdb85u:0xdb76u));
+                                        if(path==0 || path==3 || path==4) {
+                                            TheronV1ColdCpu saved=host.cpu;
+                                            uint8_t saved_ram[8192];
+                                            memcpy(saved_ram,ram,sizeof saved_ram);
+                                            if(path==0) {
+                                                assert(host.cpu.sp==0xedu);
+                                                assert(gr_jsr(&host.bus,&host.cpu,0xd69cu));
+                                                assert(host.cpu.pc==0xd69cu && host.cpu.sp==0xebu);
+                                                assert(ram[0x1ec]==0x44 && ram[0x1ed]==0xdb);
+                                            } else {
+                                                for(unsigned n=0;n<40 && host.cpu.pc!=0xdb80u &&
+                                                    host.cpu.pc!=0xdb94u && host.cpu.pc!=0xdba3u &&
+                                                    host.cpu.pc!=0xdbaau && host.cpu.pc!=0xdbb3u;n++)
+                                                    assert(gr_low_jp_command_step(
+                                                        &host.bus,&host.cpu,&cycles) && cycles);
+                                                assert(host.cpu.pc==(path==4?0xdb80u:0xdbb3u));
+                                                assert(host.cpu.sp==0xeeu);
+                                            }
+                                            host.cpu=saved; memcpy(ram,saved_ram,sizeof saved_ram);
+                                        }
                                         if(path<2) assert(host.cpu.sp==0xedu &&
                                             host.cpu.a==(path?5u:1u));
                                         if(path==2) {

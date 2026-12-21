@@ -209,4 +209,54 @@ static inline bool lus_display_post_map_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The restored inline dispatcher resumes at $D1D5 in the first
+ * display wrapper. The counter at $D1EB is writable and is not part
+ * of the instruction fingerprint. */
+static inline bool lus_live_caller_code(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t code[]={0xad,0xeb,0xd1,0x18,0x69,0x18,0x8d,0xeb,0xd1,
+  0x73,0xba,0x20,0x8a,0x20,0x02,0x00,0x20,0xea,0xd0,0x20,0x60,0x5e};
+ if(!lus_live_finish_outer(b) || b->mpr[5]!=0x70u) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lus_eq(b,(uint16_t)(0xd1d5u+i),code[i])) return false;
+ return true;
+}
+static inline bool lus_live_caller_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe3u ||
+    !lus_live_caller_code(b)) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t old;
+ switch(c.pc) {
+ case 0xd1d5:
+  if(!lus_r(b,0xd1eb,&c.a)) return false;
+  lus_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xd1d8: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+ case 0xd1d9: {
+  old=c.a; unsigned sum=(unsigned)old+0x18u+(c.p&1u); c.a=(uint8_t)sum;
+  c.p=(uint8_t)((c.p&~0x41u)|(sum>255u?1u:0u)|
+      ((~(old^0x18u)&(old^c.a)&0x80u)?0x40u:0u));
+  lus_nz(&c,c.a); c.pc+=2; n=2; break;
+ }
+ case 0xd1db:
+  if(!lus_w(b,0xd1eb,c.a)) return false;
+  c.pc+=3; n=5; break;
+ case 0xd1e5:
+  if(!lus_push(b,&c,0xd1) || !lus_push(b,&c,0xe7)) return false;
+  c.pc=0xd0ea; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+static inline bool lus_live_caller_tii(TheronV1NativeLoadedTia *t,
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
+{
+ if(!t || t->active || !c || (c->p&0x28u) || c->pc!=0xd1deu ||
+    c->sp!=0xe3u || (ratio!=3u && ratio!=12u) || !lus_live_caller_code(b))
+  return false;
+ *t=(TheronV1NativeLoadedTia){.src=0x20ba,.dst=0x208a,.mode=3,
+  .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*c,.active=true};
+ for(unsigned i=0;i<8;i++) t->mpr[i]=b->mpr[i];
+ return true;
+}
 #endif
