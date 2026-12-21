@@ -41,6 +41,32 @@ static int build_valid_material(DM1_V1_InscriptionHostMaterialReceiptPc34* mater
     return 0;
 }
 
+static int check_f0168_escape30_cells(void)
+{
+    /* ReDMCSB DUNGEON.C G0257, inscription entries 0..9. */
+    static const unsigned char expected[][4] = {
+        {28}, {29}, {19, 7, 4, 26}, {24, 14, 20, 26},
+        {30}, {31}, {32}, {33}, {34}, {35}
+    };
+    int code;
+    for (code = 0; code < 32; ++code) {
+        unsigned short word = (unsigned short)((30u << 10) |
+            ((unsigned int)code << 5) | 31u);
+        unsigned char glyphs[8] = {0};
+        int length = DM1_V1_InscriptionDecodeRawGlyphsFromWordsPc34(
+            &word, 1, 0, glyphs, (int)sizeof(glyphs));
+        int expectedLength = code >= 10 ? 0 : (code == 2 || code == 3 ? 4 : 1);
+        if (length != expectedLength + 1 ||
+            (expectedLength && memcmp(glyphs, expected[code],
+                                      (size_t)expectedLength) != 0) ||
+            glyphs[expectedLength] != 0x81u) {
+            fprintf(stderr, "F0168 escape 30 entry %d differs from G0257\n", code);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int build_all_visible_line_material(
     DM1_V1_InscriptionHostMaterialReceiptPc34* material)
 {
@@ -84,6 +110,8 @@ int main(void)
     DM1_V1_InscriptionHostMaterialReceiptPc34 tampered;
     DM1_V1_InscriptionHostMaterialReceiptPc34 allLines;
     unsigned int visibleLineMask = 0u;
+
+    if (!check_f0168_escape30_cells()) return 1;
 
     if (!build_valid_material(&material) ||
         !DM1_V1_InscriptionHostMaterialRasterGatePc34(

@@ -191,6 +191,18 @@ static inline void DM1_V1_InscriptionAppendEscape30RawPc34(
     const unsigned char* seq = 0;
     int seqLen = 0;
     int i;
+    /* F0168 selects G0257 for escape 30 in inscriptions. Its entries
+     * 0, 1 and 4..9 are single M648 cells, including the symbol cells. */
+    if (code == 0 || code == 1) {
+        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
+            outGlyphs, outGlyphCapacity, ioPos, 28 + code);
+        return;
+    }
+    if (code >= 4 && code <= 9) {
+        (void)DM1_V1_InscriptionAppendRawGlyphPc34(
+            outGlyphs, outGlyphCapacity, ioPos, 26 + code);
+        return;
+    }
     if (code == 2) {
         seq = kThe;
         seqLen = (int)(sizeof(kThe) / sizeof(kThe[0]));

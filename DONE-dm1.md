@@ -1,3 +1,10 @@
+## PC 3.4 inscription escape 30 symbols
+
+F0168 uses G0257 for escape 30. The decoder now emits the missing
+single-cell entries 0, 1 and 4–9. The focused packed-word test covers
+all 32 values and passed on trv2 with UBSan. The original PC34 data
+contains only entry 2, so the added symbols are verified with synthetic words.
+
 ## PC 3.4 champion status name alignment
 
 ReDMCSB COORD.C F0635 case 18 and TEXT.C F0650 place C163–C166
