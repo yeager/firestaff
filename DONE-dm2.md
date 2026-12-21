@@ -2758,6 +2758,17 @@ palette entries. A local ten-second `--game dm2` capture after the fix shows
 the expected dark film colors. This verifies the held-frame palette bug, not
 pixel parity for every film frame or the separate dungeon artwork report.
 
+## DOS moving-film sampled pixel parity (2026-12-21)
+
+Four timed 320×200 DOSBox-X captures of the original executable's moving
+INTRO film align with source MVE presentation indices 34, 60, 86 and 112.
+Each original RGB frame matches both Firestaff's direct MVE decoder and its
+M11 presented frame byte for byte. The authenticated DOS English native CLI
+regression now pins the four original-frame RGB digests using the local
+retail archive; no game art or emulator dependency is committed. This proves
+the sampled film pixels and palettes across the decoder and presentation
+path. Other frames, playback timing, audio and other editions remain open.
+
 ## DOS start-corridor wall/object occlusion, 2026-12-20
 
 At authentic map 0 `(1,7,north)`, a temporary read-only diagnostic of the

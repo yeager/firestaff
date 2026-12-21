@@ -1401,6 +1401,12 @@ frame had passed its RGB digest before this fix, so that gate did not cover
 held frames. Dungeon artwork artifacts reported on the same DOS path remain
 open pending a same-pose screenshot and source comparison.
 
+2026-12-21 original DOS moving-film comparison supersedes the earlier lack
+of same-frame evidence: presentation indices 34, 60, 86 and 112 match
+Firestaff's M11 RGB output byte for byte (see DONE-dm2.md and the native CLI
+digest regression). Complete intro timing, audio, every frame and other
+editions are still unverified. The later dungeon photos are a separate gap.
+
 2026-12-20 DOS start-corridor wall/object follow-up: The supplied screenshots
 and a local map-0 `(1,7,north)` capture exposed distant source objects over a
 nearer cave wall. The renderer now restores the pre-object composited frame

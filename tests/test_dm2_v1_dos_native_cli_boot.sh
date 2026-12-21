@@ -87,6 +87,68 @@ else:
     print(f"NOTE: DM2 DOS INTRO pixel parity deferred; digest={digest}")
 PY
 
+# Four moving-film frames were captured from the unmodified DOS executable
+# under DOSBox-X and aligned to source MVE presentation indices 34, 60, 86,
+# and 112. Compare RGB bytes, including the palette, without storing game art
+# in Git. These digests apply to the authenticated DOS English retail stream.
+case "$archive" in
+    *Dungeon-Master-II-Skullkeep_DOS_EN.zip)
+        for sample in '34 33' '60 59' '86 85' '112 111'; do
+            set -- $sample
+            sample_dir="$intro_capture/film-$1"
+            mkdir "$sample_dir"
+            sample_output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$sample_dir" \
+                SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+                --presentation-mode v1 --width 320 --height 200 \
+                --game dm2 --platform pc --data-dir "$archive" \
+                --boot-probe --boot-probe-frames "$2" --duration 0 2>&1) || {
+                printf '%s\n' "$sample_output" >&2
+                exit 1
+            }
+        done
+        python3 - "$intro_capture" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import struct
+import sys
+
+expected = {
+    34: '692bae9c63e6be787b6198c2e1c441dc153eb17e789121d5c9fb4f4f06a88646',
+    60: 'c3daf871a1080edff4fc65e006897252e4401095ade44c9ce78723f61773da52',
+    86: '7530346076f2922b7380fb6c58651f28509d0a04759f67cac4934717cd6458da',
+    112: 'bf2511b3aff3e9ebbaa235fe92d716e46aa080db20a5eda8520ea9b5f205bc50',
+}
+for index, digest in expected.items():
+    frames = list((Path(sys.argv[1]) / f'film-{index}').glob('*.bmp'))
+    if len(frames) != 1:
+        raise SystemExit(f'FAIL: expected one DOS film frame at index {index}')
+    blob = frames[0].read_bytes()
+    if len(blob) < 54 or blob[:2] != b'BM':
+        raise SystemExit(f'FAIL: invalid DOS film BMP at index {index}')
+    offset = struct.unpack_from('<I', blob, 10)[0]
+    width, signed_height = struct.unpack_from('<Ii', blob, 18)
+    bits = struct.unpack_from('<H', blob, 28)[0]
+    compression = struct.unpack_from('<I', blob, 30)[0]
+    height = abs(signed_height)
+    stride = ((width * bits + 31) // 32) * 4
+    if (width, height, bits, compression) != (320, 200, 24, 0) or \
+            offset + stride * height != len(blob):
+        raise SystemExit(f'FAIL: invalid DOS film geometry at index {index}')
+    rgb = bytearray()
+    for y in range(height):
+        row = height - 1 - y if signed_height > 0 else y
+        start = offset + row * stride
+        for x in range(width):
+            b, g, r = blob[start + x * 3:start + x * 3 + 3]
+            rgb.extend((r, g, b))
+    actual = sha256(rgb).hexdigest()
+    if actual != digest:
+        raise SystemExit(f'FAIL: original DOS film RGB mismatch at index {index}: {actual}')
+print('PASS: four aligned original DOS film frames match presented RGB')
+PY
+        ;;
+esac
+
 menu_output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$menu_capture" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --presentation-mode v1 --width 320 --height 200 \
