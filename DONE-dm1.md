@@ -9739,6 +9739,12 @@ HP was `37/46/8` after ordinary regeneration, and the chest and Green
 Gem retained unique owners. No pose or resource write was used.
 The northwest secret, Skeleton Stair and Door74 remain open.
 
+A later original-media replay observed group75 move to `(6,0)` and
+used the live and terrain planners plus ordinary movement to reach the
+northwest sensor face `(3,2,E)` at tick32795. HP stayed `37/46/8`,
+sensor282 retained its source type, and the chest and Green Gem kept
+unique owners. The rendered sensor input and secret opening remain open.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the

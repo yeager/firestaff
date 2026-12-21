@@ -7435,8 +7435,9 @@ party escapes to the other row. The fourth, fifth and sixth plates at
 `(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
 CLEAR on removal. A later source-paid waterskin drop covers the vacated
 upper plate and public movement crosses to `(21,3,E)` with HP intact.
-The northwest waypoint `(8,0,E)` is now reached through ordinary
-movement. Continue through the northwest secret and Skeleton Stair
+The northwest waypoint `(8,0,E)` and sensor face `(3,2,E)` are now
+reached through ordinary movement. Activate the northwest secret and
+continue through the Skeleton Stair
 toward Door74 and the RA Key from this live checkpoint without
 controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous

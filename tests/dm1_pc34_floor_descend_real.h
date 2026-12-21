@@ -1470,6 +1470,25 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
                  dm1iron_party_alive(s)&&dm1cavern_owners(s,0x2405u)==1&&
                  dm1cavern_owners(s,0x2848u)==1,
                  "ordinary source movement reaches the northwest approach with chest and Green Gem alive");
+                if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_NW_SENSOR")){
+                 int group75X=-1,group75Y=-1;
+                 int group75Map=locate_group(s,75,&group75X,&group75Y,NULL);
+                 int sensorLive=dm1fd_plan_square(s,map,3,2,NULL,0);
+                 int sensorTerrain=dm1fd_plan_square(s,map,3,2,NULL,1);
+                 fprintf(stderr,"Map8 CHEST_NW_SENSOR plan live%d terrain%d group75map%d at%d,%d HP%u GT%u\n",
+                  sensorLive,sensorTerrain,group75Map,group75X,group75Y,
+                  s->world.things->groups[75].health[0],s->world.gameTick);
+                 int sensorReached=sensorLive&&dm1fd_walk_to_square(s,map,3,2);
+                 fprintf(stderr,"Map8 CHEST_NW_SENSOR reached%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+                  sensorReached,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+                  s->world.gameTick,s->world.party.champions[0].hp.current,
+                  s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+                 FD_REQUIRE(sensorReached&&s->world.party.mapIndex==map&&
+                  s->world.party.mapX==3&&s->world.party.mapY==2&&
+                  dm1iron_party_alive(s)&&s->world.things->sensors[282].sensorType==1&&
+                  dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+                  "ordinary source movement reaches the original northwest sensor face alive");
+                }
                }
               }
              }
