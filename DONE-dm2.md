@@ -2834,3 +2834,7 @@ The source selection state suppresses the orange leader-name color while choosin
 ## FM Towns disabled HUD overlay (2026-12-21)
 
 The overlay checker phase now uses the source button-group anchor. A local original-media comparison verifies 54/54 expected pixels for the sampled icon. Full-frame parity remains open.
+
+## FM Towns active HUD arrows (2026-12-21)
+
+The Towns HUD command plan retains its native layout receipt after adding arrow commands. Original-media checks verify the active source fields and 655 changed pixels in the selected arrow. Full-frame parity remains open.

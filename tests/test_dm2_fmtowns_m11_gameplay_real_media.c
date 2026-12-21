@@ -2022,6 +2022,53 @@ int main(void)
                                   figure_underlay_expected,
                     "FM Towns squad renderer draws the living figure after icons and preserves source index-2 transparency");
                     {
+                        DM2_V1_GdatHudM11CommandPlan active_plan;
+                        static uint8_t normal_arrow[M11_FB_BYTES];
+                        int fields_match = 1, changed = 0;
+                        memset(&active_plan, 0, sizeof(active_plan));
+                        memcpy(normal_arrow, framebuffer, sizeof(normal_arrow));
+                        int ready = dm2_v1_boot_gdat_hud_m11_command_plan(
+                            (DM2_V1_BootProfile *)profile, &squad, &active_plan) &&
+                            dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+                                dm2_v1_boot_asset_loader(profile), &active_plan, 1, 2);
+                        int arrows = 0;
+                        for (int i = 0; ready && i < active_plan.command_count; ++i) {
+                            const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
+                            if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW) continue;
+                            int arrow = (int)c->destination_rect_id - 40;
+                            if (arrow < 0 || arrow >= 6 ||
+                                c->gdat_field != 14 + 2 * arrow + (arrow == 2)) {
+                                fields_match = 0;
+                                continue;
+                            }
+                            ++arrows;
+                        }
+                        if (ready && fields_match && arrows == 6) {
+                            dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &active_plan);
+                            memset(framebuffer, 0xfe, sizeof(framebuffer));
+                            dm2_v1_render_ui_chrome(&chrome);
+                            for (int i = 0; i < active_plan.command_count; ++i) {
+                                const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
+                                if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
+                                    c->destination_rect_id != 42u) continue;
+                                for (int y = 0; y < c->destination.h; ++y)
+                                    for (int x = 0; x < c->destination.w; ++x) {
+                                        int p = (c->destination.y + y) * M11_FB_WIDTH +
+                                                c->destination.x + x;
+                                        if (framebuffer[p] != normal_arrow[p]) ++changed;
+                                    }
+                            }
+                        }
+                        check(ready && fields_match && arrows == 6 && changed > 0 &&
+                                  !(chrome.blocked_material_mask &
+                                    DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE),
+                              "FM Towns active arrow panel retains squad HUD and highlights the selected source image");
+                        dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
+                        memset(framebuffer, 0xfe, sizeof(framebuffer));
+                        dm2_v1_render_ui_chrome(&chrome);
+                        dm2_v1_gdat_hud_m11_command_plan_free(&active_plan);
+                    }
+                    {
                         DM2_V1_HudPartyState sleeping = squad;
                         DM2_V1_GdatHudM11CommandPlan sleep_plan;
                         DM2_V1_InterfaceRect group;

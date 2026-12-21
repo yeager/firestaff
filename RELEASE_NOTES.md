@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
+
 - Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.
 
 - Align DM2 FM Towns disabled HUD overlay phase to the source button group.

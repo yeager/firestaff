@@ -11279,6 +11279,11 @@ static int dm2_v1_render_fmtowns_squad_plan(
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
+        (plan->source_push_pull_active != 0 &&
+         plan->source_push_pull_active != 1) ||
+        (plan->source_push_pull_active &&
+         (plan->source_push_pull_selected_arrow < -1 ||
+          plan->source_push_pull_selected_arrow >= 6)) ||
         plan->command_count <= 0 ||
         plan->command_count > DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
         !plan->command_hash ||
@@ -11354,6 +11359,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
         if (command->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW) {
             int arrow = (int)command->destination_rect_id - 40;
+            int field = plan->source_push_pull_active
+                ? 14 + arrow * 2 +
+                    (plan->source_push_pull_selected_arrow == arrow)
+                : 2 + arrow * 2;
             const DM2_V1_BootProfile *profile =
                 (const DM2_V1_BootProfile *)s->asset_profile;
             DM2_V1_BootExpandedRectReceipt rect_receipt;
@@ -11367,7 +11376,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 command->gdat_category !=
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
                 command->gdat_index != 3 ||
-                command->gdat_field != 2 + arrow * 2 ||
+                command->gdat_field != field ||
                 !command->destination_table_hash ||
                 !dm2_v1_boot_query_expanded_rect_receipt(
                     profile, table_identity_rect_id, &rect_receipt) ||
