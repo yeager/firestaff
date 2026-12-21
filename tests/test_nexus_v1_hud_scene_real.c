@@ -393,6 +393,24 @@ int main(void)
         fprintf(stderr, "HUD composition mismatch at %zu,%zu\n", i % NEXUS_FB_W, i / NEXUS_FB_W);
         goto done;
     }
+    {
+        Nexus_V1_Vdp2SceneInput restored_scene = scene;
+        Nexus_V1_HudSceneInput restored = hud;
+        uint8_t *names = malloc(0x80000U);
+        int ok;
+        if (!names) goto done;
+        memcpy(names, vram, 0x80000U);
+        for (size_t y = 0; y < 6U; ++y) for (size_t x = 1; x < 17U; ++x)
+            memcpy(names + 0x60000U + (y * 64U + x) * 4U, names + 0x60000U, 4U);
+        restored_scene.vram = names;
+        restored.scene = &restored_scene;
+        restored.display_panels_present = 1;
+        restored.initialize_stabg_tiles = 1;
+        ok = nexus_v1_hud_scene_compose(frame, &restored, &receipt) &&
+            !memcmp(frame, baseline, sizeof(*frame));
+        free(names);
+        if (!ok) goto done;
+    }
     workspace = nexus_v1_hud_scene_workspace_create();
     if (!workspace) goto done;
     hud.workspace = workspace;

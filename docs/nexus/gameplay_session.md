@@ -314,3 +314,6 @@ Gameplay profiles may reserve the bank with `initialize_stabg_tiles`. Verified
 session installation and capture updates then restore it from STABG before
 identifying panels. The cold-start regression corrupts the input bank and
 checks that the session restores it without modifying the caller's memory.
+The HUD also regenerates occupied panel names from STABG in these profiles.
+The frame-300 regression erases the captured names and compares the resulting
+composition with the original frame.

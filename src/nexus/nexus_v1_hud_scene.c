@@ -376,7 +376,14 @@ static int prepare_hud(const Nexus_V1_HudSceneInput *input,
     memcpy(vram, input->scene->vram, 0x80000U);
     memcpy(cram, input->scene->cram, 4096U);
     if (!clear_captured_stat_slots(input, vram, cram)) return 0;
-    if (input->display_panels_present) return 1;
+    if (input->display_panels_present) {
+        /* Recreate the panel names from the original STABG maps even when
+         * the rest of the display comes from a captured frame. */
+        if (input->initialize_stabg_tiles && input->party_count)
+            return nexus_v1_stabg_nbg2_upload_retail(input->ui, maps,
+                input->party_count, vram, 0x80000U, cram, 4096U, input->name_page_base);
+        return 1;
+    }
     if (!clear_captured_slots(input, vram)) return 0;
     if (input->name_source_verified && input->name_page_base == 0x60000U) {
         /* An incompatible page retains its existing names. */
