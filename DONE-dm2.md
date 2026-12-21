@@ -2860,3 +2860,15 @@ The overlay checker phase now uses the source button-group anchor. A local origi
 ## FM Towns active HUD arrows (2026-12-21)
 
 The Towns HUD command plan retains its native layout receipt after adding arrow commands. Original-media checks verify the active source fields and 655 changed pixels in the selected arrow. Full-frame parity remains open.
+
+## DOS alcove item placement (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:23846-23970` applies each alcove slot's
+horizontal and vertical displacement twice before stretching the item image.
+The displacement pairs come from `SKWIN/skval1.h:25-28`. Firestaff now uses
+those pairs for slots 2 through 13. At authentic DOS map 7 party pose
+`(21,8,west)`, the indexed dungeon viewport hash changes from `1593cddf` to
+`be143762`; a focused real-media regression locks the new output. The DOS
+start-corridor occlusion and wall-ornament tests pass. The hash proves a
+Firestaff rendering change at an authentic pose, not original DOS pixel
+parity. The photographed later dungeon artifact remains unlocalized.

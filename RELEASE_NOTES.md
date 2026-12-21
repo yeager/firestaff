@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM2 DOS alcove item offsets using the original slot displacement table. An authentic-media viewport regression covers one visible alcove pose; full DOS pixel parity remains open.
+
 - Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.
 
 - Preserve held native Theron input across mode changes and extend regional display continuation. Strict gameplay remains partial.

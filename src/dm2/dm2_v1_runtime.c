@@ -17986,10 +17986,14 @@ static void dm2_runtime_bind_alcove_items(
     int party_dir, int stretch_x, int stretch_y, int anchor_x, int anchor_y,
     DM2_V1_WallOrnamentRender *entry)
 {
-    static const uint8_t displacement_y[12] = {
-        7, 0, 1, 2, 3, 3, 5, 6, 7, 0, 1, 2
+    /* SkWinCore.cpp DRAW_ITEM uses skval1.h _4976_41b0/41de for alcove
+     * slots 2..13. It adds each slot's x/y displacement twice before
+     * QUERY_TEMP_PICST stretches the final picture offsets. */
+    static const int8_t displacement[12][2] = {
+        {-3, -1}, { 3,  0}, {-1,  1}, { 1,  2},
+        {-2,  3}, { 3,  3}, {-3, -3}, { 2, -2},
+        {-1, -1}, { 1,  0}, { 3,  1}, {-2,  2}
     };
-    static const int8_t displacement[8] = { 0, 1, 2, 3, 0, -3, -2, -1 };
     /* c_record.cpp resolves the record identity from (handle >> 10) & 0xf
      * and handle & 0x3ff. The two high direction bits do not create another
      * record, so this bitset covers the complete 16×1024 source address
@@ -18061,10 +18065,11 @@ static void dm2_runtime_bind_alcove_items(
             }
             ox = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_x + anchor_x +
-                (int8_t)(wall_offset >> 8), stretch_x);
+                (int8_t)(wall_offset >> 8) +
+                2 * displacement[slot][0], stretch_x);
             oy = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_y + anchor_y + (int8_t)wall_offset +
-                displacement[displacement_y[slot]], stretch_y);
+                2 * displacement[slot][1], stretch_y);
             /* QUERY_GDAT_SUMMARY_IMAGE already includes the image's 0xfe
              * offset. The stack displacement is applied before stretching. */
             width = ((int)image.metadata.width * stretch_x + (stretch_x >> 1)) >> 6;

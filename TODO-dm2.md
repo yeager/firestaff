@@ -5181,6 +5181,9 @@ The click transaction changes the record state, while the test assumes the
 item must change viewport pixels. Rework the fixture to select a source-visible
 item and keep the click and pixel claims separate. This does not yet establish
 whether the photographed blue graphic comes from an ornament or an item pass.
+The separate map-7 real-media placement regression now covers one already
+visible alcove item, but it does not repair the failing click-transaction
+fixture or locate the photographed scene.
 
 ## Floor-item creature admission
 
