@@ -5389,7 +5389,7 @@ blocked:
  * reads ptr1e1044 + 8, which is SUMMARIZE_STONE_ROOM's +6 word.
  * For a pit it contains raw tile bit 2. A nonzero word selects ca0
  * and suppresses cells >= 11; zero selects cb0. The c90 value is
- * the source alpha index, not a flip. */
+ * BLITMODE (horizontal mirror). The source alpha is GRAPHICSSET/0x64. */
 static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     const DM2_V1_StairDoorReplay *door_replay)
 {
@@ -5447,7 +5447,8 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     s->active_asset_palette_ready = 1;
     dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
         rect.x, rect.y, rect.w, rect.h, pixels, source_x, source_y,
-        rect.w, rect.h, width, dm2_v1_table_1d6c90[cell], 0,
+        rect.w, rect.h, width, (int)s->gdat_scene_colorkey,
+        dm2_v1_table_1d6c90[cell],
         &s->gdat_material_palette_wall_consumed_count);
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;

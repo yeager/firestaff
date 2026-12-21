@@ -205,7 +205,7 @@ static int test_pit_source_dispatch(void)
     static const struct {
         int cell; uint8_t tile; uint16_t rect; uint8_t field; int draws;
     } cases[] = {
-        { 2, 0x4c, 0x35f, 0x83, 0 }, { 2, 0x48, 0x35f, 0x6c, 0 },
+        { 2, 0x4c, 0x35f, 0x83, 1 }, { 2, 0x48, 0x35f, 0x6c, 1 },
         { 3, 0x4c, 0x35b, 0x85, 1 }, { 3, 0x48, 0x35b, 0x6e, 1 },
         { 6, 0x4c, 0x358, 0x88, 1 }, { 6, 0x48, 0x358, 0x71, 1 },
         { 11, 0x48, 0x355, 0x76, 1 }, { 11, 0x4c, 0x355, 0x76, 0 },
@@ -234,7 +234,7 @@ static int test_pit_source_dispatch(void)
         dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
         dm2_v1_viewport_set_source_materials_required(&viewport, 1);
         dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
-            2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+            2u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
         dm2_v1_viewport_set_asset_loader(&viewport, &loader);
         for (int j = 0; j < DM2_SQ_COUNT; ++j)
             if (dm2_v1_viewport_skproject_cell_for_square(j) == cases[i].cell)
@@ -246,9 +246,25 @@ static int test_pit_source_dispatch(void)
         dm2_v1_render_indoor_items_and_creatures(&viewport);
         if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT)
             return 0;
-        /* Cell 2 has alpha 1, so a solid index-1 image is transparent. */
+        /* GRAPHICSSET/0x64 is the alpha index; c90 is the blit mode. */
         if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] !=
             (cases[i].draws ? 1 : 0x5a)) return 0;
+        if (i == 0) {
+            /* Cell 2 uses BLITMODE1. Distinct nibble endpoints prove the
+             * horizontal mirror and the scene key independently. */
+            for (int row = 0; row < 16; ++row) {
+                bytes[24 + row * 16] = 0x21;
+                bytes[24 + row * 16 + 7] = 0x43;
+            }
+            memset(framebuffer, 0x5a, sizeof(framebuffer));
+            dm2_v1_render_indoor_items_and_creatures(&viewport);
+            if (sx != 0 || rect.w != 16 ||
+                framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 4 ||
+                framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 14] != 0x5a ||
+                framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 15] != 1) return 0;
+            memset(bytes + 24, 0x11, 256);
+            memset(framebuffer, 0x5a, sizeof(framebuffer));
+        }
         memset(framebuffer, 0x5a, sizeof(framebuffer));
         viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
         dm2_v1_render_indoor_items_and_creatures(&viewport);

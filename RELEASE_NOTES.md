@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native DM2 pit transparency and horizontal mirroring.
+
 - Correct DM1 PC 3.4 D0 side-square stair and ornament dispatch.
 
 - Correct native DM2 pit image selection and distant-cell visibility.

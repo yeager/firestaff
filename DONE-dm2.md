@@ -1,3 +1,10 @@
+## Native pit blit mode
+
+The pit renderer now uses the scene colorkey for transparency and the
+source BLITMODE for horizontal mirroring. An asymmetric trv2 painter
+fixture passed after the correction and failed against the previous code.
+Original-pixel parity remains open.
+
 ## Native pit state selection
 
 DRAW_PIT_TILE now selects ca0 or cb0 from the source tile's bit 2 and
