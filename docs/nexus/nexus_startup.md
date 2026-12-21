@@ -5379,3 +5379,12 @@ and three additional stack seeds. Bytes 5 through 7 remain owned by
 the caller. This check establishes the copy semantics, while the
 control producer is identified by the later Continue write trace in
 `nexus_bkr_continue_projection.md`.
+
+### Title menu publication against captured WorkRAM
+
+Set `FIRESTAFF_NEXUS_TITLE_MENU_WRAM` to the Japanese title-menu
+WorkRAM snapshot with SHA-256
+`ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48`.
+The publication regression checks each published descriptor against the
+captured bytes and verifies that the published snapshot survives
+subsequent changes to the source buffer. The capture remains outside Git.

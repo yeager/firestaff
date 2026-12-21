@@ -1,4 +1,5 @@
 #include "nexus_v1_title_menu_publication.h"
+#include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,40 @@ static int prepare(unsigned row, unsigned frame)
                 (uint16_t)(0x100U + i * 0x100U), 0x5000U, d, 10U)) return 0;
     }
     return 1;
+}
+
+static int check_captured_publication(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_TITLE_MENU_WRAM");
+    Nexus_V1_TitleMenuPublication state, before;
+    Nexus_V1_TitleMenuPublicationSnapshot display;
+    char digest[65];
+    FILE *f;
+    size_t n;
+    int extra;
+    if (!path || !*path) return 0;
+    f = fopen(path, "rb");
+    CHECK(f);
+    n = fread(ram, 1, sizeof(ram), f);
+    extra = fgetc(f);
+    fclose(f);
+    CHECK(n == sizeof(ram) && extra == EOF);
+    CHECK(!firestaff_x68k_media_receipt_sha256_hex(ram, sizeof(ram), digest, sizeof(digest)));
+    CHECK(!strcmp(digest, "ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48"));
+    nexus_v1_title_menu_publication_init(&state);
+    CHECK(nexus_v1_title_menu_publication_capture(&state, dm, sizeof(dm), ram, sizeof(ram), 1));
+    for (size_t i = 0; i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+        size_t offset = 0x4be44U + (size_t)state.pending.layout[i].sprite_id * 10U;
+        CHECK(!memcmp(state.pending.descriptors + i * 10U, ram + offset, 10U));
+    }
+    CHECK(nexus_v1_title_menu_publication_publish(&state));
+    before = state;
+    CHECK(!nexus_v1_title_menu_publication_capture(&state, dm, sizeof(dm), ram, sizeof(ram), 0));
+    CHECK(!memcmp(&state, &before, sizeof(state)));
+    memset(ram, 0, sizeof(ram));
+    CHECK(nexus_v1_title_menu_publication_display(&state, &display));
+    CHECK(!memcmp(&display, &before.display, sizeof(display)));
+    return 0;
 }
 
 int main(void)
@@ -92,6 +127,7 @@ int main(void)
             dm, sizeof(dm), ram, sizeof(ram), 1, 3, frame));
         CHECK(!memcmp(&from_ram.pending, &from_selection.pending, sizeof(from_ram.pending)));
     }
+    if (check_captured_publication()) return 1;
     puts("PASS: title menu publication preserves captured and displayed snapshots");
     return 0;
 }

@@ -930,7 +930,8 @@ set_tests_properties(nexus_v1_title_menu_layout_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_menu_publication
-    tests/test_nexus_v1_title_menu_publication.c)
+    tests/test_nexus_v1_title_menu_publication.c
+    src/shared/firestaff_x68k_media_receipt.c)
 target_include_directories(test_nexus_v1_title_menu_publication PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_nexus_v1_title_menu_publication PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_menu_publication COMMAND test_nexus_v1_title_menu_publication)
