@@ -38,6 +38,7 @@
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_dos_command_slot_refresh.h"
+#include "dm2_v1_scroll_text_selector.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
@@ -31958,7 +31959,8 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
     const DM2_V1_AssetLoader *loader;
     const DM2_V1_DungeonData *dungeon;
     const uint8_t *record;
-    uint16_t object, word, text_index;
+    uint16_t object, word, text_word = 0u, text_index;
+    DM2_V1_ScrollTextSelector selector;
     size_t length;
 
     if (out_source) memset(out_source, 0, sizeof(*out_source));
@@ -31966,32 +31968,41 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
     if (!out_source || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
         !rt->record_pools.valid || !rt->boot ||
-        rt->leader_hand_object == 0u ||
-        rt->leader_hand_object == 0xffffu ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu ||
         rt->leader_hand_object > 0xffffu ||
         dm2_v1_record_handle_pool((int16_t)rt->leader_hand_object) !=
-            DM2_DB_TEXT ||
+            DM2_V1_SCROLL_RECORD_POOL ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data))
         return 0;
 
     object = (uint16_t)rt->leader_hand_object;
     record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)object);
-    if (!record || dm2_v1_record_pool_record_size(DM2_DB_TEXT) < 4)
+    if (!record || dm2_v1_record_pool_record_size(DM2_V1_SCROLL_RECORD_POOL) < 4)
         return 0;
     word = dm2_runtime_record_rd16(rt, record + 2u);
+    if ((word >> 10) == 0u) {
+        /* The low ten bits refer to DB2, not to the dungeon text array. */
+        uint16_t text_handle = (uint16_t)((DM2_DB_TEXT << 10) |
+                                          (word & 0x03ffu));
+        record = dm2_v1_record_pool_address(&rt->record_pools,
+                                            (int16_t)text_handle);
+        if (!record || dm2_v1_record_pool_record_size(DM2_DB_TEXT) < 4)
+            return 0;
+        text_word = dm2_runtime_record_rd16(rt, record + 2u);
+    }
+    if (!dm2_v1_scroll_text_select(word, text_word, 1, &selector)) return 0;
     result.source_record = object;
-    if ((word >> 10) != 0u) {
+    text_index = selector.index;
+    if (selector.gdat) {
         DM2_V1_GdatTextReceipt text;
-        text_index = (uint16_t)((word >> 10) & 0x3fu);
         memset(&text, 0, sizeof(text));
-        if (!dm2_v1_query_gdat_text_receipt(loader, 3, text_index, 0,
+        if (!dm2_v1_query_gdat_text_receipt(loader, 3, 0, text_index,
                                              &text) || !text.accepted ||
             text.byte_count >= sizeof(result.text)) return 0;
         memcpy(result.text, text.text, (size_t)text.byte_count + 1u);
         result.text_source = 1u;
     } else {
-        text_index = (uint16_t)(word & 0x03ffu);
         if (!dm2_v1_dungeon_decode_text(
                 dungeon, text_index, result.text, sizeof(result.text)))
             return 0;

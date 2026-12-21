@@ -6297,3 +6297,10 @@ inspection and F31E consumption paths also followed the source in the
 reviewed branches. The original F31E GRAPHICS.DAT item 694 contained 199
 names, with a maximum length of 14 characters. This audit does not verify
 all inventory types or complete interactive presentation.
+
+## FM Towns English message wrapping
+
+The F0047 continuation now checks the index returned by F0646 before choosing
+a line break. A boundary space before LF or NUL previously created an extra
+row or indentation. The new boundary tests fail on the previous code and
+pass on trv2 with the correction. Original pixel raster parity remains open.

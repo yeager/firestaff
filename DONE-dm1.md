@@ -10122,3 +10122,9 @@ compares C04 byte5 with packed `Cells` under the compact timeline. ReDMCSB
 only under the native timeline. The corrected test passed the former false
 assertion at tick10972 and continued to a distinct combat death at tick11071.
 It does not prove a survivable Creature Cavern route or full DM1 completion.
+
+## PC 3.4 English front ornament interaction
+
+Front ornament hit zones now share the checked C696/F0635 placement used by
+the raster path. The focused ornament tests passed on trv2, including clipping
+and source-derived anchors. Interactive click parity remains unverified.

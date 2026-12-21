@@ -2497,7 +2497,7 @@ static int dos_inventory_scroll_survey_check(
     if (!view || !profile || !loader || !framebuffer) goto done;
     if (!dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &runtime_loader) || !dungeon || !pools ||
-        runtime_loader != loader || pools->pools[2].record_count <= 0) {
+        runtime_loader != loader || pools->pools[7].record_count <= 0) {
         fputs("DM2 scroll setup failed: no live record/dungeon context\n",
               stderr);
         goto done;
@@ -2536,15 +2536,15 @@ static int dos_inventory_scroll_survey_check(
     eye_y = (int16_t)(eye.destination.y + 1);
 
     if (expected_scroll != 0u && expected_scroll != 0xffffu) {
-        if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 2 ||
+        if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 7 ||
             dm2_v1_runtime_set_leader_hand_object(expected_scroll) != 0 ||
             !dm2_v1_runtime_get_leader_hand_scroll_survey_source(&source))
             goto done;
         selected = (uint16_t)expected_scroll;
     } else {
         phase = 3;
-        for (int index = 0; index < pools->pools[2].record_count; ++index) {
-            uint16_t handle = (uint16_t)(0x0800u | (uint16_t)index);
+        for (int index = 0; index < pools->pools[7].record_count; ++index) {
+            uint16_t handle = (uint16_t)(0x1c00u | (uint16_t)index);
             int set_result;
             if (!dm2_v1_record_pool_address(pools, (int16_t)handle)) continue;
             set_result = dm2_v1_runtime_set_leader_hand_object(handle);
@@ -2609,9 +2609,9 @@ static int dos_inventory_scroll_survey_check(
 done:
     if (!ok)
         fprintf(stderr,
-                "DM2 scroll diagnostic: phase=%d pool2=%d scanned=%d resolved=%d selected=%04x valid=%u text-source=%u index=%u msglen=%zu pressed=%d\n",
+                "DM2 scroll diagnostic: phase=%d pool7=%d scanned=%d resolved=%d selected=%04x valid=%u text-source=%u index=%u msglen=%zu pressed=%d\n",
                 phase,
-                pools ? pools->pools[2].record_count : -1, scanned,
+                pools ? pools->pools[7].record_count : -1, scanned,
                 resolvable, selected, source.valid, source.text_source,
                 source.text_index, strlen(source.text), pressed);
     dm2_v1_asset_free_pixels(eye_pixels);

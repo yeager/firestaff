@@ -10,6 +10,35 @@
 #include "firestaff/dm1/v1/G0205_pc34_compat.h"
 #include "dm1_v1_graphic_ids_pc34_compat.h"
 #include <string.h>
+#include <limits.h>
+
+int dm1_v1_wall_ornament_layout_zone_pc34(
+    const int16_t record[4], int bitmapWidth, int bitmapHeight,
+    DM1_WallOrnamentZoneBlitPc34* outZone)
+{
+    int type, x, y, width = bitmapWidth, height = bitmapHeight, sx, sy;
+    /* COORD.C F0635:2092-2149,2176 onward. C696 ornament records
+     * use parent 4 -> 3 (224x136), so only this verified chain is accepted. */
+    if (!record || !outZone || record[0] < 0 || record[0] > 8 ||
+        record[1] != 4 || width <= 0 || height <= 0 ||
+        width > INT16_MAX || height > INT16_MAX) return 0;
+    type = record[0]; x = record[2]; y = record[3];
+    if (type == 2 || type == 3 || type == 6) x -= width - 1;
+    else if (type == 0 || type == 5 || type == 7) x -= (width + 1) >> 1;
+    if (type == 3 || type == 4 || type == 7) y -= height - 1;
+    else if (type == 0 || type == 6 || type == 8) y -= (height + 1) >> 1;
+    sx = x < 0 ? -x : 0; sy = y < 0 ? -y : 0;
+    width -= sx; height -= sy;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (width > 224 - x) width = 224 - x;
+    if (height > 136 - y) height = 136 - y;
+    if (width <= 0 || height <= 0) return 0;
+    outZone->srcX = sx; outZone->srcY = sy;
+    outZone->dstX = x; outZone->dstY = y;
+    outZone->width = width; outZone->height = height;
+    return 1;
+}
 
 enum {
     DM1_GFX_WALL_ORNAMENT_BASE_PC34 = 259,
