@@ -7385,6 +7385,19 @@ melee then let IAIDO die at tick18839. That experiment was reverted. It proves
 the Apple is usable and recovery can reach the Rockpile, but neither a safe
 first resupply nor a prisoner release on this replay.
 
+The separate normal-resource map3 Apple checkpoint now passes as a permanent
+original-media test: the carried Apple gives WUUF +500 food, retires its native
+owner, and a live REST recovers stamina to at least 100 at the arrival square.
+The continuous prisoner-release controller still applies its stricter
+all-champions-positive-food precondition; feed the remaining party from
+source-owned rations or establish a survivable route to the first supply floor.
+An isolated follow-up removed that precondition only after the verified Apple
+and REST endpoint. The actual first-supply route still stopped at Rockpile29:
+the bounded Katana kite left it at HP113, fallback spells/melee reduced it to
+HP67, and IAIDO died at tick18808. The temporary route probe was reverted.
+This establishes a combat tactic gap, not an engine parity defect or a safe
+food route.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,

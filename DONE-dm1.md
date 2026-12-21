@@ -1,3 +1,14 @@
+## Normal-resource map3 Apple recovery
+
+The original PC 3.4 DOS archive replay reaches map3 `(30,31,N)` through the
+normal-resource campaign. `m11_dm1_pc34_normal_map3_apple_real` retrieves the
+carried original Apple through inventory UI, feeds WUUF through the native
+four-frame mouth transaction, verifies exactly +500 food and complete C08
+owner retirement, then rests through live game ticks until stamina reaches
+100 and wakes with all three champions alive. The test passes locally with
+the original media. This is a supply checkpoint, not a Rockpile or prisoner
+release completion.
+
 ## PC34 empty line-feed lifetime
 
 F0046 now refreshes the previous message row when F0047 prints an empty
