@@ -43,6 +43,79 @@
 #include <string.h>
 
 enum { CAP = 8192 };
+
+static int verify_title_session_bootstrap(const Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    const uint8_t *captured, const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t parent[12], const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+        0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+    /* Bounds from the retained title traversal. The bootstrap pose differs
+     * from this capture, so this checks composition, not pixel parity. */
+    const Nexus_V1_TitleDepthBounds depth = {-450677, -6553};
+    const Nexus_V1_TitleDepthBounds invalid_depth = {-6553, -450677};
+    Nexus_TitleScreen staged = *title;
+    Nexus_V1_RetailTitleMenuState initial = *state;
+    uint8_t *ram = calloc(1, 0x100000u), *vram = calloc(1, 0x80000u);
+    static uint8_t pixels[NEXUS_FB_W * NEXUS_FB_H * 4U];
+    static uint8_t previous_pixels[sizeof(pixels)];
+    struct Nexus_V1_TitleSession *previous;
+    uint32_t head, allocation, end;
+    size_t offset;
+    int ok = 0;
+    staged.owned_scene_session = NULL;
+    staged.scene_binding = NULL;
+    initial.menu_active = 0;
+    initial.configuration_active = 0;
+    if (!ram || !vram || !nexus_v1_scene_pool_initialize_from_work_ram(
+            captured, 0x100000u, 1, vram, 0x80000u, &head)) goto done;
+    offset = 0x4be44u + (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u;
+    if (offset > 0x100000u - 10u) goto done;
+    end = (uint32_t)(((unsigned)captured[offset] << 8) | captured[offset + 1]) * 8u +
+        (uint32_t)(((unsigned)captured[offset + 8] << 8) | captured[offset + 9]) * 32u;
+    if (end > 0x80000u || (end & 31u) ||
+        !nexus_v1_scene_vram_allocate(vram, 0x80000u, &head,
+            (uint16_t)((0x80000u - end) / 32u), &allocation) || allocation != end) goto done;
+    memcpy(ram + 0x49b06, captured + 0x49b06, 2);
+    memcpy(ram + 0x49b0a, captured + 0x49b0a, 2);
+    memcpy(ram + 0x4be44, captured + 0x4be44, offset - 0x4be44u);
+    memcpy(ram + 0x64588, captured + 0x64588, 64);
+    memcpy(ram + 0x95274, captured + 0x95274, 0x04);
+    memcpy(ram + 0x95278, captured + 0x95278, 0x04);
+    memcpy(ram + 0x95286, captured + 0x95286, 0xd2);
+    memcpy(ram + 0x96164, captured + 0x96164, 0x1e);
+    memcpy(ram + 0x96182, captured + 0x96182, 0x20);
+    memcpy(ram + 0x9740c, captured + 0x9740c, 0x04);
+    memcpy(ram + 0x97418, captured + 0x97418, 0x04);
+    ram[0x95248] = (uint8_t)(head >> 24); ram[0x95249] = (uint8_t)(head >> 16);
+    ram[0x9524a] = (uint8_t)(head >> 8); ram[0x9524b] = (uint8_t)head;
+    if (nexus_v1_title_session_install_bootstrap_loaded(&staged, dgn, dgn_size,
+            dm, dm_size, 2, ram, 0x100000u, vram, 0x80000u, 0x060c8000,
+            0x060ff200, 0x06067634, 0x060d0564, &layout, &depth, hardware, parent, parent,
+            &initial, capacity) || staged.owned_scene_session ||
+        !nexus_v1_title_session_install_bootstrap_loaded(&staged, dgn, dgn_size,
+            dm, dm_size, 0, ram, 0x100000u, vram, 0x80000u, 0x060c8000,
+            0x060ff200, 0x06067634, 0x060d0564, &layout, &depth, hardware, parent, parent,
+            &initial, capacity) ||
+        !nexus_v1_title_session_render_scene(&staged, pixels, sizeof(pixels))) goto done;
+    previous = staged.owned_scene_session;
+    memcpy(previous_pixels, pixels, sizeof(pixels));
+    if (nexus_v1_title_session_install_bootstrap_loaded(&staged, dgn, dgn_size,
+            dm, dm_size, 0, ram, 0x100000u, vram, 0x80000u, 0x060c8000,
+            0x060ff200, 0x06067634, 0x060d0564, &layout, &invalid_depth,
+            hardware, parent, parent, &initial, capacity) ||
+        staged.owned_scene_session != previous ||
+        !nexus_v1_title_session_render_scene(&staged, pixels, sizeof(pixels)) ||
+        memcmp(pixels, previous_pixels, sizeof(pixels))) goto done;
+    ok = 1;
+done:
+    nexus_v1_title_session_clear(&staged);
+    free(vram);
+    free(ram);
+    return ok;
+}
 typedef struct {
     Nexus_V1_GameplayCaptureProfile profile;
     Nexus_V1_GameplaySessionSeed seed;
@@ -4803,6 +4876,9 @@ int main(int argc, char **argv)
                                                                     /* The initial installer rebuilds the bank when no VRAM is supplied. */
                                                                     generated.vdp1_vram = NULL;
                                                                     generated.vdp1_vram_size = 0;
+                                                                    if (!verify_title_session_bootstrap(&owned,
+                                                                            dgn, (size_t)dgn_size, dm, (size_t)dm_size,
+                                                                            ram, &generated, parent, &state, limits)) return 262;
                                                                     if (bank.vram_size != 0x80000U) return 255;
                                                                     if (!nexus_v1_title_session_install_initial_from_source(&owned,
                                                                             dgn, (size_t)dgn_size, dm, (size_t)dm_size, 1,

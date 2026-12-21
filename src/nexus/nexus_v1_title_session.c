@@ -7,6 +7,10 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_scene_resources.h"
+#include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_scene_light.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include <limits.h>
 
 #include <stdlib.h>
@@ -1130,6 +1134,84 @@ int nexus_v1_title_session_step_frame_with_input(Nexus_TitleScreen *title,
             input_sample, result);
     return nexus_v1_title_session_step_frame_with_calls(title, state, ticks, mask,
         buttons, probe_result, call, context, result);
+}
+
+int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
+    const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
+    uint32_t position_address, uint32_t pool_base, uint32_t directory_base,
+    const Nexus_V1_TitleGridMeshLayout *layout,
+    const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    Nexus_V1_TitleSceneHardware bound;
+    Nexus_V1_TitleSceneState scene_state;
+    int32_t direction[3];
+    uint8_t *ram = NULL, *vram = NULL;
+    int ok = 0;
+    if (!title || !dgn || !dm || !ram_seed || ram_size != 0x100000u ||
+        !vram_seed || vram_size != 0x80000u || !layout || !depth ||
+        depth->minimum > depth->maximum || !hardware ||
+        !camera_parent || !scene_parent || !state) return 0;
+    ram = malloc(ram_size);
+    vram = malloc(vram_size);
+    if (!ram || !vram) goto done;
+    memcpy(ram, ram_seed, ram_size);
+    memcpy(vram, vram_seed, vram_size);
+    if (!nexus_v1_title_scene_bootstrap_loaded(dm, dm_size, dgn, dgn_size,
+            entry_state, ram, ram_size, vram, vram_size, level_address,
+            position_address, pool_base, directory_base, layout)) goto done;
+    /* Program loading replaces the shadow area. Restore the caller's
+     * initialized VDP2 state at the title boundary before rendering. */
+    memcpy(ram + 0x95274, ram_seed + 0x95274, 0x04);
+    memcpy(ram + 0x95278, ram_seed + 0x95278, 0x04);
+    memcpy(ram + 0x95286, ram_seed + 0x95286, 0xd2);
+    memcpy(ram + 0x96164, ram_seed + 0x96164, 0x1e);
+    memcpy(ram + 0x96182, ram_seed + 0x96182, 0x20);
+    memcpy(ram + 0x9740c, ram_seed + 0x9740c, 0x04);
+    memcpy(ram + 0x97418, ram_seed + 0x97418, 0x04);
+    {
+        uint8_t registers[0x120] = {0};
+        if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, ram_size, 1,
+                registers, sizeof(registers))) goto done;
+    }
+    /* The Gouraud table occupies its own pool allocation. Populate it
+     * from the retail program before the texture bank is restored. */
+    if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, 1,
+            (uint16_t)(((unsigned)ram[0x95234] << 8) | ram[0x95235]),
+            vram, vram_size)) goto done;
+    /* The traversal supplies these endpoints before the renderer context
+     * is published at 06089968..06089A40. */
+    if (!nexus_v1_scene_depth_store_endpoints(ram, ram_size, 1,
+            depth->minimum, depth->minimum, depth->maximum, depth->maximum) ||
+        !nexus_v1_scene_context_finalize(ram, ram_size, 1) ||
+        !nexus_v1_title_scene_state_decode(ram, ram_size, 1, dm, dm_size, &scene_state) ||
+        !nexus_v1_scene_light_direction(&scene_state.light, &scene_state.camera,
+            dm, dm_size, camera_parent, direction)) goto done;
+    /* Publish the camera-space light direction used by the renderer. */
+    for (size_t i = 0; i < 3; ++i) {
+        uint32_t v = (uint32_t)direction[i];
+        ram[0x97070 + i * 4] = (uint8_t)(v >> 24);
+        ram[0x97071 + i * 4] = (uint8_t)(v >> 16);
+        ram[0x97072 + i * 4] = (uint8_t)(v >> 8);
+        ram[0x97073 + i * 4] = (uint8_t)v;
+    }
+    bound = *hardware;
+    bound.vdp1_vram = vram;
+    bound.vdp1_vram_size = vram_size;
+    /* Installation restores and owns the texture bank before these copies
+     * are freed. The caller retains the earlier allocation state. */
+    ok = nexus_v1_title_session_install_from_source(title, dgn, dgn_size,
+        dm, dm_size, ram, ram_size, 1, &bound, camera_parent, scene_parent,
+        state, capacity);
+done:
+    free(vram);
+    free(ram);
+    return ok;
 }
 
 int nexus_v1_title_session_install_from_source(Nexus_TitleScreen *title,

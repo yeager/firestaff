@@ -4983,3 +4983,20 @@ to the pinned title capture and `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` to
 the verified gameplay capture. The full regression passed on trv2 with the
 complete Japanese retail directory. This exercises the debug capture-backed
 path and does not establish a capture-independent cold boot.
+
+### Installing the initialized title scene
+
+`nexus_v1_title_session_install_bootstrap_loaded` stages the source program,
+level texture loader and live graph before installing an owned title session.
+It loads the Gouraud tables from DM.BIN, finalizes the renderer context from
+the supplied traversal bounds and publishes the camera-space light direction.
+The caller supplies the earlier allocator state, allocation addresses,
+initialized VDP2 shadows and hardware state for the same title boundary.
+The input images remain unchanged and a failed installation preserves the
+previous session.
+
+The retail scene regression exercises installation and rejection with source
+assets and retained VDP2 and depth inputs. The reconstructed initial pose
+differs from the retained traversal pose, so this test establishes composition
+and session ownership. Computing live traversal bounds and initializing VDP2
+from the platform startup path remain necessary for capture-independent boot.

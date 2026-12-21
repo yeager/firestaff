@@ -4,6 +4,7 @@
 #include "nexus_v1_gameplay_workspace.h"
 #include "nexus_v1_title_host_binding.h"
 #include "nexus_v1_title_scene_initial.h"
+#include "nexus_v1_title_scene_graph.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -33,6 +34,29 @@ typedef struct {
     uint32_t context_pmod, context_mode, node_override, depth_mode;
     int flat_enabled, backfaces_enabled, descending_buckets;
 } Nexus_V1_TitleSceneHardware;
+
+typedef struct {
+    int32_t minimum, maximum;
+} Nexus_V1_TitleDepthBounds;
+
+/* Initialize the title scene, load its retail textures and publish its graph
+ * before installing the owned session. The caller supplies the earlier
+ * allocator state in the seed images and the owned allocation addresses.
+ * The RAM seed also contains initialized VDP2 shadows for the title
+ * boundary. The caller supplies depth bounds from the title scene traversal.
+ * Hardware display state must describe the same title boundary. The seed
+ * images remain unchanged, and failure preserves the previous session. */
+int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
+    const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
+    uint32_t entry_state, const uint8_t *ram_seed, size_t ram_size,
+    const uint8_t *vram_seed, size_t vram_size, uint32_t level_address,
+    uint32_t position_address, uint32_t pool_base, uint32_t directory_base,
+    const Nexus_V1_TitleGridMeshLayout *layout,
+    const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
 
 /* Load and own the canonical LEV00 and DM.BIN source data, construct the
  * source scene and native menu, and install it transactionally. The caller
