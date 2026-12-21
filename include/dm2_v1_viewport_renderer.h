@@ -2086,6 +2086,14 @@ typedef struct {
     uint32_t gdat_c_light_receipt_hash;
     int gdat_c_light_consumed_count;
     int gdat_scene_weather_consumed_count;
+    /* Source DM2_DRAW_RAIN state, independent of the cloud/rain slots. */
+    int source_rain_valid;
+    int source_rain_zone;
+    uint8_t source_rain_flag;
+    uint8_t source_rain_wind;
+    uint8_t source_rain_party_direction;
+    uint8_t source_rain_graphicsset;
+    unsigned int source_rain_draw_count;
     const DM2_V1_WeatherRendererReceipt *gdat_weather_renderer_receipt;
     uint8_t gdat_weather_renderer_graphicsset;
     uint32_t gdat_weather_renderer_consumed_hash;
@@ -2949,6 +2957,7 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s);
 void dm2_v1_render_carried_item(DM2_V1_ViewportState *s);
 void dm2_v1_render_projectiles(DM2_V1_ViewportState *s);
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s);
+void dm2_v1_render_source_rain(DM2_V1_ViewportState *s);
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s);
 /* Draw the source-layout Towns status strips for living champions. */
 int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s);

@@ -167,6 +167,12 @@ int dm2_v1_weather_set_timer_weather_receipt(
     int is_outdoor,
     uint32_t current_tick,
     DM2_V1_SetTimerWeatherReceipt *out);
+/* A live frame uses the global source weather chain on every map.  The
+ * scheduled bit describes the actual restored 0x54 timer, independently of
+ * the map's outdoor presentation.  No fixed next-tick interval is inferred. */
+int dm2_v1_weather_source_frame_owner_receipt(
+    int is_outdoor, int source_timer_pending, uint32_t current_tick,
+    DM2_V1_SetTimerWeatherReceipt *out);
 int dm2_v1_weather_3df7_0037_receipt(
     DM2_V1_WeatherState *state,
     const DM2_V1_SetTimerWeatherReceipt *timer,

@@ -1,10 +1,10 @@
 ## CSB FM Towns floor pressure-plate coordinates
 
 ReDMCSB DUNVIEW.C G0195 selects coordinate set 2 for floor ornaments
-04 and 07 under MEDIA720. The inspected original F31 CDATA and CJDATA
-C696 layouts contain C1500–1510, but no C1522–1532 entries. Determine
-the F31 executable's actual selection and clipping behavior before
-applying the MEDIA720 table to these editions.
+04 and 07 under MEDIA720. Original F31E/J binaries contain the nine-zero
+C1500–1508 prefix immediately before the unique G0196 signature, matching
+the F31 source and current runtime set 0. Verify the executed selection and
+clipping against original frames before closing this item.
 
 ## CSB F31J held-bones raster verification
 

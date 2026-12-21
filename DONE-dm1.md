@@ -104,7 +104,20 @@ footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
 
-## Normal-resource PC34 map 7 arrival (2026-12-21)
+## Normal-resource PC34 pre-stair storage and map 7 arrival (2026-12-21)
+
+At map 6 `(25,25,N)`, T33362, public inventory and floor input store the
+three original Rockpile Boulders `0x6816`, `0x680a` and `0x281c` on that
+landing, each with one retained physical owner. Public inventory input moves
+the original chest `0x6401` from CHANI to IAIDO without advancing time.
+Loads become 171/163/37; all three remain alive. The continuous original-media
+replay follows the native map 6 stair to map 7 `(12,20,E)` at T33391 with
+HP24/29/7 and 17 live groups. It then uses ordinary movement to `(17,15,E)`
+at T33421, HP13/10/5. The live-group-aware planner has no route from there
+to the original Solid Key at `(20,2)`. No key pickup or map 8 arrival is
+claimed by this normal-resource continuation.
+
+## Earlier normal-resource PC34 map 7 arrival (2026-12-21)
 
 At native map 6 entry `(25,25,N)`, T33361, IAIDO has HP 16, mana 6,
 stamina 0 and food -533. A public power-two Lo Vi cast spends his six mana
