@@ -48,6 +48,8 @@ static void dm1_v1_text_shift_rows_up(DM1_V1_TextMessageState* state) {
     }
     memset(state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].text, 0,
            DM1_V1_MESSAGE_MAX_LENGTH);
+    memset(state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].textColors, 0,
+           sizeof(state->rows[0].textColors));
     state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].color = 0;
     state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].startX = 0;
     state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].expirationTime = -1;
@@ -110,7 +112,7 @@ static size_t dm1_v1_text_utf8_glyph_count(const char* text) {
 static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
                                      int color, const char* text) {
     DM1_V1_MessageRow* row;
-    size_t existingLen, addLen, maxLen;
+    size_t existingLen, addLen, maxLen, copied;
 
     if (!text || !text[0]) return;
 
@@ -120,12 +122,11 @@ static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
     addLen = strlen(text);
     maxLen = DM1_V1_MESSAGE_MAX_LENGTH - 1;
 
-    if (existingLen + addLen < maxLen) {
-        memcpy(row->text + existingLen, text, addLen + 1);
-    } else if (existingLen < maxLen) {
-        size_t space = maxLen - existingLen;
-        memcpy(row->text + existingLen, text, space);
-        row->text[maxLen] = '\0';
+    copied = addLen < maxLen - existingLen ? addLen : maxLen - existingLen;
+    if (copied > 0) {
+        memcpy(row->text + existingLen, text, copied);
+        memset(row->textColors + existingLen, (unsigned char)color, copied);
+        row->text[existingLen + copied] = '\0';
     }
 
     row->color = color;
@@ -189,6 +190,7 @@ void dm1_v1_text_clear_all_rows(DM1_V1_TextMessageState* state) {
 
     for (i = 0; i < DM1_V1_MESSAGE_AREA_ROW_COUNT; i++) {
         memset(state->rows[i].text, 0, DM1_V1_MESSAGE_MAX_LENGTH);
+        memset(state->rows[i].textColors, 0, sizeof(state->rows[i].textColors));
         state->rows[i].color = 0;
         state->rows[i].startX = 0;
         state->rows[i].expirationTime = -1;
@@ -205,6 +207,7 @@ void dm1_v1_text_clear_expired_rows(DM1_V1_TextMessageState* state) {
         long exp = state->rows[i].expirationTime;
         if (exp != -1 && exp <= state->gameTime) {
             memset(state->rows[i].text, 0, DM1_V1_MESSAGE_MAX_LENGTH);
+            memset(state->rows[i].textColors, 0, sizeof(state->rows[i].textColors));
             state->rows[i].color = 0;
             state->rows[i].startX = 0;
             state->rows[i].expirationTime = -1;

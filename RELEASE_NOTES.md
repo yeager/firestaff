@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
+- Preserve individual DM1 message colors when source text is appended on the same row.
 
 - Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
 - Advance the restored DM2 weather chain on indoor maps as well as outdoor maps, while retaining timer and material ownership gates.

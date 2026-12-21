@@ -20166,10 +20166,11 @@ static void m11_draw_dm1_message_row(
     while (*text && x < clipX + clipW) {
         unsigned char ch = (unsigned char)*text;
         int consumed = 1;
+        unsigned char color = row->textColors[text - row->text];
         if (ch < 0x80u) {
             (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
                 font, fb, width, height, x, y + 4, ch,
-                (unsigned char)row->color, DM1_V1_COLOR_BLACK,
+                color, DM1_V1_COLOR_BLACK,
                 clipX, clipY, clipW, clipH);
         } else {
             unsigned char rows[7];
@@ -20185,14 +20186,14 @@ static void m11_draw_dm1_message_row(
                             dx >= clipX && dx < clipX + clipW &&
                             dy >= clipY && dy < clipY + clipH) {
                             m11_put_pixel(fb, width, height, dx, dy,
-                                          (unsigned char)row->color);
+                                          color);
                         }
                     }
                 }
             } else {
                 (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
                     font, fb, width, height, x, y + 4, '?',
-                    (unsigned char)row->color, DM1_V1_COLOR_BLACK,
+                    color, DM1_V1_COLOR_BLACK,
                     clipX, clipY, clipW, clipH);
             }
         }

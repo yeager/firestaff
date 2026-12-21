@@ -68,6 +68,7 @@ extern "C" {
 
 typedef struct {
     char text[DM1_V1_MESSAGE_MAX_LENGTH];
+    uint8_t textColors[DM1_V1_MESSAGE_MAX_LENGTH]; /* One color per UTF-8 byte. */
     int  color;
     int  startX;  /* Source cursor position of the first glyph in this row. */
     long expirationTime;  /* -1 = empty/no-expire */

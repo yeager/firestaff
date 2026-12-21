@@ -214,6 +214,40 @@ static void test_message_wrap_source_columns(void) {
     ASSERT_EQ(row->startX, 18, "explicit cursor position retained");
 }
 
+static void test_message_segment_colors(void) {
+    DM1_V1_TextMessageState state;
+    const DM1_V1_MessageRow* row;
+    int i;
+
+    dm1_v1_text_init(&state);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_CYAN, "ABC ");
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "DEF");
+    row = dm1_v1_text_get_row(&state, 3);
+    ASSERT_STR_EQ(row->text, "ABC DEF", "mixed message text");
+    for (i = 0; i < 7; ++i) {
+        ASSERT_EQ(row->textColors[i], i < 4 ? DM1_V1_COLOR_CYAN :
+                  DM1_V1_COLOR_WHITE, "append preserves source color");
+    }
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_RED,
+        " GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG");
+    row = dm1_v1_text_get_row(&state, 2);
+    ASSERT_EQ(row->textColors[0], DM1_V1_COLOR_CYAN, "scroll preserves first color");
+    ASSERT_EQ(row->textColors[4], DM1_V1_COLOR_WHITE, "scroll preserves second color");
+    row = dm1_v1_text_get_row(&state, 3);
+    ASSERT_EQ(row->startX, DM1_V1_MESSAGE_CONTINUATION_INDENT, "color wrap indent");
+    ASSERT_EQ(row->textColors[0], DM1_V1_COLOR_RED, "wrapped color");
+    dm1_v1_text_set_game_time(&state, DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS);
+    dm1_v1_text_clear_expired_rows(&state);
+    for (i = 0; i < 4; ++i) {
+        row = dm1_v1_text_get_row(&state, i);
+        ASSERT_EQ(row->textColors[0], 0, "expired colors cleared");
+    }
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_RED, "A");
+    dm1_v1_text_clear_all_rows(&state);
+    row = dm1_v1_text_get_row(&state, 3);
+    ASSERT_EQ(row->textColors[0], 0, "clear removes colors");
+}
+
 /* ── Test: Character printing (F0048) ───────────────────────────────── */
 static void test_print_character(void) {
     DM1_V1_TextMessageState state;
@@ -640,6 +674,7 @@ int main(void) {
     test_print_message_newline();
     test_print_message_word_wrap();
     test_message_wrap_source_columns();
+    test_message_segment_colors();
     test_print_character();
     test_linefeed();
     test_row_expiration();
