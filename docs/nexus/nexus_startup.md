@@ -5502,3 +5502,15 @@ and distinguishes the frame record, stack word, and skipped call paths.
 retail instructions using the pinned Ymir work RAM image. Conditional
 cases change only the callback and mode fields. The helper resolves the
 call and does not execute the callback or establish the enclosing traversal.
+
+`nexus_v1_scene_bounds_project_vertices` reads the point batch and projection
+parameters from the node and context passed by 0608A308. It stages the packed
+screen and camera writes, preserving untouched words and rejecting overlapping
+buffers or unsupported divisions without changing RAM. The batch helper
+does not run the remaining 0608A308 or 0608A376 calls.
+
+`verify_nexus_bounds_project_batch.py` checks the batch wiring against the
+individually verified vertex helper using 247 captured register inputs and
+the final Ymir RAM image. The test checks buffer preservation and rejection
+paths. Its RAM operands are from the final snapshot and may differ from
+their values at the original instruction.

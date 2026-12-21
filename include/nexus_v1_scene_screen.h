@@ -9,6 +9,14 @@ typedef struct {
     unsigned screen_written;
 } Nexus_V1_SceneScreenVertex;
 
+/* Project the point batch passed by 0608A308 to 0608ED00.
+ * The node supplies count and source/screen/camera pointers at +0/+12/+24/+28.
+ * The context supplies dividend/scale/depth pointers at +20/+24/+28
+ * and the matrix pointer at +68. Unwritten destination words are preserved.
+ * Invalid or overlapping spans and unsupported divisions leave RAM unchanged. */
+int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address);
+
 /* Reproduce the packed screen words and camera workspace writes at
  * SH-2 0x0608ed00. The dividend high words are the values loaded into
  * DVDNTH for X and Y. Return zero for unsupported division overflow or
