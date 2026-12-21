@@ -1,6 +1,7 @@
 #include "m11_game_view.h"
 #include "nexus_v1_champions.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_gameplay_session.h"
 #include "nexus_v1_title.h"
 #include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_capture_source.h"
@@ -1009,6 +1010,15 @@ int main(int argc, char **argv)
             fprintf(stderr, "Nexus source New Game hit target unavailable\n");
             M11_GameView_Shutdown(&view);
             return 11;
+        }
+    }
+    {
+        Nexus_V1_HudSceneInput hud = {0};
+        if (!nexus_v1_engine_hud_bind_resources(view.nexusEngine, &hud)) {
+            fprintf(stderr, "Nexus retail HUD resources unavailable. Use a complete "
+                "retail directory with verified STABG.BIN and FACE.BIN.\n");
+            M11_GameView_Shutdown(&view);
+            return 24;
         }
     }
     if ((click_x >= 0 ? M11_GameView_HandlePointer(&view, click_x, click_y, 1) :

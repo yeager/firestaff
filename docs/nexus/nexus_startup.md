@@ -4974,3 +4974,12 @@ State zero checks the record again after the allocator callback. The M11
 test accepts `--title-session-only` for the title session regression with
 the retail launcher fixture and title capture configured. The full test
 continues into the gameplay startup path.
+
+For the full M11 regression, point `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR`
+at a complete extracted retail directory, including `STABG.BIN` and
+`FACE.BIN`. A reduced title-only directory can pass the title regression
+while failing HUD binding at New Game. Set `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR`
+to the pinned title capture and `FIRESTAFF_NEXUS_GAMEPLAY_CAPTURE_DIR` to
+the verified gameplay capture. The full regression passed on trv2 with the
+complete Japanese retail directory. This exercises the debug capture-backed
+path and does not establish a capture-independent cold boot.
