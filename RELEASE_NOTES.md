@@ -3,6 +3,9 @@
 - Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
 
 - Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
+- Render the native DM2 Towns stair beneath the party using the source axis and two-part graphics dispatch.
+
+- Exclude the unconfirmed DM1/CSB champion candidate from periodic torch decay.
 
 - Defer DM1 and CSB movement stamina underflow damage to the source pending-damage boundary, including blocked movement.
 

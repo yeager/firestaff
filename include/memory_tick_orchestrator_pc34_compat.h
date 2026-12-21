@@ -1220,6 +1220,10 @@ int F0890b_ORCH_AdmitF0231ReactionSource_Compat(
     int mapX,
     int mapY);
 
+void F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
+
 void F0890_ORCH_ApplyPeriodicEffects_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);

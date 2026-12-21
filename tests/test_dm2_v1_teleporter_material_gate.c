@@ -286,6 +286,78 @@ static int test_pit_source_dispatch(void)
     return 1;
 }
 
+static int test_player_tile_stair_source_dispatch(void)
+{
+    uint8_t bytes[1080] = {0};
+    uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 24, 552}, sizes[] = {24, 528, 528};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 2 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    DM2_V1_InterfaceRect rect;
+    int16_t sx, sy;
+    static const struct {
+        uint8_t tile, direction, draws;
+        uint16_t rect;
+        uint8_t first, second;
+    } cases[] = {
+        { 0x60, 1, 1, 0x338, 0x4d, 0x4e },
+        { 0x64, 1, 1, 0x32b, 0x39, 0x3a },
+        { 0x68, 0, 1, 0x338, 0x4d, 0x4e },
+        { 0x6c, 1, 0, 0x32b, 0x39, 0x3a }
+    };
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 3; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
+    bytes[8] = bytes[16] = 1;
+    bytes[12] = bytes[14] = bytes[20] = bytes[22] = 10;
+    for (int i = 1; i <= 2; ++i) {
+        uint8_t *image = bytes + offsets[i];
+        image[0] = 16; image[2] = 16; image[3] = 0x80;
+        memset(image + 8, i == 1 ? 0x11 : 0x33, 256);
+        if (i == 2) image[8] = 0x23;
+    }
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        uint16_t id = cases[i].rect;
+        bytes[4] = (uint8_t)id; bytes[5] = (uint8_t)(id >> 8);
+        bytes[6] = (uint8_t)(id + 1); bytes[7] = (uint8_t)(id >> 8);
+        entries[1].cls4 = cases[i].first; entries[2].cls4 = cases[i].second;
+        if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, id, 16, 16,
+                &rect, &sx, &sy)) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        viewport.party_dir = cases[i].direction;
+        viewport.squares[DM2_SQ_D0C].square_type = DM2_SQUARE_STAIRS_UP;
+        viewport.squares[DM2_SQ_D0C].towns_stair_source_bound = 1;
+        viewport.squares[DM2_SQ_D0C].g1_terrain_source_tile = cases[i].tile;
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS)
+            return 0;
+        if (framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != (cases[i].draws ? 3 : 0x5a) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + 1] != (cases[i].draws ? 1 : 0x5a))
+            return 0;
+        if (cases[i].draws) {
+            memset(framebuffer, 0x5a, sizeof(framebuffer));
+            entries[2].cls4 = 0xff;
+            dm2_v1_render_indoor_items_and_creatures(&viewport);
+            if (!(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS) ||
+                framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a) return 0;
+        }
+    }
+    return 1;
+}
+
 static int test_player_tile_pit_source_dispatch(void)
 {
     uint8_t bytes[544] = {0};
@@ -522,6 +594,10 @@ int main(void)
     }
     if (!test_pit_source_dispatch()) {
         fputs("FAIL: native pit source dispatch or material gate\n", stderr);
+        return 1;
+    }
+    if (!test_player_tile_stair_source_dispatch()) {
+        fputs("FAIL: player tile stair source dispatch or ordering\n", stderr);
         return 1;
     }
     if (!test_player_tile_pit_source_dispatch()) {

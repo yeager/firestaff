@@ -4586,7 +4586,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             /* Native Towns stairs use the source tile's axis and detail
              * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
             if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell >= 0 &&
                 visible_cells[i].source_cell <= 15 &&
                 ((unsigned int)raw >> 5) == 3u)
                 square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
@@ -4606,7 +4606,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             surface->source_map_y = (int16_t)map_y;
             if (dd->square_bytes == 1 &&
                 rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell > 0 &&
+                visible_cells[i].source_cell >= 0 &&
                 visible_cells[i].source_cell <= 15 &&
                 ((unsigned int)raw >> 5) == 3u) {
                 surface->square_type = (uint8_t)square_type;

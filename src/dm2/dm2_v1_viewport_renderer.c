@@ -5302,6 +5302,81 @@ static const DM2_ViewSquare *dm2_v1_towns_stair_square(
     return NULL;
 }
 
+/* SKWINSPX skguivwp.cpp:5354-5400, DRAW_PLAYER_TILE. A stair
+ * under the party is drawn only when the source summary is 0x13.
+ * The two pieces use different rectangles and graphics fields, in order. */
+static int dm2_v1_render_towns_player_stair(DM2_V1_ViewportState *s)
+{
+    const DM2_ViewSquare *square;
+    DM2_V1_InterfaceRect rects[2];
+    uint8_t palettes[2][16], *pixels[2] = { NULL, NULL };
+    uint32_t hashes[2] = { 0u, 0u }, saved_hash;
+    uint8_t saved_palette[16];
+    int widths[2] = { 0, 0 }, heights[2] = { 0, 0 }, saved_ready;
+    int16_t sx[2], sy[2];
+    uint16_t ids[2];
+    uint8_t fields[2];
+    if (!s || !s->framebuffer || !s->source_materials_required) return 0;
+    square = &s->squares[DM2_SQ_D0C];
+    if ((square->square_type != DM2_SQUARE_STAIRS_UP &&
+         square->square_type != DM2_SQUARE_STAIRS_DOWN) ||
+        !square->towns_stair_source_bound) return 0;
+    /* SUMMARIZE_STONE_ROOM:2659-2668 gives 0x12 for the
+     * aligned axis, which DRAW_PLAYER_TILE does not paint. */
+    if (((square->g1_terrain_source_tile >> 3) & 1u) ==
+        (unsigned)(s->party_dir & 1)) return 0;
+    if (square->g1_terrain_source_tile & 4u) {
+        ids[0] = 0x32b; ids[1] = 0x32c;
+        fields[0] = 0x39; fields[1] = 0x3a;
+    } else {
+        ids[0] = 0x338; ids[1] = 0x339;
+        fields[0] = 0x4d; fields[1] = 0x4e;
+    }
+    if (!s->gdat_scene_control_ready || !s->asset_loader) goto blocked;
+    /* Resolve both pieces before drawing either, so an incomplete source
+     * cannot leave a half-painted stair on the viewport. */
+    for (int i = 0; i < 2; ++i) {
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+                fields[i], palettes[i], &hashes[i]) || !hashes[i]) goto blocked;
+        pixels[i] = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+            fields[i], &widths[i], &heights[i], &format);
+        if (!pixels[i] ||
+            (format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+             format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+            !dm2_v1_boot_query_blit_rect_from_loader(s->asset_loader, ids[i],
+                widths[i], heights[i], &rects[i], &sx[i], &sy[i]) ||
+            sx[i] < 0 || sy[i] < 0 || rects[i].w <= 0 || rects[i].h <= 0 ||
+            sx[i] + rects[i].w > widths[i] ||
+            sy[i] + rects[i].h > heights[i]) goto blocked;
+    }
+    memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
+    saved_hash = s->active_asset_palette_hash;
+    saved_ready = s->active_asset_palette_ready;
+    for (int i = 0; i < 2; ++i) {
+        memcpy(s->active_asset_palette16, palettes[i], sizeof(palettes[i]));
+        s->active_asset_palette_hash = hashes[i];
+        s->active_asset_palette_ready = 1;
+        dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
+            rects[i].x, rects[i].y, rects[i].w, rects[i].h, pixels[i],
+            sx[i], sy[i], rects[i].w, rects[i].h, widths[i],
+            (int)s->gdat_scene_colorkey, 0,
+            &s->gdat_material_palette_wall_consumed_count);
+        dm2_v1_asset_free_pixels(pixels[i]);
+    }
+    memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
+    s->active_asset_palette_hash = saved_hash;
+    s->active_asset_palette_ready = saved_ready;
+    return 1;
+blocked:
+    for (int i = 0; i < 2; ++i)
+        if (pixels[i]) dm2_v1_asset_free_pixels(pixels[i]);
+    dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS);
+    return -1;
+}
+
 static int dm2_v1_render_towns_stair_with_doors(
     DM2_V1_ViewportState *s, int source_cell,
     const DM2_V1_StairDoorReplay *door_replay)
@@ -10240,6 +10315,7 @@ static void dm2_v1_render_towns_stair_at_pass(
             /* DRAW_PLAYER_TILE calls DRAW_PIT_TILE(0) before the roof
              * and static objects (skguivwp.cpp:5309, 5413). */
             (void)dm2_v1_render_source_pit(s, 0, door_replay);
+            (void)dm2_v1_render_towns_player_stair(s);
             (void)dm2_v1_render_source_pit_roof(s, 0, door_replay);
         }
         return;
