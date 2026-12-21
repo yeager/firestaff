@@ -4960,3 +4960,9 @@ palette entries and missing records. The verifier also compares each
 resolved TITL payload with the authenticated retail TITLE.BIN. It requires
 the retained high-WRAM capture, the retail file, SH binutils and QEMU.
 The allocator and sound transport remain separate operations.
+
+Title bitmap transfers now find each TITL record by scanning the
+authenticated RES* directory and checking its LAST marker. The record's
+range comes from the adjacent directory entry. The Japanese frame-8037
+regression checks all 131,072 NBG0 bytes against Ymir, and the SH-2
+transfer comparison checks the first TITL copy.
