@@ -9971,3 +9971,11 @@ against an independent ReDMCSB coordinate oracle. All 900 raster cases
 passed in a focused native probe. The probe used current M11 code with
 older support libraries and abort stubs for unrelated symbols. Full
 integrated original-media testing remains open.
+
+## PC 3.4 closed fake-wall ornaments
+
+I34E/I34M closed fake walls now honor the source's shared random-ornament
+flag on all faces. Original dungeon data contains 25 flagged closed
+fake walls. A focused synthetic M11 probe passed 16 direction and wall
+cases on trv2 using an incremental link. The original-media regression
+is registered for local execution.

@@ -58596,15 +58596,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
-            /* COMMAND.C G0447 gives right clicks in C151..154 to
-             * C007..010 before G0448's screen-wide C083. G0449's right
-             * click closes the current inventory when it is open. */
+            /* COMMAND.C:97-100 binds the full 67-pixel Atari status
+             * strips, including the bar graphs, to C007..010. These
+             * precede G0448's C083 and G0449's C011. */
             static const int status_left[4] = {0, 69, 138, 207};
             if (profile->runtime.candidate_champion_ordinal)
                 return M11_GAME_INPUT_IGNORED;
             if (y <= 28) {
                 for (int slot = 0; slot < 4; ++slot) {
-                    if (x >= status_left[slot] && x <= status_left[slot] + 42)
+                    if (x >= status_left[slot] && x <= status_left[slot] + 66)
                         return m11_toggle_champion_inventory(state, slot);
                 }
             }
@@ -63555,7 +63555,11 @@ static int m11_sample_viewport_cell_for_wall_face(
      * mapY and incremented direction for each call.  We compute the
      * front ornament for center walls (what the player actually sees).
      * ────────────────────────────────────────────────────────────────── */
-    if (cell.elementType == DUNGEON_ELEMENT_WALL &&
+    /* I34E F0172:2654-2661 supplies the same random-ornament flag
+     * to all four faces of a closed fake wall before calling F0171. */
+    if ((cell.elementType == DUNGEON_ELEMENT_WALL ||
+         (m11_dm1_pc34_ornament_arithmetic(state) &&
+          cell.elementType == DUNGEON_ELEMENT_FAKEWALL && !(square & 0x04))) &&
         cell.wallOrnamentOrdinal < 0 &&
         state->world.dungeon &&
         state->world.party.mapIndex >= 0 &&
@@ -63601,7 +63605,9 @@ static int m11_sample_viewport_cell_for_wall_face(
                 0x08, /* South: front = North */
                 0x04  /* West:  front = East  */
             };
-            int frontAllowed = (square & frontFaceMask[viewDir & 3]) != 0;
+            int frontAllowed = cell.elementType == DUNGEON_ELEMENT_FAKEWALL
+                ? (square & 0x08) != 0
+                : (square & frontFaceMask[viewDir & 3]) != 0;
 
             if (frontAllowed) {
                 /* F0171 computes the front ornament as the SECOND call

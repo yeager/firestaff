@@ -6227,3 +6227,10 @@ The original-media graphics test now compares all 24 C026 portraits at
 the C737 origin, with full and clipped destinations, for English and
 Japanese F31 media. The focused run passed 493 checks. Interactive frame
 comparison remains open.
+
+## Atari status-bar right-click coverage
+
+CSB Atari status strips now use the full C007–C010 command rectangles.
+The focused M11 test passed 184 checks with eight media skips on trv2.
+The previous 42-pixel boundary failed 14 checks. The test used an
+incremental link with existing support archives.

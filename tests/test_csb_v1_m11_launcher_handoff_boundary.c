@@ -11804,6 +11804,7 @@ static void test_csb_atari_ctrl_s_without_media(void)
 static void test_csb_atari_right_inventory_without_media(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN};
+    static const int status_right[] = {66, 135, 204, 273};
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
     if (!view || !profile) {
@@ -11814,9 +11815,9 @@ static void test_csb_atari_right_inventory_without_media(void)
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = profile;
     profile->runtime.party_state_valid = 1;
-    profile->runtime.party_state.ChampionCount = 2;
-    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
-    profile->runtime.party_state.Champions[1].CurrentHealth = 100;
+    profile->runtime.party_state.ChampionCount = 4;
+    for (int slot = 0; slot < 4; ++slot)
+        profile->runtime.party_state.Champions[slot].CurrentHealth = 100;
     profile->runtime.leader_index = 0;
     for (unsigned int i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
         profile->variant_id = variants[i];
@@ -11830,6 +11831,28 @@ static void test_csb_atari_right_inventory_without_media(void)
                     "Atari right status C008 switches inventory");
         (void)M11_GameView_HandlePointerButton(view, 100, 100, DM1_V1_MOUSE_MASK_RIGHT_PC34);
         expect_true(!view->inventoryPanelActive, "Atari C011 closes inventory");
+        /* COMMAND.C:97-100 includes the status bar's rightmost pixel in
+         * each C007..C010 box. The two-pixel seams belong to C011 instead. */
+        for (int slot = 0; slot < 4; ++slot) {
+            (void)M11_GameView_HandlePointerButton(view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            expect_true(view->inventoryPanelActive && view->dm1InventoryChampionOrdinal == 1,
+                        "Atari C007 opens first inventory");
+            (void)M11_GameView_HandlePointerButton(view, status_right[slot], 28,
+                                                   DM1_V1_MOUSE_MASK_RIGHT_PC34);
+            if (slot == 0) {
+                expect_true(!view->inventoryPanelActive, "Atari C007 bar closes same inventory");
+            } else {
+                expect_true(view->inventoryPanelActive &&
+                            view->dm1InventoryChampionOrdinal == slot + 1,
+                            "Atari C008..010 bar switches inventory owner");
+                (void)M11_GameView_HandlePointerButton(view, status_right[slot], 28,
+                                                       DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                expect_true(!view->inventoryPanelActive, "Atari bar closes same inventory");
+            }
+        }
+        (void)M11_GameView_HandlePointerButton(view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        (void)M11_GameView_HandlePointerButton(view, 67, 28, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        expect_true(!view->inventoryPanelActive, "Atari status seam uses C011");
     }
     free(profile); free(view);
 }

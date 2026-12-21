@@ -1705,6 +1705,49 @@ done:
     return result;
 }
 
+/* Original I34E map 2 (29,23) is a closed fake wall with bit 3 set.
+ * F0172 passes that bit to every F0171 face, and F0170 selects ordinal 1
+ * for the east-facing view. The open and unflagged controls are also native. */
+static int check_original_pc34_fake_wall_random_ornament(const M11_GameLaunchSpec* spec)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static const struct { int map, x, y, square; } cases[] = {
+        {2, 29, 23, 0xc8}, {1, 14, 27, 0xc0}, {11, 24, 7, 0xc4}
+    };
+    M11_GameViewState* state = calloc(1, sizeof(*state));
+    int ok = 0;
+    if (!state) return 0;
+    M11_GameView_Init(state);
+    if (!M11_GameView_Start(state, spec) || !state->world.dungeon) goto done;
+    state->camera_offset_x = state->camera_offset_y = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const int map = cases[i].map;
+        const struct DungeonMapDesc_Compat* desc = &state->world.dungeon->maps[map];
+        const unsigned char* squares = state->world.dungeon->tiles[map].squareData;
+        if (!squares || squares[cases[i].x * desc->height + cases[i].y] != cases[i].square)
+            goto done;
+        for (int dir = 0; dir < 4; ++dir) {
+            int x = -1, y = -1, squareType = -1, ordinal = -1;
+            state->world.party.mapIndex = map;
+            state->world.party.mapX = cases[i].x - dx[dir];
+            state->world.party.mapY = cases[i].y - dy[dir];
+            state->world.party.direction = dir;
+            if (!M11_GameView_ProbeViewportRenderMetadata(state, 1, 0, &x, &y,
+                    &squareType, &ordinal, NULL, NULL, NULL) ||
+                x != cases[i].x || y != cases[i].y || squareType != 6 ||
+                (ordinal > 0 ? ordinal : 0) != (i == 0 && dir == 1 ? 1 : 0)) {
+                fprintf(stderr, "PC34 fake wall map%d dir%d got ordinal%d\n", map, dir, ordinal);
+                goto done;
+            }
+        }
+    }
+    ok = 1;
+done:
+    M11_GameView_Shutdown(state);
+    free(state);
+    return ok;
+}
+
 int main(void)
 {
     const char* graphicsPath = pc34_graphics_path();
@@ -1739,7 +1782,8 @@ int main(void)
         spec.dataDir=getenv("FIRESTAFF_DM1_DATA_DIR");
         spec.verifiedAssetPath=graphicsPath;
         spec.verifiedAssetMd5="fa6b1aa29e191418713bf2cda93d962e";
-        if(!check_original_pc34_front_mirror(&spec) ||
+        if(!check_original_pc34_fake_wall_random_ornament(&spec) ||
+           !check_original_pc34_front_mirror(&spec) ||
            !check_original_pc34_live_wall_ornament(&spec) ||
            !check_original_door_orientation(&spec,"PC34") ||
            !check_original_pc34_d0_walls(&spec))return 1;
