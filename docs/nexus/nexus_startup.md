@@ -4770,3 +4770,11 @@ The state-four verifier also compares the native timer and timeout stores
 against the retail SH-2 execution, including signed and wrapping timer values.
 The state-three diagnostic callback marks both R4 and R5 as known in the
 argument mask. M11 covers acceptance and rollback for that callback.
+
+### Retail movement with an unbound pose
+
+All six retail movement commands require a bound Saturn pose, including
+before the first binding. An unbound pose cannot dispatch through the
+cardinal-grid compatibility path. The cold-game integration test exercises
+both values of the pose-required flag with the live retail session and checks
+that position and direction remain unchanged.

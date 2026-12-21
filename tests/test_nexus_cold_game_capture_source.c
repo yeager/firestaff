@@ -1,6 +1,8 @@
 #include "nexus_v1_gameplay_capture_source.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_launcher.h"
+#include "nexus_v1_mechanics.h"
+#include "nexus_v1_movement.h"
 #include "nexus_v1_viewport.h"
 #include "nexus_v1_scene_texture_resources.h"
 #include "nexus_v1_scene_resources.h"
@@ -293,6 +295,47 @@ done:
     return ok && nexus_viewport_source_scene_ready(engine->viewport);
 }
 
+static int check_unbound_retail_movement(Nexus_V1_Engine *engine)
+{
+    static const int commands[] = {NEXUS_CMD_FORWARD, NEXUS_CMD_BACKWARD,
+        NEXUS_CMD_STRAFE_LEFT, NEXUS_CMD_STRAFE_RIGHT,
+        NEXUS_CMD_TURN_LEFT, NEXUS_CMD_TURN_RIGHT};
+    Nexus_V1_GameState saved;
+    if (!engine || !engine->mechanics || engine->source == NEXUS_SRC_NONE ||
+        !engine->game.saturn_live_pose_bound) {
+        fputs("Unbound movement test requires a live retail pose\n", stderr);
+        return 0;
+    }
+    saved = engine->game;
+    for (int required = 0; required <= 1; ++required) {
+        for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i) {
+            Nexus_MechanicsState movement = *engine->mechanics;
+            movement.input_head = movement.input_tail = movement.input_count = 0;
+            movement.move_cooldown_ticks = 0;
+            movement.pending_teleport = movement.saturn_quarter_active = 0;
+            movement.saturn_quarter_request = 0;
+            engine->game.saturn_live_pose_bound = 0;
+            engine->game.saturn_live_pose_required = required;
+            if (nexus_mechanics_push_command(&movement, commands[i]) != 0) {
+                engine->game = saved;
+                return 0;
+            }
+            nexus_mechanics_tick(&movement, engine);
+            if (movement.party_x != saved.party_x || movement.party_y != saved.party_y ||
+                movement.party_dir != saved.party_dir ||
+                engine->game.saturn_live_pose_bound) {
+                fprintf(stderr, "Unbound retail command %d required %d changed pose (%d,%d,%d) from (%d,%d,%d)\n",
+                    commands[i], required, movement.party_x, movement.party_y, movement.party_dir,
+                    saved.party_x, saved.party_y, saved.party_dir);
+                engine->game = saved;
+                return 0;
+            }
+        }
+    }
+    engine->game = saved;
+    return 1;
+}
+
 int main(void)
 {
     const char *directory = getenv("FIRESTAFF_NEXUS_COLD_GAME_DUMP_DIR");
@@ -344,7 +387,8 @@ int main(void)
                     check_rebuilt_shade(live, fixture) &&
                     check_raster_update(live, ram, size, fixture) &&
                     check_pose_redraw(live) &&
-                    check_hud_redraw(live);
+                    check_hud_redraw(live) &&
+                    check_unbound_retail_movement(live);
                 nexus_v1_launcher_shutdown();
                 if (!ok) goto done;
             }
