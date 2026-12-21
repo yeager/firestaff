@@ -5297,3 +5297,11 @@ The retail handoff regression checks the video shadows, fixed resources,
 title graph and VDP1 texture data. It also checks that a damaged level
 and an incomplete platform phase leave the seed images unchanged.
 The caller still supplies the hardware state and traversal bounds.
+
+The title priority compositor also accepts sprite type six with the
+sprite-window enable bit clear. The platform handoff retains this value
+until the title changes the register. The retail session regression
+installs and renders from the completed platform state and checks that
+failed installation preserves both seeds and the previous session.
+Its retained depth bounds and raster profile exercise composition.
+Pixel parity for the newly bootstrapped pose remains unverified.
