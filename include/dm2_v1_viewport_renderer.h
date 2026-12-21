@@ -2465,6 +2465,11 @@ int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell);
 
 /* ── Initialization ────────────────────────────────────────────── */
 void dm2_v1_viewport_init(DM2_V1_ViewportState *s, uint8_t *framebuffer, int stride);
+/* Apply the source gray checker to a rectangle in the supplied source group.
+ * The caller resolves the group from the mounted interface RAW4 table. */
+int dm2_v1_viewport_apply_gray_overlay_pixels(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
+    const DM2_V1_InterfaceRect *group);
 int dm2_v1_viewport_bind_surface(DM2_V1_ViewportState *s, uint8_t *framebuffer,
                                  int stride);
 int dm2_v1_viewport_surface_snapshot(const DM2_V1_ViewportState *s,

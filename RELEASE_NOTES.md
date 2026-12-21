@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Apply the native DOS squad gray overlay while sleeping, using the source rectangle and palette.
+
 - Flip DM1 PC door composites before applying the native special masks.
 
 - Draw DM2 DOS spell and leader icons from the original GDAT at source
