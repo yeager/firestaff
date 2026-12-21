@@ -261,7 +261,9 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
             0x06067634, 0x060d0564, &layout, ram, 0x100000) ||
         memcmp(ram + 0x49b10, captured + 0x49b10, 36) ||
         memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
-        memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12)) goto done;
+        memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12)) {
+        goto done;
+    }
     for (size_t i = 0; i < 61; ++i)
         if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
     {
@@ -363,6 +365,85 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
             0x100000, 0x060c8000, 0x060ff200) && !memcmp(before, ram, 0x100000);
 done:
     free(before);
+    free(ram);
+    return ok;
+}
+
+static int verify_loaded_bootstrap(const uint8_t *dm, const uint8_t *dgn,
+    const uint8_t *captured)
+{
+    const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+        0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+    uint8_t *ram = calloc(1, 0x100000), *vram = calloc(1, 0x80000);
+    uint8_t *saved_ram = malloc(0x100000), *saved_vram = malloc(0x80000);
+    uint8_t *expected = malloc(0x100000);
+    uint32_t head, first, end, allocation;
+    size_t offset, bytes;
+    int ok = 0;
+    if (!ram || !vram || !saved_ram || !saved_vram || !expected ||
+        !nexus_v1_scene_pool_initialize_from_work_ram(captured, 0x100000, 1,
+            vram, 0x80000, &head)) goto done;
+    offset = 0x4be44u + (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u;
+    bytes = (size_t)(((unsigned)captured[0x49b0c] << 8) | captured[0x49b0d]) * 10u;
+    if (offset > 0x100000u || bytes > 0x100000u - offset) goto done;
+    first = (uint32_t)(((unsigned)captured[offset] << 8) | captured[offset + 1]) * 8u;
+    end = first + (uint32_t)(((unsigned)captured[offset + 8] << 8) | captured[offset + 9]) * 32u;
+    if (end > 0x80000u || (end & 31u) ||
+        !nexus_v1_scene_vram_allocate(vram, 0x80000, &head,
+            (uint16_t)((0x80000u - end) / 32u), &allocation) || allocation != end) goto done;
+    memcpy(ram + 0x49b06, captured + 0x49b06, 2);
+    memcpy(ram + 0x49b0a, captured + 0x49b0a, 2);
+    memcpy(ram + 0x4be44, captured + 0x4be44,
+        (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u);
+    memcpy(ram + 0x64588, captured + 0x64588, 64);
+    store_longword(ram + 0x95248, head);
+    memcpy(saved_ram, ram, 0x100000);
+    memcpy(saved_vram, vram, 0x80000);
+    {
+        Nexus_V1_TitleGridMeshLayout invalid = layout;
+        invalid.faces = invalid.vertices;
+        if (nexus_v1_title_scene_bootstrap_loaded(dm, 555144, dgn, 147456, 0,
+                ram, 0x100000, vram, 0x80000, 0x060c8000, 0x060ff200,
+                0x06067634, 0x060d0564, &invalid) ||
+            memcmp(ram, saved_ram, 0x100000) || memcmp(vram, saved_vram, 0x80000)) goto done;
+    }
+    /* The captured graph uses a different live position from the initial
+     * pose. Compare the composed result with the independently run stages. */
+    if (!nexus_v1_title_scene_bootstrap(dm, 555144, dgn, 147456, 0,
+            ram, 0x100000, 0x060c8000, 0x060ff200)) goto done;
+    memcpy(ram + 0x49b06, saved_ram + 0x49b06, 2);
+    memcpy(ram + 0x49b0a, saved_ram + 0x49b0a, 2);
+    memcpy(ram + 0x95248, saved_ram + 0x95248, 4);
+    memcpy(ram + 0x4be44, saved_ram + 0x4be44,
+        (size_t)(((unsigned)captured[0x49b0a] << 8) | captured[0x49b0b]) * 10u);
+    memcpy(ram + 0x64588, saved_ram + 0x64588, 64);
+    if (!nexus_v1_scene_load_work_ram(dgn, 147456, 1, ram, 0x100000, vram, 0x80000) ||
+        !nexus_v1_title_scene_publish_live_graph(dgn, 147456, dm, 555144, 1,
+            0x06067634, 0x060d0564, &layout, ram, 0x100000)) goto done;
+    memcpy(expected, ram, 0x100000);
+    memcpy(saved_vram, vram, 0x80000);
+    /* Restore only the initial inputs before running the composed path. */
+    memcpy(ram, saved_ram, 0x100000);
+    memset(vram, 0, 0x80000);
+    {
+        uint32_t initial_head;
+        if (!nexus_v1_scene_pool_initialize_from_work_ram(captured, 0x100000, 1,
+                vram, 0x80000, &initial_head) ||
+            !nexus_v1_scene_vram_allocate(vram, 0x80000, &initial_head,
+                (uint16_t)((0x80000u - end) / 32u), &allocation) || initial_head != head) goto done;
+    }
+    if (!nexus_v1_title_scene_bootstrap_loaded(dm, 555144, dgn, 147456, 0,
+            ram, 0x100000, vram, 0x80000, 0x060c8000, 0x060ff200,
+            0x06067634, 0x060d0564, &layout) ||
+        memcmp(ram, expected, 0x100000) || memcmp(vram, saved_vram, 0x80000) ||
+        memcmp(ram + offset, captured + offset, bytes) ||
+        memcmp(ram + 0x49b08, captured + 0x49b08, 6)) goto done;
+    ok = 1;
+done:
+    free(expected);
+    free(saved_vram);
+    free(saved_ram);
+    free(vram);
     free(ram);
     return ok;
 }
@@ -1402,6 +1483,7 @@ int main(int argc, char **argv)
             if (!verify_title_graph(dm, level, ram)) return 114;
             if (!verify_title_texture_load(level, ram)) return 113;
             if (!verify_boot_terrain(dm, level, ram)) return 112;
+            if (!verify_loaded_bootstrap(dm, level, ram)) return 215;
             header = longword(ram + pointer) - 0x06000000u;
             if (header > 0xfffe8) return 55;
             grid = longword(ram + header + 0x14) - 0x06000000u;

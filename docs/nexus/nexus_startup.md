@@ -3674,6 +3674,17 @@ captured descriptor and compares all 82 generated descriptors, the counts and
 the grid flags against Ymir. The preceding VRAM allocations still require their
 own source initialization.
 
+`nexus_v1_title_scene_bootstrap_loaded` composes the initial pose, texture
+load and live graph publication in a single transaction. The caller supplies
+the preceding allocator state, descriptor prefix, grid flags, VDP1 VRAM and
+scene allocation addresses. The program copy covers the descriptor table and
+resource counters, so the composition restores the caller's live loader
+state before loading the level bank. Failure preserves both memory images.
+The real-data test compares the full result with the independently executed
+stages. Its initial pose differs from the later captured graph position, so
+the graph is checked at the position produced by the bootstrap. This entry
+point still requires earlier title allocations.
+
 ### VDP1 scene pool initialization
 
 The retail initializer at SH-2 `060830d4..06083198` derives the pool
