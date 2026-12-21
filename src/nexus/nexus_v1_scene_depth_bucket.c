@@ -96,9 +96,12 @@ int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
 int nexus_v1_scene_context_finalize(uint8_t *ram, size_t size, int verified)
 {
     int32_t minimum, maximum, base, shift;
-    if (!verified || !ram || size != 0x100000u || context_long(ram + 0x970d4)) return 0;
-    minimum = (int32_t)signed_word(context_long(ram + 0x970c0));
-    maximum = (int32_t)signed_word(context_long(ram + 0x970c4));
+    uint32_t bounds;
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* A nonzero 060970D4 selects the saved pair at 060970B8/BC. */
+    bounds = context_long(ram + 0x970d4) ? 0x970b8u : 0x970c0u;
+    minimum = (int32_t)signed_word(context_long(ram + bounds));
+    maximum = (int32_t)signed_word(context_long(ram + bounds + 4));
     base = (int32_t)signed_word(context_long(ram + 0x970d8));
     if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
     context_store(ram + 0x970c8, (uint32_t)minimum);

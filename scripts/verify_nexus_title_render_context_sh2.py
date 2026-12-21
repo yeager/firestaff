@@ -151,11 +151,18 @@ def verify_endpoints(ram, native):
 
 def verify_finalize(ram, native):
     start, stop = 0x06089968, 0x06089a42
-    for low, high, base in ((-450677, -65433, 5), (0, 0, 0), (-100, 100, 31)):
+    for low, high, base, override in ((-450677, -65433, 5, 0), (0, 0, 0, 0),
+                                     (-100, 100, 31, 0), (-450677, -65433, 5, 1),
+                                     (-100, 100, 31, 0xffffffff)):
         machine = ContextMachine(ram)
         seed = bytearray(ram)
-        for addr, value in ((0x060970c0, low), (0x060970c4, high),
-                            (0x060970d4, 0), (0x060970d8, base)):
+        inputs = [(0x060970d4, override), (0x060970d8, base)]
+        if override:
+            inputs += [(0x060970b8, low), (0x060970bc, high),
+                       (0x060970c0, 123), (0x060970c4, 456)]
+        else:
+            inputs += [(0x060970c0, low), (0x060970c4, high)]
+        for addr, value in inputs:
             machine.write(addr, 4, value)
             seed[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
         machine.run(start, {stop})
@@ -166,11 +173,11 @@ def verify_finalize(ram, native):
             dest = ctypes.create_string_buffer(bytes(seed), len(seed))
             if not native(dest, len(seed), 1) or dest.raw != expected:
                 raise ValueError("Native context finalization differs from SH-2")
-            seed[0x970d4:0x970d8] = (1).to_bytes(4, "big")
+            seed[0x970d8:0x970dc] = (32).to_bytes(4, "big")
             dest = ctypes.create_string_buffer(bytes(seed), len(seed))
             if native(dest, len(seed), 1) or dest.raw != seed:
-                raise ValueError("Pending override was not rejected atomically")
-    print("PASS: zero-override context finalization matches retail SH-2")
+                raise ValueError("Invalid depth base was not rejected atomically")
+    print("PASS: context finalization and saved overrides match retail SH-2")
 
 
 if __name__ == "__main__":
