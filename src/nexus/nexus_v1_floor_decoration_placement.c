@@ -164,6 +164,33 @@ static void store16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)value;
 }
 
+int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
+{
+    uint8_t result[24];
+    unsigned kind, selector;
+    if (!slot || !node || slot[0] != 0x12u || read16(node + 20) != 0) return 0;
+    kind = (slot[9] & 0x60u) >> 5;
+    if (kind == 3u) return 0;
+    selector = slot[(slot[9] & 8u) ? 7u : 6u];
+    memcpy(result, node, sizeof(result));
+    /* SH-2 060161ee..060162ac initializes the procedural type-0x12
+     * record. The caller retains the other temporary words. */
+    store16(result, (uint16_t)signed_byte(slot[4]));
+    store16(result + 2, (uint16_t)signed_byte(slot[5]));
+    store16(result + 4, (uint16_t)kind);
+    store16(result + 6, selector == 255u ? (uint16_t)resource_offset :
+        (uint16_t)((int32_t)selector + resource_offset + texture_offset));
+    store16(result + 8, (slot[9] & 0x80u) ? 0x6088u : 0x60a8u);
+    store16(result + 10, (uint16_t)((uint16_t)slot[8] << 8));
+    store16(result + 12, slot[10]);
+    store16(result + 14, slot[11]);
+    memset(result + 16, 0, 4);
+    store16(result + 22, UINT16_MAX);
+    memcpy(node, result, sizeof(result));
+    return 1;
+}
+
 int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
 {

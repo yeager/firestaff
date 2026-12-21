@@ -44,6 +44,12 @@ int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
  * The destination's word at +20 must be zero. Failure preserves it. */
 int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+
+/* Initialize a Structure1F type-0x12 temporary record for procedural kinds
+ * 0, 1 and 2. The caller supplies the live resource offsets and a destination
+ * whose word at +20 is zero. Unsupported kinds leave the output unchanged. */
+int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
+    int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
 /* Resolve the slot and resource offsets in an authenticated 1 MiB high
  * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
 int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,

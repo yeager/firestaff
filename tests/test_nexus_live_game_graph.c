@@ -3,6 +3,7 @@
 #include "nexus_v1_scene_node.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_flat_scene_placement.h"
+#include "nexus_v1_floor_decoration_placement.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,6 +119,18 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < count; ++i) {
         if (addresses[i] != walk[i + 1]) return 2;
         transforms[i].node = nodes[i];
+    }
+    if (moved) {
+        /* Captured slot 37, checked against the SH-2 initializer. */
+        static const uint8_t expected[24] = {
+            0,0,0,0,0,0,1,0x4c, 0x60,0xa8,0,0,0,0x50,0,0x50,
+            0,0,0,0,0,0,0xff,0xff
+        };
+        uint8_t temporary[24] = {0};
+        if (!nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            memcmp(temporary, expected, sizeof(expected))) return 11;
+        temporary[20] = 1;
+        if (nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary)) return 12;
     }
     if (!check_projections(addresses, count, directory)) return 9;
     scene.nodes = transforms;

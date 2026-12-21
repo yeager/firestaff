@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Compare type-0x12 procedural records with the retail SH-2 initializer."""
+import argparse
+import ctypes as C
+import hashlib
+from pathlib import Path
+
+from verify_nexus_floor_texture_node_sh2 import FloorMachine
+from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, signed
+
+RAM_HASH = "13af92b1433b8755a2a571fe15d5b4a4f3e0aa94262696faf100655a114db9e0"
+
+
+class Type12Machine(FloorMachine):
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        if op & 0xf0ff == 0x4021:  # SHAR
+            n = (op >> 8) & 15
+            value = self.r[n]
+            self.t = bool(value & 1)
+            self.r[n] = (signed(value, 32) >> 1) & 0xffffffff
+        else:
+            super().plain(pc)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dm", type=Path)
+    parser.add_argument("ram", type=Path)
+    parser.add_argument("native_library", type=Path)
+    args = parser.parse_args()
+    dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
+    if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
+        raise ValueError("Input identity mismatch")
+    start, stop = 0x060160ac, 0x060162b2
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Initializer code differs")
+    native = C.CDLL(str(args.native_library.resolve())).nexus_v1_structure1f12_initialize
+    native.argtypes = [C.c_void_p, C.c_int16, C.c_int16, C.c_void_p]
+    native.restype = C.c_int
+    count = 0
+    slots = int.from_bytes(ram[0x6457c:0x64580], "big") - BASE
+    slots = int.from_bytes(ram[slots+0x28:slots+0x2c], "big")
+    for i in range(40):
+        address = slots + i * 20
+        slot = ram[address-BASE:address-BASE+20]
+        if slot[0] != 0x12:
+            continue
+        seed = bytes([0xa5] * 20 + [0, 0, 0xa5, 0xa5])
+        if slot[9] & 0x60 == 0x60:
+            output = C.create_string_buffer(seed, 24)
+            if native(C.create_string_buffer(slot, 20), 0, 0, output) or output.raw != seed:
+                raise ValueError("Unsupported mesh kind was accepted")
+            continue
+        for variant in (None, 0x88, 0xa8, 0xc8):
+            machine = Type12Machine(ram)
+            if variant is not None:
+                # Exercise the alternate selector and signed offset branches.
+                for offset, value in ((4, 0x80), (5, 0x7f), (7, 0x7f), (9, variant)):
+                    machine.write(address + offset, 1, value)
+                machine.write(0x06049b0a, 2, 0xffe0)
+                machine.write(machine.read(0x06064630, 4), 2, 0x7fff)
+            resource = signed(machine.read(0x06049b0a, 2), 16)
+            texture = signed(machine.read(machine.read(0x06064630, 4), 2), 16)
+            source = bytes(machine.read(address + j, 1) for j in range(20))
+            for j, byte in enumerate(seed):
+                machine.write(0x060ff000 + j, 1, byte)
+            machine.r[4], machine.r[5], machine.r[15] = address, 0x060ff000, 0x060fe000
+            machine.run(start, {0x060162b0})
+            expected = bytes(machine.read(0x060ff000 + j, 1) for j in range(24))
+            output = C.create_string_buffer(seed, 24)
+            if not native(C.create_string_buffer(source, 20), resource, texture, output) or output.raw != expected:
+                raise ValueError(f"Initializer differs for slot {i}: {output.raw.hex()} != {expected.hex()}")
+            count += 1
+    if not count:
+        raise ValueError("No procedural type-0x12 slots found")
+    print(f"Verified {count} procedural type-0x12 slots")
+
+
+if __name__ == "__main__":
+    main()
