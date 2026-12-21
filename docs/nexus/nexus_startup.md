@@ -5499,7 +5499,9 @@ and derive traversal depth and display state for interactive use.
 
 The title installer also accepts a completed platform owner through
 `nexus_v1_title_session_install_from_bootstrap`. It resolves the scene
-raster from the owned work RAM and binds the matching VDP1 image.
+raster from the owned work RAM and binds the matching VDP1 image, VDP2
+memory and color aperture. It reconstructs the register image from the
+platform's validated VDP2 shadows. The supplied display fields are replaced.
 The regression destroys the bootstrap after installation and renders
 the independently owned title session. Traversal bounds and the remaining
 hardware facts still come from the caller.

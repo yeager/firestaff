@@ -158,6 +158,8 @@ int main(int argc, char **argv)
     hw.menu_raster.sys_clip_h = 319; hw.menu_raster.sys_clip_v = 223;
     hw.menu_raster.command_index = 50000;
     hw.display.display_state_verified = 1;
+    /* A completed bootstrap supplies its own display state. */
+    if (bootstrapped) hw.display = (Nexus_V1_Vdp2SceneInput){0};
     hw.flat_enabled = 1;
     nexus_v1_retail_title_menu_init(&state);
 #define INSTALL_AT(phase, bounds, directory) nexus_v1_title_session_install_from_platform(phase, &title, \

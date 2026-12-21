@@ -1263,11 +1263,20 @@ int nexus_v1_title_session_install_from_bootstrap(
 {
     Nexus_V1_PlatformBootstrapView view;
     Nexus_V1_TitleSceneHardware bound;
+    uint8_t display_registers[0x120] = {0};
     uint16_t tvmr, fbcr, tvmd;
     if (!hardware || !nexus_v1_platform_bootstrap_view(boot, &view)) return 0;
+    if (!nexus_v1_vdp2_scene_registers_from_shadow(view.high, 0x100000U, 1,
+            display_registers, sizeof(display_registers))) return 0;
     bound = *hardware;
     bound.vdp1_vram = view.vdp1;
     bound.vdp1_vram_size = 0x80000U;
+    /* Bind the display to the same completed platform state as the scene.
+     * The session copies these spans before the bootstrap can be destroyed. */
+    bound.display = (Nexus_V1_Vdp2SceneInput){
+        NULL, view.vdp2, view.aperture, display_registers,
+        0x80000U, 0x1000U, sizeof(display_registers), 1
+    };
     tvmr = (uint16_t)(((unsigned)view.high[0x972bc] << 8) | view.high[0x972bd]);
     fbcr = (uint16_t)((((unsigned)view.high[0x972be] << 8) | view.high[0x972bf]) | 3U);
     tvmd = (uint16_t)(((unsigned)view.high[0x95278] << 8) | view.high[0x95279]);
