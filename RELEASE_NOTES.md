@@ -7,6 +7,9 @@
 - Extend native Theron third US display handoff checks. Strict gameplay remains partial.
 
 - Extend native Theron nested regional handoff checks. Strict gameplay remains partial.
+- Correct CSB Atari status-bar inventory clicks and DM1 PC closed fake-wall ornaments.
+
+- Apply native DM2 PC scene lighting across the full indexed floor and ceiling palette.
 
 - Extend native Theron far-entry checks and use captured US copy operands. Strict gameplay remains partial.
 

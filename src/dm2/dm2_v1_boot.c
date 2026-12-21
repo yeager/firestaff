@@ -8663,21 +8663,17 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
     DM2_V1_GdatSceneM11CommandPlan *plan)
 {
     DM2_V1_GdatSceneM11CommandPlan candidate;
-    DM2_V1_BootGraphicsDat *gfx;
     DM2_V1_InterfaceActionTable table;
+
+    (void)movement_active; /* Direct scene draws do not use the moving dt07 path. */
 
     if (!profile || !profile->graphics_dat || !plan || !plan->valid ||
         plan->command_hash == 0u || !c_light_receipt_hash ||
         c_light_parameter > 64u) {
         return 0;
     }
-    gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
-    /* LOAD_GDAT_INTERFACE_00_02 is optional in the original programs.
-     * SKProject's _32cb_0804 consequently takes the non-0b36 palette path
-     * when its dt07/2 entry is not loadable. HME-242 U4 planes use the
-     * active physical palette. Amiga v5 IMG3 planes carry a source-local
-     * 16-colour palette. Keep each native palette domain instead of
-     * borrowing the PC-only dt07/2 table or rejecting the indoor frame. */
+    /* HME-242 U4 and Amiga v5 IMG3 planes use their physical light palettes
+     * when the PC interface action table is unavailable. */
     if (!dm2_v1_boot_interface_action_table(profile, &table)) {
         if (profile->platform == DM2_PLATFORM_FMTOWNS_JA ||
             profile->platform == DM2_PLATFORM_AMIGA_EN) {
@@ -8722,18 +8718,40 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
     candidate = *plan;
     for (size_t i = 0u; i < 2u; ++i) {
         DM2_V1_GdatSceneM11Command *command = &candidate.commands[i];
-        const uint8_t *translation;
-        size_t translated_size = 0u;
         uint8_t translation_field;
         uint8_t darkness;
         uint32_t hash = 2166136261u;
 
-        /* _32cb_0804's dt07/2 pass remaps the 16 entries used by C4 images
-         * and the physical U4 plane palette. IMG9/U8 pixels address the
-         * active 256-colour display palette directly; remapping only
-         * palette16 there turns source indices 0..15 into unrelated colors
-         * while leaving 16..255 alone. Keep those indices intact until the
-         * full display-palette light transaction is available. */
+        /* DRAW_DUNGEON_GRAPHIC lights the source palette directly. */
+        if ((profile->platform == DM2_PLATFORM_PC_EN ||
+             profile->platform == DM2_PLATFORM_PC_FR ||
+             profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+            (command->format == DM2_IMG_FMT_IMG9 ||
+             command->format == DM2_IMG_FMT_U8)) {
+            uint32_t h = 2166136261u;
+            /* DRAW_DUNGEON_GRAPHIC calls PALETTE_TRANSLATE_WITH_LIGHTING
+             * directly. It does not enter the dt07 translation path. */
+            /* SKWINSPX v4 skbltgfx.cpp QUERY_GDAT_SUMMARY_IMAGE and
+             * PALETTE_TRANSLATE_WITH_LIGHTING use all 256 identity entries
+             * when the source image has no local 4-bit palette. */
+            command->palette_translation_field = 0u;
+            command->palette_translation_hash = 0u;
+            for (unsigned p = 0u; p < 256u; ++p)
+                command->lit_palette256[p] = (uint8_t)p;
+            if (c_light_parameter &&
+                !dm2_v1_interface_action_table_remap_palette(
+                    &table, command->lit_palette256, 256u,
+                    c_light_parameter, -1, -1)) return 0;
+            for (unsigned p = 0u; p < 256u; ++p) {
+                h ^= command->lit_palette256[p];
+                h *= 16777619u;
+            }
+            command->lit_palette256_hash = h ? h : 1u;
+            command->palette_darkness = c_light_parameter;
+            command->palette_light_receipt_hash = c_light_receipt_hash;
+            command->palette_transform_hash = command->lit_palette256_hash;
+            continue;
+        }
         if (command->format != DM2_IMG_FMT_IMG3 &&
             command->format != DM2_IMG_FMT_U4) {
             command->palette_translation_field = 0u;
@@ -8744,32 +8762,15 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
             continue;
         }
 
-        if (!dm2_v1_gdat_scene_m11_plane_translation_field(
-                command->field, movement_active, &translation_field)) {
-            return 0;
-        }
-        translation = dm2_v1_asset_load_typed_sized(
-            &gfx->loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
-            candidate.graphicsset, DM2_GDAT_ENTRY_TYPE_RAW7,
-            translation_field, &translated_size);
         if (!dm2_v1_gdat_scene_m11_plane_palette_darkness(
                 command->field, c_light_parameter, &darkness)) {
             return 0;
         }
-        /* _32cb_0804's optional QUERY_GDAT_ENTRY_IF_LOADABLE result is a
-         * 256-entry colour translation table when it participates in this
-         * plane path.  FM Towns can expose another RAW7 payload at the same
-         * typed address; it is source data, but it is not a usable colour
-         * table and must not be reinterpreted as one or reject the complete
-         * UPDATE_GFXSET transaction.  Only a complete table is consumable.
-         * The following dt07/2 c_light remap remains required in either
-         * case. */
-        if (translation && translated_size >= 256u &&
-            !dm2_v1_gdat_scene_m11_translate_palette(
-                command->palette16, sizeof(command->palette16), translation,
-                translated_size, &command->palette_translation_hash)) {
-            return 0;
-        }
+        /* DRAW_DUNGEON_GRAPHIC calls the lighting transform directly,
+         * including for local 16-colour palettes. The dt07 lookup belongs
+         * to the separate _32cb_0804 temporary-picture path. */
+        command->palette_translation_hash = 0u;
+        translation_field = 0u;
         /* SKWIN/SkWinCore.cpp DRAW_DUNGEON_GRAPHIC (48016-48026)
          * passes -1 for both floor and ceiling color keys. The scene
          * colorkey is used by other graphics, not by these opaque planes.
