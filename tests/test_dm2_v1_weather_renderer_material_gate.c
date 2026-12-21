@@ -109,7 +109,8 @@ int main(void)
     setup_receipt(&receipt);
     memset(framebuffer, 0, sizeof(framebuffer));
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
-    dm2_v1_viewport_set_outdoor(&viewport, 1);
+    /* Indoor maps also consume authenticated source weather. */
+    dm2_v1_viewport_set_outdoor(&viewport, 0);
     dm2_v1_viewport_set_source_materials_required(&viewport, 1);
     dm2_v1_viewport_set_asset_provider(&viewport, fetch_asset, NULL);
     dm2_v1_viewport_set_asset_palette_provider(&viewport, fetch_palette, NULL);

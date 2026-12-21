@@ -185,6 +185,35 @@ static void test_print_message_word_wrap(void) {
               "word wrap creates multiple rows");
 }
 
+/* F0047 sets column 2 before creating each continuation row. */
+static void test_message_wrap_source_columns(void) {
+    DM1_V1_TextMessageState state;
+    const DM1_V1_MessageRow* row;
+    int i;
+
+    dm1_v1_text_init(&state);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE,
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "
+        "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "
+        "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC\nDone");
+    for (i = 0; i < 4; ++i) {
+        row = dm1_v1_text_get_row(&state, i);
+        ASSERT_NONNULL(row, "wrapped row exists");
+        ASSERT_EQ(row->startX, (i == 1 || i == 2) ?
+            DM1_V1_MESSAGE_CONTINUATION_INDENT : 0,
+            "wrapped row retains source cursor column");
+    }
+    dm1_v1_text_clear_all_rows(&state);
+    for (i = 0; i < 4; ++i) {
+        row = dm1_v1_text_get_row(&state, i);
+        ASSERT_EQ(row->startX, 0, "clear resets source cursor column");
+    }
+    dm1_v1_text_move_cursor(&state, 3, 0);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "X");
+    row = dm1_v1_text_get_row(&state, 0);
+    ASSERT_EQ(row->startX, 18, "explicit cursor position retained");
+}
+
 /* ── Test: Character printing (F0048) ───────────────────────────────── */
 static void test_print_character(void) {
     DM1_V1_TextMessageState state;
@@ -610,6 +639,7 @@ int main(void) {
     test_print_message_basic();
     test_print_message_newline();
     test_print_message_word_wrap();
+    test_message_wrap_source_columns();
     test_print_character();
     test_linefeed();
     test_row_expiration();

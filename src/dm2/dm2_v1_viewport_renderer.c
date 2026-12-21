@@ -10804,7 +10804,7 @@ void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s)
     if (!s) return;
     s->gdat_weather_renderer_consumed_hash = 0u;
     s->gdat_weather_renderer_consumed_command_count = 0u;
-    if (!s->is_outdoor || !s->gdat_weather_renderer_receipt) return;
+    if (!s->gdat_weather_renderer_receipt) return;
     receipt = s->gdat_weather_renderer_receipt;
     if (receipt->command_count == 0u) return;
 
@@ -14219,8 +14219,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
      * They must not be written into gfxsys.bitmapptr before RECT_7 presents
      * the separate dungeon surface. */
     if (s->render_dungeon_backbuffer_only) {
-        /* Weather is a dungeon pass and was completed above for outdoor;
-         * authenticated indoor weather remains below with the normal path. */
+        /* Weather is a dungeon pass on both indoor and outdoor maps. */
         dm2_v1_render_weather_overlay(s);
         s->dirty = 0;
         return;

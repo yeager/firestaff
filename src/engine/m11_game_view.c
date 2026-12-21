@@ -20153,6 +20153,54 @@ static int m11_draw_dm1_m653_cell_clipped_at_baseline(
     return 1;
 }
 
+/* TEXT.C F0046 and TEXT2.C F0644 advance six pixels per cell. The
+ * message row retains its source cursor position after a wrapped line. */
+static void m11_draw_dm1_message_row(
+    const M11_FontState* font, unsigned char* fb, int width, int height,
+    int x, int y, const DM1_V1_MessageRow* row,
+    int clipX, int clipY, int clipW, int clipH)
+{
+    const char* text;
+    if (!font || !fb || !row) return;
+    text = row->text;
+    while (*text && x < clipX + clipW) {
+        unsigned char ch = (unsigned char)*text;
+        int consumed = 1;
+        if (ch < 0x80u) {
+            (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                font, fb, width, height, x, y + 4, ch,
+                (unsigned char)row->color, DM1_V1_COLOR_BLACK,
+                clipX, clipY, clipW, clipH);
+        } else {
+            unsigned char rows[7];
+            int latin = 0;
+            int decoded = m11_find_glyph_utf8(text, &consumed, rows, &latin);
+            if (consumed < 1) consumed = 1;
+            if (decoded && latin) {
+                int gy, gx;
+                for (gy = 0; gy < 7; ++gy) {
+                    for (gx = 0; gx < 5; ++gx) {
+                        int dx = x + gx, dy = y + gy;
+                        if ((rows[gy] & (1u << (4 - gx))) &&
+                            dx >= clipX && dx < clipX + clipW &&
+                            dy >= clipY && dy < clipY + clipH) {
+                            m11_put_pixel(fb, width, height, dx, dy,
+                                          (unsigned char)row->color);
+                        }
+                    }
+                }
+            } else {
+                (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                    font, fb, width, height, x, y + 4, '?',
+                    (unsigned char)row->color, DM1_V1_COLOR_BLACK,
+                    clipX, clipY, clipW, clipH);
+            }
+        }
+        x += DM1_V1_TEXT_CHARACTER_WIDTH;
+        text += consumed;
+    }
+}
+
 static int m11_draw_dm1_m653_cell_at_baseline(
     const M11_FontState* font,
     unsigned char* framebuffer,
@@ -99179,12 +99227,12 @@ static void m11_draw_v1_message_area(const M11_GameViewState* state,
             if (!row || row->text[0] == '\0') {
                 continue;
             }
-            (void)m11_draw_original_font_utf8_presentation(
+            m11_draw_dm1_message_row(
                 g_activeOriginalFont, framebuffer,
                 framebufferWidth, framebufferHeight,
-                messageX,
+                messageX + row->startX,
                 messageY + sourceRow * DM1_V1_TEXT_LINE_HEIGHT,
-                row->text, (unsigned char)row->color);
+                row, messageX, messageY, messageW, messageH);
         }
         return;
     }

@@ -16243,22 +16243,21 @@ void dm2_v1_runtime_tick(void) {
      * without it, real weather assets stay no-draw.
      *
      * Source: skproject/SKULLWIN/c_weather.cpp:91-506. */
-    if (rt->outdoor && rt->weather_chain_started) {
+    if (rt->weather_chain_started) {
         (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     }
 
-    /* A map being outdoors is not the source-owned c_weather timer chain.
-     * DM2_SET_TIMER_WEATHER is reached only after GAME_LOAD restores the
-     * v1e14xx state and its 0x54 timer owner.  Do not manufacture a valid
-     * receipt from the outdoor flag/tick counter: it could otherwise combine
-     * with independently supplied GDAT slots and authorize weather pixels.
+    /* The weather chain is global, including on indoor maps. Its 0x54
+     * timer is restored from the source queue, independently of map
+     * presentation. Do not infer a timer from a map or a fixed interval.
      *
      * Source: SKProject/SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD and
      *         SKWINSPX/src/v5/c_weather.cpp::DM2_SET_TIMER_WEATHER. */
     memset(&rt->set_timer_weather, 0, sizeof(rt->set_timer_weather));
-    if (rt->outdoor && rt->weather_chain_started) {
-        (void)dm2_v1_weather_set_timer_weather_receipt(
-            1, (uint32_t)rt->tick_count, &rt->set_timer_weather);
+    if (rt->weather_chain_started) {
+        (void)dm2_v1_weather_source_frame_owner_receipt(
+            rt->outdoor, rt->weather_source_timer_pending,
+            (uint32_t)rt->tick_count, &rt->set_timer_weather);
     }
 
     /* Do not advance the legacy standalone creature pool here.  Its only
@@ -16553,7 +16552,7 @@ int dm2_v1_runtime_update_weather_frame(
     if (out_slot_count) *out_slot_count = 0u;
     if (out_slots) memset(out_slots, 0,
                           sizeof(DM2_V1_DistantEnvironmentReceipt) * 3u);
-    if (!rt->outdoor || !rt->weather_chain_started ||
+    if (!rt->weather_chain_started ||
         !rt->gdat_weather_receipt_ready || !rt->boot) {
         (void)dm2_v1_runtime_bind_weather_distant_environment(NULL, 0u);
         return 0;
@@ -20500,7 +20499,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     memset(&weather_context, 0, sizeof(weather_context));
     memset(&weather_renderer, 0, sizeof(weather_renderer));
     memset(&weather_m11, 0, sizeof(weather_m11));
-    if (rt->outdoor &&
+    if (rt->weather_chain_started &&
         rt->weather_distant_slot_count > 0u &&
         rt->weather_distant_slots_map_token ==
             dm2_v1_runtime_g1_scene_map_token(rt->dungeon_level,
@@ -20526,7 +20525,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                     &weather_context, &weather_renderer) && weather_renderer.valid) {
                 DM2_V1_WeatherGdatReceipt weather_gdat;
 
-                /* M11 receives outdoor weather only after the same source timer
+                /* M11 receives weather only after the same source timer
                  * owner that selected the live DistantEnvironment slot and every
                  * raw dtText/dtImage identity have passed the final receipt. */
                 {
@@ -30580,7 +30579,7 @@ int dm2_v1_runtime_bind_weather_distant_environment(
      * MapGraphicsStyle.  A raw ten-byte slot alone is not portable across
      * levels or GRAPHICSSETs, even if its command byte happens to exist in
      * both sets. Rebuild its current GDAT owner before accepting it. */
-    if (!g_dm2_runtime.boot || !g_dm2_runtime.outdoor ||
+    if (!g_dm2_runtime.boot || !g_dm2_runtime.weather_chain_started ||
         g_dm2_runtime.map_graphics_style < 0 ||
         g_dm2_runtime.map_graphics_style > 0xff ||
         !g_dm2_runtime.gdat_weather_receipt_ready ||

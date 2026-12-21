@@ -49,6 +49,7 @@ static void dm1_v1_text_shift_rows_up(DM1_V1_TextMessageState* state) {
     memset(state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].text, 0,
            DM1_V1_MESSAGE_MAX_LENGTH);
     state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].color = 0;
+    state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].startX = 0;
     state->rows[DM1_V1_MESSAGE_AREA_ROW_COUNT - 1].expirationTime = -1;
 }
 
@@ -115,6 +116,7 @@ static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
 
     row = &state->rows[state->cursorRow];
     existingLen = strlen(row->text);
+    if (existingLen == 0) row->startX = state->cursorColumn;
     addLen = strlen(text);
     maxLen = DM1_V1_MESSAGE_MAX_LENGTH - 1;
 
@@ -188,6 +190,7 @@ void dm1_v1_text_clear_all_rows(DM1_V1_TextMessageState* state) {
     for (i = 0; i < DM1_V1_MESSAGE_AREA_ROW_COUNT; i++) {
         memset(state->rows[i].text, 0, DM1_V1_MESSAGE_MAX_LENGTH);
         state->rows[i].color = 0;
+        state->rows[i].startX = 0;
         state->rows[i].expirationTime = -1;
     }
 
@@ -203,6 +206,7 @@ void dm1_v1_text_clear_expired_rows(DM1_V1_TextMessageState* state) {
         if (exp != -1 && exp <= state->gameTime) {
             memset(state->rows[i].text, 0, DM1_V1_MESSAGE_MAX_LENGTH);
             state->rows[i].color = 0;
+            state->rows[i].startX = 0;
             state->rows[i].expirationTime = -1;
         }
     }
