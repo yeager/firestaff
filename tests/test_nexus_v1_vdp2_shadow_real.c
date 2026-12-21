@@ -18,6 +18,14 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-palette-upload-probe")) {
+        static uint8_t aperture[0x3000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(aperture, 1, sizeof(aperture), stdin) != sizeof(aperture) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_upload_platform_palette(ram, sizeof(ram), 1, aperture, sizeof(aperture)))
+            return 1;
+        return fwrite(aperture, 1, sizeof(aperture), stdout) == sizeof(aperture) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-palette-probe")) {
         Nexus_V1_PlatformPaletteRequest requests[16];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||

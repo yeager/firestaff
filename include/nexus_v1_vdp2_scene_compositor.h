@@ -147,6 +147,12 @@ int nexus_v1_scene_platform_palette_requests(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified,
     Nexus_V1_PlatformPaletteRequest *requests, size_t capacity);
 
+/* Execute the retail 06085928 uploads into a raw bus aperture beginning
+ * at 25F00000. The aperture preserves bus addresses before hardware mirroring. */
+int nexus_v1_scene_upload_platform_palette(const uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *bus_aperture,
+    size_t aperture_size);
+
 /* Apply the four color selections at 06037F2C..06037F4A. */
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);

@@ -492,6 +492,36 @@ int nexus_v1_scene_platform_palette_requests(const uint8_t *ram, size_t size,
     return (int)count;
 }
 
+int nexus_v1_scene_upload_platform_palette(const uint8_t *ram, size_t size,
+    int verified, uint8_t *aperture, size_t aperture_size)
+{
+    Nexus_V1_PlatformPaletteRequest requests[16];
+    int count;
+    unsigned bank, mode, width;
+    if (!ram || size != 0x100000U || !verified || !aperture || aperture_size != 0x3000U)
+        return 0;
+    count = nexus_v1_scene_platform_palette_requests(ram, size, verified, requests, 16);
+    if (count < 0) return 0;
+    /* 0608D848 with r4=32 extracts the high sprite palette bank bits. */
+    bank = (bus_word(ram + 0x96168U) >> 12U) & 7U;
+    mode = (bus_word(ram + 0x95286U) >> 12U) & 3U;
+    width = mode == 2U ? 4U : 2U;
+    /* SH-2 longword reads require alignment. Reject before changing output. */
+    for (int i = 0; i < count; ++i) {
+        size_t source = requests[i].source_address - 0x06000000U;
+        size_t dest = bank * (width == 4U ? 0x400U : 0x200U) +
+            requests[i].color_index * width;
+        if ((source & (width - 1U)) || dest + width > aperture_size) return 0;
+    }
+    for (int i = 0; i < count; ++i) {
+        size_t source = requests[i].source_address - 0x06000000U;
+        size_t dest = bank * (width == 4U ? 0x400U : 0x200U) +
+            requests[i].color_index * width;
+        memcpy(aperture + dest, ram + source, width);
+    }
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_init_platform_color_selections(uint8_t *ram, size_t size,
     int verified)
 {

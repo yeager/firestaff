@@ -5115,3 +5115,10 @@ source order. A SH-2 comparison checks the shadow and upload requests
 with the original table and two additional table patterns. The upload
 function is intercepted in this comparison. Palette hardware writes
 and the remainder of 0603851C remain separate integration work.
+
+The platform palette uploader now projects 06085928 into a raw bus
+aperture beginning at 25F00000. Five SH-2 comparisons cover color modes
+and sprite palette banks. The 32-bit mode case uses aligned source
+entries. The comparison uses ordinary mapped memory, so hardware
+mirroring and the transfer into the runtime CRAM image remain separate
+integration steps.
