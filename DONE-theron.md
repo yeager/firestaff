@@ -16805,3 +16805,9 @@ $4ECF with zero position changes. The US regional address audit remains open.
 Original US media tests traverse the three regional outline descriptors and
 combined setup to $4F0B. Original JP tests cover the direct bitmap prefix.
 Strict replay reached JP $DB02 and US $4F0B with zero position changes.
+
+## 2026-12-21 — JP bitmap and BRAM renderer preflight
+
+Original-media tests cover the JP $BA4A bitmap prefix and the regional
+BRAM renderer preflight. Strict replay reached JP $B8DF and US $4F0B
+with zero position changes.

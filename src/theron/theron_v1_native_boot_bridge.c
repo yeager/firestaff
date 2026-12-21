@@ -5,6 +5,7 @@
 #include "theron_v1_startup_low_us_bat_dispatch.h"
 #include "theron_v1_startup_low_us_bat_loop.h"
 #include "theron_v1_startup_low_us_draw.h"
+#include "theron_v1_startup_low_jp_draw.h"
 #include "theron_v1_startup_low_us_bat.h"
 #include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_native_stage_343f.h"
@@ -167,7 +168,7 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_restore, startup_low_us_resume, startup_low_us_advanced;
     bool startup_low_us_collision_far;
     bool startup_low_us_next_inline;
-    bool startup_low_us_draw_active;
+    bool startup_low_us_draw_active, startup_low_jp_draw_active;
     bool startup_ba_dispatch;
     uint16_t startup_ba_dispatch_target;
     bool startup_ground_glyph_active, startup_ground_glyph_loop, startup_ground_return;
@@ -1462,7 +1463,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             goto invalid;
         }
         if (r==THERON_START_FAR_CALLEE) {
-            if (b->startup_low_us_restore &&
+            if (b->startup_far_source.jp && c.core.pc==0x4a93u) {
+                b->startup_low_jp_draw_active=true;
+                b->startup_phase=START_IDLE;
+            }
+            else if (b->startup_low_us_restore &&
                 (c.core.pc==0x4a99u || c.core.pc==0xd13fu)) {
                 b->startup_low_us_draw_active=true;
                 b->startup_phase=START_IDLE;
@@ -3418,6 +3423,31 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             h->cpu.pc==0x5e7bu && h->cpu.sp==0xe8u &&
             lus_render_finish_frame(&h->bus,&h->cpu))
             b->startup_low_us_resume=true;
+        /* The second JP outline calls the direct bitmap through $DB02.
+         * Leave the real JSR to the far gateway, then execute the bitmap
+         * prefix under its retained synthetic return frame. */
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
+            b->startup_low_jp_resume && h->cpu.pc==0xdb02u &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.sp==0xeeu && gr_low_jp_return_outer(&h->bus)) {
+            b->startup_low_jp_resume=false;
+            b->startup_saved_mpr6=h->bus.mpr[6];
+            b->startup_phase=START_FAR;
+            if (!step_startup_scene(b,&q)) return boundary(b,0);
+            return q;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_low_jp_draw_active &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (!ljdt_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            if (h->cpu.pc==0xba4au) b->startup_low_jp_draw_active=false;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_low_us_draw_active &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
@@ -4508,7 +4538,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
             const uint8_t code[]={0xa9,4,0x20,0xdd,0x45,0x2c,0x0e,0xa6,0xbb,0x60};
             if (h->bus.mpr[0]!=0xff || h->bus.mpr[1]!=0xf8 ||
-                h->bus.mpr[3]!=0x6f || h->bus.mpr[5]!=0x70 ||
+                h->bus.mpr[3]<0x68u || h->bus.mpr[3]>0x87u || h->bus.mpr[5]!=0x70 ||
                 h->bus.mpr[7]!=0 || !startup_jp_eq(&h->bus,0x4036,0x4a))
                 return boundary(b,0);
             for(unsigned i=0;i<sizeof frame;i++)

@@ -2700,6 +2700,59 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(n<4000000u && direct==1 && returns==1 &&
                     ph->cpu.sp==0xe7u && ph->bus.mpr[6]==0x69u);
+                /* Return through $D9C1 and the enclosing trampoline. Select
+                 * the nonempty branch using live RAM inputs, then execute
+                 * the $DB02 far call and its distinct $4A93 bitmap prefix. */
+                unsigned gateway=0,bitmap=0;
+                n=0;
+                while(ph->cpu.pc!=0xba4au && n++<10000u) {
+                    /* The enclosing $D961 inline helper owns the saved
+                     * one-byte descriptor $86. This fixture starts below
+                     * that call, so seed its shadow stack before returning. */
+                    if(ph->cpu.pc==0xd9c1u) {
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x2301,0));
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x2302,0x86));
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x2303,1));
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x20d6,4));
+                    }
+                    if(ph->cpu.pc==0xdae9u) {
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x20ba,1));
+                        ph->cpu.x=0;
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x29b3,0));
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x29bb,0));
+                        assert(theron_v1_scene_cold_bus_write(&ph->bus,0x2963,0));
+                    }
+                    if(ph->cpu.pc==0xdb02u) ++gateway;
+                    if(ph->cpu.pc==0x4a93u) ++bitmap;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP direct bitmap stop pc=%04x sp=%02x n=%u rr=%d gateway=%u bitmap=%u mpr6=%02x\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr,gateway,bitmap,ph->bus.mpr[6]);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<10000u && gateway==1 && bitmap==1 &&
+                    ph->cpu.sp==0xe7u && ph->bus.mpr[6]==0x6au &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x4aa6)==1 &&
+                    startup_read(&(StartupBus){&ph->bus,false},0x4aa7)==0x48);
+                /* The $4A93 caller enters the shared bitmap with a
+                 * different saved pointer and bank. Follow the clocked
+                 * transfer and inline decoder through the first rectangle. */
+                unsigned transfers=0,rectangles=0;
+                n=0;
+                while(ph->cpu.pc!=0xba74u && n++<10000u) {
+                    if(ph->cpu.pc==0xba4au) ++transfers;
+                    if(ph->cpu.pc==0xb8c3u) ++rectangles;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP bitmap resume stop pc=%04x sp=%02x n=%u rr=%d mpr6=%02x\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr,ph->bus.mpr[6]);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<10000u && transfers==1 && rectangles==1 &&
+                    ph->cpu.sp==0xe6u && ph->bus.mpr[6]==0x6au &&
+                    startup_jp_stack_word(&ph->bus,0x2001,0x4aa5));
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));

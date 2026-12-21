@@ -4237,3 +4237,6 @@ game-driven save and reload from a cold launch.
 
 Continue the JP $DB02 and US $4F0B source handoffs. Verify interactive
 native movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP $B8DF and US $4F0B boundaries. Verify interactive native
+movement and game-driven persistent save and reload from a cold launch.

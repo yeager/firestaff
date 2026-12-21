@@ -260,6 +260,26 @@ static void region(const char *track,bool jp)
  assert(h.cpu.pc==(jp ? 0x4a14 : 0x49d1) && h.cpu.sp==0xc5 &&
         read_at(&h.bus,0x21c8)==0x13 && read_at(&h.bus,0x21c9)==0x22 &&
         read_at(&h.bus,0x20ff)==0x35);
+ /* Regional first renderer: JP clears four bytes through its live
+  * pointer and advances it; US reaches its distinct nested service. */
+ write_at(&h.bus,0x476a,0);write_at(&h.bus,0x476b,0x26);
+ for(unsigned i=0;i<4;i++) write_at(&h.bus,(uint16_t)(0x2600+i),0xaa);
+ n=0;
+ while(h.cpu.pc!=(jp ? 0x4a37 : 0x49db) && n++<60)
+  assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+ assert(h.cpu.pc==(jp ? 0x4a37 : 0x49db) && h.cpu.sp==0xc5);
+ if(jp) {
+  for(unsigned i=0;i<4;i++) assert(read_at(&h.bus,(uint16_t)(0x2600+i))==0);
+  assert(read_at(&h.bus,0x20fa)==4 && read_at(&h.bus,0x20fb)==0x26);
+  /* The zero-count branch leaves the indirect destination untouched. */
+  h.cpu=(TheronV1ColdCpu){.pc=0x4a14,.sp=0xc5};
+  write_at(&h.bus,0x20ff,0);write_at(&h.bus,0x2600,0xaa);
+  n=0;
+  while(h.cpu.pc!=0x4a37 && n++<20)
+   assert(theron_v1_startup_bram_message_step(&h.bus,&h.cpu,&cycles) && cycles);
+  assert(h.cpu.pc==0x4a37 && read_at(&h.bus,0x2600)==0xaa &&
+         read_at(&h.bus,0x20fa)==0 && read_at(&h.bus,0x20fb)==0x26);
+ }
  /* At the exact upper limit the renderer returns carry set without
   * entering the service. The point wrapper restores all four bytes. */
  h.cpu=(TheronV1ColdCpu){.pc=0x4800,.sp=0xd1};
