@@ -10546,9 +10546,12 @@ static int dm2_runtime_process_moverec_timer(
               DM2_SQUARE_FLOOR ||
           dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) !=
               DM2_V1_RECORD_HANDLE_NULL)) ||
+        /* SKULLWIN/c_moverec.cpp:965-984 moves a DB4 with CAII byte 0xff
+         * before optionally allocating its first slot at the destination. */
         (record_handle != (int16_t)0xffff &&
-         (!(record = dm2_v1_record_pool_address_mut(
-                &rt->record_pools, record_handle)) || record[5] == 0xffu))) {
+         !(record = dm2_v1_record_pool_address_mut(
+               &rt->record_pools, record_handle)))) {
+        moverec_failure_stage = 6;
         goto moverec_rollback;
     }
 
