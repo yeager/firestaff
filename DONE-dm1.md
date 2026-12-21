@@ -9731,6 +9731,14 @@ and the covered upper row to reach `(21,3,E)` at tick32724. HP stayed
 owners. No pose or resource write was used. Door74 and the RA Key
 remain open from this corridor exit.
 
+A later opt-in original-media replay used ordinary source movement from
+that corridor exit to the adjacent northwest waypoint `(8,0,E)` at
+tick32774. The live and terrain planners both admitted this target;
+the original group75 had occupied the initially chosen `(7,0)` goal.
+HP was `37/46/8` after ordinary regeneration, and the chest and Green
+Gem retained unique owners. No pose or resource write was used.
+The northwest secret, Skeleton Stair and Door74 remain open.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the

@@ -1443,6 +1443,34 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
                fprintf(stderr,"Map8 CHEST_FIREBALL_EXIT complete GT%u HP%u/%u/%u\n",
                 s->world.gameTick,s->world.party.champions[0].hp.current,
                 s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+               if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_NW_ENTRY")){
+                int live=dm1fd_plan_square(s,map,8,0,NULL,0);
+                int terrain=dm1fd_plan_square(s,map,8,0,NULL,1);
+                int doorLive=dm1fd_plan_square(s,map,14,19,NULL,0);
+                int doorTerrain=dm1fd_plan_square(s,map,14,19,NULL,1);
+                fprintf(stderr,"Map8 CHEST_NW_ENTRY plan live%d terrain%d Door74 live%d terrain%d group74map%d group75map%d group77map%d GT%u\n",
+                 live,terrain,doorLive,doorTerrain,
+                 locate_group(s,74,NULL,NULL,NULL),locate_group(s,75,NULL,NULL,NULL),
+                 locate_group(s,77,NULL,NULL,NULL),s->world.gameTick);
+                int reached=live&&dm1fd_walk_to_square(s,map,8,0);
+                fprintf(stderr,"Map8 CHEST_NW_ENTRY reached%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+                 reached,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+                 s->world.gameTick,s->world.party.champions[0].hp.current,
+                 s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+                if(!reached){
+                 fprintf(stderr,"Map8 CHEST_NW_ENTRY blocked live%d terrain%d\n",
+                  dm1fd_plan_square(s,map,8,0,NULL,0),dm1fd_plan_square(s,map,8,0,NULL,1));
+                 for(int gi=70;gi<=77;gi++){
+                  int gx=-1,gy=-1,gm=locate_group(s,gi,&gx,&gy,NULL);
+                  if(gm==map)fprintf(stderr,"Map8 CHEST_NW_ENTRY group%d at%d,%d hp%u\n",
+                   gi,gx,gy,s->world.things->groups[gi].health[0]);
+                 }
+                }
+                FD_REQUIRE(reached&&pose(s,map,8,0,s->world.party.direction)&&
+                 dm1iron_party_alive(s)&&dm1cavern_owners(s,0x2405u)==1&&
+                 dm1cavern_owners(s,0x2848u)==1,
+                 "ordinary source movement reaches the northwest approach with chest and Green Gem alive");
+               }
               }
              }
             }
