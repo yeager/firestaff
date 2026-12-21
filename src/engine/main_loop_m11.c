@@ -14362,6 +14362,19 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(
             }
         }
     }
+    /* Preserve the usual directional priority, then include custom bindings
+     * outside the physical keys listed above for held Nexus movement. */
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
+        for (i = 0; i < M11_NEXUS_MOTION_BINDING_COUNT; ++i) {
+            int sc = M11_NexusMotionBindingScancode(i);
+            if (sc > SDL_SCANCODE_UNKNOWN && sc < count && keys[sc]) {
+                M12_MenuInput input = M11_NexusMovementInputFromScancode(sc);
+                if (input == M12_MENU_INPUT_NONE)
+                    input = m11_motion_input_from_scancode((SDL_Scancode)sc);
+                if (input != M12_MENU_INPUT_NONE) return input;
+            }
+        }
+    }
     return M12_MENU_INPUT_NONE;
 }
 

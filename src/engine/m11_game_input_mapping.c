@@ -1,4 +1,5 @@
 #include "main_loop_m11.h"
+#include "input_remap_m11.h"
 #include "nexus_v1_movement.h"
 #include "theron_v1_host_pad_adapter.h"
 
@@ -199,6 +200,19 @@ M12_MenuInput M11_NexusStartupMenuInputFromScancode(int scancode,
         default:
             return M12_MENU_INPUT_NONE;
     }
+}
+
+int M11_NexusMotionBindingScancode(int index)
+{
+    static const int actions[] = {
+        M11_ACTION_MOVE_FORWARD, M11_ACTION_MOVE_BACKWARD,
+        M11_ACTION_TURN_LEFT, M11_ACTION_TURN_RIGHT,
+        M11_ACTION_STRAFE_LEFT, M11_ACTION_STRAFE_RIGHT
+    };
+    if (index < 0 || index >= (int)(sizeof(actions) / sizeof(actions[0])) * 2)
+        return SDL_SCANCODE_UNKNOWN;
+    return index % 2 ? M11_Input_GetSecondaryScancode(actions[index / 2]) :
+                       M11_Input_GetScancode(actions[index / 2]);
 }
 
 M12_MenuInput M11_NexusMovementInputFromScancode(int scancode)
