@@ -39,11 +39,16 @@ select image 22. Its 32×32 source image and palette are checked byte for byte
 against the uploaded data. The records retain their separate 28×28 fields.
 Projection, allocation lifetime and draw submission remain unbound.
 
-The live texture placement decoder reads coordinates, offsets, image selection
-and rotation from the S1F slot prefix. It obtains the extents from the indexed
-source record, as the reconstructed slot prefix does not carry those fields.
+The live texture placement decoder reads coordinates, offsets, image selection,
+rotation and extents from the S1F slot prefix.
 The live upload helper uses that slot's image selector for the Structure2
 upload. Its caller owns the verified snapshot and slot association.
-The LEV08 regression checks both source records and changes the reconstructed
-slot to verify that live selectors are preserved. A captured LEV08 slot and
-its draw submission still need independent verification.
+An isolated Ymir run redirected the disc's LEV01 directory entry to the
+unaltered retail LEV08 extent. The resulting high work-RAM dump has SHA-256
+`e395e3eae867b650afd0021563794abbf914902a056bcac1f45c64fc1d78086f`.
+Ymir reported heap corruption after writing the dump. The dump confirms slots
+23 and 24, including their 28×28 extents. Set
+`FIRESTAFF_NEXUS_SLOT_LEVEL08_RAM` to that dump for the pinned regression.
+The test also changes the live image selector and checks the corresponding
+retail image and palette upload. Projection and draw submission remain
+unverified.

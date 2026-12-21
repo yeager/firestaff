@@ -35,6 +35,55 @@ static uint32_t longword(const uint8_t *p)
     return (word(p) << 16) | word(p + 2);
 }
 
+static int check_texture_slots_capture(void)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08_RAM");
+    const char *level_path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
+    uint8_t *ram = NULL, *dgn = NULL, *vram = NULL;
+    uint32_t level, slots, records, first, count, section;
+    int ok = 0;
+    if (!path) return 1;
+    if (!level_path || !(ram = read_file(path, 0x100000)) ||
+        !(dgn = read_file(level_path, 303104)) ||
+        hash_bytes(ram, 0x100000) != UINT64_C(0x771b5f84d4f78f6e) ||
+        hash_bytes(dgn, 303104) != UINT64_C(0x48eb598f0abaa771) ||
+        !nexus_v1_scene_slot_layout(dgn, 303104, &first, &count) ||
+        first != 19 || count != 47) goto done;
+    level = longword(ram + 0x6457c);
+    if (level != 0x060c8000u) goto done;
+    slots = longword(ram + (level - 0x06000000u) + 0x28);
+    records = longword(ram + (level - 0x06000000u) + 0x34);
+    if (slots != 0x06064dd4u || records != 0x060d6a78u) goto done;
+    section = word(dgn + 0x14) * 2048u;
+    for (unsigned i = 4; i <= 5; ++i) {
+        const uint8_t *slot = ram + (slots - 0x06000000u) + (first + i) * 20u;
+        Nexus_V1_FloorTexturePlacement p;
+        if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &p) ||
+            p.grid_x != 41 || p.grid_z != 17 + i || p.image_id != 22 ||
+            p.width != 28 || p.height != 28 || p.rotation ||
+            p.offset_x || p.offset_z) goto done;
+    }
+    {
+        const uint8_t *slot = ram + (slots - 0x06000000u) + (first + 4u) * 20u;
+        uint8_t descriptor[10], changed[20];
+        Nexus_V1_FloorTexturePlacement p;
+        memcpy(changed, slot, sizeof(changed));
+        changed[6] = 21;
+        vram = calloc(1, 0x80000u);
+        if (!vram || !nexus_v1_floor_texture_upload_live(dgn, 303104, 1, 4,
+                changed, 0x10000, 0x40000, 0, vram, 0x80000, descriptor, &p) ||
+            p.image_id != 21 || word(descriptor + 6) != 16 ||
+            memcmp(vram + 0x10000, dgn + section + 0x76bc, 512) ||
+            memcmp(vram + 0x40200, dgn + section + 0x769c, 32)) goto done;
+    }
+    ok = 1;
+done:
+    free(vram);
+    free(dgn);
+    free(ram);
+    return ok;
+}
+
 static int check_texture_level(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_SLOT_LEVEL08");
@@ -65,13 +114,14 @@ static int check_texture_level(void)
         slot[0] = record[0]; slot[1] = record[7];
         slot[2] = record[1]; slot[3] = record[2];
         memcpy(slot + 4, record + 3, 4);
+        slot[8] = record[8]; slot[9] = record[9];
         if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live) ||
             live.grid_x != p.grid_x || live.grid_z != p.grid_z ||
             live.image_id != p.image_id || live.rotation != p.rotation ||
             live.width != p.width || live.height != p.height) goto done;
-        slot[4] = 7; slot[6] = 21;
+        slot[4] = 7; slot[6] = 21; slot[8] = 24;
         if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live) ||
-            live.offset_x != 7 || live.image_id != 21) goto done;
+            live.offset_x != 7 || live.image_id != 21 || live.width != 24) goto done;
         slot[1] = 3;
         if (nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live)) goto done;
         if (i == 4) {
@@ -87,6 +137,7 @@ static int check_texture_level(void)
                 memcmp(vram + 0x10000, dgn + section + 0x78dc, 512) ||
                 memcmp(vram + 0x40220, dgn + section + 0x78bc, 32)) goto done;
             slot[1] = record[7]; slot[4] = record[3]; slot[6] = record[5];
+            slot[8] = record[8];
             memset(vram, 0, 0x80000u);
             if (!nexus_v1_floor_texture_upload_live(dgn, 303104, 1, i, slot,
                     0x10000, 0x40000, 0, vram, 0x80000, descriptor, &bound) ||
@@ -121,6 +172,7 @@ done:
 
 int main(void)
 {
+    if (!check_texture_slots_capture()) return 1;
     const char *level_path = getenv("FIRESTAFF_NEXUS_LIVE_LEVEL01");
     const char *ram_path = getenv("FIRESTAFF_NEXUS_LIVE_LEVEL01_RAM");
     uint8_t *dgn, *ram;
