@@ -461,6 +461,9 @@ the owned image. The desktop input dispatcher is still unbound.
 The active-row probe checks the leader projection against the MAGIC
 window capture. The gameplay scene regression compares owned input with
 the direct row operation using the captured row and a staged scene image.
+The `nexus_magic_active_row_capture` test also checks all four leader
+positions against hash-pinned retail WRAM captures. Set
+`FIRESTAFF_NEXUS_LEADER_RAM_DIR` to their directory to run it.
 
 `nexus_v1_magic_composer_row_submit` applies a C press edge to the row
 and the event queue. A full queue leaves the row unchanged. The event
