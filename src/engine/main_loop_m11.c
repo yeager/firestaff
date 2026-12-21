@@ -12207,6 +12207,9 @@ static void m11_write_autotest_runtime_probe(const char* path,
     int drawableWidth = 0;
     DM2_V1_RuntimeFrameOwnershipReceipt dm2FrameOwnership = { 0 };
     DM2_V1_ViewportM11FrameReceipt dm2M11FrameReceipt = { 0 };
+    TheronV1NativeSnapshot theronSnapshot = { 0 };
+    TheronV1NativeFrontend *theronNative = NULL;
+    bool theronSnapshotValid = false;
     int drawableHeight = 0;
     if (!path || path[0] == '\0') {
         return;
@@ -12234,6 +12237,11 @@ static void m11_write_autotest_runtime_probe(const char* path,
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
             csbAmigaLanguageIndex = (int)profile->amiga_language_index;
         }
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        theronNative = M11_GameView_TheronNative(gameView);
+        theronSnapshotValid = theron_v1_native_frontend_snapshot(theronNative,
+                                                                 &theronSnapshot);
     }
     if (gameView && gameView->dm1FmtownsStartupReceiptValid &&
         dm1_v1_fmtowns_startup_receipt_is_native(
@@ -12296,6 +12304,7 @@ static void m11_write_autotest_runtime_probe(const char* path,
             "  \"sourceId\": \"%s\",\n"
             "  \"csbAmigaLanguageIndex\": %d,\n"
             "  \"bootAssetMd5\": \"%s\",\n"
+            "  \"theronNative\": {\"session\": %d, \"gameStarted\": %d, \"gameplayReady\": %d, \"snapshotValid\": %d, \"cpuValid\": %d, \"phaseValid\": %d, \"phase\": %u, \"pc\": %u, \"sp\": %u, \"irqActive\": %d, \"boundary\": %d, \"failed\": %d},\n"
             "  \"dm1FmtownsStartup\": {\"program\": \"%s\", \"programMd5\": \"%s\", \"menuSelectsProgram\": %d},\n"
             "  \"dm2Startup\": {\"platform\": %d, \"movieActive\": %d, \"movieComplete\": %d, \"movieRejected\": %d, \"movieFrame\": %u},\n"
             "  \"dm2RuntimeFrame\": {\"accepted\": %d, \"realAssets\": %d, \"noCoreFallbacks\": %d, \"fallbackDraws\": %d},\n"
@@ -12322,6 +12331,18 @@ static void m11_write_autotest_runtime_probe(const char* path,
             gameView ? gameView->sourceId : "",
             csbAmigaLanguageIndex,
             startupReceipt.bootAssetMd5,
+            theronNative != NULL,
+            theron_v1_native_frontend_game_started(theronNative),
+            theron_v1_native_frontend_gameplay_ready(theronNative),
+            theronSnapshotValid,
+            theronSnapshot.cpu_valid,
+            theronSnapshot.phase_valid,
+            (unsigned)theronSnapshot.phase,
+            (unsigned)theronSnapshot.cpu.pc,
+            (unsigned)theronSnapshot.cpu.sp,
+            theronSnapshot.irq_active,
+            theronSnapshot.boundary,
+            theronSnapshot.failed,
             dm1FmtownsProgram,
             dm1FmtownsProgramMd5,
             dm1FmtownsMenuSelectsProgram,

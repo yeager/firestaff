@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Expose native Theron runtime snapshots in the diagnostic probe and extend live glyph coverage.
+
 - Extend native Theron selected far-gateway coverage. Strict gameplay remains partial.
 
 - Extend native Theron selected glyph return coverage. Strict gameplay remains partial.

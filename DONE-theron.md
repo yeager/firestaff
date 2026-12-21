@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — expose the native runtime snapshot
+
+The runtime probe reports the native session, CPU phase, PC, stack and
+gameplay readiness. Original-media debug launches validate the snapshot
+for JP and US. Strict replay remains at JP $45DD and US $A319 with zero
+position changes.
+
 ## 2026-12-21 — validate the live JP far gateways
 
 Original-media tests cover the selected JP far gateways. Strict replay

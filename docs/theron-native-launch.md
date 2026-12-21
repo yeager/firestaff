@@ -2,6 +2,11 @@
 
 ## Current verification status
 
+The `theronNative` runtime-probe object reports native session ownership,
+CPU phase, PC, stack and gameplay readiness. Original-media debug launches
+validate this snapshot in both regions. Strict replay remains at JP $45DD
+and US $A319 with zero position changes.
+
 Original-media tests cover the selected JP far gateways. Strict replay
 reaches JP $45DD at frame 3380 and US $A319 at frame 3143 with zero
 position changes. The SDL keyboard route diagnostic reports no loaded

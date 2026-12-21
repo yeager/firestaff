@@ -4438,6 +4438,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The live first display returns to its glyph JSR with the
+         * $D1CD frame still below the current stack pointer. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_scene_active &&
+            !b->borrowed_game_irq && !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xd1e8u && h->cpu.sp==0xe3u &&
+            h->bus.mpr[5]==0x70u && lus_live_finish_outer(&h->bus) &&
+            gr_code(&h->bus,0xd1e8u,(const uint8_t[]){0x20,0x60,0x5e},3)) {
+            uint8_t prior=h->cpu.p;
+            if(!gr_jsr(&h->bus,&h->cpu,0x5e60u)) return boundary(b,0);
+            b->previous=prior;
+            b->remaining=7u*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         /* The first display wrapper can revisit the shared glyph body
          * after the optional address glyph returns. Its saved registers
          * and enclosing inline frame remain live below $A11D. */
@@ -4549,6 +4563,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             h->cpu.pc==0x5e7bu && h->cpu.sp==0xe8u &&
             lus_render_finish_frame(&h->bus,&h->cpu))
             b->startup_low_us_resume=true;
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp && b->startup_phase==START_IDLE &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0x4622u && h->cpu.sp==0xebu && h->bus.mpr[6]==0x6cu &&
+            gr_word(&h->bus,0x21ec,0x306au) &&
+            gr_word(&h->bus,0x21ed,0xdb30u) && gr_word(&h->bus,0x21ef,0x4577u)) {
+            b->startup_saved_mpr6=0x6au;
+            b->startup_low_jp_resume=false;
+            b->startup_phase=START_RESTORE;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
@@ -4681,15 +4706,17 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
-        if (b->phase==BOOT_LOADED && b->startup_far_source.jp && b->startup_phase==START_IDLE &&
+        if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&
             !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master &&
-            h->cpu.pc==0x4622u && h->cpu.sp==0xebu && h->bus.mpr[6]==0x6cu &&
-            gr_word(&h->bus,0x21ec,0x306au) &&
-            gr_word(&h->bus,0x21ed,0xdb30u) && gr_word(&h->bus,0x21ef,0x4577u)) {
-            b->startup_saved_mpr6=0x6au;
-            b->startup_low_jp_resume=false;
-            b->startup_phase=START_RESTORE;
+            h->cpu.sp==0xf0u && h->cpu.pc>=0x4578u && h->cpu.pc<=0x459eu &&
+            h->bus.mpr[6]==0x6au && gr_word(&h->bus,0x21f1u,0xce5cu) &&
+            gr_word(&h->bus,0x21f3u,0x4577u) && gr_word(&h->bus,0x21f5u,0xcca9u)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!theron_v1_native_game_command_reference_restore_step(&h->bus,&h->cpu,true,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && b->startup_far_source.jp &&

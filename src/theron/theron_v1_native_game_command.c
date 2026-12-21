@@ -4779,6 +4779,18 @@ bool theron_v1_native_game_command_reference_restore_step(
         b->mpr[6]==0x6au && b->mpr[7]==0 && bytes(b,0x4036,(const uint8_t[]){0x50},1) &&
         bytes(b,0x21f1,low_us_outer,sizeof low_us_outer) &&
         bytes(b,0xce6d,(const uint8_t[]){0x20,0x0e,0xda,0x60},4);
+    /* The selected JP empty-slot loop consumes its $4577 synthetic
+     * return at $DBD4. The next reverse gateway resumes the $CE5A
+     * caller, with the enclosing mapper frame still live. */
+    static const uint8_t low_jp_outer[]={0x5c,0xce,0x77,0x45,0xa9,0xcc,
+        0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+    bool low_jp_outer_restore=jp && cpu && cpu->sp==0xf0u && b && b->bound &&
+        b->mpr[0]==0xffu && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+        b->mpr[3]>=0x68u && b->mpr[3]<=0x87u && b->mpr[5]==0x70u &&
+        b->mpr[6]==0x6au && b->mpr[7]==0 &&
+        bytes(b,0x21f1,low_jp_outer,sizeof low_jp_outer) &&
+        bytes(b,0xdbcf,(const uint8_t[]){0xa6,0xbb,0x9e,0x6f,0x29,0x60},6) &&
+        bytes(b,0xce5a,(const uint8_t[]){0x20,0xfb,0xd9,0x60},4);
     bool draw_restore=cpu && cpu->sp==0xd6u && selected_draw_outer(b,jp) &&
         bytes(b,0xce25u,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x85,0xbb},6);
     bool ground_second_outer_restore=cpu && cpu->sp==0xedu && b && b->bound &&
@@ -4835,7 +4847,7 @@ bool theron_v1_native_game_command_reference_restore_step(
         bytes(b,0xd183u,(const uint8_t[]){0x44,0x1d},2) &&
         bytes(b,0xd19du,(const uint8_t[]){0x44,0x03},2);
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
-        !((cpu->sp==0xe1u && command_far>=0) || low_outline || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || selected_jp || live_jp || live_outer || ground || ground_inline_restore || ground_second_restore || ground_second_outer_restore || draw_restore ||
+        !((cpu->sp==0xe1u && command_far>=0) || low_outline || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || low_jp_outer_restore || selected_jp || live_jp || live_outer || ground || ground_inline_restore || ground_second_restore || ground_second_outer_restore || draw_restore ||
           (cpu->sp==0xf4u && theron_v1_native_game_command_reference_gateway_frame(b,jp)) ||
           (cpu->sp==0xf0u && theron_v1_startup_scene_draw_frame(b,jp)) ||
           (cpu->sp==0xddu && (command_far==1 || command_far==2) && word(b,0x21deu,command_far==2?0xd107u:0xd0a9u) &&
@@ -4866,10 +4878,10 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 4: R(0x20d6,c.y); nz(&c,c.y); c.pc+=2; n=4; break;
     case 6:
         R((uint16_t)(0x22ffu+c.y),c.a);
-        if((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
+        if((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || low_jp_outer_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
         nz(&c,c.a); c.pc+=3; n=5; break;
     case 9:
-        if((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
+        if((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || low_jp_outer_restore) ? (!c.a || c.a>32u) : c.a!=length) return false;
         W((uint16_t)(base+0x20u),c.a); c.pc+=3; n=5; break;
     case 12: c.a=c.y; nz(&c,c.a); ++c.pc; n=2; break;
     case 13: c.p|=1u; ++c.pc; n=2; break;
@@ -4883,7 +4895,7 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 25: W(0x20d6,c.a); c.pc+=2; n=4; break;
     case 27: {
         R((uint16_t)(base+0x1cu),lo); R((uint16_t)(base+0x20u),v);
-        if(((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore) ? (!v || v>32u) : v!=length) ||
+        if(((selected_jp || live_jp || live_outer || low_us_bat_restore || low_us_outer_restore || low_us_final_restore || low_jp_outer_restore) ? (!v || v>32u) : v!=length) ||
            lo!=(uint8_t)(c.y-2u) || lo<v-1u) return false;
         /* Both ranges are in main RAM and do not overlap. Preflight reads
          * before modifying the stack or destination. */
@@ -4899,7 +4911,7 @@ bool theron_v1_native_game_command_reference_restore_step(
     case 38:
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),lo);
         R((uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),hi);
-        if((uint16_t)(lo|((uint16_t)hi<<8))!=(live_outer?0x4621u:live_jp?(word(b,0x21e6u,0xd184u)?0xd184u:0xd19eu):selected_jp?0xd15cu:low_outline?0xdae8u:low_us_bat_restore?0xdafbu:low_us_outer_restore?0xce6fu:low_us_final_restore?0xccbcu:draw_restore?(jp?0x4621u:0x4627u):ground_second_restore?(jp?0xc81cu:0xc82au):ground_inline_restore?(jp?0xc819u:0xc827u):ground?(jp?0xc810u:0xc81eu):c.sp==0xddu?(command_far==2?0xd107u:0xd0a9u):(c.sp==0xedu || c.sp==0xeau || c.sp==0xe1u)?(jp?0x4621u:0x4627u):
+        if((uint16_t)(lo|((uint16_t)hi<<8))!=(low_jp_outer_restore?0xce5cu:live_outer?0x4621u:live_jp?(word(b,0x21e6u,0xd184u)?0xd184u:0xd19eu):selected_jp?0xd15cu:low_outline?0xdae8u:low_us_bat_restore?0xdafbu:low_us_outer_restore?0xce6fu:low_us_final_restore?0xccbcu:draw_restore?(jp?0x4621u:0x4627u):ground_second_restore?(jp?0xc81cu:0xc82au):ground_inline_restore?(jp?0xc819u:0xc827u):ground?(jp?0xc810u:0xc81eu):c.sp==0xddu?(command_far==2?0xd107u:0xd0a9u):(c.sp==0xedu || c.sp==0xeau || c.sp==0xe1u)?(jp?0x4621u:0x4627u):
             c.sp==0xf0u?(jp?0xd8d1u:0xd8e4u):(jp?0xcc94u:0xcca7u)) ||
            !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;

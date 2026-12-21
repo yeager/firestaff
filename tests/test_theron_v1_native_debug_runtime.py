@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the native CLI session and clock diagnostics with complete media."""
+import json
 import os
 from pathlib import Path
 import re
@@ -145,6 +146,9 @@ def main():
                 env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
                            XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
                            SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+                probe = home / "runtime-probe.json"
+                if debug:
+                    env["FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"] = str(probe)
                 command = [sys.argv[1], "--game", "theron", "--theron-native", region,
                            "--data-dir", str(root), "--duration", "2"]
                 if debug:
@@ -164,6 +168,20 @@ def main():
                     print(run.stdout[-8000:], file=sys.stderr)
                     print(f"FAIL: {region} debug={debug}, exit={run.returncode}", file=sys.stderr)
                     return 1
+                if debug:
+                    try:
+                        native = json.loads(probe.read_text())["theronNative"]
+                        valid = (native["session"] == 1 and native["snapshotValid"] == 1
+                                 and native["cpuValid"] == 1 and native["phaseValid"] == 1
+                                 and 0 <= native["pc"] <= 0xffff
+                                 and 0 <= native["sp"] <= 0xff
+                                 and not native["failed"]
+                                 and (not native["gameplayReady"] or native["gameStarted"]))
+                    except (OSError, ValueError, KeyError, TypeError):
+                        valid = False
+                    if not valid:
+                        print(f"FAIL: {region} native runtime snapshot", file=sys.stderr)
+                        return 1
             print(f"PASS: {region} native session and debug clock gate")
             home = Path(tmp) / (region + "-probe")
             home.mkdir()
