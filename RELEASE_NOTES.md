@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
+
 - Honor configured CSB movement keys during keydown and held movement.
 
 - Synchronize native DM1 PC 3.4 multilingual footprints and scent decay.

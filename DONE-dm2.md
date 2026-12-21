@@ -2368,6 +2368,15 @@ source right-panel refresh cadence and other platforms remain unverified.
 
 ## DM2 DOS cursor ownership correction (2026-12-19)
 
+The DOS EN SKSAVE2 empty-flask regression now clicks the selected hero's
+body slot 2 through the DOS inventory input event 30. The source fit gate
+rejects the placement with ignored input; cursor, equipment, hero snapshot
+and raw/pool DB8 bytes remain unchanged. The fixture moves the original
+saved flask into the cursor in memory before the click. The same pointer
+fixture opens the modal inventory through the portrait and closes it through
+the overlapping source event-11 return rectangle; both transitions follow
+the runtime's selected hero.
+
 Viewport floor pickup now places the detached object in the cursor for all
 editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
 cursor field follows that object. The Mac original-media floor and linked

@@ -4589,7 +4589,14 @@ hero hand slot; the original DOS backup tests one occupied pickup. A further
 DOS SKSAVE2 private-candidate runtime test verifies that original empty
 flask `0x2000` fails the source fit gate for body slot 2 with no cursor,
 slot, hero, snapshot or DB8 mutation; original GDAT admits backpack slot 13.
-The corresponding M11 body-slot pointer route remains unverified. A further
+The M11 body-slot pointer regression now confirms the same rejected placement
+leaves the cursor, equipment, hero snapshot and DB8 bytes unchanged. The
+fixture moves the original saved flask into the cursor in memory; natural
+acquisition of that flask, other body-slot fit cases and a full DOS inventory
+pixel comparison remain unverified. Other-hero hand clicks still use RAW4
+rectangle fallbacks where broad source return headers overlap their PC input
+zones; compare the exact original input priority before replacing that route.
+A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens
 from that equipped DB9 item and detaches its children to `v1e095c[8]`;

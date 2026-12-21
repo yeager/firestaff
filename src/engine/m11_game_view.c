@@ -3377,41 +3377,67 @@ static unsigned m11_dm2_mac_source_word(const uint8_t *p)
     return ((unsigned)p[0] << 8u) | p[1];
 }
 
-/* SKProject v1d653c.dat supplies rectangle IDs d1-d8 for the other
- * champions' hand slots, followed by 1fb-218 for the selected hero's 30
- * CHARSHEET slots. UI event indices are those table ordinals; the dispatcher
- * forwards event 20+ordinal to DM2_CLICK_ITEM_SLOT(event-20). */
+/* SKProject v4 skuievnt.cpp dispatches inventory events 20..65 as
+ * DM2_CLICK_ITEM_SLOT(event-20). The selected hero's 30 input rectangles
+ * differ from RAW4 image placements. The other heroes' hands retain the
+ * prior RAW4 fallback until overlapping return-header source order is proven. */
 static int m11_dm2_dos_inventory_slot_at_pointer(
     const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
     int *out_source_slot)
 {
-    static const uint16_t source_rects[46] = {
-        0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u, 0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u,
-        0x1fbu, 0x1fcu, 0x1fdu, 0x1feu, 0x1ffu, 0x200u, 0x201u, 0x202u,
-        0x203u, 0x204u, 0x205u, 0x206u, 0x207u, 0x208u, 0x209u, 0x20au,
-        0x20bu, 0x20cu, 0x20du, 0x20eu, 0x20fu, 0x210u, 0x211u, 0x212u,
-        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u,
+    static const uint16_t chest_rects[8] = {
         0x0e5u, 0x0e6u, 0x0e7u, 0x0e8u,
         0x0e9u, 0x0eau, 0x0ebu, 0x0ecu
+    };
+    static const uint16_t other_hand_rects[8] = {
+        0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u,
+        0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u
     };
     if (out_source_slot) *out_source_slot = -1;
     if (!profile || !out_source_slot ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
-    for (int slot = 0; slot < (int)(sizeof(source_rects) / sizeof(source_rects[0]));
-         ++slot) {
+    for (int slot = 0; slot < 8; ++slot) {
         DM2_V1_BootExpandedRectReceipt rect;
-        uint16_t chest_owner, chest_slots[8];
-        if (slot >= 38 && !dm2_v1_runtime_get_open_chest(
-                              &chest_owner, chest_slots)) break;
         memset(&rect, 0, sizeof(rect));
         if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, source_rects[slot], &rect) || !rect.valid ||
+                profile, other_hand_rects[slot], &rect) || !rect.valid ||
+            rect.rect.x < 0 || rect.rect.y < 0 ||
+            rect.rect.w <= 0 || rect.rect.h <= 0) continue;
+        if (x >= rect.rect.x && y >= rect.rect.y &&
+            x < rect.rect.x + rect.rect.w &&
+            y < rect.rect.y + rect.rect.h) {
+            *out_source_slot = slot;
+            return 1;
+        }
+    }
+    {
+        DM2_V1_DungeonInputOwner owner;
+        DM2_V1_DungeonInputReceipt route;
+        if (dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+            dm2_v1_dungeon_input_owner_route_pc_view(&owner,
+                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                (int16_t)x, (int16_t)y, button_mask,
+                NULL, NULL, &route) && route.accepted &&
+            route.event_index >= 28u && route.event_index <= 57u) {
+            *out_source_slot = (int)route.event_index - 20;
+            return 1;
+        }
+    }
+    for (int slot = 38; slot < 46; ++slot) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        uint16_t chest_owner, chest_slots[8];
+        if (!dm2_v1_runtime_get_open_chest(
+                &chest_owner, chest_slots)) break;
+        memset(&rect, 0, sizeof(rect));
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, chest_rects[slot - 38], &rect) || !rect.valid ||
             rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
             rect.rect.h <= 0) continue;
         /* Chest panel RAW4 expanded origins use doubled screen coordinates. */
-        if (slot >= 38) { rect.rect.x /= 2; rect.rect.y /= 2; }
+        rect.rect.x /= 2;
+        rect.rect.y /= 2;
         if (x >= rect.rect.x && y >= rect.rect.y &&
             x < rect.rect.x + rect.rect.w &&
             y < rect.rect.y + rect.rect.h) {
@@ -58814,6 +58840,25 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            /* SPX v4 skuievnt.cpp:811-821 maps inventory event 0x0b
+             * to INTERFACE_CHAMPION(4), returning to the viewport. */
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 11u &&
+                dm2_v1_runtime_select_status_champion(-1)) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;
@@ -59583,6 +59628,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                      profile->platform == DM2_PLATFORM_PC_FR) &&
                     dm2_v1_runtime_select_status_champion(
                         (int)input_receipt.event_index - 7)) {
+                    /* SPX v4 skchamp.cpp:754-808 INTERFACE_CHAMPION
+                     * toggles glbChampionInventory through this portrait
+                     * event. The modal M11 panel must follow that owner. */
+                    state->inventoryPanelActive =
+                        dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+                    state->inventorySelectedSlot =
+                        state->inventoryPanelActive ? 0 : -1;
+                    state->mapOverlayActive = 0;
                     m11_sync_dm2_state_from_runtime(state);
                     return M11_GAME_INPUT_REDRAW;
                 }
