@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Draw each enchanted DM2 FM Towns hero’s aura in the formation pass.
+
 - Correct DM1 fake-wall scene scheduling and CSB Amiga inventory spell-area input.
 
 - Correct CSB Atari status-bar inventory clicks and DM1 PC closed fake-wall ornaments.
