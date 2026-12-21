@@ -1239,14 +1239,14 @@ as B, with only the Ruster fight resources supplied by the test. The route
 census before combat correctly stopped at Ruster and closed Door133; it was not
 evidence that B was unreachable after the required corridor encounter.
 
-A current local `m11_dm1_pc34_campaign_level10_east_plate_real` replay stops
-at this earlier candidate-B step, despite that historical passing trace. The
-party reaches `(25,26,W)` after the real Ruster and Door133, and the wall click
-at `(112,82)` is accepted, but fakewall `(20,28)` remains closed. The original
-square `(24,26)` has two same-face sensors in order: 615 (ornament 7, target
-`(0,0)`) then 424 (ornament 9, target `(20,28)`). Diagnostic logging was
-reverted. Verify the rendered ornament and source sensor-selection behavior
-before changing click coordinates or claiming a door-geometry regression.
+The current replay exposed a stale controller click at `(112,82)`: the source
+front ornament at sensor424 renders at viewport `(97,92)` with size `30x28`,
+so that pointer misses its material even though generic input is accepted.
+The controller now clicks `(112,139)`, including the 33-pixel top panel, and
+the original fakewall opens. The same source-material click reaches D button
+S351. Focused assisted original-media Level 9 D chamber, Level 10 east plate
+and Zoooom Door125 tests pass. This corrects controller input; the Ruster
+fight still uses test-only refills and does not prove a normal-resource route.
 
 The post-B probe then crossed the original hidden teleporter at `(2,30)` with
 ordinary movement and observed the party rotate 180 degrees after native tick

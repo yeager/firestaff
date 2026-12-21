@@ -10170,3 +10170,12 @@ remains unverified.
 The native PC 3.4 button frames now follow I34E C696 and F0675 scaling.
 The D1C click zone shares the rendered frame. The focused frame test and
 M11 syntax check passed on trv2. Interactive verification remains open.
+
+## PC 3.4 Level 9 wall-button route
+
+The original-media assisted Level 9 D chamber, Level 10 east plate, and
+Zoooom Door125 tests pass on the local build. The controller now clicks the
+source-rendered front ornament rather than a stale upper-wall coordinate.
+Sensor424 opens the original fakewall `(20,28)`, and D button S351 opens its
+target on the continued route. The Ruster encounter retains test-only
+resource refills; this does not establish a normal-resource campaign.

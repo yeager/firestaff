@@ -3681,7 +3681,9 @@ int main(void)
                     !dm1cavern_face(&state, approaches[i][2])) continue;
                 reached = 1;
                 M11_GameView_Draw(&state, frame, 320, 200);
-                if (dm1heal_click(&state, frame, 112, 82)) idle(&state, 2);
+                /* The PC34 front ornament is rendered at viewport y=92..119;
+                 * the C080 pointer includes the 33-pixel top panel. */
+                if (dm1heal_click(&state, frame, 112, 139)) idle(&state, 2);
                 fprintf(stderr, "CHEAT_RUSTER sensor424 click pose%d,%d,d%d target%02x\n",
                         state.world.party.mapX, state.world.party.mapY,
                         state.world.party.direction, *wall);
@@ -4021,7 +4023,7 @@ int main(void)
                                         state.world.things->sensors[351].targetMapY == 12,
                                         "D button S351 is the original cell0 sensor targeting fakewall1,12");
                                 M11_GameView_Draw(&state, frame, 320, 200);
-                                REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                                REQUIRE(dm1heal_click(&state, frame, 112, 139),
                                         "D button S351 accepts its ordinary rendered wall click");
                                 if (getenv(
                                         "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
