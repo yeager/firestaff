@@ -553,10 +553,13 @@ static int title_session_state0_call(void *context,
                 calls->session->menu.title_bin, calls->session->menu.title_size,
                 ram, size, 1, calls->vram, 0x80000U);
     case 0x0603f690: {
-        const Nexus_V1_TitleState0Event dispatch = {0x0602075c,21,0x06082d3c,0,3};
-        return calls->call && nexus_v1_title_initial_sound_record(calls->dm,
-            calls->dm_size, ram, size, 1, event->r4, event->r5) &&
-            calls->call(calls->context, &dispatch, ram, size);
+        int slot;
+        const Nexus_V1_TitleState0Event error = {0x06024084,0x06046a64,0x2b3,0,3};
+        if (!nexus_v1_title_initial_sound_record(calls->dm, calls->dm_size,
+                ram, size, 1, event->r4, event->r5) ||
+            !nexus_v1_title_initial_sound_enqueue(calls->dm, calls->dm_size,
+                ram, size, 1, &slot)) return 0;
+        return slot >= 0 || (calls->call && calls->call(calls->context, &error, ram, size));
     }
     case 0x06038d60:
         return nexus_v1_title_state2_fade(calls->dm, calls->dm_size, ram, size,

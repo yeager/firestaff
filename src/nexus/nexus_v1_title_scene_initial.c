@@ -946,6 +946,28 @@ int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
+int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot)
+{
+    uint8_t packet[8];
+    int result = -1;
+    if (!initial_separate(ram, ram_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)slot, sizeof(*slot)) ||
+        !nexus_v1_title_initial_sound_packet(dm, dm_size, ram, ram_size, verified,
+            packet, sizeof(packet))) return 0;
+    /* 0601FB8E searches for a word of FFFF, independently of the
+     * command-byte queue at 06079B50. */
+    for (unsigned i = 0; i < 64; ++i) {
+        uint8_t *entry = ram + 0x792ecU + 8U * i;
+        if (entry[0] != 0xffU || entry[1] != 0xffU) continue;
+        memcpy(entry, packet, sizeof(packet));
+        result = (int)i;
+        break;
+    }
+    *slot = result;
+    return 1;
+}
+
 int nexus_v1_title_sound_queue_contains(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint32_t command, int *found)
 {

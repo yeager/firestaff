@@ -281,6 +281,12 @@ int nexus_v1_title_initial_sound_record(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_initial_sound_packet(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, uint8_t *packet, size_t packet_size);
 
+/* Dispatch 21 through 06020C78 and 0601FB3A into the first free 8-byte
+ * transport slot. A full queue returns slot -1 for the source error report.
+ * Invalid records leave RAM and slot unchanged. */
+int nexus_v1_title_initial_sound_enqueue(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, int *slot);
+
 /* Query and append to the 64-entry source sound request table at 06079B50.
  * The append supports the source path with a 16-bit final argument. A full
  * table reports slot -1 and leaves RAM unchanged. */

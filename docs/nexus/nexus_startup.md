@@ -4761,12 +4761,17 @@ stores against three initial shadow values.
 
 The session also prepares the six-word title sound record at 06082D3C
 before requesting dispatch 21 through 0602075C. The SH comparison verifies
-the record stores with the dispatch stubbed. Sound dispatch and transport
-remain caller-owned.
+the record stores with the dispatch stubbed. The owned session now executes
+the admitted dispatch and queues its packet in the transport table.
 For dispatch 21, `nexus_v1_title_initial_sound_packet` reconstructs the
 eight-byte packet passed to 0601FB3A. The SH comparison checks the packet
 against the original handler with the transport stubbed. Invalid records
 leave the output unchanged.
+`nexus_v1_title_initial_sound_enqueue` writes the first free FFFF slot at
+060792EC. The SH-4 diagnostic also executes the retail queue routine for
+slots 0, 17 and 63 and a full queue. The session returns the source error
+report to the host when the queue is full. Audio device delivery remains
+separate from this work-RAM operation.
 
 The title compositor now admits the initial simultaneous NBG0 bitmap and NBG1
 tilemap, with source sprite priorities. It accepts sign-extended color-offset
