@@ -18,6 +18,34 @@ static void store_longword(uint8_t *p, uint32_t v)
     p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
 }
 
+static int verify_boot_program(uint8_t *dm, const uint8_t *captured)
+{
+    uint8_t *ram = malloc(0x100000), *expected = malloc(0x100000);
+    int ok = 0;
+    if (!ram || !expected) goto done;
+    memset(ram, 0x5a, 0x100000);
+    memset(expected, 0x5a, 0x100000);
+    memcpy(expected + 0x10000, dm, 555144);
+    memset(expected + 0x4be1c, 0, 0x830a8 - 0x4be1c);
+    memset(expected + 0x82ea8, 0, 2);
+    if (nexus_v1_title_initial_boot_program(dm, 555143, ram, 0x100000) ||
+        nexus_v1_title_initial_boot_program(dm, 555144, ram, 0xfffff) ||
+        nexus_v1_title_initial_boot_program(ram, 555144, ram, 0x100000)) goto done;
+    for (size_t i = 0; i < 0x100000; ++i) if (ram[i] != 0x5a) goto done;
+    if (!nexus_v1_title_initial_boot_program(dm, 555144, ram, 0x100000) ||
+        memcmp(ram, expected, 0x100000) ||
+        memcmp(ram + 0x110e2, captured + 0x110e2, 0x3e) ||
+        memcmp(ram + 0x873b0, captured + 0x873b0, 0x12)) goto done;
+    dm[0] ^= 1;
+    ok = !nexus_v1_title_initial_boot_program(dm, 555144, ram, 0x100000) &&
+        !memcmp(ram, expected, 0x100000);
+    dm[0] ^= 1;
+done:
+    free(expected);
+    free(ram);
+    return ok;
+}
+
 /* Resolve an SH-2 MOV.L @(disp,PC) instruction in the retail binary. */
 static uint32_t literal(const uint8_t *dm, size_t offset)
 {
@@ -193,6 +221,7 @@ int main(int argc, char **argv)
         hash ^= ram[i]; hash *= UINT64_C(1099511628211);
     }
     if (hash != UINT64_C(0x351444e068527d47)) return 10;
+    if (!verify_boot_program(dm, ram)) return 111;
     {
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         static const uint8_t seed[8] = {0xab,0xcd,0xef,0x12,0x34,0x56,0x78,0x9a};

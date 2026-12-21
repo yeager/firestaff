@@ -19,6 +19,12 @@ typedef struct {
     uint32_t pose, angle_target, source, height;
 } Nexus_V1_TitleInitialPosePointers;
 
+/* Load the authenticated Saturn program and execute its entry-time BSS
+ * clear. Memory outside the loaded image and clear range is preserved.
+ * This does not initialize relocated level data or later game state. */
+int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size);
+
 /* Apply the title-mode-zero control stores at 060110E2..0601111E.
  * The caller supplies the existing 20-byte control record. Unwritten bytes
  * retain their values. Failure leaves the record unchanged. */

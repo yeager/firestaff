@@ -48,6 +48,29 @@ static void initial_store_word(uint8_t *p, uint16_t value)
     p[0] = (uint8_t)(value >> 8); p[1] = (uint8_t)value;
 }
 
+int nexus_v1_title_initial_boot_program(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size)
+{
+    uint32_t clear_start, clear_end;
+    const uint32_t ram_base = UINT32_C(0x06000000);
+    const size_t program_offset = 0x10000u;
+    if (!ram || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) || dm_size > ram_size - program_offset)
+        return 0;
+    /* 06010014 calls 06010026. Its literals at 060465B0 and 060465B4
+     * delimit the byte-clear range. 0601001A clears the word at 06082EA8.
+     * The program image is loaded at 06010000 before these stores. */
+    clear_start = (uint32_t)initial_long(dm + 0x365b0);
+    clear_end = (uint32_t)initial_long(dm + 0x365b4);
+    if (clear_start < ram_base || clear_end < clear_start ||
+        clear_end - ram_base > ram_size) return 0;
+    memcpy(ram + program_offset, dm, dm_size);
+    memset(ram + (clear_start - ram_base), 0, clear_end - clear_start);
+    initial_store_word(ram + 0x82ea8u, 0);
+    return 1;
+}
+
 int nexus_v1_title_initial_control(const uint8_t *dm, size_t dm_size,
     uint8_t *control, size_t control_size)
 {
