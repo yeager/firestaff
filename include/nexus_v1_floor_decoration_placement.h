@@ -62,6 +62,11 @@ int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
  * The caller supplies the parent address and linear grid cell index. */
 int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
     int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48]);
+
+/* Resolve the parent selected by the retail floor-texture builder's index-zero
+ * call. The caller authenticates DM.BIN and the work-RAM snapshot. */
+int nexus_v1_floor_texture_default_parent(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *parent_address);
 /* Resolve the builder's signed slope angle from a selected terrain bound.
  * The retail DM.BIN supplies the integer arctangent table. Only sloped cells
  * are accepted. The caller authenticates the binary and the bound. */

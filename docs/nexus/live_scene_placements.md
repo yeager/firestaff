@@ -207,3 +207,10 @@ against live placements before submitting textures alongside the other nodes.
 The caller must bind the verified owning parent address and world transform,
 camera view and retail DM.BIN. Gameplay still needs to establish that binding
 for each active scene before enabling this path automatically.
+
+`nexus_v1_floor_texture_default_parent` resolves the index-zero parent used
+by the retail builder call at `06013bc0`. It checks the relevant code and
+pointer spans against the supplied authenticated snapshot. The SH-2 witness
+`scripts/verify_nexus_floor_parent_sh2.py` executes the address calculation
+and compares it with the native result. Other callers may supply a different
+parent. The parent world matrix still needs to be established separately.

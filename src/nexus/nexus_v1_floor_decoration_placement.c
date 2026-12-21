@@ -248,6 +248,26 @@ static const uint8_t *ram_span(const uint8_t *ram, uint32_t address, size_t leng
     return ram + (address - base);
 }
 
+int nexus_v1_floor_texture_default_parent(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *output)
+{
+    uint32_t address;
+    const uint8_t *parent;
+    /* The builder calls 060168fc with index zero at 06013bc0. That routine
+     * returns the literal pool base plus the signed index times 52. */
+    if (!verified || !dm || dm_size < 0x6980u || !ram || ram_size != 0x100000u || !output ||
+        memcmp(ram + 0x13bb8u, dm + 0x3bb8u, 0x20u) ||
+        memcmp(ram + 0x13c3cu, dm + 0x3c3cu, 4u) ||
+        memcmp(ram + 0x168fcu, dm + 0x68fcu, 0x12u) ||
+        memcmp(ram + 0x1697cu, dm + 0x697cu, 4u) ||
+        read32(dm + 0x3c3cu) != 0x060168fcu) return 0;
+    address = read32(dm + 0x697cu);
+    if (!(parent = ram_span(ram, address, 52u)) ||
+        !ram_span(ram, read32(parent + 24), 12u)) return 0;
+    *output = address;
+    return 1;
+}
+
 int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
     int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48])
 {
