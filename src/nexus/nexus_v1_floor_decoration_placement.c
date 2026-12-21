@@ -618,6 +618,22 @@ int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
     return 1;
 }
 
+int nexus_v1_structure1f12_vertical_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    uint8_t quad[24];
+    if (!temporary || !cache || read16(temporary + 4) != 1u) return 0;
+    /* SH-2 0601af60..0601afee uses the same vertical quad as kind two. */
+    memcpy(quad, temporary, sizeof(quad));
+    store16(quad + 4, 2u);
+    if (!nexus_v1_floor_texture_cache(quad, &result)) return 0;
+    /* SH-2 0601aff2..0601b002 sets the kind-one descriptor flag. */
+    result.flags |= 0x1000u;
+    *cache = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

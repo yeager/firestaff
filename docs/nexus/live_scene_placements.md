@@ -31,14 +31,16 @@ position of the generated node for slot 37. Set
 `81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5`.
 The kind-zero cache helper reconstructs the horizontal quad and its normal.
 The regression compares its vertices, face and normal with the generated Ymir
-mesh. The SH-2 witness also executes `0601aec6..0601af56` for captured and
-modified inputs. Scene draw ownership and submission remain unbound.
+mesh. The kind-one helper reconstructs the vertical quad and its descriptor
+flag. Its SH-2 witness uses controlled kind-one inputs derived from captured
+slot dimensions. The witness executes `0601aec6..0601b004` and checks vertices,
+face words, normal and flags. Scene draw ownership and submission remain unbound.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
 `python3 scripts/verify_nexus_structure1f12_sh2.py DM.BIN WRAM_HI NATIVE_LIBRARY`
 with the moved capture identified in `nexus_relocated_scene_directory.md` and
-a shared library exporting the initializer and ground-cache helper. The witness checks both input
+a shared library exporting the initializer and both cache helpers. The witness checks both input
 hashes before executing the retail instructions.
 
 The title renderer uses the verified high work-RAM grid and S1F row links

@@ -166,6 +166,23 @@ int main(int argc, char **argv)
                     ram[0x6a5bd + j * 2])) return 18;
         for (unsigned j = 0; j < 3; ++j)
             if ((uint32_t)cache.auxiliary[j] != read_be32(ram + 0x6a5c8 + j * 4)) return 19;
+        {
+            Nexus_V1_FloorTextureCache vertical, texture, unchanged;
+            uint8_t controlled[24];
+            memcpy(controlled, temporary, sizeof(controlled));
+            controlled[5] = 1;
+            if (!nexus_v1_structure1f12_vertical_cache(controlled, &vertical)) return 20;
+            controlled[5] = 2;
+            if (!nexus_v1_floor_texture_cache(controlled, &texture) ||
+                vertical.flags != (texture.flags | 0x1000u) ||
+                vertical.vertex_count != texture.vertex_count ||
+                vertical.face_count != texture.face_count ||
+                memcmp(vertical.auxiliary, texture.auxiliary, sizeof(texture.auxiliary)) ||
+                memcmp(&vertical.geometry, &texture.geometry, sizeof(texture.geometry))) return 21;
+            unchanged = vertical;
+            if (nexus_v1_structure1f12_vertical_cache(controlled, &vertical) ||
+                memcmp(&unchanged, &vertical, sizeof(vertical))) return 22;
+        }
         puts("Captured type-0x12 position verified");
         return 0;
     }

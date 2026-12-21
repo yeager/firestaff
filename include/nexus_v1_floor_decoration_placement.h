@@ -146,6 +146,11 @@ typedef struct {
 int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
     Nexus_V1_FloorTextureCache *cache);
 
+/* Reconstruct the vertical quad and normal for a kind-one procedural record.
+ * The caller owns allocation and scene transformation. */
+int nexus_v1_structure1f12_vertical_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache);
+
 /* Reconstruct the type-two cache payload after allocation. Pointer fields
  * remain owned by the caller's allocator. Failure leaves output unchanged. */
 int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
