@@ -309,3 +309,8 @@ uses these names when the complete resident bank matches the source. The
 bank initializer can restore all 791 tiles in a caller-reserved span. The
 frame-300 regression checks the entire VRAM image after restoring the bank
 and both captured panel maps.
+
+Gameplay profiles may reserve the bank with `initialize_stabg_tiles`. Verified
+session installation and capture updates then restore it from STABG before
+identifying panels. The cold-start regression corrupts the input bank and
+checks that the session restores it without modifying the caller's memory.

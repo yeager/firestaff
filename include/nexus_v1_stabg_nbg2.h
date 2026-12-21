@@ -35,6 +35,8 @@ int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t dm_size,
  * must reserve the 791-tile span for STABG before calling. */
 int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
     uint8_t *vram, size_t vram_size);
+/* Borrow the authenticated 791-tile bank while the manager remains alive. */
+const uint8_t *nexus_v1_stabg_nbg2_tiles(const Nexus_UI_Manager *manager);
 
 /* Write retail pattern names and palette entries using the resident STABG
  * tile bank. The bank must exactly match the source. Failure changes nothing. */

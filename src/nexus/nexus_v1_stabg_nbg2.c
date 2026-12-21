@@ -60,15 +60,22 @@ int nexus_v1_stabg_nbg2_rebuild_names(const uint8_t *dm, size_t size,
     return nexus_v1_stabg_nbg2_initialize_names(dm, size, verified, vram, vram_size);
 }
 
+const uint8_t *nexus_v1_stabg_nbg2_tiles(const Nexus_UI_Manager *manager)
+{
+    const Nexus_UI_Surface *surface;
+    if (!manager || !manager->stabg_tiles) return NULL;
+    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
+    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
+        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return NULL;
+    return manager->stabg_tiles->tiles;
+}
+
 int nexus_v1_stabg_nbg2_initialize_tiles(const Nexus_UI_Manager *manager,
     uint8_t *vram, size_t vram_size)
 {
-    const Nexus_UI_Surface *surface;
-    if (!manager || !manager->stabg_tiles || !vram || vram_size != 0x80000U) return 0;
-    surface = &manager->surfaces[NEXUS_SURFACE_STABG];
-    if (!surface->source_palette_loaded || surface->source_bytes_size != 53744U ||
-        surface->source_bytes_fnv1a64 != UINT64_C(0xe6db639420cb1033)) return 0;
-    memcpy(vram + 0x64000U, manager->stabg_tiles->tiles, sizeof(manager->stabg_tiles->tiles));
+    const uint8_t *tiles = nexus_v1_stabg_nbg2_tiles(manager);
+    if (!tiles || !vram || vram_size != 0x80000U) return 0;
+    memcpy(vram + 0x64000U, tiles, 791U * 64U);
     return 1;
 }
 

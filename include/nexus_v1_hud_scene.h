@@ -92,6 +92,8 @@ typedef struct {
     const uint8_t *name_source_dm;
     size_t name_source_dm_size;
     int name_source_verified;
+    /* Installation may restore the caller-reserved retail STABG bank. */
+    int initialize_stabg_tiles;
 } Nexus_V1_HudSceneInput;
 
 typedef struct {

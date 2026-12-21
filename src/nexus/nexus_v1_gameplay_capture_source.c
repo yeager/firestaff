@@ -78,6 +78,8 @@ Nexus_V1_GameplayCaptureSource *nexus_v1_gameplay_capture_source_open(const char
     s->raster.user_clip_verified = s->raster.even_odd_verified = s->raster.vram_verified = 1;
     s->hud.scene = &s->display;
     s->hud.name_page_base = 0x60000u;
+    /* Both pinned gameplay profiles reserve the resident STABG bank. */
+    s->hud.initialize_stabg_tiles = 1;
     /* The populated capture places its character bank at 0x6e640.
      * The cold view has no party panels. */
     s->hud.character_base = 0x6e640u;

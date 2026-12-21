@@ -15,6 +15,9 @@
 typedef struct {
     Nexus_V1_GameplayCaptureSource *source;
     uint8_t vram[0x80000];
+    uint8_t vdp2[0x80000];
+    Nexus_V1_Vdp2SceneInput display;
+    const uint8_t *original_vdp2;
     int omit_vram;
 } ShadeRebuildFixture;
 
@@ -26,6 +29,12 @@ static int provide_modified_vram(Nexus_V1_Engine *engine, void *context,
     const size_t offset = 0x1814u * 8u;
     if (!nexus_v1_gameplay_capture_source_provide(engine, fixture->source,
             profile, seed, ram, size)) return 0;
+    fixture->display = *profile->display;
+    fixture->original_vdp2 = fixture->display.vram;
+    memcpy(fixture->vdp2, fixture->original_vdp2, sizeof(fixture->vdp2));
+    memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
+    fixture->display.vram = fixture->vdp2;
+    profile->display = &fixture->display;
     memcpy(fixture->vram, seed->vram, sizeof(fixture->vram));
     if (!fixture->vram[offset]) return 0;
     memset(fixture->vram + offset, 0, 256);
@@ -49,6 +58,10 @@ static int check_rebuilt_shade(Nexus_V1_Engine *engine, const ShadeRebuildFixtur
     dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!bank || !bank->vram_bus || bank->vram_size != 0x80000u ||
         !dm || dm_size < 0x3a1a0u) return 0;
+    if (!engine->viewport->source_scene->scene->display || !fixture->original_vdp2 ||
+        memcmp(engine->viewport->source_scene->scene->display->vram + 0x64000u,
+            fixture->original_vdp2 + 0x64000u, 791U * 64U) ||
+        fixture->vdp2[0x64000u] != 0x5aU) return 0;
     for (i = 0; i < 32; ++i)
         if (bank->vram_bus[i] || fixture->vram[i] != 0xa5u) return 0;
     for (i = 0; i < 32; ++i) {
@@ -144,7 +157,8 @@ static int check_raster(const char *directory, const uint8_t *ram, size_t size,
     return ok;
 }
 
-static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size_t size)
+static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size_t size,
+    ShadeRebuildFixture *fixture)
 {
     uint8_t *changed;
     const Nexus_V1_SceneVdp1RasterState *raster;
@@ -158,6 +172,14 @@ static int check_raster_update(Nexus_V1_Engine *engine, const uint8_t *ram, size
     raster = engine->viewport->source_scene->scene->raster;
     if (!raster->even_odd_verified || raster->even_odd_coord_select != ((changed[0x972bf] >> 4) & 1u))
         goto done;
+    nexus_viewport_render(engine->viewport, engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
+    memset(fixture->vdp2 + 0x64000U, 0x5a, 791U * 64U);
+    if (!nexus_v1_gameplay_session_update_from_capture(engine, changed, size, 1,
+            &fixture->display) ||
+        memcmp(engine->viewport->source_scene->scene->display->vram + 0x64000U,
+            fixture->original_vdp2 + 0x64000U, 791U * 64U) ||
+        fixture->vdp2[0x64040U] != 0x5aU) goto done;
     nexus_viewport_render(engine->viewport, engine);
     if (!nexus_viewport_source_scene_ready(engine->viewport)) goto done;
     changed[0x972bf] |= 8u;
@@ -219,7 +241,7 @@ int main(void)
                     nexus_v1_launcher_start_retail_new_game(&receipt) &&
                     nexus_viewport_source_scene_ready(live->viewport) &&
                     check_rebuilt_shade(live, fixture) &&
-                    check_raster_update(live, ram, size);
+                    check_raster_update(live, ram, size, fixture);
                 nexus_v1_launcher_shutdown();
                 if (!ok) goto done;
             }
