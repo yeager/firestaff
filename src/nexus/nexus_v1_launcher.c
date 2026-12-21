@@ -9451,6 +9451,8 @@ int nexus_v1_launcher_boot_level0_startup_with_debug(
             engine->champions.leader_index = -1;
         }
         free(rlowfix);
+        if (engine->item_ibs_runtime_source.source_bound)
+            (void)nexus_v1_champion_pool_recalc_load(&engine->champions);
     }
     if (engine->mechanics) {
         nexus_mechanics_init(engine->mechanics,
@@ -9587,6 +9589,83 @@ static int nexus_v1_launcher_resume_preflight(Nexus_V1_Engine *engine,
     free(parsed);
     free(data);
     return result;
+}
+
+int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_BkrContinuePose candidate;
+    if (!engine || !pose || !nexus_v1_bkr_continue_pose(payload, &candidate) ||
+        nexus_v1_launcher_resume_preflight(engine, candidate.level, candidate.x, candidate.y) != 1)
+        return 0;
+    *pose = candidate;
+    return 1;
+}
+
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    static const struct { const char *name, *md5; } resources[] = {
+        {"DM.BIN", "e88d60859f65f08fa622e1992b02280f"},
+        {"RHIFIX.BIN", "e8c4598e3dac27a872ba07c0da9a3662"},
+        {"RLOWFIX.BIN", "bb650a4e6f7b6374ba8aa86a61f8f523"}
+    };
+    uint8_t *files[3] = {NULL, NULL, NULL};
+    size_t sizes[3] = {0, 0, 0};
+    Nexus_V1_PlatformBootstrap *boot = NULL;
+    if (!engine) return NULL;
+    for (unsigned i = 0; i < 3U; ++i) {
+        int size = 0;
+        files[i] = nexus_v1_read_file(engine, resources[i].name, &size);
+        if (!files[i] || size <= 0 ||
+            !asset_memory_matches_md5(files[i], (size_t)size, resources[i].md5)) goto done;
+        sizes[i] = (size_t)size;
+    }
+    boot = nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
+        files[2], sizes[2], low_arena_base);
+done:
+    for (unsigned i = 0; i < 3U; ++i) free(files[i]);
+    return boot;
+}
+
+int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    Nexus_V1_LauncherBkrPrepared *prepared)
+{
+    Nexus_V1_LauncherBkrPrepared *next = NULL;
+    Nexus_V1_LevelAuxSourceReceipt source;
+    Nexus_V1_Level *level = NULL;
+    uint8_t *rlowfix = NULL, *dgn = NULL;
+    int rlowfix_size = 0, dgn_size = 0, ok = 0, index;
+    char name[32];
+    if (!engine || !prepared || !entry || !payload) return 0;
+    next = calloc(1, sizeof(*next));
+    if (!next || !nexus_v1_bkr_continue_describe_world(entry, payload, payload_size,
+            &next->world)) goto done;
+    index = next->world.payload.loader_tuple.level;
+    if (index < NEXUS_V1_FIRST_PLAYABLE_LEVEL || index >= NEXUS_MAX_LEVELS) goto done;
+    if (nexus_v1_named_asset_source_receipt(engine, "RLOWFIX.BIN", &source) != 0 ||
+        !source.canonical_hash_verified) goto done;
+    rlowfix = nexus_v1_read_file(engine, "RLOWFIX.BIN", &rlowfix_size);
+    if (!rlowfix || rlowfix_size <= 0 ||
+        !asset_memory_matches_md5(rlowfix, (size_t)rlowfix_size, source.canonical_md5)) goto done;
+    snprintf(name, sizeof(name), "LEV%02d.DGN", index);
+    dgn = nexus_v1_read_file(engine, name, &dgn_size);
+    if (!dgn || dgn_size <= 0 ||
+        !nexus_v1_dgn_bytes_match_canonical_md5(dgn, dgn_size,
+            nexus_v1_known_file_md5(name))) goto done;
+    level = calloc(1, sizeof(*level));
+    if (!level || nexus_v1_level_load(level, dgn, dgn_size, index) ||
+        !nexus_v1_bkr_continue_load_party(entry, payload, payload_size, rlowfix,
+            (size_t)rlowfix_size, level, index, &next->party)) goto done;
+    *prepared = *next;
+    ok = 1;
+done:
+    free(level);
+    free(dgn);
+    free(rlowfix);
+    free(next);
+    return ok;
 }
 
 int nexus_v1_launcher_resume_from_save_path(

@@ -10,6 +10,30 @@ WIDTH, HEIGHT, STRIDE = 320, 224, 512
 BANK_BYTES = 0x40000
 
 
+def captured_only_regions(native, capture, bank):
+    """Group horizontally contiguous captured-only pixels into row runs."""
+    if len(native) != WIDTH * HEIGHT * 2 or len(capture) != 2 * BANK_BYTES or bank not in (0, 1):
+        raise ValueError("Expected a 320x224 word surface and a two-bank Ymir framebuffer")
+    runs = []
+    values = collections.Counter()
+    for y in range(HEIGHT):
+        start = None
+        for x in range(WIDTH):
+            a = struct.unpack_from(">H", native, (y * WIDTH + x) * 2)[0]
+            b = struct.unpack_from(">H", capture, bank * BANK_BYTES + (y * STRIDE + x) * 2)[0]
+            missing = not a and bool(b)
+            if missing:
+                values[b] += 1
+                if start is None:
+                    start = x
+            elif start is not None:
+                runs.append((y, start, x - 1))
+                start = None
+        if start is not None:
+            runs.append((y, start, WIDTH - 1))
+    return runs, values
+
+
 def compare(native, capture, bank, owners=None):
     if len(native) != WIDTH * HEIGHT * 2 or len(capture) != 2 * BANK_BYTES or bank not in (0, 1):
         raise ValueError("Expected a 320x224 word surface and a two-bank Ymir framebuffer")
@@ -40,13 +64,17 @@ def main():
     parser.add_argument("capture", type=Path)
     parser.add_argument("--bank", type=int, choices=(0, 1), default=0)
     parser.add_argument("--rows", action="store_true", help="print rows containing differences")
+    parser.add_argument("--captured-only", action="store_true",
+                        help="report bounds and word values of captured-only pixels")
+    parser.add_argument("--runs", action="store_true", help="print captured-only horizontal runs")
     parser.add_argument("--owners", type=Path, help="native last-writer word surface")
     parser.add_argument("--queue", type=Path, help="native queue CSV for owner attribution")
     parser.add_argument("--first-command", type=int, default=7)
     args = parser.parse_args()
     if args.queue and not args.owners:
         parser.error("--queue requires --owners")
-    counts, rows, by_owner = compare(args.native.read_bytes(), args.capture.read_bytes(), args.bank,
+    native, capture = args.native.read_bytes(), args.capture.read_bytes()
+    counts, rows, by_owner = compare(native, capture, args.bank,
                                      args.owners.read_bytes() if args.owners else None)
     print(" ".join(f"{key}={counts[key]}" for key in
                    ("equal_nonzero", "equal_zero", "native_only", "capture_only", "different_nonzero")))
@@ -64,6 +92,17 @@ def main():
             if row["native_only"] or row["capture_only"] or row["different_nonzero"]:
                 print(f"y={y} native_only={row['native_only']} capture_only={row['capture_only']} "
                       f"different_nonzero={row['different_nonzero']}")
+    if args.captured_only or args.runs:
+        runs, values = captured_only_regions(native, capture, args.bank)
+        if runs:
+            bounds = (min(a for _, a, _ in runs), min(y for y, _, _ in runs),
+                      max(b for _, _, b in runs), max(y for y, _, _ in runs))
+            print(f"captured_only_bounds={bounds} horizontal_runs={len(runs)}")
+            for value, count in values.most_common():
+                print(f"captured_word=0x{value:04x} pixels={count}")
+        if args.runs:
+            for y, start, end in runs:
+                print(f"y={y} x={start}..{end}")
 
 
 if __name__ == "__main__":

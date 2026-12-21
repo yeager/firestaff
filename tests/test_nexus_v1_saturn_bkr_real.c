@@ -1024,6 +1024,38 @@ done:
     return ok;
 }
 
+static int verify_selected_internal(const char *path)
+{
+    Nexus_V1_SaturnBkrEntry entries[4];
+    const Nexus_V1_SaturnBkrEntry *cards[4] = {NULL, NULL, NULL, NULL};
+    Nexus_V1_SaturnBkrNexusFileReceipt direct, selected, before;
+    Nexus_V1_BkrDevicePresenter presenter;
+    Nexus_V1_LoadPaletteClock clock;
+    Nexus_V1_LoadControlPalettePulse pulse = {0x8001U, 1};
+    uint8_t expected[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES], actual[sizeof(expected)];
+    unsigned mask;
+    if (!nexus_v1_saturn_bkr_read_nexus_directory(path, entries, &mask) || mask != 1U ||
+        !nexus_v1_saturn_bkr_read_nexus_slot(path, 1U, expected, sizeof(expected), &direct) ||
+        !nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 0U) ||
+        !nexus_v1_bkr_device_presenter_init(&presenter, &entries[0], cards,
+            NEXUS_BKR_DEVICE_INTERNAL, 0U, &clock, &pulse) ||
+        nexus_v1_bkr_device_presenter_step(&presenter, NEXUS_BKR_LOAD_ACCEPT) !=
+            NEXUS_BKR_LOAD_REDRAW ||
+        !nexus_v1_bkr_device_presenter_read_selected(&presenter, &entries[0], cards,
+            path, NULL, actual, sizeof(actual), &selected) ||
+        memcmp(actual, expected, sizeof(actual)) ||
+        selected.nexus_payload.champion_count != direct.nexus_payload.champion_count)
+        return 0;
+    before = selected;
+    memset(actual, 0xa5, sizeof(actual));
+    ++entries[0].timestamp_minutes;
+    if (nexus_v1_bkr_device_presenter_read_selected(&presenter, &entries[0], cards,
+            path, NULL, actual, sizeof(actual), &selected) ||
+        memcmp(&selected, &before, sizeof(selected)) || actual[0] != 0xa5U)
+        return 0;
+    return 1;
+}
+
 static int verify_multicard_slots(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_MULTICARD_BKR");
@@ -1056,6 +1088,47 @@ static int verify_multicard_slots(void)
         nexus_v1_saturn_bkr_read_nexus_slot(path, 0, payload, sizeof(payload), &receipt) ||
         nexus_v1_saturn_bkr_read_nexus_slot(path, 5, payload, sizeof(payload), &receipt) ||
         receipt.valid) return 0;
+    {
+        Nexus_V1_BkrDevicePresenter presenter;
+        Nexus_V1_LoadPaletteClock clock;
+        Nexus_V1_LoadControlPalettePulse pulse = {0x8001U, 1};
+        Nexus_V1_SaturnBkrNexusFileReceipt selected, direct, untouched;
+        const Nexus_V1_SaturnBkrEntry *cards[4] = {NULL, NULL, NULL, NULL};
+        uint8_t expected[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
+        unsigned slot;
+        if (!nexus_v1_saturn_bkr_read_nexus_directory(path, slots, &mask)) return 0;
+        for (slot = 1; slot < 4; ++slot) cards[slot] = &slots[slot];
+        if (!nexus_v1_saturn_bkr_load_palette_clock_after_write(&clock, 0U) ||
+            !nexus_v1_bkr_device_presenter_init(&presenter, NULL, cards,
+                NEXUS_BKR_DEVICE_CARTRIDGE, 1U, &clock, &pulse)) return 0;
+        memset(&selected, 0xa5, sizeof(selected));
+        untouched = selected;
+        memset(payload, 0xa5, sizeof(payload));
+        if (nexus_v1_bkr_device_presenter_read_selected(&presenter, NULL, cards, NULL,
+                path, payload, sizeof(payload), &selected) ||
+            memcmp(&selected, &untouched, sizeof(selected)) || payload[0] != 0xa5U ||
+            nexus_v1_bkr_device_presenter_step(&presenter, NEXUS_BKR_LOAD_ACCEPT) !=
+                NEXUS_BKR_LOAD_REDRAW) return 0;
+        for (slot = 2; slot <= 4; ++slot) {
+            if (!nexus_v1_saturn_bkr_read_nexus_slot(path, slot, expected, sizeof(expected), &direct) ||
+                !nexus_v1_bkr_device_presenter_read_selected(&presenter, NULL, cards, NULL,
+                    path, payload, sizeof(payload), &selected) ||
+                memcmp(payload, expected, sizeof(expected)) ||
+                memcmp(selected.entry.name, direct.entry.name, sizeof(direct.entry.name)) ||
+                selected.nexus_payload.champion_count != direct.nexus_payload.champion_count)
+                return 0;
+            if (slot < 4 && nexus_v1_bkr_device_presenter_step(&presenter, NEXUS_BKR_CURSOR_DOWN) !=
+                    NEXUS_BKR_LOAD_REDRAW) return 0;
+        }
+        selected = untouched;
+        memset(payload, 0xa5, sizeof(payload));
+        ++slots[3].timestamp_minutes;
+        if (nexus_v1_bkr_device_presenter_read_selected(&presenter, NULL, cards, NULL,
+                path, payload, sizeof(payload), &selected) ||
+            memcmp(&selected, &untouched, sizeof(selected)) || payload[0] != 0xa5U ||
+            nexus_v1_bkr_device_presenter_read_selected(&presenter, NULL, cards, NULL,
+                path, payload, sizeof(payload) - 1U, &selected)) return 0;
+    }
     return 1;
 }
 
@@ -1089,6 +1162,10 @@ int main(void)
             return 77;
         }
         fclose(file);
+        if (!verify_selected_internal(path)) {
+            fprintf(stderr, "FAIL: selected internal Nexus slot: %s\n", path);
+            return 1;
+        }
     }
 
     for (file_index = 0U;

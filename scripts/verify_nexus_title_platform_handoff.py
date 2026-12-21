@@ -56,6 +56,10 @@ def main():
         raise ValueError("Missing title graph or VDP1 texture data")
     print("PASS: retail platform handoff preserves video and resources and loads the title graph")
     if args.session_probe:
+        owned = subprocess.check_output([str(args.session_probe.resolve()), "--bootstrap-ram"],
+            input=dm + rhi + rlow, timeout=60)
+        if owned != boot:
+            raise ValueError("Owned bootstrap RAM differs from the platform sequence")
         if not args.title or not args.cg:
             return 77
         title, cg = args.title.read_bytes(), args.cg.read_bytes()
@@ -64,6 +68,9 @@ def main():
                 raise ValueError("Unexpected retail title source")
         subprocess.run([str(args.session_probe.resolve())],
             input=high + dm + dgn + title + cg, check=True, timeout=60)
+        subprocess.run([str(args.session_probe.resolve()), "--bootstrapped"],
+            input=dm + rhi + rlow + dgn + title + cg, check=True, timeout=60)
+
     return 0
 
 

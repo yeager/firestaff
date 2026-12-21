@@ -114,6 +114,10 @@ void nexus_champion_decrement_stamina(Nexus_V1_Champion *c, int cost);
  * Source: CHAMPION.C load update on inventory change. */
 void nexus_champion_recalc_load(Nexus_V1_Champion *c);
 
+/* Recalculate the entire roster after binding the item catalog.
+ * Reject missing item definitions before modifying any champion. */
+int nexus_v1_champion_pool_recalc_load(Nexus_V1_ChampionPool *pool);
+
 /* Legacy compatibility fixture API.  The implementation is linked only into
  * isolated tests; production uses nexus_v1_champions_init_from_rlowfix(). */
 void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool);
@@ -121,6 +125,11 @@ void nexus_v1_champions_init(Nexus_V1_ChampionPool *pool);
 int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *pool,
                                          const uint8_t *source,
                                          size_t source_size);
+/* Decode six saved Saturn name indices through the supplied authenticated
+ * RLOWFIX TABL resource. The raw indices and codes are retained. The caller
+ * authenticates the resource. Failure leaves the champion unchanged. */
+int nexus_v1_champion_set_saturn_name(Nexus_V1_Champion *champion,
+    const uint8_t indices[6], const uint8_t *rlowfix, size_t source_size);
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index);
 /* Initialize the host liveness projection for selected retail New Game rows.
  * Returns zero without changes if the party or its source rows are invalid. */
@@ -166,6 +175,7 @@ int nexus_v1_champion_cycle_leader_previous(Nexus_V1_ChampionPool *pool);
  *   + [champion_count × champion blob]
  *   + [4 × party slot (4 bytes each)]
  *
+ * Version 3 uses the previously reserved slot 0 for the offhand.
  * Version 2 champion blob: name_ascii(32) + name_jp(64) + 26 int fields(26×4)
  *                 + inventory(30) + slots(NEXUS_SLOT_COUNT×4)
  *                 + PLRD name indices(6) + TABL codes(6×2)
@@ -175,7 +185,10 @@ int nexus_v1_champion_cycle_leader_previous(Nexus_V1_ChampionPool *pool);
  *              CHAMPION.C F0309 (champion save format). */
 
 #define NEXUS_CHAMPION_POOL_SAVE_MAGIC  0x4348504EU  /* 'CHPN' */
-#define NEXUS_CHAMPION_POOL_SAVE_VERSION 2
+#define NEXUS_CHAMPION_POOL_SAVE_VERSION 3
+
+/* Translate the first seven Saturn equipment ordinals to host slots. */
+int nexus_v1_saturn_equipment_slot(unsigned ordinal);
 
 /* Returns minimum buffer size needed for serialization. */
 size_t nexus_v1_champion_pool_serialize_size(const Nexus_V1_ChampionPool *pool);

@@ -130,3 +130,23 @@ instance ownership, input handling, dungeon/HUD composition, original-Saturn
 parity, or production renderer admission. Temporary source, build, and copied
 test inputs were removed from TRV2 after verification; the retained originals
 remain on the external disk.
+## Retained scene surface comparison
+
+The retained 132-command scene projection was compared against bank 1 of
+the title HUD framebuffer on TRV2. It produced 69,019 equal nonzero words,
+1,951 different nonzero words, zero native-only pixels and 710 captured-only
+pixels. The captured-only words were 0x8001 (513 pixels) and 0x8000
+(197 pixels), within x=87..231 and y=19..144. These counts describe the
+scene-only comparison and do not establish ownership of the missing pixels.
+
+Use `scripts/compare_nexus_vdp1_surface.py NATIVE VDP1_FBS --bank 1 --captured-only`
+to reproduce the word counts and bounds. Add `--runs` to print horizontal runs.
+The native input is the big-endian 320×224 word dump produced by
+`FIRESTAFF_NEXUS_RETAINED_WORDS`.
+
+Enabling the source-owned flat faces adds 28 commands and covers all
+710 captured-only pixels. The resulting 160-command projection matches
+70,229 words and has no occupancy differences. All 1,451 remaining
+differences have indexed captured words, within x=108..210 and y=147..184.
+Their palette ranges are 0x5220, 0x5230, 0x5250 and 0x52c0.
+The separate menu composition test covers the title sprites.

@@ -3435,6 +3435,12 @@ python3 -B scripts/verify_nexus_ymir_level_probes.py \
 the retained secondary words and the dispatch scratch word. It updates
 secondary words for hits and passes the resulting state to the source
 response branches. The caller supplies the source scratch state.
+The game movement path and the level response query share
+`nexus_v1_saturn_resolve_level_probes`. It also exposes the resolved secondary
+words for callers that own the source scratch state. It publishes the words
+and response together after a successful dispatch. The host movement caller
+still supplies fixed initial words, so their lifetime across calls remains
+unverified.
 The paired response capture in `nexus_probe_response_20261218` verifies
 75 complete responses for masks 8 and 16. The other response branches have
 separate source and Ymir checks above.
@@ -3493,6 +3499,9 @@ The viewport accepts an explicit gameplay scene binding through
 `nexus_viewport_bind_gameplay_scene`. The binding references caller-owned
 scene resources, render workspace, camera state and HUD state. The viewport
 checks the active level bytes and their source receipt before rendering.
+Changing or closing the magic ring requests a new gameplay frame even when
+the player pose and party statistics are unchanged. The request preserves
+depth history and cannot reactivate a retired level binding.
 The host presentation path retains the full 320 by 224 RGBA frame and the
 HUD composed by the scene renderer. A failed bound render is unavailable
 for presentation. The RGBA composition API leaves its output unchanged in
@@ -3742,6 +3751,37 @@ inputs. The caller still owns traversal and the bounds-copy boundary.
 upper selections at `06089E32..06089E8C`. The same verifier checks both
 stores against SH-2 using captured bounds and signed edge cases. The live
 traversal still supplies the four candidate endpoints.
+The verifier also replays the unmodified retail snapshot's two node records
+and compares the complete resulting RAM with the native node-endpoint
+operation when a native library is supplied.
+`nexus_v1_scene_bounds_prepare` implements the local bounds record stores at
+`06089EAC..06089FE4`, including the auxiliary metadata and optional base
+pointer. The SH-2 verifier compares the stores against three snapshot nodes
+and exercises the null-base branch. It relocates output buffers into test
+workspace and preserves the source node bytes. Face-group processing and the
+subsequent transforms remain separate traversal steps.
+`verify_nexus_ymir_bounds_prepare.py` additionally replays all 61 live
+source addresses from a hash-pinned Ymir read trace. It compares native and
+SH-2 stores using the captured RAM image and register values. The capture
+provides source addresses and arguments, while the RAM image is the final
+snapshot of the run.
+
+The face flag path applies the matrix rotation without its translation
+before calculating the normal code. The selected vertex depth markers zero
+and one both produce `0xffff0000`. The
+`verify_nexus_scene_normal_code_sh2.py` verifier compares the integrated
+operation against `0608EEf0..0608EF94` using 73 index pairs and matrix,
+vector and vertex data from the authenticated work RAM snapshot. Index
+buffers and output addresses are relocated into test workspace.
+
+`nexus_v1_scene_bounds_transform` executes the point and normal batches
+used by the retail traversal. The normal batch sees the transformed camera
+vertices, including when its vertex base aliases the point output. The
+`verify_nexus_scene_bounds_transform_sh2.py` verifier runs the retail
+point loop and normal dispatcher against relocated snapshot records and
+compares the complete resulting RAM outside the SH-2 stack. It also checks
+the unused second-index path and rejects an invalid selected index without
+changing RAM. Matrix-stack composition remains a separate traversal step.
 `nexus_v1_scene_context_finalize` copies the completed endpoints or the
 saved override pair at `060970B8/BC` into the renderer bounds. The verifier
 compares both paths against the retail instructions. Invalid depth bounds
@@ -5369,3 +5409,169 @@ after the DGN work-RAM section. The section length is the longword at
 DGN header offset 0x10. The retail capture places the level at 060C8000
 and the directory at 060D0564. The graph regression checks the resolved
 address and every relocated directory entry against that capture.
+
+The Continue position argument copy is also checked against the bounded
+SH-2 instruction sequence at 06021076..06021090. The regression uses
+the authenticated Continue work-RAM capture and verifies the active
+instructions and vertical literal against DM.BIN. It compares all 20
+destination bytes with the native implementation for the captured stack
+and three additional stack seeds. Bytes 5 through 7 remain owned by
+the caller. This check establishes the copy semantics, while the
+control producer is identified by the later Continue write trace in
+`nexus_bkr_continue_projection.md`.
+
+### Title menu publication against captured WorkRAM
+
+Set `FIRESTAFF_NEXUS_TITLE_MENU_WRAM` to the Japanese title-menu
+WorkRAM snapshot with SHA-256
+`ef2f5b6a35488d092ba9e2dbc5f74633ea8f60946f3f2f00628b13e6546d7a48`.
+The publication regression checks each published descriptor against the
+captured bytes and verifies that the published snapshot survives
+subsequent changes to the source buffer. The capture remains outside Git.
+
+### Japanese retail M11 regression resources
+
+The Japanese extraction used for the title test can be missing
+`STABG.BIN` and `FACE.BIN`. The HUD files have canonical hashes shared
+with the complete retail extraction. Prepare a private directory of
+symlinks with the following command, using a new output directory.
+
+```sh
+python3 scripts/prepare_nexus_japanese_test_overlay.py \
+  /path/to/japanese-extraction /path/to/complete-retail-extraction \
+  /path/to/new-private-test-directory
+```
+
+The script verifies the Japanese DM, TITLE and RLOWFIX resources and
+both HUD resources before creating the directory. It links the
+Japanese files and supplies the verified HUD files. No game assets
+are written to the repository.
+
+Run the M11 retail startup regression with
+`FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR` pointing to the new directory,
+and configure the title and gameplay capture directories as described
+above. The title-session and full New Game tests passed on TRV2 with
+this resource combination. These tests exercise the debug capture-backed
+path. Cold boot without captures remains a separate parity requirement.
+
+### Platform bootstrap to title rendering
+
+The title platform session regression now also starts with empty work RAM.
+It runs the native platform bootstrap using the authenticated Japanese
+DM, RHIFIX and RLOWFIX files, services the framebuffer waits and supplies
+the accepted CD status used by the platform test. It then installs the
+title scene from the resulting RAM and VDP1 state with LEV00, TITLE.BIN
+and TITLE.CG. The test checks that the scene renders and that failed
+installation preserves the previous session and input buffers.
+
+The existing `nexus_title_platform_session` test runs both the platform
+handoff and the full bootstrap mode when its real-data inputs are set.
+This establishes a source-driven platform-to-scene path. The test still
+supplies traversal depth bounds and hardware configuration. It does not
+establish pixel parity or a complete interactive cold boot.
+
+The platform sequence is now also available as an owned
+`Nexus_V1_PlatformBootstrap`. Creation loads the authenticated fixed
+resources and retains the program image. Advance reports framebuffer,
+CD and title VBlank boundaries. The host supplies the corresponding
+hardware responses through the service functions. The completed view
+borrows the two RAM banks, VRAM banks, aperture and VDP1 registers from
+the bootstrap owner.
+
+The title handoff regression compares both complete RAM banks with the
+existing platform sequence and renders the title from the owned view.
+It also checks rejected resources and out-of-order hardware responses.
+The desktop startup still needs to own and schedule this platform state
+and derive traversal depth and display state for interactive use.
+
+The title installer also accepts a completed platform owner through
+`nexus_v1_title_session_install_from_bootstrap`. It resolves the scene
+raster from the owned work RAM and binds the matching VDP1 image.
+The regression destroys the bootstrap after installation and renders
+the independently owned title session. Traversal bounds and the remaining
+hardware facts still come from the caller.
+
+The launcher can create the owned platform bootstrap with
+`nexus_v1_launcher_platform_bootstrap`. It reads and authenticates the
+program and both fixed resources from the engine's active source.
+The real-resource regression checks that creation reaches the first
+framebuffer boundary without loading a level into the active engine.
+
+The separate `verify_nexus_ymir_node_endpoints.py` compares 61 lower and
+upper selections against register snapshots and writes from three pinned
+Ymir runs. The upper capture at 06089E8E records both candidates and the
+selected value. The script checks agreement between the runs before
+comparing the native endpoint helpers with the observed stores.
+
+The optional bounds callback at 06089DFE..06089E2C is decoded by
+`nexus_v1_scene_bounds_dispatch`. It preserves the four callback arguments
+and distinguishes the frame record, stack word, and skipped call paths.
+`verify_nexus_bounds_dispatch_sh2.py` compares these paths against the
+retail instructions using the pinned Ymir work RAM image. Conditional
+cases change only the callback and mode fields. The helper resolves the
+call and does not execute the callback or establish the enclosing traversal.
+
+`nexus_v1_scene_bounds_project_vertices` reads the point batch and projection
+parameters from the node and context passed by 0608A308. It stages the packed
+screen and camera writes, preserving untouched words and rejecting overlapping
+buffers or unsupported divisions without changing RAM. The batch helper
+does not run the remaining 0608A308 or 0608A376 calls.
+
+`verify_nexus_bounds_project_batch.py` checks the batch wiring against the
+individually verified vertex helper using 247 captured register inputs and
+the final Ymir RAM image. The test checks buffer preservation and rejection
+paths. Its RAM operands are from the final snapshot and may differ from
+their values at the original instruction.
+The projection call's register and stack argument layout is checked by
+`verify_nexus_bounds_projection_call_sh2.py` against the retail 0608A308
+instructions. Camera output uses node +24 and packed screen output uses
+node +28. The verifier executes the call setup and its delay slot.
+
+The separate `nexus_v1_scene_bounds_face_flags` entry reproduces 0608A376
+using the existing camera vertices and leaves node +40 untouched. The
+composed `nexus_v1_scene_bounds_transform` remains available for callers
+that explicitly need the preceding point transform. The SH-2 verifier
+checks both forms against the retail dispatcher and the point loop.
+
+The separate normal-lighting batch at 0608EFB8 transforms each source
+normal and writes its 0..31 shade bucket. The caller supplies the live R7
+direction pointer. `verify_nexus_bounds_normal_shades_sh2.py` compares 121
+normals from the pinned retail mesh with the SH-2 loop, using relocated
+output storage and the captured matrix and direction. The test verifies
+the arithmetic and buffer wiring. It does not establish the historical
+direction argument at every call site.
+
+`nexus_v1_scene_bounds_project` composes the 0608A308 projection,
+optional normal lighting and optional point transformation in retail order.
+The lighting call uses the R7 left by the projection loop, which points to
+the final packed screen record. The operation stages all writes before
+publishing them. The face-only 0608A376 path remains separate.
+
+`verify_nexus_bounds_project_sh2.py` executes the complete retail call
+path for four combinations of optional batches. It uses retail vertices,
+normals and matrices, with depth limits set to exercise the clipped path
+without a hardware divider. Unclipped vertex arithmetic is covered
+separately by the Ymir screen-write comparison.
+
+`verify_nexus_geometry_face_flags.py` compares the typed geometry projection
+with the bounds-memory implementation using 484 vertices and 121 face rows
+from the pinned retail WRAM snapshot. It also checks face flags independently
+with transformed camera vertices. The projection comparison forces the clipped
+branch and initializes both output workspaces with sentinel values to check
+preservation of unwritten fields. It does not establish traversal ownership
+or validate the hardware divider path.
+
+The optional `--capture` argument to `verify_nexus_geometry_face_flags.py`
+replays the two distinct projection parameter sets from the pinned
+scene-combined capture against the same retail mesh. The typed and bounds
+paths agree on 242 screen writes across those sets. This is a wiring test
+using captured parameters with a different mesh. It does not establish
+that the mesh was submitted with those parameters in the original game.
+
+The typed mesh projector stages each vertex result once before publishing
+camera and screen writes. This preserves partial-write behavior and leaves
+all workspaces unchanged if a later vertex requires an unsupported division.
+The focused regression covers a zero-depth division after a valid vertex.
+The retail projection comparisons and platform handoff test also exercise
+this path under undefined-behavior sanitization. Frame-time improvement has
+not been benchmarked.

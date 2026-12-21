@@ -162,7 +162,44 @@ static int check_fmtowns_f0108_all_lane_geometry(
     }
     printf("PASS: original F31 C696 resolves %u F0108 placements; "
            "%u far-lane placements match source NULL\n", checked, source_null);
-    return checked == 81u && source_null == 18u;
+    if (checked != 81u || source_null != 18u) return 0;
+
+    /* F31 MEDIA720 uses G0195 set 0 for both pressure-pad selectors 04
+     * and 07, unlike the Atari MEDIA009 table. Check the actual IMG2 sizes
+     * against C696/F0635 rather than a fixed synthetic bitmap size. */
+    for (int selector = 4; selector <= 7; selector += 3) {
+        uint8_t pixels[224u * 136u];
+        for (int view = 0; view < 11; ++view) {
+            CSB_V1_FmtownsItemDecodeReceipt bitmap;
+            int x = 0, y = 0, expected_x = 0, expected_y = 0;
+            const int graphic = 385 + selector * 6 + increments[view];
+            const int zone = 1500 + view;
+            int actual, expected;
+            if (!csb_v1_fmtowns_graphics_decode_item(
+                    profile->fmtowns_graphics_bytes,
+                    profile->fmtowns_graphics_size, (uint16_t)graphic,
+                    pixels, sizeof(pixels), &bitmap) || !bitmap.valid ||
+                !expected_f31_ornament_origin(profile, zone, bitmap.width,
+                    bitmap.height, &expected_x, &expected_y)) {
+                fprintf(stderr, "FAIL: original F31 pressure pad G%d/C%d\n",
+                        graphic, zone);
+                return 0;
+            }
+            expected = expected_x < 224 && expected_y < 136 &&
+                expected_x + bitmap.width > 0 && expected_y + bitmap.height > 0;
+            actual = csb_v1_fmtowns_media720_floor_ornament_layout_origin(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                graphic, zone, bitmap.width, bitmap.height, &x, &y);
+            if (actual != expected || (actual && (x != expected_x || y != expected_y))) {
+                fprintf(stderr, "FAIL: original F31 pressure pad G%d/C%d "
+                        "size=%ux%u\n", graphic, zone,
+                        (unsigned)bitmap.width, (unsigned)bitmap.height);
+                return 0;
+            }
+        }
+    }
+    puts("PASS: original F31 round and tiny pressure-pad dimensions and clipping");
+    return 1;
 }
 
 static int check_fmtowns_inscription_anchors(

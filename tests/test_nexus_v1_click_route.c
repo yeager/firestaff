@@ -104,12 +104,12 @@ static void test_equipment_slot_click_unequip(void) {
     Nexus_ClickTarget target;
 
     reset_engine_for_click_tests(&engine, &st);
-    engine.champions.champions[0].slots[NEXUS_SLOT_WEAPON - 1] = 5; /* Sword */
+    engine.champions.champions[0].slots[NEXUS_SLOT_WEAPON] = 5; /* Sword */
 
     target = nexus_click_target_equipment_slot(0, NEXUS_SLOT_WEAPON);
     CHECK(nexus_click_route_dispatch(&st, &engine, &target) == NEXUS_CLICK_RESULT_OK,
           "equipment slot click succeeds");
-    CHECK(engine.champions.champions[0].slots[NEXUS_SLOT_WEAPON - 1] == -1,
+    CHECK(engine.champions.champions[0].slots[NEXUS_SLOT_WEAPON] == -1,
           "sword is unequipped from slot");
     CHECK(engine.champions.champions[0].inventory[0] == 5,
           "sword is moved into inventory");

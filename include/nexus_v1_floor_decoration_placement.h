@@ -62,6 +62,11 @@ int nexus_v1_floor_texture_node_position_flat(const uint8_t node[24],
  * The caller supplies the parent address and linear grid cell index. */
 int nexus_v1_floor_texture_bound_from_work_ram(const uint8_t *ram, size_t size,
     int verified, uint32_t parent_address, unsigned cell_index, uint8_t bound[48]);
+
+/* Resolve the parent selected by the retail floor-texture builder's index-zero
+ * call. The caller authenticates DM.BIN and the work-RAM snapshot. */
+int nexus_v1_floor_texture_default_parent(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *parent_address);
 /* Resolve the builder's signed slope angle from a selected terrain bound.
  * The retail DM.BIN supplies the integer arctangent table. Only sloped cells
  * are accepted. The caller authenticates the binary and the bound. */
@@ -101,6 +106,27 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
  * the header, auxiliary record and resource binding. */
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
+
+typedef struct {
+    int32_t vertices[4][3];
+    uint16_t face[6];
+} Nexus_V1_FloorTextureGeometry;
+
+/* Build the local four vertices and face words for a type-two texture.
+ * The scene transform and resource allocation remain the caller's responsibility. */
+int nexus_v1_floor_texture_geometry(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureGeometry *geometry);
+
+typedef struct {
+    uint16_t flags, vertex_count, face_count;
+    int32_t auxiliary[3];
+    Nexus_V1_FloorTextureGeometry geometry;
+} Nexus_V1_FloorTextureCache;
+
+/* Reconstruct the type-two cache payload after allocation. Pointer fields
+ * remain owned by the caller's allocator. Failure leaves output unchanged. */
+int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */

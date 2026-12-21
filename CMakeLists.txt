@@ -930,7 +930,8 @@ set_tests_properties(nexus_v1_title_menu_layout_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;title;real-data")
 
 add_executable(test_nexus_v1_title_menu_publication
-    tests/test_nexus_v1_title_menu_publication.c)
+    tests/test_nexus_v1_title_menu_publication.c
+    src/shared/firestaff_x68k_media_receipt.c)
 target_include_directories(test_nexus_v1_title_menu_publication PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_nexus_v1_title_menu_publication PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_title_menu_publication COMMAND test_nexus_v1_title_menu_publication)
@@ -969,6 +970,12 @@ add_executable(test_nexus_live_scene_placements_real tests/test_nexus_live_scene
 target_link_libraries(test_nexus_live_scene_placements_real PRIVATE firestaff_nexus)
 add_test(NAME nexus_live_scene_placements_real COMMAND test_nexus_live_scene_placements_real)
 set_tests_properties(nexus_live_scene_placements_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
+
+add_executable(test_nexus_floor_texture_candidate_real tests/test_nexus_floor_texture_candidate_real.c)
+target_link_libraries(test_nexus_floor_texture_candidate_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_floor_texture_candidate_real COMMAND test_nexus_floor_texture_candidate_real)
+set_tests_properties(nexus_floor_texture_candidate_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
 
 add_test(NAME nexus_title_vdp1_setup_sh2 COMMAND ${Python3_EXECUTABLE} -B
@@ -78917,6 +78924,18 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(nexus_magic_surface_probe tests/nexus_magic_surface_probe.c)
     target_link_libraries(nexus_magic_surface_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_active_row_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_active_row_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_active_row_capture PROPERTIES
+        LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_magic_label_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_label_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_label_capture PROPERTIES
+        LABELS "nexus;magic;hud;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_magic_surface_capture
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_surface_capture.py
@@ -79125,6 +79144,7 @@ set_tests_properties(nexus_v1_face_visibility PROPERTIES LABELS "nexus;projectio
 add_executable(test_nexus_v1_scene_face_flags
     tests/test_nexus_v1_scene_face_flags.c
     src/nexus/nexus_v1_scene_face_flags.c
+    src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c)
 target_include_directories(test_nexus_v1_scene_face_flags PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_face_flags COMMAND test_nexus_v1_scene_face_flags)

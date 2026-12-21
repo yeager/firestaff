@@ -13,8 +13,8 @@ include other placement types and multiple slots at the same cell.
 The source-only entry point remains available for callers
 without a live scene. Both use the same fixed-point transform pipeline.
 The floor group also permits texture-backed records with type `0x82`.
-These remain outside the model graph. LEV08 contains two such source records
-whose texture draw path still needs binding.
+These remain outside the model graph and are submitted in live placement
+order. LEV08 contains two such source records.
 
 The retail title regression checks the captured graph and mutates real
 placement cells to verify that heights follow work RAM. The platform handoff
@@ -136,6 +136,104 @@ projection. Allocation and draw submission still require their own evidence.
 `nexus_v1_floor_texture_scene_node_fields` encodes node bytes 4 through 23
 from the initialized texture record and resolved position. It preserves the
 texture rotation at offset 6 and stores a slope rotation at offset 4 or 8.
+The type-two flag at offset 10 follows `06013b2e`.
 The allocator owns the header and auxiliary resource binding. The combined
 SH-2 witness compares the position and rotation fields with the builder for
 all 120 configurations.
+
+`nexus_v1_floor_texture_geometry` reconstructs the four local vertices and
+six face words built at `0601aec6..0601afe8`. The width is scaled by 512 and
+the height by 1024. The lower edge remains at the local origin. The face
+retains the texture flags and resource index from the temporary record.
+Run `scripts/verify_nexus_floor_geometry_sh2.py` with the same three paths
+as the position witness to compare 260 controlled inputs with the retail code.
+The geometry still requires scene transformation and rendering admission.
+
+The type-two cache payload also contains flags `0x0100`, four vertices,
+one face and the auxiliary vector `(0, 0, 65536)`. The allocator supplies
+its pointer fields. `nexus_v1_floor_texture_cache` reconstructs the payload.
+`scripts/verify_nexus_floor_cache_sh2.py` compares it with the retail builder
+for 128 controlled inputs.
+
+`nexus_v1_floor_texture_project` passes this payload through the shared scene
+projection code using the caller's scene matrix and projection state. It
+retains the texture selector and face flags. The projection witness
+`scripts/verify_nexus_floor_texture_project.py` takes the authenticated work RAM
+and a shared library and checks the captured slots against the individual
+projection primitives. Texture residency, palette state and draw submission
+remain separate requirements.
+
+`nexus_v1_floor_texture_candidate` checks that the projected geometry and
+selector agree with the temporary record and live placement, then resolves
+the descriptor through the scene bank. A textured candidate carries the
+original Structure2 image index for decoding. Culled faces have no source
+face. The caller supplies the matching resource base and loaded bank.
+`nexus_floor_texture_candidate_real` exercises both captured LEV08 slots with
+a controlled front-facing matrix and a descriptor uploaded from the retail
+DGN. It also checks rejection of an inconsistent resource base.
+
+`nexus_v1_floor_texture_transform` assembles the type-two scene node and
+composes its matrix with the owning parent. The node's traversal order is
+initialized to zero at `060169d4`. The transform witness checks this header
+against the retail instructions and compares 96 controlled node compositions
+with the shared scene transform.
+
+`nexus_v1_floor_texture_queue_append` retains the source image index beside
+the global descriptor in the depth queue. The VDP1 queue rasterizer rebases
+the descriptor view for this source before checking image and palette bytes.
+The retail-data test compares queued rendering with direct bank rendering for
+both LEV08 slots and requires visible pixels. The scene traversal still needs
+to supply these nodes in their retail submission order.
+
+`nexus_v1_floor_texture_enqueue_live` connects one selected live slot to
+the placement, transform, projection and queue operations. The caller supplies
+the matching scene parent, projection state and descriptor bank. Selection and
+ordering remain the scene traversal's responsibility. The integration test
+uses the captured LEV08 slots with a controlled window and flat bounds because
+the captured slots lie outside the captured window. It requires the retail
+DM.BIN through `FIRESTAFF_NEXUS_DM_BIN`.
+
+`nexus_v1_scene_placement_list_live_with_textures` preserves the live row,
+cell and family order while including texture slots. Texture entries retain
+the source record index and image ID. Their terrain-dependent position is
+resolved by the texture builder. The retail LEV08 test checks both texture
+entries and the order of the remaining placements.
+
+`nexus_v1_floor_texture_schedule_from_work_ram` matches that order against
+the scene graph for the same window and work-RAM snapshot. It returns each
+texture record and the node before which it is submitted. The scene renderer
+can accept the resulting order through `floor_textures`. It checks the order
+against live placements before submitting textures alongside the other nodes.
+The caller can supply a verified owning parent address and world transform,
+camera view and retail DM.BIN. The work-RAM gameplay session uses the automatic
+binding described below for each frame.
+
+`nexus_v1_floor_texture_default_parent` resolves the index-zero parent used
+by the retail builder call at `06013bc0`. It checks the relevant code and
+pointer spans against the supplied authenticated snapshot. The SH-2 witness
+`scripts/verify_nexus_floor_parent_sh2.py` executes the address calculation
+and compares it with the native result. Other callers may supply a different
+parent. The parent world matrix requires a separate binding.
+
+`nexus_v1_floor_texture_bind` establishes the supported root world and camera
+matrices from the same snapshot. It verifies the linked retail root and checks
+the resulting matrices against the graph's first node. Its output owns the
+matrices and refers to caller-owned order storage. Keep the binding and storage
+at fixed addresses until rendering finishes. The LEV08 test checks a valid
+binding and rejects a graph with a modified root matrix. The binding is limited
+to the supported index-zero parent and linked root.
+
+The gameplay session enables `bind_live_floor_textures` for verified work-RAM
+scenes. Rendering resolves the binding after building the live graph. A root,
+matrix or schedule mismatch rejects the frame. The order workspace supports
+up to 256 texture entries. The captured New Game integration test exercises
+the automatic path, and the LEV08 test separately checks two ordered textures.
+Session installation and work-RAM updates validate the linked root before
+publishing state. A rejected update preserves the installed scene and frame.
+
+To locate captures with textures inside the scene window, run
+`python3 scripts/find_nexus_floor_texture_frames.py --dgn LEV08.DGN WRAM_HI`.
+The tool checks the live slot chains and reports the window, texture records,
+grid differences and input hashes. Supply the DGN belonging to each capture.
+An in-window record is a placement lead that still requires projection and
+emulator command evidence for pixel verification.

@@ -12,6 +12,24 @@ int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
 /* Initialize the scene depth accumulator and bucket shift from the pool
  * count at 060951bc, as SH-2 06089078..060890da does. */
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
+/* Build the two local bounds nodes and their auxiliary records at the
+ * beginning of 06089EAC. Addresses refer to the 1 MiB high work RAM.
+ * The context contains the source pointers at offsets 20 through 36.
+ * Unwritten record fields are preserved. Output spans must be disjoint
+ * from each other and from the source and context. Failure leaves RAM unchanged. */
+int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address, uint32_t argument5,
+    uint32_t argument6);
+/* Resolve the optional bounds callback at 06089DFE..06089E2C.
+ * The frame supplies the R9 record and the word at the caller's stack
+ * pointer. A skipped callback is a successful result with invoke == 0. */
+typedef struct {
+    uint32_t target, argument4, argument5, argument6, argument7;
+    int invoke;
+} Nexus_V1_SceneBoundsDispatch;
+int nexus_v1_scene_bounds_dispatch(const uint8_t *ram, size_t size, int verified,
+    uint32_t context_address, uint32_t frame_address, uint32_t stack_word,
+    Nexus_V1_SceneBoundsDispatch *dispatch);
 /* Store the signed lower and upper endpoint selections at 060970C0/C4,
  * matching 060899E32..060899E8C. The caller supplies the two lower
  * candidates and the two upper candidates from the live traversal. */
@@ -66,7 +84,7 @@ int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
 
 typedef struct {
     uint32_t node_index, face_index, visibility;
-    int generated_grid, flat;
+    int generated_grid, floor_texture, flat;
     unsigned submission_pass;
     int32_t camera_depths[4];
     Nexus_V1_DgnStructure3Face face;

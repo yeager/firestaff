@@ -14,6 +14,19 @@ static uint32_t row_long(const uint8_t *p)
            ((uint32_t)p[2] << 8) | p[3];
 }
 
+uint8_t *nexus_v1_magic_active_row(uint8_t *high, size_t size, int verified)
+{
+    uint32_t leader;
+    unsigned count;
+    if (!high || size != 0x100000u || verified != 1) return NULL;
+    /* The leader context begins at 06080090. Rows use the retail
+     * 0607fba0 base and 0x13c stride. */
+    count = row_word(high + 0x80090u);
+    leader = row_long(high + 0x8009cu);
+    if (!count || count > 4u || leader >= count) return NULL;
+    return high + 0x7fba0u + (size_t)leader * 0x13cu;
+}
+
 static void row_put_long(uint8_t *p, uint32_t value)
 {
     p[0] = (uint8_t)(value >> 24);

@@ -11,6 +11,7 @@ extern "C" {
 #define NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES (4U * 1024U * 1024U)
 #define NEXUS_V1_SATURN_BKR_MAX_ENTRIES 128U
 #define NEXUS_V1_SATURN_BKR_MAX_PARTY 4U
+#define NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES 20480U
 
 typedef struct {
     char name[12];
@@ -128,12 +129,7 @@ typedef struct {
     uint8_t champion_face_index[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     /* Retail BKR byte +0x09 maps to champion runtime +0x35. Its domain
      * meaning is unresolved; keep the byte opaque until its consumer is bound. */
-    union {
-        uint8_t champion_byte_09_runtime_35[NEXUS_V1_SATURN_BKR_MAX_PARTY];
-        /* Deprecated source-compatibility alias. The byte remains opaque and
-         * is not established as a rune-sequence cursor. */
-        uint8_t champion_rune_sequence_cursor[NEXUS_V1_SATURN_BKR_MAX_PARTY];
-    };
+    uint8_t champion_byte_09_runtime_35[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     int32_t champion_health_current[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     int32_t champion_max_health[NEXUS_V1_SATURN_BKR_MAX_PARTY];
     int32_t champion_stamina_current[NEXUS_V1_SATURN_BKR_MAX_PARTY];
@@ -153,6 +149,9 @@ typedef struct {
      * it does not apply them to the Firestaff engine. */
     Nexus_V1_SaturnBkrLoaderTupleReceipt loader_tuple;
 } Nexus_V1_SaturnBkrNexusPayloadReceipt;
+
+/* Deprecated source-compatible spelling for the opaque byte. */
+#define champion_rune_sequence_cursor champion_byte_09_runtime_35
 
 /* Receipt for one explicitly selected card file. This only validates the
  * container and exposes proven metadata; it does not load or apply game

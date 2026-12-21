@@ -58,19 +58,19 @@ unsigned int ENTRANCE_Compat_GetDoorAnimationStepCount(void) {
 int ENTRANCE_Compat_GetDoorAnimationStep(unsigned int animationStep,
                                          EntranceCompatDoorStep* outStep) {
     EntranceCompatDoorStep step;
-    unsigned int leftRight;
+    int leftRight;
     unsigned int rightLeft;
     if (!outStep || animationStep < 1u || animationStep >= 32u) return 0;
     memset(&step, 0, sizeof(step));
     step.animationStep = animationStep;
     step.soundRattle = ((animationStep % 3u) == 1u) ? 1u : 0u;
     step.vblankBeforeCopy = 1u;
-    leftRight = 100u - 4u * (animationStep - 1u);
+    leftRight = 100 - 4 * (int)(animationStep - 1u);
     rightLeft = 109u + 4u * (animationStep - 1u);
-    if ((int)leftRight >= 0) {
+    if (leftRight >= 0) {
         step.leftBoxX = 0u;
         step.leftBoxY = 0u;
-        step.leftBoxW = leftRight + 1u;
+        step.leftBoxW = (unsigned int)(leftRight + 1);
         step.leftBoxH = 161u;
         /* ENTRANCE.C:790-824 prepares three left-door frames by copying C002
          * from source x=4/8/12 into frame bitmaps. F0438 then adds the
@@ -126,7 +126,7 @@ static const char* entrance_event_line(EntranceCompatSourceEventKind kind) {
     case ENTRANCE_COMPAT_SOURCE_EVENT_PRE_OPEN_DELAY:
         return "ENTRANCE.C:935 waits F0022_MAIN_Delay(20), then hides pointer";
     case ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP:
-        return "ENTRANCE.C:142-304 opens doors in 31 source steps with one M526_WaitVerticalBlank() guard each";
+        return "ENTRANCE.C:142-304 opens doors in 31 source steps; PC presentation uses the V1 cadence";
     case ENTRANCE_COMPAT_SOURCE_EVENT_FINAL_DUNGEON_VIEW:
         return "ENTRANCE.C:362-368 waits sound complete/draws micro dungeon or final viewport after door loop";
     }
@@ -184,12 +184,15 @@ int ENTRANCE_Compat_SourceStepPresentsPc34(
 
 unsigned int ENTRANCE_Compat_GetRuntimeDelayMs(const EntranceCompatSourceAnimationStep* step) {
     if (!step) return 0u;
+    /* The schedule records one logical VBlank slot per door step. The PC presentation
+     * path uses the 55 ms V1 cadence for these visible frames. */
+    if (step->kind == ENTRANCE_COMPAT_SOURCE_EVENT_OPEN_DOOR_STEP)
+        return ENTRANCE_Compat_GetDoorFrameDelayMs();
     /* ReDMCSB ENTRANCE.C PC/F20 timing source-lock:
      * - ENTRANCE.C:850-883 waits on M526_WaitVerticalBlank() while the
      *   entrance waits for input.
      * - ENTRANCE.C:935 calls F0022_MAIN_Delay(20) before door opening.
-     * - ENTRANCE.C:239 guards each F0438 door animation step with one
-     *   M526_WaitVerticalBlank().
+     * - ENTRANCE.C:239 describes a VBlank guard for applicable editions.
      * Runtime expresses those source ticks as 20 ms vblank slots, matching
      * the TITLE frontend cadence helper used for TITLE.C. */
     if (step->delayTicks > 0u) {
@@ -346,8 +349,9 @@ int ENTRANCE_Compat_CompositeDoorOpeningFrame(unsigned char* framebuffer,
         return 0;
     }
 
-    /* ReDMCSB ENTRANCE.C:175 copies the saved C004+door background into the
-     * composite bitmap, line 184 blits only G0296_puc_Bitmap_Viewport behind
+    /* ReDMCSB ENTRANCE.C:567 saves C004 before drawing the closed doors.
+     * F0438:175 copies that background into the composite bitmap, line 184
+     * blits only G0296_puc_Bitmap_Viewport behind
      * the doors, and lines 189-231 overlay moving door strips.  Firestaff's
      * runtime dungeon frame is a full 320x200 image, so this source-locked
      * composite extracts just the 224x136 viewport from y=33 into the entrance

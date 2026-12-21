@@ -86,6 +86,33 @@ def main():
         [sys.argv[1], dm, str(previous), str(current), str(enable), str(active),
          *map(str, initial), str(entry_object), str(auxiliary)], text=True).splitlines()
     assert result[2] == "21 0 0 1886", result
+    # The dispatcher reads/writes @(3,R8), after the handler returns.
+    assert image[0x778:0x78a] == bytes.fromhex(
+        "8483a005c97fd263420b00098483cb80a1fa")
+    assert image[0x78a:0x78c] == bytes.fromhex("8083")
+    # Entry installs the callback and clears bit 4 of the allocated object.
+    assert image[0x1a136:0x1a142] == bytes.fromhex("e0600436e3ef624222392422")
+    assert struct.unpack_from(">I", image, 0x1a1b8)[0] == 0x0602a0f4
+    assert image[0x1a0f4:0x1a106] == bytes.fromhex(
+        "4f22e600d327e501430be4154f26000be001")
+    assert struct.unpack_from(">I", image, 0x1a198)[0] == 0x06024288
+    context = int(regs[0]["r8"], 0)
+    assert 0x06000000 <= context <= 0x060ffffc
+    projected = subprocess.check_output(
+        [sys.argv[1], "--ram", str(entry_object), str(context)], input=before)
+    assert len(projected) == 2 * len(before)
+    for index, line in enumerate(result[:2]):
+        expected = bytearray(before)
+        values = list(map(int, line.split()[1:]))
+        for address, value in zip(addresses, values):
+            struct.pack_into(">I", expected, address, value)
+        flag = context - 0x06000000 + 3
+        expected[flag] = (expected[flag] | 0x80) if index == 0 else (expected[flag] & 0x7f)
+        obj = entry_object - 0x06000000
+        old_flags = struct.unpack_from(">I", expected, obj)[0]
+        struct.pack_into(">I", expected, obj, old_flags & ~0x10)
+        struct.pack_into(">I", expected, obj + 0x60, 0x0602a0f4)
+        assert projected[index * len(before):(index + 1) * len(before)] == expected
     for line, label, trace in ((result[0], "enter", entry), (result[1], "exit", exit_)):
         words = line.split()
         assert words[0] == label

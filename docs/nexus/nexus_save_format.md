@@ -23,10 +23,11 @@ their links across reloads. Version 1 worlds containing objects are rejected
 because that version omitted their IDs. Empty version 1 worlds remain readable.
 This change does not establish support for writing original Saturn BKR saves.
 
-The native `CHPN` section uses version 2 to retain PLRD name indices, TABL
-codes, luck, portrait type, roster availability and direction. Version 1 remains
-readable with those omitted fields marked unavailable or set to their defaults.
-The retail-derived PLRD round-trip test covers both versions.
+The native `CHPN` section uses version 3 to retain the offhand in the
+previously reserved slot 0.
+Version 2 retains PLRD name indices, TABL codes, luck, portrait type, roster
+availability and direction. Versions 1 and 2 remain readable with the offhand
+slot empty. Version 1 also defaults the fields introduced in version 2.
 
 The loader rejects unknown magic, unsupported version, truncation, invalid
 sizes, and CRC mismatch. Writes use a temporary file and atomic rename.

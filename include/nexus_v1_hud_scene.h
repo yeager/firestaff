@@ -138,6 +138,12 @@ int nexus_v1_hud_scene_compose_after_marker(Nexus_V1_Vdp2SceneFrame *output,
     const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
     Nexus_V1_HudSceneReceipt *receipt);
 
+/* Compose the HUD with the verified Magic heading. A null marker draws it
+ * normally. A supplied marker must belong to this frame. */
+int nexus_v1_hud_scene_compose_magic(Nexus_V1_Vdp2SceneFrame *output,
+    const Nexus_V1_HudSceneInput *input, const Nexus_V1_Vdp1YmirCaptureReceipt *marker,
+    const uint8_t *menu, size_t menu_size, Nexus_V1_HudSceneReceipt *receipt);
+
 /* Upload source panels when absent and draw the source marker before composing
  * the supplied gameplay state. The bounded profile requires an unscrolled
  * 64x64 NBG2 page at the supplied address and CRAM bank zero. The caller

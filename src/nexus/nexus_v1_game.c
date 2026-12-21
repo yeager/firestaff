@@ -289,9 +289,7 @@ int nexus_v1_game_advance_saturn_pose(Nexus_V1_GameState *state,
     Nexus_V1_SaturnTravelStep travel;
     Nexus_V1_SaturnLevelProbes probes;
     uint8_t placement[16];
-    uint16_t secondary[5];
-    uint32_t result;
-    unsigned i;
+    Nexus_V1_SaturnProbeResolution resolution;
     int x, y;
     if (!state || !level || !dgn || !dm || !retained_secondary || !response ||
         !state->saturn_live_pose_bound ||
@@ -303,12 +301,10 @@ int nexus_v1_game_advance_saturn_pose(Nexus_V1_GameState *state,
         travel.scale < 0 || !nexus_v1_level_saturn_collision_probes(level,
             state->saturn_live_placement, 16, dm, dm_size, travel_angle,
             travel.scale, probe_scale, &probes)) return -1;
-    for (i = 0; i < 5; ++i)
-        secondary[i] = probes.hits[i] == -1 ? retained_secondary[i] : probes.secondary[i];
-    if (!nexus_v1_saturn_collision_response(probes.hits, 5, secondary,
-            travel_angle, scratch, probes.initial_status, &result)) return -1;
+    if (!nexus_v1_saturn_resolve_level_probes(&probes, retained_secondary,
+            travel_angle, scratch, &resolution)) return -1;
     if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5) != 0) {
-        *response = result;
+        *response = resolution.response;
         return 0;
     }
     if (nexus_v1_saturn_move_scaled_placement(state->saturn_live_placement, 16,
@@ -321,7 +317,7 @@ int nexus_v1_game_advance_saturn_pose(Nexus_V1_GameState *state,
     if (!nexus_v1_game_bind_saturn_pose_from_level(&next, dgn, dgn_size,
             placement, sizeof(placement), vertical_offset, state->saturn_live_heading)) return -1;
     *state = next;
-    *response = result;
+    *response = resolution.response;
     return 1;
 }
 

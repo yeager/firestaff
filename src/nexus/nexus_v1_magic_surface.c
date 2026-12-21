@@ -32,23 +32,28 @@ int nexus_v1_magic_ring_hit(int x, int y, unsigned *selection)
     return 1;
 }
 
-static int magic_surface_decode_entry(const uint8_t *menu, size_t menu_size,
-    unsigned entry, uint8_t *pixels, size_t capacity)
+static int magic_menu_verified(const uint8_t *menu, size_t menu_size)
 {
     /* Japanese MENU.BPK SHA-256 740ab2a864f04b89… . The runtime FNV
      * receipt follows nexus_v1_bpk_load_panel_base. See
      * docs/nexus/nexus_magic.md for the source and capture limits. */
     uint64_t hash = UINT64_C(14695981039346656037);
-    uint8_t decoded[NEXUS_V1_MAGIC_SURFACE_BYTES];
-    Nexus_V1_BpkSurfaceEntry surface;
-    size_t i, written = 0;
-    if (!menu || menu_size != 89060U || !pixels ||
-        capacity < sizeof(decoded)) return 0;
+    size_t i;
+    if (!menu || menu_size != 89060U) return 0;
     for (i = 0; i < menu_size; ++i) {
         hash ^= menu[i];
         hash *= UINT64_C(1099511628211);
     }
-    if (hash != UINT64_C(0x1168fc3639471580)) return 0;
+    return hash == UINT64_C(0x1168fc3639471580);
+}
+
+static int magic_surface_decode_entry(const uint8_t *menu, size_t menu_size,
+    unsigned entry, uint8_t *pixels, size_t capacity)
+{
+    uint8_t decoded[NEXUS_V1_MAGIC_SURFACE_BYTES];
+    Nexus_V1_BpkSurfaceEntry surface;
+    size_t written = 0;
+    if (!pixels || capacity < sizeof(decoded) || !magic_menu_verified(menu, menu_size)) return 0;
     if (nexus_v1_bpk_archive_decode_surface(menu, menu_size, entry,
             decoded, sizeof(decoded), &surface, &written) != NEXUS_V1_BPK_DECODE_OK ||
         surface.width != NEXUS_V1_MAGIC_SURFACE_WIDTH ||
@@ -79,6 +84,35 @@ int nexus_v1_magic_ring_surface_decode(const uint8_t *menu, size_t menu_size,
 static uint16_t magic_bus_word(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8U) | p[1]);
+}
+
+int nexus_v1_magic_label_upload(const uint8_t *menu, size_t menu_size,
+    uint8_t *vram, size_t vram_size, const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size)
+{
+    uint8_t pixels[56U * 24U];
+    Nexus_V1_BpkSurfaceEntry surface;
+    size_t written = 0, x, y;
+    if (!vram || vram_size != 0x80000U || !cram || cram_size != 4096U ||
+        !registers || registers_size < 0x120U || !magic_menu_verified(menu, menu_size) ||
+        magic_bus_word(registers) != 0x8000U || !(magic_bus_word(registers + 0x20U) & 1U) ||
+        magic_bus_word(registers + 0x28U) != 0x1013U ||
+        magic_bus_word(registers + 0x3cU) != 0U ||
+        nexus_v1_bpk_archive_decode_surface(menu, menu_size, 64U, pixels, sizeof(pixels),
+            &surface, &written) != NEXUS_V1_BPK_DECODE_OK ||
+        surface.width != 56U || surface.height != 24U ||
+        surface.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP ||
+        written != sizeof(pixels)) return 0;
+    for (y = 0; y < 24U; ++y) for (x = 0; x < 56U; ++x) {
+        uint8_t pixel = pixels[y * 56U + x];
+        uint8_t old = vram[(125U + y) * 512U + 256U + x];
+        if ((old && old != pixel) || (pixel &&
+            memcmp(cram + (size_t)pixel * 2U, menu + menu_size - 512U + (size_t)pixel * 2U, 2U)))
+            return 0;
+    }
+    for (y = 0; y < 24U; ++y)
+        memcpy(vram + (125U + y) * 512U + 256U, pixels + y * 56U, 56U);
+    return 1;
 }
 
 static int magic_palette(

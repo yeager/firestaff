@@ -9986,3 +9986,31 @@ The DM1 scheduler now receives the F0172 wall or corridor aspect for
 closed or open fake walls. The focused M11 test passed 35 checks on trv2.
 An isolated local I34E probe checked 84 closed and three open fake walls.
 The incremental link and isolated probe do not establish full frame parity.
+
+## PC entrance timing API
+
+The entrance runtime-delay helper now returns the same 55 ms presentation
+cadence as the production PC door transition for all 31 source steps.
+The source schedule still records one logical VBlank per step. The focused
+frontend integration test passed on trv2. This does not establish a measured
+original-PC frame duration.
+
+## PC closed fake-wall ornament ordering
+
+I34E F0172 skips F0171 random ornament selection for closed fake walls.
+Explicit sensor ornaments remain eligible. The viewport also filters random
+alcoves on out-of-map walls as F0171 does. The focused trv2 test passed
+39 assertions with one opt-in skip. The out-of-map branch has source
+review only and still needs an integrated fixture.
+
+## PC entrance and virtual-wall regression coverage
+
+The entrance compositor uses the C004 snapshot taken before drawing the
+closed doors. A source-order screen-space oracle now checks every pixel of
+all 31 opening frames. The left-door bounds use signed arithmetic.
+The focused UBSan test passed on trv2. This does not establish original
+frame timing or matched-capture parity.
+
+The public viewport sampler now has a regression for virtual-wall alcove
+filtering. The focused trv2 test passed 43 assertions with one media skip.
+The prior unfiltered implementation fails the new assertion.

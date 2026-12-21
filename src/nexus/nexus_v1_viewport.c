@@ -15,6 +15,13 @@ static void viewport_scene_pending(Nexus_Viewport *vp)
     memset(&vp->last_dgn_render_receipt, 0, sizeof(vp->last_dgn_render_receipt));
 }
 
+int nexus_viewport_request_gameplay_frame(Nexus_Viewport *vp)
+{
+    if (!vp || !vp->source_scene || vp->source_scene_frame_valid < 0) return 0;
+    viewport_scene_pending(vp);
+    return 1;
+}
+
 int nexus_viewport_advance_scene_depth(Nexus_Viewport *vp)
 {
     if (!vp || !vp->source_scene || vp->source_scene_frame_valid < 0 || !vp->depth_history.valid ||

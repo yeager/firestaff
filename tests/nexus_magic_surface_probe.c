@@ -1,15 +1,87 @@
 #include "nexus_v1_magic_surface.h"
+#include "nexus_v1_magic_row.h"
 #include "nexus_v1_magic_scene.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+static int probe_active_row(void)
+{
+    uint8_t *ram = malloc(0x100000u), *row;
+    uint8_t saved[4];
+    int ok = 0;
+    if (!ram || fread(ram, 1, 0x100000u, stdin) != 0x100000u || fgetc(stdin) != EOF)
+        goto done;
+    row = nexus_v1_magic_active_row(ram, 0x100000u, 1);
+    if (!row || nexus_v1_magic_active_row(ram, 0x100000u, 0) ||
+        nexus_v1_magic_active_row(ram, 0xfffffu, 1)) goto done;
+    memcpy(saved, ram + 0x8009cu, sizeof(saved));
+    memset(ram + 0x8009cu, 0xff, sizeof(saved));
+    if (nexus_v1_magic_active_row(ram, 0x100000u, 1)) goto done;
+    memcpy(ram + 0x8009cu, saved, sizeof(saved));
+    saved[0] = ram[0x80090u]; saved[1] = ram[0x80091u];
+    ram[0x80090u] = 0; ram[0x80091u] = 0;
+    if (nexus_v1_magic_active_row(ram, 0x100000u, 1)) goto done;
+    ram[0x80090u] = saved[0]; ram[0x80091u] = saved[1];
+    printf("%zu\n", (size_t)(row - ram));
+    ok = 1;
+done:
+    free(ram);
+    return ok ? 0 : 1;
+}
+
+static int probe_label(const char *path)
+{
+    uint8_t menu[89060], cram[4096], regs[0x120];
+    uint8_t *vram = malloc(0x80000U), *before = malloc(0x80000U);
+    FILE *file = fopen(path, "rb");
+    int ok = 0;
+    if (!vram || !before || !file) goto done;
+    if (fread(menu, 1, sizeof(menu), file) != sizeof(menu) || fgetc(file) != EOF ||
+        fread(vram, 1, 0x80000U, stdin) != 0x80000U ||
+        fread(cram, 1, sizeof(cram), stdin) != sizeof(cram) ||
+        fread(regs, 1, sizeof(regs), stdin) != sizeof(regs) || fgetc(stdin) != EOF) goto done;
+    memcpy(before, vram, 0x80000U);
+    if (nexus_v1_magic_label_upload(menu, sizeof(menu) - 1, vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+    regs[0x29] ^= 1U;
+    if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+    regs[0x29] ^= 1U;
+    /* A late destination conflict and a used palette mismatch must leave
+     * the complete image untouched. Index 1 occurs in retail entry 64. */
+    {
+        size_t last = 148U * 512U + 311U;
+        uint8_t old = vram[last];
+        vram[last] = 0xffU;
+        if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+                cram, sizeof(cram), regs, sizeof(regs)) || vram[last] != 0xffU) goto done;
+        vram[last] = old;
+        if (memcmp(before, vram, 0x80000U)) goto done;
+        cram[2] ^= 1U;
+        if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+                cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+        cram[2] ^= 1U;
+    }
+    if (!nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) ||
+        fwrite(vram, 1, 0x80000U, stdout) != 0x80000U) goto done;
+    ok = 1;
+done:
+    if (file) fclose(file);
+    free(before);
+    free(vram);
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     uint8_t menu[89060], pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], before[sizeof(pixels)];
     FILE *f;
     unsigned selection;
+    if (argc == 2 && !strcmp(argv[1], "--active-row")) return probe_active_row();
+    if (argc == 3 && !strcmp(argv[1], "--label")) return probe_label(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--hit") == 0) {
         unsigned hit = 99;
         int result = nexus_v1_magic_ring_hit(atoi(argv[2]), atoi(argv[3]), &hit);

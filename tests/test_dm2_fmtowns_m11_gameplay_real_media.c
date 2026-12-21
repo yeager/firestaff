@@ -49,6 +49,7 @@ static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
     memset(&layout, 0, sizeof(layout));
     party.champion_count = 1;
     party.towns_squad_route_valid = 1;
+    party.dos_drag_position_source_bound = 1;
     party.towns_savegames1_b02_source_bound = 1;
     party.towns_status_hero_source_bound = 1;
     party.towns_status_hero_index = -1;
@@ -196,6 +197,7 @@ static int test_towns_formation_aura(DM2_V1_BootProfile *profile)
     memset(&scene, 0, sizeof(scene));
     party.champion_count = 1;
     party.towns_squad_route_valid = 1;
+    party.dos_drag_position_source_bound = 1;
     party.towns_savegames1_b02_source_bound = 1;
     party.towns_status_hero_source_bound = 1;
     party.towns_status_hero_index = -1;
@@ -256,7 +258,73 @@ static int test_towns_formation_aura(DM2_V1_BootProfile *profile)
             changed += after[offset] != before[offset];
         }
     }
-    ok = changed > 0;
+    if (!changed) goto done;
+    /* The selected-hero pass uses the same source sheet at RECT_5E,
+     * with key 0x0c (SKWINSPX v5 skguidrw.cpp:796). */
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.towns_selected_hero_source_bound = 1;
+    party.towns_selected_hero_index = 0;
+    party.champions[0].towns_ench_power = 0;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x5e, 17, 17,
+                                                    &rect)) goto done;
+    viewport.framebuffer = before;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(before, 0xfe, sizeof(before));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    party.champions[0].towns_ench_power = 1;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+        goto done;
+    viewport.framebuffer = after;
+    dm2_v1_viewport_set_hud_party(&viewport, &party);
+    memset(after, 0xfe, sizeof(after));
+    dm2_v1_render_ui_chrome(&viewport);
+    if (viewport.blocked_material_mask) goto done;
+    changed = 0;
+    for (int y = 0; y < 21; ++y) {
+        for (int x = 0; x < 21; ++x) {
+            int fx = rect.x + x, fy = rect.y + y;
+            if (fx < 0 || fy < 0 || fx >= DM2_VP_WIDTH ||
+                fy >= DM2_VP_HEIGHT) goto done;
+            int offset = fy * DM2_VP_WIDTH + fx;
+            uint8_t pixel = pixels[(2 * 21 + y) * 84 + 21 + x];
+            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
+            if (after[offset] != expected) goto done;
+            changed += after[offset] != before[offset];
+        }
+    }
+    if (!changed) goto done;
+    /* A carried formation position is omitted before both its figure and
+     * aura. The selected-hero pass is disabled to isolate this source path. */
+    party.towns_selected_hero_source_bound = 0;
+    for (int relative = 0; relative < 4; ++relative) {
+        int figures = 0;
+        party.champions[0].towns_party_position = (uint8_t)relative;
+        party.dos_drag_position = (uint8_t)(relative + 1);
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+        if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
+            goto done;
+        for (int i = 0; i < plan.command_count; ++i)
+            figures += plan.commands[i].kind ==
+                DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FIGURE;
+        if (figures) goto done;
+        viewport.framebuffer = before;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        memset(before, 0xfe, sizeof(before));
+        dm2_v1_render_ui_chrome(&viewport);
+        if (viewport.blocked_material_mask) goto done;
+        party.champions[0].towns_ench_power = 0;
+        viewport.framebuffer = after;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        memset(after, 0xfe, sizeof(after));
+        dm2_v1_render_ui_chrome(&viewport);
+        if (viewport.blocked_material_mask ||
+            memcmp(before, after, sizeof(before)) != 0) goto done;
+        party.champions[0].towns_ench_power = 1;
+    }
+    ok = 1;
 done:
     dm2_v1_asset_free_pixels(pixels);
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
@@ -1982,6 +2050,7 @@ int main(void)
             squad.champion_count = 1;
             squad.leader_index = 0;
             squad.towns_squad_route_valid = 1;
+            squad.dos_drag_position_source_bound = 1;
             squad.towns_savegames1_b02_source_bound = 1;
             squad.towns_status_hero_source_bound = 1;
             squad.towns_status_hero_index = -1;

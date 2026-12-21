@@ -228,6 +228,34 @@ int nexus_v1_bkr_continue_project_object_flag(const uint8_t *record, size_t reco
     return 1;
 }
 
+int nexus_v1_bkr_continue_project_object_record(const uint8_t *record, size_t record_size,
+    uint8_t *row, size_t row_size, uint8_t *indirect_word, size_t word_size,
+    uint8_t *indirect_flags, size_t flags_size, int *event_required)
+{
+    uint8_t source[0x28], next[NEXUS_V1_BKR_OBJECT_HEADER_BYTES], flags[4];
+    int event;
+    if (!record || record_size < sizeof(source) || !row || row_size < sizeof(next) ||
+        !indirect_word || word_size < 2U || !event_required) return 0;
+    memcpy(source, record, sizeof(source));
+    event = (source[0] & 0x80U) != 0;
+    if (event && (!indirect_flags || flags_size < sizeof(flags))) return 0;
+    memcpy(next, row, sizeof(next));
+    if (!nexus_v1_bkr_continue_project_object_header(source, sizeof(source), next, sizeof(next)) ||
+        !nexus_v1_bkr_continue_project_object_pairs(source, sizeof(source), next, sizeof(next)) ||
+        nexus_v1_bkr_continue_project_object_flag(source, sizeof(source), next, sizeof(next)) != event)
+        return 0;
+    if (event) {
+        memcpy(flags, indirect_flags, sizeof(flags));
+        /* FUN_060312cc ORs 0x00000200 through the +0x58 pointer. */
+        flags[2] |= 0x02U;
+    }
+    memcpy(row, next, sizeof(next));
+    memcpy(indirect_word, source + 0x10U, 2U);
+    if (event) memcpy(indirect_flags, flags, sizeof(flags));
+    *event_required = event;
+    return 1;
+}
+
 int nexus_v1_bkr_continue_project_global(const uint8_t *section, size_t size,
     Nexus_V1_BkrGlobalState *state)
 {
@@ -338,6 +366,78 @@ int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t si
     return 1;
 }
 
+static int projection_ranges_overlap(const void *a, size_t a_size,
+    const void *b, size_t b_size)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    if (!a_size || !b_size) return 0;
+    return x <= y ? y - x < a_size : x - y < b_size;
+}
+
+int nexus_v1_bkr_continue_project_level_tables(const uint8_t *section, size_t size,
+    uint8_t *entities, size_t entities_size, uint8_t *levels, size_t levels_size,
+    uint8_t *slots, size_t slots_size, Nexus_V1_BkrLevelProjection *projection)
+{
+    Nexus_V1_BkrLevelProjection result = {0};
+    uint8_t *entity_copy = NULL, *level_copy = NULL, *slot_copy = NULL;
+    const Nexus_V1_BkrLevelPart *parts;
+    size_t i, consumed = 0;
+    int success = 0;
+    if (!entities || !levels || !slots || !projection ||
+        entities_size != 512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES ||
+        !levels_size || levels_size > UINT16_MAX ||
+        levels_size % NEXUS_V1_BKR_LEVEL_ENTRY_BYTES ||
+        !slots_size || slots_size > UINT16_MAX || slots_size % 16U ||
+        projection_ranges_overlap(entities, entities_size, levels, levels_size) ||
+        projection_ranges_overlap(entities, entities_size, slots, slots_size) ||
+        projection_ranges_overlap(levels, levels_size, slots, slots_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), entities, entities_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), levels, levels_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), slots, slots_size) ||
+        !nexus_v1_bkr_continue_level_layout(section, size, &result.layout)) return 0;
+    parts = result.layout.parts;
+    entity_copy = malloc(entities_size);
+    level_copy = malloc(levels_size);
+    slot_copy = malloc(slots_size);
+    if (!entity_copy || !level_copy || !slot_copy) goto done;
+    memcpy(entity_copy, entities, entities_size);
+    memcpy(level_copy, levels, levels_size);
+    memcpy(slot_copy, slots, slots_size);
+    if (!nexus_v1_bkr_continue_project_entity_pairs(section + parts[1].offset,
+            parts[1].span, parts[1].count, entity_copy, entities_size)) goto done;
+    for (i = 0; i < entities_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES &&
+            consumed < parts[2].count; ++i) {
+        uint8_t type = entity_copy[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+        if (type == 0x12U || type == 0x22U) {
+            if (type == 0x12U) ++result.entity_callbacks;
+            ++consumed;
+        }
+    }
+    if (!nexus_v1_bkr_continue_project_entity_states(section + parts[2].offset,
+            parts[2].span, parts[2].count, entity_copy, entities_size) ||
+        !nexus_v1_bkr_continue_project_level_states(section + parts[3].offset,
+            parts[3].span, parts[3].count, level_copy, levels_size) ||
+        !nexus_v1_bkr_continue_project_slot_bytes(section + parts[7].offset,
+            parts[7].span, parts[7].count, slot_copy, slots_size)) goto done;
+    /* Scratch records, entity callbacks and the remaining streams need
+     * their own consumers. Preserve their locations in the receipt. */
+    if (parts[0].count) result.pending_parts |= 1U << 0;
+    if (result.entity_callbacks) result.pending_parts |= 1U << 2;
+    for (i = 4; i <= 6; ++i)
+        if (parts[i].count) result.pending_parts |= (uint16_t)(1U << i);
+    if (parts[8].span) result.pending_parts |= 1U << 8;
+    memcpy(entities, entity_copy, entities_size);
+    memcpy(levels, level_copy, levels_size);
+    memcpy(slots, slot_copy, slots_size);
+    *projection = result;
+    success = 1;
+done:
+    free(slot_copy);
+    free(level_copy);
+    free(entity_copy);
+    return success;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)
@@ -369,6 +469,69 @@ int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     return 1;
 }
 
+int nexus_v1_bkr_continue_describe_world(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_BkrContinueWorld *world)
+{
+    Nexus_V1_BkrContinueWorld next = {0};
+    const Nexus_V1_SaturnBkrSection *global;
+    unsigned i;
+    if (!world || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size,
+            &next.payload)) return 0;
+    global = &next.payload.global_section;
+    if (global->offset > next.payload.declared_payload_span ||
+        global->bytes > next.payload.declared_payload_span - global->offset ||
+        !nexus_v1_bkr_continue_project_global(payload + global->offset, global->bytes,
+            &next.global) ||
+        !nexus_v1_bkr_continue_project_timeline(entry, payload, payload_size,
+            next.timeline, sizeof(next.timeline), &next.timeline_count)) return 0;
+    for (i = 0; i < 8U; ++i) {
+        const Nexus_V1_SaturnBkrSection *section = &next.payload.level_sections[i];
+        const Nexus_V1_BkrLevelPart *objects;
+        if (!section->bytes) continue;
+        if (section->offset > next.payload.declared_payload_span ||
+            section->bytes > next.payload.declared_payload_span - section->offset ||
+            !nexus_v1_bkr_continue_level_layout(payload + section->offset, section->bytes,
+                &next.levels[i])) return 0;
+        objects = &next.levels[i].parts[8];
+        if (!nexus_v1_bkr_continue_level_objects(
+                payload + section->offset + objects->offset, objects->span,
+                &next.objects[i])) return 0;
+        next.level_mask |= 1U << i;
+    }
+    memcpy(next.source, payload, sizeof(next.source));
+    *world = next;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_world_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, const uint8_t **section, size_t *size)
+{
+    const Nexus_V1_SaturnBkrSection *part;
+    size_t limit;
+    if (!world || !section || !size || index >= 8U ||
+        !(world->level_mask & (1U << index))) return 0;
+    part = &world->payload.level_sections[index];
+    limit = world->payload.declared_payload_span;
+    if (!part->bytes || limit > sizeof(world->source) || part->offset > limit ||
+        part->bytes > limit - part->offset ||
+        part->bytes != world->levels[index].section_bytes) return 0;
+    *section = world->source + part->offset;
+    *size = part->bytes;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_world_project_level(const Nexus_V1_BkrContinueWorld *world,
+    unsigned index, uint8_t *entities, size_t entities_size,
+    uint8_t *levels, size_t levels_size, uint8_t *slots, size_t slots_size,
+    Nexus_V1_BkrLevelProjection *projection)
+{
+    const uint8_t *section;
+    size_t size;
+    if (!nexus_v1_bkr_continue_world_level(world, index, &section, &size)) return 0;
+    return nexus_v1_bkr_continue_project_level_tables(section, size,
+        entities, entities_size, levels, levels_size, slots, slots_size, projection);
+}
+
 int nexus_v1_bkr_continue_append_object_event(uint8_t *table, size_t table_size,
     uint32_t object_flags)
 {
@@ -397,7 +560,7 @@ int nexus_v1_bkr_continue_project_row(const Nexus_V1_SaturnBkrEntry *entry,
 {
     static const struct { unsigned source, target, size; } copies[] = {
         {0x00,0x2c,6}, {0x06,0x32,1}, {0x07,0x1c,1}, {0x08,0x1d,1},
-        {0x09,0x35,1}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
+        {0x09,0x35,1}, {0x0c,0x5a,0x15}, {0x32,0x3e,6}, {0x2f,0x4c,1}, {0x30,0x3c,2},
         {0xd0,0x34,1}, {0xd1,0x12c,6}
     };
     static const unsigned signed_words[][2] = {
@@ -460,9 +623,47 @@ int nexus_v1_bkr_continue_pose(
     result.level = tuple->level;
     result.x = tuple->x;
     result.y = tuple->y;
-    if (!nexus_v1_saturn_heading_direction(tuple->heading, &result.direction)) return 0;
+    result.heading = tuple->heading;
+    result.direction = (int)(((uint16_t)(0x8000U - tuple->heading + 0x2000U)) >> 14);
     *pose = result;
     return 1;
+}
+
+int nexus_v1_bkr_continue_position_argument(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, uint8_t *argument, size_t argument_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    if (!argument || argument_size < 20U ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        receipt.declared_payload_span < 0x24U) return 0;
+    /* FUN_0602250e copies five longs from payload +0x10 to 06064544.
+     * The position helper preserves the caller's unwritten stack bytes. */
+    return nexus_v1_saturn_position_argument(payload + 0x10U, 20U,
+        NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, argument, argument_size);
+}
+
+int nexus_v1_bkr_continue_bind_game_pose(Nexus_V1_GameState *game,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    const uint8_t *stack_seed,
+    size_t stack_size, const Nexus_V1_Level *level, int level_index,
+    const uint8_t *dgn, size_t dgn_size)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_BkrContinuePose pose;
+    uint8_t argument[20];
+    if (!game || !stack_seed || stack_size < sizeof(argument) || !dgn ||
+        !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !nexus_v1_bkr_continue_resolve_pose(&receipt, level, level_index, &pose) ||
+        game->current_level != pose.level || game->party_x != pose.x ||
+        game->party_y != pose.y || game->party_dir != pose.direction) return 0;
+    memcpy(argument, stack_seed, sizeof(argument));
+    if (!nexus_v1_bkr_continue_position_argument(entry, payload, payload_size,
+            argument, sizeof(argument))) return 0;
+    /* The zero-index slot initializer clears the placement control byte
+     * at +4 after copying the stack argument, before resolving height. */
+    argument[4] = 0;
+    return nexus_v1_game_bind_saturn_pose_from_level(game, dgn, dgn_size,
+        argument, 16U, NEXUS_V1_RETAIL_NEW_GAME_VERTICAL_OFFSET, pose.heading);
 }
 
 int nexus_v1_bkr_continue_resolve_pose(
@@ -477,6 +678,30 @@ int nexus_v1_bkr_continue_resolve_pose(
         !nexus_v1_level_move_allowed(loaded_level, candidate.x, candidate.y,
                                      candidate.x, candidate.y)) return 0;
     *pose = candidate;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_project_champion_words(const uint8_t *saved, size_t saved_size,
+    uint8_t *record, size_t record_size)
+{
+    static const unsigned offsets[] = {
+        0x00, 0x04, 0x08, 0x0c, 0x10, 0x14, 0x18, 0x1a,
+        0x20, 0x24, 0x28, 0x2a, 0x44, 0x48, 0x4a
+    };
+    uint8_t source[0x1e];
+    if (!saved || saved_size < 0x56U || !record ||
+        record_size < NEXUS_V1_BKR_CHAMPION_RECORD_BYTES) return 0;
+    /* Read first so overlapping source and destination remain safe. */
+    memcpy(source, saved + 0x38U, sizeof(source));
+    for (unsigned i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+        uint16_t word = bkr_word(source + 2U * i);
+        unsigned target = offsets[i];
+        if (i < 6U || i == 8U || i == 9U) {
+            record[target] = record[target + 1U] = (word & 0x8000U) ? 0xffU : 0U;
+            target += 2U;
+        }
+        project_word(record + target, word);
+    }
     return 1;
 }
 
@@ -497,6 +722,26 @@ static int bkr_continue_party_valid(
         for (j = 0; j < i; ++j)
             if (pool->party[j] == index) return 0;
     }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_names(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix,
+    size_t rlowfix_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_ChampionPool next;
+    if (!pool || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    next = *pool;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *saved = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride;
+        if (!nexus_v1_champion_set_saturn_name(&next.champions[next.party[i]],
+                saved, rlowfix, rlowfix_size)) return 0;
+    }
+    *pool = next;
     return 1;
 }
 
@@ -530,6 +775,62 @@ int nexus_v1_bkr_continue_apply_vitals(
     return 1;
 }
 
+int nexus_v1_bkr_continue_apply_statistics(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    uint8_t values[NEXUS_V1_SATURN_BKR_MAX_PARTY][7];
+    if (!nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    /* The importer copies 21 bytes from record +0x0c to runtime +0x5a.
+     * The New Game initializer writes the PLRD statistics to the same
+     * seven triples, in PLRD order. The current value is byte 1 of
+     * each triple, following the Dungeon Master statistic layout. */
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *record = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride;
+        for (unsigned j = 0; j < 7; ++j) values[i][j] = record[0x0dU + j * 3U];
+    }
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &pool->champions[pool->party[i]];
+        c->luck = values[i][0];
+        c->strength = values[i][1];
+        c->dexterity = values[i][2];
+        c->wisdom = values[i][3];
+        c->vitality = values[i][4];
+        c->anti_magic = values[i][5];
+        c->anti_fire = values[i][6];
+    }
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_items(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, Nexus_V1_ChampionPool *pool)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    int items[NEXUS_V1_SATURN_BKR_MAX_PARTY][7];
+    if (!nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        !bkr_continue_party_valid(&receipt, pool) || receipt.champion_record_stride != 0xe0U)
+        return 0;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        const uint8_t *record = payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride + 0x21U;
+        for (unsigned j = 0; j < 7; ++j) {
+            if (record[j * 2U + 1U] != 0) return 0;
+            items[i][j] = record[j * 2U] == 0xffU ? -1 : record[j * 2U];
+        }
+    }
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &pool->champions[pool->party[i]];
+        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j) c->slots[j] = -1;
+        for (unsigned j = 0; j < 7U; ++j)
+            c->slots[nexus_v1_saturn_equipment_slot(j)] = items[i][j];
+        nexus_champion_recalc_load(c);
+    }
+    return 1;
+}
+
 int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, const Nexus_V1_Level *loaded_level,
     int loaded_level_index, Nexus_V1_ChampionPool *pool, Nexus_V1_BkrContinuePose *pose)
@@ -542,9 +843,64 @@ int nexus_v1_bkr_continue_apply_party_pose(const Nexus_V1_SaturnBkrEntry *entry,
         !nexus_v1_bkr_continue_resolve_pose(&receipt, loaded_level, loaded_level_index, &next_pose))
         return 0;
     next_pool = *pool;
-    if (!nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
+    if (!nexus_v1_bkr_continue_apply_statistics(entry, payload, payload_size, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_items(entry, payload, payload_size, &next_pool) ||
+        !nexus_v1_bkr_continue_apply_portraits(&receipt, &next_pool) ||
         !nexus_v1_bkr_continue_apply_vitals(&receipt, &next_pool)) return 0;
+    /* The retail leader selector skips zero-health records. Rebuild the
+     * host liveness flag from the loaded health, including dead members. */
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        Nexus_V1_Champion *c = &next_pool.champions[next_pool.party[i]];
+        c->alive = c->health != 0;
+    }
     *pool = next_pool;
     *pose = next_pose;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_apply_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_ChampionPool *pool,
+    Nexus_V1_BkrContinuePose *pose)
+{
+    Nexus_V1_ChampionPool next_pool;
+    Nexus_V1_BkrContinuePose next_pose;
+    if (!pool || !pose) return 0;
+    next_pool = *pool;
+    if (!nexus_v1_bkr_continue_apply_party_pose(entry, payload, payload_size,
+            level, level_index, &next_pool, &next_pose) ||
+        !nexus_v1_bkr_continue_apply_names(entry, payload, payload_size,
+            rlowfix, rlowfix_size, &next_pool)) return 0;
+    *pool = next_pool;
+    *pose = next_pose;
+    return 1;
+}
+
+int nexus_v1_bkr_continue_load_party(const Nexus_V1_SaturnBkrEntry *entry,
+    const uint8_t *payload, size_t payload_size, const uint8_t *rlowfix, size_t rlowfix_size,
+    const Nexus_V1_Level *level, int level_index, Nexus_V1_BkrContinueParty *party)
+{
+    Nexus_V1_SaturnBkrNexusPayloadReceipt receipt;
+    Nexus_V1_BkrContinueParty next = {0};
+    unsigned base;
+    if (!party || !nexus_v1_saturn_bkr_nexus_payload_probe(entry, payload, payload_size, &receipt) ||
+        receipt.champion_record_stride != NEXUS_V1_BKR_CHAMPION_SAVE_BYTES ||
+        !nexus_v1_champions_init_from_rlowfix(&next.pool, rlowfix, rlowfix_size)) return 0;
+    base = (unsigned)next.pool.champion_count;
+    if (base > NEXUS_MAX_CHAMPIONS ||
+        receipt.champion_count > NEXUS_MAX_CHAMPIONS - base) return 0;
+    next.pool.party_count = (int)receipt.champion_count;
+    next.pool.champion_count += (int)receipt.champion_count;
+    next.record_count = receipt.champion_count;
+    for (unsigned i = 0; i < receipt.champion_count; ++i) {
+        next.pool.party[i] = (int)(base + i);
+        memcpy(next.records[i], payload + receipt.champion_records_offset +
+            i * receipt.champion_record_stride, NEXUS_V1_BKR_CHAMPION_SAVE_BYTES);
+        /* These are save records, never selectable New Game mirror rows. */
+        next.pool.champions[base + i].primary_class = NEXUS_CLASS_COUNT;
+    }
+    if (!nexus_v1_bkr_continue_apply_party(entry, payload, payload_size, rlowfix,
+            rlowfix_size, level, level_index, &next.pool, &next.pose)) return 0;
+    *party = next;
     return 1;
 }

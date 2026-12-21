@@ -12080,6 +12080,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party.dos_drag_position_source_bound ||
+        s->hud_party.dos_drag_position > 4u ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
         (plan->source_push_pull_active != 0 &&
          plan->source_push_pull_active != 1) ||
@@ -12101,7 +12103,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             !hero->towns_current_hp_source_bound ||
             !hero->towns_spell_cooldown_source_bound ||
             hero->towns_party_position > 3u) return 0;
-        if (hero->towns_current_hp != 0) {
+        if (hero->towns_current_hp != 0 &&
+            (((hero->towns_party_position + 4 -
+                s->hud_party.towns_party_direction) & 3) + 1 !=
+             s->hud_party.dos_drag_position)) {
             DM2_V1_GdatImageMetadata figure_metadata;
             figure_raw = dm2_v1_asset_load_typed_sized(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
@@ -12272,6 +12277,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
             const int invisible =
                 s->hud_party.towns_savegames1_b02 != 0u;
             if (hero->towns_current_hp == 0 ||
+                relative + 1 == s->hud_party.dos_drag_position ||
                 !hero->towns_absdir_source_bound ||
                 !s->hud_party.towns_savegames1_b02_source_bound ||
                 command->gdat_category !=
@@ -12533,7 +12539,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 !command->material_source_byte_count ||
                 !command->material_receipt_hash ||
                 command->source_state_flags !=
-                    DM2_V1_GDAT_HUD_M11_TOWNS_COLOR_KEY_4 ||
+                    DM2_V1_GDAT_HUD_M11_TOWNS_AURA_COLOR_KEY_12 ||
                 command->decoded_hash !=
                     dm2_v1_gdat_hud_m11_command_pixel_hash(command) ||
                 !dm2_v1_asset_load_image_metadata(
@@ -12575,7 +12581,9 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 for (int x = 0; x < 21; ++x) {
                     const int fx = command->destination.x + x;
                     const uint8_t pixel = command->pixels[y * 21 + x];
-                    if (pixel == 4u || (unsigned)fx >=
+                    /* SKWINSPX v5 skguidrw.cpp:796 passes key 0x0c
+                     * to DM2_image_0b36_11c0 for this aura. */
+                    if (pixel == 12u || (unsigned)fx >=
                             (unsigned)dm2_v1_viewport_draw_width(s)) continue;
                     target[fy * stride + fx] = dm2_v1_material_palette_color(
                         s, pixel, &s->gdat_interface_palette_consumed_count);

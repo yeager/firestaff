@@ -4113,6 +4113,7 @@ static void nexus_v1_load_item_ibs_runtime_source(Nexus_V1_Engine *engine)
         nexus_itemdef_bind_ibs_bank(
             &engine->item_ibs_bank,
             NEXUS_V1_ITEM_IBS_DECLARATION_COUNT);
+        (void)nexus_v1_champion_pool_recalc_load(&engine->champions);
     }
 }
 
