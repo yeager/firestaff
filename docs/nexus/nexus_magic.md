@@ -1,6 +1,6 @@
 # Nexus magic evidence and implementation status
 
-**Updated:** 2026-12-20
+**Updated:** 2026-12-21
 
 This is a short entry point to the current Nexus magic evidence. Older text
 that described a DM1 rune grid, spell list, cost formula, flask recipes,
@@ -554,3 +554,25 @@ to verify the boundary directly on Saturn.
 The 25 retail spell headers reference only priest and wizard parent skills.
 The real-data skill lookup test checks this set. Fighter and ninja level-up
 handlers remain relevant to non-spell skill awards.
+
+### MAGIC heading in VDP2
+
+A Japanese retail Ymir capture taken with `--debug` records the transition
+from the gameplay view to the Magic window after a single Y press. The
+heading in the NBG0 bitmap at (256, 125), 56 by 24 pixels, matches all
+1,344 indices in MENU.BPK entry 64. All 22 nonzero indices used by the
+heading also match the captured CRAM words. The only VRAM changes between
+the paired frames are inside this rectangle.
+
+`nexus_v1_magic_label_upload` checks the retail archive identity, bitmap
+register profile and used palette entries before writing the heading to
+owned HUD VRAM. It refuses to overwrite different nonzero pixels. The
+gameplay HUD uses this operation while the Magic ring is open. Other
+profiles and conflicting content remain unsupported.
+
+Set `FIRESTAFF_NEXUS_MAGIC_WINDOW_VDP` to the private evidence directory
+containing MENU.BPK and `magic-vdp-frame5/`, then run
+`nexus_magic_label_capture`. The test checks pinned input hashes and
+compares the entire resulting VDP2 VRAM image with the captured frame.
+The raw retail data is kept outside Git. This verifies the heading upload
+for the recorded profile. Full window and input parity remain open.

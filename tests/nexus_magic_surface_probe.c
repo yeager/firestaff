@@ -5,11 +5,41 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int probe_label(const char *path)
+{
+    uint8_t menu[89060], cram[4096], regs[0x120];
+    uint8_t *vram = malloc(0x80000U), *before = malloc(0x80000U);
+    FILE *file = fopen(path, "rb");
+    int ok = 0;
+    if (!vram || !before || !file) goto done;
+    if (fread(menu, 1, sizeof(menu), file) != sizeof(menu) || fgetc(file) != EOF ||
+        fread(vram, 1, 0x80000U, stdin) != 0x80000U ||
+        fread(cram, 1, sizeof(cram), stdin) != sizeof(cram) ||
+        fread(regs, 1, sizeof(regs), stdin) != sizeof(regs) || fgetc(stdin) != EOF) goto done;
+    memcpy(before, vram, 0x80000U);
+    if (nexus_v1_magic_label_upload(menu, sizeof(menu) - 1, vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+    regs[0x29] ^= 1U;
+    if (nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) || memcmp(before, vram, 0x80000U)) goto done;
+    regs[0x29] ^= 1U;
+    if (!nexus_v1_magic_label_upload(menu, sizeof(menu), vram, 0x80000U,
+            cram, sizeof(cram), regs, sizeof(regs)) ||
+        fwrite(vram, 1, 0x80000U, stdout) != 0x80000U) goto done;
+    ok = 1;
+done:
+    if (file) fclose(file);
+    free(before);
+    free(vram);
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     uint8_t menu[89060], pixels[NEXUS_V1_MAGIC_SURFACE_BYTES], before[sizeof(pixels)];
     FILE *f;
     unsigned selection;
+    if (argc == 3 && !strcmp(argv[1], "--label")) return probe_label(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--hit") == 0) {
         unsigned hit = 99;
         int result = nexus_v1_magic_ring_hit(atoi(argv[2]), atoi(argv[3]), &hit);

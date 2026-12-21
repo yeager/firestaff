@@ -78851,6 +78851,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         LABELS "nexus;magic;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_executable(nexus_magic_surface_probe tests/nexus_magic_surface_probe.c)
     target_link_libraries(nexus_magic_surface_probe PRIVATE firestaff_nexus)
+    add_test(NAME nexus_magic_label_capture
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_label_capture.py
+            $<TARGET_FILE:nexus_magic_surface_probe>)
+    set_tests_properties(nexus_magic_label_capture PROPERTIES
+        LABELS "nexus;magic;hud;real-data;capture-only;skip-safe" SKIP_RETURN_CODE 77)
     add_test(NAME nexus_magic_surface_capture
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_magic_surface_capture.py
