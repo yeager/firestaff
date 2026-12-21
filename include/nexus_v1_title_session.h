@@ -74,6 +74,17 @@ int nexus_v1_title_session_install_from_bootstrap(
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     const Nexus_V1_RetailTitleMenuState *state, Nexus_V1_GameplayWorkspaceCapacity capacity);
 
+/* Resolve the matching retail DM.BIN and LEV00.DGN from the active engine.
+ * The completed bootstrap and engine may be destroyed after installation.
+ * The title must already own its authenticated menu assets. */
+int nexus_v1_title_session_install_from_bootstrap_engine(
+    const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, uint32_t entry_state, uint32_t level_address,
+    uint32_t position_address, const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity);
+
 /* Install from the completed platform bootstrap and its matching VDP1 image.
  * The caller supplies the scene traversal bounds and hardware state.
  * A NULL layout and zero pool or directory bases resolve the retail addresses.

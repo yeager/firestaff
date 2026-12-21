@@ -1279,6 +1279,32 @@ int nexus_v1_title_session_install_from_bootstrap(
         depth, &bound, camera_parent, scene_parent, state, capacity);
 }
 
+int nexus_v1_title_session_install_from_bootstrap_engine(
+    const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine, uint32_t entry_state, uint32_t level_address,
+    uint32_t position_address, const Nexus_V1_TitleDepthBounds *depth,
+    const Nexus_V1_TitleSceneHardware *hardware, const int32_t camera_parent[12],
+    const int32_t scene_parent[12], const Nexus_V1_RetailTitleMenuState *state,
+    Nexus_V1_GameplayWorkspaceCapacity capacity)
+{
+    Nexus_V1_PlatformBootstrapView view;
+    const uint8_t *dm;
+    uint8_t *dgn;
+    size_t dm_size;
+    int dgn_size = 0, ok;
+    if (!title || !engine || !depth || !hardware || !camera_parent ||
+        !scene_parent || !state || !nexus_v1_platform_bootstrap_view(boot, &view)) return 0;
+    dm = nexus_v1_engine_scene_dm(engine, &dm_size);
+    if (!dm) return 0;
+    dgn = nexus_v1_read_file(engine, "LEV00.DGN", &dgn_size);
+    if (!dgn || dgn_size <= 0) { free(dgn); return 0; }
+    ok = nexus_v1_title_session_install_from_bootstrap(boot, title, dgn, (size_t)dgn_size,
+        dm, dm_size, entry_state, level_address, position_address, depth, hardware,
+        camera_parent, scene_parent, state, capacity);
+    free(dgn);
+    return ok;
+}
+
 int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,
     Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,

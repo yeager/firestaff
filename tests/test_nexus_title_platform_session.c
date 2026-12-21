@@ -172,6 +172,21 @@ int main(int argc, char **argv)
             : INSTALL(NEXUS_PLATFORM_BOOTSTRAP_READY, &depth))) {
         fprintf(stderr, "Platform session installation failed\n"); goto done;
     }
+    if (bootstrapped && getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR")) {
+        Nexus_V1_Engine *engine = calloc(1, sizeof(*engine));
+        const char *root = getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR");
+        struct Nexus_V1_TitleSession *old = title.owned_scene_session;
+        int initialized = engine && nexus_v1_init(engine, root) == 0;
+        int installed = initialized &&
+            !nexus_v1_title_session_install_from_bootstrap_engine(NULL, &title, engine,
+                0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity) &&
+            title.owned_scene_session == old &&
+            nexus_v1_title_session_install_from_bootstrap_engine(boot, &title, engine,
+                0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity);
+        if (initialized) nexus_v1_shutdown(engine);
+        free(engine);
+        if (!installed) { fprintf(stderr, "Engine-backed bootstrap installation failed\n"); goto done; }
+    }
     nexus_v1_platform_bootstrap_destroy(boot);
     boot = NULL;
     previous = title.owned_scene_session;

@@ -5597,3 +5597,11 @@ focused reducer test covers the inconsistent selection and inactive menu.
 Pointer selection also checks the retail label dimensions for each
 descriptor. The Japanese DM.BIN regression exercises all selections and
 marker frames and rejects altered label widths and heights.
+
+The bootstrap-to-title installer can resolve DM.BIN and LEV00.DGN from
+the active engine. It installs owned source copies, allowing the engine
+and bootstrap to be destroyed afterward. Set
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR` to the Japanese retail directory
+when running the platform-session regression to exercise this handoff.
+The caller still supplies traversal bounds and independently verified
+hardware state.
