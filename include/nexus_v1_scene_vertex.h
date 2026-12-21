@@ -38,6 +38,10 @@ int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
  * points to the rotation matrix. Failure leaves RAM unchanged. */
 int nexus_v1_scene_bounds_normal_shades(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t direction_address);
+/* Execute only the optional point transformation at the end of 0608A308.
+ * Node +40 is the destination and context +72 supplies the matrix. */
+int nexus_v1_scene_bounds_transform_points(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address);
 /* Execute only 0608A376, which computes face flags from the existing
  * camera vertices. The optional point destination at node +40 is untouched.
  * Failure leaves RAM unchanged. */

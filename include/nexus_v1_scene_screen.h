@@ -17,6 +17,11 @@ typedef struct {
 int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address);
 
+/* Execute 0608A308 in order: projection, optional normal lighting and
+ * optional point transformation. The context is the live 06096880 record.
+ * Failure leaves the entire RAM image unchanged. */
+int nexus_v1_scene_bounds_project(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address);
 /* Reproduce the packed screen words and camera workspace writes at
  * SH-2 0x0608ed00. The dividend high words are the values loaded into
  * DVDNTH for X and Y. Return zero for unsupported division overflow or

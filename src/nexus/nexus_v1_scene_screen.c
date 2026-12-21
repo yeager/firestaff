@@ -170,3 +170,36 @@ int nexus_v1_scene_bounds_project_vertices(uint8_t *ram, size_t size, int verifi
     free(staged);
     return 1;
 }
+
+int nexus_v1_scene_bounds_project(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    ScreenSpan node;
+    uint32_t count, direction;
+    uint8_t *staged;
+    int ok;
+    if (!verified || !ram || size != 0x100000u ||
+        !screen_span(node_address, 1, 44, 4, &node)) return 0;
+    count = screen_read(ram + node.offset);
+    if (!count) return 1;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    ok = nexus_v1_scene_bounds_project_vertices(staged, size, 1, node_address, context_address);
+    if (ok && screen_read(staged + node.offset + 20)) {
+        uint32_t screen = screen_read(staged + node.offset + 28);
+        /* 0608ED46..0608EE4C advances R7 between vertices, with no
+         * final increment. 0608A34E passes that live register to 0608EFB8. */
+        if (count - 1u > (UINT32_MAX - screen) / 4u) ok = 0;
+        else {
+            direction = screen + (count - 1u) * 4u;
+            ok = nexus_v1_scene_bounds_normal_shades(staged, size, 1,
+                node_address, context_address, direction);
+        }
+    }
+    if (ok && screen_read(staged + node.offset + 40))
+        ok = nexus_v1_scene_bounds_transform_points(staged, size, 1, node_address, context_address);
+    if (ok) memcpy(ram, staged, size);
+    free(staged);
+    return ok;
+}

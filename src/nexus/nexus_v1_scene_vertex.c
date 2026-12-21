@@ -137,7 +137,7 @@ int nexus_v1_scene_bounds_normal_shades(uint8_t *ram, size_t size, int verified,
 }
 
 static int bounds_transform(uint8_t *ram, size_t size, int verified,
-    uint32_t node_address, uint32_t context_address, int transform_points)
+    uint32_t node_address, uint32_t context_address, int transform_points, int transform_normals)
 {
     SceneSpan node, context, inputs[6] = {{0}}, flags = {0}, points = {0};
     uint32_t normal_count, point_count;
@@ -149,7 +149,8 @@ static int bounds_transform(uint8_t *ram, size_t size, int verified,
         !scene_span(node_address, 1, 44, &node) ||
         !scene_span(context_address, 1, 76, &context)) return 0;
     n = ram + node.offset; c = ram + context.offset;
-    point_count = scene_read(n); normal_count = scene_read(n + 4);
+    point_count = transform_points ? scene_read(n) : 0;
+    normal_count = transform_normals ? scene_read(n + 4) : 0;
     if ((transform_points && point_count > 65536u) || normal_count > 65536u) return 0;
     if (normal_count &&
         (!scene_span_aligned(scene_read(n + 8), normal_count, 12, 2, &inputs[0]) ||
@@ -208,13 +209,19 @@ static int bounds_transform(uint8_t *ram, size_t size, int verified,
 int nexus_v1_scene_bounds_transform(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address)
 {
-    return bounds_transform(ram, size, verified, node_address, context_address, 1);
+    return bounds_transform(ram, size, verified, node_address, context_address, 1, 1);
+}
+
+int nexus_v1_scene_bounds_transform_points(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, uint32_t context_address)
+{
+    return bounds_transform(ram, size, verified, node_address, context_address, 1, 0);
 }
 
 int nexus_v1_scene_bounds_face_flags(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address)
 {
-    return bounds_transform(ram, size, verified, node_address, context_address, 0);
+    return bounds_transform(ram, size, verified, node_address, context_address, 0, 1);
 }
 
 static int point_ranges_overlap(const void *a, size_t an, const void *b, size_t bn)

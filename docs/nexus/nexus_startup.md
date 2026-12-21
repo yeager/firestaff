@@ -5531,3 +5531,15 @@ normals from the pinned retail mesh with the SH-2 loop, using relocated
 output storage and the captured matrix and direction. The test verifies
 the arithmetic and buffer wiring. It does not establish the historical
 direction argument at every call site.
+
+`nexus_v1_scene_bounds_project` composes the 0608A308 projection,
+optional normal lighting and optional point transformation in retail order.
+The lighting call uses the R7 left by the projection loop, which points to
+the final packed screen record. The operation stages all writes before
+publishing them. The face-only 0608A376 path remains separate.
+
+`verify_nexus_bounds_project_sh2.py` executes the complete retail call
+path for four combinations of optional batches. It uses retail vertices,
+normals and matrices, with depth limits set to exercise the clipped path
+without a hardware divider. Unclipped vertex arithmetic is covered
+separately by the Ymir screen-write comparison.
