@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional pixel and glyph returns
+
+Original-media tests cover JP $B9CD/$4904 and the US second caller.
+Strict replay reaches JP $44FB frame 3378 and US $5A76 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate nested JP and US caller paths
 
 Original-media tests cover JP $C1DF/$4904 and the second US glyph return.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron regional pixel and glyph returns. Strict gameplay remains partial.
+
 - Extend native Theron nested JP and US caller paths. Strict gameplay remains partial.
 
 - Extend native Theron regional glyph caller coverage. Strict gameplay remains partial.

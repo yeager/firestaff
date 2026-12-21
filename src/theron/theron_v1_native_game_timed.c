@@ -1623,6 +1623,14 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_init_source,&g->scene_init,bus,cpu,&cycles);
             if (r==THERON_MAIN_INIT_INVALID) goto fault;
             if (r==THERON_MAIN_INIT_FAR_CHILD && !g->scene_init.inner &&
+                g->scene_init.target==0xc141u && bus->mpr[2]==0x68u &&
+                bus->mpr[6]==0x6eu &&
+                cpu->pc==(g->scene_init_source.wrapper_pc==0x45ddu?0x51c5u:0x51cau) &&
+                g->scene_init.external_resume_pc==
+                    (g->scene_init_source.wrapper_pc==0x45ddu?0x5331u:0x5336u)) {
+                /* The index routine's nested reader saves A and X
+                 * around the tile builder. */
+            } else if (r==THERON_MAIN_INIT_FAR_CHILD && !g->scene_init.inner &&
                 g->scene_init.target==0xc141u && g->scene_chain_enabled &&
                 bus->mpr[2]==0x68u && bus->mpr[6]==0x6eu &&
                 (cpu->pc==g->scene_gate.gate_pc)) {

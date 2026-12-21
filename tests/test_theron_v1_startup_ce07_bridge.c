@@ -1287,7 +1287,7 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
     uint8_t saved_ram[8192]; memcpy(saved_ram,ram,sizeof saved_ram);
     ram[0xad]=0x0eu;
     n=0;
-    while(rh->cpu.pc!=0x51c5u && n++<1000u) {
+    while(rh->cpu.pc!=0x5142u && n++<1000u) {
         route->remaining=0;
         TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
         if(result==THERON_BOOT_BRIDGE_FRAME) {
@@ -1298,7 +1298,8 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
         assert(result==THERON_BOOT_BRIDGE_STEP);
     }
     assert(n<1000u && route->startup_scene_game.scene_main_waiting &&
-        rh->cpu.sp==0xecu && gr_word(&rh->bus,0x21edu,0x5330u) &&
+        rh->cpu.sp==0xe8u && gr_word(&rh->bus,0x21e9u,0x51c9u) &&
+        gr_word(&rh->bus,0x21edu,0x5330u) &&
         gr_word(&rh->bus,0x21efu,0x5333u) && gr_word(&rh->bus,0x21f1u,0xc230u));
     *route=*saved; memcpy(ram,saved_ram,sizeof saved_ram); free(saved);
     /* The ordinary mode enters the bounds gate and the source lookup.
@@ -1698,13 +1699,71 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         assert(!gr_us_display_live_outer(&rh->bus));
         ram[0x1e4]^=1u;
         TheronV1ColdCpu saved_cpu=rh->cpu;
-        uint8_t saved_stack[256]; memcpy(saved_stack,ram+0x100,256);
+        uint8_t saved_all[8192]; memcpy(saved_all,ram,sizeof saved_all);
         route->remaining=0;
         assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
         assert(!route->startup_us_display_caller && rh->cpu.pc==0xa2feu &&
                rh->cpu.sp==0xd9u && (route->remaining==24u || route->remaining==96u));
         assert(ram[0x1da]==0x1au && ram[0x1db]==0xa3u);
-        rh->cpu=saved_cpu; memcpy(ram+0x100,saved_stack,256);
+        n=0;
+        while(rh->cpu.pc!=0x5e7bu && n++<100000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"second glyph stop %04x sp %02x\n",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<100000u && rh->cpu.sp==0xddu && lus_second_finish_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        assert(!lus_second_finish_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        n=0;
+        while(rh->cpu.pc!=0xd1d5u && n++<1000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"second finish stop %04x sp %02x\n",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<1000u && rh->cpu.sp==0xe3u && rh->bus.mpr[5]==0x70u &&
+            !memcmp(ram+0x8e,ram+0xf09,24));
+        /* The next descriptor performs a clocked two-byte transfer and
+         * calls the real display setup. Stop before the next glyph JSR. */
+        n=0;
+        while(rh->cpu.pc!=0xd1e8u && n++<2000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"second caller stop %04x sp %02x",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<2000u && rh->cpu.sp==0xe3u && lus_second_finish_outer(&rh->bus));
+        assert(ram[0x1e2]==0xe7u && ram[0x1e3]==0xd1u);
+        /* The next JSR saves $D1EA, and its inline helper installs that
+         * pointer before the next glyph call. */
+        n=0;
+        while(rh->cpu.pc!=0x5e78u && n++<200u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"second glyph reentry stop %04x sp %02x",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<200u && rh->cpu.sp==0xddu && route->startup_us_display_caller &&
+            lub_word(&rh->bus,0x2001,0xd1eau) && lub_word(&rh->bus,0x2003,0x5e63u));
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(rh->cpu.pc==0xa319u && rh->cpu.sp==0xdbu &&
+            route->startup_us_display_caller && ram[0x1dc]==0x7au && ram[0x1dd]==0x5eu);
+        route->remaining=0;
+        assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        assert(rh->cpu.pc==0xa2feu && rh->cpu.sp==0xd9u &&
+            !route->startup_us_display_caller);
+        rh->cpu=saved_cpu; memcpy(ram,saved_all,sizeof saved_all);
         route->remaining=0; route->startup_us_display_caller=false;
         /* Independently check the wrapper epilogue after the glyph returns.
          * The gateway above remains a separate ownership boundary. */

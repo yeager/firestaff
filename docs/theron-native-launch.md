@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover JP $B9CD/$4904 and the US second caller.
+Strict replay reaches JP $44FB frame 3378 and US $5A76 frame 3143 with
+zero position changes.
+
 Original-media tests cover JP $C1DF/$4904 and the second US glyph return.
 Strict replay stops at JP $44FB frame 3378 and US $5E7B frame 3143 with
 zero position changes.

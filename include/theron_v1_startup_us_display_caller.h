@@ -30,9 +30,9 @@ static inline bool lus_us_caller_glyph_step(TheronV1SceneColdMappedBus *b,
   pc<=0x5991?0xe1u:pc<=0x5994?0xe2u:pc<=0x5997?0xe3u:
   pc==0x5998?0xe2u:0xe1u;
  if(cpu->sp!=sp || (pc!=0x5e60 && pc<0x5997 &&
-     !lub_word(b,0x21e2,0xd1d0)) ||
+     !(lub_word(b,0x21e2,0xd1d0) || lub_word(b,0x21e2,0xd1ea))) ||
      (pc==0x5983 && !lub_word(b,0x21e0,0x5e62)) ||
-     (pc==0x5e60 && !lub_word(b,0x21e2,0xd1d0))) return false;
+     (pc==0x5e60 && !(lub_word(b,0x21e2,0xd1d0) || lub_word(b,0x21e2,0xd1ea)))) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
  switch(pc) {
  case 0x5e60:
@@ -86,7 +86,7 @@ static inline bool lus_us_caller_renderer_step(TheronV1SceneColdMappedBus *b,
  if(!cpu || !cycles || (cpu->p&0x28u) || !lus_us_caller_outer(b) ||
   !lusdt_code(b,0x5e63,wrapper,sizeof wrapper) ||
   !lusdt_code(b,0x4501,mapper,sizeof mapper) ||
-  !lub_word(b,0x2001,0xd1d0) || !lub_word(b,0x2003,0x5e63)) return false;
+  !(lub_word(b,0x2001,0xd1d0) || lub_word(b,0x2001,0xd1ea)) || !lub_word(b,0x2003,0x5e63)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi,v;
  if(c.pc>=0x4501 && c.pc<=0x450a) {
   unsigned q=c.pc-0x4501u;
@@ -145,7 +145,7 @@ static inline bool lus_us_caller_tile_frame(TheronV1SceneColdMappedBus *b)
  static const uint8_t code[]={0x73,0x8e,0x20,0x09,0x2f,0x18,0x00,
   0x86,0x9d,0x84,0x9e,0xa5,0x07,0x80,0x8b};
  return lus_us_caller_outer(b) && b->mpr[5]==0x71 &&
-  lub_word(b,0x21dc,0x5e77) && lub_word(b,0x2001,0xd1d0) &&
+  lub_word(b,0x21dc,0x5e77) && (lub_word(b,0x2001,0xd1d0) || lub_word(b,0x2001,0xd1ea)) &&
   lub_word(b,0x2003,0x5e63) && lusdt_code(b,0xa30a,code,sizeof code);
 }
 static inline bool lus_us_caller_tile_begin(TheronV1NativeLoadedTia *t,
