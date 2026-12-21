@@ -37,6 +37,14 @@ static int title_movement_test(Nexus_TitleScreen *title,
         response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
         goto done;
     {
+        Nexus_V1_SaturnTravelStep travel = {-7, -8, -9};
+        if (nexus_v1_title_session_travel(title, state, 0, -1, 0x400, 1, 0x400,
+                retained, 0, &travel, &response) != -1 ||
+            travel.remaining != -7 || travel.scale != -8 || travel.complete != -9 ||
+            response != 0x12345678u || memcmp(expected, scene->work_ram_high, 0x100000u))
+            goto done;
+    }
+    {
         Nexus_V1_SaturnCollisionRetryCall call;
         uint8_t *direct = malloc(0x100000u);
         uint32_t direct_response = 0x12345678u;
@@ -78,6 +86,7 @@ static int title_movement_test(Nexus_TitleScreen *title,
         const uint8_t *origin = expected + (address - 0x06000000u);
         Nexus_V1_SaturnLevelProbes probes;
         Nexus_V1_SaturnProbeResolution resolution;
+        Nexus_V1_SaturnTravelStep travel = {-7, -8, -9};
         uint8_t placement[16];
         if (!nexus_v1_level_saturn_collision_probes(scene->level, origin, 16,
                 host->dm, host->dm_size, angle, 0x10000, 0x10000, &probes) ||
@@ -85,8 +94,10 @@ static int title_movement_test(Nexus_TitleScreen *title,
             goto done;
         response = 0x12345678u;
         if (nexus_v1_saturn_collision_probe_mask(probes.hits, 5)) {
-            if (nexus_v1_title_session_move(title, state, angle, 0x10000, 0x10000,
-                    retained, 0, &response) != 0 || response != resolution.response ||
+            if (nexus_v1_title_session_travel(title, state, angle, 0x10000, 0x400,
+                    64, 0x10000, retained, 0, &travel, &response) != 0 ||
+                travel.remaining != 0 || travel.scale != 0x10000 || !travel.complete ||
+                response != resolution.response ||
                 memcmp(expected, scene->work_ram_high, 0x100000u)) goto done;
             continue;
         }
@@ -99,8 +110,10 @@ static int title_movement_test(Nexus_TitleScreen *title,
             !nexus_v1_title_placement_xz_apply(host->dm, host->dm_size, expected, 0x100000u, 1) ||
             !nexus_v1_title_pose_apply(expected, 0x100000u, 1) ||
             !nexus_v1_title_camera_apply(expected, 0x100000u, 1) ||
-            nexus_v1_title_session_move(title, state, angle, 0x10000, 0x10000,
-                retained, 0, &response) != 1 || response != resolution.response ||
+            nexus_v1_title_session_travel(title, state, angle, 0x10000, 0x400,
+                64, 0x10000, retained, 0, &travel, &response) != 1 ||
+            travel.remaining != 0 || travel.scale != 0x10000 || !travel.complete ||
+            response != resolution.response ||
             memcmp(expected, title->scene_binding->scene->work_ram_high, 0x100000u))
             goto done;
         moved = 1;

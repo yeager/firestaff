@@ -6,6 +6,7 @@
 #include "nexus_v1_title_scene_initial.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_saturn_position.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -317,5 +318,14 @@ int nexus_v1_title_session_retry_move(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t collision_response,
     int32_t scale, const uint16_t retained_secondary[5], uint16_t scratch,
     uint32_t *response);
+
+/* Consume the source travel accumulator before attempting movement.
+ * The travel result and collision response are published on a valid attempt,
+ * including a blocked attempt. Failure leaves both outputs unchanged. */
+int nexus_v1_title_session_travel(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle,
+    int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
+    const uint16_t retained_secondary[5], uint16_t scratch,
+    Nexus_V1_SaturnTravelStep *travel, uint32_t *response);
 
 #endif

@@ -1311,6 +1311,26 @@ int nexus_v1_title_session_retry_move(Nexus_TitleScreen *title,
         call.probe_scale, retained_secondary, scratch, response);
 }
 
+int nexus_v1_title_session_travel(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint16_t angle,
+    int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
+    const uint16_t retained_secondary[5], uint16_t scratch,
+    Nexus_V1_SaturnTravelStep *travel, uint32_t *response)
+{
+    Nexus_V1_SaturnTravelStep step;
+    uint32_t result;
+    int status;
+    if (!travel || !response || !nexus_v1_saturn_travel_step(remaining, rate, ticks, &step) ||
+        step.scale < 0) return -1;
+    status = nexus_v1_title_session_move(title, state, angle, step.scale,
+        probe_scale, retained_secondary, scratch, &result);
+    if (status >= 0) {
+        *travel = step;
+        *response = result;
+    }
+    return status;
+}
+
 static int title_session_resource_overlap(uint32_t a, size_t an, uint32_t b, size_t bn)
 {
     return (uint64_t)a < (uint64_t)b + bn && (uint64_t)b < (uint64_t)a + an;

@@ -5747,3 +5747,10 @@ does not request a retry leaves the response and session unchanged.
 The platform test compares the retry against a direct movement call using
 the observed Ymir response 0x3a and scale 0x400. The live input scheduler
 still needs to route the initial collision result to this entry point.
+
+`nexus_v1_title_session_travel` consumes the source travel accumulator
+before attempting the owned movement. It returns the travel result and
+collision response for a valid attempt, including a blocked attempt.
+Invalid movement or failed publication leaves both outputs unchanged.
+The platform regression compares the composed path with the individual
+movement operation and checks invalid travel inputs.
