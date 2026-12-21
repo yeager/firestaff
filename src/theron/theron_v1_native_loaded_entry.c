@@ -22193,6 +22193,37 @@ static bool loaded_pose_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,b
             (const uint8_t[]){0x20,jp?0xb9:0xbb,0x59},3);
 }
 
+/* The direct selected-slot builder calls the product beneath the packed
+ * reader's saved A/X and decoder frames. These remain live until RTS. */
+static bool loaded_direct_slot_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    uint8_t v,region,base;
+    if (!b || !b->bound || sp!=0xdau || b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u ||
+        b->mpr[2]!=0x68u || b->mpr[6]!=0x6du || b->mpr[7]!=0 ||
+        !theron_v1_scene_cold_bus_read(b,0x4036u,&region) || region!=0x4au ||
+        !theron_v1_scene_cold_bus_read(b,0x2000u,&base) ||
+        b->mpr[3]!=(uint8_t)(base+0x0cu) ||
+        !dir_frame(b,sp,0,0x515fu) || !dir_frame(b,sp,3,0x51c9u) ||
+        (!dir_frame(b,sp,7,0x525du) && !dir_frame(b,sp,7,0x5266u) &&
+         !dir_frame(b,sp,7,0x526eu))) return false;
+    bool field9=dir_frame(b,sp,7,0x525du), field3=dir_frame(b,sp,7,0x526eu);
+    bool caller=field9?dir_frame(b,sp,9,0x5400u):
+        field3?dir_frame(b,sp,9,0x542cu):
+        dir_frame(b,sp,9,0x540bu) || dir_frame(b,sp,9,0x5416u) ||
+        dir_frame(b,sp,9,0x5421u);
+    return caller && dir_frame(b,sp,11,0x5bd4u) && dir_frame(b,sp,13,0xc26eu) &&
+        dir_frame(b,sp,15,0x4577u) && dir_frame(b,sp,17,0x4621u) &&
+        theron_v1_scene_cold_bus_read(b,0x21eeu,&v) && v==0x6eu &&
+        dir_frame(b,sp,20,0x5d4eu) && dir_frame(b,sp,22,0xc5e2u) &&
+        dir_frame(b,sp,24,0xc14du) && dir_frame(b,sp,26,0x4577u) &&
+        dir_frame(b,sp,28,0x4621u) &&
+        theron_v1_scene_cold_bus_read(b,0x21f9u,&v) && v==0x69u &&
+        dir_frame(b,sp,31,0x5d89u) && dir_frame(b,sp,33,0x4209u) &&
+        dir_frame(b,sp,35,0x403fu) &&
+        loaded_cd_code_matches(b,0x5d85u,(const uint8_t[]){0x20,0xdd,0x45,0x41,0xc1},5) &&
+        loaded_cd_code_matches(b,0x515du,(const uint8_t[]){0x20,0xb9,0x59},3);
+}
+
 /* The low-JP coordinate setup calls the same product with a different
  * enclosing stack. Verify the complete saved caller chain before using it. */
 static bool loaded_low_jp_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
@@ -22239,6 +22270,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     uint16_t base=jp?0x59b9u:0x59bbu;
     unsigned off=(uint16_t)(cpu->pc-base);
     bool pose=loaded_pose_product_frame(b,cpu->sp,jp);
+    bool direct_slot=jp && loaded_direct_slot_product_frame(b,cpu->sp);
     bool direction=(cpu->sp==0xd1u || (jp && cpu->sp==0xd3u)) && b->mpr[6]==0x6au &&
         loaded_startup_d2b7_product_frame(b,jp);
     bool first=cpu->sp==0xeau && b->mpr[6]==0x6du &&
@@ -22258,7 +22290,7 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     bool low_jp=jp && loaded_low_jp_product_frame(b,cpu->sp);
     bool low_us=!jp && lub_product_frame(b,cpu->sp);
     if (!cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !low_jp && !low_us))
+        !(starts[off>>3]&(1u<<(off&7u))) || (!direction && !first && !selected && !selected_nested && !pose && !direct_slot && !low_jp && !low_us))
         return THERON_LOADED_ENTRY_INVALID;
     uint8_t op=code[off],len=1;
     switch (op) {
@@ -22364,6 +22396,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
         lub_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,false);
+    if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
+        loaded_direct_slot_product_frame(b,cpu->sp))
+        return loaded_startup_first_product(b,cpu,cycles,true);
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_low_jp_product_frame(b,cpu->sp)) {
         uint8_t region;

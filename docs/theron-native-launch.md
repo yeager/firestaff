@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP far-call entry and the US reverse-copy
+fixture using values captured from the original replay. Strict cold replay
+reaches JP $D765 frame 3381 and US $D185 frame 3143 with zero position changes.
+
 The authenticated JP dungeon snapshot now follows a complete native tile
 row through $C1F4, including 500 VDC writes across eight subsequent tiles.
 Strict cold replay reaches JP $53EF frame 3381 and US $D185 frame 3143

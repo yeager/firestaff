@@ -2022,6 +2022,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             (cpu->pc>=0x5259u && cpu->pc<=0x5271u) ||
             (cpu->pc>=0x51c5u && cpu->pc<=0x51c7u) ||
             (cpu->pc>=0x5142u && cpu->pc<=0x515du) ||
+            (cpu->pc>=0x59b9u && cpu->pc<=0x5a44u) ||
             (cpu->pc>=0x44e7u && cpu->pc<=0x44f0u) ||
             (cpu->pc>=0x53efu && cpu->pc<=0x5433u) ||
             cpu->pc==0x5be1u || cpu->pc==0x5be3u)) || slot_target ||

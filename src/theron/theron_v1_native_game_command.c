@@ -2100,6 +2100,9 @@ static uint16_t pose_stack(uint8_t sp,unsigned off)
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
+    /* The selected slot's product is shared with the loaded-entry owner. */
+    if (cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u)
+        return theron_v1_native_loaded_entry_step(b,cpu,cycles)==THERON_LOADED_ENTRY_STEP;
     /* The direct packed-field reader enters the builder with $51C9
      * above its saved X/A and the original decoder frame. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
@@ -2258,7 +2261,7 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     /* The bank-$6D slot body calls the tile-type reader directly.
      * Its return retains the inline helper's fixed trampoline frame. */
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
-        far->caller==0x5d4au &&
+        far->caller==0x5d4au && (cpu->sp==0xe7u || cpu->sp==0xe9u) &&
         ((cpu->pc>=0xc267u && cpu->pc<=0xc27du) ||
          (cpu->pc>=0x510cu && cpu->pc<=0x5112u))) {
         static const uint8_t caller[]={0x20,0x0c,0x51,0x85,0xbb,0x20,0xc6,0x5b,

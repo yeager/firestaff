@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional far entry and captured US copy
+
+Original-media tests cover the JP far-call entry and the US reverse-copy
+fixture using values captured from the original replay. Strict cold replay
+reaches JP $D765 frame 3381 and US $D185 frame 3143 with zero position changes.
+
 ## 2026-12-21 — validate captured row return and US reverse copy
 
 The authenticated JP dungeon snapshot now follows a complete native tile
