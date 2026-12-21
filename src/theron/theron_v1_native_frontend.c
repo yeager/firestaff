@@ -293,10 +293,14 @@ bool theron_v1_native_frontend_key_press(TheronV1NativeFrontend *s,uint8_t bits)
  * buttons and of the pending makes that preserve short taps. */
 static uint8_t sample_mouse_keys(void *context,uint8_t held)
 {
+    (void)held;
     TheronV1NativeFrontend *s=context;
     if (!s) return held;
-    for (unsigned i=0;i<32;i++) held|=s->key_controls[i].bits;
-    return held & 15u;
+    /* Makes retain their original mapping until release. The host's
+     * published level is resolved in the current mode, so a held key
+     * crossing a title/game transition must use that level here. */
+    TheronV1ScenePhysicalPad *p=pad(s);
+    return p ? (uint8_t)(p->held & 15u) : 0;
 }
 
 bool theron_v1_native_frontend_key_make(TheronV1NativeFrontend *s,unsigned key,uint8_t bits)

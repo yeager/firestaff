@@ -2903,6 +2903,23 @@ static void check_region(const char *path,const char *md5,bool jp)
                 }
                 assert(n<4000000u && second_gateway==1 && second_bitmap==1 &&
                     second_return==1 && ph->cpu.sp==0xeeu && ph->bus.mpr[6]==0x6au);
+                /* The third bitmap descriptor selects bank $6C. */
+                unsigned third_call=0;
+                n=0;
+                while(ph->cpu.pc!=0xd13fu && n++<100u) {
+                    if(ph->cpu.pc==0xdb2cu) ++third_call;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP third bitmap stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<100u && third_call==1 && ph->cpu.sp==0xe9u &&
+                    ph->bus.mpr[6]==0x6cu &&
+                    startup_jp_stack_word(&ph->bus,0x21ea,0x4621) &&
+                    startup_jp_eq(&ph->bus,0x21ec,0x6a) &&
+                    startup_jp_stack_word(&ph->bus,0x21ed,0xdb30u));
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));
@@ -4544,6 +4561,60 @@ static void check_region(const char *path,const char *md5,bool jp)
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
         assert(steps<20 && ph->cpu.sp==0xee && ph->bus.mpr[6]==0x6a);
+        /* Replay the same source call with the real wait owner. A timer
+         * change between LDA and CMP models the IRQ's observable update;
+         * the wait, mapper, and following instructions execute normally. */
+        memset(ram,0,8192);
+        memcpy(ram+0x1ef,outer+9,sizeof outer-9);
+        ram[0]=0x68;
+        ph->bus.mpr[6]=0x6a;
+        ph->cpu=(TheronV1ColdCpu){.pc=0xdb93,.sp=0xee,.a=0x5a,.p=0};
+        probe->startup_low_us_resume=true;
+        probe->startup_low_us_restore=false;
+        probe->startup_low_us_wait_draw_active=false;
+        probe->startup_phase=START_IDLE;
+        assert(theron_v1_startup_wait_source_read(raw,(size_t)len,md5,
+            &probe->startup_wait_source));
+        steps=0;
+        bool ticked=false;
+        uint8_t expected[5];
+        for(unsigned i=0;i<5;i++)
+            assert(lub_r(&ph->bus,(uint16_t)(0x4919u+4u*i+(i>=2 ? 0x5au : 0u)),&expected[i]));
+        while(ph->cpu.pc!=0xb9a3u && steps++<150u) {
+            if(ph->cpu.pc==0x48d8u) {
+                unsigned ticks=0;
+                ram[0x1ed]^=1;
+                assert(!lub_wait_draw_tail(&ph->bus,&ph->cpu,&ticks));
+                ram[0x1ed]^=1;
+            }
+            if(ph->cpu.pc==0x4531u && !ticked) {
+                ram[0x8b7]++; ticked=true;
+            }
+            probe->remaining=0;
+            TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+            if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "US wait draw stopped %04x sp %02x steps %u",ph->cpu.pc,ph->cpu.sp,steps);
+            assert(rr==THERON_BOOT_BRIDGE_STEP);
+            if(ph->cpu.pc==0x48bbu) {
+                assert(probe->startup_low_us_wait_draw_active);
+                ram[0x1ed]^=1; unsigned ticks=0;
+                assert(!lub_wait_draw_step(&ph->bus,&ph->cpu,&ticks));
+                ram[0x1ed]^=1;
+            }
+        }
+        assert(steps<150 && ticked && ph->cpu.sp==0xe6 &&
+            ph->bus.mpr[5]==0x70 && ph->bus.mpr[6]==0x69 && ram[7]==7 &&
+            !probe->startup_low_us_wait_draw_active);
+        for(unsigned i=0;i<2;i++) {
+            uint8_t v=0;
+            assert(lub_r(&ph->bus,(uint16_t)(0x4906u+i),&v) && v==expected[i]);
+            assert(lub_r(&ph->bus,(uint16_t)(0x4915u+i),&v) && v==expected[i]);
+        }
+        for(unsigned i=0;i<3;i++) {
+            uint8_t v=0;
+            assert(lub_r(&ph->bus,(uint16_t)(0x4911u+i),&v) && v==expected[i+2]);
+        }
+        assert(ram[0x1e7]==0x04 && ram[0x1e8]==0x49);
         free(vdc); free(probe);
     }
     free(raw); free(cd); free(ram);

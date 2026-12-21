@@ -3805,14 +3805,27 @@ panel_continue:
                     assert(theron_v1_native_frontend_key_make(s,11,THERON_PAD_I));
                     assert(theron_v1_native_frontend_key_make(s,12,THERON_PAD_I));
                     assert(theron_v1_native_frontend_key_make(s,13,THERON_PAD_II));
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_I|THERON_PAD_II,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     theron_v1_native_frontend_key_release(s,11);
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3c);
                     theron_v1_native_frontend_key_release(s,12);
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_II,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3d);
                     theron_v1_native_frontend_key_release(s,13);
+                    assert(theron_v1_native_frontend_pad(s,0,true));
                     assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3f);
+                    /* A held key can acquire a different binding when the
+                     * host enters the dungeon. Do not retain its title Run
+                     * mapping alongside the newly published Button I. */
+                    assert(theron_v1_native_frontend_key_make(s,16,THERON_PAD_RUN));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x37);
+                    assert(theron_v1_native_frontend_pad(s,THERON_PAD_I,true));
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3e);
+                    assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&v) && v==0x3e);
+                    theron_v1_native_frontend_key_release(s,16);
+                    assert(theron_v1_native_frontend_pad(s,0,true));
                     /* Run and Select are also present in the low nibble
                      * forwarded by the host while held. Preserve short
                      * keyboard taps in mouse mode until a guest read. */

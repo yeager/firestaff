@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve held native Theron input across mode changes and extend regional display continuation. Strict gameplay remains partial.
+
 - Preserve native Theron BRAM save targets through links and extend regional startup returns. Strict gameplay remains partial.
 
 - Extend native Theron outline returns and BRAM cursor handling. Strict gameplay remains partial.

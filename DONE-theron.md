@@ -16830,3 +16830,7 @@ The composed original-media suite passes, including the JP outline dispatch and 
 ## 2026-12-21 — regional far returns and BRAM persistence
 
 Original-media tests cover the JP outline return through $DB2A, the US alternate $DB93 gateway through its wait entry and restored caller, and selected-slot BRAM readback after writes. Native BRAM save links share the target lock and preserve the link on replacement. POSIX tests pass and the Windows implementation compiles with MinGW and passes a Wine host-link check. Native Windows link creation remains dependent on OS privileges. Strict replay reaches JP $DB2A at frame 3379 and US $BACD at frame 3142, with zero position changes in both.
+
+## 2026-12-21 — regional display continuation and input mode
+
+The composed original-media suite covers the JP dispatch through $D13F and the US alternate wait and mapper through $B9A3. The native mouse-mode input test verifies held keys across mode changes. Strict replay reaches JP $D13F at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes.
