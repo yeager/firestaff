@@ -17,8 +17,9 @@ static int dm1rr_counter_output(M11_GameViewState *s,int index,uint32_t dispatch
  int kind=tile==DUNGEON_ELEMENT_WALL?DM1_EVENT_WALL:tile==DUNGEON_ELEMENT_DOOR?DM1_EVENT_DOOR:-1;
  int cell=tile==DUNGEON_ELEMENT_WALL?(target>>4)&3:0;
  RR_REQUIRE((index==135&&remote==0x0080&&target==0xa340&&kind==DM1_EVENT_DOOR&&cell==0)||(index==616&&remote==0x0088&&target==0x9b70&&kind==DM1_EVENT_WALL&&cell==3),"the zero counter's own original target word/tile and Value define its outgoing source event");
- int found=0;for(int q=0;q<s->world.timeline.count;q++){
-  const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];
+ int found=0;for(int q=0;q<dm1wt_event_rows(s);q++){
+  struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;
+  const struct TimelineEvent_Compat *e=&payload;
   found+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==x&&e->mapY==y&&e->aux0==kind&&e->aux1==effect&&e->cell==cell&&e->fireAtTick==dispatchT+value;
  }
  RR_REQUIRE(found==1,"the actual zero transition owns exactly one outgoing C06/C10 event at F0248dispatchT+Value, distinct from the incoming placement event");
@@ -41,7 +42,7 @@ static int dm1_pc34_map5_riddle_room_route_real(M11_GameViewState *s,unsigned ch
   M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
   RR_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2),"real rendered alcove accepts the actual cursor object through F0374");
   RR_REQUIRE(s->world.gameTick==t+1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&chain_has(s,5,a[3],a[4],items[n])&&dm1cavern_owners(s,items[n])==1,"exact object transfers to the real alcove with one owner and one command phase");
-  int events=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];events+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==13&&e->mapY==23&&e->aux0==6&&e->aux1==1&&e->cell==((dm1topaz_word(sensor+6)>>4)&3)&&e->fireAtTick==t+1;}
+  int events=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))events+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==13&&e.mapY==23&&e.aux0==6&&e.aux1==1&&e.cell==((dm1topaz_word(sensor+6)>>4)&3)&&e.fireAtTick==t+1;}
   RR_REQUIRE(events==1,"the real object placement queues one native wall C06CLEAR at commandT+1 and the original target cell");
   uint32_t dispatchT=s->world.gameTick;
   RR_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[616].sensorData==3-n&&s->world.things->sensors[135].sensorData==(n<3?2-n:0),"actual F0248 consumes each matching placement, preserving countdown zero latch");

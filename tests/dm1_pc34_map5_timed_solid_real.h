@@ -4,7 +4,7 @@
  * door between the two pads allows two separate actual off windows. */
 #define TS_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Timed Solid: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 static int dm1ts_event(M11_GameViewState *s,int kind,int effect,int x,int y,int cell,uint32_t due)
-{int n=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];n+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==5&&e->mapX==x&&e->mapY==y&&e->aux0==kind&&e->aux1==effect&&e->cell==cell&&e->fireAtTick==due;}return n;}
+{int n=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))n+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==x&&e.mapY==y&&e.aux0==kind&&e.aux1==effect&&e.cell==cell&&e.fireAtTick==due;}return n;}
 static int dm1ts_bridge(M11_GameViewState *s,unsigned char *fb,int finalY)
 {
  unsigned char *door=&s->world.dungeon->tiles[5].squareData[21*s->world.dungeon->maps[5].height+5];
