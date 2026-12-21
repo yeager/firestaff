@@ -290,7 +290,9 @@ int csb_fmtowns_en_message_print(CSB_AmigaMessageArea *a,
                 end = space;
                 resume = space + 1u;
             }
-            if (resume == pos) return 0;
+            /* F0646 may return an empty fragment at the right edge.
+             * F0047 still creates a row and resets the column before
+             * retrying the same character. */
             fmtowns_en_fragment(&next, font, text + pos, end - pos, color, now);
             fmtowns_en_new_row(&next);
             next.column = 12;

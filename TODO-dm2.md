@@ -1,3 +1,13 @@
+## Native damage indicator ownership
+
+SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
+damage indicator after distributing pending damage. Firestaff currently
+writes damagesuffered on several paths without assigning an active hero
+timeridx, and the M11 viewport lacks the DRAW_PLAYER_DAMAGE pass from
+skguidr5.cpp:4534–4553. Implement and verify the timer lifecycle before
+binding the native indicator raster. A standalone raster test cannot
+establish natural gameplay parity.
+
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle
 passed for six styles and light levels 0–50. Matched-pose RGB comparison

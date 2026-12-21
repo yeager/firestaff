@@ -1,3 +1,20 @@
+## DOS inventory champion name
+
+The selected champion's full name is drawn after the inventory panel
+using RECT_553 and the source event-hero and pending-recruit color state.
+The new original-media M11 test checks the glyph and shadow pixels.
+The changed translation units passed syntax checks on trv2, and the
+event-state accessor passed a focused test. The complete original-media
+frame test remains to be run with a current linked runtime.
+
+## Selected hero stat text raster
+
+The local-stat pass now draws the six source glyph rows at their native
+baseline while retaining the five-pixel query height. A focused test with
+the original DOS font passed and reproduced the old pixel offset before
+the fix. The complete original-save frame test remains to be verified
+against a current linked runtime.
+
 ## DOS normal HUD champion portrait gate (2026-12-21)
 
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)

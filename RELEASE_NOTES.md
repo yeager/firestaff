@@ -43,6 +43,16 @@
 
 - Extend native Theron nested regional handoff checks. Strict gameplay remains partial.
 - Bind the DM2 HUD highlight to the source event hero.
+- Center DM1 PC scroll text using the source glyph width.
+
+- Draw the selected DM2 DOS inventory champion’s full name with source-owned colors.
+
+- Correct the six-row raster and baseline of selected DM2 hero stat text.
+
+- Preserve the next CSB FM Towns English message when the previous one ends at the right edge.
+
+- Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.
+
 # Firestaff v3.0.601
 
 This release covers changes since v3.0.600. Original media, saves and firmware remain user supplied and are excluded from release assets.

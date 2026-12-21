@@ -97312,6 +97312,7 @@ static void m11_draw_v1_scroll_text_line(unsigned char* framebuffer,
                                          int framebufferWidth,
                                          int framebufferHeight,
                                          int centerX,
+                                         int sourceMeasuredWidth,
                                          int y,
                                          const char* line,
                                          int foreground,
@@ -97326,7 +97327,9 @@ static void m11_draw_v1_scroll_text_line(unsigned char* framebuffer,
     dm1_v1_text_scroll_encode_line(line, encoded, sizeof(encoded));
     {
         int len = (int)strlen((const char*)encoded);
-        int width = len * 6;
+        /* TEXT.C F0645: the PC source starts at -G2084_C1_ and
+         * adds six per character. PANEL.C F0340 centers using that width. */
+        int width = len * 6 - (sourceMeasuredWidth && len > 0 ? 1 : 0);
         int startX = centerX - (width / 2);
         int ci;
         for (ci = 0; ci < len; ++ci) {
@@ -97401,6 +97404,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
     DM1_V1_ScrollLayout layout;
     int panelX = 0, panelY = 0;
     int centerX;
+    int sourceMeasuredWidth = 0;
     int drewPanel = 0;
     int i;
     DM1_V1_F0341ScrollMaterialReceiptPc34 materialReceipt;
@@ -97471,6 +97475,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
          * F0644:130-143 subtracts four for the six-row raster top.
          * Keep this separate from the older media's F0040 coordinates. */
         centerX = M11_VIEWPORT_X + 163;
+        sourceMeasuredWidth = 1;
         layout.firstLineY = 86 - ((7 * layout.lineCount - 2) / 2) + 6 - 4;
     } else if (state->assetLoader.atariStDm1 ||
                (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)) {
@@ -97483,6 +97488,7 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
                                      framebufferWidth,
                                      framebufferHeight,
                                      centerX,
+                                     sourceMeasuredWidth,
                                      M11_VIEWPORT_Y + layout.firstLineY +
                                          i * DM1_V1_TEXT_LINE_HEIGHT,
                                      layout.lines[i],
@@ -101253,6 +101259,79 @@ static int m11_draw_dm2_source_inventory_status(
     return 1;
 }
 
+/* SKWIN/SkWinCore.cpp:14852-14868 and SKWINSPX/src/v5/skguidr5.cpp:
+ * 4783-4800 concatenate the selected champion's two live name fields
+ * and draw them in RECT_553 after the character-sheet background. */
+static void m11_draw_dm2_inventory_name(
+    const DM2_V1_BootProfile *profile, uint8_t *framebuffer,
+    int width, int height)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    const uint8_t *font = NULL;
+    uint8_t colors[16];
+    uint32_t font_hash = 0;
+    char name[sizeof(hero.name1) + sizeof(hero.name2) + 2];
+    size_t n = 0;
+    int champion, foreground, event_hero, next_champion;
+    if (!profile || !framebuffer || width <= 0 || height <= 0 ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR)) return;
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (champion < 0 || champion >= DM2_MAX_HEROES ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion) ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &hero) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_interface_action_table((DM2_V1_BootProfile *)profile,
+                                             &actions)) return;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16u, 0u, -1, -1)) return;
+    while (n < sizeof(hero.name1) && hero.name1[n]) {
+        name[n] = hero.name1[n];
+        ++n;
+    }
+    if (!n) return;
+    if (hero.name2[0] != ',' && hero.name2[0] != ';' &&
+        hero.name2[0] != '-') name[n++] = ' ';
+    for (size_t i = 0; i < sizeof(hero.name2) && hero.name2[i]; ++i)
+        name[n++] = hero.name2[i];
+    name[n] = '\0';
+    for (size_t i = 0; i < n; ++i)
+        if ((uint8_t)name[i] >= 128u) return;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            (DM2_V1_BootProfile *)profile, 0x229u, (int)n * 6 - 1, 5,
+            &rect)) return;
+    /* skguidr5.cpp:4783-4800 uses event_heroidx and v1e0288, regardless
+     * of the champion's current redraw flags. A pending recruit enables
+     * the opaque dark-gray background of DRAW_STRONG_TEXT. */
+    foreground = champion == event_hero && next_champion == 0 ? 9 : 15;
+    if (next_champion != 0) {
+        for (int y = rect.y - 1; y < rect.y + 6; ++y)
+            for (int x = rect.x - 1; x < rect.x + (int)n * 6; ++x)
+                if (x >= 0 && x < width && y >= 0 && y < height)
+                    framebuffer[(size_t)y * (size_t)width + (size_t)x] =
+                        colors[1];
+    }
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t i = 0; i < n; ++i)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col) {
+                    int x = rect.x + (int)i * 6 + col + (pass == 1);
+                    int y = rect.y + row + (pass < 2);
+                    if ((font[row * 128 + (uint8_t)name[i]] & (0x10u >> col)) &&
+                        x >= 0 && x < width && y >= 0 && y < height)
+                        framebuffer[(size_t)y * (size_t)width + (size_t)x] =
+                            colors[pass < 2 ? 0 : foreground];
+                }
+}
+
 static int m11_draw_dm2_source_inventory_panel(
     const M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -101395,6 +101474,8 @@ static int m11_draw_dm2_source_inventory_panel(
         if (is_dos)
             m11_draw_dm2_inventory_eye(state, framebuffer, framebuffer_width,
                                        framebuffer_height, loader);
+        m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                                   framebuffer_height);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {
@@ -101409,6 +101490,8 @@ static int m11_draw_dm2_source_inventory_panel(
     m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                         framebuffer_width,
                                         framebuffer_height, loader);
+    m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                               framebuffer_height);
     return 1;
 }
 

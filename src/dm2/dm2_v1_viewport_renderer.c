@@ -11296,10 +11296,10 @@ static int dm2_v1_render_hud_local_stat_string(
 {
     DM2_V1_SkprojectTextMetricsReceipt metrics;
     DM2_V1_InterfaceRect rect;
-    const int glyph_height = 5;
+    const int query_height = 5;
+    const int glyph_height = 6;
     const int glyph_width = 5;
     const int glyph_advance = 6;
-    const int top_adjust = 1; /* baseline y+4, then gfxstrw3(1)-height+1(-4) */
     size_t length = 0u;
     if (!s || !text || !s->asset_profile || !s->gdat_interface_font_rows ||
         !s->gdat_interface_font_hash) return 0;
@@ -11307,7 +11307,7 @@ static int dm2_v1_render_hud_local_stat_string(
     if (!length || length >= 16u ||
         !dm2_v1_skproject_query_str_metrics(text, &metrics) ||
         !metrics.valid || metrics.width != (int)(length * glyph_advance - 1) ||
-        metrics.height != glyph_height ||
+        metrics.height != query_height ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(
             (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
             metrics.width, metrics.height, &rect) ||
@@ -11330,7 +11330,7 @@ static int dm2_v1_render_hud_local_stat_string(
                     if (bits & (0x10u >> column)) {
                         DM2_V1_ViewportRect pixel = {
                             rect.x + (int)glyph * glyph_advance + column + dx,
-                            rect.y + top_adjust + row + dy, 1, 1 };
+                            rect.y + row + dy, 1, 1 };
                         dm2_v1_fill_rect(s, &pixel, color);
                     }
                 }
