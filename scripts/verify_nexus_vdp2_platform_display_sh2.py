@@ -19,7 +19,7 @@ def harness(mode, occupied, stage):
     if stage >= 1:
         code = code.replace("control_addr: .long 0x06037c30", "control_addr: .long 0x06037c2a")
     if stage == 2:
-        code = code.replace("control_addr: .long 0x06037c2a", "control_addr: .long 0x06037c0c")
+        code = code.replace("control_addr: .long 0x06037c2a", "control_addr: .long 0x06037c02")
     code = code.replace("patch_addr: .long 0x06037c6c", "patch_addr: .long 0x06037c76")
     setup = """    mov.l mode_addr,r1
     mov.w mode_word,r0

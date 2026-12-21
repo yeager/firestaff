@@ -190,6 +190,21 @@ int nexus_v1_vdp2_scene_init_platform_video(uint8_t *ram, size_t size,
         nexus_v1_vdp2_scene_init_platform_display(ram, size, verified);
 }
 
+int nexus_v1_vdp2_scene_init_platform_tv_mode(uint8_t *ram, size_t size,
+    int verified)
+{
+    if (!ram || size != 0x100000U || !verified ||
+        ram[0x324] || ram[0x325] || ram[0x326] || ram[0x327]) return 0;
+    /* 060840B4 with r4=r5=r6=0 and no installed callback. */
+    ram[0x95279] = 0;
+    ram[0x97406] = 1;
+    ram[0x97407] = 0x40;
+    ram[0x97408] = 0;
+    ram[0x97409] = 0xe0;
+    if (!bus_word(ram + 0x97404U)) ram[0x97405] = 1;
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_init_platform_layout(uint8_t *ram, size_t size,
     int verified)
 {
@@ -207,7 +222,8 @@ int nexus_v1_vdp2_scene_init_platform_layout(uint8_t *ram, size_t size,
 int nexus_v1_vdp2_scene_init_platform_startup(uint8_t *ram, size_t size,
     int verified)
 {
-    return nexus_v1_vdp2_scene_init_platform_layout(ram, size, verified) &&
+    return nexus_v1_vdp2_scene_init_platform_tv_mode(ram, size, verified) &&
+        nexus_v1_vdp2_scene_init_platform_layout(ram, size, verified) &&
         nexus_v1_vdp2_scene_init_platform_video(ram, size, verified);
 }
 

@@ -5058,3 +5058,9 @@ It applies the configuration clear and the layout writes through 06084274
 before selecting the display mode. Four SH-2 comparisons cover the layout
 and 27 comparisons cover the combined startup and its component sequences.
 The preceding 060840B4 setup remains a separate startup dependency.
+
+The platform startup helper now starts at 06037C02 and includes
+060840B4 with zero arguments. The helper requires the callback vector
+at 06000324 to be empty and rejects other states. Four additional SH-2
+comparisons cover the TV mode shadow and dirty flag. Earlier calls
+at 06037BEE and 06037BFC remain to be reconstructed.
