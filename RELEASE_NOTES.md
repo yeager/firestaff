@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM1 PC 3.4 D0 side-square stair and ornament dispatch.
+
 - Correct native DM2 pit image selection and distant-cell visibility.
 
 - Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.

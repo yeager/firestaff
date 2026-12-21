@@ -1,3 +1,9 @@
+## PC 3.4 D0 side-square dispatch
+
+F0125/F0126 now skip C19 and F0108 for D0L/R, following the source
+branches to F0112/F0115. F0127 retains both D0C stair halves.
+The trv2 scheduler and M11 wiring checks passed, with one media skip.
+
 ## PC 3.4 wall-face rotation coverage
 
 The public F0107 raster fixture now rotates the map and party through all
