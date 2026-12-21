@@ -76,6 +76,15 @@ int nexus_v1_vdp2_scene_set_display_mode(uint8_t *work_ram_high,
 int nexus_v1_vdp2_scene_init_platform_video(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Apply 06084274 with the startup configuration prepared at 06037C0C.
+ * The preceding 060840B4 setup remains the caller's responsibility. */
+int nexus_v1_vdp2_scene_init_platform_layout(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
+/* Execute the contiguous setup block at 06037C0C..06037C74. */
+int nexus_v1_vdp2_scene_init_platform_startup(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

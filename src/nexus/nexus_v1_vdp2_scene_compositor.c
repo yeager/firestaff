@@ -190,6 +190,27 @@ int nexus_v1_vdp2_scene_init_platform_video(uint8_t *ram, size_t size,
         nexus_v1_vdp2_scene_init_platform_display(ram, size, verified);
 }
 
+int nexus_v1_vdp2_scene_init_platform_layout(uint8_t *ram, size_t size,
+    int verified)
+{
+    uint16_t mode;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 0608425C clears the configuration and 06037C20 sets bytes 8 and 9.
+     * 06084274 then writes the two address pairs and VRSIZE fields. */
+    mode = (uint16_t)((bus_word(ram + 0x95286U) & 0x7c00U) | 0x0300U);
+    ram[0x95286] = (uint8_t)(mode >> 8U);
+    ram[0x95287] = (uint8_t)mode;
+    memset(ram + 0x96134U, 0, 0x10U);
+    return 1;
+}
+
+int nexus_v1_vdp2_scene_init_platform_startup(uint8_t *ram, size_t size,
+    int verified)
+{
+    return nexus_v1_vdp2_scene_init_platform_layout(ram, size, verified) &&
+        nexus_v1_vdp2_scene_init_platform_video(ram, size, verified);
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

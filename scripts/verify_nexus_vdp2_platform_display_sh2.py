@@ -13,11 +13,13 @@ from verify_nexus_vdp2_start_priorities_sh2 import harness as priorities_harness
 from verify_nexus_vdp2_color_ram_control_sh2 import DUMP
 
 
-def harness(mode, occupied, video):
+def harness(mode, occupied, stage):
     code = priorities_harness(0x5aa5, 0x0040)
     code = code.replace("control_addr: .long 0x06037c3a", "control_addr: .long 0x06037c30")
-    if video:
+    if stage >= 1:
         code = code.replace("control_addr: .long 0x06037c30", "control_addr: .long 0x06037c2a")
+    if stage == 2:
+        code = code.replace("control_addr: .long 0x06037c2a", "control_addr: .long 0x06037c0c")
     code = code.replace("patch_addr: .long 0x06037c6c", "patch_addr: .long 0x06037c76")
     setup = """    mov.l mode_addr,r1
     mov.w mode_word,r0
@@ -62,23 +64,23 @@ def main():
         work = Path(tmp)
         (work / "dm.bin").symlink_to(dm)
         (work / "link.ld").write_text(LINKER)
-        for video in (False, True):
+        for stage, probe in enumerate(("--platform-display-probe", "--platform-video-probe",
+                                       "--platform-startup-probe")):
             for mode in range(3):
                 for occupied in (0, 0x10000, 0x4013c):
-                    (work / "h.s").write_text(harness(mode, occupied, video))
+                    (work / "h.s").write_text(harness(mode, occupied, stage))
                     subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True, capture_output=True, timeout=30)
                     subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"], cwd=work, check=True, capture_output=True, timeout=30)
                     raw = subprocess.check_output([tools[0], "./h"], cwd=work, timeout=15)
                     if len(raw) != 0x200000:
                         raise ValueError("Unexpected SH work RAM output")
                     before, after = raw[:0x100000], raw[0x100000:]
-                    probe = "--platform-video-probe" if video else "--platform-display-probe"
                     native = subprocess.check_output([str(args.native_probe.resolve()), probe],
                                                      input=before, timeout=15)
                     if native[:0xfe000] != after[:0xfe000]:
                         diff = [hex(i) for i in range(0xfe000) if native[i] != after[i]]
-                        raise ValueError(f"Platform display differs for video={video} mode={mode} slot={occupied:x}: {diff[:20]}")
-    print("PASS: 18 native platform display and video setups match retail SH execution")
+                        raise ValueError(f"Platform display differs for stage={stage} mode={mode} slot={occupied:x}: {diff[:20]}")
+    print("PASS: 27 native platform display setups match retail SH execution")
     return 0
 
 

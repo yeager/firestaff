@@ -5052,3 +5052,9 @@ The remaining platform configuration calls before 06037C2A and the
 later title transitions still need to be joined into a source-only
 startup path. The current title session continues to accept the
 initialized state described above.
+
+The platform startup helper extends the video sequence back to 06037C0C.
+It applies the configuration clear and the layout writes through 06084274
+before selecting the display mode. Four SH-2 comparisons cover the layout
+and 27 comparisons cover the combined startup and its component sequences.
+The preceding 060840B4 setup remains a separate startup dependency.
