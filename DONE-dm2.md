@@ -3350,3 +3350,11 @@ tests cover direct and indirect boundaries and invalid modes. A DOS English
 original-media probe checked nine direct scroll records and exposed the GDAT
 argument order; five resolved successfully and four had no decodable GDAT
 text. Full M11 presentation verification remains open.
+
+## DOS scroll text formatting
+
+The scroll path now expands the source-owned DOS drive and path strings and
+empty substitutions before rendering. Focused tests cover these tokens and
+rejected or truncated inputs. A DOS English media probe passed for five
+decodable scrolls; none contained substitutions. Dynamic substitutions
+still need their live source owners.

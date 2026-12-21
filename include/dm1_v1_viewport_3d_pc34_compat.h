@@ -1300,6 +1300,9 @@ int dm1_v1_viewport_draw_door_button_pc34(uint8_t *dst,
  * Source: DUNVIEW.C G0208_aaauc_Graphic558_DoorButtonCoordinateSets lines
  * 1210-1216 and F0110 line 4163.
  */
+/* I34E C696/F0635 geometry, separate from the MEDIA009 G0208 frames. */
+const DM1_WallFrame *dm1_v1_viewport_get_native_pc34_door_button_frame(
+    int door_button_ordinal, DM1_ViewDoorButtonIndex view_index);
 const DM1_WallFrame *dm1_v1_viewport_get_door_button_frame_pc34(int door_button_ordinal,
                                                                  DM1_ViewDoorButtonIndex view_index);
 

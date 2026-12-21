@@ -1,4 +1,5 @@
 #include "dm1_v1_fmtowns_startup.h"
+#include "dm1_fmtowns_title_frame_check.h"
 #include "firestaff_fmtowns_disc.h"
 #include "firestaff_zip_extract.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -28,9 +29,9 @@ int main(void)
     const char *zip = getenv("FIRESTAFF_DM1_FMTOWNS_ZIP");
     char default_zip[1024];
     uint8_t *image = NULL, *autoexec = NULL, *jdm = NULL, *menu = NULL;
-    uint8_t *icon = NULL, *info = NULL, *dungeon = NULL;
+    uint8_t *icon = NULL, *info = NULL, *dungeon = NULL, *graphics = NULL;
     size_t image_size = 0, autoexec_size = 0, jdm_size = 0, menu_size = 0;
-    size_t icon_size = 0, info_size = 0, dungeon_size = 0;
+    size_t icon_size = 0, info_size = 0, dungeon_size = 0, graphics_size = 0;
     FmtownsDiscProbeResult disc;
     DM1_V1_FmtownsStartupReceipt receipt;
     struct DungeonDatState_Compat dungeon_state;
@@ -69,6 +70,8 @@ int main(void)
         !extract(image, image_size, &disc, "TMENU.EXP", &menu, &menu_size) ||
         !extract(image, image_size, &disc, "TMENU.ICN", &icon, &icon_size) ||
         !extract(image, image_size, &disc, "TMENU.INF", &info, &info_size) ||
+        !extract(image, image_size, &disc, "JDATA/GRAPHICS.DAT",
+                 &graphics, &graphics_size) ||
         !extract(image, image_size, &disc, "JDATA/DUNGEON.DAT",
                  &dungeon, &dungeon_size)) goto done;
 
@@ -97,6 +100,10 @@ int main(void)
     assert(receipt.game_title_master_palette_rgb6[15][0] == 63u);
     assert(receipt.game_title_master_palette_rgb6[15][1] == 0u);
     assert(receipt.game_title_master_palette_rgb6[15][2] == 0u);
+    if (!check_title_frames(graphics, graphics_size, &receipt)) {
+        fputs("FAIL: original Japanese FM Towns title frame composition\n", stderr);
+        goto done;
+    }
     assert(dungeon_size == 33931u);
     memset(&dungeon_state, 0, sizeof(dungeon_state));
     memset(&dungeon_things, 0, sizeof(dungeon_things));
@@ -118,7 +125,7 @@ int main(void)
     ok = 1;
 done:
     free(image); free(autoexec); free(jdm); free(menu); free(icon); free(info);
-    free(dungeon);
+    free(dungeon); free(graphics);
     if (!ok) return 1;
     puts("PASS: retail JDM title/palette plus hash-bound JDATA dungeon");
     return 0;

@@ -64028,6 +64028,18 @@ static const int g_objectPileBoxes[4][4] = {
 /* ReDMCSB CLIKVIEW.C C05 door button / wall ornament clickable zone. */
 static const int g_wallOrnamentBox[4] = { 96, 127, 35, 63 };
 
+/* F0110 copies the rendered D1C F0791 zone to C05. */
+static int m11_dm1_front_door_button_hit(const M11_GameViewState* state, int x, int y)
+{
+    static const int legacyBox[4] = {160, 175, 44, 52};
+    const DM1_WallFrame* frame = m11_dm1_english_input_identity(state)
+        ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, DM1_VIEW_DOOR_BUTTON_D1C)
+        : NULL;
+    if (!frame) return m11_point_in_source_box(x, y, legacyBox);
+    return x >= frame->left_x && x <= frame->right_x &&
+           y >= frame->top_y && y <= frame->bottom_y;
+}
+
 static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
     const M11_ViewportCell* front, int x, int y);
 
@@ -65188,14 +65200,13 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         if (doorIdx >= 0 && doorIdx < state->world.things->doorCount &&
             state->world.things->doors[doorIdx].button) {
             if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
-                static const int kDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
                 /* ReDMCSB DUNVIEW.C lines 4207-4212 copies the rendered
                  * D1C door-button zone (C1950 + C3_VIEW_DOOR_BUTTON_D1C)
                  * into G2210[C05], then CLIKVIEW.C lines 356-390 tests
                  * C080 clicks against that zone before scheduling C10
-                 * EVENT_DOOR.  The D1C bitmap zone is 160..175,44..52;
-                 * the wall-ornament box is only for front-wall ornaments. */
-                if (m11_point_in_source_box(localX, localY, kDoorButtonD1CBox)) {
+                 * EVENT_DOOR.  The PC34 D1C zone follows C696/F0635.
+                 * Other editions retain their existing zone. */
+                if (m11_dm1_front_door_button_hit(state, localX, localY)) {
                     if (!m11_native_front_door_admission(state)) {
                         return M11_GAME_INPUT_IGNORED;
                     }
@@ -65206,15 +65217,12 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                     return M11_GAME_INPUT_REDRAW;
                 }
             } else {
-                static const int kDoorButtonD1CBox[4] = { 160, 175, 44, 52 };
                 /* ReDMCSB CLIKVIEW.C F0377 opens the D1C door only from
                  * the empty-hand door-button route; occupied-hand clicks
                  * outside F0375's throw lane must not fall through. */
-                if (m11_point_in_source_box(localX, localY, kDoorButtonD1CBox)) {
-                    /* F0377 sends occupied-hand door clicks to F0375. The
-                     * button box overlaps F0375's valid door throw lane at
-                     * screen x=160..163, y=77..85 (local y=44..52); only
-                     * the remainder is outside the source throw zone. */
+                if (m11_dm1_front_door_button_hit(state, localX, localY)) {
+                    /* F0377 sends occupied-hand door clicks to F0375.
+                     * Only its valid source lane may continue. */
                     if (!(x >= 64 && x <= 163 && y >= 47 && y <= 102)) {
                         return M11_GAME_INPUT_IGNORED;
                     }
@@ -72719,7 +72727,9 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
         }
         viewIndex = depth == 0 ? DM1_VIEW_DOOR_BUTTON_D1C :
             (depth == 1 ? DM1_VIEW_DOOR_BUTTON_D2C : DM1_VIEW_DOOR_BUTTON_D3C);
-        frame = dm1_v1_viewport_get_door_button_frame_pc34(1, viewIndex);
+        frame = m11_dm1_english_input_identity(state)
+            ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, viewIndex)
+            : dm1_v1_viewport_get_door_button_frame_pc34(1, viewIndex);
         if (!frame) {
             continue;
         }
@@ -72733,9 +72743,8 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                 dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
             if (viewIndex == DM1_VIEW_DOOR_BUTTON_D1C) {
                 /* PC34 F0110 passes the native 16x19 C315 bitmap to the
-                 * 16x9 D1C F0791 zone. ReDMCSB VIDEO.C F0132 clips the
-                 * bitmap at the zone; it does not shrink all 19 rows into
-                 * nine. Preserve the original top nine rows and C10 holes. */
+                 * native D1C F0791 zone. Preserve its pixels and C10
+                 * holes without shrinking the native bitmap. */
                 m11_blit_scaled_palette_map_region(
                     slot, 0, 0, dstW, dstH,
                     framebuffer, fbW, fbH,
@@ -72794,8 +72803,9 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
         slot->width <= 0 || slot->height <= 0) {
         return;
     }
-    frame = dm1_v1_viewport_get_door_button_frame_pc34(1,
-                                                       DM1_VIEW_DOOR_BUTTON_D3R);
+    frame = m11_dm1_english_input_identity(state)
+        ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, DM1_VIEW_DOOR_BUTTON_D3R)
+        : dm1_v1_viewport_get_door_button_frame_pc34(1, DM1_VIEW_DOOR_BUTTON_D3R);
     if (!frame) {
         return;
     }

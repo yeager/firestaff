@@ -2199,6 +2199,26 @@ int dm1_v1_viewport_draw_door_button_pc34(uint8_t *dst,
     return written;
 }
 
+/* DUNVIEW.C F0110:4159-4212 selects C1950 + G0197[0] + view.
+ * I34E GRAPHICS.DAT C696 records 1950..1953 are centered (type 0)
+ * at (199,41), (139,43), (153,45), (171,48), parent 4 -> 3.
+ * Native C315 is 16x19. F0675 scales by 14/21/32; DEFS.H M078
+ * rounds dimensions before COORD.C F0635 centers each bitmap.
+ * The older G0208 frames belong to MEDIA009 and are retained below. */
+const DM1_WallFrame *dm1_v1_viewport_get_native_pc34_door_button_frame(
+    int door_button_ordinal, DM1_ViewDoorButtonIndex view_index)
+{
+    static const DM1_WallFrame frames[DM1_VIEW_DOOR_BUTTON_COUNT] = {
+        {195, 201, 37, 44, 4, 8, 0, 0},
+        {135, 141, 39, 46, 4, 8, 0, 0},
+        {148, 157, 39, 50, 5, 12, 0, 0},
+        {163, 178, 38, 56, 8, 19, 0, 0}
+    };
+    if (door_button_ordinal != 1 || view_index < 0 ||
+        view_index >= DM1_VIEW_DOOR_BUTTON_COUNT) return NULL;
+    return &frames[view_index];
+}
+
 const DM1_WallFrame *dm1_v1_viewport_get_door_button_frame_pc34(int door_button_ordinal,
                                                                  DM1_ViewDoorButtonIndex view_index)
 {

@@ -1,5 +1,6 @@
 #include "dm2_v1_querydb_pc34_compat.h"
 #include "dm2_v1_scroll_text_selector.h"
+#include "dm2_v1_scroll_text_format.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -491,6 +492,32 @@ static void test_player_load_queries(void)
 /* ================================================================ */
 /* Main                                                              */
 /* ================================================================ */
+static void test_scroll_text_format(void)
+{
+    char output[64];
+    const char compact[] = {'A', 1, 0x26, 'B', 0};
+    assert(dm2_v1_scroll_text_format("A.Z005B.Z029C", output, sizeof(output), 1));
+    assert(strcmp(output, "ABC") == 0);
+    assert(dm2_v1_scroll_text_format(compact, output, sizeof(output), 1));
+    assert(strcmp(output, "AB") == 0);
+    assert(dm2_v1_scroll_text_format(".Z003/.Z004/.Z008/.Z009/.Z020/.Z026",
+                                      output, sizeof(output), 1));
+    assert(strcmp(output, "C:/C:/C:/C:/C:DATA\\/C:DATA\\") == 0);
+    for (unsigned code = 0; code <= 28; ++code) {
+        char token[8];
+        int bound = code == 3 || code == 4 || code == 5 || code == 6 ||
+                    code == 8 || code == 9 || code == 16 || code == 18 ||
+                    code == 19 || code == 20 || code == 21 || code == 26;
+        snprintf(token, sizeof(token), ".Z%03u", code);
+        assert(dm2_v1_scroll_text_format(token, output, sizeof(output), 1)
+               == bound);
+    }
+    assert(!dm2_v1_scroll_text_format(".Z003", output, sizeof(output), 0));
+    assert(!dm2_v1_scroll_text_format("A.Z007B", output, sizeof(output), 1));
+    assert(!dm2_v1_scroll_text_format("A.Z05", output, sizeof(output), 1));
+    assert(!dm2_v1_scroll_text_format(".Z020", output, 3, 1));
+}
+
 static void test_scroll_text_selectors(void)
 {
     DM2_V1_ScrollTextSelector selector;
@@ -516,6 +543,7 @@ static void test_scroll_text_selectors(void)
 
 int main(void)
 {
+    test_scroll_text_format();
     test_scroll_text_selectors();
     test_query_098d_000f();
     test_is_cls1_critical_for_load();
