@@ -18,6 +18,21 @@ static int configuration_option_contains_point(
            y >= rect->y && y < rect->y + rect->height;
 }
 
+static int retail_title_menu_state_valid(const Nexus_V1_RetailTitleMenuState *state)
+{
+    return state &&
+        state->selection >= NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME &&
+        state->selection <= NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION &&
+        (state->menu_active == 0 || state->menu_active == 1) &&
+        (state->configuration_active == 0 || state->configuration_active == 1) &&
+        state->configuration_row >= NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
+        state->configuration_row <= NEXUS_V1_RETAIL_CONFIGURATION_EXIT &&
+        (state->music_enabled == 0 || state->music_enabled == 1) &&
+        (state->stereo_enabled == 0 || state->stereo_enabled == 1) &&
+        (state->easy_level_enabled == 0 || state->easy_level_enabled == 1) &&
+        (state->monster_gauge_enabled == 0 || state->monster_gauge_enabled == 1);
+}
+
 void nexus_v1_retail_title_menu_init(Nexus_V1_RetailTitleMenuState *state)
 {
     if (state) {
@@ -38,7 +53,7 @@ Nexus_V1_RetailTitleMenuResult
 nexus_v1_retail_title_menu_enter_configuration(
     Nexus_V1_RetailTitleMenuState *state)
 {
-    if (!state || state->menu_active != 1 ||
+    if (!retail_title_menu_state_valid(state) || state->menu_active != 1 ||
         state->selection != NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_INVALID;
     }
@@ -52,19 +67,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_reduce(
     Nexus_V1_RetailTitleMenuInput input,
     int continue_save_available)
 {
-    if (!state ||
-        state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
-        state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
-        (state->menu_active != 0 && state->menu_active != 1) ||
-        (state->configuration_active != 0 &&
-         state->configuration_active != 1) ||
-        state->configuration_row < NEXUS_V1_RETAIL_CONFIGURATION_MUSIC ||
-        state->configuration_row > NEXUS_V1_RETAIL_CONFIGURATION_EXIT ||
-        (state->music_enabled != 0 && state->music_enabled != 1) ||
-        (state->stereo_enabled != 0 && state->stereo_enabled != 1) ||
-        (state->easy_level_enabled != 0 && state->easy_level_enabled != 1) ||
-        (state->monster_gauge_enabled != 0 &&
-         state->monster_gauge_enabled != 1)) {
+    if (!retail_title_menu_state_valid(state)) {
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_INVALID;
     }
 
@@ -211,7 +214,8 @@ nexus_v1_retail_title_menu_select_configuration_pointer(
     Nexus_V1_RetailConfigurationRow row;
     static const int row_right_edge[] = {258, 319, 295, 257, 92};
     int row_changed;
-    if (!state || state->configuration_active != 1 || x < 0 ||
+    if (!retail_title_menu_state_valid(state) || state->menu_active != 1 ||
+        state->configuration_active != 1 || x < 0 ||
         x >= 320 || y < 0 || y >= 224) {
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
     }
@@ -282,7 +286,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
     const Nexus_V1_TitleMenuLayoutSprite *labels[3] = {NULL, NULL, NULL};
     size_t i;
     int row, hit = -1;
-    if (!state || !layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
+    if (!retail_title_menu_state_valid(state) || !layout || count != NEXUS_V1_TITLE_MENU_SPRITE_COUNT ||
         state->menu_active != 1 || state->configuration_active != 0 ||
         state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
         state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
@@ -329,7 +333,7 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_pointer(
 {
     Nexus_V1_RetailTitleMenuSelection selection;
 
-    if (!state || state->menu_active != 1 || state->configuration_active != 0 ||
+    if (!retail_title_menu_state_valid(state) || state->menu_active != 1 || state->configuration_active != 0 ||
         x < 0 || y < 0 ||
         state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
         state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {

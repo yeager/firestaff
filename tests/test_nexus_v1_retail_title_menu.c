@@ -222,6 +222,26 @@ int main(void)
                   NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
               memcmp(&state, before, sizeof(state)) == 0,
               "title rows cannot be selected behind Configuration");
+        state.music_enabled = 2;
+        {
+            unsigned char invalid[sizeof(state)];
+            memcpy(invalid, &state, sizeof(state));
+            check(nexus_v1_retail_title_menu_select_configuration_pointer(&state, 180, 70) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+                  memcmp(&state, invalid, sizeof(state)) == 0,
+                  "invalid settings cannot be changed through the pointer");
+        }
+        memcpy(&state, before, sizeof(state));
+        state.menu_active = 0;
+        {
+            unsigned char inactive[sizeof(state)];
+            memcpy(inactive, &state, sizeof(state));
+            check(nexus_v1_retail_title_menu_select_configuration_pointer(&state, 180, 70) ==
+                      NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+                  memcmp(&state, inactive, sizeof(state)) == 0,
+                  "an inactive title menu cannot receive Configuration clicks");
+        }
+        memcpy(&state, before, sizeof(state));
     }
     check(nexus_v1_retail_title_menu_select_configuration_pointer(
               &state, 100, 83) ==
