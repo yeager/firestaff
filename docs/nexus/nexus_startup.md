@@ -5718,3 +5718,11 @@ transition using the bootstrapped work RAM. It also checks that rejecting
 the resource boundary leaves the owned RAM unchanged. Clear and resource
 callbacks can observe the staged operations. Sound diagnostics and other
 external services still require a host callback when reached.
+
+The placement X/Z helper reproduces the two stores at 0601ABFC and
+0601AC02 using the live placement pointer. It preserves the vertical
+coordinate and angles and checks the corresponding program instructions.
+The platform test optionally accepts the pinned Ymir placement-up work-RAM
+capture through FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE. It poisons the two
+coordinates and compares the entire restored RAM image with that capture.
+Movement scheduling and collision resolution remain separate from this helper.

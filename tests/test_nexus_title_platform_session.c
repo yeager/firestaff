@@ -3,6 +3,7 @@
 #include "nexus_v1_title_session.h"
 #include "nexus_v1_scene_pool_layout.h"
 #include "nexus_v1_title_nbg0_source.h"
+#include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_capture_source.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +41,35 @@ static int title_initial_probe(void *context, const Nexus_V1_TitleState0Event *e
     if (event->call == 0x0603f644u) return !probe->reject_resource;
     return event->call == 0x06023080u || event->call == 0x06024248u ||
         (event->call == 0x06024084u && event->r4 == 0x06046a64u && event->r5 == 0x2b3u);
+}
+
+static int title_placement_capture_test(const uint8_t *dm, size_t dm_size, const char *path)
+{
+    uint8_t *ram = malloc(0x100000u), *expected = malloc(0x100000u);
+    FILE *file = fopen(path, "rb");
+    uint64_t hash = UINT64_C(1469598103934665603);
+    int ok = 0;
+    if (!ram || !expected || !file || fread(ram, 1, 0x100000u, file) != 0x100000u ||
+        fgetc(file) != EOF) goto done;
+    for (size_t i = 0; i < 0x100000u; ++i) {
+        hash ^= ram[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x2ab782875d669800)) goto done;
+    uint32_t pose = ((uint32_t)ram[0x6455c] << 24) | ((uint32_t)ram[0x6455d] << 16) |
+        ((uint32_t)ram[0x6455e] << 8) | ram[0x6455f];
+    if (pose < 0x06000000u || pose > 0x060fffecu) goto done;
+    size_t offset = pose - 0x06000000u;
+    memcpy(expected, ram, 0x100000u);
+    memset(ram + offset, 0x55, 4);
+    memset(ram + offset + 8, 0x55, 4);
+    ok = nexus_v1_title_placement_xz_apply(dm, dm_size, ram, 0x100000u, 1) &&
+        !memcmp(ram, expected, 0x100000u);
+done:
+    if (file) fclose(file);
+    free(expected);
+    free(ram);
+    return ok;
 }
 
 /* Supply hardware responses to the owned platform bootstrap. */
@@ -150,6 +180,11 @@ int main(int argc, char **argv)
         !(bootstrapped ? bootstrap_title_platform(dm, rhi, rlow, ram, vram, NULL, &boot) :
             nexus_v1_scene_pool_initialize_from_work_ram(ram, sizeof(ram), 1,
                 vram, sizeof(vram), &head))) { fprintf(stderr, "Input or pool initialization failed\n"); return 1; }
+    if (getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE") &&
+        !title_placement_capture_test(dm, sizeof(dm),
+            getenv("FIRESTAFF_NEXUS_TITLE_PLACEMENT_CAPTURE"))) {
+        fprintf(stderr, "Captured title placement differs\n"); return 1;
+    }
     if (!nexus_v1_title_grid_mesh_layout(dm, sizeof(dm), &layout) ||
         memcmp(&layout, &expected_layout, sizeof(layout)) ||
         !nexus_v1_title_scene_pool_base(dm, sizeof(dm), &pool_base) ||
@@ -215,6 +250,25 @@ int main(int argc, char **argv)
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
         memcpy(bootstrap_high, high, sizeof(bootstrap_high));
+        {
+            uint8_t *pose_test = malloc(sizeof(bootstrap_high));
+            uint32_t pose = ((uint32_t)high[0x6455c] << 24) |
+                ((uint32_t)high[0x6455d] << 16) | ((uint32_t)high[0x6455e] << 8) | high[0x6455f];
+            int pose_ok = pose_test && pose >= 0x06000000u && pose <= 0x060fffecu;
+            if (pose_ok) {
+                size_t offset = pose - 0x06000000u;
+                memcpy(pose_test, high, sizeof(bootstrap_high));
+                memset(pose_test + offset, 0x55, 4);
+                memset(pose_test + offset + 8, 0x55, 4);
+                pose_ok = nexus_v1_title_placement_xz_apply(dm, sizeof(dm), pose_test,
+                    sizeof(bootstrap_high), 1) && !memcmp(pose_test, high, sizeof(bootstrap_high));
+                pose_test[0x1abc0] ^= 1;
+                pose_ok = pose_ok && !nexus_v1_title_placement_xz_apply(dm, sizeof(dm),
+                    pose_test, sizeof(bootstrap_high), 1);
+            }
+            free(pose_test);
+            if (!pose_ok) { fprintf(stderr, "Title placement X/Z differs\n"); goto done; }
+        }
         uint32_t resource = ((uint32_t)high[0x798d4] << 24) |
             ((uint32_t)high[0x798d5] << 16) | ((uint32_t)high[0x798d6] << 8) | high[0x798d7];
         if (resource < 0x06000008u || resource > 0x06100000u - sizeof(title_bin) ||
