@@ -16,6 +16,14 @@ int main(void)
     const int32_t clipped_negative_y[3] = {0,-1000000,-65536};
     const int32_t mild[3] = {1000000,8,-3000};
     Nexus_V1_SceneVertexResult r;
+    {
+        const int32_t translated[12] = {65536,0,0,10, 0,65536,0,-20, 0,0,65536,30};
+        int32_t point[3] = {1,2,3};
+        assert(nexus_v1_scene_transform_point(translated, point, point));
+        assert(point[0] == 11 && point[1] == -18 && point[2] == 33);
+        assert(!nexus_v1_scene_transform_point(NULL, point, point));
+        assert(point[0] == 11 && point[1] == -18 && point[2] == 33);
+    }
     assert(nexus_v1_scene_vertex_transform(m, inside, -1000000, -1000, -65536, -65536, &r));
     assert(r.written == 7 && r.xyz[2] == -65536);
     assert(nexus_v1_scene_vertex_transform(m, far, -1000000, -1000, -65536, -65536, &r));

@@ -14,6 +14,12 @@ typedef struct {
     unsigned written;
 } Nexus_V1_SceneVertexResult;
 
+/* Transform a position with a 16.16 matrix, including translation.
+ * Matches the point transform at SH-2 0608EE78. The input and output
+ * positions may alias. Failure leaves output unchanged. */
+int nexus_v1_scene_transform_point(const int32_t matrix[12],
+    const int32_t point[3], int32_t output[3]);
+
 /* Reproduce the camera-space workspace writes in SH-2 0x0608ed00.
  * Bounds are the signed depth limits and X/Y projection scales passed to
  * that routine. Unwritten coordinates are zero in the result and must

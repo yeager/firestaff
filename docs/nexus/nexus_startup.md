@@ -5320,3 +5320,10 @@ signed values at offsets 12 and 16 of records 06096924 and 06096954.
 The SH-2 regression compares the complete RAM result for varied signed
 values. Producing these transformed records during title traversal is
 still required before the session can derive its own depth bounds.
+
+The shared point transform now exposes the fixed-point matrix operation
+used by the title bounds routines and vertex projection. It includes
+translation with Saturn word wrapping and supports in-place output.
+`verify_nexus_scene_transform_point_sh2.py` compares the native result
+with the retail instructions using captured matrix and point words.
+The traversal must still populate the bounds records before selection.
