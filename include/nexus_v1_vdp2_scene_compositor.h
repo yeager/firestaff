@@ -36,6 +36,12 @@ typedef struct {
 int nexus_v1_vdp2_scene_init_shadow(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Apply 060858C8 to the VDP2 color RAM control shadow and dirty flags.
+ * Arguments are the three byte-sized SH-2 inputs. */
+int nexus_v1_vdp2_scene_color_ram_control(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t mode,
+    uint8_t offset, uint8_t entry);
+
 /* Copy the game's VDP2 register shadows into a bus-order display image.
  * The caller binds the high work RAM to the active Japanese DM scene and
  * initializes registers with the hardware state. Status, counters and the

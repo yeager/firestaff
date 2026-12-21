@@ -33,6 +33,23 @@ int nexus_v1_vdp2_scene_init_shadow(uint8_t *ram, size_t size, int verified)
     return 1;
 }
 
+int nexus_v1_vdp2_scene_color_ram_control(uint8_t *ram, size_t size,
+    int verified, uint8_t mode, uint8_t offset, uint8_t entry)
+{
+    uint16_t value;
+    if (!ram || size != 0x100000U || !verified) return 0;
+    /* 060858C8 updates three fields in the color RAM control shadow.
+     * The SH-2 zero-extends each argument from a byte. */
+    value = bus_word(ram + 0x96164U);
+    value = (uint16_t)((value & 0xfff0U) | mode);
+    value = (uint16_t)((value & 0xffdfU) | ((unsigned)offset << 5U));
+    value = (uint16_t)((value & 0xffefU) | ((unsigned)entry << 4U));
+    ram[0x96164U] = (uint8_t)(value >> 8U);
+    ram[0x96165U] = (uint8_t)value;
+    ram[0x961a4U] |= 0x80U;
+    return 1;
+}
+
 int nexus_v1_vdp2_scene_registers_from_shadow(
     const uint8_t *ram, size_t ram_size, int scene_verified,
     uint8_t *registers, size_t registers_size)

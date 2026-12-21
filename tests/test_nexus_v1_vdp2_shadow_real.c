@@ -18,6 +18,16 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 5 && !strcmp(argv[1], "--color-ram-control-probe")) {
+        unsigned long mode = strtoul(argv[2], NULL, 0);
+        unsigned long offset = strtoul(argv[3], NULL, 0);
+        unsigned long entry = strtoul(argv[4], NULL, 0);
+        if (mode > 255 || offset > 255 || entry > 255 ||
+            fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_vdp2_scene_color_ram_control(ram, sizeof(ram), 1,
+                (uint8_t)mode, (uint8_t)offset, (uint8_t)entry)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--shadow-init-probe")) {
         if (fread(ram + 0x95274, 1, 0x100, stdin) != 0x100 ||
             fread(ram + 0x97404, 1, 2, stdin) != 2 || fgetc(stdin) != EOF ||

@@ -5015,3 +5015,8 @@ The title session still accepts the later initialized VDP2 state. The
 remaining platform initialization, secondary shadows, title configuration
 and hardware transfers must be reconstructed before this helper can
 replace that input at the title boundary.
+
+The native color RAM control projection also implements 060858C8.
+The platform initializer calls it with mode 6, offset 1 and entry 1.
+The SH-2 comparison covers that call, individual input bits, and
+preservation of the surrounding work RAM and dirty flags.
