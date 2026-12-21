@@ -642,6 +642,21 @@ int main(void)
                         &state, sprites, 5, label_x[row], label_y[row]) !=
                         NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNCHANGED ||
                     state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+                for (i = 0; i < 5; ++i) {
+                    Nexus_V1_TitleMenuLayoutSprite saved = sprites[i];
+                    if (saved.sprite_id < 0x330U || saved.sprite_id > 0x335U) continue;
+                    ++sprites[i].width;
+                    if (nexus_v1_retail_title_menu_select_layout_pointer(
+                            &state, sprites, 5, label_x[row], label_y[row]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT) return 1;
+                    sprites[i] = saved;
+                    --sprites[i].height;
+                    if (nexus_v1_retail_title_menu_select_layout_pointer(
+                            &state, sprites, 5, label_x[row], label_y[row]) !=
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT ||
+                        state.selection != (Nexus_V1_RetailTitleMenuSelection)row) return 1;
+                    sprites[i] = saved;
+                }
             }
         }
     }

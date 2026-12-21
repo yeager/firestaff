@@ -5586,3 +5586,7 @@ The retail title reducer requires an active Configuration page to belong
 to an active title menu with Configuration selected. Invalid combinations
 are rejected before keyboard or pointer input can alter the state. The
 focused reducer test covers the inconsistent selection and inactive menu.
+
+Pointer selection also checks the retail label dimensions for each
+descriptor. The Japanese DM.BIN regression exercises all selections and
+marker frames and rejects altered label widths and heights.

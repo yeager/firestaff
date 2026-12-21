@@ -315,9 +315,11 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_layout_pointer(
         if (sprite->sprite_id < 0x330U || sprite->sprite_id > 0x335U)
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
         row = (sprite->sprite_id - 0x330U) / 2U;
+        /* These dimensions match the corresponding TITLE.BIN descriptors. */
         if (labels[row] || (sprite->sprite_id & 1U) !=
                 (unsigned)(row == (int)state->selection) ||
-            sprite->control_flags != 0U || !sprite->width || !sprite->height)
+            sprite->control_flags != 0U ||
+            sprite->width != (row == 2 ? 104U : 64U) || sprite->height != 8U)
             return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
         labels[row] = sprite;
     }
