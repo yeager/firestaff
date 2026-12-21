@@ -4628,6 +4628,9 @@ background and first-child pixels. PC DOS source slot indices 38..45 now
 reach the open chest through the screen hitboxes; the authentic test withdraws
 and replaces its child through slot 38. A separate M11 test clicks the RAW4
 0xe5 screen rectangle twice and checks the same transfer and closed chain.
+That screen point also lies in the inventory pouch hitbox. The modal
+inventory route initially consumed it first; the open chest now takes the
+source-table priority, and the original-media M11 click test passes again.
 The original CLS2=3 overlay from GDAT field 0x12 is now required in the
 render receipt and compared at RAW4 0xe3. The same action-chest test also
 passes with French DOS GDAT and the local English save as an in-memory

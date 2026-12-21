@@ -3,6 +3,7 @@
 - Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
 - Route other heroes' DOS DM2 hand clicks through source input zones and return from the selected hero's hand header.
 - Allow DOS DM2 inventory portraits to switch between living heroes while the panel stays open.
+- Give an open DOS DM2 chest priority over overlapping inventory hitboxes, restoring slot-38 pickup and replacement.
 
 - Restore PC 3.4 outer floor ornaments and footprints at D3L2/D3R2.
 

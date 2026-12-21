@@ -3394,6 +3394,29 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
+    /* SPX v4 kskval1.h:100 maps chest events 0x3a..0x41 to RAW4
+     * 0xe5..0xec. Their hitboxes overlap champion inventory rectangles
+     * (chest slot 38 meets the pouch at screen x=6,y=120). The open chest
+     * owns them before the generic inventory branch of the source tree. */
+    for (int slot = 38; slot < 46; ++slot) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        uint16_t chest_owner, chest_slots[8];
+        if (!dm2_v1_runtime_get_open_chest(
+                &chest_owner, chest_slots)) break;
+        memset(&rect, 0, sizeof(rect));
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, chest_rects[slot - 38], &rect) || !rect.valid ||
+            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
+            rect.rect.h <= 0) continue;
+        rect.rect.x /= 2;
+        rect.rect.y /= 2;
+        if (x >= rect.rect.x && y >= rect.rect.y &&
+            x < rect.rect.x + rect.rect.w &&
+            y < rect.rect.y + rect.rect.h) {
+            *out_source_slot = slot;
+            return 1;
+        }
+    }
     for (unsigned ordinal = 0;
          ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
              DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
@@ -3423,26 +3446,6 @@ static int m11_dm2_dos_inventory_slot_at_pointer(
                 NULL, NULL, &route) && route.accepted &&
             route.event_index >= 28u && route.event_index <= 57u) {
             *out_source_slot = (int)route.event_index - 20;
-            return 1;
-        }
-    }
-    for (int slot = 38; slot < 46; ++slot) {
-        DM2_V1_BootExpandedRectReceipt rect;
-        uint16_t chest_owner, chest_slots[8];
-        if (!dm2_v1_runtime_get_open_chest(
-                &chest_owner, chest_slots)) break;
-        memset(&rect, 0, sizeof(rect));
-        if (!dm2_v1_boot_query_expanded_rect_receipt(
-                profile, chest_rects[slot - 38], &rect) || !rect.valid ||
-            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
-            rect.rect.h <= 0) continue;
-        /* Chest panel RAW4 expanded origins use doubled screen coordinates. */
-        rect.rect.x /= 2;
-        rect.rect.y /= 2;
-        if (x >= rect.rect.x && y >= rect.rect.y &&
-            x < rect.rect.x + rect.rect.w &&
-            y < rect.rect.y + rect.rect.h) {
-            *out_source_slot = slot;
             return 1;
         }
     }

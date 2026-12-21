@@ -49,11 +49,21 @@ int main(void)
     x = rect.rect.x / 2 + rect.rect.w / 2;
     y = rect.rect.y / 2 + rect.rect.h / 2;
     stage = 3;
-    if (M11_GameView_HandlePointerButton(&view, x, y,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
-        !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        slots[0] != 0xffffu) goto done;
+    {
+        M11_GameInputResult input = M11_GameView_HandlePointerButton(
+            &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (input != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
+            !dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            slots[0] != 0xffffu) {
+            fprintf(stderr,
+                    "chest click x=%d y=%d result=%d hand=%04x slot=%04x\n",
+                    x, y, input,
+                    (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                    (unsigned)slots[0]);
+            goto done;
+        }
+    }
     (void)M11_GameView_HandlePointerButtonRelease(&view, x, y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
     if (M11_GameView_HandlePointerButton(&view, x, y,
