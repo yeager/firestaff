@@ -821,6 +821,62 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
          "ordinary map8 movement reaches the original six-plate entry carrying chest and Green Gem");
         fprintf(stderr,"Map8 CHEST_PLATES_ENTRY complete at16,3,E GT%u chestOwners%d gemOwners%d\n",
          s->world.gameTick,dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u));
+        if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_FIRST_PLATE")){
+         static const unsigned short candidates[]={
+          0x2802u,0x1827u,0x287bu,0x1810u,0x1441u,0x5455u,
+          0x6802u,0x6405u,0x688eu,0x5827u,0x687bu,0x144au};
+         unsigned short weight=THING_NONE;
+         for(size_t n=0;n<sizeof(candidates)/sizeof(candidates[0])&&weight==THING_NONE;n++)
+          for(int hero=0;hero<s->world.party.championCount&&weight==THING_NONE;hero++)
+           for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)
+            if((s->world.party.champions[hero].inventory[slot]&0x3fffu)==candidates[n]&&
+               dm1cavern_owners(s,candidates[n])==1){weight=candidates[n];break;}
+         fprintf(stderr,"Map8 CHEST_FIRST_PLATE carried weight%04x pose%d,%d,d%d GT%u\n",
+          weight,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
+         FD_REQUIRE(weight!=THING_NONE&&dm1fd_walk_to_square(s,map,17,3)&&
+          dm1cavern_face(s,1)&&dm1cavern_wait_step_gate(s)&&
+          dm1gem_retrieve(s,fb,weight),
+          "ordinary movement and inventory input prepare one original carried plate weight");
+         int frontX=-1,frontY=-1,frontElement=-1,frontItems=-1,frontSummary=-1;
+         FD_REQUIRE(M11_GameView_ProbeViewportFloorItemCounts(s,1,0,&frontX,&frontY,
+          &frontElement,&frontItems,&frontSummary)&&frontX==18&&frontY==3&&frontItems==0&&
+          s->world.things->sensors[261].sensorType==1&&
+          s->world.things->sensors[261].effect==DM1_EFFECT_SET&&
+          s->world.things->sensors[261].targetMapX==22&&
+          s->world.things->sensors[261].targetMapY==3&&
+          s->world.things->sensors[261].targetCell==3,
+          "the first empty original plate owns the westbound source launcher SET");
+         M11_GameView_Draw(s,fb,320,200);
+         uint32_t dropTick=s->world.gameTick;
+         FD_REQUIRE(dm1heal_click(s,fb,120,133)&&s->world.gameTick==dropTick+1&&
+          DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+          chain_has(s,map,18,3,weight)&&dm1cavern_owners(s,weight)==1,
+          "ordinary F0374 front-floor drop uniquely arms the first source plate");
+         int escaped=M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_RIGHT)!=M11_GAME_INPUT_IGNORED;
+         fprintf(stderr,"Map8 CHEST_FIRST_PLATE dropTick%u escape%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+          dropTick,escaped,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+          s->world.gameTick,s->world.party.champions[0].hp.current,
+          s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+         FD_REQUIRE(escaped&&pose(s,map,17,4,1)&&dm1iron_party_alive(s),
+          "ordinary immediate south strafe leaves the first fireball row alive");
+         int launched=0;
+         for(int wait=0;wait<32&&!launched&&dm1iron_party_alive(s);wait++){
+          for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++){
+           const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[slot];
+           launched|=p->reserved3&&p->projectileSubtype==PROJECTILE_SUBTYPE_FIREBALL&&
+            p->launchedAtTick>=(int)dropTick;
+          }
+          if(!launched)FD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,
+           "native first-plate launcher advances while the party stays off its row");
+         }
+         FD_REQUIRE(launched&&pose(s,map,17,4,1)&&dm1iron_party_alive(s)&&
+          chain_has(s,map,18,3,weight)&&dm1cavern_owners(s,weight)==1&&
+          dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+          "the first original plate launches a real fireball while all unique owners and heroes survive");
+         fprintf(stderr,"Map8 CHEST_FIRST_PLATE complete item%04x GT%u HP%u/%u/%u\n",
+          weight,s->world.gameTick,s->world.party.champions[0].hp.current,
+          s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+        }
        }
       }
       return 1;

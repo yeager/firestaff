@@ -7405,7 +7405,9 @@ An opt-in replay returns from that native map9 arrival to map8 `(9,9,N)`
 through the reciprocal stair and open Door98, then stores the Green Gem
 with both original objects uniquely carried. A later assisted replay
 reaches the six-plate approach at map8 `(16,3,E)` by public movement.
-Solve the original fireball plates and continue toward the RA Key from
+The first plate at `(18,3)` now accepts a carried original item and
+launches its native fireball while the party escapes to `(17,4,E)`.
+Solve the other five original fireball plates and continue toward the RA Key from
 this live checkpoint without controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident

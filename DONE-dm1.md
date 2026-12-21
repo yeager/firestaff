@@ -9625,3 +9625,13 @@ the party arrived at tick32603 after two ordinary turns, with Door98 open
 and exactly one carried owner for the chest and Green Gem. No pose or
 resource write was used in this approach. The pressure-plate sequence
 itself and the RA Key route remain open in this continuous replay.
+
+A subsequent opt-in replay used ordinary inventory input to retrieve
+uniquely carried original item `0x2802`, stepped to `(17,3,E)`, and used
+the rendered front-floor drop to place it on the empty first plate at
+`(18,3)`. Source sensor261 SET targets launcher `(22,3)` cell3. The
+party immediately strafed south to `(17,4,E)` and observed a native
+fireball while the dropped item, chest and Green Gem each retained one
+owner. At tick32607 all three champions were alive with HP `35/45/8`.
+No pose or resource write was used in this new segment. The other five
+plates and the RA Key route remain open.
