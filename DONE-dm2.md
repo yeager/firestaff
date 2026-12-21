@@ -2470,6 +2470,11 @@ that child through all eight source input zones 58..65 and checks the closed cha
 The earlier M11 test used a RAW4 drawing rectangle as a hitbox; its point
 was an inventory pouch. The corrected test also verifies that the pouch
 click does not withdraw the chest child.
+A French-DOS M11 cross-edition fixture uses original French graphics and an
+English SKSAVE2.BAK imported in memory. It verifies the matching 17,588-byte
+GDAT rectangle-pool hash and transfers the saved child through all eight
+chest input zones. This tests Firestaff's French route, not the original
+French executable's event tree or a native French save.
 The original DOS CLS2=3 overlay GDAT field 0x12 is also pixel checked at
 RAW4 0xe3, and a failed overlay draw invalidates the chest render receipt.
 The original-media slot-0 region changes on withdrawal and returns
