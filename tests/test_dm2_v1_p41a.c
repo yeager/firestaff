@@ -54,5 +54,29 @@ int main(void)
     check(!dm2_v1_p41a_depack(input, sizeof(input), &out, &size),
           "reject invalid offset");
     check(!dm2_v1_p41a_depack(NULL, 0, &out, &size), "reject null input");
+    /* Deterministic malformed inputs exercise section offsets, descriptors,
+     * and track references under sanitizers without using game data. */
+    {
+        uint32_t rng = 0x12345678u;
+        uint8_t mutated[sizeof(input)];
+        put32(input + 8, 28);
+        for (unsigned trial = 0; trial < 4096u; ++trial) {
+            memcpy(mutated, input, sizeof(input));
+            for (unsigned j = 0; j < 4u; ++j) {
+                rng = rng * 1664525u + 1013904223u;
+                size_t at = (rng >> 8) % sizeof(mutated);
+                rng = rng * 1664525u + 1013904223u;
+                mutated[at] ^= (uint8_t)(rng >> 24);
+            }
+            out = NULL;
+            size = 0;
+            if (dm2_v1_p41a_depack(mutated, sizeof(mutated), &out, &size)) {
+                check(out && size >= 2108u, "successful mutated output is bounded");
+                free(out);
+            } else {
+                check(!out && !size, "failure clears outputs");
+            }
+        }
+    }
     return failures ? 1 : 0;
 }
