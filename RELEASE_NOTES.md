@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Render DM1 PC magic footprints from the active scent window.
+
 - Restore source-font champion names in the DM2 FM Towns HUD.
 
 - Resolve CSB FM Towns entrance clicks from the selected language layout.

@@ -9491,3 +9491,11 @@ Matched original-frame pixel parity remains unverified.
 ## PC 3.4 champion name hit zones (2026-12-21)
 
 The source input path now limits inventory-owner selection to the champion name hit zone. Empty status-box gaps no longer select the leader. Focused boundary and input tests cover the distinction.
+
+## PC 3.4 visible footprints (2026-12-21)
+
+The authenticated English PC 3.4 viewport now draws the C15 footprint overlay
+after the ordinary floor ornament, using the F0172/F0315 scent window and
+F0108's native bitmap orientation. Focused tests cover the window, newest
+matching scent, map and square boundaries. Matched original-frame pixels
+remain unverified.
