@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Bind Mega CD stairs only for the verified big-endian GDAT and map layout. Full launch remains unverified.
+
 - Place DM1 PC destroyed-door and Thieves Eye masks using the native ornament scale, palette and anchors.
 
 - Draw living DM2 DOS formation figures from each champion's original GDAT

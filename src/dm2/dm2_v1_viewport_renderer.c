@@ -217,6 +217,29 @@ int dm2_v1_viewport_g1_stair_direct_platform(int platform)
     }
 }
 
+int dm2_v1_viewport_g1_stair_source_platform(
+    int platform, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon)
+{
+    if (platform != DM2_PLATFORM_MEGACD_JA)
+        return dm2_v1_viewport_g1_stair_direct_platform(platform);
+    /* The Japanese Mega CD has missing direct GRAPHICSSET stair fields.
+     * SKWINSPX skguivwp.cpp:468-526 selects the mirrored fallback.
+     * Admit only the source-bound BE map layout verified with its GDAT v5;
+     * the loader's 0x3093 cbMapData block has a two-byte trailer. */
+    if (!loader || !loader->loaded || !loader->data || !loader->big_endian ||
+        loader->gdat_version != 5u || !dungeon || !dungeon->raw_data ||
+        dungeon->square_bytes != 1 || !dungeon->words_big_endian ||
+        !dungeon->source_words_big_endian || !dungeon->raw_map_data_source_bound ||
+        dungeon->raw_map_data_byte_count != 0x3093u ||
+        dungeon->raw_map_data_base < 4 || dungeon->raw_size < 4 ||
+        dungeon->raw_data[2] != 0x30u || dungeon->raw_data[3] != 0x93u)
+        return 0;
+    return dungeon->raw_map_data_base <= dungeon->raw_size &&
+        (uint32_t)(dungeon->raw_size - dungeon->raw_map_data_base) ==
+            dungeon->raw_map_data_byte_count + 2u;
+}
+
 int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw)
 {
     /* SKWINSPX skguivwp.cpp:2660-2672, SUMMARIZE_STONE_ROOM

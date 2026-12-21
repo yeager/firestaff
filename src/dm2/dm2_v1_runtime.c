@@ -4512,6 +4512,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
     DM2_V1_DungeonData *dd;
     int dir;
     int see_thru_walls;
+    int stair_source_platform;
 
     if (!rt || !viewport || rt->outdoor || !rt->boot ||
         !rt->boot->dungeon_data) {
@@ -4521,6 +4522,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
     see_thru_walls = dm2_v1_runtime_see_thru_walls_active_for_queue(
         &rt->timer_queue);
     dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    stair_source_platform = dm2_v1_viewport_g1_stair_source_platform(
+        rt->boot->platform, dm2_v1_boot_asset_loader(rt->boot), dd);
     viewport->skproject_wall_cell_mask = 0u;
     viewport->g1_pit_roof_mask = 0u;
     memset(viewport->outer_wall_ornament_squares, 0,
@@ -4563,8 +4566,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             map_x, map_y);
         int square_type = dm2_v1_dungeon_get_square_type(
             dd, rt->dungeon_level, map_x, map_y);
-        int stair_type = dm2_v1_viewport_g1_stair_direct_platform(
-            rt->boot->platform) ?
+        int stair_type = stair_source_platform ?
             dm2_v1_viewport_g1_stair_tile_type(dd->square_bytes, raw) : -1;
         int type;
         if (raw < 0) continue;
