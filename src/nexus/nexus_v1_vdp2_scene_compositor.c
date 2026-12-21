@@ -3,6 +3,7 @@
 #include "nexus_v1_vdp2_normal_format.h"
 #include "nexus_v1_prs3_decode.h"
 #include "nexus_v1_memory_arenas.h"
+#include "nexus_v1_title_scene_initial.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -758,6 +759,55 @@ int nexus_v1_scene_allocate_fixed_resources(uint8_t *high, size_t high_size,
     }
     free(staged);
     return ok;
+}
+
+int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t low_arena_base,
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size)
+{
+    if (high_size != 0x100000U || low_size != 0x100000U ||
+        !separate_ranges(high, high_size, low, low_size) ||
+        !separate_ranges(dm, dm_size, high, high_size) ||
+        !separate_ranges(dm, dm_size, low, low_size) ||
+        !separate_ranges(rhi, rhi_size, high, high_size) ||
+        !separate_ranges(rhi, rhi_size, low, low_size) ||
+        !separate_ranges(rlow, rlow_size, high, high_size) ||
+        !separate_ranges(rlow, rlow_size, low, low_size)) return 0;
+    uint8_t *staged = malloc(high_size + low_size);
+    if (!staged) return 0;
+    uint8_t *sh = staged, *sl = staged + high_size;
+    memcpy(sh, high, high_size);
+    memcpy(sl, low, low_size);
+    /* 06011620 supplies the two arena sizes to 060281C2. */
+    int ok = nexus_v1_title_initial_boot_program(dm, dm_size, sh, high_size) &&
+        nexus_v1_memory_arenas_initialize(sl, low_size, sh, high_size,
+            low_arena_base, 0x48000U, 0x060a0000U, 0x28000U) &&
+        nexus_v1_scene_allocate_fixed_resources(sh, high_size, sl, low_size,
+            rhi, rhi_size, rlow, rlow_size, 1);
+    if (ok) {
+        memcpy(high, sh, high_size);
+        memcpy(low, sl, low_size);
+    }
+    free(staged);
+    return ok;
+}
+
+int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
+    uint8_t *vram, size_t vram_size, uint16_t *system_control,
+    uint8_t *aperture, size_t aperture_size)
+{
+    if (!phase || high_size != 0x100000U || low_size != 0x100000U ||
+        !separate_ranges(high, high_size, low, low_size)) return 0;
+    if (*phase == NEXUS_PLATFORM_PALETTES_BOUND) return 1;
+    int result = nexus_v1_scene_platform_advance(phase, high, high_size, 1,
+        vram, vram_size, system_control, aperture, aperture_size);
+    if (result != 1) return result;
+    if (*phase != NEXUS_PLATFORM_TAIL_COLOR_READY ||
+        !nexus_v1_scene_bind_platform_palettes(high, high_size, low, low_size, 1)) return 0;
+    *phase = NEXUS_PLATFORM_PALETTES_BOUND;
+    return 1;
 }
 
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,

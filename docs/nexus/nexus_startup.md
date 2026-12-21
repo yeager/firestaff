@@ -5196,3 +5196,11 @@ RLOWFIX from arena zero before copying the verified files. A staged
 transaction preserves both RAM images on failure. The captured
 allocations and both bound PALT pointers match the Japanese Ymir
 snapshot when initialized with its corresponding arena layout.
+
+The bootstrap API joins the authenticated Japanese DM program, work RAM
+arenas, fixed resource allocations, platform sequence and PALT binding.
+The caller supplies the low arena base and services each framebuffer
+request. The regression uses the captured arena layout, checks five
+interrupt waits and verifies both allocated files and PALT addresses.
+It rejects a modified DM program. The API stops at bound palettes.
+Subsequent title rendering and runtime integration remain open.

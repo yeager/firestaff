@@ -78255,6 +78255,12 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>)
     set_tests_properties(nexus_platform_advance PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
+    add_test(NAME nexus_scene_bootstrap
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_scene_bootstrap.py
+            --native-probe $<TARGET_FILE:test_nexus_v1_vdp2_shadow_real>)
+    set_tests_properties(nexus_scene_bootstrap PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "nexus;scene;real")
     add_test(NAME nexus_platform_fixed_resources
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_platform_fixed_resources.py

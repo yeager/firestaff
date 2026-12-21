@@ -83,6 +83,30 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--bootstrap-probe")) {
+        static uint8_t low[0x100000], dm[555144], rhi[5448], rlow[72332];
+        static uint8_t vram[0x80000], aperture[0x3000];
+        uint16_t control = 0;
+        Nexus_V1_PlatformPhase phase = NEXUS_PLATFORM_START;
+        if (fread(dm, 1, sizeof(dm), stdin) != sizeof(dm) ||
+            fread(rhi, 1, sizeof(rhi), stdin) != sizeof(rhi) ||
+            fread(rlow, 1, sizeof(rlow), stdin) != sizeof(rlow) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_bootstrap_begin(ram, sizeof(ram), low, sizeof(low),
+                0x0020c000U, dm, sizeof(dm), rhi, sizeof(rhi), rlow, sizeof(rlow))) return 1;
+        unsigned waits = 0;
+        for (;;) {
+            int result = nexus_v1_scene_bootstrap_advance(&phase, ram, sizeof(ram), low, sizeof(low),
+                vram, sizeof(vram), &control, aperture, sizeof(aperture));
+            if (result == 1) break;
+            Nexus_V1_PlatformFramebufferResult interrupt;
+            if (result != 2 || ++waits > 5 ||
+                !nexus_v1_scene_platform_framebuffer_interrupt(ram, sizeof(ram), 1, 0,
+                    &interrupt)) return 1;
+        }
+        if (waits != 5 || phase != NEXUS_PLATFORM_PALETTES_BOUND) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--fixed-allocated-probe")) {
         static uint8_t low[0x100000], rhi[5448], rlow[72332];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||

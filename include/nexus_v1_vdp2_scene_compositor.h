@@ -188,7 +188,8 @@ typedef enum {
     NEXUS_PLATFORM_WAIT_DISPLAY,
     NEXUS_PLATFORM_COMMAND_BUFFER_READY,
     NEXUS_PLATFORM_WAIT_TAIL,
-    NEXUS_PLATFORM_TAIL_COLOR_READY
+    NEXUS_PLATFORM_TAIL_COLOR_READY,
+    NEXUS_PLATFORM_PALETTES_BOUND
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
@@ -203,6 +204,20 @@ int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
     uint8_t *low, size_t low_size, uint32_t high_address, uint32_t low_address,
     const uint8_t *rhi, size_t rhi_size, const uint8_t *rlow, size_t rlow_size,
     int scene_verified);
+
+/* Initialize the Japanese boot program and its fixed resource arenas.
+ * The low arena base comes from the caller's Saturn memory layout. */
+int nexus_v1_scene_bootstrap_begin(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t low_arena_base,
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size);
+
+/* Advance the platform until VBlank is needed or the PALT records are
+ * bound. Service the framebuffer interrupt before resuming on result 2. */
+int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
+    uint8_t *high, size_t high_size, const uint8_t *low, size_t low_size,
+    uint8_t *vram, size_t vram_size, uint16_t *system_control,
+    uint8_t *aperture, size_t aperture_size);
 
 /* Allocate the two fixed resources from the live work RAM arenas, then
  * load and register them. Failure leaves both work RAM banks unchanged. */

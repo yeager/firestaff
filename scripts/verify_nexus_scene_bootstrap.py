@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Exercise the platform bootstrap with authenticated Japanese retail files."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from verify_nexus_platform_fixed_resources import RHI_HASH, RLOW_HASH
+from verify_nexus_title_vdp2_init_sh2 import DM_HASH
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dm", type=Path, default=os.environ.get("FIRESTAFF_NEXUS_JAPANESE_DM_BIN"))
+    for name in ("rhi", "rlow"):
+        parser.add_argument("--" + name, type=Path,
+                            default=os.environ.get("FIRESTAFF_NEXUS_FIXED_" + name.upper()))
+    parser.add_argument("--native-probe", type=Path, required=True)
+    args = parser.parse_args()
+    if not all((args.dm, args.rhi, args.rlow)):
+        return 77
+    dm, rhi, rlow = [p.read_bytes() for p in (args.dm, args.rhi, args.rlow)]
+    for data, expected in zip((dm, rhi, rlow), (DM_HASH, RHI_HASH, RLOW_HASH)):
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError("Unexpected retail source")
+    command = [str(args.native_probe.resolve()), "--bootstrap-probe"]
+    result = subprocess.check_output(command, input=dm + rhi + rlow, timeout=30)
+    if len(result) != 0x200000:
+        raise ValueError("Unexpected bootstrap output")
+    high, low = result[:0x100000], result[0x100000:]
+    if high[0x798c4:0x798cc] != bytes.fromhex("060c6ab800242570"):
+        raise ValueError("Fixed resource allocation addresses differ")
+    if high[0x80c78:0x80c80] != bytes.fromhex("0025111c060c7e00"):
+        raise ValueError("Platform palette records differ")
+    if high[0xc6ab8:0xc6ab8 + len(rhi)] != rhi[:11] + b"\x01" + rhi[12:]:
+        raise ValueError("RHIFIX allocation differs")
+    if low[0x42570:0x42570 + len(rlow)] != rlow:
+        raise ValueError("RLOWFIX allocation differs")
+    damaged = bytearray(dm)
+    damaged[-1] ^= 1
+    rejected = subprocess.run(command, input=damaged + rhi + rlow, capture_output=True, timeout=30)
+    if rejected.returncode == 0 or rejected.stdout:
+        raise ValueError("Modified program was accepted")
+    print("PASS: retail bootstrap, five framebuffer waits and PALT binding")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
