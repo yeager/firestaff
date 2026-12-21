@@ -4212,6 +4212,7 @@ int main(int argc, char **argv)
                                             menu.source_display_only = 1;
                                             menu.title_cg = title_cg;
                                             menu.title_cg_size = (size_t)title_cg_size;
+
                                             {
                                                 uint8_t gathered[50], saved = ram[0x951b4U];
                                                 size_t k;
@@ -4458,6 +4459,37 @@ int main(int argc, char **argv)
                                             menu.source_display_only = 1;
                                             menu.title_cg = title_cg;
                                             menu.title_cg_size = (size_t)title_cg_size;
+                                            if (title_cg) {
+                                                static uint8_t expected_scene[NEXUS_FB_W * NEXUS_FB_H * 4U];
+                                                static uint8_t source_scene[sizeof(expected_scene)];
+                                                Nexus_TitleScreen title_screen = {0};
+                                                Nexus_V1_SceneCamera result_camera;
+                                                Nexus_V1_SceneWindow result_window;
+                                                title_screen.retail_menu_source_bytes = title;
+                                                title_screen.retail_menu_source_size = (size_t)title_size;
+                                                title_screen.retail_title_cg = title_cg;
+                                                title_screen.retail_title_cg_size = (size_t)title_cg_size;
+                                                scene.display = saved_display;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_title_present_rgba(NEXUS_V1_TITLE_PRESENTATION_SCENE,
+                                                        &title_screen, &scene, &work, &camera,
+                                                        camera.origin_translation, camera.angles, 0, 0,
+                                                        dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                        &result_camera, &result_window, NULL,
+                                                        expected_scene, sizeof(expected_scene))) return 217;
+                                                scene.display = &source_display;
+                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                    !nexus_v1_title_present_rgba(NEXUS_V1_TITLE_PRESENTATION_SCENE,
+                                                        &title_screen, &scene, &work, &camera,
+                                                        camera.origin_translation, camera.angles, 0, 0,
+                                                        dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                        &result_camera, &result_window, NULL,
+                                                        source_scene, sizeof(source_scene)) ||
+                                                    memcmp(source_scene, expected_scene, sizeof(source_scene)))
+                                                    return 217;
+                                            }
                                             {
                                                 Nexus_V1_TitleMenuPublication publication;
                                                 Nexus_V1_TitleSceneMenuInput previous = menu;

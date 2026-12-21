@@ -3726,6 +3726,12 @@ The dispatcher stores its two startup flags at `06011008` and
 `0604BE2C`, which the following branch reads. The SH-2 verifier checks
 the flag stores and the captured viewport values.
 
+Source-only title presentation now reconstructs the display layers for
+scene presentation as well as the prompt. The retail regression compares
+the source-only scene against the corresponding bound display. A separate
+host regression changes the live light offset and compares the published
+menu with an explicitly bound render.
+
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \
   <DM.BIN> <title-work-ram-high> <native-library> \

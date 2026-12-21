@@ -36,9 +36,10 @@ int nexus_v1_title_present_rgba(
         (mode == NEXUS_V1_TITLE_PRESENTATION_MENU &&
          (!menu || !menu->source_display_only || !menu->publication)) ||
         (mode != NEXUS_V1_TITLE_PRESENTATION_MENU && menu)) return 0;
-    /* A source-only session reconstructs the title layers for the prompt
-     * just as the menu renderer reconstructs them for the menu. */
-    if (mode == NEXUS_V1_TITLE_PRESENTATION_PROMPT && scene && scene->display &&
+    /* Scene and prompt presentation share the source title layers.
+     * The menu renderer reconstructs its layers during composition. */
+    if ((mode == NEXUS_V1_TITLE_PRESENTATION_SCENE ||
+         mode == NEXUS_V1_TITLE_PRESENTATION_PROMPT) && scene && scene->display &&
         !scene->display->vram) {
         Nexus_V1_TitleSceneRenderInput bound = *scene;
         Nexus_V1_Vdp2SceneInput display = *scene->display;
