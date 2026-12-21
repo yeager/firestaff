@@ -393,11 +393,18 @@ The importer expands seven item pairs at record `+0x21` into words
 at runtime `+0x110`. A first byte of `0xff` becomes `-1`. The retail
 display code at `0x0602b660` uses the first word as an ITEM.IBS
 declaration index and reads the second word for item-specific display
-state. The native projection follows the existing PLRD slot ordinal
-convention and recalculates carried weight. It rejects nonzero secondary
-bytes until the native slot model can retain their state. The remaining
-native slots are cleared. Source slot geometry and native equipment
-semantics still require a complete binding.
+state. The native projection maps the seven ordinals to weapon, offhand,
+torso, feet, hands, shield and legs. The two hand roles are a host
+convention. The remaining armor assignments agree with the carry masks in
+the Japanese retail ITEM.IBS declarations and PLRD rows. The projection
+recalculates carried weight and rejects nonzero secondary bytes until the
+native slot model can retain their state. The remaining native equipment
+slots are cleared.
+
+The three further PLRD words are retained in the first three host inventory
+positions when they contain byte-sized item IDs. Their original runtime
+placement remains unbound. The BKR equipment projection does not restore
+the separate inventory object chain.
 
 Set `FIRESTAFF_NEXUS_BKR_ITEM_IBS` to the authenticated Japanese ITEM.IBS
 to check the four saved parties against the retail declaration weights.

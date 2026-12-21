@@ -268,19 +268,15 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
         c->portrait_index = i;
         for (j = 0; j < 30; ++j) c->inventory[j] = 0xffU;
         for (j = 0; j < NEXUS_SLOT_COUNT; ++j) c->slots[j] = -1;
-        /* The 64-byte PLRD row has only 40 bytes after offset 24. The
-         * existing four-byte-stride item reads therefore fit ten entries;
-         * the eleventh slot would read the next row (or CRET on the final
-         * row). Keep that destination empty until a source-bound mapping is
-         * available. */
-        for (j = 0; j < (64 - 24) / 4 && j < NEXUS_SLOT_COUNT; ++j) {
+        /* Preserve the final three PLRD words in host inventory storage
+         * without assigning them equipment semantics. */
+        for (j = 0; j < (64 - 24) / 4; ++j) {
             uint16_t item = (uint16_t)(((uint16_t)r[24U + 4U * (unsigned)j] << 8) |
                                        r[25U + 4U * (unsigned)j]);
-            c->slots[j] = item == 0xffffU ? -1 : (int)item;
+            int slot = nexus_v1_saturn_equipment_slot((unsigned)j);
+            if (slot >= 0) c->slots[slot] = item == 0xffffU ? -1 : (int)item;
+            else if (item <= 0xfeU) c->inventory[j - 7] = (uint8_t)item;
         }
-        /* The 40-byte tail does not establish separate backpack offsets.
-         * Leave inventory empty rather than leaking bytes from the next
-         * champion/resource into runtime state. */
         c->load = 0; c->max_load = nexus_champion_get_maximum_load(c);
         c->attributes = NEXUS_ATTR_STATISTICS;
     }
@@ -288,6 +284,15 @@ int nexus_v1_champions_init_from_rlowfix(Nexus_V1_ChampionPool *out_pool,
     pool->party_count = 0; pool->leader_index = -1;
     *out_pool = candidate;
     return 1;
+}
+
+int nexus_v1_saturn_equipment_slot(unsigned ordinal)
+{
+    static const int slots[] = {
+        NEXUS_SLOT_WEAPON, NEXUS_SLOT_OFFHAND, NEXUS_SLOT_TORSO,
+        NEXUS_SLOT_FEET, NEXUS_SLOT_HANDS, NEXUS_SLOT_SHIELD, NEXUS_SLOT_LEGS
+    };
+    return ordinal < sizeof(slots) / sizeof(slots[0]) ? slots[ordinal] : -1;
 }
 
 int nexus_v1_champion_recruit(Nexus_V1_ChampionPool *pool, int mirror_index) {
@@ -701,7 +706,7 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
     p = rd32(p, &magic);
     p = rd32(p, &version);
     if (magic != NEXUS_CHAMPION_POOL_SAVE_MAGIC) return -2;
-    if (version != 1 && version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
+    if (version != 1 && version != 2 && version != NEXUS_CHAMPION_POOL_SAVE_VERSION) return -3;
 
     /* Pool header */
     p = rd32(p, (uint32_t *)&pool->champion_count);
@@ -763,9 +768,10 @@ int nexus_v1_champion_pool_deserialize(Nexus_V1_ChampionPool *pool,
         /* inventory(30) */
         for (j = 0; j < 30; j++)
             c->inventory[j] = (int8_t)*p++;
-        /* equipment slots(9×4) */
+        /* Older saves reserve slot 0 and have no offhand. */
         for (j = 0; j < NEXUS_SLOT_COUNT; j++)
             p = rd32(p, (uint32_t *)&c->slots[j]);
+        if (version < 3) c->slots[NEXUS_SLOT_OFFHAND] = -1;
         memset(c->name_tabl_index, 0, sizeof(c->name_tabl_index));
         memset(c->name_tabl_code, 0, sizeof(c->name_tabl_code));
         c->luck = 0;

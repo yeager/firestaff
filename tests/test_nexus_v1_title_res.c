@@ -174,26 +174,26 @@ static int verify_retail_plrd_rows(const char *cue_name,
                 return 0;
             }
         }
-        for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot) {
-            int expected = -1;
-            if (slot < 10) {
-                uint16_t item = read_be16(source + 24U + 4U * (unsigned)slot);
-                expected = item == 0xffffU ? -1 : (int)item;
+        {
+            static const int slots[7] = { NEXUS_SLOT_WEAPON, NEXUS_SLOT_OFFHAND,
+                NEXUS_SLOT_TORSO, NEXUS_SLOT_FEET, NEXUS_SLOT_HANDS,
+                NEXUS_SLOT_SHIELD, NEXUS_SLOT_LEGS };
+            int expected_slots[NEXUS_SLOT_COUNT];
+            uint8_t expected_inventory[30];
+            for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot) expected_slots[slot] = -1;
+            memset(expected_inventory, 0xff, sizeof(expected_inventory));
+            for (unsigned j = 0; j < 10; ++j) {
+                uint16_t item = read_be16(source + 24U + 4U*j);
+                if (j < 7) expected_slots[slots[j]] = item == 0xffffU ? -1 : (int)item;
+                else if (item <= 0xfeU) expected_inventory[j - 7] = (uint8_t)item;
             }
-            if (champion->slots[slot] != expected) {
-                fprintf(stderr,
-                        "FAIL: %s::RLOWFIX.BIN PLRD row %d equipment word %d\n",
-                        cue_name, row, slot);
-                return 0;
-            }
-        }
-        for (inventory_slot = 0; inventory_slot < 30; ++inventory_slot) {
-            if (champion->inventory[inventory_slot] != 0xffU) {
-                fprintf(stderr,
-                        "FAIL: %s::RLOWFIX.BIN PLRD row %d unbound inventory\n",
-                        cue_name, row);
-                return 0;
-            }
+            for (slot = 0; slot < NEXUS_SLOT_COUNT; ++slot)
+                if (champion->slots[slot] != expected_slots[slot]) {
+                    fprintf(stderr, "FAIL: %s PLRD row %d slot %d\n", cue_name, row, slot);
+                    return 0;
+                }
+            for (inventory_slot = 0; inventory_slot < 30; ++inventory_slot)
+                if (champion->inventory[inventory_slot] != expected_inventory[inventory_slot]) return 0;
         }
     }
     printf("  PASS %s::RLOWFIX.BIN all 20 PLRD source rows\n", cue_name);

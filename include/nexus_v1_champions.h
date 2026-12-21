@@ -166,6 +166,7 @@ int nexus_v1_champion_cycle_leader_previous(Nexus_V1_ChampionPool *pool);
  *   + [champion_count × champion blob]
  *   + [4 × party slot (4 bytes each)]
  *
+ * Version 3 uses the previously reserved slot 0 for the offhand.
  * Version 2 champion blob: name_ascii(32) + name_jp(64) + 26 int fields(26×4)
  *                 + inventory(30) + slots(NEXUS_SLOT_COUNT×4)
  *                 + PLRD name indices(6) + TABL codes(6×2)
@@ -175,7 +176,10 @@ int nexus_v1_champion_cycle_leader_previous(Nexus_V1_ChampionPool *pool);
  *              CHAMPION.C F0309 (champion save format). */
 
 #define NEXUS_CHAMPION_POOL_SAVE_MAGIC  0x4348504EU  /* 'CHPN' */
-#define NEXUS_CHAMPION_POOL_SAVE_VERSION 2
+#define NEXUS_CHAMPION_POOL_SAVE_VERSION 3
+
+/* Translate the first seven Saturn equipment ordinals to host slots. */
+int nexus_v1_saturn_equipment_slot(unsigned ordinal);
 
 /* Returns minimum buffer size needed for serialization. */
 size_t nexus_v1_champion_pool_serialize_size(const Nexus_V1_ChampionPool *pool);

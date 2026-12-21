@@ -612,8 +612,9 @@ int nexus_v1_bkr_continue_apply_items(const Nexus_V1_SaturnBkrEntry *entry,
     }
     for (unsigned i = 0; i < receipt.champion_count; ++i) {
         Nexus_V1_Champion *c = &pool->champions[pool->party[i]];
-        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j)
-            c->slots[j] = j < 7U ? items[i][j] : -1;
+        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j) c->slots[j] = -1;
+        for (unsigned j = 0; j < 7U; ++j)
+            c->slots[nexus_v1_saturn_equipment_slot(j)] = items[i][j];
         nexus_champion_recalc_load(c);
     }
     return 1;

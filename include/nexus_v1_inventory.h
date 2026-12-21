@@ -45,7 +45,8 @@ typedef struct {
 
 /* Equipment slot encoding */
 typedef enum {
-    NEXUS_SLOT_NONE      = 0,
+    NEXUS_SLOT_NONE      = -1,
+    NEXUS_SLOT_OFFHAND   = 0,
     NEXUS_SLOT_HEAD      = 1,
     NEXUS_SLOT_TORSO     = 2,
     NEXUS_SLOT_LEGS      = 3,
@@ -60,7 +61,7 @@ typedef enum {
 } Nexus_EquipSlot;
 
 #define NEXUS_INVENTORY_SLOTS  30
-#define NEXUS_EQUIP_SLOTS      11  /* head..amulet, plus 2 rings */
+#define NEXUS_EQUIP_SLOTS      11
 #define NEXUS_MAX_CARRY_WEIGHT 400 /* max carry weight before speed penalty */
 
 #define NEXUS_ITEMF_CONSUMABLE  0x0001

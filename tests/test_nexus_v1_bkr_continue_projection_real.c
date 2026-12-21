@@ -124,9 +124,13 @@ static int check_party_pose(const Nexus_V1_SaturnBkrEntry *entry, const uint8_t 
         ch->vitality = r[0x19];
         ch->anti_magic = r[0x1c];
         ch->anti_fire = r[0x1f];
-        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j)
-            ch->slots[j] = j < 7U && r[0x21U + j * 2U] != 0xffU ?
-                r[0x21U + j * 2U] : -1;
+        static const int slots[7] = { NEXUS_SLOT_WEAPON, NEXUS_SLOT_OFFHAND,
+            NEXUS_SLOT_TORSO, NEXUS_SLOT_FEET, NEXUS_SLOT_HANDS,
+            NEXUS_SLOT_SHIELD, NEXUS_SLOT_LEGS };
+        for (unsigned j = 0; j < NEXUS_SLOT_COUNT; ++j) ch->slots[j] = -1;
+        for (unsigned j = 0; j < 7U; ++j)
+            ch->slots[slots[j]] = r[0x21U + j * 2U] == 0xffU ?
+                -1 : r[0x21U + j * 2U];
         nexus_champion_recalc_load(ch);
         ch->portrait_index = r[6];
         ch->health = receipt->champion_health_current[i];
