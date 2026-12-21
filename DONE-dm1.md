@@ -9635,3 +9635,12 @@ fireball while the dropped item, chest and Green Gem each retained one
 owner. At tick32607 all three champions were alive with HP `35/45/8`.
 No pose or resource write was used in this new segment. The other five
 plates and the RA Key route remain open.
+
+The next opt-in original-media replay waited off row 3 for the first
+fireball to retire, retrieved a distinct carried original item `0x1827`,
+and dropped it onto lower plate `(18,4)` through the rendered front-floor
+input at tick32619. Source sensor258 SET targets launcher `(22,4)` cell3.
+An immediate ordinary north strafe reached `(17,3,E)` at tick32621;
+a native lower-row fireball launched while HP stayed `35/45/8`.
+The chest, Gem and both plate weights each retained one owner. No pose
+or resource write was used in this new segment. Four plates remain.
