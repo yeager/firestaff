@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron nested regional handoff checks. Strict gameplay remains partial.
+
 - Extend native Theron far-entry checks and use captured US copy operands. Strict gameplay remains partial.
 
 - Extend native Theron row-return and US reverse-copy coverage. Strict gameplay remains partial.

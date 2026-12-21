@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the JP bank-$6B handoff and US inline return.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A6 frame 3143 with
+zero position changes.
+
 Original-media tests cover the JP far-call entry and the US reverse-copy
 fixture using values captured from the original replay. Strict cold replay
 reaches JP $D765 frame 3381 and US $D185 frame 3143 with zero position changes.

@@ -849,4 +849,55 @@ static inline bool gr_low_jp_c699_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Bank $6D's $D765 entry clears the matching display records. The
+ * enclosing far call retains the adjusted $CAB0 and $C6A7 returns. */
+static inline bool gr_low_jp_d765_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t frame[]={0x21,0x46,0x6a,0xb0,0xca,0xa7,0xc6,0xac,0xdb,
+  0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+ static const uint8_t code[]={0x85,0x8a,0xa2,0x3f,0xbd,0xba,0x2e,0x29,0xfe,
+  0xc5,0x8a,0xd0,0x0b,0xa9,0xff,0x9e,0xba,0x2e,0x9d,0x3a,0x2e,
+  0x9d,0x7a,0x2e,0xca,0x10,0xe9,0x60,0xa9,0x18,0x80,0xe0};
+ if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xe5u ||
+    b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+    b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]!=0x70 ||
+    b->mpr[6]!=0x6d || b->mpr[7]!=0 ||
+    !gr_code(b,0x21e6u,frame,sizeof frame) ||
+    !gr_code(b,0xd749u,code,sizeof code))
+  return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xd765: c.a=0x18; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd767: c.pc=0xd749; n=4; break;
+ case 0xd749: if(!lus_w(b,0x208a,c.a)) return false; c.pc+=2; n=4; break;
+ case 0xd74b: c.x=0x3f; gr_nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0xd74d:
+  if(!lus_r(b,(uint16_t)(0x2ebau+c.x),&c.a)) return false;
+  gr_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xd750: c.a&=0xfe; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd752:
+  if(!lus_r(b,0x208a,&v)) return false;
+  c.p=(uint8_t)((c.p&~1u)|(c.a>=v)); gr_nz(&c,(uint8_t)(c.a-v));
+  c.pc+=2; n=4; break;
+ case 0xd754: if(!(c.p&2u)) { c.pc=0xd761; n=4; } else { c.pc+=2; n=2; } break;
+ case 0xd756: c.a=0xff; gr_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd758: case 0xd75b: case 0xd75e: {
+  uint16_t a=(uint16_t)((c.pc==0xd758u?0x2ebau:c.pc==0xd75bu?0x2e3au:0x2e7au)+c.x);
+  if(!lus_w(b,a,c.pc==0xd758u?0:c.a)) return false;
+  c.pc+=3; n=5; break;
+ }
+ case 0xd761: --c.x; gr_nz(&c,c.x); ++c.pc; n=2; break;
+ case 0xd762:
+  if(!(c.p&0x80u)) { c.pc=0xd74d; n=4; } else { c.pc+=2; n=2; } break;
+ case 0xd764: {
+  uint8_t lo,hi;
+  if(!gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) || (lo|((unsigned)hi<<8))!=0x4621u)
+   return false;
+  c.pc=0x4622; n=7; break;
+ }
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

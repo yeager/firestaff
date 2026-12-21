@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — extend nested regional handoffs
+
+Original-media tests cover the JP bank-$6B handoff and US inline return.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A6 frame 3143 with
+zero position changes.
+
 ## 2026-12-21 — validate regional far entry and captured US copy
 
 Original-media tests cover the JP far-call entry and the US reverse-copy
