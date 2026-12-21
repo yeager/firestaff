@@ -355,6 +355,36 @@ static void test_wall_scene_gates_center_content(void)
     M11_GameView_Shutdown(&state);
 }
 
+static void test_fakewall_resolves_before_scheduling(void)
+{
+    for (int open = 0; open <= 1; ++open) {
+        M11_GameViewState state;
+        TestDungeonFixture fixture;
+        M11_Dm1F0128PerSquareSchedulerReceipt receipt;
+        DM1_V1_F0128SchedulerSquarePc34 squares[DM1_V1_F0128_VIEW_SQUARE_COUNT];
+        DM1_V1_F0128SchedulerPlanPc34 expected;
+        unsigned char framebuffer[320 * 200] = {0};
+
+        seed_fixture(&fixture);
+        fixture.squareData[5 * TEST_MAP_H + 4] =
+            square_for_test(DUNGEON_ELEMENT_FAKEWALL, open ? 4 : 0);
+        seed_state(&state, &fixture);
+        M11_GameView_Draw(&state, framebuffer, 320, 200);
+        M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&receipt);
+        expected_corridor_input(squares);
+        squares[DM1_V1_F0128_VIEW_SQUARE_D1C].element = open
+            ? DM1_V1_F0128_ELEMENT_CORRIDOR : DM1_V1_F0128_ELEMENT_WALL;
+        expect_int("fakewall.expected_builds",
+                   DM1_V1_F0128_PerSquareSchedulerBuildPc34Compat(squares, &expected),
+                   1, "F0172 resolves fake walls before F0128");
+        expect_int("fakewall.live_ready", receipt.planReady, 1,
+                   "live fake wall plan is ready");
+        expect_int("fakewall.live_hash", (long)receipt.scheduleHash,
+                   (long)expected.scheduleHash, "closed is wall, open is corridor");
+        M11_GameView_Shutdown(&state);
+    }
+}
+
 int main(void)
 {
     DM1_V1_F0128_PerSquareSchedulerInitPc34Compat();
@@ -364,6 +394,7 @@ int main(void)
     test_lateral_front_stairs_scene();
     test_door_front_scene_matches_contract_plan();
     test_wall_scene_gates_center_content();
+    test_fakewall_resolves_before_scheduling();
 
     printf("SUMMARY assertions=%d failures=%d skipped=%d\n",
            g_assertions, g_failures, g_skipped);

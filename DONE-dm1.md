@@ -9979,3 +9979,10 @@ flag on all faces. Original dungeon data contains 25 flagged closed
 fake walls. A focused synthetic M11 probe passed 16 direction and wall
 cases on trv2 using an incremental link. The original-media regression
 is registered for local execution.
+
+## Fake-wall scheduler aspects
+
+The DM1 scheduler now receives the F0172 wall or corridor aspect for
+closed or open fake walls. The focused M11 test passed 35 checks on trv2.
+An isolated local I34E probe checked 84 closed and three open fake walls.
+The incremental link and isolated probe do not establish full frame parity.

@@ -34318,8 +34318,9 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
           m11_source_is_csb(state)) ||
         state->showDebugHUD ||
         (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
-         !(m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
-             (const CSB_V1_BootProfile *)state->csbBootProfile)))) {
+         !(m11_source_is_csb(state) &&
+           (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))) {
         return M11_GAME_INPUT_IGNORED;
     }
     /* ReDMCSB PANEL.C:2445 changes only G0442's secondary inventory
@@ -34345,9 +34346,12 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
     /* COMMAND.C F0380:2302-2306 admits C100 only with G0514
      * selected. F0394(CM1_CHAMPION_NONE) clears C013 and the
      * selector. A click cannot implicitly restore the party leader.
-     * Keep this guard on F31's native CSB source route. */
+     * PANEL.C:2445 changes G0449 only, so the Amiga/F31 primary
+     * G0447 C100 remains live while C017 is open. Amiga and F31
+     * C696 C013 resolve to (233,42)..(319,74), or y=50..82 on F31J. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+         m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) &&
         ((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime.magic_caster_index < 0)
         return M11_GAME_INPUT_IGNORED;
 
@@ -91844,7 +91848,10 @@ static int m11_dm1_f0128_scheduler_element_for_cell(
     case DUNGEON_ELEMENT_TELEPORTER:
         return DM1_V1_F0128_ELEMENT_TELEPORTER;
     case DUNGEON_ELEMENT_FAKEWALL:
-        return DM1_V1_F0128_ELEMENT_FAKEWALL;
+        /* F0172 resolves fake walls to wall or corridor before F0128.
+         * The open bit is bit 2 of the original square. */
+        return (cell->square & 0x04) ? DM1_V1_F0128_ELEMENT_CORRIDOR
+                                    : DM1_V1_F0128_ELEMENT_WALL;
     default:
         return -1;
     }
@@ -91890,7 +91897,7 @@ static void m11_dm1_f0128_scheduler_input_from_cell(
     m11_dm1_wire_current_map_alcove_list((M11_GameViewState*)state,
                                          state->world.party.mapIndex);
     out->frontWallOrnamentIsAlcove =
-        cell->elementType == DUNGEON_ELEMENT_WALL &&
+        out->element == DM1_V1_F0128_ELEMENT_WALL &&
         cell->wallOrnamentOrdinal >= 0 &&
         dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
             cell->wallOrnamentOrdinal);

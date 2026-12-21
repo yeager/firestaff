@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM1 fake-wall scene scheduling and CSB Amiga inventory spell-area input.
+
 - Correct CSB Atari status-bar inventory clicks and DM1 PC closed fake-wall ornaments.
 
 - Apply native DM2 PC scene lighting across the full indexed floor and ceiling palette.
