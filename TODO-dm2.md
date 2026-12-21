@@ -4595,8 +4595,10 @@ fixture moves the original saved flask into the cursor in memory; natural
 acquisition of that flask, other body-slot fit cases and a full DOS inventory
 pixel comparison remain unverified. The DOS inventory tree's selected-owner
 predicate now routes tested other-hero hand clicks through source input zones
-and selected-owner hand clicks through the return header. Other hero portraits,
-status bars, chest slot input and complete source-tree priority remain open.
+and selected-owner hand clicks through the return header. A saved-media
+fixture also switches between two living hero portraits while the inventory
+stays open. Other portrait states, status bars, chest slot input and complete
+source-tree priority remain open.
 A further
 source audit established that `v1e0b74` is the selected hero index plus one,
 and `v1e0b76` is that hero's action hand. The interactive chest panel opens

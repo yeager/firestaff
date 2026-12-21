@@ -2787,6 +2787,7 @@ static int dos_inventory_other_hand_clicks(
     int opened_here = 0;
     unsigned int transfers = 0u;
     unsigned int selected_owner_returns = 0u;
+    int portrait_switched = 0;
 
     if (!view || !profile) return 0;
     if (!view->inventoryPanelActive) {
@@ -2798,6 +2799,60 @@ static int dos_inventory_other_hand_clicks(
     }
     eye_champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     if (eye_champion < 0 || eye_champion >= 4) return 0;
+
+    for (int other = 0; other < dm2_v1_runtime_get_champion_count(); ++other) {
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        int other_x = -1, other_y = -1;
+        int eye_x = -1, eye_y = -1;
+        if (other == eye_champion ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)other, &hero) ||
+            hero.cur_hp <= 0) continue;
+        const uint32_t cursor_before =
+            dm2_v1_runtime_get_leader_hand_object();
+        const uint32_t owner_hand_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)eye_champion, 0);
+        const uint32_t other_hand_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)other, 0);
+        for (unsigned ordinal = 0;
+             ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                 DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+            Dm2TouchClickZonePc34Compat zone;
+            if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                    DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    ordinal, &zone) ||
+                !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+                zone.y != 0 || zone.h != 11) continue;
+            if (zone.commandId == (unsigned)(7 + other)) {
+                other_x = zone.x + zone.w / 2;
+                other_y = zone.y + zone.h / 2;
+            }
+            if (zone.commandId == (unsigned)(7 + eye_champion)) {
+                eye_x = zone.x + zone.w / 2;
+                eye_y = zone.y + zone.h / 2;
+            }
+        }
+        if (other_x < 0 || eye_x < 0 ||
+            M11_GameView_HandlePointerButton(view, other_x, other_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view->inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != other ||
+            M11_GameView_HandlePointerButton(view, eye_x, eye_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            !view->inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != eye_champion ||
+            dm2_v1_runtime_get_leader_hand_object() != cursor_before ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)eye_champion, 0) != owner_hand_before ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)other, 0) != other_hand_before)
+            return 0;
+        portrait_switched = 1;
+        puts("PASS: original DOS inventory portrait switches between living heroes");
+        break;
+    }
+    if (!portrait_switched) return 0;
 
     for (int source_slot = 0; source_slot < 8; ++source_slot) {
         const int champion = source_slot / 2;

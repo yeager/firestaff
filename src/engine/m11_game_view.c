@@ -58841,6 +58841,33 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        if (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
+            const int selected =
+                dm2_v1_runtime_get_inventory_eye_champion_index();
+            for (unsigned ordinal = 0;
+                 ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
+                     DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
+                Dm2TouchClickZonePc34Compat zone;
+                int hero;
+                if (!DM2_TOUCHCLICK_Compat_GetViewZone(
+                        DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                        ordinal, &zone) || zone.commandId < 7u ||
+                    zone.commandId > 10u ||
+                    !(zone.buttonMask & buttonMask) ||
+                    zone.y != 0 || zone.h != 11) continue;
+                hero = (int)zone.commandId - 7;
+                /* SPX v4 skcore.cpp:2252-2258 disables the broad return
+                 * header for a hero other than glbChampionInventory. */
+                if (hero == selected || x < zone.x || y < zone.y ||
+                    x >= zone.x + zone.w || y >= zone.y + zone.h)
+                    continue;
+                if (!dm2_v1_runtime_select_status_champion(hero))
+                    return M11_GAME_INPUT_IGNORED;
+                state->inventorySelectedSlot = 0;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;

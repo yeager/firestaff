@@ -2384,6 +2384,12 @@ rectangles; a selected owner's occupied hand click returns to the viewport
 without changing the item or cursor. The fixture restores the inventory
 owner and completes the remaining saved-media interactions.
 
+The saved-media fixture now clicks another living hero's narrow portrait
+zone while the DOS inventory is modal, then clicks the original hero's zone.
+The selected inventory owner changes in both directions without closing the
+panel or changing the cursor or the two checked hand slots. This follows the
+same SPX v4 selected-owner predicate; other portrait states remain untested.
+
 Viewport floor pickup now places the detached object in the cursor for all
 editions, using the same source `TAKE_OBJECT` ownership as DOS. Its snapshot
 cursor field follows that object. The Mac original-media floor and linked
