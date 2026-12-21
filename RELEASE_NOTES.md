@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.
+
 - Preserve held native Theron input across mode changes and extend regional display continuation. Strict gameplay remains partial.
 
 - Preserve native Theron BRAM save targets through links and extend regional startup returns. Strict gameplay remains partial.

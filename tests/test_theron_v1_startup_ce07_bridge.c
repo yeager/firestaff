@@ -2920,6 +2920,37 @@ static void check_region(const char *path,const char *md5,bool jp)
                     startup_jp_stack_word(&ph->bus,0x21ea,0x4621) &&
                     startup_jp_eq(&ph->bus,0x21ec,0x6a) &&
                     startup_jp_stack_word(&ph->bus,0x21ed,0xdb30u));
+                /* Execute the inline helper and four source table pairs. */
+                unsigned inline_return=0;
+                n=0;
+                while(ph->cpu.pc!=0xd15bu && n++<1000u) {
+                    if(ph->cpu.pc==0xd143u) ++inline_return;
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP D13F stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<1000u && inline_return==1 && ph->cpu.sp==0xe7u &&
+                    ph->bus.mpr[6]==0x6cu &&
+                    startup_jp_stack_word(&ph->bus,0x21e8,0x4577u) &&
+                    startup_jp_stack_word(&ph->bus,0x21ea,0x4621u));
+                /* The first rectangle's BSR enters the $D1A2 setup
+                 * with its raw return above the inline trampoline. */
+                n=0;
+                while(ph->cpu.pc!=0xd1a6u && n++<10u) {
+                    probe->remaining=0;
+                    TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(probe,1000);
+                    if(rr!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                        "JP D15B stop pc=%04x sp=%02x n=%u rr=%d\n",
+                        ph->cpu.pc,ph->cpu.sp,n,rr);
+                    assert(rr==THERON_BOOT_BRIDGE_STEP);
+                }
+                assert(n<10u && ph->cpu.sp==0xe5u && ph->cpu.x==0x37u &&
+                    ph->cpu.a==4u && ph->bus.mpr[6]==0x6cu &&
+                    startup_jp_stack_word(&ph->bus,0x21e6,0xd15cu) &&
+                    startup_jp_stack_word(&ph->bus,0x21e8,0x4577u));
                 free(vdc);
                 for(unsigned j=0;j<5;j++)
                     assert(theron_v1_scene_cold_bus_write(&ph->bus,modified[j],saved_code[j]));

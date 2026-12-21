@@ -16834,3 +16834,7 @@ Original-media tests cover the JP outline return through $DB2A, the US alternate
 ## 2026-12-21 — regional display continuation and input mode
 
 The composed original-media suite covers the JP dispatch through $D13F and the US alternate wait and mapper through $B9A3. The native mouse-mode input test verifies held keys across mode changes. Strict replay reaches JP $D13F at frame 3379 and US $BACD at frame 3142. Both remain partial with zero position changes.
+
+## 2026-12-21 — native CD audio boundaries
+
+Original-media tests verify the final CDDA sector and completion interrupt, and preserve the playback position after SILENT. Regional display tests cover JP through $D1A6 and the US alternate bitmap entry. Strict replay remains partial at JP $D1A6 (frame 3379) and US $BACD (frame 3142), with no position changes.

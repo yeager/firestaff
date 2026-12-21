@@ -1040,6 +1040,19 @@ static bool pose_draw_helper_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
         word(b,pose_stack(sp,n+5u),0xc2d9u) &&
         pose_saved_bank(b,sp,n+4u);
 }
+/* The JP third bitmap descriptor retains the direct outline frame beneath
+ * its separate bank-$6C inline helper. */
+static bool jp_d13f_helper_frame(TheronV1SceneColdMappedBus *b)
+{
+    static const uint8_t outer[]={0x21,0x46,0x6a,0x30,0xdb,0x77,0x45,
+        0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,
+        0x04,0x42,0x3f,0x40};
+    if (!b || !b->bound || b->mpr[6]!=0x6cu || b->mpr[2]!=0x68u ||
+        b->mpr[5]!=0x70u || !bytes(b,0x4036,(const uint8_t[]){0x4a},1) ||
+        !bytes(b,0xd13f,(const uint8_t[]){0x20,0x3a,0x45,0x01,0x86,0xbb},6))
+        return false;
+    return bytes(b,0x21ea,outer,sizeof outer);
+}
 bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,unsigned *cycles)
 {
@@ -1126,7 +1139,9 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             bool object=lo==0xefu && hi==0xd2u &&
                 theron_v1_startup_object_direction_helper_frame(b,c.sp,jp) &&
                 bytes(b,0xd2ed,(const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x06,0x73,0x36},6);
-            if (!original && !second && !object) return false;
+            bool jp_bitmap=jp && c.sp==0xe7u && lo==0x41u && hi==0xd1u &&
+                jp_d13f_helper_frame(b);
+            if (!original && !second && !object && !jp_bitmap) return false;
         } else if (b->mpr[6]==0x6bu) {
             uint16_t caller=jp?0xcc77u:0xcc85u;
             const uint8_t call[]={0x20,jp?0x3a:0x40,0x45,0x04,0x86,0xbb};
@@ -1292,13 +1307,16 @@ bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *b,
             word(b,0x21f5u,jp?0xcca9u:0xccbcu) &&
             bytes(b,jp?0xd9fbu:0xda0eu,
                   (const uint8_t[]){0x20,jp?0x3a:0x40,0x45,0x03,0x86,0xbb},6);
+        bool jp_bitmap_return=jp && b->mpr[6]==0x6cu && c.sp==0xe5u &&
+            lo==0x42u && hi==0xd1u && word(b,0x21e8u,0x4577u) &&
+            jp_d13f_helper_frame(b);
         bool low_us_bat_return=!jp && b->mpr[6]==0x6au && c.sp==0xe8u &&
             lo==0x77u && hi==0xd9u && lub_frame(b,2);
         bool low_return=jp && b->mpr[6]==0x6au && c.sp==0xe8u &&
             lo==0x64u && hi==0xd9u && word(b,0x21ebu,0x4577u) &&
             word(b,0x21edu,0xdae8u) && word(b,0x21efu,0x4577u) &&
             bytes(b,0xd961u,(const uint8_t[]){0x20,0x3a,0x45,0x01,0x86,0xbb},6);
-        if (!low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
+        if (!jp_bitmap_return && !low_us_bat_return && !low_return && !pose_draw_helper_frame(b,c.sp,jp,true) && !selected_empty_return && !ground_inline && !second_inline && !draw_nested && !reference && !draw && !exit_return && !slot && !command_return && !second_return && !selected_next && !ground_return && (b->mpr[6]==0x6cu ? !((lo==0xe7u && hi==0xd4u) ||
                                   (lo==0x62u && hi==0xd5u) ||
                                   (lo==0xf0u && hi==0xd2u)) :
             b->mpr[6]==0x6bu ? (lo!=(jp?0x7au:0x88u) || hi!=0xccu) :

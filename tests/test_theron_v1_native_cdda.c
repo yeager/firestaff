@@ -81,8 +81,20 @@ int main(int argc,char **argv)
     unsigned gain=theron_v1_adpcm_fade_gain(&dma,dma.mix_tick,true);
     assert(gain<30000 && out[0]==(int16_t)((int64_t)pcm(cd.audio[0]+off)*gain/30000));
     assert(out[1]==(int16_t)((int64_t)pcm(cd.audio[0]+off+2)*gain/30000));
-    uint64_t last=sector_tick(cd.live.sector+cd.live.end-cd.live.start-1u);
-    assert(last>d.now && theron_v1_cd_drive_advance(&d,last-d.now));
+    uint64_t last=sector_tick(cd.live.sector+cd.live.end-cd.live.start);
+    /* Normal playback includes the complete final sector. Compare
+     * an authentic PCM sample after that sector has started. */
+    uint64_t final_sample=sector_tick(cd.live.sector+cd.live.end-cd.live.start-1u)+1234u;
+    assert(final_sample<last);
+    int16_t tail_l,tail_r;
+    theron_v1_native_cdda_sample(&cd,final_sample,&tail_l,&tail_r);
+    uint64_t tail_index=final_sample*16093u/(UINT64_C(37500)*209u)-cd.live.sector*588u;
+    assert(tail_index*4u+4u<=cd.bytes[0]);
+    assert(tail_l==pcm(cd.audio[0]+tail_index*4u) &&
+        tail_r==pcm(cd.audio[0]+tail_index*4u+2u));
+    assert(last>d.now && theron_v1_cd_drive_advance(&d,last-d.now-1u));
+    assert(cd.live.mode==THERON_CDDA_PLAYING);
+    assert(theron_v1_cd_drive_advance(&d,1u));
     assert(cd.live.mode==THERON_CDDA_STOPPED);
     pause_start[2]=0x17; once[2]=0x18; once[1]=2;
     command(&d,pause_start,0); command(&d,once,0);
@@ -95,10 +107,13 @@ int main(int argc,char **argv)
     once[1]=2; command(&d,once,0);
     first=sector_tick(cd.live.sector);
     assert(theron_v1_cd_drive_advance(&d,first-d.now));
-    last=sector_tick(cd.live.sector+cd.live.end-cd.live.start-1u);
+    last=sector_tick(cd.live.sector+cd.live.end-cd.live.start);
     d.irq_flags&=(uint8_t)~0x20u; /* Observe the independent end IRQ. */
     assert(theron_v1_cd_drive_advance(&d,last-d.now));
     assert(cd.live.mode==THERON_CDDA_STOPPED && (d.irq_flags&0x20u));
+    /* Start a new track explicitly before testing a fresh loop.
+     * SAPEP alone retains the stopped read position. */
+    pause_start[1]=1; command(&d,pause_start,0);
     once[1]=1; command(&d,once,0);
     first=sector_tick(cd.live.sector);
     assert(theron_v1_cd_drive_advance(&d,first-d.now));
@@ -211,6 +226,23 @@ int main(int argc,char **argv)
     int16_t expected_l,expected_r,actual_l,actual_r;
     theron_v1_native_cdda_sample(&uninterrupted,pause_at+1234,&expected_l,&expected_r);
     assert(expected_l || expected_r);
+    /* SAPEP SILENT stops output without resetting the sector or
+     * intra-sector read position. A later SAPEP resumes at that position. */
+    TheronV1NativeCdda silent_resume=resume;
+    uint8_t silent_cmd[10]={0xd9,0,0x15,0,0,0,0,0,0,0x80};
+    assert(theron_v1_native_cdda_command(&silent_resume,&toc,pause_at,
+        silent_cmd,&status,&done));
+    assert(!status && silent_resume.live.mode==THERON_CDDA_STOPPED);
+    theron_v1_native_cdda_sample(&silent_resume,pause_at+1000,&actual_l,&actual_r);
+    assert(!actual_l && !actual_r);
+    uint64_t silent_end=pause_at+123456u;
+    assert(theron_v1_native_cdda_command(&silent_resume,&toc,silent_end,
+        end_cmd,&status,&done));
+    assert(!status && silent_resume.live.mode==THERON_CDDA_PLAYING &&
+        silent_resume.live.sector==resume.live.sector &&
+        silent_resume.live.paused_ticks==123456u);
+    theron_v1_native_cdda_sample(&silent_resume,silent_end+1234u,&actual_l,&actual_r);
+    assert(actual_l==expected_l && actual_r==expected_r);
     uint8_t pause_cmd[10]={0xda};
     assert(theron_v1_native_cdda_command(&resume,&toc,pause_at,pause_cmd,&status,&done));
     assert(theron_v1_native_cdda_command(&resume,&toc,pause_at+100,pause_cmd,&status,&done));
