@@ -4414,6 +4414,53 @@ static int dm2_runtime_wall_rendered_record_root(
     return 0;
 }
 
+/* SKWINSPX skguivwp.cpp:158-230 DRAW_PIT_ROOF locates the tile on
+ * the preceding level at the same world coordinates. It does not use the
+ * current tile's pit bit. Locate through the live map owner, including a
+ * committed SKSAVE owner when present, as LOCATE_OTHER_LEVEL does. */
+static int dm2_runtime_pit_roof_visible(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int source_x, int source_y)
+{
+    DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS];
+    const DM2_V1_SksaveMapOwner *saved = NULL;
+    int16_t x = (int16_t)source_x, y = (int16_t)source_y;
+    int selected, tile;
+    if (!rt || !dungeon || dungeon->square_bytes != 1 ||
+        !rt->gdat_scene_control_ready || !(rt->gdat_scene_flags & 1u) ||
+        rt->dungeon_level < 0 || rt->dungeon_level >= dungeon->level_count ||
+        dungeon->level_count > DM2_V1_MAX_LEVELS ||
+        dungeon->map_level_number[rt->dungeon_level] == 0u ||
+        !dm2_runtime_build_locate_map_descriptors(rt, dungeon,
+            rt->dungeon_level, source_x, source_y, maps)) return 0;
+    selected = dm2_v1_skproject_locate_pit_roof(maps,
+        (uint16_t)dungeon->level_count, (int16_t)rt->dungeon_level, &x, &y);
+    if (selected < 0) return 0;
+    if (rt->boot && rt->boot->source_game_load_session_ready) {
+        const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+            rt->boot->game_load_runtime_session_candidate
+            ? (const DM2_V1_GameLoadRuntimeSessionCandidate *)
+                rt->boot->game_load_runtime_session_candidate
+            : rt->game_load_candidate;
+        if (candidate && candidate->valid && candidate->sksave_map_owner_valid &&
+            candidate->sksave_map_owner.valid)
+            saved = &candidate->sksave_map_owner;
+    }
+    if (saved) {
+        size_t offset;
+        int width = dungeon->level_widths[selected];
+        int height = dungeon->level_heights[selected];
+        if (!saved->map_tiles || x < 0 || x >= width || y < 0 || y >= height)
+            return 0;
+        offset = (size_t)saved->map_tile_offsets[selected] +
+            (size_t)x * (size_t)height + (size_t)y;
+        if (offset >= saved->map_tiles_size) return 0;
+        tile = saved->map_tiles[offset];
+    } else {
+        tile = dm2_v1_dungeon_c_map_get_tile_value(dungeon, selected, x, y);
+    }
+    return tile >= 0 && ((unsigned)tile >> 5) == 2u && (tile & 8) != 0;
+}
+
 static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                                                  DM2_V1_ViewportState *viewport,
                                                  int party_dir,
@@ -4475,6 +4522,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         &rt->timer_queue);
     dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     viewport->skproject_wall_cell_mask = 0u;
+    viewport->g1_pit_roof_mask = 0u;
     memset(viewport->outer_wall_ornament_squares, 0,
            sizeof(viewport->outer_wall_ornament_squares));
     for (int cell = 0; cell < DM2_V1_SKPROJECT_VIEW_CELL_COUNT; ++cell) {
@@ -4518,6 +4566,14 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         int type;
         if (raw < 0) continue;
         type = raw & DM2_SQUARE_TYPE_MASK;
+        /* DRAW_DUNGEON_TILES calls DRAW_PIT_ROOF for floor, pit and
+         * teleporter cells. DRAW_PLAYER_TILE owns source cell zero. */
+        if (dd->square_bytes == 1 && visible_cells[i].source_cell <= 8 &&
+            (((unsigned)raw >> 5) == 1u || ((unsigned)raw >> 5) == 2u ||
+             ((unsigned)raw >> 5) == 5u) &&
+            dm2_runtime_pit_roof_visible(rt, dd, map_x, map_y))
+            viewport->g1_pit_roof_mask |=
+                (uint16_t)(1u << visible_cells[i].source_cell);
         if (dd->square_bytes == 1) {
             /* DM2_SUMMARIZE_STONE_ROOM case 5 draws a teleporter only when
              * both visibility and active bits are set. */

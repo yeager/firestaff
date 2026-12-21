@@ -1,3 +1,12 @@
+## Native pit roofs
+
+The runtime now locates the preceding level at each source coordinate,
+checks its open-pit bit and binds the source roof raster pass. The focused
+trv2 tests cover overlapping levels, active teleporter rejection and all
+nine roof rectangles. A DOS original-data census found 18 qualifying
+positions across seven maps. Original executable pixel comparison and
+full live door replay remain unverified.
+
 ## Native pit blit mode
 
 The pit renderer now uses the scene colorkey for transparency and the

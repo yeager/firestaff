@@ -5465,6 +5465,88 @@ int dm2_v1_render_towns_stair(DM2_V1_ViewportState *s, int source_cell)
     return dm2_v1_render_towns_stair_with_doors(s, source_cell, NULL);
 }
 
+/* SKWINSPX skguivwp.cpp:158-230 and dm2data.cpp:829-831.
+ * The remote open-pit test is owned by the runtime. These are the source
+ * DRAW_PIT_ROOF rectangles, GRAPHICSSET fields and BLITMODE values. */
+static int dm2_v1_render_source_pit_roof(DM2_V1_ViewportState *s, int cell,
+    const DM2_V1_StairDoorReplay *door_replay)
+{
+    static const uint16_t rects[9] = {
+        0x367, 0x366, 0x368, 0x364, 0x363, 0x365, 0x361, 0x360, 0x362
+    };
+    static const uint8_t fields[9] = {
+        0x99, 0x9a, 0x9a, 0x9c, 0x9d, 0x9d, 0x9f, 0xa0, 0xa0
+    };
+    static const uint8_t modes[9] = { 0, 0, 1, 0, 0, 1, 0, 0, 1 };
+    DM2_V1_InterfaceRect rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16], saved_palette[16], *pixels;
+    uint32_t palette_hash = 0u, saved_hash;
+    int16_t source_x = 0, source_y = 0;
+    int width = 0, height = 0, saved_ready, mode;
+    if (!s || !s->framebuffer || !s->source_materials_required ||
+        cell < 0 || cell >= 9 || !(s->g1_pit_roof_mask & (1u << cell)))
+        return 0;
+    if (!door_replay || !door_replay->passes) {
+        int pass = cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+        for (int i = 0; i < DM2_SQ_COUNT; ++i) {
+            int other = dm2_v1_viewport_skproject_cell_for_square(i);
+            int other_pass = other == 0 ? 20 :
+                dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(other);
+            if ((s->squares[i].flags & DM2_SQF_HAS_DOOR) && other_pass > pass)
+                goto blocked;
+        }
+    }
+    if (!s->gdat_scene_control_ready || !(s->gdat_scene_flags & 1u) ||
+        !s->asset_loader ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+            fields[cell], palette, &palette_hash) || !palette_hash) goto blocked;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+        fields[cell], &width, &height, &format);
+    if (!pixels) goto blocked;
+    if ((format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+         format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+        !dm2_v1_boot_query_blit_rect_from_loader(s->asset_loader, rects[cell],
+            width, height, &rect, &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        source_x + rect.w > width || source_y + rect.h > height) {
+        dm2_v1_asset_free_pixels(pixels);
+        goto blocked;
+    }
+    mode = modes[cell];
+    if (cell == 0) {
+        /* SET_GRAPHICS_FLIP_FROM_POSITION(0x20, direction, y, x). */
+        if (!(s->gdat_scene_flags & 2u))
+            mode = (s->gdat_scene_flags & 0x20u) ? (s->party_dir & 1) : 0;
+        else if (!(s->gdat_scene_flags & 4u))
+            mode = !dm2_v1_viewport_graphics_flip_parity(s);
+        else
+            mode = (s->tick_count & 7) <= 3;
+    }
+    memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
+    saved_hash = s->active_asset_palette_hash;
+    saved_ready = s->active_asset_palette_ready;
+    memcpy(s->active_asset_palette16, palette, sizeof(palette));
+    s->active_asset_palette_hash = palette_hash;
+    s->active_asset_palette_ready = 1;
+    dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
+        rect.x, rect.y, rect.w, rect.h, pixels, source_x, source_y,
+        rect.w, rect.h, width, (int)s->gdat_scene_colorkey, mode,
+        &s->gdat_material_palette_wall_consumed_count);
+    memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
+    s->active_asset_palette_hash = saved_hash;
+    s->active_asset_palette_ready = saved_ready;
+    dm2_v1_asset_free_pixels(pixels);
+    s->g1_pit_roof_drawn_mask |= (uint16_t)(1u << cell);
+    return 1;
+blocked:
+    dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT);
+    return -1;
+}
+
 
 int dm2_v1_viewport_plan_teleporter_tile(
     const DM2_V1_ViewportState *s, int source_cell,
@@ -10146,6 +10228,14 @@ static void dm2_v1_render_towns_stair_at_pass(
     const DM2_V1_StairDoorReplay *door_replay)
 {
     int cell;
+    if (pass == 20) {
+        /* DRAW_PLAYER_TILE owns source cell zero after DUNGEON_TILES. */
+        if (!(*done & (UINT32_C(1) << 20))) {
+            *done |= UINT32_C(1) << 20;
+            (void)dm2_v1_render_source_pit_roof(s, 0, door_replay);
+        }
+        return;
+    }
     if (pass < 0 || pass >= (int)sizeof(s_dm2_draw_dungeon_tiles_cells) ||
         (*done & (UINT32_C(1) << pass))) return;
     cell = s_dm2_draw_dungeon_tiles_cells[pass];
@@ -10156,6 +10246,10 @@ static void dm2_v1_render_towns_stair_at_pass(
         dm2_v1_replay_nearer_walls(s, replay, pre_objects, pass, 0);
     }
     if (dm2_v1_render_towns_stair_with_doors(s, cell, door_replay) > 0) {
+        dm2_v1_replay_stair_doors(s, door_replay, pass);
+        dm2_v1_replay_nearer_walls(s, replay, pre_objects, pass, 0);
+    }
+    if (dm2_v1_render_source_pit_roof(s, cell, door_replay) > 0) {
         dm2_v1_replay_stair_doors(s, door_replay, pass);
         dm2_v1_replay_nearer_walls(s, replay, pre_objects, pass, 0);
     }
@@ -10177,6 +10271,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT];
 
     if (!s) return;
+    s->g1_pit_roof_drawn_mask = 0u;
     memset(&live_missile_plan, 0, sizeof(live_missile_plan));
     memset(&current_missile_draws, 0, sizeof(current_missile_draws));
     memset(creature_draw_success, 0, sizeof(creature_draw_success));
@@ -13947,7 +14042,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
         /* 4. Doors */
         if (s->source_materials_required && s->fb_stride > 0) {
-            int has_stair = 0, has_door = 0;
+            int has_stair = s->g1_pit_roof_mask != 0u, has_door = 0;
             int height = dm2_v1_viewport_draw_height(s);
             for (int i = 0; i < DM2_SQ_COUNT; ++i) {
                 has_stair |= s->squares[i].towns_stair_source_bound != 0 ||

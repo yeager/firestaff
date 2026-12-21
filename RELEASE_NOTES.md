@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Render DM2 pit roofs using the source level lookup and native roof rectangles.
+
 - Recompute DM1 movement cooldown from post-step stamina.
 
 - Correct native DM2 pit transparency and horizontal mirroring.

@@ -1,6 +1,7 @@
 /* SKProject DRAW_MAP_CHIP teleporter source-material gate. */
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_skproject_core.h"
 #include "dm2_v1_world_model.h"
 
 #include <stdio.h>
@@ -285,6 +286,90 @@ static int test_pit_source_dispatch(void)
     return 1;
 }
 
+static int test_pit_roof_source_dispatch(void)
+{
+    /* LOCATE_OTHER_LEVEL resolves the previous level before testing its
+     * tile. An overlapping non-pit must not be bypassed for a later pit. */
+    DM2_V1_SkprojectMapDescriptor maps[3] = {
+        { 0, 3, 10, 10, 9, 9, 1, 0 },
+        { 1, 2, 11, 12, 9, 9, 2, 0 },
+        { 2, 2, 11, 12, 9, 9, 2, 0 }
+    };
+    static const uint16_t rects[9] = {
+        0x367, 0x366, 0x368, 0x364, 0x363, 0x365, 0x361, 0x360, 0x362
+    };
+    static const uint8_t fields[9] = {
+        0x99, 0x9a, 0x9a, 0x9c, 0x9d, 0x9d, 0x9f, 0xa0, 0xa0
+    };
+    static const uint8_t modes[9] = { 0, 0, 1, 0, 0, 1, 0, 0, 1 };
+    uint8_t bytes[280] = {0}, framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    uint32_t offsets[] = {0, 16}, sizes[] = {16, 264};
+    DM2_V1_GdatEntry entries[] = {
+        { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+    };
+    DM2_V1_AssetLoader loader;
+    DM2_V1_ViewportState viewport;
+    int16_t x = 4, y = 5;
+    if (dm2_v1_skproject_locate_pit_roof(maps, 3, 0, &x, &y) != 1 ||
+        x != 3 || y != 3) return 0;
+    maps[1].tile_type_at_local = 1;
+    x = 4; y = 5;
+    if (dm2_v1_skproject_locate_pit_roof(maps, 3, 0, &x, &y) != -1) return 0;
+    maps[1].tile_type_at_local = 5;
+    maps[1].teleporter_record_active = 1;
+    x = 4; y = 5;
+    if (dm2_v1_skproject_locate_pit_roof(maps, 3, 0, &x, &y) != 2 ||
+        x != 3 || y != 3) return 0;
+    x = 0; y = 0;
+    if (dm2_v1_skproject_locate_pit_roof(maps, 3, 1, &x, &y) != -1) return 0;
+
+    memset(&loader, 0, sizeof(loader));
+    loader.data = bytes; loader.data_size = sizeof(bytes);
+    loader.loaded = 1; loader.gdat_version = 4;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1; bytes[8] = 1;
+    bytes[12] = 10; bytes[14] = 10;
+    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    memset(bytes + 24, 0x11, 256);
+    for (int row = 0; row < 16; ++row) {
+        bytes[24 + row * 16] = 0x21;
+        bytes[24 + row * 16 + 7] = 0x43;
+    }
+    for (int cell = 0; cell < 9; ++cell) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx, sy;
+        bytes[4] = bytes[6] = (uint8_t)rects[cell];
+        bytes[5] = bytes[7] = (uint8_t)(rects[cell] >> 8);
+        entries[1].cls4 = fields[cell];
+        if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, rects[cell],
+                16, 16, &rect, &sx, &sy) || sx != 0 || rect.w != 16) return 0;
+        memset(framebuffer, 0x5a, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1, 1u,
+            2u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        viewport.g1_pit_roof_mask = (uint16_t)(1u << cell);
+        dm2_v1_render_indoor_items_and_creatures(&viewport);
+        if (viewport.g1_pit_roof_drawn_mask != (1u << cell) ||
+            (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != (modes[cell] ? 4 : 1) ||
+            framebuffer[rect.y * DM2_VP_WIDTH + rect.x + (modes[cell] ? 14 : 1)] != 0x5a)
+            return 0;
+        if (cell == 2) {
+            memset(framebuffer, 0x5a, sizeof(framebuffer));
+            viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
+            dm2_v1_render_indoor_items_and_creatures(&viewport);
+            if (viewport.g1_pit_roof_drawn_mask ||
+                !(viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_PIT) ||
+                framebuffer[rect.y * DM2_VP_WIDTH + rect.x] != 0x5a) return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
@@ -375,6 +460,10 @@ int main(void)
     }
     if (!test_pit_source_dispatch()) {
         fputs("FAIL: native pit source dispatch or material gate\n", stderr);
+        return 1;
+    }
+    if (!test_pit_roof_source_dispatch()) {
+        fputs("FAIL: native pit roof source selection or raster\n", stderr);
         return 1;
     }
     if (!test_towns_stair_rows()) {

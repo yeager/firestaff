@@ -2422,6 +2422,9 @@ typedef struct {
      * from the 320x200 interface surface.  The runtime uses this flag only
      * for the authenticated indoor pass before RECT_7 presentation. */
     int render_dungeon_backbuffer_only;
+    /* Source cells 0..8 whose preceding-level tile exposes an open pit. */
+    uint16_t g1_pit_roof_mask;
+    uint16_t g1_pit_roof_drawn_mask;
 } DM2_V1_ViewportState;
 
 /* Render a source-bound FM Towns stair at its painter pass. */
