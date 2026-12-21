@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Place DM1 PC destroyed-door and Thieves Eye masks using the native ornament scale, palette and anchors.
+
 - Draw living DM2 DOS formation figures from each champion's original GDAT
   strip at the source rectangles in New Game and Resume. Spell and leader
   icons and the photographed later dungeon artifacts remain open.

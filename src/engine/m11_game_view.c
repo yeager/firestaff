@@ -68316,6 +68316,22 @@ static void m11_blit_dm1_door_ornament_pc34(
     }
 }
 
+/* F0111 sends the destroyed and Thieves Eye masks through F0109 before
+ * flipping or clipping G0074. They use coordinate set 1, just like ordinary
+ * ornaments, including the F0675 depth scale and palette changes. */
+static void m11_compose_dm1_door_mask_pc34(
+    const M11_AssetSlot* mask, int globalIndex, int depthIndex,
+    unsigned char* pixels, int width, int height)
+{
+    DM1_DoorOrnamentPanelPc34 panel = {0, 0, 0, width, height};
+    DM1_DoorOrnamentRenderPlanPc34 plan;
+    if (!mask || !mask->loaded || !mask->pixels || !pixels ||
+        !dm1_v1_door_ornament_render_plan_pc34(
+            globalIndex, depthIndex, &panel, mask->width, mask->height, &plan))
+        return;
+    m11_blit_dm1_door_ornament_pc34(mask, &plan, pixels, width, height, 0, 0);
+}
+
 static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                                                int srcX,
                                                int srcY,
@@ -72218,18 +72234,14 @@ static int m11_draw_dm1_center_door_composite(
     if (depthIndex == 0 && state->world.lifecycle.status.thievesEyeCount > 0) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_THIEVES_EYE);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 16, depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
     if (cell->doorState == 5) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             (M11_AssetLoader*)&state->assetLoader, M11_GFX_DOOR_MASK_DESTROYED);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 15, depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
 
     for (i = receipt->frameCount; i < receipt->blitCount; ++i) {
@@ -72758,10 +72770,8 @@ static int m11_draw_dm1_side_door_composite(
     if (composition.destroyedMaskBeforeClip) {
         const M11_AssetSlot* mask = M11_AssetLoader_Load(
             &state->assetLoader, M11_GFX_DOOR_MASK_DESTROYED);
-        if (mask && mask->loaded && mask->pixels)
-            M11_AssetLoader_BlitScaled(mask, pixels, panelSlot->width,
-                                       panelSlot->height, 0, 0,
-                                       panelSlot->width, panelSlot->height, 9);
+        m11_compose_dm1_door_mask_pc34(mask, 15, plan->depthIndex, pixels,
+                                       panelSlot->width, panelSlot->height);
     }
     for (i = 0; i < panelCount; ++i) {
         const DM1_SideDoorBlitPc34* b = &resolvedBlits[i];

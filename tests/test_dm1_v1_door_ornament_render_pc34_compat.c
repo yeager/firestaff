@@ -72,6 +72,36 @@ int main(void)
     expect_int("info.null", dm1_v1_door_ornament_info_for_global_pc34(0, 0), 0);
 
     {
+        /* Original PC34 C696 reports 439=96x88 and 440=80x74.
+         * STARTUP2.C assigns both masks coordinate set 1. F0111 draws the
+         * eye at D1C only and the destroyed mask at the current depth. */
+        static const int destroyed[3][4] = {
+            {0, 0, 96, 88}, {0, 0, 63, 58}, {1, 0, 42, 38}
+        };
+        panel.srcY = panel.dstX = panel.dstY = 0;
+        for (int d = 0; d < 3; ++d) {
+            panel.width = (int[]){96,64,44}[d];
+            panel.height = (int[]){88,61,38}[d];
+            expect_int("mask.destroyed.plan", dm1_v1_door_ornament_render_plan_pc34(
+                15, d, &panel, 96, 88, &plan), 1);
+            expect_int("mask.destroyed.x", plan.dstX, destroyed[d][0]);
+            expect_int("mask.destroyed.y", plan.dstY, destroyed[d][1]);
+            expect_int("mask.destroyed.w", plan.dstW, destroyed[d][2]);
+            expect_int("mask.destroyed.h", plan.dstH, destroyed[d][3]);
+            expect_int("mask.destroyed.palette", plan.paletteMapValid, d != 0);
+        }
+        panel.width = 96;
+        panel.height = 88;
+        expect_int("mask.eye.plan", dm1_v1_door_ornament_render_plan_pc34(
+            16, 0, &panel, 80, 74, &plan), 1);
+        expect_int("mask.eye.x", plan.dstX, 8);
+        expect_int("mask.eye.y", plan.dstY, 7);
+        expect_int("mask.eye.w", plan.dstW, 80);
+        expect_int("mask.eye.h", plan.dstH, 74);
+        expect_int("mask.eye.transparent", plan.transparentColor, 9);
+    }
+
+    {
         /* Native I34E graphics 441, 442 and 447 are 30x19, 86x68 and
          * 30x18. C696 C2000..C2008 and F0635 anchor these scaled bitmaps
          * within the 96x88, 64x61 and 44x38 temporary doors. */
