@@ -27,6 +27,14 @@ class BuilderMachine(AngleMachine):
             self.mach = r[n]
         elif op & 0xf0ff == 0x401a:
             self.macl = r[n]
+        elif op == 0x4f12:  # STS.L MACL,@-R15
+            r[15] = (r[15] - 4) & MASK
+            self.write(r[15], 4, self.macl)
+        elif op == 0x4f16:  # LDS.L @R15+,MACL
+            self.macl = self.read(r[15], 4)
+            r[15] = (r[15] + 4) & MASK
+        elif op & 0xf00f == 0x0007:  # MUL.L
+            self.macl = (r[n] * r[m]) & MASK
         elif op & 0xf0ff == 0x402a:
             self.pr = r[n]
         elif op & 0xf00f == 0x300d:  # DMULS.L

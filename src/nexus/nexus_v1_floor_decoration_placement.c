@@ -402,6 +402,57 @@ int nexus_v1_floor_texture_node_position_slope(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output)
+{
+    Nexus_V1_FloorTexturePosition result = {{0}, 0, 0};
+    const uint8_t *context, *cell;
+    uint32_t origin_x, origin_z, width, rows, cell_address, index;
+    uint8_t bound[48];
+    int active;
+    int32_t height, xz[2];
+    if (!verified || !ram || size != 0x100000u || !output || !node ||
+        grid_x >= 64u || grid_z >= 64u ||
+        !(context = ram_span(ram, read32(ram + 0x6457cu), 24))) return 0;
+    origin_x = read32(ram + 0x64640u);
+    origin_z = read32(ram + 0x64644u);
+    width = read32(ram + 0x64648u);
+    rows = read32(ram + 0x6464cu);
+    if (!context[2] || context[2] > 64u || grid_x >= context[2] ||
+        origin_x >= 64u || origin_z >= 64u || !width || !rows ||
+        width > 64u - origin_x || rows > 64u - origin_z ||
+        grid_x < origin_x || grid_z < origin_z ||
+        grid_x - origin_x >= width || grid_z - origin_z >= rows) return 0;
+    /* 0601aba2 uses the terrain grid width. 0601adda uses the
+     * scene window's origin and width to index the bound table. */
+    index = (grid_z - origin_z) * width + grid_x - origin_x;
+    {
+        uint64_t address = (uint64_t)read32(context + 20) +
+            ((uint64_t)grid_z * context[2] + grid_x) * 8u;
+        if (address > UINT32_MAX || !(cell = ram_span(ram, (uint32_t)address, 8))) return 0;
+        cell_address = (uint32_t)address;
+    }
+    if (!nexus_v1_floor_texture_bound_from_work_ram(ram, size, verified,
+            parent_address, index, bound) ||
+        !nexus_v1_floor_height_override(ram, size, verified, cell_address, &active, &height))
+        return 0;
+    if (active) {
+        if (!nexus_v1_floor_texture_node_position_xz(node, grid_x, grid_z, xz)) return 0;
+        result.xyz[0] = xz[0];
+        result.xyz[1] = height;
+        result.xyz[2] = xz[1];
+    } else if (cell[1] & 0x20u) {
+        if (!nexus_v1_floor_texture_node_position_slope(dm, dm_size, node, grid_x,
+                grid_z, cell, bound, result.xyz, &result.rotation)) return 0;
+        result.rotation_offset = (cell[1] & 0x10u) ? 4u : 8u;
+    } else if (!nexus_v1_floor_texture_node_position_flat(node, grid_x, grid_z,
+                   cell, bound, result.xyz)) return 0;
+    *output = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

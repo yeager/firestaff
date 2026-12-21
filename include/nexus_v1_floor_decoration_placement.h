@@ -83,6 +83,21 @@ int nexus_v1_floor_cell_special_height(const uint8_t *ram, size_t size, int veri
 int nexus_v1_floor_height_override(const uint8_t *ram, size_t size, int verified,
     uint32_t cell_address, int *active, int32_t *height);
 
+typedef struct {
+    int32_t xyz[3];
+    uint16_t rotation;
+    uint8_t rotation_offset;
+} Nexus_V1_FloorTexturePosition;
+
+/* Resolve the builder's grid lookup, bound, height gate and position from
+ * one authenticated snapshot. The caller supplies the scene parent and the
+ * initialized temporary node. rotation_offset is 4 or 8 for a slope, zero
+ * when no slope rotation is stored. Failure leaves output unchanged. */
+int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t size, int verified, uint32_t parent_address,
+    const uint8_t node[24], unsigned grid_x, unsigned grid_z,
+    Nexus_V1_FloorTexturePosition *output);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

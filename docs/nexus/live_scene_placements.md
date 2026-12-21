@@ -121,3 +121,14 @@ this height when the wrapped signed difference is below `0x3333`.
 When active, the builder skips the ordinary slope height and rotation stores.
 The witness `scripts/verify_nexus_floor_special_height_sh2.py` accepts the
 same three paths as the slope witness and executes both retail routines.
+
+`nexus_v1_floor_texture_position_from_work_ram` combines the grid address,
+scene-window index, bound lookup and height selection. It returns the position
+and the rotation word's destination offset. The scene parent and initialized
+temporary node must belong to the supplied verified snapshot. Coordinates
+outside the active scene window are rejected.
+`scripts/verify_nexus_floor_position_live_sh2.py` checks the combined path
+against the retail grid and scene-index routines and the node builder using
+120 controlled terrain configurations. It covers both slopes and both outcomes
+of the special height gate. The position is ready for subsequent scene
+projection. Allocation and draw submission still require their own evidence.
