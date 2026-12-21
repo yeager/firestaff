@@ -509,6 +509,12 @@ and verifies that an invalid final portrait leaves both memory views intact.
 This establishes staging during gameplay. Visible portrait placement and
 pattern references still require a matching source-bound display trace.
 
+The decoded portrait RGBA palette follows the same Saturn CRAM channel
+order and five-bit expansion as the Ymir VDP2 compositor. The low five bits
+are red and the high five color bits are blue. The real-media test checks
+all 1,280 palette entries against their source words. Raw palette upload
+continues to preserve the original words.
+
 The read-only `scripts/analyze_nexus_face_name_references.py` compares the
 four staged tile and palette spans against the authenticated Japanese
 FACE.BIN and scans a specified two-word NBG2 name page for references to

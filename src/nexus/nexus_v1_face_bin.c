@@ -11,10 +11,11 @@ static uint32_t read_be32(const uint8_t *p) {
            ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
-static uint32_t bgr555_to_rgba(uint16_t c) {
-    int r = ((c >> 10) & 0x1F) << 3;
+static uint32_t saturn_rgb555_to_rgba(uint16_t c) {
+    /* Match the VDP2 CRAM conversion in the Ymir scene compositor. */
+    int r = (c & 0x1F) << 3;
     int g = ((c >> 5) & 0x1F) << 3;
-    int b = (c & 0x1F) << 3;
+    int b = ((c >> 10) & 0x1F) << 3;
     return 0xFF000000U | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
 }
 
@@ -76,7 +77,7 @@ int nexus_v1_face_bin_decode_portrait(const uint8_t *data, int data_size,
         return 0;
 
     for (i = 0; i < NEXUS_FACE_BIN_PALETTE_COLORS; ++i)
-        out->palette_rgba[i] = bgr555_to_rgba(read_be16(pal_data + i * 2));
+        out->palette_rgba[i] = saturn_rgb555_to_rgba(read_be16(pal_data + i * 2));
 
     prs3_offset = header->offsets[portrait_index] + 128;
     if (portrait_index + 1 < header->portrait_count)

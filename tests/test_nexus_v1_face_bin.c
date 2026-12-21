@@ -189,6 +189,18 @@ static int test_real_decode(void) {
             printf("  FAIL portrait %d: not valid\n", i);
             free(data); return 1;
         }
+        for (unsigned j = 0; j < NEXUS_FACE_BIN_PALETTE_COLORS; ++j) {
+            const uint8_t *word = data + hdr.offsets[i] + j * 2U;
+            uint16_t cram = (uint16_t)((word[0] << 8U) | word[1]);
+            uint32_t expected = UINT32_C(0xff000000) |
+                ((uint32_t)(cram & 0x001fU) << 19U) |
+                ((uint32_t)(cram & 0x03e0U) << 6U) |
+                ((uint32_t)(cram & 0x7c00U) >> 7U);
+            if (p->palette_rgba[j] != expected) {
+                printf("  FAIL portrait %d: CRAM color %u\n", i, j);
+                free(data); return 1;
+            }
+        }
         {
             Nexus_V1_FaceBinSlot prepared, sentinel;
             memset(&sentinel, 0x5a, sizeof(sentinel));
