@@ -103,7 +103,7 @@ void dm2_v1_decode_img3_func_44c8_1202(uint8_t *dest,
 }
 
 /*
- * skproject: c_gfx_decode.cpp spill_img3_pixels (line 63)
+ * SKWINDOS/src/c_gfx_decode.cpp:38-63 copies packed bytes forward.
  * Copies num pixels from a previous-line source offset to the current
  * destination offset.  Bounds are checked against the caller-owned buffer.
  */
@@ -115,7 +115,11 @@ int dm2_v1_decode_img3_spill_pixels(uint8_t *dest,
     if (!dest || num < 0) return 0;
     if ((size_t)num > dest_pixels || dofs > dest_pixels - (size_t)num) return 0;
     if (sofs > dest_pixels - (size_t)num) return 0;
-    memmove(dest + dofs, dest + sofs, (size_t)num);
+    /* A spill may overlap the destination. The source copies forward, so
+     * later pixels can read pixels written earlier in the same run.
+     * memmove's temporary-copy semantics would read uninitialized pixels. */
+    for (int i = 0; i < num; ++i)
+        dest[dofs + (size_t)i] = dest[sofs + (size_t)i];
     return 1;
 }
 
@@ -152,112 +156,72 @@ uint8_t *dm2_v1_decode_img3_overlay(const uint8_t *raw,
                                     int height,
                                     DM2_ImageFormat *out_format) {
     uint8_t palette[5];
-    size_t cursor = 8u;
-    size_t maxofs;
-    size_t dofs = 0u;
+    size_t cursor = 8u, pos = 0u, total, stride;
     uint8_t *dest;
 
     if (!raw || raw_size < DM2_IMG3_HEADER_SIZE ||
-        !underlay || width <= 0 || height <= 0) {
+        !underlay || width <= 0 || height <= 0) return NULL;
+    if ((size_t)width > (size_t)1024u * 1024u / (size_t)height)
         return NULL;
-    }
-    maxofs = (size_t)width * (size_t)height;
-    if (maxofs == 0 || maxofs > (size_t)1024u * 1024u ||
-        underlay_pixels < maxofs) {
-        return NULL;
-    }
-    dest = (uint8_t *)malloc(maxofs);
+    total = (size_t)width * (size_t)height;
+    stride = ((size_t)width + 1u) & ~(size_t)1u;
+    if (total > underlay_pixels ||
+        stride > (size_t)1024u * 1024u / (size_t)height) return NULL;
+    /* SKW_DECODE_IMG3_OVERLAY, SKWINDOS/src/c_gfx_decode.cpp:276-440,
+     * advances by an even packed stride, including the unused low nibble
+     * on odd-width rows. The public underlay and result remain compact. */
+    dest = (uint8_t *)calloc(stride * (size_t)height, 1u);
     if (!dest) return NULL;
-
     for (int i = 0; i < 5; ++i) {
         if (!dm2_v1_decode_img3_read_nibble(raw, raw_size, &cursor,
-                                            &palette[i])) {
-            free(dest);
-            return NULL;
+                                            &palette[i])) goto fail;
+    }
+    while (pos < total) {
+        uint8_t command, color = 0u;
+        int run = 1;
+        unsigned int code;
+        if (!dm2_v1_decode_img3_read_nibble(raw, raw_size, &cursor,
+                                            &command)) goto fail;
+        code = command & 7u;
+        if (code == 7u) {
+            if (!dm2_v1_decode_img3_read_nibble(raw, raw_size, &cursor,
+                                                &color)) goto fail;
+        } else if (code < 5u) {
+            color = palette[code];
+        }
+        if ((command & 8u) &&
+            !dm2_v1_decode_img3_read_duration(raw, raw_size, &cursor, &run))
+            goto fail;
+        if (run <= 0 || (size_t)run > total - pos) goto fail;
+        while (run > 0) {
+            size_t row = pos / (size_t)width;
+            size_t col = pos % (size_t)width;
+            size_t n = (size_t)width - col;
+            size_t dst = row * stride + col;
+            if (n > (size_t)run) n = (size_t)run;
+            if (code == 6u) {
+                if (row == 0u || !dm2_v1_decode_img3_spill_pixels(
+                        dest, stride * (size_t)height, dst, dst - stride,
+                        (int)n)) goto fail;
+            } else if (code == 5u) {
+                memcpy(dest + dst, underlay + pos, n);
+            } else {
+                memset(dest + dst, color, n);
+            }
+            pos += n;
+            run -= (int)n;
         }
     }
-
-    while (dofs < maxofs) {
-        uint8_t command;
-        int idx;
-        int umask;
-        uint8_t fpix;
-        int run;
-
-        if (!dm2_v1_decode_img3_read_nibble(raw, raw_size, &cursor, &command)) {
-            free(dest);
-            return NULL;
-        }
-        idx = (int)(command & 0x07u);
-        umask = (int)(command & 0x08u);
-
-        if (idx == 6) {
-            /* spill from previous line */
-            run = (umask != 0)
-                      ? 0
-                      : 1;
-            if (umask != 0 &&
-                !dm2_v1_decode_img3_read_duration(raw, raw_size, &cursor,
-                                                  &run)) {
-                free(dest);
-                return NULL;
-            }
-            if (dofs < (size_t)width ||
-                !dm2_v1_decode_img3_spill_pixels(dest, maxofs, dofs,
-                                                 dofs - (size_t)width, run)) {
-                free(dest);
-                return NULL;
-            }
-            dofs += (size_t)run;
-        } else if (idx == 5) {
-            /* transparent: copy from underlay */
-            run = (umask != 0)
-                      ? 0
-                      : 1;
-            if (umask != 0 &&
-                !dm2_v1_decode_img3_read_duration(raw, raw_size, &cursor,
-                                                  &run)) {
-                free(dest);
-                return NULL;
-            }
-            if (!dm2_v1_decode_img3_transparent_pixels(dest, underlay,
-                                                       underlay_pixels,
-                                                       dofs, run)) {
-                free(dest);
-                return NULL;
-            }
-            dofs += (size_t)run;
-        } else {
-            if (idx >= 5) {
-                if (!dm2_v1_decode_img3_read_nibble(raw, raw_size, &cursor,
-                                                    &fpix)) {
-                    free(dest);
-                    return NULL;
-                }
-            } else {
-                fpix = palette[idx];
-            }
-            if (umask == 0) {
-                dm2_v1_decode_img3_func_44c8_1202(dest, maxofs, dofs, fpix);
-                dofs++;
-            } else {
-                if (!dm2_v1_decode_img3_read_duration(raw, raw_size, &cursor,
-                                                      &run)) {
-                    free(dest);
-                    return NULL;
-                }
-                if (dofs + (size_t)run > maxofs) {
-                    free(dest);
-                    return NULL;
-                }
-                memset(dest + dofs, fpix, (size_t)run);
-                dofs += (size_t)run;
-            }
-        }
+    if (stride != (size_t)width) {
+        for (size_t row = 1u; row < (size_t)height; ++row)
+            memmove(dest + row * (size_t)width, dest + row * stride,
+                    (size_t)width);
     }
-
     if (out_format) *out_format = DM2_IMG_FMT_IMG3;
     return dest;
+fail:
+    free(dest);
+    return NULL;
 }
 
 /* ── IMG9 mode-1 LZW-like decoder ──────────────────────────────────── */

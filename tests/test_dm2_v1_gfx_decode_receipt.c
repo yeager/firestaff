@@ -80,6 +80,51 @@ static void test_spill_pixels(void)
           "spill_pixels copies previous-line pixels");
     CHECK(dm2_v1_decode_img3_spill_pixels(dest, 6, 3, 4, 3) == 0,
           "spill_pixels rejects out-of-bounds source");
+    {
+        uint8_t overlap[9] = { 1, 2, 3, 0, 0, 0, 0, 0, 0 };
+        const uint8_t expected[9] = { 1, 2, 3, 1, 2, 3, 1, 2, 3 };
+        CHECK(dm2_v1_decode_img3_spill_pixels(overlap, 9, 3, 0, 6) == 1 &&
+              memcmp(overlap, expected, sizeof(expected)) == 0,
+              "spill_pixels repeats overlapping runs in source order");
+    }
+    /* Independent packed-byte oracle for SKW_SPILL_IMG3_PIXELS
+     * (SKWINDOS/src/c_gfx_decode.cpp:38-63). Source and destination
+     * have the same nibble alignment, as in an even-width image row. */
+    int packed_matches = 1;
+    for (size_t dst = 2; dst < 16; ++dst) {
+        for (size_t src = dst & 1u; src < dst; src += 2) {
+            for (int count = 1; count <= 16 - (int)dst; ++count) {
+                uint8_t packed[8], unpacked[16];
+                size_t d = dst, s = src;
+                int n = count;
+                for (int i = 0; i < 8; ++i)
+                    packed[i] = (uint8_t)(i * 32 + 0x13);
+                for (int i = 0; i < 16; ++i)
+                    unpacked[i] = (uint8_t)((packed[i / 2] >>
+                        ((i & 1) ? 0 : 4)) & 15u);
+                if (d & 1u) {
+                    packed[d / 2] = (uint8_t)((packed[d / 2] & 0xf0u) |
+                                             (packed[s / 2] & 0x0fu));
+                    ++d; ++s; --n;
+                }
+                while (n >= 2) {
+                    packed[d / 2] = packed[s / 2];
+                    d += 2; s += 2; n -= 2;
+                }
+                if (n)
+                    packed[d / 2] = (uint8_t)((packed[d / 2] & 0x0fu) |
+                                             (packed[s / 2] & 0xf0u));
+                if (!dm2_v1_decode_img3_spill_pixels(
+                        unpacked, 16, dst, src, count))
+                    packed_matches = 0;
+                for (int i = 0; i < 16; ++i)
+                    if (unpacked[i] != ((packed[i / 2] >>
+                            ((i & 1) ? 0 : 4)) & 15u))
+                        packed_matches = 0;
+            }
+        }
+    }
+    CHECK(packed_matches, "spill_pixels matches source packed-byte order");
 }
 
 static void test_transparent_pixels(void)
@@ -121,6 +166,25 @@ static void test_overlay_decode(void)
 
     CHECK(dm2_v1_decode_img3_overlay(NULL, 0, underlay, 2, 2, 1, NULL) == NULL,
           "decode_img3_overlay rejects null raw");
+    {
+        /* Three 3-pixel rows, packed with a spare nibble per row.
+         * Source commands fill one pixel, copy two underlay pixels, spill
+         * four pixels across the row boundary, fill one and copy one. */
+        static const uint8_t odd_raw[] = {
+            3, 0, 3, 0, 0x12, 0x34, 0x50, 0xd0, 0xe2, 0x15, 0
+        };
+        static const uint8_t odd_under[] = {
+            10, 11, 12, 13, 14, 15, 16, 17, 18
+        };
+        static const uint8_t expected[] = {
+            1, 11, 12, 1, 11, 12, 1, 2, 18
+        };
+        out = dm2_v1_decode_img3_overlay(odd_raw, sizeof(odd_raw),
+            odd_under, sizeof(odd_under), 3, 3, &fmt);
+        CHECK(out && memcmp(out, expected, sizeof(expected)) == 0,
+              "odd-width overlay respects packed row stride and underlay");
+        free(out);
+    }
 }
 
 static void test_img9_mode2(void)
