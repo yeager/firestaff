@@ -1,3 +1,9 @@
+## FM Towns side stairs
+
+C826–C833 now resolve their native C14–C17 origins through F0635.
+Focused tests and original CDATA/CJDATA geometry checks passed. Full M11
+live-render comparison remains pending.
+
 ## Atari front wall click zone
 
 MEDIA009 F0107 writes the C05 click zone and facing flags only for

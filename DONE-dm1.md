@@ -1,3 +1,9 @@
+## PC 3.4 wall face selection
+
+F0107 now samples the actual front or side face for each panel, using
+F0171/F0172 direction ownership. A focused trv2 raster test failed before
+and passed after the change. Full original-frame parity remains open.
+
 ## PC 3.4 door ornament lookup
 
 The shared G0103 lookup now resolves special masks 15 and 16 to

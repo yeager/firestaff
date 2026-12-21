@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct DM1 PC 3.4 wall-face sampling and CSB FM Towns side-stair origins.
+
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
 - Bind and render native DM2 Towns and Amiga open pits.
 

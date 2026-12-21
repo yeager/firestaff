@@ -119,6 +119,72 @@ static int check_native_floor_raster(void)
     return ok;
 }
 
+/* F0171/F0172 associate sensor cells with the wall's actual right,
+ * front and left faces. F0116/F0117 consume different aspect words even
+ * when both faces belong to the same lateral square. Exercise the public
+ * F0107 raster with distinct source pixels for each ornament. */
+static int check_wall_faces(void)
+{
+    static struct DungeonThings_Compat things;
+    static struct DungeonSensor_Compat sensors[3];
+    static unsigned short heads[81];
+    static unsigned char raw[24], pixels[32 * 32], fake_file;
+    static const unsigned char colors[6] = {3, 4, 9, 11, 14, 2};
+    static const struct { int view, color; } expected[] = {
+        {0, 9}, {1, 3}, {2, 12}, {4, 12}
+    };
+    memset(&things, 0, sizeof(things));
+    memset(sensors, 0, sizeof(sensors));
+    memset(squares, 0x20, sizeof(squares));
+    for (int i = 0; i < 81; ++i) heads[i] = THING_ENDOFLIST;
+    squares[3 * 9 + 4] = squares[5 * 9 + 4] = 0;
+    heads[3 * 9 + 4] = heads[5 * 9 + 4] =
+        (unsigned short)((1 << 14) | (THING_TYPE_SENSOR << 10));
+    for (int i = 0; i < 3; ++i) {
+        unsigned short next = i == 2 ? THING_ENDOFLIST :
+            (unsigned short)(((i + 2) << 14) | (THING_TYPE_SENSOR << 10) | (i + 1));
+        raw[i * 8] = (unsigned char)next;
+        raw[i * 8 + 1] = (unsigned char)(next >> 8);
+        sensors[i].ornamentOrdinal = (unsigned char)((i + 1) % 3 + 1);
+    }
+    /* Looking north, east is the right face, south the front, west the left.
+     * Each sensor is a separate square head in this deliberately simple fixture. */
+    things.sensors = sensors; things.sensorCount = 3;
+    things.rawThingData[THING_TYPE_SENSOR] = raw;
+    things.thingCounts[THING_TYPE_SENSOR] = 3;
+    things.squareFirstThings = heads; things.squareFirstThingCount = 81;
+    state.world.things = &things;
+    state.assetLoader.fileState = &fake_file;
+    state.dm1PcWallOrnamentLayoutStatus = 1;
+    map.wallOrnamentCount = 3;
+    state.wallOrnamentIndices[0][0] = 0;
+    state.wallOrnamentIndices[0][1] = 1;
+    state.wallOrnamentIndices[0][2] = 2;
+    for (int set = 0; set < 9; ++set) for (int row = 0; row < 15; ++row) {
+        int16_t *r = state.dm1PcWallOrnamentLayout[set * 15 + row];
+        r[0] = 1; r[1] = 4;
+        r[2] = (int16_t)(10 + (row - 2) * 14); r[3] = 40;
+    }
+    for (int i = 0; i < 6; ++i) {
+        memset(pixels, colors[i], sizeof(pixels));
+        if (!M11_AssetLoader_InstallDecodedPixels(&state.assetLoader,
+                (unsigned)(259 + i), pixels, 32, 32)) return 0;
+    }
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(&state, frame, 320, 200);
+    state.assetLoader.fileState = NULL;
+    for (unsigned i = 0; i < sizeof(expected)/sizeof(expected[0]); ++i) {
+        int x = 10 + expected[i].view * 14 + 5;
+        int got = frame[(33 + 45) * 320 + x];
+        if (got != 16 + expected[i].color) {
+            fprintf(stderr, "FAIL: F0107 face view=%d got=%d want=%d\n",
+                    expected[i].view, got, 16 + expected[i].color);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     int ok = check_plan();
@@ -172,6 +238,7 @@ int main(void)
     ok &= check_raster("door side footprints");
     ok &= check_native_floor();
     ok &= check_native_floor_raster();
+    ok &= check_wall_faces();
     M11_AssetLoader_Shutdown(&state.assetLoader);
     if (!ok) return 1;
     puts("PASS: PC34 F0108 outer native geometry and public raster");

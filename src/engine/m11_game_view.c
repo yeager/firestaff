@@ -14743,6 +14743,17 @@ static int m11_csb_fmtowns_floor_pit_geometry(
             profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
             0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
     }
+    /* F0119/F0120, F0122/F0123 and F0125/F0126 draw C14..C17
+     * side stairs at C826..C833 through F0104/F0105 and F0635. */
+    if (zone_index >= 826 && zone_index <= 833) {
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int level = profile->runtime.current_level;
+        if (!dungeon || level < 0 || level >= dungeon->level_count ||
+            dungeon->map_wall_set[level] >= 4) return 0;
+        return csb_v1_fmtowns_stairs_side_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, dungeon->map_wall_set[level],
+            graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    }
     /* F0104/F0635 use the same boot-owned C696 as F0108. Avoid copying
      * the complete graphics data record for every visible pit each frame. */
     return csb_v1_fmtowns_media720_floorpit_layout_origin(
@@ -63459,12 +63470,18 @@ static int m11_sample_viewport_cell_for_wall_face(
              * the side that faces the corridor the party is in.
              * We compute the approach direction from relative position. */
             int viewDir = state->world.party.direction;
-            /* For side walls: if the wall is to the left (relSide < 0),
-             * approach from the right side; adjust viewDir accordingly */
-            if (relSide < 0) {
-                viewDir = (viewDir + 3) & 3; /* turn left = approach from right */
+            /* The F0107 caller owns the wall face.  The side of a view
+             * column alone cannot distinguish its side panel from its
+             * front panel.  Preserve the legacy default for non-face
+             * callers, which only request a cell summary. */
+            if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                wallFaceRelativeDirection >= -1 &&
+                wallFaceRelativeDirection <= 1) {
+                viewDir = (viewDir + wallFaceRelativeDirection) & 3;
+            } else if (relSide < 0) {
+                viewDir = (viewDir + 3) & 3;
             } else if (relSide > 0) {
-                viewDir = (viewDir + 1) & 3; /* turn right = approach from left */
+                viewDir = (viewDir + 1) & 3;
             }
 
             /* Front face ornament bit mask per viewing direction.
@@ -63488,11 +63505,18 @@ static int m11_sample_viewport_cell_for_wall_face(
                  * For the front ornament (MEDIA720 I34E path):
                  *   value1_mapY = (mapY+1) * (normalize(dir+2) + 1)
                  * where dir = original direction passed to F0171. */
-                int ornDir = viewDir; /* F0171 receives the viewing direction */
-                int ornMapY = mapY + 1; /* ++P0315_i_MapY from right call */
-                int modDir = ((ornDir + 2) & 3) + 1; /* normalize(++dir twice) + 1 */
-                int ornY = ornMapY * modDir;
-
+                /* F0171:2438-2442 increments direction after the back
+                 * call for each of M551 (right wall), M552 (front wall)
+                 * and M553 (left wall).  The incoming face direction is
+                 * reversed for the two side panels. */
+                int sourceTurn = (viewDir - state->world.party.direction + 2) & 3;
+                if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                    wallFaceRelativeDirection >= -1 &&
+                    wallFaceRelativeDirection <= 1) {
+                    sourceTurn = wallFaceRelativeDirection + 2;
+                }
+                int ornY = (mapY + 1) *
+                    (((state->world.party.direction + sourceTurn) & 3) + 1);
                 /* F0170 also receives off-map viewport coordinates. Multiply
                  * instead of shifting a possibly negative signed value. */
                 unsigned int v1 = (unsigned int)(2000 + (mapX * 32) + ornY);
@@ -71228,7 +71252,20 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
          * a nearer side square is closed; the nearer panel supplies the
          * source overpaint.  The side-lane-open gate is for floor/content
          * passes only, not for wall material. */
-        if (!m11_sample_viewport_cell(state, spec.relForward, spec.relSide, &cell)) {
+        /* F0116..F0124 select M551 for the right face, M553 for
+         * the left face and M552 for the front.  The sampler's direction
+         * is the direction looking into that face. */
+        int faceDirection = 0;
+        switch (spec.viewWallIndex) {
+        case 0: case 5: case 10: case 13: faceDirection = -1; break;
+        case 1: case 6: case 11: case 14: faceDirection = 1; break;
+        default: break;
+        }
+        if (!(m11_dm1_pc34_ornament_arithmetic(state)
+                  ? m11_sample_viewport_cell_for_wall_face(
+                        state, spec.relForward, spec.relSide, faceDirection, &cell)
+                  : m11_sample_viewport_cell(
+                        state, spec.relForward, spec.relSide, &cell))) {
             continue;
         }
         if (cells && spec.relForward == 1 && spec.relSide == 0) {
