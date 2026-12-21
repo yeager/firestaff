@@ -2777,3 +2777,11 @@ verification beyond these handoffs.
 
 The selected JP collision scan now reaches the $4578 helper return.
 Native cold startup and interactive movement still require further work.
+
+The JP collision helper has a source-qualified restore and timed transfer
+through $4622. The regional startup bridges continue the US $DBB6/$DBC6
+far route to $D1F2 and the JP $B95B bitmap tail. Interactive native
+movement and persistent save and reload remain to be verified.
+
+The selected JP timed far helper continues through $C554. The US
+startup path now executes the $D1F2 inline helper through $D1F6.

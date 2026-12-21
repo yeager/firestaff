@@ -9176,3 +9176,12 @@ does not switch to a neighboring copy.
 - Restore CSB Amiga D1L door placement and clipping.
 - Preserve the spacing column in CSB Amiga message glyphs.
 - Restore CSB Amiga D1R door placement and replace overlapping ENDA audio cues on the same playback pair.
+
+## 2026-12-21 — native helper and startup handoffs
+
+Extend the selected JP collision helper through the timed transfer to
+$4622. Qualify the US startup far route and JP bitmap tail with live
+source state. Cold native movement remains under verification.
+
+Extend the JP collision helper through the far return to $C554 and the
+US startup inline helper through $D1F6. Cold movement remains unverified.

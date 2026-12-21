@@ -386,4 +386,54 @@ static inline bool lub_wait_clip_sub_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* The selected $DB93 call returns to the $DBC6 exit with the same
+ * $457D frame and the descriptor-selected MPR3/MPR4 pair. */
+static inline bool lub_wait_clip_exit_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *cpu)
+{
+ if(!cpu || cpu->sp!=0xeeu || cpu->pc<0xdbc6u || cpu->pc>0xdbe7u)
+  return false;
+ TheronV1ColdCpu outer=*cpu; outer.pc=0xdb98u;
+ return lub_wait_clip_post_frame(b,&outer);
+}
+static inline bool lub_wait_clip_exit_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={
+  0xa5,0xb9,0x29,0x80,0xf0,0x16,0xa9,0x01,0xa6,0xbb,0x20,0xaf,0xd6,
+  0x20,0xe3,0x45,0x85,0x6c,0xa5,0xba,0xf0,0x06,0xa5,0xb9,0x09,0x40,
+  0x85,0xb9,0xa6,0xbb,0x9e,0x70,0x29,0x60};
+ if(!cycles || !lub_wait_clip_exit_frame(b,cpu)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lub_eq(b,(uint16_t)(0xdbc6u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t lo,hi;
+ switch(c.pc) {
+ case 0xdbc6: case 0xdbd8: case 0xdbdc:
+  if(!lub_r(b,c.pc==0xdbd8u?0x20bau:0x20b9u,&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=2; n=4; break;
+ case 0xdbc8: c.a&=0x80u; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbca: case 0xdbda:
+  c.pc=(c.p&2u)?(c.pc==0xdbca?0xdbe2u:0xdbe2u):(uint16_t)(c.pc+2u);
+  n=(c.p&2u)?4:2; break;
+ case 0xdbcc: c.a=1; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbce: case 0xdbe2:
+  if(!lub_r(b,0x20bb,&c.x)) return false;
+  lub_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xdbd6: if(!lub_w(b,0x206c,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0xdbde: c.a|=0x40u; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xdbe0: if(!lub_w(b,0x20b9,c.a)) return false;
+  c.pc+=2; n=4; break;
+ case 0xdbe4: if(!lub_w(b,(uint16_t)(0x2970u+c.x),0)) return false;
+  c.pc+=3; n=5; break;
+ case 0xdbe7:
+  if(!lub_r(b,0x21ef,&lo) || !lub_r(b,0x21f0,&hi) ||
+     (lo|((unsigned)hi<<8))!=0x457du) return false;
+  c.sp+=2; c.pc=0x457e; n=7; break;
+ /* $DBD0 and $DBD3 require separate callee ownership. */
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 #endif

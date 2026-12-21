@@ -9115,7 +9115,10 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         /* The selected zero-size TII writes main RAM, with no VDC steal. */
         t->phase=2;
         unsigned dst_bank=b->mpr[t->dst>>13];
-        bool memory_tii=t->mode==2u && (t->dst==0x20a7u ||
+        bool postwait_tii=t->mode==2u && t->cpu.pc==0xc51fu &&
+            t->src==0x292bu && t->dst==0x292eu && t->len==3u &&
+            b->mpr[1]==0xf8u && b->mpr[2]==0x68u && b->mpr[6]==0x6eu;
+        bool memory_tii=t->mode==2u && (postwait_tii || t->dst==0x20a7u ||
             (dst_bank>=0x68u && dst_bank<=0x87u));
         /* The low-US clip's TAI copies mapped memory into main RAM.
          * Neither side accesses the VDC, so there is no VDC wait. */

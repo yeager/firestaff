@@ -201,26 +201,31 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
          pair(b,c->core.sp,loop_depth,0xdb3cu) ||
          pair(b,c->core.sp,loop_depth,0xdb43u) ||
          pair(b,c->core.sp,loop_depth,0xdb97u) ||
+         pair(b,c->core.sp,loop_depth,0xdbbau) ||
          pair(b,c->core.sp,loop_depth,0xdbd7u));
     if(low_loop) {
         uint16_t call=pair(b,c->core.sp,loop_depth,0xdb19u)?0xdb15u:
             pair(b,c->core.sp,loop_depth,0xdb3cu)?0xdb38u:
             pair(b,c->core.sp,loop_depth,0xdb43u)?0xdb3fu:
-            pair(b,c->core.sp,loop_depth,0xdbd7u)?0xdbd3u:0xdb93u;
+            pair(b,c->core.sp,loop_depth,0xdbd7u)?0xdbd3u:
+            pair(b,c->core.sp,loop_depth,0xdbbau)?0xdbb6u:0xdb93u;
         static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
             0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
-        const uint8_t code[]={0x20,0xe3,0x45,call==0xdbd3u?0x85:call==0xdb3fu?0x3f:call==0xdb93u?0xb6:0x99,
-            call==0xdbd3u?0x6c:call==0xdb3fu?0x91:call==0xdb93u?0x08:0x0a};
+        const uint8_t code[]={0x20,0xe3,0x45,call==0xdbb6u?0xf2:call==0xdbd3u?0x85:call==0xdb3fu?0x3f:call==0xdb93u?0xb6:0x99,
+            call==0xdbb6u?0x91:call==0xdbd3u?0x6c:call==0xdb3fu?0x91:call==0xdb93u?0x08:0x0a};
         if(mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
            ((mpr[3]<0x68 || mpr[3]>0x87) &&
-            (call!=0xdb93u || mpr[3]!=(uint8_t)(
+            ((call!=0xdb93u && call!=0xdbb6u) || mpr[3]!=(uint8_t)(
                 b->peek(b->context,0x2000)+b->peek(b->context,0x209f)) ||
              mpr[4]!=(uint8_t)(mpr[3]+1u))) || mpr[7]!=0 ||
-           (mpr[6]!=(off<=3?(call==0xdb3fu?0x6cu:call==0xdbd3u?0x6bu:0x6au):0x6au) &&
+           (mpr[6]!=(off<=3?((call==0xdb3fu || call==0xdbb6u)?0x6cu:call==0xdbd3u?0x6bu:0x6au):0x6au) &&
             !(off<=3 && call==0xdb93u && mpr[6]==0x69u)) ||
            c->core.sp!=(off<=2?0xebu:0xecu) ||
            (off<=2 && b->peek(b->context,stack(c->core.sp,1))!=0x6a))
             return THERON_START_FRET_INVALID;
+        if(call==0xdbb6u &&
+           (mpr[3]!=(uint8_t)(b->peek(b->context,0x2000)+b->peek(b->context,0x209f)) ||
+            mpr[4]!=(uint8_t)(mpr[3]+1u))) return THERON_START_FRET_INVALID;
         for(unsigned i=0;i<sizeof outer;i++)
             if(b->peek(b->context,(uint16_t)(0x21efu+i))!=outer[i])
                 return THERON_START_FRET_INVALID;

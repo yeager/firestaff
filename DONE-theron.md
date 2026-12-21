@@ -17387,3 +17387,10 @@ The selected JP scan uses the live position arrays and collision flags.
 The authentic trace compares 256 transitions through the $D1B7 return
 to $4578, including CPU, mapper, main RAM and final physical CD RAM.
 The strict cold replay remains partial and has no position changes.
+
+The JP $4578 restore and timed transfer now have a source owner through
+$4622. The US $DBB6/$DBC6 far route and JP $B95B bitmap tail have
+source-qualified startup handoffs. Integrated verification is pending.
+
+The JP far helper now returns from $4622 through $C554 with a timed
+memory transfer. The US $D1F2 inline helper returns to $D1F6.

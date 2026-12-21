@@ -4270,3 +4270,10 @@ keyboard and mouse and the resulting position changes.
 Continue the JP $4578 helper return and the alternate scan branches.
 Verify the remaining regional startup handoffs and native movement from
 a cold launch with keyboard and mouse.
+
+Continue from JP $4622 and the US $D1F2 startup handoff. Verify native
+movement and game-driven persistent save and reload from a cold launch
+with keyboard and mouse.
+
+Continue from JP $C554 and US $D1F6. Verify native movement and
+game-driven save and reload after the remaining source handoffs.

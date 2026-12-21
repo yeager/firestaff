@@ -197,3 +197,18 @@ Set `FIRESTAFF_THERON_POSTD1B7_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The post-$D17E test also discovers the
 collision scan return comparison when this directory is configured.
 The comparison covers 256 transitions through $D1B7 to $4578.
+
+## Timed helper after the collision scan
+
+Apply the post-$4578 diagnostic after the post-$D1B7 diagnostic.
+Set `FIRESTAFF_THERON_POST4578_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The post-$D17E test discovers the comparison.
+It checks 273 transitions through the mapper restore and timed transfer
+to $4622 against the captured CPU, mapper and memory state.
+
+## Far helper return
+
+Apply the post-$4622 diagnostic after the post-$4578 diagnostic.
+Set `FIRESTAFF_THERON_POST4622_CAPTURE_DIR` to the private directory
+containing `probe3.bin`. The post-$D17E test discovers the comparison.
+It checks 296 transitions through the timed transfer and far return to $C554.
