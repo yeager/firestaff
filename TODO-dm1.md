@@ -7397,6 +7397,22 @@ the bounded Katana kite left it at HP113, fallback spells/melee reduced it to
 HP67, and IAIDO died at tick18808. The temporary route probe was reverted.
 This establishes a combat tactic gap, not an engine parity defect or a safe
 food route.
+A read-only Rockpile tactic review and temporary live C04 occupancy trace
+show why the current kite does not bypass it: the group stays at `(26,28)`
+through early Katana hits, then vacates that square but occupies `(26,30)` or
+`(27,30)` while the party circles `(27..30,29..30)`. The current greedy score
+never establishes a source-passable path to `(26,28)`; the trace was reverted.
+Another isolated experiment rested WUUF to stamina400 before the route and
+lost IAIDO even earlier, at tick18711. Longer initial REST is not a proven
+solution. A deliberate lure through the side loop or safe ranged attack
+remains to be verified against live source movement and attack receipts.
+An earlier assisted original-media route reached the same first supply with
+Rockpile29 alive at `(26,27)` HP132, so a northward vacancy is a genuine
+observed route state. A temporary normal-resource probe instead waited at
+`(26,29)` facing its original `(26,28)` position. Through tick18162 the
+Rockpile never vacated; it struck IAIDO twice, killing him at tick18163.
+Waiting adjacent for that northward move is not safe on this replay. The
+diagnostic controller was reverted.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
