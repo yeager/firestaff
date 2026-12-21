@@ -159,6 +159,32 @@ static int capture_hud_preserves_other_pixels(const Nexus_Viewport *viewport)
     return 1;
 }
 
+static int capture_leader_cycle_redraw(Nexus_V1_Engine *engine)
+{
+    Nexus_V1_Vdp2SceneFrame *before;
+    int leader, ok = 0;
+    if (!engine || !nexus_viewport_source_scene_ready(engine->viewport)) return 0;
+    before = malloc(sizeof(*before));
+    if (!before) return 0;
+    leader = engine->champions.leader_index;
+    *before = *engine->viewport->source_scene->frame;
+    if (nexus_v1_champion_cycle_leader(&engine->champions) < 0 ||
+        !nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+    nexus_v1_tick(engine);
+    if (!nexus_viewport_source_scene_ready(engine->viewport) ||
+        nexus_viewport_hud_changed(engine->viewport, engine) ||
+        !memcmp(before, engine->viewport->source_scene->frame, sizeof(*before)) ||
+        !capture_hud_preserves_other_pixels(engine->viewport)) goto done;
+    if (nexus_v1_champion_cycle_leader_previous(&engine->champions) != leader ||
+        !nexus_viewport_hud_changed(engine->viewport, engine)) goto done;
+    nexus_v1_tick(engine);
+    ok = nexus_viewport_source_scene_ready(engine->viewport) &&
+        !nexus_viewport_hud_changed(engine->viewport, engine);
+done:
+    free(before);
+    return ok;
+}
+
 typedef struct {
     Nexus_V1_DgnStructure3Vector vertices[CAP], normals[CAP], camera[CAP];
     Nexus_V1_DgnStructure3Face faces[CAP];
@@ -3346,6 +3372,7 @@ int main(int argc, char **argv)
                                                                                             if (!nexus_viewport_source_scene_ready(native->viewport) ||
                                                                                                 !capture_hud_preserves_other_pixels(native->viewport)) return 286;
                                                                                         }
+                                                                                        if (!capture_leader_cycle_redraw(native)) return 287;
                                                                                         nexus_v1_launcher_shutdown();
                                                                                     }
                                                                                 }
