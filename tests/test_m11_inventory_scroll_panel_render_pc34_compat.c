@@ -444,6 +444,34 @@ static void test_inventory_draw_blits_source_open_scroll_panel_pixels(void) {
     ASSERT_TRUE(framebuffer_matches_open_scroll_panel_pixels(&state, framebuffer),
                 "action-hand scroll render blits source C023 open-scroll panel into C101");
 
+    /* F0340 centers using F0645's 6*n-1 width, so a three-glyph line
+     * begins at 163-8, not 163-9. Compare the actual source font raster
+     * for both lines, including its opaque spacing column. */
+    if (state.assetLoader.fileState && !state.assetLoader.legacyDm1 &&
+        !state.assetLoader.atariStDm1 && state.originalFontAvailable) {
+        static const unsigned char glyphs[2][3] = {{15, 14, 5}, {20, 23, 15}};
+        int vx = 0, vy = 0, vw = 0, vh = 0;
+        int line, glyph, row, col, mismatches = 0;
+        ASSERT_TRUE(M11_GameView_GetViewportRect(&vx, &vy, &vw, &vh),
+                    "scroll raster viewport is available");
+        for (line = 0; line < 2; ++line) {
+            for (glyph = 0; glyph < 3; ++glyph) {
+                for (row = 0; row < 6; ++row) {
+                    for (col = 0; col < 6; ++col) {
+                        int fontX = glyphs[line][glyph] * M11_FONT_CHAR_CELL_WIDTH +
+                                    M11_FONT_X_OFFSET + col;
+                        int expected = M11_Font_GetPixel(&state.originalFont,
+                                                         fontX, row) ? 0 : 15;
+                        int x = vx + 155 + glyph * 6 + col;
+                        int y = vy + 82 + line * 7 + row;
+                        if (framebuffer[y * 320 + x] != expected) ++mismatches;
+                    }
+                }
+            }
+        }
+        ASSERT_EQ(mismatches, 0, "F0340 centers both lines using F0645 width");
+    }
+
     M11_AssetLoader_Shutdown(&state.assetLoader);
 }
 

@@ -1,3 +1,12 @@
+## DOS inventory champion name
+
+The selected champion's full name is drawn after the inventory panel
+using RECT_553 and the source event-hero and pending-recruit color state.
+The new original-media M11 test checks the glyph and shadow pixels.
+The changed translation units passed syntax checks on trv2, and the
+event-state accessor passed a focused test. The complete original-media
+frame test remains to be run with a current linked runtime.
+
 ## Selected hero stat text raster
 
 The local-stat pass now draws the six source glyph rows at their native

@@ -2734,6 +2734,76 @@ done:
     return ok;
 }
 
+static int dos_inventory_name_pixels(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile, uint8_t *framebuffer)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    const uint8_t *font = NULL;
+    uint8_t colors[16], mask[7][175] = {{0}};
+    uint32_t hash = 0;
+    char name[30] = {0};
+    size_t n = 0;
+    int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    int checked = 0, event_hero, next_champion;
+    if (!view || !profile || !framebuffer || !view->inventoryPanelActive ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion) ||
+        champion < 0 || !dm2_v1_runtime_get_source_hero_state(
+            (uint8_t)champion, &hero) ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &hash) || !hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_action_table(profile, &actions)) return 0;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16u, 0u, -1, -1)) return 0;
+    for (size_t i = 0; i < sizeof(hero.name1) && hero.name1[i]; ++i)
+        name[n++] = hero.name1[i];
+    if (!n) return 0;
+    if (hero.name2[0] != ',' && hero.name2[0] != ';' &&
+        hero.name2[0] != '-') name[n++] = ' ';
+    for (size_t i = 0; i < sizeof(hero.name2) && hero.name2[i]; ++i)
+        name[n++] = hero.name2[i];
+    for (size_t i = 0; i < n; ++i)
+        if ((uint8_t)name[i] >= 128u) return 0;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 0x229u, (int)n * 6 - 1, 5, &rect)) return 0;
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t i = 0; i < n; ++i)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col)
+                    if (font[row * 128 + (uint8_t)name[i]] & (0x10u >> col))
+                        mask[row + (pass < 2)][i * 6 + col + (pass == 1)] =
+                            pass < 2 ? 1u : 2u;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (next_champion != 0) {
+        for (int y = -1; y < 6; ++y)
+            for (int x = -1; x < (int)n * 6; ++x) {
+                int px = rect.x + x, py = rect.y + y;
+                if (y >= 0 && x >= 0 && mask[y][x]) continue;
+                if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                    py >= M11_FB_HEIGHT ||
+                    framebuffer[py * M11_FB_WIDTH + px] != colors[1])
+                    return 0;
+            }
+    }
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < (int)n * 6 + 1; ++x) {
+            int px = rect.x + x, py = rect.y + y;
+            int foreground = champion == event_hero && next_champion == 0
+                ? 9 : 15;
+            if (!mask[y][x]) continue;
+            if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                py >= M11_FB_HEIGHT ||
+                framebuffer[py * M11_FB_WIDTH + px] !=
+                    colors[mask[y][x] == 2 ? foreground : 0]) return 0;
+            ++checked;
+        }
+    return checked > 0;
+}
+
 static int dos_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     uint8_t *framebuffer)
@@ -2754,6 +2824,10 @@ static int dos_inventory_item_click_roundtrip(
     if (champion < 0 || champion >= 4) {
         fputs("DM2 DOS CHARSHEET shortcut did not select source inventory owner\n",
               stderr);
+        return 0;
+    }
+    if (!dos_inventory_name_pixels(view, profile, framebuffer)) {
+        fputs("FAIL: DM2 DOS selected champion full-name raster\n", stderr);
         return 0;
     }
     held_before = dm2_v1_runtime_get_leader_hand_object();

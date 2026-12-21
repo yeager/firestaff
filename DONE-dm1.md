@@ -1,3 +1,10 @@
+## PC34 scroll centering
+
+The PC scroll raster now centers using the source F0645 width of 6*n-1
+for nonempty lines. A focused original-font raster comparison passed
+with zero mismatched pixels and reproduced 55 mismatches before the fix.
+Full interactive M11 frame comparison remains open.
+
 ## PC message wrapping and scroll centering
 
 F20E message scanning now uses the available pixel width and preserves

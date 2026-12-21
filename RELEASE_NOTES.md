@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Center DM1 PC scroll text using the source glyph width.
+
+- Draw the selected DM2 DOS inventory champion’s full name with source-owned colors.
+
 - Correct the six-row raster and baseline of selected DM2 hero stat text.
 
 - Preserve the next CSB FM Towns English message when the previous one ends at the right edge.

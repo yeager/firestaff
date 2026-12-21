@@ -30125,6 +30125,17 @@ int dm2_v1_runtime_get_source_leader_champion_index(void)
     return hero;
 }
 
+int dm2_v1_runtime_get_inventory_name_source_state(
+    int *out_event_hero, int *out_next_champion)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_event_hero || !out_next_champion || !rt->source_party_valid ||
+        !rt->session_snapshot_valid) return 0;
+    *out_event_hero = rt->source_event_hero_index;
+    *out_next_champion = rt->source_next_champion_number;
+    return 1;
+}
+
 int dm2_v1_runtime_select_leader_at_position(int relative_position)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

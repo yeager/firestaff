@@ -1910,6 +1910,10 @@ int dm2_v1_runtime_click_inventory_eye(void);
 int dm2_v1_runtime_get_inventory_eye_champion_index(void);
 /* Source eventqueue leader, or -1 when no living champion owns that role. */
 int dm2_v1_runtime_get_source_leader_champion_index(void);
+/* Read the event-queue hero and pending-recruit number used by the source
+ * inventory name. The event index is independent of dirty hero flags. */
+int dm2_v1_runtime_get_inventory_name_source_state(
+    int *out_event_hero, int *out_next_champion);
 /* Select the living champion at a source-relative formation position as leader. */
 int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the
