@@ -79155,6 +79155,7 @@ set_tests_properties(nexus_v1_scene_vertex PROPERTIES LABELS "nexus;projection")
 add_executable(test_nexus_v1_scene_screen
     tests/test_nexus_v1_scene_screen.c
     src/nexus/nexus_v1_scene_screen.c
+    src/nexus/nexus_v1_scene_depth_bucket.c
     src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c
 )
@@ -79167,6 +79168,7 @@ add_executable(test_nexus_v1_scene_project_mesh
     src/nexus/nexus_v1_scene_project_mesh.c
     src/nexus/nexus_v1_scene_face_flags.c
     src/nexus/nexus_v1_scene_screen.c
+    src/nexus/nexus_v1_scene_depth_bucket.c
     src/nexus/nexus_v1_scene_vertex.c
     src/nexus/nexus_v1_face_visibility.c
 )
