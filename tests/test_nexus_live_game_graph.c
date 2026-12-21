@@ -26,6 +26,36 @@ static uint32_t read_be32(const uint8_t *p)
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
+static unsigned read_be16(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static int check_type12_catalog(const uint8_t *dgn_bytes, size_t size)
+{
+    size_t start, table, records, meshes;
+    unsigned counts[3], mesh_count;
+    if (size < 32u) return 0;
+    start = (size_t)read_be16(dgn_bytes + 12) * 2048u;
+    meshes = (size_t)read_be16(dgn_bytes + 28) * 2048u;
+    if (start > size || size - start < 0x38u || meshes > size || size - meshes < 4u) return 0;
+    table = start + read_be32(dgn_bytes + start + 0x34);
+    if (table > size || size - table < 16u) return 0;
+    for (unsigned i = 0; i < 3; ++i) counts[i] = read_be16(dgn_bytes + table + 4 + i * 2);
+    records = table + 16u + counts[0] * 8u + counts[1] * 12u;
+    mesh_count = read_be32(dgn_bytes + meshes);
+    if (records > size || (size_t)counts[2] * 16u > size - records) return 0;
+    for (unsigned i = 0; i < counts[2]; ++i) {
+        const uint8_t *record = dgn_bytes + records + i * 16u;
+        uint32_t index;
+        if (record[0] != 0x12u) return 0;
+        if ((record[9] & 0x60u) == 0x60u &&
+            (!nexus_v1_structure1f12_mesh_index(record, mesh_count, &index) ||
+             index != record[(record[9] & 8u) ? 7u : 6u])) return 0;
+    }
+    return 1;
+}
+
 static int check_projections(const uint32_t *addresses, size_t count, uint32_t directory)
 {
     const int32_t identity[12] = {65536,0,0,0,0,65536,0,0,0,0,65536,0};
@@ -89,7 +119,7 @@ int main(int argc, char **argv)
             ((uint32_t)level_data[0x11] << 16) + ((uint32_t)level_data[0x12] << 8) +
             level_data[0x13];
         if (!nexus_v1_title_scene_directory_base(level_data, size, 0x06010000u, &directory) ||
-            directory != expected) return 7;
+            directory != expected || !check_type12_catalog(level_data, size)) return 7;
         /* LEV08 contains two references to a canonical cell without bit 7. */
         if (size == 303104u) {
             size_t start = (((size_t)level_data[12] << 8) | level_data[13]) * 2048u;
@@ -114,7 +144,7 @@ int main(int argc, char **argv)
         uint8_t temporary[24] = {0};
         Nexus_V1_FloorTexturePosition position;
         Nexus_V1_FloorTextureCache cache;
-        uint32_t parent;
+        uint32_t parent, mesh_index;
         if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
             !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
             !nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
@@ -122,7 +152,8 @@ int main(int argc, char **argv)
                 1, parent, temporary, 24, 40, &position)) return 14;
         for (unsigned j = 0; j < 3; ++j)
             if ((uint32_t)position.xyz[j] != read_be32(ram + 0x6769c + 12 + j * 4)) return 15;
-        if (read_be32(ram + 0x6769c + 24) != 0x0606a564u ||
+        if (!nexus_v1_structure1f12_mesh_index(ram + 0x650a4, 65, &mesh_index) ||
+            mesh_index != 39u || read_be32(ram + 0x6769c + 24) != 0x0606a564u ||
             !nexus_v1_structure1f12_ground_cache(temporary, &cache) ||
             read_be32(ram + 0x6a56c) != 0x0606a58cu ||
             read_be32(ram + 0x6a574) != 0x0606a5bcu ||

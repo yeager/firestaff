@@ -164,6 +164,18 @@ static void store16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)value;
 }
 
+int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_count,
+    uint32_t *index)
+{
+    unsigned selector;
+    if (!record || !index || record[0] != 0x12u || (record[9] & 0x60u) != 0x60u)
+        return 0;
+    selector = record[(record[9] & 8u) ? 7u : 6u];
+    if (selector == 255u || selector >= mesh_count) return 0;
+    *index = selector;
+    return 1;
+}
+
 int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
 {

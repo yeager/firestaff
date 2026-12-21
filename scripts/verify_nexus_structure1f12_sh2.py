@@ -94,7 +94,8 @@ def main():
             machine = Type12Machine(ram)
             if variant is not None:
                 # Exercise the alternate selector and signed offset branches.
-                for offset, value in ((4, 0x80), (5, 0x7f), (7, 0x7f), (9, variant)):
+                for offset, value in ((4, 0x80), (5, 0x7f), (7, 0x7f), (9, variant),
+                                      (10, 0x14), (11, 0x50)):
                     machine.write(address + offset, 1, value)
                 machine.write(0x06049b0a, 2, 0xffe0)
                 machine.write(machine.read(0x06064630, 4), 2, 0x7fff)

@@ -50,6 +50,11 @@ int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
  * whose word at +20 is zero. Unsupported kinds leave the output unchanged. */
 int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+
+/* Resolve a kind-three type-0x12 record to its Structure3 directory index.
+ * A selector of 255 follows a different path and is rejected. */
+int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_count,
+    uint32_t *index);
 /* Resolve the slot and resource offsets in an authenticated 1 MiB high
  * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
 int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
