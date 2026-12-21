@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Limit DM1 and CSB chained movement to the source's 99 processed squares.
+
 - Apply the native DOS squad gray overlay while sleeping, using the source rectangle and palette.
 
 - Flip DM1 PC door composites before applying the native special masks.
