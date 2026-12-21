@@ -4287,3 +4287,6 @@ movement and persistent game-driven save and reload from a cold launch.
 
 Continue the JP $C14E clocked copy and its return to $C162. The selected
 slot setup now reaches the copy entry using the captured stack.
+
+Continue the JP $5D4A gateway after the timed copy. Native movement and
+game-driven persistent save and reload still require cold-launch verification.

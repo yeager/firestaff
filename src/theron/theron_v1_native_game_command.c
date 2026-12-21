@@ -1674,7 +1674,7 @@ static bool command_exit_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,
             ++c->pc; n=3;
         } else if (c->pc==0xc156u) {
             if (!pop(b,c,&v)) return false;
-            c->p=(uint8_t)(v&~0x10u); ++c->pc; n=4;
+            c->p=v; ++c->pc; n=4;
         } else {
             if (!pop(b,c,&lo) || !pop(b,c,&hi)) return false;
             c->pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7;
@@ -5804,6 +5804,13 @@ bool theron_v1_native_game_command_us_second_restore_frame(TheronV1SceneColdMapp
 bool theron_v1_native_game_command_postwait_return_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && b->bound && cpu && cycles && cpu->pc==0xc162u) {
+        if ((cpu->p&0x28u) || cpu->sp!=0xe9u || b->mpr[1]!=0xf8u ||
+            b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu ||
+            !word(b,pose_stack(cpu->sp,1),0xc578u) ||
+            !bytes(b,0xc162u,(const uint8_t[]){0x4c,0x4a,0x5d},3)) return false;
+        cpu->pc=0x5d4au; *cycles=4; return true;
+    }
     /* The selected slot calls the copy setup before the next far gateway. */
     if (b && b->bound && cpu && cycles &&
         (cpu->pc==0xc576u || cpu->pc==0xc158u || cpu->pc==0xc15au ||

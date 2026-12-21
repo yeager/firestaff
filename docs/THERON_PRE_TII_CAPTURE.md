@@ -231,3 +231,9 @@ through $C576 against the captured CPU, mapper and memory state.
 Set `FIRESTAFF_THERON_POSTC576_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The comparison checks 452 transitions through
 the $C160 branch to $C14E.
+
+## Selected slot copy return
+
+Set `FIRESTAFF_THERON_POST5D4A_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The comparison checks 457 transitions through
+the clocked $C14F copy and return to $5D4A.

@@ -57,6 +57,7 @@ from test_theron_v1_native_post4622 import NativePost4622Comparison
 from test_theron_v1_native_postc554 import NativePostC554Comparison
 from test_theron_v1_native_postc559 import NativePostC559Comparison
 from test_theron_v1_native_postc576 import NativePostC576Comparison
+from test_theron_v1_native_post5d4a import NativePost5D4AComparison
 
 if __name__ == '__main__':
     if not all(os.environ.get(key) for key in ('THERON_POSTLOOKUP_COMPARE',

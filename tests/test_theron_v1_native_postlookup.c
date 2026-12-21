@@ -49,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576 && final_pc!=0xc14e))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7 && final_pc!=0x4578 && final_pc!=0x4622 && final_pc!=0xc51f && final_pc!=0xc554 && final_pc!=0xc559 && final_pc!=0xc565 && final_pc!=0xc734 && final_pc!=0xc576 && final_pc!=0xc14e && final_pc!=0x5d4a))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -129,9 +129,11 @@ int main(int argc,char **argv)
     if(cpu.pc==final_pc && (final_pc==0xd17eu || final_pc==0xd1b7u || final_pc==0x4578u || final_pc==0x4622u)) boundary=1;
    }
   } else if(phase==11) {
-   if(pc==0xc51fu) {
-    TheronV1NativeLoadedTia transfer={.src=0x292b,.dst=0x292e,.mode=2,
-      .len=3,.ratio=3,.left=51,.cpu=cpu,.active=true};
+   if(pc==0xc51fu || pc==0xc14fu) {
+    bool slot_copy=pc==0xc14fu;
+    TheronV1NativeLoadedTia transfer={.src=slot_copy?0x20ba:0x292b,
+      .dst=slot_copy?0x2036:0x292e,.mode=slot_copy?3:2,
+      .len=slot_copy?2:3,.ratio=3,.left=51,.cpu=cpu,.active=true};
     memcpy(transfer.mpr,bus.mpr,sizeof transfer.mpr);
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
@@ -150,14 +152,17 @@ int main(int argc,char **argv)
     while(result==THERON_NATIVE_TIA_STEP);
     free(vdc);
     if(result!=THERON_NATIVE_TIA_DONE) return fail("postwait TII rejected");
-    cycles=35;
+    cycles=slot_copy?29:35;
+   } else if(pc==0xc14eu || pc==0xc156u || pc==0xc157u) {
+    if(!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) || !cycles)
+     return fail("slot copy return rejected");
    } else if(!theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) || !cycles)
     return fail("postwait return rejected");
    if(pc==0xc554u) {
     if(!theron_v1_native_pose_far_begin(&bus,&cpu,true,&far)) return fail("repeat far begin rejected");
     phase=9;
    }
-   boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u || final_pc==0xc14eu);
+   boundary=cpu.pc==final_pc && (final_pc==0xc554u || final_pc==0xc565u || final_pc==0xc734u || final_pc==0xc576u || final_pc==0xc14eu || final_pc==0x5d4au);
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");

@@ -17406,3 +17406,7 @@ remain separate handoffs.
 The selected JP slot now reaches the $C14E copy entry after its $C160
 branch. A second original-media capture matches 452 transitions through
 the setup, including the live stack and final physical CD RAM.
+
+The JP copy at $C14F is clocked and returns through $C162 to $5D4A.
+An original-media capture matches 457 transitions and final physical CD
+RAM. The shared copy helper preserves the captured processor status.
