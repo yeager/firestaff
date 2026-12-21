@@ -317,7 +317,10 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
     ram[0x97450] ^= 1;
     if (!nexus_v1_title_initial_viewport(dm, 555144, ram, 0x100000, 1) ||
         memcmp(ram + 0x645c8, captured + 0x645c8, 16) ||
-        ram[0x645fc] != 0xff || ram[0x645ff] != 0) goto done;
+        ram[0x645fc] != 0xff || ram[0x645ff] != 0 ||
+        !nexus_v1_title_initial_dispatch(dm, 555144, ram, 0x100000, 1, 0) ||
+        longword(ram + 0x4be28) != 1 || longword(ram + 0x494d4) != 1 ||
+        longword(ram + 0x4be2c) != 0) goto done;
     store_longword(ram + 0x95200, 0x25c00000);
     if (!nexus_v1_scene_title_pool_layout_initialize(dm, 555144, ram, 0x100000, 1) ||
         !nexus_v1_scene_pool_layout_from_work_ram(ram, 0x100000, 1, &pool) ||

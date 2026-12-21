@@ -251,6 +251,7 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
         camera_store_long(staged + 0x95200, UINT32_C(0x25c00000));
     }
     ok = ok && nexus_v1_title_initial_viewport(dm, dm_size, staged, ram_size, 1) &&
+        nexus_v1_title_initial_dispatch(dm, dm_size, staged, ram_size, 1, entry_state) &&
         nexus_v1_scene_title_pool_layout_initialize(dm, dm_size,
             staged, ram_size, 1) &&
         nexus_v1_title_initial_stage_terrain(dm, dm_size, dgn, dgn_size,

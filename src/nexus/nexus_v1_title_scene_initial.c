@@ -1806,6 +1806,21 @@ int nexus_v1_title_scene_initial_constants(const uint8_t *dm, size_t size,
     return 1;
 }
 
+int nexus_v1_title_initial_dispatch(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t entry_state)
+{
+    if (!verified || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_dm_verified(dm, dm_size) ||
+        memcmp(ram + 0x11000, dm + 0x1000, 12)) return 0;
+    /* 06011000..0601100A sets both flags. The caller supplies the
+     * loader's state read at 0601100E. */
+    initial_store_long(ram + 0x4be28, 1);
+    initial_store_long(ram + 0x494d4, 1);
+    initial_store_long(ram + 0x4be2c, entry_state);
+    return 1;
+}
+
 int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified)
 {

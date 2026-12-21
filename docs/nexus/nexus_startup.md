@@ -3721,6 +3721,10 @@ The bootstrap also executes the bounded viewport stores at
 before the signed center calculation. The real-data test compares the
 resulting viewport words with the retained title snapshot. The subsequent
 viewport mode setup remains a separate operation.
+The dispatcher stores its two startup flags at `06011008` and
+`0601100A`. The bootstrap also installs the caller's entry state at
+`0604BE2C`, which the following branch reads. The SH-2 verifier checks
+the flag stores and the captured viewport values.
 
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \

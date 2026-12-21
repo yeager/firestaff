@@ -43,6 +43,11 @@ def main():
                           (0x645d4, 4), (0x645fc, 1), (0x645ff, 1)):
         if machine.read(BASE + offset, width) != int.from_bytes(ram[offset:offset+width], "big"):
             raise ValueError(f"Captured viewport differs at {offset:05x}")
+    dispatch = ViewportMachine(ram)
+    dispatch.run(0x06011000, {0x0601100c})
+    if dispatch.stores != [(0x06011008, 0x0604be28, 4, 1),
+                           (0x0601100a, 0x060494d4, 4, 1)]:
+        raise ValueError("Title dispatcher flag stores differ")
     print("PASS: title viewport SH-2 stores match the retained capture")
 
 

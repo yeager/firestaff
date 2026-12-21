@@ -7,6 +7,9 @@
 /* Apply the viewport stores at 06010FB8..06010FF6. */
 int nexus_v1_title_initial_viewport(const uint8_t *dm, size_t dm_size,
     uint8_t *ram, size_t ram_size, int verified);
+/* Install the supplied entry state and the title dispatcher startup flags. */
+int nexus_v1_title_initial_dispatch(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t entry_state);
 
 typedef struct {
     Nexus_V1_SceneClipBounds bounds;
