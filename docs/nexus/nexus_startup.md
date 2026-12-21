@@ -5581,3 +5581,8 @@ The focused regression covers a zero-depth division after a valid vertex.
 The retail projection comparisons and platform handoff test also exercise
 this path under undefined-behavior sanitization. Frame-time improvement has
 not been benchmarked.
+
+The retail title reducer requires an active Configuration page to belong
+to an active title menu with Configuration selected. Invalid combinations
+are rejected before keyboard or pointer input can alter the state. The
+focused reducer test covers the inconsistent selection and inactive menu.

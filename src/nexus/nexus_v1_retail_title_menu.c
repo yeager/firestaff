@@ -25,6 +25,9 @@ static int retail_title_menu_state_valid(const Nexus_V1_RetailTitleMenuState *st
         state->selection <= NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION &&
         (state->menu_active == 0 || state->menu_active == 1) &&
         (state->configuration_active == 0 || state->configuration_active == 1) &&
+        (!state->configuration_active ||
+         (state->menu_active &&
+          state->selection == NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION)) &&
         state->configuration_row >= NEXUS_V1_RETAIL_CONFIGURATION_MUSIC &&
         state->configuration_row <= NEXUS_V1_RETAIL_CONFIGURATION_EXIT &&
         (state->music_enabled == 0 || state->music_enabled == 1) &&
