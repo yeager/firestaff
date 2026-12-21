@@ -3179,6 +3179,8 @@ facing and invisibility, and the renderer draws those original GDAT pixels
 at the source rectangles. The local DOS-English original-media M11 test
 matches all 194 nontransparent pixels for the one-hero New Game view and all
 776 for the four-hero SKSAVE0 Resume view. The Amiga boot test also passes.
+The New Game formation-click regression verifies that the held figure leaves
+its source rectangle during a drag, using the source's one-based drag slot.
 This verifies the source assets and these two runtime frames; spell/leader
 icons, an aligned full-frame retail comparison, other DOS editions, and the
 photographed New Game dungeon scene remain unverified.

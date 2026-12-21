@@ -12840,6 +12840,7 @@ static int dm2_v1_render_dos_squad_figures(
         s->asset_loader->big_endian || !s->asset_profile ||
         !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
         !s->hud_party.dos_invisibility_source_bound ||
+        !s->hud_party.dos_drag_position_source_bound ||
         s->hud_party.dos_party_direction > 3u) return 0;
     memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
     prior_hash = s->active_asset_palette_hash;
@@ -12866,6 +12867,9 @@ static int dm2_v1_render_dos_squad_figures(
                 DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &raw_size)) continue;
         relative = (hero->dos_party_position + 4 -
                     s->hud_party.dos_party_direction) & 3;
+        /* SkWinCore.cpp:7833 omits the figure currently carried by the
+         * formation cursor (_4976_5dbc is one-based relative position). */
+        if (relative + 1 == s->hud_party.dos_drag_position) continue;
         direction = (hero->dos_absdir + 4 -
                      s->hud_party.dos_party_direction) & 3;
         frame = direction + (s->hud_party.dos_invisibility ? 4 : 0);

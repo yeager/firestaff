@@ -1134,6 +1134,8 @@ typedef struct DM2_V1_HudPartyState {
     uint8_t dos_party_direction;
     int dos_invisibility_source_bound;
     uint8_t dos_invisibility;
+    int dos_drag_position_source_bound;
+    uint8_t dos_drag_position;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
     uint8_t amiga_invisibility;

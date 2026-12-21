@@ -5402,6 +5402,8 @@ squad-position backdrop and living-hero formation figures now match original
 GDAT in New Game and SKSAVE0 Resume, as recorded in DONE-dm2.md. Implement
 the remaining spell/leader icons, then compare the complete M11
 Resume frame against the original DOS executable capture.
+SKProject `DRAW_SQUAD_POS_INTERFACE` also draws enchantment aura frames,
+speed jitter and a sleeping gray overlay; those DOS effects remain open.
 This saved-game HUD finding does not identify the cause of the
 reported New Game dungeon artifacts.
 

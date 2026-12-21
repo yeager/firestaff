@@ -17000,6 +17000,15 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.dos_party_direction = (uint8_t)(party_direction & 3);
     hud.dos_invisibility_source_bound = hud.dos_squad_route_valid;
     hud.dos_invisibility = rt->source_savegames1[2];
+    hud.dos_drag_position_source_bound = hud.dos_squad_route_valid &&
+        (!rt->source_drag_in_progress ||
+         (rt->source_drag_position >= 0 &&
+          rt->source_drag_position <= 3));
+    /* Formation callbacks store a zero-based relative slot; SKProject
+     * _4976_5dbc (SkWinCore.cpp:38922) is zero when idle and one-based
+     * while dragging. */
+    hud.dos_drag_position = rt->source_drag_in_progress
+        ? (uint8_t)(rt->source_drag_position + 1) : 0u;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
     hud.amiga_invisibility_source_bound = hud.amiga_squad_route_valid;
     hud.amiga_invisibility = rt->source_savegames1[2];

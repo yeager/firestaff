@@ -5095,6 +5095,8 @@ int main(int argc, char **argv)
         int target_relative = -1;
         int hero_index = -1;
         int slot;
+        DM2_V1_InterfaceRect dragged_figure_rect;
+        uint8_t figure_before[17 * 17];
 
         for (int i = 0; i < hero_count && i < DM2_MAX_HEROES; ++i) {
             DM2_V1_RuntimeSourceHeroStateReceipt candidate;
@@ -5138,6 +5140,21 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                (DM2_V1_BootProfile *)view.dm2BootProfile,
+                (uint16_t)(0x53u + source_relative), 17, 17,
+                &dragged_figure_rect) || dragged_figure_rect.w != 17 ||
+            dragged_figure_rect.h != 17) {
+            fputs("FAIL: DOS formation figure rectangle is unavailable\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        for (int y = 0; y < 17; ++y)
+            memcpy(figure_before + y * 17,
+                framebuffer + (dragged_figure_rect.y + y) * M11_FB_WIDTH +
+                    dragged_figure_rect.x, 17u);
         if (M11_GameView_HandlePointerButton(
                 &view, formation_x[source_relative],
                 formation_y[source_relative], DM1_V1_MOUSE_MASK_LEFT_PC34) !=
@@ -5149,6 +5166,35 @@ int main(int argc, char **argv)
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
+        }
+        {
+            DM2_V1_HudPartyState drag_party;
+            int changed = 0;
+            M11_GameView_Draw(&view, framebuffer,
+                              M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!dm2_v1_runtime_last_hud_party_state(&drag_party) ||
+                !drag_party.dos_drag_position_source_bound ||
+                drag_party.dos_drag_position != source_relative + 1) {
+                fprintf(stderr,
+                    "FAIL: DOS formation drag position is not source-bound (route=%d bound=%d pos=%u expected=%d)\n",
+                    drag_party.dos_squad_route_valid,
+                    drag_party.dos_drag_position_source_bound,
+                    drag_party.dos_drag_position, source_relative + 1);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+            for (int y = 0; y < 17; ++y)
+                for (int x = 0; x < 17; ++x)
+                    changed += figure_before[y * 17 + x] !=
+                        framebuffer[(dragged_figure_rect.y + y) *
+                            M11_FB_WIDTH + dragged_figure_rect.x + x];
+            if (changed < 50) {
+                fprintf(stderr,
+                    "FAIL: DOS dragged squad figure still occupies its slot (%d changed pixels)\n",
+                    changed);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
         }
         if (M11_GameView_HandlePointerButtonRelease(
                 &view, formation_x[target_relative],
