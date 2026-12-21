@@ -815,6 +815,7 @@ int nexus_v1_scene_bootstrap_advance(Nexus_V1_PlatformPhase *phase,
         int wait = nexus_v1_scene_poll_framebuffer(high, high_size, 1);
         if (wait != 1) return wait;
         if (*phase == NEXUS_PLATFORM_WAIT_NBG2_DISABLED) {
+            if (!nexus_v1_scene_reset_platform_sprite_window(high, high_size, 1)) return 0;
             *phase = NEXUS_PLATFORM_BOOTSTRAP_READY;
             return 1;
         }
@@ -864,6 +865,19 @@ int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
         cursor += 12U;
     }
     return 0;
+}
+
+int nexus_v1_scene_reset_platform_sprite_window(uint8_t *high, size_t size, int verified)
+{
+    if (!high || size != 0x100000U || !verified) return 0;
+    /* 06011664 calls 06038A24(0,0,0). Its 06087138 mask is 011C,
+     * setting the control bits, clearing their paired fields and
+     * marking the sprite shadow dirty. */
+    high[0x96193] |= 0x47U;
+    high[0x96195] &= (uint8_t)~0x47U;
+    memset(high + 0x96196U, 0, 6);
+    high[0x961a4] |= 4U;
+    return 1;
 }
 
 int nexus_v1_scene_bootstrap_cd_complete(Nexus_V1_PlatformPhase *phase,

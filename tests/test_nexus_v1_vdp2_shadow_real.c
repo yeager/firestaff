@@ -83,6 +83,11 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-sprite-window-probe")) {
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_reset_platform_sprite_window(ram, sizeof(ram), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) ? 0 : 1;
+    }
     if (argc == 4 && !strcmp(argv[1], "--platform-cd-status-probe")) {
         Nexus_V1_PlatformCdStatus result;
         int32_t first = (int32_t)strtol(argv[2], NULL, 10);

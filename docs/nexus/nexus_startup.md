@@ -5239,3 +5239,8 @@ uses an accepted status from the SH-2 caller test and checks the real
 resource addresses and final layer selection. CD hardware operations,
 CPU interrupt vector setup and the title renderer still require runtime
 integration.
+
+After the ninth wait, the bootstrap projects 06038A24(0,0,0).
+The sprite window reset sets the control fields, clears the paired fields
+and marks the sprite shadow dirty. Four SH-2 comparisons verify the
+result with different initial register values.

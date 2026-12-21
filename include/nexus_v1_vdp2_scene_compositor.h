@@ -268,6 +268,9 @@ int nexus_v1_scene_bind_platform_palettes(uint8_t *high, size_t high_size,
 int nexus_v1_scene_disable_platform_nbg3(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified);
 
+/* Apply the startup sprite window reset at 06038A24(0,0,0). */
+int nexus_v1_scene_reset_platform_sprite_window(uint8_t *high, size_t size, int verified);
+
 /* Disable NBG0, NBG1 or NBG2 at 060388A0 before its VBlank wait. */
 int nexus_v1_scene_disable_platform_background(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, unsigned layer);
