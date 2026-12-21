@@ -2698,17 +2698,19 @@ pixel parity remain unverified.
 ## DOS outer-lane ornament source fixture (2026-12-21)
 
 An original-media query of the unmodified map-0 wall `(2,5)` returns
-WALL_GFX 91, image field 1 for source side 0. The floor party pose
-`(4,8,north)` projects this wall into cell 14. SKProject draws that cell's
-side-0 ornament before querying side -2; the focused DOS fixture verifies
-the first source call's inputs, its loadable WALL_GFX image and its outer-cell
-front rectangle number. The side -2 result and cells 9, 10 and 15
-remain unverified. Firestaff has no outer-lane ornament material path yet,
-so rendered pixels are not verified.
-The subsequent source review found that cell 14's side -2 call reads the
-preceding summary cell's final word (`skguivwp.cpp:6119-6139`), while its
-side-0 call reads cell 14's own summary. This establishes that the two calls
-need distinct source data; it does not establish a rendered side image.
+WALL_GFX 91, image field 1 for relative side 0. The floor party pose
+`(4,8,north)` projects this wall into cell 14. A corrected source trace
+shows that `DRAW_WALL_TILE` calls lateral 0 and -2, which
+`DRAW_WALL_ORNATE` maps to summary slots 5 and 4 (relative sides 2 and 1)
+of the same cell. The focused DOS fixture verifies neither selected slot
+contains image 91. The earlier claim that this pose draws image 91, and the
+claim that lateral -2 aliases the preceding cell, were incorrect. This
+fixture now prevents using its unselected side-0 decoration as evidence of
+outer-lane pixels. The same floor pose projects wall `(6,6)` to source cell
+10; its selected relative side 3 contains WALL_GFX 91 field 1. The authentic
+fixture verifies this source call and that its source-selected right image
+(field 2 when loadable, otherwise mirrored field 0) has a material receipt.
+Its placement and rendered pixels remain open.
 
 ## DOS live Fireball source pixels, 2026-12-20
 

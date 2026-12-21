@@ -1455,20 +1455,17 @@ viewports, then isolate any mismatch by source pass.
 Outer-lane wall ornaments remain unbound. SKProject draws source cells 9,
 10, 14 and 15 through `DM2_DRAW_WALL_TILE`; Firestaff's wall-panel mask
 covers these cells, but its 12-square ornament summary and material plan do
-not. An authenticated DOS map-0 fixture now establishes a concrete case:
-wall `(2,5)` has a source side-0 WALL_GFX 91 image field 1, and floor party
-pose `(4,8,north)` projects that wall to source cell 14. SKProject's
-`table1d7012[14] == 3` invokes this side-0 ornament query before its
-side -2 query. Cell 9 instead queries side -2; its ornament at the nearby
-`(4,7,north)` pose is unverified. No outer-lane ornament pixels are claimed.
-Bind these four cells with their source face values and placement, then
-compare captures before claiming visual parity.
-For source cell 14, SKProject v5 `skguivwp.cpp:6703-6739` invokes
-`DM2_guivp_32cb_15b8(14, 0, 1)` before `(14, -2, 1)`. The latter's
-`ptr1e1044 + 18*cell + 2*side + 2` lookup (`skguivwp.cpp:6119-6139`)
-addresses the preceding summary cell's final word. It cannot be populated
-by repeating cell 14's side-0 query. Reconstruct the adjacent summary slot
-and verify its image variant and clipping before binding the side face.
+not. SKProject v5 `skguivwp.cpp:6119-6139,6703-6739` converts the lateral
+argument to summary slot 4, 5 or 6 before indexing the current cell's
+ornament words. For cell 14 it calls lateral 0 (slot 5, relative side 2),
+then lateral -2 (slot 4, relative side 1). The prior fixture at wall `(2,5)`
+and party `(4,8,north)` found WALL_GFX 91 on relative side 0 (slot 3), which
+neither call selects. The authentic fixture now explicitly checks that
+slots 4 and 5 are empty. At the same floor pose, wall `(6,6)` projects to
+source cell 10, whose lateral +2 call selects relative side 3 and WALL_GFX
+91 field 1. Bind that source-selected face with its image and placement,
+then compare captures before claiming visual parity. Do not copy cell 14's
+slot 3 to another face.
 
 2026-11-01 DM2 Amiga no-game M12 runtime retest at `93c644549`: the local
 `m12_main_menu_runtime_real_media` test passed with

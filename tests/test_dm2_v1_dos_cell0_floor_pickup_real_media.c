@@ -74,12 +74,10 @@ int main(void)
         int head = dm2_v1_dungeon_get_first_thing(dungeon, 0, 2, 5);
         int16_t summary[8] = {0}, index = -1, field = -1;
         DM2_V1_SkprojectQuery0cee1a46Receipt receipt;
-        DM2_V1_WallOrnamentReceipt material;
-        uint16_t position_word = 0u, rect_number = 0u;
-        unsigned position = 12u;
         int cell = -1, pass = -1;
-        /* This unmodified map-0 wall is a reproducible outer-lane source
-         * ornament. The current 12-square renderer plan does not bind it. */
+        /* This unmodified map-0 wall has a side-0 decoration, but the
+         * outer-lane DRAW_WALL_TILE calls consume summary slots 4 and 5.
+         * Neither call selects this side-0 decoration at this pose. */
         if (count != 1 || head < 0 || head == 0xfffe ||
             dm2_v1_dungeon_get_square_type(dungeon, 0, 2, 5) != 0 ||
             dm2_v1_dungeon_get_square_type(dungeon, 0, 4, 8) != 1 ||
@@ -92,23 +90,52 @@ int main(void)
                 2, 5, 0, 4, 8, &cell, &pass) || cell != 14 || pass != 5 ||
             !dm2_v1_viewport_wall_ornament_visible(14, 0))
             goto fail;
-        /* Verify that the source-selected front image and its outer-cell
-         * rectangle exist in the installed DOS archive before a renderer
-         * path can claim to draw this ornament. */
-        if (!dm2_v1_wall_ornament_material_receipt(
-                dm2_v1_boot_asset_loader(profile), 91u, 1u, &material) ||
-            !dm2_v1_asset_load_word_value(
-                dm2_v1_boot_asset_loader(profile),
-                DM2_GDAT_CATEGORY_WALL_GFX, 91u,
-                DM2_V1_WALL_ORNATE_POSITION_FIELD, &position_word))
+        for (int selected_side = 1; selected_side <= 2; ++selected_side) {
+            int16_t selected_summary[8] = {0};
+            int16_t selected_index = -1, selected_field = -1;
+            DM2_V1_SkprojectQuery0cee1a46Receipt selected_receipt;
+            (void)dm2_v1_skproject_query_0cee_1a46_ext_summary(
+                dungeon, (uint16_t)head, 0, (int16_t)selected_side, 0,
+                wall_gfx, count, dm2_v1_boot_asset_loader(profile),
+                selected_summary, &selected_index, &selected_field,
+                &selected_receipt);
+            if (selected_summary[selected_side + 3] != 0 ||
+                selected_index != -1 || selected_field != -1)
+                goto fail;
+        }
+    }
+    {
+        uint8_t wall_gfx[16] = {0};
+        int count = dm2_v1_dungeon_get_map_wall_gfx_list(
+            dungeon, 0, wall_gfx, 16);
+        int head = dm2_v1_dungeon_get_first_thing(dungeon, 0, 6, 6);
+        int16_t summary[8] = {0}, index = -1, field = -1;
+        DM2_V1_SkprojectQuery0cee1a46Receipt receipt;
+        DM2_V1_GdatImageMetadata right_metadata;
+        DM2_V1_WallOrnamentReceipt material;
+        int cell = -1, pass = -1;
+        /* At the same floor pose, cell 10's +2 call selects relative side 3.
+         * This is a source-visible outer-lane ornament, unlike cell 14's
+         * side-0 decoration above. */
+        if (count != 1 || head < 0 || head == 0xfffe ||
+            dm2_v1_dungeon_get_square_type(dungeon, 0, 6, 6) != 0 ||
+            !dm2_v1_viewport_static_object_cell_for_map(
+                6, 6, 0, 4, 8, &cell, &pass) || cell != 10 || pass < 0 ||
+            dm2_v1_skproject_query_0cee_1a46_ext_summary(
+                dungeon, (uint16_t)head, 0, 3, 0, wall_gfx, count,
+                dm2_v1_boot_asset_loader(profile), summary, &index,
+                &field, &receipt) != 1 || !receipt.valid || index != 91 ||
+            field != 1 || ((uint16_t)summary[6] & 0x00ffu) != 91u ||
+            !dm2_v1_viewport_wall_ornament_visible(10, 0))
             goto fail;
-        if ((position_word & 0xffu) != 0u)
-            position = (position_word & 0xffu) <= 25u
-                ? (unsigned)(position_word & 0xffu) - 1u : 25u;
-        if (position >= 25u ||
-            !dm2_v1_wall_ornament_rect_number(
-                14, 0, position, &rect_number) ||
-            rect_number < 3450u || rect_number > 3474u)
+        /* DRAW_WALL_ORNATE selects right image 2 when loadable, otherwise
+         * mirrors side image 0 (SkWinCore.cpp:23319-23339). */
+        int image_field = dm2_v1_asset_load_image_metadata(
+            dm2_v1_boot_asset_loader(profile), DM2_GDAT_CATEGORY_WALL_GFX,
+            91u, 2u, &right_metadata) ? 2 : 0;
+        if (!dm2_v1_wall_ornament_material_receipt(
+                dm2_v1_boot_asset_loader(profile), 91u,
+                (uint8_t)image_field, &material) || !material.valid)
             goto fail;
     }
     /* SKProject skguivwp.cpp:6932-7163 paints type-0 cells through
