@@ -13,8 +13,8 @@ include other placement types and multiple slots at the same cell.
 The source-only entry point remains available for callers
 without a live scene. Both use the same fixed-point transform pipeline.
 The floor group also permits texture-backed records with type `0x82`.
-These remain outside the model graph. LEV08 contains two such source records
-whose texture draw path still needs binding.
+These remain outside the model graph and are submitted in live placement
+order. LEV08 contains two such source records.
 
 The retail title regression checks the captured graph and mutates real
 placement cells to verify that heights follow work RAM. The platform handoff
@@ -228,6 +228,8 @@ scenes. Rendering resolves the binding after building the live graph. A root,
 matrix or schedule mismatch rejects the frame. The order workspace supports
 up to 256 texture entries. The captured New Game integration test exercises
 the automatic path, and the LEV08 test separately checks two ordered textures.
+Session installation and work-RAM updates validate the linked root before
+publishing state. A rejected update preserves the installed scene and frame.
 
 To locate captures with textures inside the scene window, run
 `python3 scripts/find_nexus_floor_texture_frames.py --dgn LEV08.DGN WRAM_HI`.

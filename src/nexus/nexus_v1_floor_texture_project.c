@@ -241,6 +241,19 @@ int nexus_v1_floor_texture_schedule_from_work_ram(const uint8_t *dgn, size_t dgn
     return ok;
 }
 
+int nexus_v1_floor_texture_root_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *output)
+{
+    uint8_t linked[36];
+    uint32_t address;
+    if (!output || !ram || ram_size != 0x100000u ||
+        !nexus_v1_floor_texture_default_parent(dm, dm_size, ram, ram_size, verified, &address) ||
+        !nexus_v1_title_scene_link_root(dm, dm_size, address, linked, sizeof(linked)) ||
+        memcmp(ram + 0x49b10u, linked, sizeof(linked))) return 0;
+    *output = address;
+    return 1;
+}
+
 int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
     const uint8_t *dm, size_t dm_size, const uint8_t *ram, size_t ram_size, int verified,
     const Nexus_V1_SceneWindow *window, const Nexus_V1_TitleSceneTransform *nodes,
@@ -250,17 +263,13 @@ int nexus_v1_floor_texture_bind(const uint8_t *dgn, size_t dgn_size,
 {
     Nexus_V1_FloorTextureBinding result = {0};
     Nexus_V1_SceneNode root, parent;
-    uint8_t linked[36];
     uint32_t address;
     int32_t root_world[12], parent_world[12], view[12];
     size_t count;
-    const size_t root_offset = 0x49b10u;
     if (!verified || !ram || ram_size != 0x100000u || !nodes || node_count < 2u ||
         !camera || !camera_parent || !scene_parent || !binding || (!order && capacity) ||
-        !nexus_v1_floor_texture_default_parent(dm, dm_size, ram, ram_size, verified, &address) ||
-        !nexus_v1_title_scene_link_root(dm, dm_size, address, linked, sizeof(linked)) ||
-        memcmp(ram + root_offset, linked, sizeof(linked)) ||
-        !nexus_v1_scene_node_decode(linked, sizeof(linked), &root) ||
+        !nexus_v1_floor_texture_root_from_work_ram(dm, dm_size, ram, ram_size, verified, &address) ||
+        !nexus_v1_scene_node_decode(ram + 0x49b10u, 36, &root) ||
         !nexus_v1_scene_node_decode(ram + (address - 0x06000000u), 36, &parent) ||
         !nexus_v1_scene_node_transform(&root, dm, dm_size, scene_parent, root_world) ||
         !nexus_v1_scene_node_transform(&parent, dm, dm_size, root_world, parent_world) ||

@@ -2906,6 +2906,17 @@ int main(int argc, char **argv)
                                                                         Nexus_V1_ViewportSceneBinding *installed = viewport.source_scene;
                                                                         static Nexus_V1_Vdp2SceneFrame expected;
                                                                         expected = *installed->frame;
+                                                                        {
+                                                                            int update, install;
+                                                                            work_ram[0x49b10u + 35u] ^= 4u;
+                                                                            update = nexus_v1_gameplay_session_update_from_work_ram(
+                                                                                engine, work_ram, (size_t)bytes, 1);
+                                                                            install = nexus_v1_gameplay_session_install_from_work_ram(
+                                                                                engine, &binding, &seed, work_ram, (size_t)bytes);
+                                                                            work_ram[0x49b10u + 35u] ^= 4u;
+                                                                            if (update || install || viewport.source_scene != installed ||
+                                                                                memcmp(installed->frame, &expected, sizeof(expected))) return 280;
+                                                                        }
                                                                         profile.display = bound_scene.display;
                                                                         profile.raster = bound_scene.raster;
                                                                         profile.packet = bound_scene.packet;

@@ -99,6 +99,11 @@ typedef struct {
     int32_t parent_world[12], camera_view[12];
 } Nexus_V1_FloorTextureBinding;
 
+/* Check the linked retail scene root and resolve the floor texture parent.
+ * Output is unchanged when the snapshot does not contain the supported root. */
+int nexus_v1_floor_texture_root_from_work_ram(const uint8_t *dm, size_t dm_size,
+    const uint8_t *ram, size_t ram_size, int verified, uint32_t *address);
+
 /* Bind the supported retail root and camera to a live graph. The returned
  * render input refers to the binding and caller-owned order storage. Keep both
  * alive and at fixed addresses through rendering. The caller authenticates
