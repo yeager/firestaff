@@ -81,29 +81,34 @@ def main():
     if digest(dm) != DM_HASH:
         raise ValueError("Unexpected retail program")
     probe = str(args.native_probe.resolve())
-    initial = bytearray(subprocess.check_output([probe, "--pool-layout-probe"], input=dm))
+    base = bytearray(subprocess.check_output([probe, "--pool-layout-probe"], input=dm))
     # Replace privileged interrupt-mask instructions in this user-mode harness.
     for address in (0x608d38a, 0x608d39e, 0x608d3a4, 0x608d3fe, 0x608d40a):
         offset = address - 0x06000000
-        initial[offset:offset + 2] = b"\x00\x09"
+        base[offset:offset + 2] = b"\x00\x09"
     with tempfile.TemporaryDirectory(prefix="nexus-pool-video-", dir=args.scratch) as tmp:
         work = Path(tmp)
-        (work / "initial.bin").write_bytes(initial)
         (work / "h.s").write_text(HARNESS)
         (work / "link.ld").write_text(LINKER)
-        subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True, capture_output=True)
-        subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
-                       cwd=work, check=True, capture_output=True)
-        retail = subprocess.check_output([tools[0], "./h"], cwd=work, timeout=15)
-        native = subprocess.check_output([probe, "--pool-video-probe"],
-            input=initial + bytes(0x80000 + 12), timeout=15)
-        if len(retail) != 0x180000 + 12 or len(native) != len(retail):
-            raise ValueError("Unexpected output size")
-        indices = list(range(0xfe000)) + list(range(0x100000, len(retail)))
-        diff = [(hex(i), native[i], retail[i]) for i in indices if native[i] != retail[i]]
-        if diff:
-            raise ValueError(f"Pool video differs at {diff[:20]}")
-    print("PASS: retail pool VDP1 reset and framebuffer bounds match")
+        for first, second in ((None, None), (0, 0), (0x1234, 0x5678),
+                              (0xffff, 0x8000), (0x8000, 0xffff)):
+            initial = base.copy()
+            if first is not None:
+                initial[0x97490:0x97494] = first.to_bytes(2, "big") + second.to_bytes(2, "big")
+            (work / "initial.bin").write_bytes(initial)
+            subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True, capture_output=True)
+            subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
+                           cwd=work, check=True, capture_output=True)
+            retail = subprocess.check_output([tools[0], "./h"], cwd=work, timeout=15)
+            native = subprocess.check_output([probe, "--pool-video-probe"],
+                input=initial + bytes(0x80000 + 12), timeout=15)
+            if len(retail) != 0x180000 + 12 or len(native) != len(retail):
+                raise ValueError("Unexpected output size")
+            indices = list(range(0xfe000)) + list(range(0x100000, len(retail)))
+            diff = [(hex(i), native[i], retail[i]) for i in indices if native[i] != retail[i]]
+            if diff:
+                raise ValueError(f"Pool video {first}/{second} differs at {diff[:20]}")
+    print("PASS: five retail pool VDP1 reset cases match")
     return 0
 
 
