@@ -4487,6 +4487,23 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;
         }
+        /* The inline helper consumes the JSR return, preserving the
+         * selected BSR below its synthetic reverse-gateway frame. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_far_source.jp && !b->startup_low_us_draw_active &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0x4540u && h->cpu.pc<=0x457du &&
+            h->cpu.sp>=0xe1u && h->cpu.sp<=0xe5u &&
+            lus_second_post_frame(&h->bus) &&
+            (gr_word(&h->bus,0x21e6u,0xd184u) || gr_word(&h->bus,0x21e6u,0xd19eu))) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if(!theron_v1_native_game_command_helper_step(&h->bus,&h->cpu,false,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
             !b->startup_far_source.jp && !b->startup_low_us_draw_active &&
             !b->startup_scene_active &&

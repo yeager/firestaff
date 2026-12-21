@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional drawing handoffs
+
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+JP $C247 frame 3380 and US $D1AA frame 3143 with zero position changes.
+The native debug launch passed after restoring the original ZIP files on
+the verification host.
+
 ## 2026-12-21 — validate regional drawing setup
 
 Original-media tests cover JP $C247 and US $4540. Strict replay reaches

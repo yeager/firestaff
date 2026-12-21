@@ -2112,6 +2112,17 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             ram[0x1e5]==0xd1u && ram[0x1e6]==0x84u && ram[0x1e7]==0xd1u);
         assert(rh->cpu.x==0x37u && rh->cpu.a==4u &&
             (route->remaining==21u || route->remaining==84u));
+        n=0;
+        while(rh->cpu.pc!=0xd1aau && n++<200u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            if(r!=THERON_BOOT_BRIDGE_STEP && r!=THERON_BOOT_BRIDGE_FRAME)
+                fprintf(stderr,"selected inline stop %04x sp %02x",rh->cpu.pc,rh->cpu.sp);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<200u && rh->cpu.sp==0xe3u && ram[0x1e4]==0x7du &&
+            ram[0x1e5]==0x45u && ram[0x1e6]==0x84u && ram[0x1e7]==0xd1u);
         assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459a,old_restore_lo));
         assert(theron_v1_scene_cold_bus_write(&rh->bus,0x459e,old_restore_len));
         rh->cpu=saved_cpu; memcpy(ram,saved_all,sizeof saved_all);

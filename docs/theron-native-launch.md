@@ -3,6 +3,10 @@
 ## Current verification status
 
 Original-media tests cover JP $C247 and US $4540. Strict replay reaches
+JP $C247 frame 3380 and US $D1AA frame 3143 with zero position changes.
+Native debug launch passed with the restored original ZIP files.
+
+Original-media tests cover JP $C247 and US $4540. Strict replay reaches
 both addresses at frames 3380 and 3143 respectively, with zero position
 changes.
 
