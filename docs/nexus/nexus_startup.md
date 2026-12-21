@@ -3727,6 +3727,13 @@ the word shifts at `060890ac..060890da`. The title test checks the resulting
 count and shift against the Ymir snapshot. Traversal must subsequently update
 the depth bounds before the renderer context is initialized.
 
+`nexus_v1_scene_context_initialize` resets the depth accumulator after
+the caller has copied the completed bounds to `060970C8/CC`, calculates
+the shift and publishes the renderer pointers. The
+`verify_nexus_title_render_context_sh2.py` verifier runs the bounded retail
+instructions and compares the complete native RAM result for four depth
+inputs. The caller still owns traversal and the bounds-copy boundary.
+
 The bootstrap also executes the bounded viewport stores at
 `06010FB8..06010FF6`. The right and bottom bounds are reduced by six
 before the signed center calculation. The real-data test compares the

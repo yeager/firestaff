@@ -61,8 +61,12 @@ int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
     maximum = (int32_t)signed_word(context_long(ram + 0x970cc));
     base = (int32_t)signed_word(context_long(ram + 0x970d8));
     if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
-    /* 060899C6..060899F0 computes the shift. 060899F2..06089A40
+    /* 060899BC..060899C0 resets the depth accumulator after its bounds
+     * have been copied to 060970C8/CC. 060899C6..060899F0 computes
+     * the shift. 060899F2..06089A40
      * copies the working values and pointers into the renderer context. */
+    context_store(ram + 0x970c0, UINT32_C(0x7fffffff));
+    context_store(ram + 0x970c4, UINT32_C(0x80000000));
     context_store(ram + 0x970dc, (uint32_t)shift);
     context = ram + 0x96880;
     context_store(context, (uint32_t)minimum);

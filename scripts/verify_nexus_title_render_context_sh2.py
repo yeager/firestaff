@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Verify the bounded renderer-context initializer against retail SH-2 code."""
+import argparse
+import ctypes
+import hashlib
+from pathlib import Path
+
+from verify_nexus_title_camera_sh2 import BASE, CODE, DM_HASH, RAM_HASH, Machine, signed
+
+
+class ContextMachine(Machine):
+    def run(self, start, stops):
+        pc = start
+        for _ in range(1024):
+            if pc in stops:
+                return pc
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = (pc + 4 + signed(op & 255, 8) * 2) & 0xffffffff if taken else \
+                    pc + (4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 == 0xa:
+                dest = (pc + 4 + signed(op & 4095, 12) * 2) & 0xffffffff
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("Instruction budget exceeded")
+
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        r = self.r
+        if op & 0xf00f == 0x0006:  # MOV.L Rm,@(R0,Rn)
+            addr = (r[0] + r[n]) & 0xffffffff
+            self.write(addr, 4, r[m])
+            self.stores.append((pc, addr, 4, r[m]))
+        elif op & 0xf00f == 0x3008:  # SUB
+            r[n] = (r[n] - r[m]) & 0xffffffff
+        elif op & 0xf00f == 0x3003:  # CMP/GE
+            self.t = signed(r[n], 32) >= signed(r[m], 32)
+        elif op & 0xf0ff == 0x4011:  # CMP/PZ
+            self.t = signed(r[n], 32) >= 0
+        elif op & 0xf0ff == 0x4000:  # SHLL
+            self.t = bool(r[n] & 0x80000000)
+            r[n] = (r[n] << 1) & 0xffffffff
+        elif op & 0xf00f == 0x2008:  # TST
+            self.t = (r[n] & r[m]) == 0
+        else:
+            super().plain(pc)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dm", type=Path)
+    parser.add_argument("ram", type=Path)
+    parser.add_argument("--native-library", type=Path)
+    args = parser.parse_args()
+    dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
+    if (hashlib.sha256(dm).hexdigest() != DM_HASH or
+            hashlib.sha256(ram).hexdigest() != RAM_HASH or len(ram) != 0x100000):
+        raise ValueError("Input identity mismatch")
+    start, stop = 0x060899bc, 0x06089a42
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Context initializer code differs")
+    native = None
+    if args.native_library:
+        native = ctypes.CDLL(str(args.native_library.resolve())).nexus_v1_scene_context_initialize
+        native.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        native.restype = ctypes.c_int
+    # Change only the live depth inputs. All other fields come from the capture.
+    for low, high, base in ((-450677, -65433, 5), (0, 0, 0),
+                            (-100, 100, 31), (-2147483648, -1, 0)):
+        machine = ContextMachine(ram)
+        for addr, value in ((0x060970c8, low), (0x060970cc, high), (0x060970d8, base)):
+            machine.write(addr, 4, value)
+        machine.r[7], machine.r[14] = 0x060970c0, 0x060970c4
+        machine.r[13], machine.r[4] = 0x060970c8, 0x060970cc
+        machine.run(start, {stop})
+        expected = bytearray(ram)
+        for addr, value in ((0x060970c8, low), (0x060970cc, high), (0x060970d8, base)):
+            expected[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+        for pc, addr, width, value in machine.stores:
+            expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+        span = ((high - low) << 1) & 0xffffffff
+        count = 0
+        while not span & 0x80000000 and count < 32:
+            span = (span << 1) & 0xffffffff
+            count += 1
+        shift = max(0, base + 17 - count)
+        if int.from_bytes(expected[0x970dc:0x970e0], "big") != shift:
+            raise ValueError("Depth shift differs from SH-2")
+        if native:
+            seed = bytearray(ram)
+            for addr, value in ((0x060970c8, low), (0x060970cc, high), (0x060970d8, base)):
+                seed[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if not native(dest, len(seed), 1) or dest.raw != expected:
+                raise ValueError("Native context differs from SH-2")
+    print("PASS: renderer context stores and depth shifts match retail SH-2")
+
+
+if __name__ == "__main__":
+    main()
