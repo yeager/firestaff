@@ -5887,3 +5887,10 @@ work-RAM destinations and rejects overlapping input and output spans.
 The textured packet composer also uses this operation in mode 0x200.
 The replay checks both visibility directions with the default and supplied
 lookup tables against the SH-2 stores.
+
+`nexus_v1_scene_face_flat_packet_live` composes the flat fields, clipped
+corners and optional per-vertex Gouraud stores into a command template.
+It preserves the link, unused texture words and final reserved word.
+The caller supplies the template and owns command allocation and linking.
+The replay compares all 32 bytes with the retail command stores for renderer
+modes zero, 0x100 and 0x200.

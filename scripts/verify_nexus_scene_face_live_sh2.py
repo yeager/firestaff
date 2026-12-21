@@ -112,6 +112,10 @@ class Packet(ctypes.Structure):
     _fields_ = [("textured", ctypes.c_int), ("data", ctypes.c_uint8 * 32)]
 
 
+class FlatPacket(ctypes.Structure):
+    _fields_ = [("flat", ctypes.c_int), ("data", ctypes.c_uint8 * 32)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
@@ -161,6 +165,10 @@ def main():
     gouraud = library.nexus_v1_scene_face_gouraud_live
     gouraud.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                         ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint16)]
+    flat_packet = library.nexus_v1_scene_face_flat_packet_live
+    flat_packet.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                            ctypes.POINTER(Bucket), ctypes.c_uint32, ctypes.c_void_p,
+                            ctypes.c_size_t, ctypes.POINTER(FlatPacket)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -250,7 +258,7 @@ def main():
     changed[0x747a8:0x747a8+16] = bytes(16)
     if check(changed, node, face, vis_end, screen, camera, fn, bucket, shade) != 3:
         raise ValueError("Derived remapped material did not reach material")
-    check_texture(image, node, vis_end, bucket, texture, clip, packet)
+    check_texture(image, node, vis_end, bucket, texture, clip, packet, flat_packet)
     check_palette(image, node, palette)
     check_flat(image, flat)
     check_gouraud(image, node, face, gouraud)
@@ -370,7 +378,7 @@ def check_palette(image, node, palette):
         raise ValueError("Invalid palette workspace changed state")
 
 
-def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
+def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn, flat_packet):
     for mode, material_mode in ((0x100, 1), (0x100, 0), (0, 1), (0x200, 1), (0x200, 0)):
         changed = bytearray(image)
         def put(offset, value):
@@ -398,6 +406,8 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
             raise ValueError("Texture resolution failed")
         if bool(result.textured) != (mode in (0, 0x100, 0x200) and material_mode == 1):
             raise ValueError("Texture branch differs")
+        if material_mode == 0:
+            check_flat_packet(native, changed, node, b, mode, clip, flat_packet)
         if not result.textured:
             continue
         edges = [signed(int.from_bytes(changed[0x97450+i*4:0x97454+i*4], "big"), 32)
@@ -460,6 +470,32 @@ def check_texture(image, node, vis_end, bucket, texture, clip, packet_fn):
                 if packet_fn(buf, len(staged), 1, node, ctypes.byref(b), 1,
                           ctypes.byref(state), ctypes.byref(output)) or buf.raw != staged or bytes(output) != before:
                     raise ValueError("Failed packet did not roll back palette stores")
+
+
+def check_flat_packet(native, image, node, bucket, mode, clip, fn):
+    edges = [signed(int.from_bytes(image[0x97450+i*4:0x97454+i*4], "big"), 32) for i in range(4)]
+    corners, control = (ctypes.c_uint32 * 4)(), ctypes.c_uint32()
+    if not clip(bucket.face.corners, Bounds(*edges), corners, ctypes.byref(control)):
+        raise ValueError("Flat clip failed")
+    template = (ctypes.c_uint8 * 32).from_buffer_copy(image[0xff100:0xff120])
+    machine = GateMachine(bytes(image))
+    stack, packet = BASE+0xff000, BASE+0xff100
+    machine.r[4], machine.r[5], machine.r[9], machine.r[10], machine.r[11], machine.r[12], machine.r[13], machine.r[14] = (
+        node, BASE+0x96880, bucket.face.address, bucket.face.material.control, 1, packet, control.value, stack)
+    for offset, value in ((24, BASE+0xd0000), (28, mode), (36, mode & 0xc000),
+                          (40, 2 if bucket.face.visibility & 0x80000000 else 1),
+                          (44, bucket.face.material.mode), (48, bucket.face.material.pmod),
+                          (52, bucket.face.material.palette)):
+        machine.write(stack+offset, 4, value)
+    for i, corner in enumerate(corners):
+        machine.write(packet+12+i*4, 4, corner)
+    machine.run(0x608f4cc, {0x608f8ce})
+    result = FlatPacket()
+    if not fn(native, len(image), 1, node, ctypes.byref(bucket), 1, template, 32, ctypes.byref(result)) or not result.flat:
+        raise ValueError("Flat packet rejected")
+    expected = bytes(machine.read(packet+i, 1) for i in range(32))
+    if bytes(result.data) != expected:
+        raise ValueError("Flat packet differs")
 
 
 def check(image, node, face, vis_end, screen, camera, fn, bucket, shade):

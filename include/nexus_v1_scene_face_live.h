@@ -44,6 +44,11 @@ typedef struct {
     uint16_t control, pmod, colour, gouraud;
 } Nexus_V1_LiveFlatFields;
 
+typedef struct {
+    int flat;
+    uint8_t bytes[NEXUS_V1_VDP1_PACKET_BYTES];
+} Nexus_V1_LiveFlatPacket;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -102,4 +107,11 @@ int nexus_v1_scene_face_flat_fields(const uint8_t *ram, size_t size, int verifie
 int nexus_v1_scene_face_gouraud_live(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t face_address, uint32_t visibility,
     uint16_t *gouraud);
+
+/* Apply the flat path to an existing command template. Link, texture words
+ * and the final reserved word are retained. The template must be separate
+ * from RAM. Failure leaves RAM and output unchanged. */
+int nexus_v1_scene_face_flat_packet_live(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket, uint32_t shade_index,
+    const uint8_t *command_template, size_t template_size, Nexus_V1_LiveFlatPacket *output);
 #endif
