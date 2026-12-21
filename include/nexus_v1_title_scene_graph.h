@@ -76,9 +76,10 @@ int nexus_v1_title_scene_pool_base(const uint8_t *dm, size_t dm_size,
 int nexus_v1_title_scene_directory_base(const uint8_t *dgn, size_t size,
     uint32_t level_address, uint32_t *output);
 
-/* Generate the title's floor and empty-ceiling mesh headers and geometry.
+/* Generate the title's floor and ceiling mesh headers and geometry.
  * The caller owns the listed allocations and has loaded the material flags
- * and material base into work RAM. Windows containing ceiling faces fail.
+ * and material base into work RAM. Ceiling allocations are required when
+ * the live level selects ceiling faces.
  * Failure leaves RAM unchanged. */
 int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size,
     int verified, int32_t center_x, int32_t center_z,

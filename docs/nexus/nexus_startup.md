@@ -3653,10 +3653,13 @@ and their face rows are compared with the captured RAM. Built-in mesh
 construction remains a separate initialization step.
 
 `nexus_v1_title_scene_publish_grid_meshes` generates the two built-in mesh
-headers, floor vertices, face material words and normals from the retail grid
-and loaded material flags. The supported title window has no ceiling faces.
-The caller supplies the allocations. The real-data test compares both headers,
-484 vertices, 121 faces and 121 normals against Ymir.
+headers, floor vertices, face material words and normals from the live grid
+and loaded material flags. It emits selected ceiling faces with reversed
+winding and normals into the caller's ceiling allocations. The initial title
+window has no ceiling faces. The real-data test compares both headers,
+484 vertices, 121 faces and 121 normals against Ymir. Set
+`FIRESTAFF_NEXUS_CEILING_LEVEL` to the authenticated retail LEV02.DGN to
+also verify the 121 ceiling faces and normals from its live grid data.
 
 `nexus_v1_title_scene_publish_live_graph` combines the mesh and traversal
 publication in one transaction. It derives the radius-five window from the
