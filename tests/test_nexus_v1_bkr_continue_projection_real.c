@@ -281,6 +281,72 @@ static int check_level_tables(const uint8_t *initial, size_t initial_size, size_
     }
 }
 
+static int check_level_projection(const uint8_t *section, size_t size)
+{
+    const char *path = getenv("FIRESTAFF_NEXUS_BKR_TABLE_SEED_WRAM");
+    static uint8_t ram[0x100000], entities[512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+    static uint8_t expected_entities[sizeof(entities)];
+    uint8_t levels[9U * 16U], slots[20U * 16U];
+    uint8_t expected_levels[sizeof(levels)], expected_slots[sizeof(slots)];
+    Nexus_V1_BkrLevelProjection result, before;
+    Nexus_V1_BkrLevelLayout layout;
+    char digest[65];
+    FILE *f;
+    size_t n;
+    int extra;
+    if (!path || !*path) return 1;
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    n = fread(ram, 1, sizeof(ram), f);
+    extra = fgetc(f);
+    fclose(f);
+    if (n != sizeof(ram) || extra != EOF ||
+        firestaff_x68k_media_receipt_sha256_hex(ram, sizeof(ram), digest, sizeof(digest)) ||
+        strcmp(digest, "fc76c0a7fdfb6ea1f31b768c5e80a9378f06fc345ec98ed772fb6530cd22cdea") ||
+        !nexus_v1_bkr_continue_level_layout(section, size, &layout)) return 0;
+    memcpy(entities, ram + 0x64dd4U, sizeof(entities));
+    memcpy(levels, ram + 0xd1b44U, sizeof(levels));
+    memcpy(slots, ram + 0x747a8U, sizeof(slots));
+    memcpy(expected_entities, entities, sizeof(entities));
+    memcpy(expected_levels, levels, sizeof(levels));
+    memcpy(expected_slots, slots, sizeof(slots));
+    memset(&result, 0x5a, sizeof(result));
+    before = result;
+    if (nexus_v1_bkr_continue_project_level_tables(section, size,
+            entities, sizeof(entities), levels, sizeof(levels) - 16U,
+            slots, sizeof(slots), &result) ||
+        nexus_v1_bkr_continue_project_level_tables(section, size,
+            entities, sizeof(entities), levels, sizeof(levels),
+            levels, sizeof(slots), &result) ||
+        memcmp(&result, &before, sizeof(result)) ||
+        memcmp(entities, expected_entities, sizeof(entities)) ||
+        memcmp(levels, expected_levels, sizeof(levels)) ||
+        memcmp(slots, expected_slots, sizeof(slots))) return 0;
+    {
+        const Nexus_V1_BkrLevelPart *p = layout.parts;
+        if (!nexus_v1_bkr_continue_project_entity_pairs(section + p[1].offset,
+                p[1].span, p[1].count, expected_entities, sizeof(expected_entities)) ||
+            !nexus_v1_bkr_continue_project_entity_states(section + p[2].offset,
+                p[2].span, p[2].count, expected_entities, sizeof(expected_entities)) ||
+            !nexus_v1_bkr_continue_project_level_states(section + p[3].offset,
+                p[3].span, p[3].count, expected_levels, sizeof(expected_levels)) ||
+            !nexus_v1_bkr_continue_project_slot_bytes(section + p[7].offset,
+                p[7].span, p[7].count, expected_slots, sizeof(expected_slots)) ||
+            !nexus_v1_bkr_continue_project_level_tables(section, size,
+                entities, sizeof(entities), levels, sizeof(levels), slots, sizeof(slots), &result) ||
+            memcmp(entities, expected_entities, sizeof(entities)) ||
+            memcmp(levels, expected_levels, sizeof(levels)) ||
+            memcmp(slots, expected_slots, sizeof(slots)) ||
+            !(result.pending_parts & 1U) || !(result.pending_parts & (1U << 8)) ||
+            result.layout.section_bytes != size) return 0;
+        for (size_t i = 0; i < p[3].count; ++i)
+            if (levels[i * 16U + 2U] != ram[0xd1b44U + i * 16U + 2U]) return 0;
+        for (size_t i = 0; i < p[7].count; ++i)
+            if (slots[i * 16U + 2U] != ram[0x747a8U + i * 16U + 2U]) return 0;
+    }
+    return 1;
+}
+
 static int check_object_headers(const uint8_t *part, size_t span,
     const Nexus_V1_BkrLevelObjects *objects, int compare_capture)
 {
@@ -604,6 +670,7 @@ preflight_done:
         for (unsigned j = 0; j < 9U; ++j)
             if (layout.parts[j].offset != offsets[j] || layout.parts[j].count != counts[j])
                 return 0;
+        if (c == &corpus[0] && !check_level_projection(bytes + level->offset, level->bytes)) return 0;
         if (c == &corpus[0] && !check_level_tables(
                 bytes + level->offset + layout.parts[0].offset,
                 layout.parts[0].span, layout.parts[0].count,

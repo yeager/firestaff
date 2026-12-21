@@ -366,6 +366,78 @@ int nexus_v1_bkr_continue_project_level_states(const uint8_t *section, size_t si
     return 1;
 }
 
+static int projection_ranges_overlap(const void *a, size_t a_size,
+    const void *b, size_t b_size)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    if (!a_size || !b_size) return 0;
+    return x <= y ? y - x < a_size : x - y < b_size;
+}
+
+int nexus_v1_bkr_continue_project_level_tables(const uint8_t *section, size_t size,
+    uint8_t *entities, size_t entities_size, uint8_t *levels, size_t levels_size,
+    uint8_t *slots, size_t slots_size, Nexus_V1_BkrLevelProjection *projection)
+{
+    Nexus_V1_BkrLevelProjection result = {0};
+    uint8_t *entity_copy = NULL, *level_copy = NULL, *slot_copy = NULL;
+    const Nexus_V1_BkrLevelPart *parts;
+    size_t i, consumed = 0;
+    int success = 0;
+    if (!entities || !levels || !slots || !projection ||
+        entities_size != 512U * NEXUS_V1_BKR_ENTITY_SLOT_BYTES ||
+        !levels_size || levels_size > UINT16_MAX ||
+        levels_size % NEXUS_V1_BKR_LEVEL_ENTRY_BYTES ||
+        !slots_size || slots_size > UINT16_MAX || slots_size % 16U ||
+        projection_ranges_overlap(entities, entities_size, levels, levels_size) ||
+        projection_ranges_overlap(entities, entities_size, slots, slots_size) ||
+        projection_ranges_overlap(levels, levels_size, slots, slots_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), entities, entities_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), levels, levels_size) ||
+        projection_ranges_overlap(projection, sizeof(*projection), slots, slots_size) ||
+        !nexus_v1_bkr_continue_level_layout(section, size, &result.layout)) return 0;
+    parts = result.layout.parts;
+    entity_copy = malloc(entities_size);
+    level_copy = malloc(levels_size);
+    slot_copy = malloc(slots_size);
+    if (!entity_copy || !level_copy || !slot_copy) goto done;
+    memcpy(entity_copy, entities, entities_size);
+    memcpy(level_copy, levels, levels_size);
+    memcpy(slot_copy, slots, slots_size);
+    if (!nexus_v1_bkr_continue_project_entity_pairs(section + parts[1].offset,
+            parts[1].span, parts[1].count, entity_copy, entities_size)) goto done;
+    for (i = 0; i < entities_size / NEXUS_V1_BKR_ENTITY_SLOT_BYTES &&
+            consumed < parts[2].count; ++i) {
+        uint8_t type = entity_copy[i * NEXUS_V1_BKR_ENTITY_SLOT_BYTES];
+        if (type == 0x12U || type == 0x22U) {
+            if (type == 0x12U) ++result.entity_callbacks;
+            ++consumed;
+        }
+    }
+    if (!nexus_v1_bkr_continue_project_entity_states(section + parts[2].offset,
+            parts[2].span, parts[2].count, entity_copy, entities_size) ||
+        !nexus_v1_bkr_continue_project_level_states(section + parts[3].offset,
+            parts[3].span, parts[3].count, level_copy, levels_size) ||
+        !nexus_v1_bkr_continue_project_slot_bytes(section + parts[7].offset,
+            parts[7].span, parts[7].count, slot_copy, slots_size)) goto done;
+    /* Scratch records, entity callbacks and the remaining streams need
+     * their own consumers. Preserve their locations in the receipt. */
+    if (parts[0].count) result.pending_parts |= 1U << 0;
+    if (result.entity_callbacks) result.pending_parts |= 1U << 2;
+    for (i = 4; i <= 6; ++i)
+        if (parts[i].count) result.pending_parts |= (uint16_t)(1U << i);
+    if (parts[8].span) result.pending_parts |= 1U << 8;
+    memcpy(entities, entity_copy, entities_size);
+    memcpy(levels, level_copy, levels_size);
+    memcpy(slots, slot_copy, slots_size);
+    *projection = result;
+    success = 1;
+done:
+    free(slot_copy);
+    free(level_copy);
+    free(entity_copy);
+    return success;
+}
+
 int nexus_v1_bkr_continue_project_timeline(const Nexus_V1_SaturnBkrEntry *entry,
     const uint8_t *payload, size_t payload_size, uint8_t *table, size_t table_size,
     unsigned *record_count)

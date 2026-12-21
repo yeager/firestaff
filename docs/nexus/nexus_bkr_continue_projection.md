@@ -808,3 +808,18 @@ successful preparation. Installing the saved level tables and their
 runtime consumers is still required before gameplay can begin.
 The real-card regression checks preparation and failure atomicity with
 the installed Japanese resources.
+
+### Staged level tables
+
+`nexus_v1_bkr_continue_project_level_tables` applies the verified direct
+entity, level-state and slot-byte stores to initialized Saturn-order
+tables. It stages all three tables before committing them. The receipt
+records the remaining parts and the number of entity callbacks requiring
+runtime handling. Scratch callbacks, object streams and the other
+unresolved parts remain pending. The desktop does not yet admit this
+partial projection as a playable world.
+
+The optional `FIRESTAFF_NEXUS_BKR_TABLE_SEED_WRAM` regression uses a
+hash-verified Ymir WorkRAM capture to check the composed stores against the
+individual projections and the observed level and slot values. It also
+checks failure atomicity and rejects overlapping destination tables.

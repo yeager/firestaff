@@ -150,6 +150,19 @@ typedef struct {
 int nexus_v1_bkr_continue_level_layout(const uint8_t *section, size_t size,
     Nexus_V1_BkrLevelLayout *layout);
 
+/* Direct stores only. The caller supplies initialized Saturn-order tables.
+ * pending_parts identifies sections that still require their runtime consumers.
+ * All tables and the receipt remain unchanged on failure. */
+typedef struct {
+    uint16_t pending_parts;
+    uint16_t entity_callbacks;
+    Nexus_V1_BkrLevelLayout layout;
+} Nexus_V1_BkrLevelProjection;
+int nexus_v1_bkr_continue_project_level_tables(const uint8_t *section, size_t size,
+    uint8_t *entities, size_t entities_size, uint8_t *levels, size_t levels_size,
+    uint8_t *slots, size_t slots_size, Nexus_V1_BkrLevelProjection *projection);
+
+
 /* FUN_060312cc reads the ninth level part as variable-size auxiliary
  * records followed by four-byte-aligned, 0x28-byte object records.
  * Offsets are relative to a section beginning on a four-byte boundary. */
