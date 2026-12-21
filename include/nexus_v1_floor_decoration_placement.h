@@ -33,6 +33,13 @@ typedef struct {
 int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
     uint32_t record_index, Nexus_V1_FloorTexturePlacement *output);
 
+/* Read placement and image selection from a live S1F slot. The source
+ * record supplies the extents, which are absent from the eight-byte slot
+ * prefix. The caller validates slot ownership and the live RAM snapshot. */
+int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
+    uint32_t record_index, const uint8_t slot[20],
+    Nexus_V1_FloorTexturePlacement *output);
+
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
 int nexus_v1_floor_decoration_match(

@@ -55,10 +55,25 @@ static int check_texture_level(void)
     if (textures != 2) goto done;
     for (unsigned i = 4; i <= 5; ++i) {
         Nexus_V1_FloorTexturePlacement p;
+        Nexus_V1_FloorTexturePlacement live;
+        const uint8_t *record = dgn + floor + i * 12u;
+        uint8_t slot[20] = {0};
         if (!nexus_v1_floor_texture_placement(dgn, 303104, i, &p) ||
             p.record_index != i || p.grid_x != 41 || p.grid_z != 17u + i ||
             p.offset_x || p.offset_z || p.image_id != 22 || p.rotation ||
             p.width != 28 || p.height != 28) goto done;
+        slot[0] = record[0]; slot[1] = record[7];
+        slot[2] = record[1]; slot[3] = record[2];
+        memcpy(slot + 4, record + 3, 4);
+        if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live) ||
+            live.grid_x != p.grid_x || live.grid_z != p.grid_z ||
+            live.image_id != p.image_id || live.rotation != p.rotation ||
+            live.width != p.width || live.height != p.height) goto done;
+        slot[4] = 7; slot[6] = 21;
+        if (!nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live) ||
+            live.offset_x != 7 || live.image_id != 21) goto done;
+        slot[1] = 3;
+        if (nexus_v1_floor_texture_live(dgn, 303104, i, slot, &live)) goto done;
         if (i == 4) {
             uint8_t descriptor[10];
             uint32_t section = word(dgn + 0x14) * 2048u;
@@ -69,6 +84,13 @@ static int check_texture_level(void)
                 bound.record_index != i || bound.image_id != p.image_id ||
                 word(descriptor) != 0x2000 || word(descriptor + 2) != 0x420 ||
                 word(descriptor + 4) != 8 || word(descriptor + 6) != 17 ||
+                memcmp(vram + 0x10000, dgn + section + 0x78dc, 512) ||
+                memcmp(vram + 0x40220, dgn + section + 0x78bc, 32)) goto done;
+            slot[1] = record[7]; slot[4] = record[3]; slot[6] = record[5];
+            memset(vram, 0, 0x80000u);
+            if (!nexus_v1_floor_texture_upload_live(dgn, 303104, 1, i, slot,
+                    0x10000, 0x40000, 0, vram, 0x80000, descriptor, &bound) ||
+                bound.image_id != 22 || word(descriptor + 6) != 17 ||
                 memcmp(vram + 0x10000, dgn + section + 0x78dc, 512) ||
                 memcmp(vram + 0x40220, dgn + section + 0x78bc, 32)) goto done;
         }

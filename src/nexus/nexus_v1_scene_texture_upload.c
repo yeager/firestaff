@@ -104,6 +104,21 @@ int nexus_v1_floor_texture_upload(const uint8_t *dgn, size_t size, int verified,
     return 1;
 }
 
+int nexus_v1_floor_texture_upload_live(const uint8_t *dgn, size_t size, int verified,
+    uint32_t index, const uint8_t slot[20], uint32_t image_offset,
+    uint32_t palette_base, uint16_t palette_index_base, uint8_t *vram,
+    size_t vram_size, uint8_t descriptor[10], Nexus_V1_FloorTexturePlacement *placement)
+{
+    Nexus_V1_FloorTexturePlacement source;
+    if (!verified || !descriptor || !placement ||
+        !nexus_v1_floor_texture_live(dgn, size, index, slot, &source) ||
+        !nexus_v1_scene_texture_upload(dgn, size, verified, source.image_id,
+            image_offset, palette_base, palette_index_base, vram, vram_size, descriptor))
+        return 0;
+    *placement = source;
+    return 1;
+}
+
 int nexus_v1_scene_grid_texture_flags(const uint8_t *dgn, size_t size,
     Nexus_V1_GridTextureFlags *result)
 {

@@ -137,6 +137,23 @@ int nexus_v1_floor_texture_placement(const uint8_t *dgn, size_t size,
     return 1;
 }
 
+int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
+    uint32_t index, const uint8_t slot[20], Nexus_V1_FloorTexturePlacement *output)
+{
+    Nexus_V1_FloorTexturePlacement result;
+    if (!slot || !output || slot[0] != 0x11 || slot[1] != 0x82 ||
+        slot[2] >= 64 || slot[3] >= 64 ||
+        !nexus_v1_floor_texture_placement(dgn, size, index, &result)) return 0;
+    result.grid_x = slot[2];
+    result.grid_z = slot[3];
+    result.offset_x = slot[4];
+    result.offset_z = slot[5];
+    result.image_id = slot[6];
+    result.rotation = slot[7];
+    *output = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

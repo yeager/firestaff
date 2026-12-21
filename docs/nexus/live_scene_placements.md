@@ -38,3 +38,12 @@ CLUT through the existing VDP1 upload path. LEV08 records 4 and 5 both
 select image 22. Its 32×32 source image and palette are checked byte for byte
 against the uploaded data. The records retain their separate 28×28 fields.
 Projection, allocation lifetime and draw submission remain unbound.
+
+The live texture placement decoder reads coordinates, offsets, image selection
+and rotation from the S1F slot prefix. It obtains the extents from the indexed
+source record, as the reconstructed slot prefix does not carry those fields.
+The live upload helper uses that slot's image selector for the Structure2
+upload. Its caller owns the verified snapshot and slot association.
+The LEV08 regression checks both source records and changes the reconstructed
+slot to verify that live selectors are preserved. A captured LEV08 slot and
+its draw submission still need independent verification.
