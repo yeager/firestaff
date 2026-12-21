@@ -237,3 +237,12 @@ the $C160 branch to $C14E.
 Set `FIRESTAFF_THERON_POST5D4A_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The comparison checks 457 transitions through
 the clocked $C14F copy and return to $5D4A.
+
+## Selected slot gateway
+
+Set `FIRESTAFF_THERON_POSTC23E_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POSTC24D_CAPTURE_DIR` to the private capture directories.
+Set `FIRESTAFF_THERON_POSTC282_CAPTURE_DIR` for the tile-query branch.
+Set `FIRESTAFF_THERON_POSTC28A_CAPTURE_DIR` for its selected $C282 continuation.
+The comparison checks the $5D4A mapper gateway, the inline helper and
+the clocked $C246 copy with the live $C578 outer return frame.

@@ -4288,5 +4288,11 @@ movement and persistent game-driven save and reload from a cold launch.
 Continue the JP $C14E clocked copy and its return to $C162. The selected
 slot setup now reaches the copy entry using the captured stack.
 
+Continue the JP $C24D slot body with the $C578 outer frame. Capture
+and verify its remaining branches and the far return to $5D4F.
+The selected path now reaches $C282. Continue that branch and verify
+the remaining slot body using the $C578 outer frame.
+Continue the $C28A query and its $50F1 subcall with the $C578 outer frame.
+
 Continue the JP $5D4A gateway after the timed copy. Native movement and
 game-driven persistent save and reload still require cold-launch verification.

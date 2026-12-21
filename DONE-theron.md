@@ -17410,3 +17410,11 @@ the setup, including the live stack and final physical CD RAM.
 The JP copy at $C14F is clocked and returns through $C162 to $5D4A.
 An original-media capture matches 457 transitions and final physical CD
 RAM. The shared copy helper preserves the captured processor status.
+
+The JP slot gateway now carries the second live stack frame through
+$5D4A, bank $6D:$C23E and the timed $C246 copy to $C24D. Original-media
+captures compare 493 and 529 transitions with matching CPU and memory.
+The same slot frame continues through the tile query and branch to $C282,
+with 547 transitions matching the original capture.
+The selected $C282 branch reaches the $C28A query with 551 matching
+transitions in the original capture.
