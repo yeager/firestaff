@@ -3673,6 +3673,9 @@ work-RAM stores from the retail header. It requires the VDP1 bus base at
 sets that platform address and initializes the layout before staging the
 terrain. The real-data test compares the resulting fields with the Ymir
 snapshot. VRAM allocation and subsequent texture uploads remain separate.
+The initializer also restores the header pointer globals and the four table
+indices at `0609522c`, `06095234`, `0609523c` and `06095244`. These indices
+are checked against the title snapshot in the real-data test.
 
 ```sh
 python3 -B scripts/verify_nexus_saturn_scene_pool_layout.py \

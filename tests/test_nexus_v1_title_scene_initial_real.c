@@ -70,6 +70,16 @@ static int verify_title_pool(const uint8_t *dm, const uint8_t *captured)
         size_t size = off == 0x9520c ? 12 : off == 0x95224 ? 2 : 4;
         if (memcmp(ram + off, captured + off, size)) goto done;
     }
+    {
+        static const unsigned longs[] = {0x951bc, 0x951d4, 0x951d8,
+            0x951e0, 0x951e4, 0x951f0, 0x951f4};
+        static const unsigned words[] = {0x9522c, 0x95234, 0x9523c, 0x95244};
+        for (size_t i = 0; i < sizeof(longs) / sizeof(longs[0]); ++i)
+            if (memcmp(ram + longs[i], captured + longs[i], 4)) goto done;
+        for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); ++i)
+            if (memcmp(ram + words[i], captured + words[i], 2)) goto done;
+        if (longword(ram + 0x951c4) != 0 || ram[0x9522e] != 0xa5) goto done;
+    }
     ok = ram[0x95226] == 0xa5 && ram[0x95248] == 0xa5;
 done:
     free(before);

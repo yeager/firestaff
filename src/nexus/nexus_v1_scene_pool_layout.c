@@ -96,10 +96,18 @@ int nexus_v1_scene_title_pool_layout_initialize(const uint8_t *dm, size_t dm_siz
         !nexus_v1_scene_pool_layout(header, header_size, UINT32_C(0x25c00000), &layout))
         return 0;
     palette = layout.pointers[3] + (uint32_t)layout.words[3] * 32u;
-    /* SH-2 060830B6..06083164 stores the header values and pool
-     * layout. The intervening pointer-slot words remain untouched. */
+    /* SH-2 060830B6..06083208 stores the header values and pool
+     * layout. The word following each pointer is a table index. */
     pool_store_long(ram + 0x951b4, pool_long(header + 12));
     pool_store_long(ram + 0x951b8, pool_word(header + 6));
+    pool_store_long(ram + 0x951bc, pool_word(header + 8));
+    pool_store_long(ram + 0x951c4, 0);
+    pool_store_long(ram + 0x951d4, pool_long(header + 20));
+    pool_store_long(ram + 0x951d8, pool_long(header + 16));
+    pool_store_long(ram + 0x951e0, pool_long(header + 28));
+    pool_store_long(ram + 0x951e4, pool_long(header + 24));
+    pool_store_long(ram + 0x951f0, pool_word(header + 2));
+    pool_store_long(ram + 0x951f4, pool_long(header + 32));
     pool_store_long(ram + 0x95208, UINT32_C(0x25c00000));
     for (size_t i = 0; i < 7; ++i)
         pool_store_word(ram + 0x9520c + word_offsets[i], layout.words[i]);
@@ -107,6 +115,16 @@ int nexus_v1_scene_title_pool_layout_initialize(const uint8_t *dm, size_t dm_siz
         pool_store_long(ram + 0x9520c + pointer_offsets[i], layout.pointers[i]);
     pool_store_long(ram + 0x95218, palette);
     pool_store_long(ram + 0x95220, layout.free_head);
+    {
+        uint16_t index = 4;
+        pool_store_word(ram + 0x9522c, index);
+        index = (uint16_t)(index + layout.words[1] * 4u);
+        pool_store_word(ram + 0x95234, index);
+        index = (uint16_t)(index + layout.words[3] * 4u);
+        pool_store_word(ram + 0x9523c, index);
+        index = (uint16_t)(index + layout.words[1] * 4u);
+        pool_store_word(ram + 0x95244, index);
+    }
     return 1;
 }
 
