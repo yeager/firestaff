@@ -1,3 +1,10 @@
+## PC 3.4 dead champion name background
+
+F0292 leaves C008 intact behind a dead champion's name before F0650
+draws the glyphs. The presentation receipt now clears C159 only for living
+champions. A focused synthetic background test verifies the operation order
+and preserved bitmap pixels. Full glyph raster parity remains unverified.
+
 ## PC 3.4 native floor ornament placement
 
 F0108 now uses the C696 C1502–C1510 anchors and F0635 bitmap centering for
@@ -22,6 +29,20 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+
+## Normal-resource PC34 map 5 and Riddle Room (2026-12-21)
+
+A continuous replay on the original DOS English 3.4 archive waits on the
+safe pre-TP54 square until a read-only F0702 projection from the portal's
+actual destination has a complete return path. Native time, food, water and
+AI continue during the bounded wait. The party then crosses TP54 by public
+input, opens original Door60 and descends the native stair to map 5
+`(6,20,E)` at T32537 with HP 68/50/36. Bow49, BlueGem129, Mirror134 and
+Coin127 retain one original owner each across the handoff. The same normal
+run places all four original riddle icons in their native alcoves; source
+counters 616 and 135 reach zero and the Riddle Room latch passes at T32680.
+The subsequent southern grave/third-Iron route fails at T32775, so this
+does not establish the next key or a complete campaign.
 
 ## Normal-resource PC34 TP54 crossing (2026-12-21)
 

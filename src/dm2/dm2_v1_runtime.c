@@ -3338,6 +3338,15 @@ static void dm2_runtime_refresh_music_map_trigger(DM2_V1_RuntimeState *rt)
             receipt.source_stream_resolved = queue.asset_resolved ? 1 : 0;
             free(pcm);
         }
+    } else if (music_system == DM2_MUSIC_SYSTEM_MOD_MAP176) {
+        size_t packed_size = 0u;
+        /* The Amiga transport is owned by the host audio session. Publish
+         * only the authenticated MOD receipt here; an HMP/MIDI queue cannot
+         * represent a ProTracker module. */
+        receipt.source_stream_resolved =
+            dm2_v1_boot_amiga_mod_for_level(rt->boot, music_level,
+                                              &packed_size) != NULL &&
+            packed_size != 0u;
     } else if ((rt->boot->platform == DM2_PLATFORM_MAC_EN ||
                 rt->boot->platform == DM2_PLATFORM_MAC_FR) &&
                rt->boot->mac_application_resource) {

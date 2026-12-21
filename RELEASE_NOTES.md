@@ -43,6 +43,14 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Restore native Atari CSB stair bitmap selection, placement and clipping.
+
+- Play DM2 Amiga CD.DAT-selected P41A modules through the SDL music stream using statically linked libxmp-lite.
+
+- Correct CSB Amiga D1 side-wall ornament bitmap selection.
+
+- Preserve the PC 3.4 dead champion status bitmap behind the HUD name.
+
 - Center PC 3.4 floor ornaments on the native C696 anchors using each bitmap's dimensions.
 
 - Restore saved host key bindings on Windows installations without a HOME environment variable.

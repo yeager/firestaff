@@ -72,6 +72,11 @@ def document() -> dict[str, object]:
         "SDL3_ttf version",
     )
     sdl_ttf_version = sdl_ttf_tag.removeprefix("release-")
+    libxmp_version = require_match(
+        ROOT / "CMakeLists.txt",
+        r"^set\(FIRESTAFF_LIBXMP_VERSION ([0-9.]+)\)$",
+        "libxmp-lite version",
+    )
     firestaff = "SPDXRef-Package-Firestaff"
     return {
         "spdxVersion": "SPDX-2.3",
@@ -124,6 +129,14 @@ def document() -> dict[str, object]:
                 comment="Required desktop runtime font rendering dependency (SDL3_ttf).",
             ),
             package(
+                "SPDXRef-Package-libxmp-lite",
+                "libxmp-lite",
+                libxmp_version,
+                "MIT",
+                "https://github.com/libxmp/libxmp",
+                comment="SHA-256-pinned static ProTracker renderer for DM2 Amiga music.",
+            ),
+            package(
                 "SPDXRef-Package-Python",
                 "Python",
                 "NOASSERTION",
@@ -152,6 +165,7 @@ def document() -> dict[str, object]:
             {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-miniz"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf"},
+            {"spdxElementId": firestaff, "relationshipType": "STATIC_LINK", "relatedSpdxElement": "SPDXRef-Package-libxmp-lite"},
             {"spdxElementId": "SPDXRef-Package-Python", "relationshipType": "BUILD_DEPENDENCY_OF", "relatedSpdxElement": firestaff},
             {"spdxElementId": "SPDXRef-Package-libvorbisfile", "relationshipType": "OPTIONAL_DEPENDENCY_OF", "relatedSpdxElement": firestaff},
             {"spdxElementId": "SPDXRef-Package-FFmpeg", "relationshipType": "OPTIONAL_DEPENDENCY_OF", "relatedSpdxElement": firestaff},

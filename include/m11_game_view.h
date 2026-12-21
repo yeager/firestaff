@@ -2155,6 +2155,9 @@ typedef struct M11_GameViewState {
                                * the static DM2_V1_BootProfile in
                                * M11_GameView_StartDm2(). */
     void *dm2BootProfile;     /* DM2_V1_BootProfile* */
+    void *dm2AmigaMusic;      /* DM2_V1_AmigaMusic, owned by this session. */
+    int dm2AmigaMusicAttempt; /* Track + 1. */
+    uint64_t dm2AmigaMusicRetryAfterMs;
     /* Snapshot of the last viewport frame evaluated by the atomic source
      * ownership gate.  Kept as scalar evidence so M11's public state stays
      * independent from DM2's private receipt layout. */

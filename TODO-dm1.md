@@ -1,3 +1,14 @@
+## Normal-resource PC34 southern grave after Riddle Room (2026-12-21)
+
+The original-media normal-resource replay reaches map 5 `(6,20,E)` at
+T32537 with HP 68/50/36 and four uniquely owned riddle icons, then solves
+the four-alcove Riddle Room with native countdown counters at T32680. The
+southern grave/third-Iron continuation fails at map 5 `(15,17,E)`, T32775,
+HP 68/51/36. The log reaches the finite paid-Vi preparation check; identify
+which native inventory, caster or route prerequisite rejects it. Preserve
+public-input resource payment and source ownership before claiming the
+third Iron key or later maps.
+
 ## Normal-resource PC34 corridor after TP54 (2026-12-21)
 
 The continuous original-media route now crosses TP54 at T32169 after its

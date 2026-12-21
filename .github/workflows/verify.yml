@@ -101,6 +101,9 @@ jobs:
       - name: Verify reproducible SPDX source SBOM
         run: python3 tests/test_generate_spdx_sbom.py
 
+      - name: Verify release license notices
+        run: python3 tests/test_package_license_notices.py
+
   cmake-build:
     strategy:
       fail-fast: false

@@ -60,6 +60,17 @@
       "versionInfo": "3.2.2"
     },
     {
+      "SPDXID": "SPDXRef-Package-libxmp-lite",
+      "comment": "SHA-256-pinned static ProTracker renderer for DM2 Amiga music.",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/libxmp/libxmp",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "name": "libxmp-lite",
+      "versionInfo": "4.7.3"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Python",
       "comment": "Build-time interpreter for gettext and source-verification tools.",
       "copyrightText": "NOASSERTION",
@@ -107,6 +118,11 @@
     {
       "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf",
       "relationshipType": "DYNAMIC_LINK",
+      "spdxElementId": "SPDXRef-Package-Firestaff"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-libxmp-lite",
+      "relationshipType": "STATIC_LINK",
       "spdxElementId": "SPDXRef-Package-Firestaff"
     },
     {

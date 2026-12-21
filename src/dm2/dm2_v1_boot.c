@@ -3394,6 +3394,55 @@ static int dm2_v1_boot_extract_amiga_animation(
     return 1;
 }
 
+/* P41A payloads from the verified Amiga EN installer. The LZX CRC checks
+ * extraction integrity; these hashes also identify each original track. */
+int dm2_v1_boot_amiga_mod_matches(int track, const uint8_t *bytes, size_t size)
+{
+    static const char *const hashes[10] = {
+        "9c4f0d8a48773d36fc3ac7acd7048df0", "678f1faf0252ba374ce5e22b1891435b",
+        "61b69f704d207aab1b1c1d27a55a3c26", "42465eee6f3c71ed584d8f05a699009f",
+        "738499768633d87df1e121ebef990642", "3ed3cf04162760f2747860e61bff2c13",
+        "d9f26e1296dda62eb205e7e57eab7475", "c6366e2e99ae7a88d2e784ab479cf992",
+        "96cb8254b7555a7bd3c59a60cd0891dc", "3bdb2cbe4d1684144ec3c793ebc2ea04"
+    };
+    static const size_t sizes[10] = {
+        75790u, 39408u, 90582u, 48268u, 39452u,
+        32174u, 99508u, 41480u, 50532u, 55180u
+    };
+    char hash[33];
+    if (track < 0 || track >= 10 || !bytes || size != sizes[track] ||
+        memcmp(bytes, "P41A", 4u) != 0) return 0;
+    dm2_md5_bytes_hex(bytes, size, hash);
+    return md5_matches(hash, hashes[track]);
+}
+
+/* Extract the complete P41A set before publishing any pointers. The caller
+ * owns the authenticated install and releases the entries during cleanup. */
+static void dm2_v1_boot_load_amiga_mods(
+    DM2_V1_BootProfile *profile, const DM2_V1_AmigaLzxArchive *archive,
+    const uint8_t *joined)
+{
+    uint8_t *bytes[10] = {0};
+    size_t sizes[10] = {0};
+    for (int i = 0; i < 10; ++i) {
+        char name[32];
+        const DM2_V1_AmigaLzxEntry *entry;
+        snprintf(name, sizeof(name), "music/SK%02d.MOD", i);
+        entry = dm2_v1_amiga_lzx_find(archive, name);
+        if (!entry || !dm2_v1_amiga_lzx_extract_entry(
+                archive, joined, entry, &bytes[i], &sizes[i]) ||
+            !dm2_v1_boot_amiga_mod_matches(i, bytes[i], sizes[i])) {
+            for (int j = 0; j < 10; ++j) dm2_v1_amiga_lzx_free(bytes[j]);
+            return;
+        }
+    }
+    for (int i = 0; i < 10; ++i) {
+        profile->amiga_mod_bytes[i] = bytes[i];
+        profile->amiga_mod_sizes[i] = sizes[i];
+    }
+    profile->amiga_mods_ready = 1;
+}
+
 static int dm2_v1_boot_load_amiga_installer_from_zip(
     DM2_V1_BootProfile *profile, const char *data_dir)
 {
@@ -3540,6 +3589,8 @@ static int dm2_v1_boot_load_amiga_installer_from_zip(
                         &archive, joined, "ENDA.DAT",
                         "7f7fc31c4a1f41b8b2afa81953823ff1", &enda, &enda_size,
                         enda_md5, &enda_stream);
+                if (accepted && profile->music_map_verified)
+                    dm2_v1_boot_load_amiga_mods(profile, &archive, joined);
             }
         }
         dm2_v1_amiga_lzx_free(joined);
@@ -4375,6 +4426,19 @@ int dm2_v1_boot_music_track_for_level(const DM2_V1_BootProfile *profile,
         return 0;
     }
     return 0;
+}
+
+const uint8_t *dm2_v1_boot_amiga_mod_for_level(
+    const DM2_V1_BootProfile *profile, int level_index, size_t *out_size)
+{
+    int track = -1;
+    if (out_size) *out_size = 0u;
+    if (!profile || !out_size || profile->platform != DM2_PLATFORM_AMIGA_EN ||
+        !profile->amiga_mods_ready ||
+        !dm2_v1_boot_music_track_for_level(profile, level_index, 0, 0, &track) ||
+        track < 0 || track >= 10) return NULL;
+    *out_size = profile->amiga_mod_sizes[track];
+    return profile->amiga_mod_bytes[track];
 }
 
 size_t dm2_v1_boot_load_cdda_track(const DM2_V1_BootProfile *profile,
@@ -16792,6 +16856,12 @@ void dm2_v1_boot_cleanup(DM2_V1_BootProfile *profile) {
     dm2_v1_amiga_lzx_free(profile->amiga_swsh_bytes);
     dm2_v1_amiga_lzx_free(profile->amiga_titl_bytes);
     dm2_v1_amiga_lzx_free(profile->amiga_enda_bytes);
+    for (int i = 0; i < 10; ++i) {
+        dm2_v1_amiga_lzx_free(profile->amiga_mod_bytes[i]);
+        profile->amiga_mod_bytes[i] = NULL;
+        profile->amiga_mod_sizes[i] = 0u;
+    }
+    profile->amiga_mods_ready = 0;
     profile->amiga_swsh_bytes = NULL;
     profile->amiga_titl_bytes = NULL;
     profile->amiga_enda_bytes = NULL;

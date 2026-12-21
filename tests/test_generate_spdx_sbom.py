@@ -28,6 +28,7 @@ def main() -> int:
     packages = {package["name"]: package for package in payload["packages"]}
     assert packages["Firestaff"]["licenseDeclared"] == "MIT"
     assert packages["miniz"]["licenseDeclared"] == "MIT"
+    assert packages["libxmp-lite"]["licenseDeclared"] == "MIT"
     assert packages["SDL"]["licenseDeclared"] == "Zlib"
     assert packages["SDL3_ttf"]["versionInfo"] == "3.2.2"
     assert packages["SDL3_ttf"]["licenseDeclared"] == "Zlib"

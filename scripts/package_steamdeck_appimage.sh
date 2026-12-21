@@ -72,6 +72,7 @@ mkdir -p \
   "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
   "$APPDIR/usr/share/doc/firestaff"
 
+bash "$ROOT/scripts/package_license_notice.sh" "$APPDIR/usr/share/doc/firestaff/licenses"
 cp "$BIN_SRC" "$APPDIR/usr/bin/firestaff"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$APPDIR/usr/bin/firestaff_artpack_studio"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$APPDIR/usr/bin/firestaff_dungeon_studio"

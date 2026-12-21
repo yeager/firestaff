@@ -42,6 +42,53 @@
 #include <string.h>
 #include <stdio.h>
 
+/* ReDMCSB DUNVIEW.C:526-555, F0104/F0105:3113-3210.
+ * The ST frames retain their source X offset after a horizontal flip.
+ * In particular G0112/G0123 clip five pixels from the flipped D3R image. */
+static int csb_v1_atari_st_stairs_blit(
+    void *user_data, const uint8_t *source, int width, int height,
+    int zone, int flipped, uint8_t *destination, int stride)
+{
+    static const struct {
+        uint8_t x, y, width, height, source_x, source_width;
+    } frames[] = {
+        {0,25,80,46,0,80}, {64,25,96,46,0,96}, {149,25,75,46,5,80},
+        {0,22,64,62,0,64}, {64,22,96,62,0,96}, {160,22,64,62,0,64},
+        {0,9,32,100,0,32}, {32,9,160,100,0,160}, {192,9,32,100,0,32},
+        {0,58,32,44,0,32}, {192,58,32,44,0,32},
+        {0,28,80,41,0,80}, {64,28,96,43,0,96}, {149,28,75,41,5,80},
+        {0,24,64,62,0,64}, {64,24,96,62,0,96}, {160,24,64,62,0,64},
+        {0,18,32,91,0,32}, {32,18,160,91,0,160}, {192,18,32,91,0,32},
+        {0,76,32,60,0,32}, {192,76,32,60,0,32},
+        {60,57,16,5,0,16}, {148,57,16,5,0,16},
+        {32,57,32,43,0,32}, {160,57,32,43,0,32},
+        {32,60,32,39,0,32}, {160,60,32,39,0,32},
+        {0,73,16,13,0,16}, {208,73,16,13,0,16}
+    };
+    int frame, x, y;
+    (void)user_data;
+    /* The shared traversal uses MEDIA720 zone IDs as logical view IDs. */
+    if (zone >= 802 && zone <= 812) frame = zone - 802;
+    else if (zone >= 815 && zone <= 825) frame = 11 + zone - 815;
+    else if (zone >= 826 && zone <= 833) frame = 22 + zone - 826;
+    else return 0;
+    if (!source || !destination || stride < 224 ||
+        width < frames[frame].source_width || height < frames[frame].height)
+        return 0;
+    for (y = 0; y < frames[frame].height; ++y) {
+        for (x = 0; x < frames[frame].width; ++x) {
+            int sx = frames[frame].source_x + x;
+            uint8_t pixel;
+            if (flipped) sx = frames[frame].source_width - 1 - sx;
+            pixel = source[(size_t)y * (size_t)width + (size_t)sx];
+            if (pixel != 10u)
+                destination[(size_t)(frames[frame].y + y) * (size_t)stride +
+                            frames[frame].x + x] = pixel;
+        }
+    }
+    return 1;
+}
+
 int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
     int view_wall_index, uint8_t palette_map[16])
 {
@@ -7593,6 +7640,15 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
         cfg->wall_set_index >= 0 && cfg->wall_set_index < 4)
         vp.media720_stairs_base = 108 + cfg->wall_set_index * 40;
+    /* ReDMCSB DUNVIEW.C:2472-2483, MEDIA062 F0096. Atari uses
+     * M645=90 and 18 consecutive stair graphics per wall set. */
+    if (cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        cfg->wall_set_index >= 0 && cfg->wall_set_index < 4) {
+        vp.media720_stairs_base = 90 + cfg->wall_set_index * 18;
+        vp.stairs_blit_callback = csb_v1_atari_st_stairs_blit;
+    }
     vp.event73_count_thieves_eye = cfg->event73_count_thieves_eye;
     vp.wall_ornament_ordinal_callback = cfg->wall_ornament_ordinal_callback;
     vp.wall_ornament_ordinal_user_data = cfg->wall_ornament_ordinal_user_data;

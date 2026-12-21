@@ -111,9 +111,15 @@ static int dm1m4_treasure_exit(M11_GameViewState *s,unsigned char *fb)
   dm1m4_group(s,4,9,17),s->world.party.mapX,s->world.party.mapY,
   s->world.party.direction,s->world.gameTick);
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
-  for(int wait=0;wait<64&&dm1m4_group(s,4,9,17)>=0;wait++)
+  for(int wait=0;wait<256&&!dm1m4_reachable_from(s,9,17,0,0,10,2);wait++){
+   if(wait%16==0)fprintf(stderr,"Map4 normal TP54 projected return wait%d occupant%d T%u\n",
+    wait,dm1m4_group(s,4,9,17),s->world.gameTick);
    M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
-    "native TP54 destination occupant may move during bounded source phases");
+    "native TP54 destination and onward corridor may open during bounded source phases");
+  }
+ M4_REQUIRE(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")||
+  dm1m4_reachable_from(s,9,17,0,0,10,2),
+  "actual TP54 destination has a current source-planned return before entry");
  M4_REQUIRE(dm1m4_portal(s,0,54,9,17),"original TP54 actual input reaches the unoccupied store escape");
  /* The actual Screamer46 may occupy the unique 13,15 bottleneck.
   * Approach through real input, then let its source AI move before replanning. */

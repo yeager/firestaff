@@ -4,6 +4,9 @@
  * No game member is extracted, copied or materialized on disk. */
 
 #include "dm2_v1_boot.h"
+#include "dm2_v1_p41a.h"
+#include "dm2_v1_amiga_music.h"
+#include <stdint.h>
 #include "dm2_v1_asset_loader.h"
 #include "dm2_v1_gdat_scene_m11_command.h"
 #include "dm2_v1_gdat_wall_m11_command.h"
@@ -159,6 +162,70 @@ int main(void)
     dm2_v1_asset_loader_free(&graphics_loader);
     expect(profile.music_map_verified && profile.music_map_size == 176u,
            "boot admits the original Amiga CD.DAT map in RAM");
+    expect(profile.amiga_mods_ready, "boot retains the complete Amiga P41A set");
+    if (profile.amiga_mods_ready) {
+        size_t size = profile.amiga_mod_sizes[0];
+        uint8_t *copy = malloc(size);
+        expect(copy != NULL, "allocate MOD corruption fixture");
+        if (copy) {
+            memcpy(copy, profile.amiga_mod_bytes[0], size);
+            copy[size - 1u] ^= 1u;
+            expect(!dm2_v1_boot_amiga_mod_matches(0, copy, size),
+                   "reject altered MOD despite an intact P41A header");
+            free(copy);
+        }
+    }
+    /* FNV-1a receipts of the libxmp p40.c reference output. The reference
+     * outputs were also checked against the published SHA-256 golden set.
+     * Only digests are retained here, never original or depacked music. */
+    static const uint64_t reference_fnv[10] = {
+        UINT64_C(0xc4ca73da96ac1536), UINT64_C(0x9d9e4260ade86428),
+        UINT64_C(0x04f380c8e4962d37), UINT64_C(0xf28d6f37300454b3),
+        UINT64_C(0xa6549dc4947fced0), UINT64_C(0x827654fbc6eb0eed),
+        UINT64_C(0x858fd553e838c421), UINT64_C(0x2e0529b9bbbf7f31),
+        UINT64_C(0xa2e6ffe10c075b52), UINT64_C(0x820a69eaff2dde4d)
+    };
+    if (profile.amiga_mods_ready) {
+        for (int track = 0; track < 10; ++track) {
+            uint8_t *decoded = NULL;
+            size_t decoded_size = 0;
+            int ok = dm2_v1_p41a_depack(profile.amiga_mod_bytes[track],
+                profile.amiga_mod_sizes[track], &decoded, &decoded_size);
+            expect(ok && decoded_size >= 1084u &&
+                   memcmp(decoded + 1080u, "M.K.", 4u) == 0,
+                   "original P41A decodes to a ProTracker module");
+            if (ok) {
+                uint64_t hash = UINT64_C(14695981039346656037);
+                for (size_t j = 0; j < decoded_size; ++j) {
+                    hash ^= decoded[j];
+                    hash *= UINT64_C(1099511628211);
+                }
+                expect(hash == reference_fnv[track],
+                       "decoded track matches the libxmp reference receipt");
+            }
+            free(decoded);
+            DM2_V1_AmigaMusicDecoder *music = dm2_v1_amiga_music_decoder_open(
+                profile.amiga_mod_bytes[track], profile.amiga_mod_sizes[track]);
+            expect(music != NULL, "libxmp admits the original depacked module");
+            if (music) {
+                int16_t pcm[4096];
+                expect(dm2_v1_amiga_music_decoder_render(music, pcm, sizeof(pcm)),
+                       "original module renders stereo PCM");
+                dm2_v1_amiga_music_decoder_close(music);
+            }
+        }
+    }
+    for (int map = 0; map < 44; ++map) {
+        int track = -1;
+        size_t size = 0u;
+        const uint8_t *mod = dm2_v1_boot_amiga_mod_for_level(&profile, map, &size);
+        int mapped = dm2_v1_boot_music_track_for_level(&profile, map, 0, 0, &track);
+        expect(mapped ? (track >= 0 && track < 10 &&
+                          mod == profile.amiga_mod_bytes[track] && size >= 16u &&
+                          memcmp(mod, "P41A", 4u) == 0)
+                      : (mod == NULL && size == 0u),
+               "Amiga CD.DAT resolves to an owned packed MOD or no track");
+    }
     expect(profile.amiga_animation_media_verified &&
                profile.amiga_swsh_bytes && profile.amiga_swsh_byte_count == 28364u &&
                profile.amiga_titl_bytes && profile.amiga_titl_byte_count == 590134u &&
