@@ -7420,8 +7420,10 @@ The first three plates at `(18,3)`, `(18,4)` and `(19,3)` accept
 distinct carried original items and launch native fireballs while the
 party escapes to the other row. The fourth, fifth and sixth plates at
 `(19,4)`, `(20,3)` and `(20,4)` accept reclaimed weights without a source
-CLEAR on removal. Continue toward Door74 and the RA Key from
-this live checkpoint without controlled poses or new resource
+CLEAR on removal. A later source-paid waterskin drop covers the vacated
+upper plate and public movement crosses to `(21,3,E)` with HP intact.
+Continue toward Door74 and the RA Key from this live checkpoint without
+controlled poses or new resource
 refills. Keep this assisted checkpoint separate from the continuous
 normal-resource route, which still needs to survive the four resident
 Worms after prisoner release.

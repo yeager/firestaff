@@ -1330,6 +1330,120 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
               fprintf(stderr,"Map8 CHEST_SIXTH_PLATE complete GT%u HP%u/%u/%u\n",
                s->world.gameTick,s->world.party.champions[0].hp.current,
                s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+              if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_FIREBALL_EXIT")){
+               const unsigned short corridorWeight=0x282au;
+               int corridorCarried=0;
+               for(int hero=0;hero<s->world.party.championCount;hero++)
+                for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)
+                 corridorCarried+=(s->world.party.champions[hero].inventory[slot]&0x3fffu)==corridorWeight;
+               FD_REQUIRE(corridorCarried==1&&
+                dm1cavern_owners(s,corridorWeight)==1&&
+                !chain_has(s,map,19,3,corridorWeight),
+                "the unique original corridor weight is carried before ordinary retrieval");
+               FD_REQUIRE(dm1cavern_wait_step_gate(s)&&pose(s,map,18,3,1)&&
+                dm1iron_party_alive(s),
+                "the source movement gate settles off the active lower fireball row");
+               int initialBusy=1;
+               for(int wait=0;wait<32&&initialBusy;wait++){
+                initialBusy=0;
+                for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++){
+                 const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[slot];
+                 initialBusy|=p->reserved3&&p->projectileSubtype==PROJECTILE_SUBTYPE_FIREBALL&&
+                  p->mapIndex==map&&(p->mapY==3||p->mapY==4);
+                }
+                for(int row=0;row<dm1wt_event_rows(s);row++){
+                 struct TimelineEvent_Compat e;
+                 if(!dm1wt_event_at(s,row,&e)||e.mapIndex!=map)continue;
+                 initialBusy|=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapX==22&&
+                  (e.mapY==3||e.mapY==4);
+                 initialBusy|=e.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                  (e.mapY==3||e.mapY==4);
+                }
+                if(initialBusy){
+                 (void)M11_GameView_AdvanceIdleTick(s);
+                 FD_REQUIRE(pose(s,map,18,3,1)&&dm1iron_party_alive(s),
+                  "the last lower fireball retires while the party waits above it");
+                }
+               }
+               FD_REQUIRE(!initialBusy,"both source firing rows are quiet before inventory input");
+               int opened=dm1heal_open_inventory(s,fb,2);
+               FD_REQUIRE(opened,"ordinary UI opens the original waterskin carrier inventory");
+               int clicked=dm1heal_click_slot(s,fb,18);
+               FD_REQUIRE(clicked&&
+                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==corridorWeight&&
+                dm1heal_close_inventory(s,fb,2),
+                "ordinary inventory input retrieves the unique original carried corridor weight");
+               int frontX=-1,frontY=-1,frontElement=-1,frontItems=-1,frontSummary=-1;
+               FD_REQUIRE(M11_GameView_ProbeViewportFloorItemCounts(s,1,0,&frontX,&frontY,
+                 &frontElement,&frontItems,&frontSummary)&&frontX==19&&frontY==3&&frontItems==0&&
+                s->world.things->sensors[262].sensorType==1&&
+                s->world.things->sensors[262].effect==DM1_EFFECT_SET&&
+                s->world.things->sensors[262].targetMapX==22&&
+                s->world.things->sensors[262].targetMapY==3&&
+                s->world.things->sensors[262].targetCell==3,
+                "the former third plate is the empty rendered front floor before corridor protection");
+               M11_GameView_Draw(s,fb,320,200);
+               uint32_t coverDropTick=s->world.gameTick;
+               FD_REQUIRE(dm1heal_click(s,fb,120,133)&&s->world.gameTick==coverDropTick+1&&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+                chain_has(s,map,19,3,corridorWeight)&&dm1cavern_owners(s,corridorWeight)==1,
+                "ordinary F0374 drop covers the third plate with an original carried object");
+               int escapedWest=M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)!=M11_GAME_INPUT_IGNORED;
+               int escapedSouth=escapedWest&&pose(s,map,17,3,1)&&
+                M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_RIGHT)!=M11_GAME_INPUT_IGNORED;
+               for(int retry=0;retry<3&&escapedSouth&&!pose(s,map,17,4,1)&&
+                   dm1iron_party_alive(s);retry++){
+                (void)M11_GameView_AdvanceIdleTick(s);
+                if(!pose(s,map,17,4,1))
+                 escapedSouth=M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_RIGHT)!=M11_GAME_INPUT_IGNORED;
+               }
+               fprintf(stderr,"Map8 CHEST_FIREBALL_EXIT cover%04x dropTick%u west%d south%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+                corridorWeight,coverDropTick,escapedWest,escapedSouth,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+               FD_REQUIRE(escapedWest&&escapedSouth&&pose(s,map,17,4,1)&&dm1iron_party_alive(s),
+                "ordinary west and south escape leaves the new upper fireball row alive");
+               int lanesBusy=1;
+               for(int wait=0;wait<32&&lanesBusy;wait++){
+                lanesBusy=0;
+                for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++){
+                 const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[slot];
+                 lanesBusy|=p->reserved3&&p->projectileSubtype==PROJECTILE_SUBTYPE_FIREBALL&&
+                  p->mapIndex==map&&(p->mapY==3||p->mapY==4);
+                }
+                for(int row=0;row<dm1wt_event_rows(s);row++){
+                 struct TimelineEvent_Compat e;
+                 if(!dm1wt_event_at(s,row,&e)||e.mapIndex!=map)continue;
+                 lanesBusy|=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapX==22&&
+                  (e.mapY==3||e.mapY==4);
+                 lanesBusy|=e.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                  (e.mapY==3||e.mapY==4);
+                }
+                if(lanesBusy){
+                 (void)M11_GameView_AdvanceIdleTick(s);
+                 FD_REQUIRE(pose(s,map,17,4,1)&&dm1iron_party_alive(s),
+                  "both native fireball rows retire while the party waits off lane");
+                }
+               }
+               FD_REQUIRE(!lanesBusy&&chain_has(s,map,18,3,weight)&&
+                chain_has(s,map,19,3,corridorWeight)&&chain_has(s,map,20,3,thirdWeight),
+                "the quiet upper crossing has original weights on all three source plates");
+               int upperEntry=dm1fd_walk_to_square(s,map,17,3);
+               int crossed=upperEntry&&dm1fd_walk_to_square(s,map,21,3);
+               fprintf(stderr,"Map8 CHEST_FIREBALL_EXIT crossed%d pose%d,%d,d%d GT%u HP%u/%u/%u\n",
+                crossed,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+                s->world.gameTick,s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+               FD_REQUIRE(crossed&&s->world.party.mapIndex==map&&
+                s->world.party.mapX==21&&s->world.party.mapY==3&&dm1iron_party_alive(s)&&
+                dm1cavern_owners(s,weight)==1&&dm1cavern_owners(s,secondWeight)==1&&
+                dm1cavern_owners(s,thirdWeight)==1&&dm1cavern_owners(s,corridorWeight)==1&&
+                dm1cavern_owners(s,0x2405u)==1&&dm1cavern_owners(s,0x2848u)==1,
+                "ordinary source movement crosses the spent fireball field with unique owners alive");
+               fprintf(stderr,"Map8 CHEST_FIREBALL_EXIT complete GT%u HP%u/%u/%u\n",
+                s->world.gameTick,s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+              }
              }
             }
            }

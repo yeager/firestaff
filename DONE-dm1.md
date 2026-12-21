@@ -9709,6 +9709,17 @@ to `(18,3,E)` at tick32690. The lower fireball launched and HP stayed
 input without a pose or resource write. Door74 and the RA Key remain
 open in this continuous replay.
 
+A further opt-in original-media replay waited for both launch rows to
+go quiet, then used ordinary inventory input to retrieve the uniquely
+carried empty waterskin `0x282a`. A rendered front-floor drop covered
+the previously vacated upper plate `(19,3)` at tick32701. The party
+escaped west and south to `(17,4)` at tick32705, waited for the new
+upper fireball to retire, and used public movement through `(17,3)`
+and the covered upper row to reach `(21,3,E)` at tick32724. HP stayed
+`36/45/8`; the chest, Green Gem and plate weights retained unique
+owners. No pose or resource write was used. Door74 and the RA Key
+remain open from this corridor exit.
+
 ## PC 3.4 teleporter field packing
 
 F0133 now samples the continuous packed destination rows and overlays the
