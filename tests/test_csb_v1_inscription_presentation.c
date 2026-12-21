@@ -1878,6 +1878,29 @@ int main(void)
                   layout, sizeof(layout) - 9, buttons, 14, 39, 0, page, sizeof(page)),
               "F31 button rejects invalid row and truncated buffers");
     }
+    {
+        /* C737, native A31/A35 big-endian C696, top-left at (80,29). */
+        unsigned char layout[16] = {0};
+        unsigned char atlas[260 * 87], viewport[230 * 136];
+        unsigned char little_layout[16] = {0x0d, 0xfc, 1, 0, 0xe1, 2, 0xe1, 2,
+                                           1, 0, 4, 0, 80, 0, 29, 0};
+        put16_be(layout, 0xfc0d); put16_be(layout + 2, 1);
+        put16_be(layout + 4, 737); put16_be(layout + 6, 737);
+        put16_be(layout + 8, 1); put16_be(layout + 10, 4);
+        put16_be(layout + 12, 80); put16_be(layout + 14, 29);
+        memset(atlas, 1, sizeof(atlas)); memset(viewport, 7, sizeof(viewport));
+        atlas[58 * 260 + 32] = 3; atlas[86 * 260 + 63] = 4;
+        check(csb_v1_amiga_f0107_wall_portrait_blit(layout, sizeof(layout), 17,
+                  atlas, 256, 87, 260, viewport, 224, 136, 230) == 2 &&
+              viewport[29 * 230 + 80] == 3 && viewport[57 * 230 + 111] == 4 &&
+              viewport[29 * 230 + 81] == 7,
+              "Amiga F0107 selects C026 portrait with C01 transparency and native C737");
+        check(!csb_v1_amiga_f0107_wall_portrait_blit(little_layout, sizeof(little_layout), 17,
+                  atlas, 256, 87, 260, viewport, 224, 136, 230) &&
+              !csb_v1_amiga_f0107_wall_portrait_blit(layout, sizeof(layout) - 1, 17,
+                  atlas, 256, 87, 260, viewport, 224, 136, 230),
+              "Amiga F0107 rejects F31 byte order and truncated C696");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

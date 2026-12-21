@@ -357,6 +357,56 @@ static int verify_original_object_zones(
     return placements == 63u && source_null == 337u;
 }
 
+/* F0107 draws C026 into C737 after the wall ornament. Check the actual
+ * native atlas and C696 placement without storing any original pixels. */
+static int verify_original_wall_portraits(const unsigned char *graphics, size_t size)
+{
+    CSB_V1_AmigaGraphicsItem layout;
+    unsigned char atlas[256u * 87u], viewport[224u * 136u];
+    uint16_t width = 0u, height = 0u;
+    int x = 0, y = 0;
+    unsigned int opaque = 0u, transparent = 0u;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - layout.dataOffset ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 26u, atlas,
+            sizeof(atlas), &width, &height) || width != 256u || height != 87u ||
+        !csb_v1_media720_f0635_amiga_object_origin(graphics + layout.dataOffset,
+            layout.decompressedByteCount, 737, 32, 29, 0, 0, &x, &y) ||
+        x != 96 || y != 35) {
+        fputs("FAIL: original Amiga C026/C737 geometry\n", stderr);
+        return 0;
+    }
+    for (int portrait = 0; portrait < 24; ++portrait) {
+        int expected = 0;
+        memset(viewport, 0xee, sizeof(viewport));
+        int written = csb_v1_amiga_f0107_wall_portrait_blit(
+            graphics + layout.dataOffset, layout.decompressedByteCount,
+            portrait, atlas, width, height, width, viewport, 224, 136, 224);
+        for (int row = 0; row < 29; ++row) {
+            for (int col = 0; col < 32; ++col) {
+                unsigned char pixel = atlas[((portrait >> 3) * 29 + row) *
+                                             width + (portrait & 7) * 32 + col];
+                unsigned char actual = viewport[(y + row) * 224 + x + col];
+                if (pixel > 15u || actual != (pixel == 1u ? 0xee : pixel)) {
+                    fputs("FAIL: original Amiga C026 portrait raster\n", stderr);
+                    return 0;
+                }
+                if (pixel == 1u) ++transparent;
+                else { ++opaque; ++expected; }
+            }
+        }
+        if (written != expected) {
+            fputs("FAIL: original Amiga C026 portrait pixel count\n", stderr);
+            return 0;
+        }
+    }
+    printf("PASS: original Amiga C026/C737, 24 portraits, %u opaque and %u transparent pixels\n",
+           opaque, transparent);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_AMIGA_ADF_ARCHIVE");
@@ -435,6 +485,7 @@ int main(void)
         !verify_original_floor_ornament_zones(graphics.bytes,
                                                graphics.size) ||
         !verify_original_object_zones(graphics.bytes, graphics.size) ||
+        !verify_original_wall_portraits(graphics.bytes, graphics.size) ||
         !decode_range(graphics.bytes, graphics.size, 385u, 438u, "floor") ||
         !decode_range(graphics.bytes, graphics.size, 439u, 453u, "door")) {
         free(graphics.bytes);

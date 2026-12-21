@@ -518,6 +518,21 @@ static void test_scroll_text_format(void)
     assert(!dm2_v1_scroll_text_format(".Z020", output, 3, 1));
 }
 
+static void test_item_weight_text_format(void)
+{
+    char output[64];
+    /* GDAT 7/0/0x1f uses compact variables 10 and 11. */
+    const char original[] = {'\1', 0x2a, '.', '\1', 0x2b, ' ', 'K', 'G', '.', 0};
+    assert(dm2_v1_item_weight_text_format(original, 237, output, sizeof(output)));
+    assert(strcmp(output, "23.7 KG.") == 0);
+    assert(dm2_v1_item_weight_text_format(".Z010/.Z011 KG", 0, output,
+                                          sizeof(output)));
+    assert(strcmp(output, "0/0 KG") == 0);
+    assert(!dm2_v1_item_weight_text_format(".Z012", 237, output, sizeof(output)));
+    assert(!dm2_v1_item_weight_text_format(".Z010", -1, output, sizeof(output)));
+    assert(!dm2_v1_item_weight_text_format(".Z010", 237, output, 2));
+}
+
 static void test_scroll_text_selectors(void)
 {
     DM2_V1_ScrollTextSelector selector;
@@ -544,6 +559,7 @@ static void test_scroll_text_selectors(void)
 int main(void)
 {
     test_scroll_text_format();
+    test_item_weight_text_format();
     test_scroll_text_selectors();
     test_query_098d_000f();
     test_is_cls1_critical_for_load();

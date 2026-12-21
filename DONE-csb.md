@@ -6304,3 +6304,19 @@ The F0047 continuation now checks the index returned by F0646 before choosing
 a line break. A boundary space before LF or NUL previously created an extra
 row or indentation. The new boundary tests fail on the previous code and
 pass on trv2 with the correction. Original pixel raster parity remains open.
+
+## F31 source-volume transport
+
+The focused F31 EN/JA test now checks the non-local F0064/F0065 volume
+through the M11 idle handoff into the PCM transport. The trv2 test passed
+with existing libraries; the two relevant M11 functions matched the
+current source. Physical audio output remains unverified.
+
+## Amiga front-wall portraits
+
+The A31/A35 viewport now binds the F0107 C026 portrait pass after the
+front ornament, using native big-endian C696/C737 placement. Focused
+placement tests and M11 syntax checks passed on trv2. The opt-in original
+Amiga 3.3 test checked all 24 portraits against the decoded atlas, including
+16,559 opaque and 5,713 transparent pixels. Matched interactive original-frame
+comparison remains open.

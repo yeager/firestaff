@@ -494,7 +494,14 @@ static int dm2_v1_asset_load_image_metadata(
             memset(out_metadata, 0, sizeof(*out_metadata));
             return 0;
         }
-        out_metadata->bits_per_pixel = 4u;
+        /* SKWIN/DME.h:1109-1128 identifies C8 by OffsetY()==31
+         * and U8 by OffsetY()==-32 with w4==8. The physical 16-color
+         * Amiga GDAT uses these bits as placement, so retain its C4 rule. */
+        out_metadata->bits_per_pixel =
+            ((offset_y == 31 || (offset_y == -32 &&
+              img_rd16(raw + 4u, 1) == 8u)) &&
+             !dm2_v1_asset_loader_uses_physical_16_color_palette(loader))
+                ? 8u : 4u;
         out_metadata->query_offset_x = (int16_t)offset_x;
         out_metadata->query_offset_y = (int16_t)offset_y;
         if (offset_x == -32 &&
@@ -584,18 +591,26 @@ static int dm2_v1_asset_load_image_local_palette(
     entry = dm2_gdat_find_entry(loader, category, index,
                                 DM2_GDAT_ENTRY_TYPE_IMAGE, field);
     raw = dm2_gdat_raw_from_entry(loader, entry, &raw_size);
-    /* Big-endian v5 Amiga/Mac records use the C4 header, which is not the
-     * IMG3 bit-depth flag layout. The source QUERY_GDAT_IMAGE_LOCALPAL still
-     * returns the final 16 bytes for a 4-bpp image; validate with the C4
-     * metadata decoder before admitting that palette tail. */
+    /* SKWIN/SkWinCore.cpp:37431-37466 returns no local palette for C8.
+     * The summary then uses direct global indices. Physical Amiga C4 and
+     * Towns were handled above. */
     if (loader && loader->big_endian && loader->gdat_version == 5u) {
         DM2_V1_GdatImageMetadata metadata;
-        if (!raw || raw_size < 8u + DM2_IMG_LOCAL_PALETTE_SIZE ||
-            !dm2_v1_asset_load_image_metadata(loader, category, index, field,
-                                               &metadata) ||
-            metadata.bits_per_pixel != 4u) {
+        if (!raw || !dm2_v1_asset_load_image_metadata(
+                        loader, category, index, field, &metadata)) {
             return 0;
         }
+        if (metadata.bits_per_pixel == 8u) {
+            uint32_t hash = 2166136261u;
+            for (int color = 0; color < 16; ++color) {
+                out_palette16[color] = (uint8_t)color;
+                hash = (hash ^ out_palette16[color]) * 16777619u;
+            }
+            if (out_hash) *out_hash = hash ? hash : 1u;
+            return 1;
+        }
+        if (metadata.bits_per_pixel != 4u ||
+            raw_size < 8u + DM2_IMG_LOCAL_PALETTE_SIZE) return 0;
         palette_offset = raw_size - DM2_IMG_LOCAL_PALETTE_SIZE;
         memcpy(out_palette16, raw + palette_offset,
                DM2_IMG_LOCAL_PALETTE_SIZE);

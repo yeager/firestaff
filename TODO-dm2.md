@@ -5489,3 +5489,9 @@ artifacts remain unresolved.
 
 - Bind the remaining DOS right-panel dirty sources and compare complete
   interactive HUD frames against the original, including special panels.
+
+## Macintosh inventory object pictures
+
+Bind the source-owned Macintosh C8/U8 object icon path in the inventory and
+held-chest panels. The current live icon route excludes Macintosh; verify
+direct-index color handling and clipping against the original resources.

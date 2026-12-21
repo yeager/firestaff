@@ -1,5 +1,7 @@
 #include "m11_game_view.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_gdat_door_overlay_m11_command.h"
+#include "dm2_inventory_glyph_oracle.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
@@ -174,6 +176,10 @@ int main(void)
         !dm2_v1_boot_query_expanded_rect_receipt(profile, 0x221u,
             &mouth_rect) || !mouth_rect.valid ||
         mouth_rect.rect.w <= 0 || mouth_rect.rect.h <= 0) goto fail;
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    /* Macintosh C8 glyphs use direct indices, not a local palette. */
+    if (!inventory_glyph_matches(loader, pixels, 0x25, 0x221u, 8u) ||
+        !inventory_glyph_matches(loader, pixels, 0x20, 0x222u, 8u)) goto fail;
     if (M11_GameView_HandlePointerButton(&view,
             mouth_rect.rect.x + mouth_rect.rect.w / 2,
             mouth_rect.rect.y + mouth_rect.rect.h / 2,

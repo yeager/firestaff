@@ -1730,7 +1730,8 @@ int csb_v1_fmtowns_front_wall_portrait_index(const CSB_V1_RuntimeProfile *runtim
     return csb_v1_front_wall_portrait_index(runtime);
 }
 
-int csb_v1_fmtowns_f0107_wall_portrait_blit(
+static int f0107_wall_portrait_blit(
+    int big_endian,
     const uint8_t *layout, size_t layout_size, int portrait_index,
     const uint8_t *atlas, int atlas_width, int atlas_height, int atlas_stride,
     uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
@@ -1740,8 +1741,11 @@ int csb_v1_fmtowns_f0107_wall_portrait_blit(
         atlas_width < 256 || atlas_height < 87 || atlas_stride < atlas_width ||
         viewport_width <= 0 || viewport_width > 224 || viewport_height <= 0 ||
         viewport_height > 136 || viewport_stride < viewport_width) return 0;
-    if (!csb_v1_media720_f0635_object_origin(layout, layout_size,
-            737, 32, 29, 0, 0, &dx, &dy)) return 0;
+    if (!(big_endian
+        ? csb_v1_media720_f0635_amiga_object_origin(layout, layout_size,
+              737, 32, 29, 0, 0, &dx, &dy)
+        : csb_v1_media720_f0635_object_origin(layout, layout_size,
+              737, 32, 29, 0, 0, &dx, &dy))) return 0;
     sx = (portrait_index & 7) * 32;
     sy = (portrait_index >> 3) * 29;
     for (y = 0; y < 29; ++y) {
@@ -1756,6 +1760,26 @@ int csb_v1_fmtowns_f0107_wall_portrait_blit(
         }
     }
     return written;
+}
+
+int csb_v1_fmtowns_f0107_wall_portrait_blit(
+    const uint8_t *layout, size_t layout_size, int portrait_index,
+    const uint8_t *atlas, int atlas_width, int atlas_height, int atlas_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
+{
+    return f0107_wall_portrait_blit(0, layout, layout_size, portrait_index,
+        atlas, atlas_width, atlas_height, atlas_stride,
+        viewport, viewport_width, viewport_height, viewport_stride);
+}
+
+int csb_v1_amiga_f0107_wall_portrait_blit(
+    const uint8_t *layout, size_t layout_size, int portrait_index,
+    const uint8_t *atlas, int atlas_width, int atlas_height, int atlas_stride,
+    uint8_t *viewport, int viewport_width, int viewport_height, int viewport_stride)
+{
+    return f0107_wall_portrait_blit(1, layout, layout_size, portrait_index,
+        atlas, atlas_width, atlas_height, atlas_stride,
+        viewport, viewport_width, viewport_height, viewport_stride);
 }
 
 int csb_v1_fmtowns_f0107_inscription_wall_patch(

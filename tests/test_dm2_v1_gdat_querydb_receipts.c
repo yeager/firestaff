@@ -138,6 +138,57 @@ static void fixture_loader(DM2_V1_AssetLoader *loader,
     loader->entry_count = 9u;
 }
 
+static void test_v5_be_picture_depth_and_palette(void)
+{
+    DM2_V1_AssetLoader loader;
+    DM2_V1_GdatEntry entries[9];
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    uint8_t data[256];
+    uint32_t offsets[8], sizes[8];
+    uint8_t *picture = data + 224u;
+    int matches;
+
+    fixture_loader(&loader, data, offsets, sizes, entries);
+    loader.big_endian = 1;
+    loader.gdat_version = 5u;
+    offsets[0] = 224u;
+    sizes[0] = 32u;
+    memset(picture, 0, 32u);
+    picture[1] = 4u;
+    picture[3] = 3u;
+    for (unsigned i = 0; i < 16u; ++i) picture[16u + i] = (uint8_t)(32u + i);
+    matches = dm2_v1_query_gdat_summary_image_receipt(
+        &loader, DM2_GDAT_CATEGORY_TITLE, 0, 4, &summary) &&
+        summary.metadata.bits_per_pixel == 4u && summary.colors == 16u;
+    for (unsigned i = 0; i < 16u && matches; ++i)
+        matches = summary.palette16[i] == 32u + i;
+    CHECK(matches, "BE v5 C4 retains its local palette");
+
+    /* OffsetY 31 marks C8. The trailing bytes are image data, not a palette. */
+    picture[2] = 0x7cu;
+    matches = dm2_v1_query_gdat_summary_image_receipt(
+        &loader, DM2_GDAT_CATEGORY_TITLE, 0, 4, &summary) &&
+        summary.metadata.bits_per_pixel == 8u && summary.colors == 16u;
+    for (unsigned i = 0; i < 16u && matches; ++i)
+        matches = summary.palette16[i] == i;
+    CHECK(matches, "BE v5 C8 uses direct indices");
+
+    /* OffsetY -32 selects U8 only when the source depth word is 8. */
+    picture[2] = 0x80u;
+    picture[5] = 8u;
+    matches = dm2_v1_query_gdat_summary_image_receipt(
+        &loader, DM2_GDAT_CATEGORY_TITLE, 0, 4, &summary) &&
+        summary.metadata.bits_per_pixel == 8u && summary.colors == 16u;
+    for (unsigned i = 0; i < 16u && matches; ++i)
+        matches = summary.palette16[i] == i;
+    CHECK(matches, "BE v5 U8 uses direct indices");
+    picture[5] = 4u;
+    CHECK(dm2_v1_query_gdat_summary_image_receipt(
+              &loader, DM2_GDAT_CATEGORY_TITLE, 0, 4, &summary) &&
+              summary.metadata.bits_per_pixel == 4u && summary.palette16[0] == 32u,
+          "BE v5 -32 without the U8 depth word remains C4");
+}
+
 static void test_fixture_entry_queries(void)
 {
     DM2_V1_AssetLoader loader;
@@ -1294,6 +1345,7 @@ static void test_real_graphics_census(void)
 int main(void)
 {
     printf("DM2 V1 GDAT querydb receipts\n");
+    test_v5_be_picture_depth_and_palette();
     test_fixture_entry_queries();
     test_fixture_gdat_entry_iteration_and_sound();
     test_graphics_structure_and_image_extract();
