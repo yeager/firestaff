@@ -208,7 +208,17 @@ static inline bool lus_display_post_map_step(TheronV1SceneColdMappedBus *b,
   0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
  (void)outer;
- if(!lus_second_finish_outer(b)) {
+ /* The third selected display returns through $D184 or $D19E.
+  * Only that live BSR word differs from the direct display frame. */
+ bool selected=lus_eq(b,0x21e2,0xcd) && lus_eq(b,0x21e3,0xd1) &&
+  lus_eq(b,0x21e4,0x7d) && lus_eq(b,0x21e5,0x45) &&
+  ((lus_eq(b,0x21e6,0x84) && lus_eq(b,0x21e7,0xd1)) ||
+   (lus_eq(b,0x21e6,0x9e) && lus_eq(b,0x21e7,0xd1))) &&
+  lus_eq(b,0xd1e8,0x20) && lus_eq(b,0xd1e9,0x60) && lus_eq(b,0xd1ea,0x5e);
+ if(selected) {
+  for(unsigned i=6;i<sizeof display_outer;i++)
+   if(!lus_eq(b,(uint16_t)(0x21e2u+i),display_outer[i])) return false;
+ } else if(!lus_second_finish_outer(b)) {
   for(unsigned i=0;i<sizeof display_outer;i++)
    if(!lus_eq(b,(uint16_t)(0x21e2u+i),display_outer[i])) return false;
  }

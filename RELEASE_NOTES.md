@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron US glyph continuation and report the rejecting debug boundary. Strict gameplay remains partial.
+
 - Extend native Theron JP inline and far return coverage. Strict gameplay remains partial.
 
 - Extend native Theron JP slot and far resume coverage. Strict gameplay remains partial.

@@ -1,5 +1,11 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate US selected glyph continuation
+
+Original-media tests cover the US selected glyph return and nested handoff.
+Strict replay reaches US $D1CE frame 3143 and JP $C522 frame 3380 with
+zero position changes. Debug receipts now identify the rejecting source line.
+
 ## 2026-12-21 — validate JP inline return
 
 Original-media tests cover the $4911/$4912 return through $4622 to $DB85.

@@ -353,7 +353,8 @@ static bool sample_irq(void *ctx,uint8_t p,TheronV1CpuIrqSample *s)
     *s=theron_v1_native_cold_runtime_cd_irq_sample(&b->stage.runtime,*s);
     return true;
 }
-static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t vector)
+static TheronV1BootBridgeResult boundary_at(TheronV1NativeBootBridge *b,uint16_t vector,
+    unsigned line)
 {
     if (b->trace_enabled && !b->boundary) {
         const TheronV1SceneColdHost *h=&b->stage.runtime.host;
@@ -361,6 +362,8 @@ static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t ve
             "p=%02x mpr3=%02x mpr6=%02x irq=%u ram-graphics=%u vector=%04x\n",
             b->phase,b->startup_phase,h->cpu.pc,h->cpu.sp,h->cpu.p,h->bus.mpr[3],
             h->bus.mpr[6],b->irq_active,b->ram_graphics,vector);
+        fprintf(stderr,"WORLD bridge boundary-site line=%u clip-phase=%u scene-phase=%u\n",
+            line,b->startup_sprite_clip_phase,b->game.scene_phase);
         fprintf(stderr,"WORLD bridge registers a=%02x x=%02x y=%02x mpr=",
             h->cpu.a,h->cpu.x,h->cpu.y);
         for (unsigned i=0;i<8;i++) fprintf(stderr,"%02x%s",h->bus.mpr[i],i==7?"":" ");
@@ -395,6 +398,9 @@ static TheronV1BootBridgeResult boundary(TheronV1NativeBootBridge *b,uint16_t ve
     }
     b->boundary=true; b->vector=vector; return THERON_BOOT_BRIDGE_BOUNDARY;
 }
+
+/* Preserve the rejecting source location in opt-in native trace receipts. */
+#define boundary(b, vector) boundary_at((b), (vector), __LINE__)
 
 static TheronV1BootBridgeResult fail(TheronV1NativeBootBridge *b)
 {
@@ -3020,6 +3026,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                  * bank $6A at $DB31, using the existing JP dispatcher. */
                 b->startup_low_jp_resume=true;
                 b->startup_phase=START_IDLE;
+            }
+            else if (b->startup_far_source.jp && c.core.pc==0xdb85u &&
+                c.core.sp==0xeeu && h->bus.mpr[6]==0x6au &&
+                gr_low_jp_return_outer(&h->bus) && h->bus.mpr[5]==0x70u) {
+                b->startup_low_jp_resume=true; b->startup_phase=START_IDLE;
             }
             else if (b->startup_far_source.jp && c.core.pc==0xdb07u &&
                 c.core.sp==0xeeu && h->bus.mpr[6]==0x6au)
