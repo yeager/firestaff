@@ -81,6 +81,34 @@ static void test_rect_d1_d0_all_routes(void)
                 DM1_V1_ZONE_CEILING_PIT_D0C_I34E, 0, 16, 0, 192, 4);
 }
 
+static void test_native_pc34_routes(void)
+{
+    /* I34E C696 records 864..872 and the matching GRAPHICS.DAT dimensions.
+     * The right route mirrors the left source; the center has its own bitmap. */
+    static const DM1V1CeilingPitNativeRoutePc34 expected[3][3] = {
+        {{64, 864, 0, {0, 19, 70, 5}}, {65, 865, 0, {67, 19, 90, 5}},
+         {64, 866, 1, {154, 19, 70, 5}}},
+        {{66, 867, 0, {0, 8, 52, 9}}, {67, 868, 0, {42, 8, 140, 9}},
+         {66, 869, 1, {172, 8, 52, 9}}},
+        {{68, 870, 0, {0, 0, 16, 4}}, {69, 871, 0, {27, 0, 170, 4}},
+         {68, 872, 1, {208, 0, 16, 4}}}
+    };
+    DM1V1CeilingPitNativeRoutePc34 route;
+    for (int forward = 0; forward <= 2; ++forward) {
+        for (int side = -1; side <= 1; ++side) {
+            const DM1V1CeilingPitNativeRoutePc34 *e = &expected[2-forward][side+1];
+            assert(dm1_v1_ceiling_pit_native_pc34_route(forward, side, &route));
+            assert(route.graphic == e->graphic && route.zone == e->zone &&
+                   route.flip == e->flip && route.rect.x == e->rect.x &&
+                   route.rect.y == e->rect.y && route.rect.width == e->rect.width &&
+                   route.rect.height == e->rect.height);
+        }
+    }
+    assert(!dm1_v1_ceiling_pit_native_pc34_route(3, 0, &route));
+    assert(!dm1_v1_ceiling_pit_native_pc34_route(0, 2, &route));
+    assert(!dm1_v1_ceiling_pit_native_pc34_route(0, 0, NULL));
+}
+
 static void test_rect_parity(void)
 {
     const DM1V1CeilingPitViewportRectPc34 *r0 =
@@ -159,6 +187,7 @@ int main(void)
     test_rect_d2c();
     test_rect_d2r();
     test_rect_d1_d0_all_routes();
+    test_native_pc34_routes();
     test_rect_parity();
     test_rect_invalid();
     test_draw_null_dest();

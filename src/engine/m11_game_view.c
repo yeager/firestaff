@@ -68758,6 +68758,25 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             }
             return;
         }
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            DM1V1CeilingPitNativeRoutePc34 native;
+            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
+                return;
+            /* I34E uses MEDIA720, not the MEDIA508 C063/C862 family.
+             * F0112 delegates to F0104/F0105 with the native bitmap size. */
+            blit.graphicIndex = native.graphic;
+            blit.srcX = blit.srcY = 0;
+            blit.dstX = native.rect.x;
+            blit.dstY = native.rect.y;
+            blit.width = native.rect.width;
+            blit.height = native.rect.height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(
+                state, framebuffer, fbW, fbH, &blit,
+                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
+                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
+            return;
+        }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
             DM1_V1_CEILING_PIT_PROFILE_PC34, routes[i].graphic,
             routes[i].zone, routes[i].flip);

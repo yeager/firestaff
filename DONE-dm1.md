@@ -9544,3 +9544,7 @@ map 3 prisoner release, and the map 5 Riddle Room is not verified here.
 ## Front stairs under the party (2026-12-21)
 
 The D0C front-stair path now draws both source halves on PC34 and MEDIA009. Focused source-path tests cover both directions and side exceptions. Matched original-image comparison remains open.
+
+## PC 3.4 ceiling-pit source geometry (2026-12-21)
+
+The authenticated PC 3.4 path now selects MEDIA720 graphics 64–69 and the native C696 anchors. A focused UBSan test covers all nine routes and invalid inputs. Local original graphics confirm the dimensions and anchors. Full matched raster parity remains open.
