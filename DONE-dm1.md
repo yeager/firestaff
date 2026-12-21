@@ -4,6 +4,16 @@ F0112 now selects the native MEDIA720 ceiling-pit route for Amiga 3.6
 and PC34. The original A36 bitmap dimensions and C696 anchors are covered
 by an opt-in media test. Full interactive viewport parity remains open.
 
+## PC 3.4 first-turn capture tooling
+
+The DOSBox-X original viewport harness now permits a writable mount only
+for a resolved disposable `.codex-scratch` stage. A local PC 3.4 capture
+produced distinct initial and right-turn frames; the original archive hash
+remained unchanged. The Firestaff wall-collision probe's optional
+`--presented-palette` mode exports the active indexed RGB palette without
+changing its existing default fixture output. The [capture audit](docs/dm1/DM1_PC34_FIRST_TURN_CAPTURE_AUDIT.md)
+records exact pixel-class agreement and the unproven runtime/palette seams.
+
 ## Normal-resource map3 Apple recovery
 
 The original PC 3.4 DOS archive replay reaches map3 `(30,31,N)` through the
@@ -14,6 +24,7 @@ owner retirement, then rests through live game ticks until stamina reaches
 100 and wakes with all three champions alive. The test passes locally with
 the original media. This is a supply checkpoint, not a Rockpile or prisoner
 release completion.
+
 The longer normal-resource prisoner-release replay now uses this same
 authenticated Apple and REST transaction before its first Rockpile approach;
 its current failure is the live Rockpile combat at tick18808.

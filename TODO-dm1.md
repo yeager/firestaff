@@ -7543,12 +7543,23 @@ open in the integration plan.
 
 ## Exact-pose original viewport parity still open (2026-12-14)
 
+A local PC 3.4 DOSBox-X capture now has distinct first-view and right-turn
+viewport crops. The 224×136 original and same-archive Firestaff crops have
+identical color-class geometry at every pixel under one fixed palette
+mapping, while their RGB values differ. The original source command queue,
+party tuple and post-vblank presentation seam remain untraced, so neither
+exact-pose parity nor a production palette defect is claimed. See the
+[first-turn capture audit](docs/dm1/DM1_PC34_FIRST_TURN_CAPTURE_AUDIT.md).
+Authenticate the source tuple and palette state before changing renderer
+colors or promoting the screenshot comparison.
+
 The DOSBox-X capture harness now generates the DM1 PC34 runbook profile and
-uses a read-only mount. A local dry-run confirms those settings, but the live
-comparison now confirms the initial closed-door Entrance screen against the
-freshly built current branch: 63,904/64,000 normalized pixels match, with all
-remaining 96 pixels confined to the original host cursor. The live attempt
-still has not produced an authenticated later HoC pose. Continue by reaching
+uses a read-only mount by default. A local dry-run confirms those settings,
+and the live comparison confirms the initial closed-door Entrance screen
+against the freshly built current branch: 63,904/64,000 normalized pixels
+match, with the remaining 96 pixels confined to the original host cursor.
+The live attempt still has not produced an authenticated later HoC pose.
+Continue by reaching
 and recording the exact original map/coordinate/facing and capture the complete
 224x136 viewport, then render the same pose in Firestaff. Do not infer the
 reported wall, door, inscription, alcove or item differences from initial-frame
