@@ -179,3 +179,13 @@ Set `FIRESTAFF_THERON_POSTD156_CAPTURE_DIR` to the private directory
 containing `probe3.bin`. The `theron_v1_native_postd156` comparison
 checks 214 transitions through the inline helper and its return to $D15A.
 The final live instruction window and physical CD RAM must also match.
+
+## Timed transfer and scan prefix
+
+Apply the post-$D15E and post-$D17E diagnostic patches in order after the
+post-$D156 diagnostic. Set `FIRESTAFF_THERON_POSTD15E_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POSTD17E_CAPTURE_DIR` to their private directories.
+Each contains `probe1.bin` and `probe2.bin`. The comparisons execute
+the native TII owner with a bound clock and check the captured CPU, mapper,
+main RAM, live instruction windows and final physical CD RAM. The scan
+comparison ends before the next branch body.

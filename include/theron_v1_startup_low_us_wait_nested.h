@@ -335,4 +335,55 @@ static inline bool lub_wait_clip_post_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* $C650/$C661 are reached by the selected $DBA7/$DBBD calls.
+ * The saved caller word sits above the unchanged $457D frame. */
+static inline bool lub_wait_clip_sub_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={
+  0x20,0x2c,0xc1,0xa6,0xdb,0xca,0x20,0xe3,0x45,0x23,0x0b,0xa9,0x01,
+  0x8d,0xfb,0x2e,0x60,0xad,0xfa,0x2d,0xf0,0x14,0xa9,0x05,0x8d,0x0a,
+  0x2e,0x20,0xe3,0x45,0xb2,0x0a,0x20,0xbf,0xca,0x62,0x20,0xe3,0x45,
+  0x5e,0x72,0x60,0xa6,0xdb,0xca,0x20,0x62,0x5b};
+ if(!b || !cpu || !cycles || cpu->sp!=0xecu) return false;
+ bool first=lub_word(b,0x21ed,0xdba9);
+ if(!first && !lub_word(b,0x21ed,0xdbbf)) return false;
+ /* Reuse the outer-frame and mapped-bank checks at the caller's depth. */
+ TheronV1ColdCpu outer=*cpu; outer.pc=0xdb98; outer.sp=0xee;
+ if(!lub_wait_clip_post_frame(b,&outer)) return false;
+ if(!lub_eq(b,first?0xdba7:0xdbbd,0x20) ||
+    !lub_word(b,first?0xdba8:0xdbbe,first?0xc650:0xc661)) return false;
+ for(unsigned i=0;i<sizeof code;i++)
+  if(!lub_eq(b,(uint16_t)(0xc650u+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(c.pc) {
+ case 0xc650:
+  if(!first || !lub_w(b,0x21ec,0xc6) || !lub_w(b,0x21eb,0x52)) return false;
+  c.sp=0xea; c.pc=0xc12c; n=7; break;
+ case 0xc661:
+  if(first || !lub_r(b,0x2dfa,&c.a)) return false;
+  lub_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xc664:
+  if(first) return false;
+  c.pc=(c.p&2u)?0xc67au:0xc666u; n=(c.p&2u)?4:2; break;
+ case 0xc666:
+  if(first) return false;
+  c.a=5; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xc668:
+  if(first || !lub_w(b,0x2e0a,c.a)) return false;
+  c.pc+=3; n=5; break;
+ case 0xc67a:
+  if(first || !lub_r(b,0x20db,&c.x)) return false;
+  lub_nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0xc67c:
+  if(first) return false;
+  --c.x; lub_nz(&c,c.x); ++c.pc; n=2; break;
+ case 0xc67d:
+  if(first || !lub_w(b,0x21ec,0xc6) || !lub_w(b,0x21eb,0x7f)) return false;
+  c.sp=0xea; c.pc=0x5b62; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
 #endif

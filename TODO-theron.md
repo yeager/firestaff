@@ -4261,3 +4261,8 @@ movement and game-driven persistent save and reload from a cold launch.
 
 Resolve the live JP $5A74 and US $BACD strict replay boundaries. Verify native
 movement and game-driven persistent save and reload from a cold launch.
+
+Continue the JP scan body after $D17E and the alternate $D1B7 branch.
+Continue the US $DBB6/$DBC6 and JP $B95B startup handoffs using original
+regional bytes and live frames. Verify cold native dungeon movement with
+keyboard and mouse and the resulting position changes.

@@ -2768,3 +2768,9 @@ unverified.
 The JP $D156 helper now returns to the live $D15A instruction. The US
 startup continuation covers the $DB98 branch and selected JSR handoff.
 The following JP transfer and complete native movement remain open.
+
+The JP timed far helper and transfer reach the scan prefix at $D17E.
+The US startup branch and subcall retain the dynamic mapper frame. The JP
+startup pixel and mask bridges cover the nested and direct $B9CD paths
+through $B95B. Strict cold replay and interactive movement still require
+verification beyond these handoffs.

@@ -5,6 +5,7 @@
 #include "theron_v1_native_scene_tile_lookup.h"
 #include "theron_v1_native_scene_main_init.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_native_loaded_entry.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,8 @@
 #define CD_SIZE 262144u
 #define MAX 512u
 static unsigned char raw[8+2*CD_SIZE+MAX*SIZE], ram[8192], cd[CD_SIZE], backup[2048];
+static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
+{ (void)ctx; (void)event; (void)line; (void)flags; return true; }
 static int fail(const char *s) { fprintf(stderr,"%s\n",s); return 1; }
 int main(int argc,char **argv)
 {
@@ -46,7 +49,7 @@ int main(int argc,char **argv)
  if((final_pc!=0xc332 && count<89) ||
     (final_pc!=0xc332 && final_pc!=0xc446 && final_pc!=0xc48b &&
      final_pc!=0x502f && final_pc!=0xc14e && final_pc!=0xc48e && final_pc!=0x5104 && final_pc!=0xc4a3 &&
-     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a))
+     final_pc!=0xc4dc && final_pc!=0xc6fc && final_pc!=0xc4e0 && final_pc!=0xc55c && final_pc!=0xd156 && final_pc!=0xd15a && final_pc!=0xd165 && final_pc!=0xd17e && final_pc!=0xd1b7))
   return fail("invalid final boundary");
  memcpy(cd,raw+8,CD_SIZE);
  for(unsigned i=0;i<count;i++) {
@@ -90,11 +93,36 @@ int main(int argc,char **argv)
    if(result!=THERON_MAIN_INIT_STEP || !cycles) return fail("native main select rejected step");
    boundary=cpu.pc==final_pc;
   } else if(phase==10) {
-   bool ok=pc==0xd156 ?
-    theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles) :
-    theron_v1_native_game_command_helper_step(&bus,&cpu,true,&cycles);
-   if(!ok || !cycles) return fail("postwait helper rejected");
-   boundary=cpu.pc==0xd15au;
+   if(pc==0xd15eu) {
+    TheronV1NativeLoadedTia transfer={.src=0x208a,.dst=0x20b6,.mode=3,
+      .len=2,.ratio=3,.left=51,.cpu=cpu,.active=true};
+    memcpy(transfer.mpr,bus.mpr,sizeof transfer.mpr);
+    Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    unsigned char control=0;
+    if(!vdc) return fail("cannot allocate clock device");
+    theron_v1_vdc_device_init(vdc);
+    if(!theron_v1_vdc_display_frame_begin(&display,vdc) ||
+       !theron_v1_adpcm_schedule_init(&audio,44100) ||
+       !theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL) ||
+       !theron_v1_host_audio_clock_bind(&clock,&line,&audio)) {
+     free(vdc); return fail("cannot bind transfer clock");
+    }
+    TheronV1NativeTiaResult result;
+    do { result=theron_v1_native_loaded_tia_step(&transfer,&bus,&cpu,&clock,1000); }
+    while(result==THERON_NATIVE_TIA_STEP);
+    free(vdc);
+    if(result!=THERON_NATIVE_TIA_DONE) return fail("timed TII rejected");
+    cycles=29; boundary=cpu.pc==0xd165u && final_pc==0xd165u;
+   } else {
+    bool ok=(pc==0xd156u || pc==0xd15au || pc==0xd15cu || (pc>=0xd165u && pc<=0xd17cu)) ?
+     theron_v1_native_pose_target_step(&bus,&cpu,true,&far,&cycles) :
+     theron_v1_native_game_command_helper_step(&bus,&cpu,true,&cycles);
+    if(!ok || !cycles) return fail("postwait helper rejected");
+    boundary=cpu.pc==0xd15au && final_pc==0xd15au;
+    if(cpu.pc==final_pc && (final_pc==0xd17eu || final_pc==0xd1b7u)) boundary=1;
+   }
   } else if(phase==9) {
    if(!theron_v1_native_pose_far_step(&bus,&cpu,true,&far,&cycles) || !cycles)
     return fail("far step rejected");

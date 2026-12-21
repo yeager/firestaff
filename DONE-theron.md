@@ -17372,3 +17372,11 @@ to $D15A. An original-media capture compares 214 transitions with CPU,
 mapper, main RAM and final physical CD RAM. The US $DB98 continuation
 preserves the dynamic frame through the selected branch and JSR handoff.
 Strict replay reaches JP $B9A1 and US $C3F8 with no position changes.
+
+## 2026-12-21 — native scene scan and regional startup continuations
+
+The JP far helper, timed TII and selected scan prefix have original-media
+comparisons through $D17E. The transfer uses the native clocked owner.
+Regional startup tests cover the US $DB98 branch and subcall, and the JP
+nested and direct pixel paths through the $B95B mask handoff. Full native
+movement and the remaining scan branches still need verification.

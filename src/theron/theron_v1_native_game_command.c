@@ -2220,6 +2220,51 @@ static uint16_t pose_stack(uint8_t sp,unsigned off)
 bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,bool jp,const TheronV1NativePoseFar *far,unsigned *cycles)
 {
+    if (jp && cpu && far && cycles && far->phase==2u && far->caller==0xc51au &&
+        cpu->pc>=0xd165u && cpu->pc<=0xd17cu) {
+        static const uint8_t code[]={0xad,0x8e,0x2d,0xf0,0x4d,0xa8,0xa5,0xb7,
+          0x29,0x80,0x85,0xb9,0xa5,0xb7,0x29,0x7f,0x85,0xb7,0x64,0xb8,
+          0xa2,0xff,0x88,0x30,0x39};
+        if ((cpu->p&0x28u) || cpu->sp!=0xe3u || !postwait_helper_frame(b,jp) ||
+            !word(b,pose_stack(cpu->sp,1),0x4577u) ||
+            !bytes(b,0xd165u,code,sizeof code)) return false;
+        TheronV1ColdCpu c=*cpu;
+        uint8_t v; unsigned n;
+        switch(c.pc) {
+        case 0xd165: if (!rd(b,0x2d8e,&c.a)) return false;
+            nz(&c,c.a); c.pc+=3; n=5; break;
+        case 0xd168: case 0xd17c: {
+            bool take=c.pc==0xd168u ? !!(c.p&2u) : !!(c.p&0x80u);
+            c.pc=take?0xd1b7u:(uint16_t)(c.pc+2u); n=take?4:2; break;
+        }
+        case 0xd16a: c.y=c.a; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0xd16b: case 0xd171:
+            if (!rd(b,0x20b7,&c.a)) return false;
+            nz(&c,c.a); c.pc+=2; n=4; break;
+        case 0xd16d: case 0xd173:
+            c.a&=c.pc==0xd16du?0x80u:0x7fu; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0xd16f: case 0xd175:
+            if (!wr(b,c.pc==0xd16fu?0x20b9u:0x20b7u,c.a)) return false;
+            c.pc+=2; n=4; break;
+        case 0xd177: if (!wr(b,0x20b8,0)) return false;
+            c.pc+=2; n=4; break;
+        case 0xd179: c.x=0xff; nz(&c,c.x); c.pc+=2; n=2; break;
+        case 0xd17b: --c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    if (jp && cpu && far && cycles && far->phase==2u && far->caller==0xc51au &&
+        (cpu->pc==0xd15au || cpu->pc==0xd15cu)) {
+        if ((cpu->p&0x28u) || cpu->sp!=0xe3u || !postwait_helper_frame(b,jp) ||
+            !word(b,pose_stack(cpu->sp,1),0x4577u) ||
+            !bytes(b,0xd15au,(const uint8_t[]){0x86,0xbb,0x84,0xba,
+                0x73,0x8a,0x20,0xb6,0x20,0x02,0x00},11)) return false;
+        if (cpu->pc==0xd15au) {
+            if (!wr(b,0x20bb,cpu->x)) return false;
+        } else if (!wr(b,0x20ba,cpu->y)) return false;
+        cpu->pc+=2; *cycles=4; return true;
+    }
     if (jp && b && b->bound && cpu && far && cycles && far->phase==2u &&
         far->caller==0xc51au && cpu->pc==0xd156u) {
         uint8_t bank;
