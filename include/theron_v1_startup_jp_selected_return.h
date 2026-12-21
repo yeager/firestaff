@@ -2,6 +2,7 @@
 #define THERON_V1_STARTUP_JP_SELECTED_RETURN_H
 #include "theron_v1_startup_nested_glyph.h"
 static inline bool gr_jp_selected_caller_outer(TheronV1SceneColdMappedBus *b);
+static inline bool gr_jp_selected_live_caller(TheronV1SceneColdMappedBus *b);
 /* The selected display uses the same restore code with a distinct
  * enclosing far frame and inline descriptor. */
 static inline bool gr_jp_selected_return_outer(TheronV1SceneColdMappedBus *b)
@@ -315,7 +316,9 @@ static inline bool gr_jp_selected_caller_tii(TheronV1NativeLoadedTia *t,
 static inline bool gr_jp_selected_caller_step(TheronV1SceneColdMappedBus *b,
  TheronV1ColdCpu *cpu,unsigned *cycles)
 {
- if(!cpu || !cycles || (cpu->p&0x28u) || !gr_jp_selected_caller_outer(b) ||
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    (!gr_jp_selected_caller_outer(b) &&
+     !(cpu->pc==0xd1efu && cpu->sp==0xe1u && gr_jp_selected_live_caller(b))) ||
     b->mpr[5]!=0x70u || !gr_code(b,0xd1ce,(const uint8_t[]){0x20,0x3a,0x5e},3) ||
     !gr_eq(b,0xd1d3,0xf0) ||
     !gr_eq(b,0xd1ef,0x60)) return false;
@@ -431,6 +434,11 @@ static inline bool gr_jp_selected_tile_frame(TheronV1SceneColdMappedBus *b,
  * two slots above the earlier display caller. */
 static inline bool gr_jp_selected_extra_frame(TheronV1SceneColdMappedBus *b)
 {
+ if(gr_jp_selected_live_caller(b) && b->mpr[5]==0x71u &&
+    (gr_word(b,0x21da,0x5e51u) || gr_word(b,0x21da,0x5e54u)) &&
+    gr_eq(b,0x21de,b->mpr[4]) && gr_eq(b,0x21df,0x70u) &&
+    (gr_word(b,0x2001,0xd1eau) || gr_word(b,0x2001,0xd1d0u)) &&
+    gr_word(b,0x2003,0x5e3du) && gr_return_code(b,true)) return true;
  return gr_jp_selected_wrapper_frame(b) && b->mpr[5]==0x71u &&
   (gr_word(b,0x21dc,0x5e51u) || gr_word(b,0x21dc,0x5e54u)) &&
   gr_eq(b,0x21e0,b->mpr[4]) &&

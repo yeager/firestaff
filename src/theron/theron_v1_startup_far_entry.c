@@ -494,6 +494,38 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                b->peek(b->context,s->jp?0x5decu:0x5deeu)!=(s->jp?0x2cu:0x67u) ||
                b->peek(b->context,s->jp?0x5dedu:0x5defu)!=0xbau)
                 return THERON_START_FAR_INVALID;
+        } else if (glyph_far && !s->jp && c->core.sp==0xd3u) {
+            /* The live second display glyph retained $A11D and the
+             * wrapper's saved A/Y below the address-call return. */
+            static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+              0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+              0x7d,0x45,0x27,0x46,0x69,0x07};
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[2]!=0x68 ||
+                mpr[3]<0x68 || mpr[3]>0x87 || mpr[5]!=0x71 ||
+                mpr[6]!=0x6c || mpr[7]!=0 ||
+                !startup_object_pair(b,0xd3u,1u,0xa293u) ||
+                !startup_object_pair(b,0xd3u,3u,0xa11du) ||
+                !startup_object_pair(b,0xd3u,6u,0xa331u) ||
+                !startup_object_pair(b,0xd3u,9u,0x5e7au) ||
+                b->peek(b->context,0x4036u)!=0x50u ||
+                b->peek(b->context,0x2001u)!=0xd0u ||
+                b->peek(b->context,0x2002u)!=0xd1u ||
+                b->peek(b->context,0xa11bu)!=0x20u ||
+                b->peek(b->context,0xa11cu)!=0x91u ||
+                b->peek(b->context,0xa11du)!=0xa2u ||
+                b->peek(b->context,0xa32eu)!=0x5au ||
+                b->peek(b->context,0xa32fu)!=0x20u ||
+                b->peek(b->context,0xa330u)!=0x10u ||
+                b->peek(b->context,0xa331u)!=0xa1u ||
+                b->peek(b->context,0x5debu)!=0x20u ||
+                b->peek(b->context,0x5decu)!=0xe3u ||
+                b->peek(b->context,0x5dedu)!=0x45u ||
+                b->peek(b->context,0x5deeu)!=0x67u ||
+                b->peek(b->context,0x5defu)!=0xbau)
+                return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof outer;i++)
+                if(b->peek(b->context,(uint16_t)(0x21e4u+i))!=outer[i])
+                    return THERON_START_FAR_INVALID;
         } else if (glyph_far && !s->jp && c->core.sp==0xdau &&
             (startup_object_pair(b,0xdau,3u,0xa32bu) ||
              startup_object_pair(b,0xdau,3u,0xa33fu))) {

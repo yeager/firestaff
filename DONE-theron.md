@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — continue the live regional glyph paths
+
+Original-media tests cover the selected JP tile return and the live US
+glyph gateway. Strict replay reaches JP $D1CE at frame 3379 and US $A319
+at frame 3143 with zero position changes. Native movement and game-driven
+save and reload remain unverified.
+
 ## 2026-12-21 — validate the live selected tile wrapper
 
 Original-media tests cover both JP selected BSR variants through the clocked

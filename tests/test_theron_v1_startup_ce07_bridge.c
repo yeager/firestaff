@@ -384,6 +384,20 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host)
         assert(steps<2000u && rh->cpu.sp==0xdbu &&
                gr_word(&rh->bus,0x2001,0xd1eau) &&
                gr_word(&rh->bus,0x21e2,0xd1cdu));
+        /* The additional glyph calls the nested address routines before
+         * restoring the wrapper's mapper and inline return pointer. */
+        steps=0;
+        while(rh->cpu.pc!=0xd1ceu && steps++<20000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult result=theron_v1_native_boot_bridge_step(route,1000);
+            if(result!=THERON_BOOT_BRIDGE_STEP) fprintf(stderr,
+                "live posttile pc=%04x sp=%02x result=%d step=%u\n",
+                rh->cpu.pc,rh->cpu.sp,result,steps);
+            assert(result==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(steps<20000u && rh->cpu.sp==0xe3u && rh->bus.mpr[5]==0x70u &&
+               gr_word(&rh->bus,0x21e4,0x4577u) &&
+               gr_word(&rh->bus,0x21e6,variant?0xd19eu:0xd184u));
     }
     memcpy(ram,original,sizeof original); free(vdc); free(route);
 }
@@ -583,6 +597,68 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
         route->phase=BOOT_LOADED; route->startup_ready=true;
         route->startup_far_source.jp=false; route->speed=THERON_CPU_CLOCK_HIGH;
+        /* First display call, second glyph, as captured at $A319. */
+        {
+            uint8_t before[8192],mpr[8]; memcpy(before,ram,sizeof before);
+            memcpy(mpr,rh->bus.mpr,8);
+            TheronV1ColdCpu saved=rh->cpu;
+            const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+              0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,
+              0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+            for(unsigned k=0;k<sizeof outer;k++) ram[0x100u|(uint8_t)(0xe4u+k)]=outer[k];
+            ram[0x1dc]=0x7a; ram[0x1dd]=0x5e;
+            ram[0x1de]=0x07; ram[0x1df]=0; ram[0x1e0]=0x70; ram[0x1e1]=0x70;
+            ram[0x1e2]=0; ram[0x1e3]=0;
+            ram[1]=0xd0; ram[2]=0xd1; ram[3]=0x63; ram[4]=0x5e;
+            rh->cpu=(TheronV1ColdCpu){.pc=0xa319,.sp=0xdb,.a=6,.x=0,.y=0x72,.p=0};
+            assert(gr_us_display_live_outer(&rh->bus));
+            ram[0x1e6]^=1; assert(!gr_us_display_live_outer(&rh->bus)); ram[0x1e6]^=1;
+            unsigned steps=0;
+            while(rh->cpu.pc!=0xa31bu && steps++<12u) {
+                route->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+                assert(route->remaining);
+            }
+            assert(steps<12u && rh->cpu.sp==0xdb && ram[0x99]==0xf0);
+            /* A controlled terminator exercises the real parser's RTS. */
+            ram[0x99]=0xb0; ram[0x9a]=0x20; ram[0xb0]=0;
+            steps=0;
+            while(rh->cpu.pc!=0x5e7bu && steps++<12u) {
+                route->remaining=0;
+                assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<12u && rh->cpu.sp==0xdd);
+            /* A vertical-tab byte exercises the nested address JSR. */
+            rh->cpu=(TheronV1ColdCpu){.pc=0xa319,.sp=0xdb,.a=6,.x=0,.y=0x72,.p=0};
+            ram[0]=0x68; ram[1]=0xb0; ram[2]=0x20; ram[0xb3]=0xb0; ram[0xb4]=0x20;
+            ram[0xb0]=0x0b; ram[0x07]=0x0b; ram[0x9f]=0;
+            steps=0;
+            while(rh->cpu.pc!=0x5debu && steps++<200u) {
+                /* The controlled BSR input has been consumed. Restore the
+                 * authentic inline descriptor before entering $A110. */
+                if(rh->cpu.pc==0xa31bu) { ram[1]=0xd0; ram[2]=0xd1; }
+                route->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<200u && rh->cpu.sp==0xd3u);
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+            assert(route->startup_phase==START_FAR);
+            assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&route->startup_far_source));
+            steps=0;
+            while(rh->cpu.pc!=0xda67u && steps++<100u) {
+                route->remaining=0;
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
+            }
+            assert(steps<100u && rh->bus.mpr[6]==0x6du);
+            route->startup_phase=START_IDLE; route->startup_display_glyph_far=false;
+            route->startup_ground_glyph_target_active=false;
+            route->startup_far=(TheronV1StartupFarEntry){0};
+            memcpy(ram,before,sizeof before); memcpy(rh->bus.mpr,mpr,8); rh->cpu=saved;
+        }
         /* Actual live second-wrapper row advance reaches $A277 with
          * a saved accumulator above $A35B and $A333. */
         {
@@ -598,9 +674,10 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
             ram[0x1d7]^=1; assert(!gr_us_extra_tail_step(&rh->bus,&rh->cpu,
                 &(unsigned){0},0xd9u)); ram[0x1d7]^=1;
             unsigned steps=0;
-            while(rh->cpu.pc!=0xa35cu && steps++<8u) {
+            while(rh->cpu.pc!=0xa35cu && steps++<12u) {
                 route->remaining=0;
-                assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+                TheronV1BootBridgeResult rr=theron_v1_native_boot_bridge_step(route,1000);
+                assert(rr==THERON_BOOT_BRIDGE_STEP);
                 assert(route->remaining);
             }
             assert(steps<8u && rh->cpu.sp==0xd5u && ram[0x93]==0x10u &&
@@ -5684,7 +5761,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         TheronV1ColdCpu inline_cpu=ph->cpu;
         uint8_t inline_ram[8192]; memcpy(inline_ram,ram,sizeof inline_ram);
         steps=0;
-        while(ph->cpu.pc!=0xc1dfu && ph->cpu.pc!=0x4628u && steps++<8u) {
+        while(ph->cpu.pc!=0xc1dfu && ph->cpu.pc!=0x4628u && steps++<12u) {
             probe->remaining=0;
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
@@ -5711,7 +5788,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         ram[0x1e9]|=0x80u; probe->startup_low_us_wait_draw_active=true;
         probe->startup_low_us_wait_nested_active=false;
         steps=0;
-        while(probe->startup_low_us_wait_draw_active && steps++<8u) {
+        while(probe->startup_low_us_wait_draw_active && steps++<12u) {
             probe->remaining=0;
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }
@@ -5881,7 +5958,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         /* Equal endpoints restore the saved Y before the descriptor loop. */
         uint8_t saved_y=ram[0x1e7];
         ram[0xae]=ram[0xb0]; steps=0;
-        while(ph->cpu.pc!=0xbadbu && steps++<8u) {
+        while(ph->cpu.pc!=0xbadbu && steps++<12u) {
             probe->remaining=0;
             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
         }

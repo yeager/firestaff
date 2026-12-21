@@ -36,6 +36,15 @@ static inline bool collision_glyph_direct_frame(TheronV1SceneColdMappedBus *b,
     (gr_word(b,0x21d7,0xa33f) &&
      gr_code(b,0xa33c,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)));
  }
+ /* The live first display call retains the direct address JSR and
+  * the saved Y above the wrapper's $5E7A return. */
+ if(!jp && sp==0xd8u && gr_us_display_live_outer(b) && b->mpr[5]==0x71u &&
+    gr_word(b,0x21db,0x5e7a) && gr_word(b,0x2001,0xd1d0) &&
+    gr_word(b,0x2003,0x5e63) && gr_return_code(b,false))
+  return (gr_word(b,0x21d9,0xa32b) &&
+    gr_code(b,0xa328,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4)) ||
+   (gr_word(b,0x21d9,0xa33f) &&
+    gr_code(b,0xa33c,(const uint8_t[]){0x5a,0x20,0x91,0xa2},4));
  /* The second selected US wrapper calls the same address body from
   * its own $A329/$A33D list, retaining the $5E7A return below it. */
  if(!jp && sp==0xdcu && gr_second_renderer_outer(b,false) &&
@@ -125,6 +134,14 @@ static inline bool gr_us_direct_glyph_return_step(TheronV1SceneColdMappedBus *b,
 static inline bool collision_glyph_address_frame(TheronV1SceneColdMappedBus *b,
  bool jp,uint8_t glyph_sp)
 {
+ if(!jp && glyph_sp==0xd8u && gr_us_display_live_outer(b) &&
+    b->mpr[5]==0x71u && gr_word(b,0x21d6,0xa11d) &&
+    gr_word(b,0x21d9,0xa331) && gr_word(b,0x21dc,0x5e7a) &&
+    gr_word(b,0x2001,0xd1d0) && gr_word(b,0x2003,0x5e63) &&
+    gr_code(b,0xa11b,(const uint8_t[]){0x20,0x91,0xa2},3) &&
+    gr_code(b,0xa32e,(const uint8_t[]){0x5a,0x20,0x10,0xa1},4) &&
+    gr_return_code(b,false)) return true;
+
  /* The selected slot calls the same address body directly after its
   * two mapper calls. MPR4 and MPR5 are saved below this JSR. */
  if(glyph_sp==0xecu) {

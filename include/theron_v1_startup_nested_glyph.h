@@ -5,11 +5,33 @@
 #include "theron_v1_startup_low_jp_tile.h"
 #include "theron_v1_startup_low_us_glyph_copy.h"
 
+/* The first display call can retain an additional caller word below its
+ * saved mapper registers. The live second glyph has its own stack layout. */
+static inline bool gr_us_display_live_outer_bytes(TheronV1SceneColdMappedBus *b,
+ const uint8_t *bytes,unsigned n)
+{
+ for(unsigned i=0;i<n;i++)
+  if(!gr_eq(b,(uint16_t)(0x2100u|(uint8_t)(0xe4u+i)),bytes[i])) return false;
+ return true;
+}
+static inline bool gr_us_display_live_outer(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0xcd,0xd1,0x7d,0x45,0x5c,0xd1,0x7d,0x45,
+  0x27,0x46,0x6a,0x43,0xdb,0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+  0x7d,0x45,0x27,0x46,0x69,0x07};
+ return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+  b->mpr[2]==0x68 && b->mpr[3]>=0x68 && b->mpr[3]<=0x87 &&
+  b->mpr[6]==0x6c && b->mpr[7]==0 && gr_eq(b,0x4036,0x50) &&
+  gr_us_display_live_outer_bytes(b,outer,sizeof outer) &&
+  gr_code(b,0xd1ce,(const uint8_t[]){0x20,0x60,0x5e},3);
+}
 /* The second selected wrapper shares the first wrapper's entry SP, but
  * has a different inline descriptor and enclosing stack. */
 static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
                                           uint8_t sp)
 {
+ if(!jp && sp==0xdbu)
+  return gr_us_display_live_outer(b);
  /* The second display wrapper retains its own inline caller. */
  if(!jp && sp==0xd9u && b && b->bound && b->mpr[6]==0x6cu &&
     b->mpr[5]==0x71u && gr_eq(b,0x4036,0x50) &&
@@ -29,6 +51,22 @@ static inline bool gr_nested_glyph_outer(TheronV1SceneColdMappedBus *b,bool jp,
    b->mpr[2]==0x68 && b->mpr[3]>=0x68 && b->mpr[3]<=0x87 &&
    b->mpr[6]==0x6c && b->mpr[7]==0 && gr_eq(b,0x4036,0x50) &&
    gr_code(b,0x21e2,outer,sizeof outer);
+ }
+ /* A second local BSR in the selected display retains its own
+  * $D1CD return and the $D184/$D19E enclosing BSR. */
+ if(jp && sp==0xd9u && b && b->bound && b->mpr[0]==0xffu &&
+    b->mpr[1]==0xf8u && b->mpr[2]==0x68u && b->mpr[6]==0x6cu &&
+    b->mpr[7]==0 && gr_eq(b,0x4036,0x4a) &&
+    gr_word(b,0x21e2,0xd1cdu) && gr_word(b,0x21e4,0x4577u) &&
+    (gr_word(b,0x21e6,0xd184u) || gr_word(b,0x21e6,0xd19eu)) &&
+    gr_code(b,0xd1ccu,(const uint8_t[]){0x44,0x17,0x20,0x3a,0x5e},5) &&
+    gr_code(b,0xd1e5u,(const uint8_t[]){0x20,0xea,0xd0,0x20,0x3a,0x5e},6)) {
+  static const uint8_t direct[]={0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  static const uint8_t nested[]={0x77,0x45,0x21,0x46,0x6a,0x30,0xdb,
+   0x77,0x45,0x5c,0xce,0x77,0x45,0xa9,0xcc,0x77,0x45,
+   0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+  if(gr_code(b,0x21e8,direct,sizeof direct) ||
+     gr_code(b,0x21e8,nested,sizeof nested)) return true;
  }
  /* The selected display returns directly to $4204 rather than through
   * the deeper $DB30 frame. Its extra-glyph entry uses SP=$D9. */
@@ -91,7 +129,7 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
                                          uint8_t entry_sp)
 {
  if(entry_sp!=0xdfu && entry_sp!=0xddu && entry_sp!=0xe6u &&
-    !(!jp && entry_sp==0xd9u) && !(jp && (entry_sp==0xd9u || entry_sp==0xdbu))) return false;
+    !(!jp && (entry_sp==0xd9u || entry_sp==0xdbu)) && !(jp && (entry_sp==0xd9u || entry_sp==0xdbu))) return false;
  uint16_t raw=jp?0xa4aau:0xa331u;
  uint16_t w=jp?0x5e3au:0x5e60u;
  if(!b) return false;
@@ -110,6 +148,10 @@ static inline bool gr_nested_glyph_frame(TheronV1SceneColdMappedBus *b,bool jp,
     gr_code(b,0xa4b6u,(const uint8_t[]){0x20,0x15,0xa4},3))) &&
   gr_word(b,(uint16_t)(0x2100u|(uint8_t)(entry_sp+1u)),w+26u) &&
   (gr_word(b,0x2001u,entry_sp==0xd9u?0xd1eau:entry_sp==0xdbu?0xd1d0u:gr_nested_glyph_raw(b,jp,entry_sp)) ||
+   (jp && entry_sp==0xd9u && gr_word(b,0x2001u,0xd1d0u) &&
+    gr_word(b,0x21e6,0xd184u)) ||
+   (jp && entry_sp==0xd9u && gr_word(b,0x2001u,0xd1d0u) &&
+    gr_word(b,0x21e6,0xd19eu)) ||
    (jp && entry_sp==0xdbu && gr_word(b,0x2001u,0xd1eau) &&
     gr_code(b,0xd1e8u,(const uint8_t[]){0x20,0x3a,0x5e},3)) ||
    (!jp && entry_sp==0xe6u && gr_word(b,0x2001u,0xdabcu)) ||
