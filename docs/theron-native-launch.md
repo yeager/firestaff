@@ -5,6 +5,9 @@
 Strict native replay reaches JP $D0EA at frame 3379 and US $A277 at
 frame 3142. Both remain partial with zero native position changes.
 
+The selected JP wrapper and clocked tile path and the US display caller
+through its tile loop have original-media coverage.
+
 The live US glyph gateway and selected JP display frame have original-media
 coverage. The strict replay still stops at the boundaries above.
 

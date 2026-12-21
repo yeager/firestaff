@@ -1,5 +1,12 @@
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
+## 2026-12-21 — validate regional glyph caller continuations
+
+Original-media tests cover the selected JP wrapper and clocked tile path,
+and the US display caller through its tile loop. Strict replay remains at
+JP $D0EA (frame 3379) and US $A277 (frame 3142), with zero position
+changes. The live JP bridge dispatch still requires verification.
+
 ## 2026-12-21 — validate live display frame variants
 
 Original-media tests cover the selected JP display frame and US glyph

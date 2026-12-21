@@ -10,6 +10,7 @@
 #include "theron_v1_startup_low_us_bat_loop.h"
 #include "theron_v1_startup_low_us_draw.h"
 #include "theron_v1_startup_us_display_glyph.h"
+#include "theron_v1_startup_us_display_caller.h"
 #include "theron_v1_startup_low_us_d143.h"
 #include "theron_v1_startup_low_jp_draw.h"
 #include "theron_v1_startup_low_us_bat.h"
@@ -177,7 +178,7 @@ struct TheronV1NativeBootBridge {
     bool startup_low_us_wait_draw_active;
     bool startup_low_us_wait_bacd_active;
     bool startup_low_us_wait_nested_active;
-    bool startup_low_us_collision_far, startup_display_glyph_far;
+    bool startup_low_us_collision_far, startup_display_glyph_far, startup_us_display_caller;
     bool startup_low_us_next_inline;
     bool startup_low_us_draw_active, startup_low_jp_draw_active;
     bool startup_ba_dispatch;
@@ -4999,7 +5000,7 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             lub_wait_bacd_frame(&h->bus,&h->cpu) &&
             lub_eq(&h->bus,0x4ab1u,0x60u) &&
             lub_word(&h->bus,0x21eau,0x4627u)) {
-            unsigned cycles=0; uint8_t prior=h->cpu.p,lo,hi;
+            uint8_t prior=h->cpu.p,lo,hi;
             if (!lusdt_pop(&h->bus,&h->cpu,&lo) ||
                 !lusdt_pop(&h->bus,&h->cpu,&hi)) return boundary(b,0);
             h->cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
@@ -5164,6 +5165,51 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             if(!gr_pop(&h->bus,&h->cpu,&lo) || !gr_pop(&h->bus,&h->cpu,&hi))
                 return boundary(b,0);
             h->cpu.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        /* The second display call has consumed $D1CD. Its inline
+         * helper and mapper run with two fewer enclosing stack bytes. */
+        if (b->phase==BOOT_LOADED && !b->startup_far_source.jp &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc==0xd1ceu && h->cpu.sp==0xe3u &&
+            h->bus.mpr[5]==0x70u && lus_us_caller_outer(&h->bus) &&
+            gr_word(&h->bus,0x2003u,0xd1efu)) {
+            unsigned cycles=7; uint8_t prior=h->cpu.p;
+            if(!gr_jsr(&h->bus,&h->cpu,0x5e60u)) return boundary(b,0);
+            b->startup_us_display_caller=true;
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->phase==BOOT_LOADED && b->startup_us_display_caller &&
+            !b->startup_scene_active && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p; bool ok=false;
+            if(h->cpu.pc==0x5e60u || (h->cpu.pc>=0x5983u && h->cpu.pc<=0x59a2u))
+                ok=lus_us_caller_glyph_step(&h->bus,&h->cpu,&cycles);
+            else if((h->cpu.pc>=0x5e63u && h->cpu.pc<=0x5e75u) ||
+                    (h->cpu.pc>=0x4501u && h->cpu.pc<=0x450au))
+                ok=lus_us_caller_renderer_step(&h->bus,&h->cpu,&cycles);
+            else if(h->cpu.pc==0xa30au && h->cpu.sp==0xdbu) {
+                if(!lus_us_caller_tile_begin(&b->tia,&h->bus,&h->cpu,
+                    b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            } else if((h->cpu.pc>=0xa311u && h->cpu.pc<=0xa317u) ||
+                      (h->cpu.pc>=0xa2a4u && h->cpu.pc<=0xa2fdu) ||
+                      (h->cpu.pc>=0xa283u && h->cpu.pc<=0xa290u))
+                ok=h->cpu.pc>=0xa311u && h->cpu.pc<=0xa317u ?
+                    lus_us_caller_tile_step(&h->bus,&h->cpu,&cycles) :
+                    lus_us_caller_loop_step(&h->bus,&h->cpu,&cycles);
+            else if(h->cpu.pc==0x5e78u) {
+                ok=lus_us_caller_second_glyph(&h->bus,&h->cpu,&cycles);
+            } else if(h->cpu.pc==0xa319u && h->cpu.sp==0xdbu) {
+                b->startup_us_display_caller=false;
+                return boundary(b,0); /* next glyph has its own frame */
+            }
+            if(!ok || !cycles) return boundary(b,0);
             b->previous=prior;
             b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
             return THERON_BOOT_BRIDGE_STEP;

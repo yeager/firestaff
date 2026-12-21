@@ -1,4 +1,5 @@
 #include "theron_v1_native_main_glyph.h"
+#include "theron_v1_startup_jp_live_glyph.h"
 #include "theron_v1_startup_jp_selected_return.h"
 #include "theron_v1_native_save_boot.h"
 #include "theron_v1_native_startup_ddb3.h"
@@ -1423,7 +1424,33 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if(!gr_jp_selected_tile_tii(&g->scene_tii,bus,cpu,(unsigned)ratio)) goto fault;
             return THERON_NATIVE_GAME_TIMED_STEP;
         }
-        if (g->scene_init_subphase==11u) {
+        if (g->scene_init_subphase==11u &&
+            g->scene_init_source.wrapper_pc==0x45ddu &&
+            gr_nested_glyph_outer(bus,true,0xdbu)) {
+            if(cpu->pc==0xa47du) {
+                if(!gr_jp_selected_tile_tii(&g->scene_tii,bus,cpu,(unsigned)ratio))
+                    goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            GrJpLiveResult r=gr_jp_live_glyph_step(bus,cpu,&cycles);
+            if(r==GR_JP_LIVE_TRANSFER) {
+                if(!gr_jp_live_glyph_transfer(&g->scene_tii,bus,cpu,(unsigned)ratio))
+                    goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            if(r==GR_JP_LIVE_INVALID) goto fault;
+            if(r==GR_JP_LIVE_FAR) {
+                /* The real far JSR has pushed its return. The external
+                 * gateway must restore the mapper before this continuation. */
+                g->scene_main_waiting=true;
+                g->scene_main_resume_pc=0x5deeu;
+                g->scene_main_resume_sp=(uint8_t)(cpu->sp+2u);
+            } else if(r==GR_JP_LIVE_RETURN || cpu->pc==0x5e55u) {
+                g->scene_main_waiting=true;
+                g->scene_main_resume_pc=cpu->pc;
+                g->scene_main_resume_sp=cpu->sp;
+            }
+        } else if (g->scene_init_subphase==11u) {
             bool jp=g->scene_init_source.wrapper_pc==0x45ddu;
             if(cpu->pc==(jp?0xa47du:0xa30au)) {
                 if(!main_glyph_tii_begin(&g->scene_tii,bus,cpu,jp,(unsigned)ratio))

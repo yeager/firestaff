@@ -358,8 +358,41 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
         assert(n<100000u && rh->cpu.pc==0x5debu &&
             collision_glyph_mapper_frame(&rh->bus,false,0xd6u));
         ram[0x1da]^=1; assert(!collision_glyph_mapper_frame(&rh->bus,false,0xd6u)); ram[0x1da]^=1;
+        assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&route->startup_far_source));
+        assert(theron_v1_startup_glyph_target_read(raw,(size_t)len,md5,
+            &route->startup_glyph_target_source));
+        n=0;
+        while(rh->cpu.pc!=0xd1ceu && n++<1000000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<1000000u && rh->cpu.sp==0xe3u);
+        assert(lus_us_caller_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        assert(!lus_us_caller_outer(&rh->bus));
+        ram[0x1e4]^=1u;
+        n=0;
+        while(rh->cpu.pc!=0xa30au && n++<100u) {
+            route->remaining=0;
+            assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+        }
+        assert(n<100u && rh->cpu.sp==0xdbu && rh->bus.mpr[5]==0x71u &&
+            route->startup_us_display_caller && ram[1]==0xd0 && ram[2]==0xd1 &&
+            ram[3]==0x63 && ram[4]==0x5e);
+        n=0;
+        while(rh->cpu.pc!=0xa319u && n++<100000u) {
+            route->remaining=0;
+            TheronV1BootBridgeResult r=theron_v1_native_boot_bridge_step(route,1000);
+            assert(r==THERON_BOOT_BRIDGE_STEP || r==THERON_BOOT_BRIDGE_FRAME);
+            if(r==THERON_BOOT_BRIDGE_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        }
+        assert(n<100000u && rh->cpu.sp==0xdbu && route->startup_us_display_caller);
+        route->startup_us_display_caller=false;
         /* Independently check the wrapper epilogue after the glyph returns.
          * The gateway above remains a separate ownership boundary. */
+        ram[0x1e2]=0xcd; ram[0x1e3]=0xd1;
         rh->cpu=(TheronV1ColdCpu){.pc=0x5e7b,.sp=0xdb,.p=0};
         ram[0x1dc]=0x42; ram[0x1dd]=0x13; ram[0x1de]=0x70; ram[0x1df]=0x70;
         assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,4,0x70));

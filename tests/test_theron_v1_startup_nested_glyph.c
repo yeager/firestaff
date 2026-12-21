@@ -3,6 +3,7 @@
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_startup_jp_post_glyph.h"
 #include "theron_v1_startup_jp_selected_return.h"
+#include "theron_v1_startup_jp_live_glyph.h"
 #include "theron_v1_startup_extra_glyph.h"
 #include "theron_v1_startup_jp_nested_dispatch.h"
 #include "theron_v1_startup_jp_post_glyph.h"
@@ -52,6 +53,14 @@ static void word(uint8_t *ram,unsigned a,unsigned v)
 {ram[a&8191]=v;ram[(a+1)&8191]=v>>8;}
 static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return true; }
+static bool live_vdc_write(void *ctx,uint32_t addr,uint8_t v)
+{
+ (void)ctx; (void)addr; (void)v; return true;
+}
+static bool live_vdc_read(void *ctx,uint32_t addr,uint8_t *v)
+{
+ (void)ctx; (void)addr; *v=0; return true;
+}
 static bool run(const char *path,const char *md5,bool jp)
 {
  bool ok=false; TheronV1ColdCpu a={0},z={0};FILE *f=fopen(path,"rb");
@@ -68,6 +77,8 @@ static bool run(const char *path,const char *md5,bool jp)
  TheronV1SceneColdMappedBus x={0},y={0};
  CHECK(theron_v1_scene_cold_bus_bind(&x,&as,mpr,false));
  CHECK(theron_v1_scene_cold_bus_bind(&y,&bs,mpr,false));
+ x.storage.write_other=live_vdc_write;
+ x.storage.read_other=live_vdc_read;
  for(unsigned mode=0;mode<(jp?3u:2u);mode++) for(unsigned sample=0;sample<4;sample++){
   memset(ar,0,8192);memcpy(bc,ac,262144);
   unsigned shift=mode?2:0,w=jp?0x5e3a:0x5e60;
@@ -374,6 +385,35 @@ static bool run(const char *path,const char *md5,bool jp)
        CHECK(gr_jp_selected_tile_step(&x,&a,&cycles) && cycles);
       CHECK(a.pc==0x5e52u && a.sp==0xddu && gr_jp_selected_extra_frame(&x));
       CHECK(gr_jsr(&x,&a,0xa48cu));
+      if(mode==2u) {
+       TheronV1SceneColdMappedBus saved=x;
+       TheronV1ColdCpu saved_cpu=a;
+       uint8_t saved_ram[8192]; memcpy(saved_ram,ar,sizeof saved_ram);
+       unsigned steps=0; bool far=false;
+       while(steps++<20000u) {
+        if(a.pc==0x5e55u) break;
+        /* Exercise the alternate nested address branch with controlled
+         * zero-page inputs; the code and enclosing frame remain authentic. */
+        if((sample&1u) && a.pc==0xa120u && a.sp==0xd8u) {
+         wr(&x,0x2007u,0x0bu); wr(&x,0x209fu,0u);
+        }
+        unsigned n=0; GrJpLiveResult z=gr_jp_live_glyph_step(&x,&a,&n);
+        if(z==GR_JP_LIVE_TRANSFER) {
+         CHECK(gr_jp_live_glyph_transfer(&tia,&x,&a,3u));
+         do {r=theron_v1_native_loaded_tia_step(&tia,&x,&a,&clock,100000u);}
+         while(r==THERON_NATIVE_TIA_STEP || r==THERON_NATIVE_TIA_FRAME);
+         CHECK(r==THERON_NATIVE_TIA_DONE);
+        } else if(z==GR_JP_LIVE_FAR) {
+         CHECK(n==7 && a.pc==0x45ddu && a.sp==0xd0u &&
+               rd(&x,0x21d1u)==0xebu && rd(&x,0x21d2u)==0x5du);
+         far=true; break;
+        } else {
+         CHECK(z==GR_JP_LIVE_STEP && n);
+        }
+       }
+       CHECK((sample&1u) ? far : (!far && a.pc==0x5e55u && a.sp==0xddu));
+       x=saved; a=saved_cpu; memcpy(ar,saved_ram,sizeof saved_ram);
+      }
       a.pc=0x5e55u; a.sp=0xddu; /* separately owned extra glyph */
       unsigned ret_steps=0;
       while(a.pc!=0xd1efu && ret_steps++<100u) {
