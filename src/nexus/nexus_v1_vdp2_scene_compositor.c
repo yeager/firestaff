@@ -678,6 +678,57 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
     return 1;
 }
 
+static uint64_t fixed_resource_hash(const uint8_t *data, size_t size)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= data[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static int separate_ranges(const uint8_t *a, size_t an, const uint8_t *b, size_t bn)
+{
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return a && b && (x <= y ? y - x >= an : x - y >= bn);
+}
+
+int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t high_address, uint32_t low_address,
+    const uint8_t *rhi, size_t rhi_size, const uint8_t *rlow, size_t rlow_size,
+    int verified)
+{
+    if (!verified || high_size != 0x100000U || low_size != 0x100000U ||
+        rhi_size != 5448U || rlow_size != 72332U ||
+        high_address < 0x06000000U || high_address > 0x06100000U - rhi_size ||
+        low_address < 0x00200000U || low_address > 0x00300000U - rlow_size ||
+        ((high_address | low_address) & 3U) ||
+        !separate_ranges(high, high_size, low, low_size) ||
+        !separate_ranges(rhi, rhi_size, high, high_size) ||
+        !separate_ranges(rhi, rhi_size, low, low_size) ||
+        !separate_ranges(rlow, rlow_size, high, high_size) ||
+        !separate_ranges(rlow, rlow_size, low, low_size) ||
+        fixed_resource_hash(rhi, rhi_size) != UINT64_C(0xa5df99c72356897a) ||
+        fixed_resource_hash(rlow, rlow_size) != UINT64_C(0x502ca7bf4563457b)) return 0;
+    size_t hi = high_address - 0x06000000U, lo = low_address - 0x00200000U;
+    /* The high allocation must not overwrite the resource directory slots. */
+    if (hi < 0x798dcU && hi + rhi_size > 0x798c4U) return 0;
+    memcpy(high + hi, rhi, rhi_size);
+    memcpy(low + lo, rlow, rlow_size);
+    /* 0602854E stores the allocation flag in the RES* header. */
+    high[hi + 11U] = 1;
+    const uint32_t addresses[2] = {high_address, low_address};
+    for (unsigned i = 0; i < 2; ++i) {
+        uint8_t *p = high + 0x798c4U + i * 4U;
+        p[0] = (uint8_t)(addresses[i] >> 24);
+        p[1] = (uint8_t)(addresses[i] >> 16);
+        p[2] = (uint8_t)(addresses[i] >> 8);
+        p[3] = (uint8_t)addresses[i];
+    }
+    return 1;
+}
+
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
     const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
     uint32_t entry_index, uint32_t *address)

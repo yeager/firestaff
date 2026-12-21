@@ -82,6 +82,17 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--fixed-resources-probe")) {
+        static uint8_t low[0x100000], rhi[5448], rlow[72332];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(low, 1, sizeof(low), stdin) != sizeof(low) ||
+            fread(rhi, 1, sizeof(rhi), stdin) != sizeof(rhi) ||
+            fread(rlow, 1, sizeof(rlow), stdin) != sizeof(rlow) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_load_fixed_resources(ram, sizeof(ram), low, sizeof(low),
+                0x060c6ab8U, 0x00242570U, rhi, sizeof(rhi), rlow, sizeof(rlow), 1)) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(low, 1, sizeof(low), stdout) == sizeof(low) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-palette-bind-probe")) {
         static uint8_t low[0x100000];
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||

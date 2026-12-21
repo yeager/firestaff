@@ -5175,3 +5175,13 @@ projects the stores and 12-byte clear through 06038012. The comparison
 runs the original instructions on captured RAM and checks rejection of
 a missing table. The advance sequence still stops before binding because
 the cold-start resource tables have yet to be loaded and owned.
+
+The fixed-resource loader now copies the authentic Japanese RHIFIX.BIN
+and RLOWFIX.BIN into caller-owned allocations and registers categories
+zero and one. The retail startup calls at 060281E2..060281F2 select
+allocation flags one and zero. The first file's header flag is updated
+accordingly. A regression compares both entire allocations against
+captured Ymir RAM and rejects a modified source. The allocation addresses
+in the regression come from that capture. The allocator and CD transfer
+timing remain separate. The loader can supply the two PALT records to
+the platform binding once the owning runtime provides both RAM banks.

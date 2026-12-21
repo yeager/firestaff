@@ -196,6 +196,14 @@ int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
     uint8_t *vdp2_vram, size_t vdp2_vram_size, uint16_t *system_control,
     uint8_t *palette_aperture, size_t aperture_size);
 
+/* Copy the authenticated Japanese fixed resources into caller-owned
+ * allocations and register categories zero and one. Allocation and disc I/O
+ * remain the caller's responsibility. */
+int nexus_v1_scene_load_fixed_resources(uint8_t *high, size_t high_size,
+    uint8_t *low, size_t low_size, uint32_t high_address, uint32_t low_address,
+    const uint8_t *rhi, size_t rhi_size, const uint8_t *rlow, size_t rlow_size,
+    int scene_verified);
+
 /* Resolve 060285DC records in either work RAM bank. Missing or invalid
  * records leave address unchanged. */
 int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
