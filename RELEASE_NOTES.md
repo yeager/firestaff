@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore saved host key bindings on Windows installations without a HOME environment variable.
+
 - Restore DOS DM2 champion inventory opening and the source return control; reject an incompatible body-slot placement without changing the saved item.
 - Route other heroes' DOS DM2 hand clicks through source input zones and return from the selected hero's hand header.
 - Allow DOS DM2 inventory portraits to switch between living heroes while the panel stays open.

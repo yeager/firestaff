@@ -103,6 +103,8 @@ static const char* config_path_internal(void) {
     char dir[1024];
 
     home = getenv("HOME");
+    /* Windows normally supplies USERPROFILE rather than HOME. */
+    if (!home || !*home) home = getenv("USERPROFILE");
     if (!home || !*home) home = ".";
 
     snprintf(dir, sizeof(dir), "%s/.firestaff", home);
