@@ -162,3 +162,12 @@ retains the texture selector and face flags. The projection witness
 and a shared library and checks the captured slots against the individual
 projection primitives. Texture residency, palette state and draw submission
 remain separate requirements.
+
+`nexus_v1_floor_texture_candidate` checks that the projected geometry and
+selector agree with the temporary record and live placement, then resolves
+the descriptor through the scene bank. A textured candidate carries the
+original Structure2 image index for decoding. Culled faces have no source
+face. The caller supplies the matching resource base and loaded bank.
+`nexus_floor_texture_candidate_real` exercises both captured LEV08 slots with
+a controlled front-facing matrix and a descriptor uploaded from the retail
+DGN. It also checks rejection of an inconsistent resource base.

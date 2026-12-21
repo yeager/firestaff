@@ -2,6 +2,8 @@
 #define NEXUS_V1_FLOOR_TEXTURE_PROJECT_H
 
 #include "nexus_v1_scene_project_node.h"
+#include "nexus_v1_scene_bank_candidates.h"
+#include "nexus_v1_floor_decoration_placement.h"
 
 /* Project the type-two texture cache using its owning scene matrix. The
  * caller supplies the authenticated temporary record and matching projection
@@ -11,5 +13,22 @@ int nexus_v1_floor_texture_project(const uint8_t temporary[24],
     const int32_t matrix[12], const int32_t direction[3],
     int32_t depth_min, int32_t depth_max, int32_t scale_x, int32_t scale_y,
     int32_t dividend_x, int32_t dividend_y, Nexus_V1_SceneNodeProjectionBuffers *buffers);
+
+/* Resolve the projected quad against its loaded descriptor bank. A textured
+ * result also identifies the original Structure2 image for source decoding.
+ * The caller binds the live placement, temporary record and bank to one scene.
+ * Culled results have source_face_valid clear. Outputs are unchanged on failure. */
+typedef struct {
+    Nexus_V1_SceneFaceCandidate candidate;
+    Nexus_V1_DgnStructure3Face source_face;
+    int source_face_valid;
+} Nexus_V1_FloorTextureCandidate;
+
+int nexus_v1_floor_texture_candidate(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePlacement *placement,
+    uint16_t resource_base,
+    const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneBankCandidateState *state,
+    Nexus_V1_FloorTextureCandidate *output);
 
 #endif

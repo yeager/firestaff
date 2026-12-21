@@ -971,6 +971,12 @@ add_test(NAME nexus_live_scene_placements_real COMMAND test_nexus_live_scene_pla
 set_tests_properties(nexus_live_scene_placements_real PROPERTIES
     SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
 
+add_executable(test_nexus_floor_texture_candidate_real tests/test_nexus_floor_texture_candidate_real.c)
+target_link_libraries(test_nexus_floor_texture_candidate_real PRIVATE firestaff_nexus)
+add_test(NAME nexus_floor_texture_candidate_real COMMAND test_nexus_floor_texture_candidate_real)
+set_tests_properties(nexus_floor_texture_candidate_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;gameplay;real-data")
+
 add_test(NAME nexus_title_vdp1_setup_sh2 COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_title_vdp1_setup_sh2.py)
 set_tests_properties(nexus_title_vdp1_setup_sh2 PROPERTIES
