@@ -92,6 +92,19 @@ int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
     context_store(context + 0x40, UINT32_C(0x06097070));
     return 1;
 }
+
+int nexus_v1_scene_context_finalize(uint8_t *ram, size_t size, int verified)
+{
+    int32_t minimum, maximum, base, shift;
+    if (!verified || !ram || size != 0x100000u || context_long(ram + 0x970d4)) return 0;
+    minimum = (int32_t)signed_word(context_long(ram + 0x970c0));
+    maximum = (int32_t)signed_word(context_long(ram + 0x970c4));
+    base = (int32_t)signed_word(context_long(ram + 0x970d8));
+    if (!nexus_v1_scene_depth_shift(minimum, maximum, base, &shift)) return 0;
+    context_store(ram + 0x970c8, (uint32_t)minimum);
+    context_store(ram + 0x970cc, (uint32_t)maximum);
+    return nexus_v1_scene_context_initialize(ram, size, verified);
+}
 int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift)
 {

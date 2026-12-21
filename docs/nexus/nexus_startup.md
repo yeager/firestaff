@@ -3737,6 +3737,10 @@ inputs. The caller still owns traversal and the bounds-copy boundary.
 upper selections at `06089E32..06089E8C`. The same verifier checks both
 stores against SH-2 using captured bounds and signed edge cases. The live
 traversal still supplies the four candidate endpoints.
+`nexus_v1_scene_context_finalize` copies the completed endpoints into
+the renderer bounds and executes the zero-override initialization path.
+The verifier compares the complete RAM result with the retail instructions.
+A pending override is rejected without modifying RAM.
 
 The bootstrap also executes the bounded viewport stores at
 `06010FB8..06010FF6`. The right and bottom bounds are reduced by six

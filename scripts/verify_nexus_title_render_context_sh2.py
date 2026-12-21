@@ -70,6 +70,8 @@ def main():
     start, stop = 0x060899bc, 0x06089a42
     if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
         raise ValueError("Context initializer code differs")
+    if ram[0x06089968-BASE:start-BASE] != dm[0x06089968-CODE:start-CODE]:
+        raise ValueError("Context finalization code differs")
     if ram[0x06089e32-BASE:0x06089e8e-BASE] != dm[0x06089e32-CODE:0x06089e8e-CODE]:
         raise ValueError("Depth endpoint code differs")
     native = None
@@ -81,7 +83,11 @@ def main():
         endpoints = library.nexus_v1_scene_depth_store_endpoints
         endpoints.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int] + [ctypes.c_int32] * 4
         endpoints.restype = ctypes.c_int
+        finalize = library.nexus_v1_scene_context_finalize
+        finalize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        finalize.restype = ctypes.c_int
     verify_endpoints(ram, endpoints if native else None)
+    verify_finalize(ram, finalize if native else None)
     # Change only the live depth inputs. All other fields come from the capture.
     for low, high, base in ((-450677, -65433, 5), (0, 0, 0),
                             (-100, 100, 31), (-2147483648, -1, 0)):
@@ -141,6 +147,30 @@ def verify_endpoints(ram, native):
             if not native(dest, len(seed), 1, lower_a, lower_b, upper_a, upper_b) or dest.raw != expected:
                 raise ValueError("Native endpoint selection differs from SH-2")
     print("PASS: signed depth endpoints match retail SH-2")
+
+
+def verify_finalize(ram, native):
+    start, stop = 0x06089968, 0x06089a42
+    for low, high, base in ((-450677, -65433, 5), (0, 0, 0), (-100, 100, 31)):
+        machine = ContextMachine(ram)
+        seed = bytearray(ram)
+        for addr, value in ((0x060970c0, low), (0x060970c4, high),
+                            (0x060970d4, 0), (0x060970d8, base)):
+            machine.write(addr, 4, value)
+            seed[addr-BASE:addr-BASE+4] = (value & 0xffffffff).to_bytes(4, "big")
+        machine.run(start, {stop})
+        expected = bytearray(seed)
+        for pc, addr, width, value in machine.stores:
+            expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+        if native:
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if not native(dest, len(seed), 1) or dest.raw != expected:
+                raise ValueError("Native context finalization differs from SH-2")
+            seed[0x970d4:0x970d8] = (1).to_bytes(4, "big")
+            dest = ctypes.create_string_buffer(bytes(seed), len(seed))
+            if native(dest, len(seed), 1) or dest.raw != seed:
+                raise ValueError("Pending override was not rejected atomically")
+    print("PASS: zero-override context finalization matches retail SH-2")
 
 
 if __name__ == "__main__":

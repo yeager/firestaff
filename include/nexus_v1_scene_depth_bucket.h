@@ -21,6 +21,10 @@ int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified
  * The caller supplies live SH-2 working values in the RAM image.
  * Unwritten context fields are preserved. Failure leaves RAM unchanged. */
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified);
+/* Execute the zero-override path at 06089968..06089A40. Copy the completed
+ * endpoints into the renderer bounds, reset the accumulator and publish
+ * the context. A pending override at 060970D4 is unsupported. */
+int nexus_v1_scene_context_finalize(uint8_t *ram, size_t size, int verified);
 /* SH-2 0608f16c..0608f35e. The four signed camera depths are
  * 16.16 words. visibility is the 0608ef92 packed flag. mode is the
  * explicit batch override at state+40, face_flags is source face+8.
