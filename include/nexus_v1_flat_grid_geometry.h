@@ -42,6 +42,11 @@ int nexus_v1_grid_geometry(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height,
     Nexus_V1_GridVertex *vertices, size_t vertex_capacity,
     Nexus_V1_GridFace *faces, size_t face_capacity);
+/* Generate the same geometry from a bounded live 64-by-64 grid. */
+int nexus_v1_grid_geometry_live(const uint8_t *grid, size_t grid_size,
+    uint32_t x, uint32_t z, uint32_t width, uint32_t height,
+    Nexus_V1_GridVertex *vertices, size_t vertex_capacity,
+    Nexus_V1_GridFace *faces, size_t face_capacity);
 
 /* Resolve material words independently of the directional height flags. */
 int nexus_v1_grid_material(const uint8_t *cell, size_t cell_size,

@@ -3933,6 +3933,10 @@ and current grid. It validates link order and rejects corrupt chains before
 publishing. The real-data test changes one slot and checks the corresponding
 scene node, then checks that a cyclic link leaves RAM unchanged. Other
 placement families still use their source decoders.
+Title terrain vertices, face normals, material selectors and ceiling admission
+now read the live grid and level header. The real-data test changes a live
+height and material and verifies their published mesh values. It also checks
+that a live ceiling selection prevents the floor-only mesh publication.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates

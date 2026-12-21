@@ -329,7 +329,9 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
     Nexus_V1_GridFace faces[121];
     uint16_t flags[32], selector;
     uint32_t addresses[5];
-    size_t lengths[5], nf, nv, grid;
+    size_t lengths[5], nf, nv;
+    const uint8_t *grid, *header;
+    uint32_t level, grid_address, work_size;
     uint8_t headers[2][24], *data = NULL, *face_data, *normal_data;
     uintptr_t d = (uintptr_t)dgn, r = (uintptr_t)ram;
     int ok = 0;
@@ -339,7 +341,20 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
         !nexus_v1_scene_window(cx, cz, 5, 64, 64, &w)) return 0;
     nf = (size_t)w.width * w.height;
     nv = nf * 4u;
-    if (nf > 121 || !nexus_v1_grid_empty_ceiling(dgn, dgn_size, w.x, w.z, w.width, w.height)) return 0;
+    level = graph_long(ram + 0x6457c);
+    work_size = graph_long(dgn + 0x10);
+    if (nf > 121 || work_size < 32768u || !graph_range(level, work_size)) return 0;
+    header = ram + (level - UINT32_C(0x06000000));
+    grid_address = graph_long(header + 0x14);
+    if (header[2] != 64 || header[3] != 64 || grid_address < level ||
+        grid_address - level > work_size - 32768u || !graph_range(grid_address, 32768u)) return 0;
+    grid = ram + (grid_address - UINT32_C(0x06000000));
+    /* The ceiling selector and texture IDs belong to the live level. */
+    for (size_t i = 0; i < nf; ++i) {
+        size_t cell = (w.z + i / w.width) * 64u + w.x + i % w.width;
+        unsigned texture = header[8u + ((grid[cell * 8u + 1u] >> 1) & 3u)];
+        if (texture && texture != 0xffu) return 0;
+    }
     addresses[0] = layout->floor_header; addresses[1] = layout->ceiling_header;
     addresses[2] = layout->vertices; addresses[3] = layout->faces; addresses[4] = layout->normals;
     lengths[0] = lengths[1] = 24; lengths[2] = nv * 12; lengths[3] = lengths[4] = nf * 12;
@@ -349,7 +364,7 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
         for (size_t j = 0; j < i; ++j)
             if (graph_overlap(addresses[i], lengths[i], addresses[j], lengths[j])) return 0;
     }
-    if (!nexus_v1_grid_geometry(dgn, dgn_size, w.x, w.z, w.width, w.height,
+    if (!nexus_v1_grid_geometry_live(grid, 32768u, w.x, w.z, w.width, w.height,
             vertices, nv, faces, nf)) return 0;
     data = malloc((nv + nf * 2u) * 12u);
     if (!data) return 0;
@@ -357,8 +372,6 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
     normal_data = face_data + nf * 12u;
     selector = (uint16_t)graph_word(ram + 0x49b0a);
     for (size_t i = 0; i < 32; ++i) flags[i] = (uint16_t)graph_word(ram + 0x64588 + i*2u);
-    grid = (size_t)graph_word(dgn + 12) * 2048u;
-    grid += ((size_t)graph_word(dgn + grid + 0x14) << 16) | graph_word(dgn + grid + 0x16);
     for (size_t i = 0; i < nv; ++i) {
         graph_store_long(data + i*12, (uint32_t)vertices[i].x);
         graph_store_long(data + i*12 + 4, (uint32_t)vertices[i].y);
@@ -367,7 +380,7 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
     for (size_t i = 0; i < nf; ++i) {
         size_t cell = (w.z + i / w.width) * 64u + w.x + i % w.width;
         Nexus_V1_GridMaterial material;
-        if (!nexus_v1_grid_material(dgn + grid + cell*8u, 8, selector, flags, &material)) goto done;
+        if (!nexus_v1_grid_material(grid + cell*8u, 8, selector, flags, &material)) goto done;
         for (size_t j = 0; j < 4; ++j) graph_store_word(face_data + i*12 + j*2, faces[i].vertex[j]);
         graph_store_word(face_data + i*12 + 8, material.flags);
         graph_store_word(face_data + i*12 + 10, material.selector);

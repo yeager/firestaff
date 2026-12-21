@@ -274,6 +274,32 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
         memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
         memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12) ||
         memcmp(ram + 0x700b4, captured + 0x700b4, 121 * 12)) goto done;
+    {
+        size_t cell = 0xc8308u + (31u * 64u + 32u) * 8u;
+        size_t index = 5u * 11u + 5u;
+        uint32_t old_y = longword(ram + 0x6ce38 + index * 48u + 4u);
+        uint16_t old_selector = (uint16_t)(((unsigned)ram[0x6ee48 + index * 12u + 10u] << 8) |
+            ram[0x6ee48 + index * 12u + 11u]);
+        ram[cell + 3] ^= 1u;
+        ram[cell] ^= 1u;
+        if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+        {
+            uint32_t new_y = longword(ram + 0x6ce38 + index * 48u + 4u);
+            uint16_t selector = (uint16_t)(((unsigned)ram[0x6ee48 + index * 12u + 10u] << 8) |
+                ram[0x6ee48 + index * 12u + 11u]);
+            if ((new_y != old_y + 4096u && new_y != old_y - 4096u) || selector == old_selector)
+                goto done;
+        }
+        ram[cell + 3] ^= 1u;
+        ram[cell] ^= 1u;
+        memset(ram + 0xc8008, 1, 4);
+        if (nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+        memcpy(ram + 0xc8008, captured + 0xc8008, 4);
+        if (!nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31,
+                &layout, ram, 0x100000)) goto done;
+    }
     memcpy(ram, before, 0x100000);
     invalid = layout;
     invalid.normals = 0x06067634;
