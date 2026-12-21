@@ -164,8 +164,16 @@ int dm1_v1_floor_pit_original_material_receipt_pc34(
         !dm1_v1_floor_pit_render_plan_pc34(relForward, relSide, &plan)) {
         return 0;
     }
-    blit = dm1_v1_floor_pit_square_uses_invisible_pc34(square) &&
-        plan.hasInvisibleBlit ? &plan.invisibleBlit : &plan.visibleBlit;
+    /* DUNVIEW.C F0116..F0127 (including :6280-6282 for D3L2)
+     * skips the D3 pit blit when M554 is set. DUNGEON.C:2630
+     * supplies the PIT_INVISIBLE bit. Do not certify a visible bitmap
+     * for a square whose source branch draws no pit. */
+    if (dm1_v1_floor_pit_square_uses_invisible_pc34(square)) {
+        if (!plan.hasInvisibleBlit) return 0;
+        blit = &plan.invisibleBlit;
+    } else {
+        blit = &plan.visibleBlit;
+    }
     if (!DM1_V1_FloorFeatureFindSourceMaterialPc34(
             materials, materialCount, blit->graphicIndex, blit->srcX,
             blit->srcY, blit->width, blit->height, &receipt.sourcePixelsFNV1a)) {

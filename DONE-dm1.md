@@ -1,3 +1,9 @@
+## PC 3.4 invisible pit material
+
+The F0636 material receipt now omits invisible D3 pits as required by
+ReDMCSB DUNVIEW.C:6280–6282. M11 already skips this draw. The trv2
+UBSan test passed 166 checks across the pit projections.
+
 ## PC 3.4 packed inscription span
 
 The F0168 span scanner now treats 31 after escape 29 or 30 as

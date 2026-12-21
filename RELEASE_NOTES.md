@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Restore the blue right-wall machine in the DM2 DOS New Game corridor by drawing two-face wall ornaments front-first, following SKProject. The photographed later dungeon artifacts and full pixel parity remain open.
+- Exclude invisible PC 3.4 D3 pits from the material receipt.
+
 - Clip CSB Atari inscription plaques to the source line-height bounds.
 
 - Preserve nearer DM2 Towns door pixels over stair rendering.
