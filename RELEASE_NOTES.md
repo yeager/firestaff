@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve source lighting for opaque DM2 floor and ceiling palettes.
+
 - Hide the synthetic DM1 PC34 micro-dungeon preparation frame behind the native entrance curtain.
 
 - Read archived PC graphics through a portable, bounded memory reader on all host platforms.

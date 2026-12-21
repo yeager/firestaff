@@ -1,3 +1,8 @@
+The DM2 opaque floor/ceiling light transform now follows SKProject without
+excluding a scene color key. A focused DOS original-media palette oracle
+passed for six styles and light levels 0–50. Matched-pose RGB comparison
+remains open.
+
 The IMG3 overlay decoder now respects packed even row stride and forward
 spill order. All 425 odd-width Amiga overlay records passed an original-data
 source-command pixel check. The focused trv2 test passed. Native Amiga aura

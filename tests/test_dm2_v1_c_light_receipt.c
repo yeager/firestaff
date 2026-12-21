@@ -563,6 +563,99 @@ static void test_real_dungeon_c_light_receipts(
     free(data);
 }
 
+/* Independent _0b36_037e reference for opaque DRAW_DUNGEON_GRAPHIC.
+ * SKWIN/SkWinCore.cpp:21830-21880 and :48016-48026 pass no color keys
+ * for floor or ceiling. The table belongs to this original GDAT. */
+static int source_scene_palette(const DM2_V1_AssetLoader *loader,
+                                const DM2_V1_InterfaceActionTable *table,
+                                int style, int field, unsigned light,
+                                uint8_t palette[16])
+{
+    size_t size = 0u;
+    const uint8_t *translation = dm2_v1_asset_load_typed_sized(
+        loader, DM2_GDAT_CATEGORY_GRAPHICSSET, style,
+        DM2_GDAT_ENTRY_TYPE_RAW7, field, &size);
+    if (!table || !table->valid || table->tail_size < 512u || light > 50u)
+        return 0;
+    for (unsigned i = 0u; i < 16u; ++i) {
+        unsigned color = palette[i];
+        if (translation && size >= 256u) color = translation[color];
+        palette[i] = (uint8_t)color;
+        if (!light) continue;
+        size_t pair = (size_t)table->tail_offset + 2u * color;
+        unsigned group = table->raw[pair];
+        unsigned index = table->raw[pair + 1u];
+        if (group >= table->group_count) return 0;
+        const DM2_V1_InterfaceActionGroup *g = &table->groups[group];
+        if (!g->length || index >= g->length) return 0;
+        unsigned target = table->raw[g->primary_offset + index] *
+                          (64u - light) / 64u;
+        unsigned selected = 0u;
+        for (; selected + 1u < g->length; ++selected) {
+            unsigned left = table->raw[g->primary_offset + selected];
+            unsigned right = table->raw[g->primary_offset + selected + 1u];
+            if (left <= target && target <= right) {
+                if (target - left > right - target) ++selected;
+                break;
+            }
+        }
+        palette[i] = table->raw[g->secondary_offset + selected];
+    }
+    return 1;
+}
+
+static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_InterfaceActionTable table;
+    int compared[2] = {0, 0};
+    int changed_scene_key = 0;
+    int ok = loader && dm2_v1_boot_interface_action_table(profile, &table);
+
+    for (int style = 0; ok && style < 6; ++style) {
+        for (unsigned light = 0u; ok && light <= 50u; light += 10u) {
+            DM2_V1_GdatSceneM11CommandPlan plan;
+            uint8_t expected[2][16];
+            int local[2] = {0, 0};
+            memset(&plan, 0, sizeof(plan));
+            if (!dm2_v1_boot_gdat_scene_m11_command_plan(profile, style, &plan)) {
+                ok = 0;
+                break;
+            }
+            for (int i = 0; i < 2; ++i) {
+                const DM2_V1_GdatSceneM11Command *c = &plan.commands[i];
+                memcpy(expected[i], c->palette16, sizeof(expected[i]));
+                local[i] = c->format == DM2_IMG_FMT_IMG3 ||
+                           c->format == DM2_IMG_FMT_U4;
+                if (local[i]) {
+                    uint8_t old_key = plan.scene_colorkey < 16u
+                        ? expected[i][plan.scene_colorkey] : 0u;
+                    if (!source_scene_palette(loader, &table, style, c->field,
+                                              light, expected[i])) ok = 0;
+                    if (light && plan.scene_colorkey < 16u &&
+                        expected[i][plan.scene_colorkey] != old_key)
+                        ++changed_scene_key;
+                    ++compared[i];
+                }
+            }
+            if (!ok || !dm2_v1_boot_gdat_scene_m11_apply_light_palette(
+                    profile, 0, (uint8_t)light, 0x55463443u, &plan)) ok = 0;
+            for (int i = 0; ok && i < 2; ++i) {
+                const DM2_V1_GdatSceneM11Command *c = &plan.commands[i];
+                if (memcmp(expected[i], c->palette16, sizeof(expected[i])) ||
+                    (local[i] && (c->palette_darkness != light ||
+                     c->palette_light_receipt_hash != 0x55463443u ||
+                     !c->palette_transform_hash)) ||
+                    (!local[i] && (c->palette_light_receipt_hash ||
+                     c->palette_transform_hash))) ok = 0;
+            }
+            dm2_v1_gdat_scene_m11_command_plan_free(&plan);
+        }
+    }
+    CHECK("PC opaque floor/ceiling palettes match source light at every level",
+          ok && compared[0] > 0 && compared[1] > 0 && changed_scene_key > 0);
+}
+
 static void test_real_pc_u4_ceiling_light_palette(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -582,6 +675,7 @@ static void test_real_pc_u4_ceiling_light_palette(void)
         CHECK("PC start ceiling U4 palette inputs load", 0);
         goto done;
     }
+    test_real_pc_scene_opaque_light_palettes(profile);
     dungeon = (const DM2_V1_DungeonData *)profile->dungeon_data;
     if (!dungeon || !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 4, &plan) ||
         !dm2_v1_gdat_scene_light_m11_receipt(&plan, &scene) ||
