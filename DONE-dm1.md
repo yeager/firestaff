@@ -1,3 +1,10 @@
+## Post-step movement timing
+
+After a successful F0267 step, the DM1 runtime now refreshes F0309
+maximum load before F0310 computes the movement cooldown. The public
+M11 test covers both F0306 operand orders at a stamina boundary.
+A/B verification passed on trv2 after reproducing the old timing error.
+
 ## PC 3.4 D0 side-square dispatch
 
 F0125/F0126 now skip C19 and F0108 for D0L/R, following the source

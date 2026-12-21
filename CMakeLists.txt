@@ -14218,6 +14218,14 @@ if(BUILD_TESTING)
     set_tests_properties(m11_dm1_damage_facing_candidate_gate_pc34_compat PROPERTIES
         TIMEOUT 30 LABELS "dm1;source-unit;damage-facing;mirror")
 
+    add_executable(test_m11_dm1_post_step_load_timing
+        tests/test_m11_dm1_post_step_load_timing.c)
+    target_link_libraries(test_m11_dm1_post_step_load_timing PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_post_step_load_timing
+        COMMAND test_m11_dm1_post_step_load_timing)
+    set_tests_properties(m11_dm1_post_step_load_timing PROPERTIES
+        TIMEOUT 30 LABELS "dm1;source-unit;movement;timing")
+
     add_executable(test_m11_dm1_pc34_projectile_impact_real
         tests/test_m11_dm1_pc34_projectile_impact_real.c)
     target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE firestaff_m11)

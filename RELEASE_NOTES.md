@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Recompute DM1 movement cooldown from post-step stamina.
+
 - Correct native DM2 pit transparency and horizontal mirroring.
 
 - Correct DM1 PC 3.4 D0 side-square stair and ornament dispatch.

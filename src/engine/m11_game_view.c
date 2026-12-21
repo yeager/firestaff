@@ -48419,6 +48419,36 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         return 0;
     }
 
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        state->lastDm1V1MovementPipelineResult.core.stepApplied) {
+        /* CLIKMENU.C:237-255 spends stamina before F0267. At 330-346
+         * F0310 calls F0309 again, after that expenditure and any pit
+         * effects. The pipeline's pre-command maxLoad cache is stale here. */
+        struct Dm1V1MovementTimingResultPc34Compat timing;
+        for (int c = 0; c < state->world.party.championCount &&
+                        c < CHAMPION_MAX_PARTY; ++c) {
+            struct ChampionState_Compat* champ = &state->world.party.champions[c];
+            int icon;
+            if (!champ->hp.current) continue;
+            icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+                state->world.things, champ->inventory[CHAMPION_SLOT_FEET],
+                state->world.party.direction);
+            champ->maxLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+                champ, icon, state->world.pc34F0306FirstOperandFirst);
+        }
+        timing = DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat(
+            &state->world.party,
+            state->lastDm1V1MovementPipelineResult.core.sourceMapIndex,
+            state->lastDm1V1MovementPipelineResult.core.sourceMapX,
+            state->lastDm1V1MovementPipelineResult.core.sourceMapY,
+            beforePipeline.gameTick, beforePipeline.lastPartyMovementTime,
+            footwearIcons);
+        state->lastDm1V1MovementPipelineResult.core.timing = timing;
+        state->lastDm1V1MovementPipelineResult.newDisabledMovementTicks =
+            state->dm1V1MovementPipeline.disabledMovementTicks =
+                timing.disabledMovementTicks;
+    }
+
     if (!state->lastDm1V1MovementPipelineResult.core.stairTransitionApplied &&
         (beforeParty.mapIndex != state->world.party.mapIndex ||
         beforeParty.mapX != state->world.party.mapX ||
