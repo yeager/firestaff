@@ -44,7 +44,36 @@
 
 - Extend native Theron live JP bank dispatch coverage. Strict gameplay remains partial.
 
+- Draw living DM2 DOS formation figures from each champion's original GDAT
+  strip at the source rectangles in New Game and Resume. Spell and leader
+  icons and the photographed later dungeon artifacts remain open.
+
+- Draw the DM2 DOS squad-position backdrop from the current map's original F5 image in New Game and Resume. The photographed later dungeon artifacts remain open.
+- Route CSB F31 and Amiga secondary clicks through the native status and inventory tables.
+
+- Bind native DM2 stair tiles across supported byte-tile editions using their source direction and axis bits.
+
+- Restore the PC34 D3R2 floor-ornament flip required by the I34E source branch.
+
+- Draw the native DM2 DOS inventory mouth glyph before the eye glyph.
+
+- Decode DM2 DOS saved champions with the SKWINDOS hero mask and keep newly cast missile records synchronized between the live pool and saved dungeon. Original-media tests verify all four SKSAVE1 champion names and a strengthened Fireball hit on a saved creature; New Game dungeon artifacts remain open.
+- Keep DM1 side-door buttons visible when the door panel is open or destroyed.
+
+- Add the separately gated DM2 rain raster pass with source weather, GDAT material and random-stream ownership.
+
+- Match CSB scent direction lookup across map transitions while retaining bounds checks for missing entries.
+
+- Preserve individual DM1 message colors when source text is appended on the same row.
+
 - Draw DM2 DOS champion portraits only for the selected inventory hero, removing generic green faces from the normal gameplay HUD.
+- Advance the restored DM2 weather chain on indoor maps as well as outdoor maps, while retaining timer and material ownership gates.
+
+- Preserve the native six-pixel DM1 message glyph advance and continuation indentation, with viewport clipping.
+
+- Render the native DM2 Towns stair beneath the party using the source axis and two-part graphics dispatch.
+
+- Exclude the unconfirmed DM1/CSB champion candidate from periodic torch decay.
 
 - Defer DM1 and CSB movement stamina underflow damage to the source pending-damage boundary, including blocked movement.
 

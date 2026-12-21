@@ -20153,6 +20153,55 @@ static int m11_draw_dm1_m653_cell_clipped_at_baseline(
     return 1;
 }
 
+/* TEXT.C F0046 and TEXT2.C F0644 advance six pixels per cell. The
+ * message row retains its source cursor position after a wrapped line. */
+static void m11_draw_dm1_message_row(
+    const M11_FontState* font, unsigned char* fb, int width, int height,
+    int x, int y, const DM1_V1_MessageRow* row,
+    int clipX, int clipY, int clipW, int clipH)
+{
+    const char* text;
+    if (!font || !fb || !row) return;
+    text = row->text;
+    while (*text && x < clipX + clipW) {
+        unsigned char ch = (unsigned char)*text;
+        int consumed = 1;
+        unsigned char color = row->textColors[text - row->text];
+        if (ch < 0x80u) {
+            (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                font, fb, width, height, x, y + 4, ch,
+                color, DM1_V1_COLOR_BLACK,
+                clipX, clipY, clipW, clipH);
+        } else {
+            unsigned char rows[7];
+            int latin = 0;
+            int decoded = m11_find_glyph_utf8(text, &consumed, rows, &latin);
+            if (consumed < 1) consumed = 1;
+            if (decoded && latin) {
+                int gy, gx;
+                for (gy = 0; gy < 7; ++gy) {
+                    for (gx = 0; gx < 5; ++gx) {
+                        int dx = x + gx, dy = y + gy;
+                        if ((rows[gy] & (1u << (4 - gx))) &&
+                            dx >= clipX && dx < clipX + clipW &&
+                            dy >= clipY && dy < clipY + clipH) {
+                            m11_put_pixel(fb, width, height, dx, dy,
+                                          color);
+                        }
+                    }
+                }
+            } else {
+                (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                    font, fb, width, height, x, y + 4, '?',
+                    color, DM1_V1_COLOR_BLACK,
+                    clipX, clipY, clipW, clipH);
+            }
+        }
+        x += DM1_V1_TEXT_CHARACTER_WIDTH;
+        text += consumed;
+    }
+}
+
 static int m11_draw_dm1_m653_cell_at_baseline(
     const M11_FontState* font,
     unsigned char* framebuffer,
@@ -57295,10 +57344,8 @@ static int m11_csb_amiga_top_row_pointer(
                 return 1;
             }
         }
-        /* G0448 C083 and G0449 C011 both cover C002_SCREEN.
-         * Leave unmatched primary boxes to the shared secondary dispatch,
-         * which toggles the leader in movement mode or closes inventory.
-         * MEDIA720 selects this table for A31/A33/A35 (COMMAND.C:375-412). */
+        /* G0449 C011 closes inventory anywhere on C002_SCREEN.
+         * MEDIA720 has no G0448 C083 row in movement mode. */
     }
     return 0;
 }
@@ -57381,8 +57428,8 @@ static int m11_csb_fmtowns_top_row_pointer(
             }
         }
         /* G0447 has no right-button entry beyond C151..C154.
-         * Let G0448 C083 or G0449 C011 own the remaining screen
-         * (COMMAND.C:404,412), including the formation-icon area. */
+         * G0449 C011 owns the remaining screen only with inventory open;
+         * MEDIA730/731 omit G0448 C083 (COMMAND.C:396-412). */
     }
     return 0;
 }
@@ -58568,23 +58615,28 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             return amiga_top_row_result;
         }
     }
-    /* COMMAND.C G0448 has no C083 secondary right-click row for
-     * MEDIA720 Amiga CSB. G0447 still owns the status boxes above,
-     * and G0449 owns C011 when the inventory is open. Do not let the
-     * remaining movement-page clicks reach the PC34 C002 route. */
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        !state->inventoryPanelActive &&
-        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
-        !(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
-        return M11_GAME_INPUT_IGNORED;
-    }
     {
         M11_GameInputResult fmtowns_top_row_result;
         if (m11_csb_fmtowns_top_row_pointer(state, x, y, buttonMask,
                                             &fmtowns_top_row_result)) {
             return fmtowns_top_row_result;
         }
+    }
+    /* COMMAND.C G0448 omits C083 for MEDIA720 and MEDIA730/731.
+     * G0447 status boxes were resolved above; G0449 C011 closes the
+     * inventory anywhere on C002_SCREEN. Do not reinterpret a remaining
+     * movement-page right click through the PC34 C083 table. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        (m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+         m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) &&
+        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
+        !(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        if (state->inventoryPanelActive && x >= 0 && x < 320 && y >= 0 && y < 200) {
+            M11_GameView_ToggleInventoryPanel(state);
+            return state->inventoryPanelActive
+                ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
     }
 
     /* CSB's live mouse route is the same source-owned G0448 command surface
@@ -72542,8 +72594,10 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
     if (!m11_sample_viewport_cell(state, 3, 1, &cell)) {
         return;
     }
+    /* F0117 draws F0110 for a button regardless of door state. F0111
+     * independently skips the open panel, leaving the button visible. */
     if (!cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR ||
-        m11_viewport_cell_is_open(&cell) || !cell.hasDoorThing ||
+        !cell.hasDoorThing ||
         !state->world.things || !state->world.things->doors) {
         return;
     }
@@ -99179,12 +99233,12 @@ static void m11_draw_v1_message_area(const M11_GameViewState* state,
             if (!row || row->text[0] == '\0') {
                 continue;
             }
-            (void)m11_draw_original_font_utf8_presentation(
+            m11_draw_dm1_message_row(
                 g_activeOriginalFont, framebuffer,
                 framebufferWidth, framebufferHeight,
-                messageX,
+                messageX + row->startX,
                 messageY + sourceRow * DM1_V1_TEXT_LINE_HEIGHT,
-                row->text, (unsigned char)row->color);
+                row, messageX, messageY, messageW, messageH);
         }
         return;
     }
@@ -100110,22 +100164,18 @@ static void m11_draw_dm2_eye_held_chest_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
-/* SKW_DRAW_PLAYER_STAT_DISP (SKWINDOS/dm2bye.cpp:1106):
- * the eye uses CHARSHEET/0 field 0x20 or 0x21 while held, at RAW4
- * rectangle 0x222. Draw it after the inventory background. */
-static void m11_draw_dm2_inventory_eye(
-    const M11_GameViewState *state, uint8_t *framebuffer,
-    int framebuffer_width, int framebuffer_height,
-    const DM2_V1_AssetLoader *loader)
+/* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
+ * before the eye at 0x222. Both are opaque CHARSHEET images. */
+static void m11_draw_dm2_inventory_glyph(
+    uint8_t *framebuffer, int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader, int entry, uint16_t rect_id)
 {
     DM2_V1_QueryGdatSummaryImageReceipt summary;
     DM2_V1_GdatRaw4BlitPlacement placement;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     int width = 0, height = 0;
     uint8_t *pixels;
-    int entry;
-    if (!state || !framebuffer || !loader) return;
-    entry = state->dm2State.inventoryEyeHeld ? 0x21 : 0x20;
+    if (!framebuffer || !loader) return;
     memset(&summary, 0, sizeof(summary));
     memset(&placement, 0, sizeof(placement));
     if (!dm2_v1_query_gdat_summary_image_receipt(loader,
@@ -100140,7 +100190,7 @@ static void m11_draw_dm2_inventory_eye(
     if ((format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4 ||
          format == DM2_IMG_FMT_IMG9) &&
         dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
-            loader, 0x222, width, height, &placement) &&
+            loader, rect_id, width, height, &placement) &&
         placement.source_x >= 0 && placement.source_y >= 0 &&
         placement.destination.x >= 0 && placement.destination.y >= 0 &&
         placement.destination.w > 0 && placement.destination.h > 0 &&
@@ -100162,6 +100212,20 @@ static void m11_draw_dm2_inventory_eye(
         }
     }
     dm2_v1_asset_free_pixels(pixels);
+}
+
+static void m11_draw_dm2_inventory_eye(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    if (!state) return;
+    m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
+                                 framebuffer_height, loader, 0x25, 0x221);
+    m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
+                                 framebuffer_height, loader,
+                                 state->dm2State.inventoryEyeHeld ? 0x21 : 0x20,
+                                 0x222);
 }
 
 /* SKW_24a5_1532 (SKWINDOS/dm2bya.cpp:1995) uses the source

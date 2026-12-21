@@ -525,6 +525,16 @@ static void test_door_occlusion_capture(void)
                            DM1_V1_F0128_STEP_F0110_DOOR_BUTTON) >= 0,
                1, "F0117 contains the exceptional side-door F0110 call");
 
+    frameIdx = first_index(&plan, DM1_V1_F0128_VIEW_SQUARE_D3R,
+                           DM1_V1_F0128_STEP_F0104_DOOR_FRAME);
+    buttonIdx = first_index(&plan, DM1_V1_F0128_VIEW_SQUARE_D3R,
+                            DM1_V1_F0128_STEP_F0110_DOOR_BUTTON);
+    doorIdx = first_index(&plan, DM1_V1_F0128_VIEW_SQUARE_D3R,
+                          DM1_V1_F0128_STEP_F0111_DOOR);
+    expect_int("door_d3r.button_between",
+               frameIdx >= 0 && buttonIdx > frameIdx && doorIdx > buttonIdx, 1,
+               "ReDMCSB F0117:6592-6599 frame, button, then door");
+
     /* Door-front on a square with no source door pass (D0C) fails
      * closed rather than inventing a route. */
     all_corridor(squares);

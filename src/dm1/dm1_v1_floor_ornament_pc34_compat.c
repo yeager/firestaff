@@ -119,6 +119,8 @@ int dm1_v1_floor_ornament_outer_plan_pc34(
     outPlan->relForward = 3;
     outPlan->relSide = relSide;
     outPlan->increment = 0;
+    /* F0108 MEDIA720 (I34E) includes C01/D3R2 in the flip
+     * condition. MEDIA508 (F20E) omits this extra slot. */
     outPlan->flipHorizontal = relSide > 0;
     outPlan->blit.graphicIndex = graphic;
     outPlan->blit.srcX = left - x;

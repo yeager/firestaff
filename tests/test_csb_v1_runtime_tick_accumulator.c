@@ -7481,17 +7481,23 @@ static void test_c37_fmtowns_follows_fresh_party_scent(void)
     uint8_t raw[144];
     struct DM1_Event_V1 ev;
 
-    for (uint32_t seed = 0; seed < 8; ++seed) {
+    for (uint32_t seed = 0; seed < 16; ++seed) {
         printf("\n-- CSB F31 C37 F0201 fresh scent pursuit --\n");
         make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        /* The next scent can belong to another map after a party transfer.
+         * F0201 passes its coordinates to F0228 without comparing maps. */
+        dungeon.level_count = 2;
+        dungeon.level_widths[1] = 3;
+        dungeon.level_heights[1] = 3;
+        dungeon.level_offsets[1] = 100;
         dungeon.square_first_thing_base = 66;
         dungeon.square_first_thing_count = 2;
         dungeon.thing_data_bases[4] = 84;
         dungeon.thing_type_counts[4] = 1;
         raw[2] |= 0x10u;
-        test_put_le16(raw, 60, 0u);
-        test_put_le16(raw, 62, 1u);
-        test_put_le16(raw, 64, 1u);
+        test_put_le16(raw, 76, 0u);
+        test_put_le16(raw, 78, 1u);
+        test_put_le16(raw, 80, 1u);
         test_put_le16(raw, 66, (uint16_t)(4u << 10));
         test_put_le16(raw, 68, 0xffffu);
         test_put_le16(raw, 84, 0xfffeu);
@@ -7528,7 +7534,7 @@ static void test_c37_fmtowns_follows_fresh_party_scent(void)
         profile.pc34_party_scents.entries[0] =
             (DM1_V1_NeedsScentPc34Compat){0u, 2u, 0u, 60u};
         profile.pc34_party_scents.entries[1] =
-            (DM1_V1_NeedsScentPc34Compat){1u, 2u, 0u, 60u};
+            (DM1_V1_NeedsScentPc34Compat){1u, 2u, (uint16_t)(seed & 1u), 60u};
 
         memset(&ev, 0, sizeof(ev));
         ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -7542,7 +7548,7 @@ static void test_c37_fmtowns_follows_fresh_party_scent(void)
               "scent fixture dispatches C37");
         CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 2) ==
                   (int)(4u << 10),
-              "FM Towns follows the next qualifying G0407 scent entry");
+              "FM Towns follows next G0407 scent coordinates across map transfers");
     }
 }
 

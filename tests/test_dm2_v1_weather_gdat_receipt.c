@@ -427,6 +427,20 @@ int main(void)
                   renderer_receipt.clips[2].valid &&
                   renderer_receipt.renderer_hash != 0u,
               "restored weather binds cloud, rain, and bolt slots to renderer receipts");
+        {
+            DM2_V1_SetTimerWeatherReceipt owner;
+            DM2_V1_OutdoorWeatherM11Receipt presentation;
+            check(dm2_v1_weather_source_frame_owner_receipt(0, 1, 123u, &owner) &&
+                      !owner.outdoor && owner.scheduled &&
+                      dm2_v1_weather_gdat_outdoor_m11_receipt(
+                          &receipt, &renderer_receipt, &owner, &presentation) &&
+                      presentation.valid,
+                  "indoor source-owned weather reaches M11");
+            check(dm2_v1_weather_source_frame_owner_receipt(0, 0, 123u, &owner) &&
+                      !dm2_v1_weather_gdat_outdoor_m11_receipt(
+                          &receipt, &renderer_receipt, &owner, &presentation),
+                  "missing source weather timer cannot authorize M11");
+        }
         source_receipts[1].raw[0] = 0x6au;
         check(!dm2_v1_weather_gdat_renderer_receipt(
                   &restored_state, &receipt, source_receipts, 3u, &draw_context,

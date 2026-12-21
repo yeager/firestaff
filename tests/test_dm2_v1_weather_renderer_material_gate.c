@@ -100,6 +100,69 @@ static void setup_receipt(DM2_V1_WeatherRendererReceipt *receipt)
     receipt->clips[1].h = 1;
 }
 
+/* A tiny synthetic GDAT owns RECT_702 and the rain image. No original
+ * game data is embedded in this fixture. */
+typedef struct { uint32_t values[2]; unsigned int calls; } RainRandom;
+static uint32_t rain_random(void *user)
+{
+    RainRandom *rng = (RainRandom *)user;
+    return rng->values[(rng->calls++) & 1u];
+}
+
+static int test_source_rain(void)
+{
+    static uint8_t framebuffer[224 * 136];
+    uint8_t data[122] = {0};
+    uint32_t offsets[] = {0u, 16u}, sizes[] = {16u, 106u};
+    DM2_V1_GdatEntry entries[] = {
+        {DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0},
+        {DM2_GDAT_CATEGORY_ENVIRONMENT, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x72, 0, 0, 1},
+        {DM2_GDAT_CATEGORY_ENVIRONMENT, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x6e, 0, 0, 1}
+    };
+    DM2_V1_AssetLoader loader = {0};
+    DM2_V1_ViewportState viewport;
+    RainRandom rng = {{0u, 0u}, 0u};
+    /* RECT_702 is the complete 224x136 source surface. */
+    data[0] = 0x0d; data[1] = 0xfc; data[2] = 1;
+    data[4] = 0xbe; data[5] = 2; data[6] = 0xbe; data[7] = 2;
+    data[8] = 1;
+    /* Native U4 20x8 image with a 16-entry local palette. */
+    data[16] = 20; data[18] = 8; data[19] = 0x80; data[20] = 4;
+    memset(data + 26, 0x12, 80);
+    for (int i = 0; i < 16; ++i) data[106 + i] = (uint8_t)(0x40 + i);
+    loader.data = data; loader.data_size = sizeof(data); loader.loaded = 1;
+    loader.raw_data_count = 2; loader.raw_offsets = offsets; loader.raw_sizes = sizes;
+    loader.entries = entries; loader.entry_count = 3;
+    memset(framebuffer, 0, sizeof(framebuffer));
+    dm2_v1_viewport_init(&viewport, framebuffer, 224);
+    viewport.asset_loader = &loader;
+    viewport.render_dungeon_backbuffer_only = 1;
+    viewport.source_rand24 = rain_random;
+    viewport.source_rand_user = &rng;
+    viewport.source_rain_valid = 1;
+    viewport.source_rain_graphicsset = 1;
+    viewport.source_rain_flag = 1;
+    viewport.source_rain_zone = 0;
+    dm2_v1_render_source_rain(&viewport);
+    if (rng.calls || viewport.source_rain_draw_count) return 0;
+    viewport.source_rain_zone = 1;
+    viewport.source_rain_flag = 0;
+    dm2_v1_render_source_rain(&viewport);
+    if (rng.calls || viewport.source_rain_draw_count) return 0;
+    viewport.source_rain_flag = 1;
+    dm2_v1_render_source_rain(&viewport);
+    if (rng.calls != 2u || viewport.source_rain_draw_count != 1u ||
+        framebuffer[0] != 0x41u || framebuffer[1] != 0x42u) return 0;
+    memset(framebuffer, 0, sizeof(framebuffer));
+    viewport.source_rain_wind = 1;
+    dm2_v1_render_source_rain(&viewport);
+    if (rng.calls != 4u || viewport.source_rain_draw_count != 2u ||
+        framebuffer[0] != 0x42u || framebuffer[1] != 0x41u) return 0;
+    rng.values[0] = 250u;
+    dm2_v1_render_source_rain(&viewport);
+    return rng.calls == 6u && viewport.source_rain_draw_count == 2u;
+}
+
 int main(void)
 {
     uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT];
@@ -109,7 +172,8 @@ int main(void)
     setup_receipt(&receipt);
     memset(framebuffer, 0, sizeof(framebuffer));
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
-    dm2_v1_viewport_set_outdoor(&viewport, 1);
+    /* Indoor maps also consume authenticated source weather. */
+    dm2_v1_viewport_set_outdoor(&viewport, 0);
     dm2_v1_viewport_set_source_materials_required(&viewport, 1);
     dm2_v1_viewport_set_asset_provider(&viewport, fetch_asset, NULL);
     dm2_v1_viewport_set_asset_palette_provider(&viewport, fetch_palette, NULL);
@@ -194,6 +258,10 @@ int main(void)
         return 1;
     }
 
+    if (!test_source_rain()) {
+        fputs("FAIL: source rain raster, gate or RNG order\n", stderr);
+        return 1;
+    }
     puts("PASS: source weather receipt atomically owns ENVIRONMENT pixels");
     return 0;
 }

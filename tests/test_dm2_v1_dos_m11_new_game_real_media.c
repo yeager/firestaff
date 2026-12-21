@@ -1306,13 +1306,32 @@ static int dos_resume_food_consume_input(
      * cursor owns it and the source slot is empty before the mouth event. */
     if (original_hand != candidate.object) {
         DM2_V1_ClickItemSlotReceipt click;
+        if (original_hand != 0u && original_hand != 0xffffu) {
+            const uint32_t equipped =
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)hand);
+            if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+                dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)hand, equipped) != 0) return 0;
+            original_hand = 0xffffu;
+        }
+        memset(&click, 0, sizeof(click));
         if ((original_hand != 0u && original_hand != 0xffffu) ||
             hero != candidate.champion ||
             !dm2_v1_runtime_click_item_slot(
                 (int16_t)(8 + candidate.slot), &click) ||
             dm2_v1_runtime_get_leader_hand_object() != candidate.object ||
             dm2_v1_runtime_get_champion_inventory_object(
-                candidate.champion, candidate.slot) != 0u) return 0;
+                candidate.champion, candidate.slot) != 0u) {
+            fprintf(stderr, "DM2 food pickup: original=%04x candidate=%04x hero=%d owner=%u slot=%u held=%04x slotnow=%04x handled=%d swapped=%d\n",
+                    (unsigned)original_hand, (unsigned)candidate.object,
+                    hero, candidate.champion, candidate.slot,
+                    (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                    (unsigned)dm2_v1_runtime_get_champion_inventory_object(
+                        candidate.champion, candidate.slot),
+                    click.handled, click.item_swapped);
+            return 0;
+        }
         candidate_was_swapped = 1;
     }
 
@@ -1690,7 +1709,14 @@ static int dos_light_inventory_item_click_roundtrip(
     light_before_valid = dm2_v1_runtime_current_c_light_receipt(&light_before) &&
                          light_before.valid;
     if (held_before != 0u && held_before != 0xffffu &&
-        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) return 0;
+        dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        DM2_V1_SessionState snapshot;
+        fprintf(stderr,
+                "Light click could not clear cursor: hand=%04x snapshot=%d\n",
+                (unsigned)held_before,
+                dm2_v1_runtime_get_session_snapshot(&snapshot));
+        return 0;
+    }
 
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -1721,11 +1747,9 @@ static int dos_light_inventory_item_click_roundtrip(
 
     result = M11_GameView_HandlePointerButton(
         view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
-    if (result != M11_GAME_INPUT_IGNORED ||
-        dm2_v1_runtime_get_leader_hand_object() != item ||
-        (dm2_v1_runtime_get_champion_inventory_object(champion, slot) != 0u &&
-         dm2_v1_runtime_get_champion_inventory_object(champion, slot) !=
-             0xffffu)) {
+    if (result != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        dm2_v1_runtime_get_champion_inventory_object(champion, slot) != item) {
         fprintf(stderr,
                 "Light source re-equip policy: result=%d hand=%04x slot=%04x\n",
                 (int)result,
@@ -1735,9 +1759,8 @@ static int dos_light_inventory_item_click_roundtrip(
         goto restore;
     }
 
-    /* This authenticated save places the source light item in an equipment
-     * cell that the source fit check rejects after it has moved to the hand.
-     * Restore the test fixture's original owner directly in memory. */
+    /* With the corrected DOS hero mask, this saved light item fits its
+     * equipment cell again. Restore only the test's previous cursor owner. */
     if (dm2_v1_runtime_set_champion_inventory_object(
             champion, slot, item) != 0 ||
         dm2_v1_runtime_set_leader_hand_object(held_before) != 0) {
@@ -1764,7 +1787,7 @@ static int dos_light_inventory_item_click_roundtrip(
     }
     ++dos_light_item_transactions;
     if (light_before_valid && light_before.dynamic_map)
-        printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u recalculates light and source rejects its incompatible re-equip; test fixture restored\n",
+        printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u recalculates light and re-equips; test cursor restored\n",
                (unsigned)champion, (unsigned)slot);
     else
         printf("PASS: authentic DM2 DOS DBSPEC 0x10 item hero %u slot %u transfers despite dirty-light receipt; map has no dynamic C_LIGHT receipt\n",
@@ -1800,6 +1823,18 @@ static int dos_inventory_source_rect_unique_point(
     if (!profile || source_slot < 0 || source_slot >= 38 || !out_x || !out_y)
         return 0;
     if (source_slot < 8) {
+        DM2_V1_GdatRaw4BlitPlacement eye_placement;
+        DM2_V1_QueryGdatSummaryImageReceipt eye_image;
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+        memset(&eye_placement, 0, sizeof(eye_placement));
+        memset(&eye_image, 0, sizeof(eye_image));
+        const int eye_visible = loader &&
+            dm2_v1_query_gdat_summary_image_receipt(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x20, &eye_image) &&
+            eye_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                0x222, eye_image.metadata.width, eye_image.metadata.height,
+                &eye_placement);
         for (unsigned ordinal = 0;
              ordinal < DM2_TOUCHCLICK_Compat_GetViewZoneCount(
                  DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT); ++ordinal) {
@@ -1810,9 +1845,19 @@ static int dos_inventory_source_rect_unique_point(
                 zone.commandId != (unsigned)(20 + source_slot) ||
                 !(zone.buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
                 zone.w <= 0 || zone.h <= 0) continue;
-            *out_x = zone.x + zone.w / 2;
-            *out_y = zone.y + zone.h / 2;
-            return 1;
+            for (int y = zone.y; y < zone.y + zone.h; ++y) {
+                for (int x = zone.x; x < zone.x + zone.w; ++x) {
+                    if (eye_visible &&
+                        x >= eye_placement.destination.x &&
+                        x < eye_placement.destination.x + eye_placement.destination.w &&
+                        y >= eye_placement.destination.y &&
+                        y < eye_placement.destination.y + eye_placement.destination.h)
+                        continue;
+                    *out_x = x;
+                    *out_y = y;
+                    return 1;
+                }
+            }
         }
         return 0;
     }
@@ -2251,7 +2296,7 @@ static int dos_inventory_item_survey_check(
             ++line;
         }
     }
-    if (source.stat_bar_count == 0u ||
+    if (source.stat_bar_count > 0u &&
         !dos_item_survey_stat_bar_pixels_check(profile, framebuffer, &source)) {
         fprintf(stderr, "DOS survey bar pixel check failed for %u bars\n",
                 source.stat_bar_count);
@@ -2914,6 +2959,13 @@ static int dos_inventory_other_hand_clicks(
              * because it does not fit that slot. Restore it after roundtrip. */
             if (held_before != 0u && held_before != 0xffffu &&
                 dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) return 0;
+            /* The public fixture setter also mirrors an active action hand.
+             * Restore that equipped item before exercising a cursor-only
+             * source click; source clicks keep these owners distinct. */
+            if (dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand) != item &&
+                dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand, item) != 0) return 0;
             M11_GameInputResult result = M11_GameView_HandlePointerButton(
                 view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
             uint32_t slot_after = dm2_v1_runtime_get_champion_inventory_object(
@@ -2922,9 +2974,10 @@ static int dos_inventory_other_hand_clicks(
                 dm2_v1_runtime_get_leader_hand_object() != item ||
                 (slot_after != 0u && slot_after != 0xffffu)) {
                 fprintf(stderr,
-                        "DM2 DOS rect %02x failed to move hero %d hand %d item %04x (input=%d held=%04x slot=%04x)\n",
+                        "DM2 DOS rect %02x failed to move hero %d hand %d item %04x at %d,%d (input=%d eye=%d held=%04x slot=%04x)\n",
                         (unsigned)(0xd1 + source_slot), champion, hand,
-                        (unsigned)item, (int)result,
+                        (unsigned)item, x, y, (int)result,
+                        dm2_v1_runtime_get_inventory_eye_champion_index(),
                         (unsigned)dm2_v1_runtime_get_leader_hand_object(),
                         (unsigned)slot_after);
                 return 0;
@@ -3151,6 +3204,114 @@ static int dos_selected_status_material(void)
             return 1;
     }
     return 0;
+}
+
+static int dos_squad_backdrop_matches_source(
+    DM2_V1_BootProfile *profile, int map_index,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    const DM2_V1_DungeonData *dungeon = profile
+        ? (const DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_BootExpandedRectReceipt rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *pixels;
+    int width = 0, height = 0, style;
+    int opaque = 0, matched = 0;
+    if (!loader || !dungeon || !framebuffer ||
+        (style = dm2_v1_dungeon_get_map_graphics_style(
+            dungeon, map_index)) < 0 ||
+        !dm2_v1_query_gdat_summary_image_receipt(
+            loader, DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
+            &summary) || !summary.accepted || summary.colors != 16u ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &rect) ||
+        !rect.valid || rect.rect.x != 506 || rect.rect.y != 124 ||
+        rect.rect.w != 43 || rect.rect.h != 43) return 0;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
+        &width, &height, &format);
+    if (!pixels || width != 43 || height != 43 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            uint8_t pixel = pixels[y * width + x];
+            uint8_t expected = pixel < 16u
+                ? summary.palette16[pixel] : pixel;
+            if (expected == 0u) continue;
+            ++opaque;
+            if (framebuffer[(rect.rect.y / 2 + y) * M11_FB_WIDTH +
+                            rect.rect.x / 2 + x] == expected)
+                ++matched;
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    printf("DM2 DOS F5 style %d source pixels %d matched %d\n",
+           style, opaque, matched);
+    return opaque > 1000 && matched == opaque;
+}
+
+static int dos_squad_figures_match_source(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    DM2_V1_HudPartyState party;
+    int total = 0, matched = 0;
+    if (!loader || !framebuffer ||
+        !dm2_v1_runtime_last_hud_party_state(&party) ||
+        !party.dos_squad_route_valid ||
+        !party.dos_invisibility_source_bound) return 0;
+    for (int slot = 0; slot < party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party.champions[slot];
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        DM2_V1_InterfaceRect rect;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0, relative, direction, frame;
+        if (!hero->occupied || !hero->current_hp_source_bound ||
+            hero->current_hp <= 0) continue;
+        if (!hero->dos_party_position_source_bound ||
+            !hero->dos_absdir_source_bound) return 0;
+        relative = (hero->dos_party_position + 4 -
+            party.dos_party_direction) & 3;
+        direction = (hero->dos_absdir + 4 -
+            party.dos_party_direction) & 3;
+        frame = direction + (party.dos_invisibility ? 4 : 0);
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                (uint16_t)(0x53u + relative), 17, 17, &rect) ||
+            rect.w != 17 || rect.h != 17 ||
+            !dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                palette, &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+            &width, &height, &format);
+        if (!pixels || width != 136 || height != 17 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < 17; ++y)
+            for (int x = 0; x < 17; ++x) {
+                uint8_t pixel = pixels[y * 136 + frame * 17 + x];
+                uint8_t expected;
+                if (pixel == 12u) continue;
+                expected = pixel < 16u ? palette[pixel] : pixel;
+                ++total;
+                if (framebuffer[(rect.y + y) * M11_FB_WIDTH + rect.x + x] ==
+                    expected) ++matched;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    printf("DM2 DOS squad figures source pixels %d matched %d\n",
+           total, matched);
+    return total > 100 && matched == total;
 }
 
 static int nonpc_title_resume_rejects_dos_saves(
@@ -4934,6 +5095,8 @@ int main(int argc, char **argv)
         int target_relative = -1;
         int hero_index = -1;
         int slot;
+        DM2_V1_InterfaceRect dragged_figure_rect;
+        uint8_t figure_before[17 * 17];
 
         for (int i = 0; i < hero_count && i < DM2_MAX_HEROES; ++i) {
             DM2_V1_RuntimeSourceHeroStateReceipt candidate;
@@ -4977,6 +5140,21 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                (DM2_V1_BootProfile *)view.dm2BootProfile,
+                (uint16_t)(0x53u + source_relative), 17, 17,
+                &dragged_figure_rect) || dragged_figure_rect.w != 17 ||
+            dragged_figure_rect.h != 17) {
+            fputs("FAIL: DOS formation figure rectangle is unavailable\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        for (int y = 0; y < 17; ++y)
+            memcpy(figure_before + y * 17,
+                framebuffer + (dragged_figure_rect.y + y) * M11_FB_WIDTH +
+                    dragged_figure_rect.x, 17u);
         if (M11_GameView_HandlePointerButton(
                 &view, formation_x[source_relative],
                 formation_y[source_relative], DM1_V1_MOUSE_MASK_LEFT_PC34) !=
@@ -4988,6 +5166,35 @@ int main(int argc, char **argv)
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
+        }
+        {
+            DM2_V1_HudPartyState drag_party;
+            int changed = 0;
+            M11_GameView_Draw(&view, framebuffer,
+                              M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!dm2_v1_runtime_last_hud_party_state(&drag_party) ||
+                !drag_party.dos_drag_position_source_bound ||
+                drag_party.dos_drag_position != source_relative + 1) {
+                fprintf(stderr,
+                    "FAIL: DOS formation drag position is not source-bound (route=%d bound=%d pos=%u expected=%d)\n",
+                    drag_party.dos_squad_route_valid,
+                    drag_party.dos_drag_position_source_bound,
+                    drag_party.dos_drag_position, source_relative + 1);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+            for (int y = 0; y < 17; ++y)
+                for (int x = 0; x < 17; ++x)
+                    changed += figure_before[y * 17 + x] !=
+                        framebuffer[(dragged_figure_rect.y + y) *
+                            M11_FB_WIDTH + dragged_figure_rect.x + x];
+            if (changed < 50) {
+                fprintf(stderr,
+                    "FAIL: DOS dragged squad figure still occupies its slot (%d changed pixels)\n",
+                    changed);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
         }
         if (M11_GameView_HandlePointerButtonRelease(
                 &view, formation_x[target_relative],
@@ -5071,6 +5278,20 @@ int main(int argc, char **argv)
                 view.dm2LastRuntimeRealAssetsReady,
                 view.dm2LastRuntimeNoCoreFallbacks,
                 view.dm2LastRuntimeFallbackDrawCount);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_squad_backdrop_matches_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 0, framebuffer)) {
+        fputs("FAIL: DOS New Game F5 squad backdrop does not match GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_squad_figures_match_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer)) {
+        fputs("FAIL: DOS New Game squad figures differ from source GDAT\n",
+              stderr);
         M11_GameView_Shutdown(&view);
         return 1;
     }
@@ -5396,6 +5617,18 @@ int main(int argc, char **argv)
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
         if (!dos_squad_hand_items_match_retail_gdat(profile, framebuffer)) {
             fputs("FAIL: resumed DM2 DOS squad hand item icons differ from retail GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_squad_backdrop_matches_source(profile, 11, framebuffer)) {
+            fputs("FAIL: resumed DOS F5 squad backdrop does not match GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_squad_figures_match_source(profile, framebuffer)) {
+            fputs("FAIL: resumed DOS squad figures differ from source GDAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

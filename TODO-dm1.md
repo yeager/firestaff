@@ -1,4 +1,18 @@
-## Normal-resource PC34 map 7 Solid-key approach (2026-12-21)
+## Normal-resource PC34 map 7 Ghost corridor (2026-12-21)
+
+The continuous original-media replay now stores three native 81-weight
+Boulders through public floor input at map 6 `(25,25)` and moves the original
+chest through public inventory input. All four keep unique owners; party
+loads become 171/163/37. The same source-paid route enters map 7 `(12,20,E)`
+at T33391 with HP24/29/7. Ordinary movement reaches `(17,15,E)` at T33421,
+HP13/10/5, but the live-group-aware route to Solid Key `(20,2)` is blocked
+by the original Ghost corridor. A strict no-adjacent-Ghost planner cannot
+leave the eastern stair landing, and the alternate map 6 stair `(22,29)`
+is not reachable from the live map 6 pose `(25,25)` in this replay. Check
+public-input Ghost avoidance or one paid Lo Des Ew and source-owned food
+before claiming the key; CHANI has 13 mana, enough for only one 12-mana cast.
+
+## Earlier normal-resource PC34 map 7 Solid-key approach (2026-12-21)
 
 A source-paid IAIDO power-two Lo Vi at the actual map 6 stair raises HP
 16 to 38, spends mana 6 to 0 and restores the original flask. The continuous

@@ -39,6 +39,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_data_tables_pc34_compat.h"
 #include "dm2_v1_weather_gdat.h"
+#include "dm2_v1_update_weather_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_gdat_wall_m11_command.h"
@@ -196,6 +197,33 @@ int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class)
     case 7u: return DM2_SQUARE_WALL;
     default: return -1;
     }
+}
+
+int dm2_v1_viewport_g1_stair_direct_platform(int platform)
+{
+    /* Mega CD uses GDAT fallback composition for graphics sets without
+     * direct stair fields. Do not bind the direct-only renderer there. */
+    switch (platform) {
+    case DM2_PLATFORM_PC_EN:
+    case DM2_PLATFORM_PC_FR:
+    case DM2_PLATFORM_PC_JEWEL:
+    case DM2_PLATFORM_FMTOWNS_JA:
+    case DM2_PLATFORM_MAC_EN:
+    case DM2_PLATFORM_MAC_FR:
+    case DM2_PLATFORM_AMIGA_EN:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw)
+{
+    /* SKWINSPX skguivwp.cpp:2660-2672, SUMMARIZE_STONE_ROOM
+     * case 3. Bit 3 selects the axis later in DRAW_DUNGEON_TILES. */
+    if (square_bytes != 1 || raw < 0 || raw > 255 || (raw >> 5) != 3)
+        return -1;
+    return (raw & 4) ? DM2_SQUARE_STAIRS_DOWN : DM2_SQUARE_STAIRS_UP;
 }
 
 int dm2_v1_viewport_project_map_to_sprite(
@@ -5302,6 +5330,81 @@ static const DM2_ViewSquare *dm2_v1_towns_stair_square(
     return NULL;
 }
 
+/* SKWINSPX skguivwp.cpp:5354-5400, DRAW_PLAYER_TILE. A stair
+ * under the party is drawn only when the source summary is 0x13.
+ * The two pieces use different rectangles and graphics fields, in order. */
+static int dm2_v1_render_towns_player_stair(DM2_V1_ViewportState *s)
+{
+    const DM2_ViewSquare *square;
+    DM2_V1_InterfaceRect rects[2];
+    uint8_t palettes[2][16], *pixels[2] = { NULL, NULL };
+    uint32_t hashes[2] = { 0u, 0u }, saved_hash;
+    uint8_t saved_palette[16];
+    int widths[2] = { 0, 0 }, heights[2] = { 0, 0 }, saved_ready;
+    int16_t sx[2], sy[2];
+    uint16_t ids[2];
+    uint8_t fields[2];
+    if (!s || !s->framebuffer || !s->source_materials_required) return 0;
+    square = &s->squares[DM2_SQ_D0C];
+    if ((square->square_type != DM2_SQUARE_STAIRS_UP &&
+         square->square_type != DM2_SQUARE_STAIRS_DOWN) ||
+        !square->towns_stair_source_bound) return 0;
+    /* SUMMARIZE_STONE_ROOM:2659-2668 gives 0x12 for the
+     * aligned axis, which DRAW_PLAYER_TILE does not paint. */
+    if (((square->g1_terrain_source_tile >> 3) & 1u) ==
+        (unsigned)(s->party_dir & 1)) return 0;
+    if (square->g1_terrain_source_tile & 4u) {
+        ids[0] = 0x32b; ids[1] = 0x32c;
+        fields[0] = 0x39; fields[1] = 0x3a;
+    } else {
+        ids[0] = 0x338; ids[1] = 0x339;
+        fields[0] = 0x4d; fields[1] = 0x4e;
+    }
+    if (!s->gdat_scene_control_ready || !s->asset_loader) goto blocked;
+    /* Resolve both pieces before drawing either, so an incomplete source
+     * cannot leave a half-painted stair on the viewport. */
+    for (int i = 0; i < 2; ++i) {
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+                fields[i], palettes[i], &hashes[i]) || !hashes[i]) goto blocked;
+        pixels[i] = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, (uint8_t)s->gdat_scene_material_index,
+            fields[i], &widths[i], &heights[i], &format);
+        if (!pixels[i] ||
+            (format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+             format != DM2_IMG_FMT_U8 && format != DM2_IMG_FMT_IMG9) ||
+            !dm2_v1_boot_query_blit_rect_from_loader(s->asset_loader, ids[i],
+                widths[i], heights[i], &rects[i], &sx[i], &sy[i]) ||
+            sx[i] < 0 || sy[i] < 0 || rects[i].w <= 0 || rects[i].h <= 0 ||
+            sx[i] + rects[i].w > widths[i] ||
+            sy[i] + rects[i].h > heights[i]) goto blocked;
+    }
+    memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
+    saved_hash = s->active_asset_palette_hash;
+    saved_ready = s->active_asset_palette_ready;
+    for (int i = 0; i < 2; ++i) {
+        memcpy(s->active_asset_palette16, palettes[i], sizeof(palettes[i]));
+        s->active_asset_palette_hash = hashes[i];
+        s->active_asset_palette_ready = 1;
+        dm2_v1_blit_scaled_material_bitmap_region_ex(s, s->framebuffer, s->fb_stride,
+            rects[i].x, rects[i].y, rects[i].w, rects[i].h, pixels[i],
+            sx[i], sy[i], rects[i].w, rects[i].h, widths[i],
+            (int)s->gdat_scene_colorkey, 0,
+            &s->gdat_material_palette_wall_consumed_count);
+        dm2_v1_asset_free_pixels(pixels[i]);
+    }
+    memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
+    s->active_asset_palette_hash = saved_hash;
+    s->active_asset_palette_ready = saved_ready;
+    return 1;
+blocked:
+    for (int i = 0; i < 2; ++i)
+        if (pixels[i]) dm2_v1_asset_free_pixels(pixels[i]);
+    dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_STAIRS);
+    return -1;
+}
+
 static int dm2_v1_render_towns_stair_with_doors(
     DM2_V1_ViewportState *s, int source_cell,
     const DM2_V1_StairDoorReplay *door_replay)
@@ -5620,13 +5723,13 @@ int dm2_v1_viewport_plan_teleporter_tile(
     return 1;
 }
 
-static void dm2_v1_source_teleporter_palette_update(
+static void dm2_v1_source_effect_palette_update(
     void *user, const uint8_t *palette)
 {
     if (user && palette) memcpy(user, palette, 16u);
 }
 
-static const uint8_t *dm2_v1_source_teleporter_palette_get(void *user)
+static const uint8_t *dm2_v1_source_effect_palette_get(void *user)
 {
     return (const uint8_t *)user;
 }
@@ -5715,8 +5818,8 @@ static int dm2_v1_draw_source_teleporter_effect(
         }
     }
     callbacks.ctx = palette;
-    callbacks.update_blit_palette = dm2_v1_source_teleporter_palette_update;
-    callbacks.get_pal16to256 = dm2_v1_source_teleporter_palette_get;
+    callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
     dm2_v1_blit_init(&blitter, NULL, callbacks);
     rect = (DM2_V1_BlitRect){(int16_t)plan->destination.x,
         (int16_t)plan->destination.y, (int16_t)plan->destination.w,
@@ -10240,6 +10343,7 @@ static void dm2_v1_render_towns_stair_at_pass(
             /* DRAW_PLAYER_TILE calls DRAW_PIT_TILE(0) before the roof
              * and static objects (skguivwp.cpp:5309, 5413). */
             (void)dm2_v1_render_source_pit(s, 0, door_replay);
+            (void)dm2_v1_render_towns_player_stair(s);
             (void)dm2_v1_render_source_pit_roof(s, 0, door_replay);
         }
         return;
@@ -10716,6 +10820,85 @@ void dm2_v1_render_projectiles(DM2_V1_ViewportState *s)
 
 /* ── Weather overlay ──────────────────────────────────────────────── */
 
+/* SKWINSPX skguivwp.cpp::DM2_DRAW_RAIN, skgdtqdb.cpp::
+ * DM2_QUERY_RAINFALL_PARAM and gfxblit.cpp::DM2_blit_specialeffects.
+ * The rain streaks are a separate RECT_702 pass over the dungeon bitmap.
+ * The source consumes two RAND calls, in order, only after the zone and
+ * rectangle gates. Never synthesize a weather flag or image. */
+void dm2_v1_render_source_rain(DM2_V1_ViewportState *s)
+{
+    DM2_V1_InterfaceRect source_rect;
+    DM2_V1_BlitRect rect;
+    DM2_V1_BlitterState blitter;
+    DM2_V1_BlitCallbacks callbacks = {0};
+    DM2_V1_RainfallParamReceipt rainfall;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *image = NULL, *packed = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, start, end;
+    size_t count;
+
+    if (!s || !s->source_rain_valid || !s->source_rain_flag ||
+        s->source_rain_zone < 0 || s->source_rain_zone > 4 ||
+        !dm2_v1_update_weather_table1d6b76[4 * s->source_rain_zone + 0x72] ||
+        !s->asset_loader || !s->framebuffer || !s->source_rand24 ||
+        s->fb_stride != DM2_GFX_BACKBUFFER_W ||
+        !s->render_dungeon_backbuffer_only ||
+        !dm2_v1_boot_query_blit_rect_from_loader(
+            s->asset_loader, 0x2beu, DM2_GFX_BACKBUFFER_W,
+            DM2_GFX_BACKBUFFER_H, &source_rect, NULL, NULL) ||
+        source_rect.x < 0 || source_rect.y < 0 ||
+        source_rect.w <= 0 || source_rect.h <= 0 ||
+        source_rect.x + source_rect.w > DM2_GFX_BACKBUFFER_W ||
+        source_rect.y + source_rect.h > DM2_GFX_BACKBUFFER_H ||
+        !dm2_v1_weather_query_rainfall_param_receipt(
+            s->source_rain_flag, s->source_rain_wind,
+            s->source_rain_party_direction, &rainfall)) return;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+        rainfall.image_field, &width, &height, &format);
+    if (!image || width <= 0 || height <= 0 || (width & 1) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+            rainfall.image_field, palette, &palette_hash) || !palette_hash)
+        goto done;
+    count = (size_t)width * (size_t)height;
+    if (count < 72u || count > 32767u) goto done;
+    packed = malloc(count / 2u);
+    if (!packed) goto done;
+    for (size_t i = 0; i < count; i += 2u) {
+        size_t a = i, b = i + 1u;
+        if (rainfall.mirror_phase) {
+            size_t row = i / (size_t)width;
+            size_t x = i % (size_t)width;
+            a = row * (size_t)width + (size_t)width - 1u - x;
+            b = a - 1u;
+        }
+        if (image[a] > 15u || image[b] > 15u) goto done;
+        packed[i / 2u] = (uint8_t)((image[a] << 4) | image[b]);
+    }
+    start = (int)(s->source_rand24(s->source_rand_user) & 0xffu);
+    end = (int)count - 40 -
+          (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
+    /* The source blitter requires a positive first span. Retain the RNG
+     * calls but defer an unrepresentable source span rather than read
+     * outside the decoded image. */
+    if (start >= end) goto done;
+    rect = (DM2_V1_BlitRect){(int16_t)source_rect.x, (int16_t)source_rect.y,
+        (int16_t)source_rect.w, (int16_t)source_rect.h};
+    callbacks.ctx = palette;
+    callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
+    dm2_v1_blit_init(&blitter, NULL, callbacks);
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
+        &rect, (int16_t)end, (int16_t)start, (int16_t)s->fb_stride, 0, palette);
+    ++s->source_rain_draw_count;
+done:
+    free(packed);
+    dm2_v1_asset_free_pixels(image);
+}
+
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s)
 {
     const DM2_V1_WeatherRendererReceipt *receipt;
@@ -10728,7 +10911,7 @@ void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s)
     if (!s) return;
     s->gdat_weather_renderer_consumed_hash = 0u;
     s->gdat_weather_renderer_consumed_command_count = 0u;
-    if (!s->is_outdoor || !s->gdat_weather_renderer_receipt) return;
+    if (!s->gdat_weather_renderer_receipt) return;
     receipt = s->gdat_weather_renderer_receipt;
     if (receipt->command_count == 0u) return;
 
@@ -12328,12 +12511,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             expected_count;
 }
 
-/* SKProject SKWIN/SkWinCore.cpp::DRAW_SQUAD_POS_INTERFACE draws
+/* SKProject SKWIN/SkWinCore.cpp:7816-7845 DRAW_SQUAD_POS_INTERFACE draws
  * GRAPHICSSET/<MapGraphicsStyle>/0xF5 to RECT_47 before it paints the
- * dynamic party icons into RECT_53..RECT_56.  Towns has no PC static HUD
- * background, so leaving this pass out produces the large black right side
- * seen in the reported screenshot. */
-static int dm2_v1_render_fmtowns_squad_backdrop(
+ * dynamic party icons into RECT_53..RECT_56. */
+static int dm2_v1_render_squad_backdrop(
     DM2_V1_ViewportState *s, uint8_t *target, int stride)
 {
     const DM2_V1_GdatSceneM11CommandPlan *scene;
@@ -12341,17 +12522,24 @@ static int dm2_v1_render_fmtowns_squad_backdrop(
     DM2_V1_GdatGfxRawMaterialReceipt raw_material;
     DM2_V1_BootExpandedRectReceipt destination;
     uint8_t palette16[16];
+    uint8_t prior_palette16[16];
     uint8_t *pixels;
     uint32_t palette_hash = 0u;
+    uint32_t prior_palette_hash;
+    int prior_palette_ready;
     int width = 0;
     int height = 0;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
 
+    const int towns = s && s->asset_loader &&
+        s->asset_loader->gdat_version == 4u;
+    const int dos = s && s->asset_loader &&
+        s->asset_loader->gdat_version == 5u && !s->asset_loader->big_endian;
     if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
-        s->asset_loader->gdat_version != 4u || !s->asset_profile ||
+        (!towns && !dos) || !s->asset_profile ||
         !s->gdat_scene_material_plan ||
         !s->gdat_scene_material_plan->valid ||
-        !s->hud_party_valid || !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party_valid || (towns && !s->hud_party.towns_squad_route_valid) ||
         !s->gdat_interface_palette_ready) return 0;
     scene = s->gdat_scene_material_plan;
     if (!dm2_v1_query_gdat_summary_image_receipt(
@@ -12377,29 +12565,40 @@ static int dm2_v1_render_fmtowns_squad_backdrop(
     pixels = dm2_v1_asset_load_image_field(
         s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
         scene->graphicsset, 0xf5, &width, &height, &format);
-    if (!pixels || width <= 0 || height <= 0 || format != DM2_IMG_FMT_U4 ||
+    if (!pixels || width <= 0 || height <= 0 ||
+        (towns ? format != DM2_IMG_FMT_U4 :
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) ||
         width != destination.rect.w || height != destination.rect.h ||
         width > stride || destination.rect.x / 2 + width > DM2_VP_WIDTH ||
         destination.rect.y / 2 + height > dm2_v1_viewport_draw_height(s)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    memcpy(prior_palette16, s->active_asset_palette16, sizeof(prior_palette16));
+    prior_palette_hash = s->active_asset_palette_hash;
+    prior_palette_ready = s->active_asset_palette_ready;
     memcpy(s->active_asset_palette16, palette16, sizeof(palette16));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             uint8_t pixel = pixels[y * width + x];
-            /* FM Towns U4 selectors are already physical GRAPHICSSET palette
-             * indices; applying the PC interface palette remaps them twice. */
             target[(destination.rect.y / 2 + y) * stride +
-                   destination.rect.x / 2 + x] = pixel;
+                   destination.rect.x / 2 + x] = towns ? pixel :
+                dm2_v1_material_palette_color(
+                    s, pixel, &s->gdat_interface_palette_consumed_count);
         }
     }
     s->last_hud_core_gdat_hash = dm2_v1_viewport_hash_gdat_asset(
         s->last_hud_core_gdat_hash, 0x08f5, width, height);
     s->last_hud_core_pixel_count += (uint32_t)(width * height);
     ++s->asset_hud_core_drawn_count;
+    if (dos) {
+        memcpy(s->active_asset_palette16, prior_palette16,
+               sizeof(prior_palette16));
+        s->active_asset_palette_hash = prior_palette_hash;
+        s->active_asset_palette_ready = prior_palette_ready;
+    }
     dm2_v1_asset_free_pixels(pixels);
     return 1;
 }
@@ -12625,6 +12824,105 @@ static int dm2_v1_render_amiga_squad_figures(
     return 1;
 }
 
+/* SKProject SkWinCore.cpp:7820-7899 draws each live hero's
+ * INTERFACE_GENERAL/6 strip at RECT_53+relative after GRAPHICSSET/F5.
+ * QUERY_GDAT_SQUAD_ICON (38434-38461) selects one of eight 17-pixel
+ * frames from the hero's own 136x17 strip and uses transparency key 12. */
+static int dm2_v1_render_dos_squad_figures(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride)
+{
+    uint8_t prior_palette[16];
+    uint32_t prior_hash;
+    int prior_ready;
+    uint8_t seen = 0u;
+    if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
+        s->asset_loader->gdat_version != 5u ||
+        s->asset_loader->big_endian || !s->asset_profile ||
+        !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
+        !s->hud_party.dos_invisibility_source_bound ||
+        !s->hud_party.dos_drag_position_source_bound ||
+        s->hud_party.dos_party_direction > 3u) return 0;
+    memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
+    prior_hash = s->active_asset_palette_hash;
+    prior_ready = s->active_asset_palette_ready;
+    for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
+        DM2_V1_GdatImageMetadata metadata;
+        DM2_V1_BootExpandedRectReceipt formation;
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        int relative, direction, frame;
+        size_t raw_size = 0u;
+        if (!hero->occupied || !hero->current_hp_source_bound) return 0;
+        if (hero->current_hp == 0) continue;
+        if (!hero->dos_party_position_source_bound ||
+            !hero->dos_absdir_source_bound ||
+            hero->dos_party_position > 3u || hero->dos_absdir > 3u) return 0;
+        if (!dm2_v1_asset_load_typed_sized(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &raw_size)) continue;
+        relative = (hero->dos_party_position + 4 -
+                    s->hud_party.dos_party_direction) & 3;
+        /* SkWinCore.cpp:7833 omits the figure currently carried by the
+         * formation cursor (_4976_5dbc is one-based relative position). */
+        if (relative + 1 == s->hud_party.dos_drag_position) continue;
+        direction = (hero->dos_absdir + 4 -
+                     s->hud_party.dos_party_direction) & 3;
+        frame = direction + (s->hud_party.dos_invisibility ? 4 : 0);
+        if ((seen & (uint8_t)(1u << relative)) || raw_size == 0u ||
+            !dm2_v1_asset_load_image_metadata(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot, &metadata) ||
+            metadata.bits_per_pixel != 4u || metadata.width != 136u ||
+            metadata.height != 17u ||
+            !dm2_v1_boot_query_expanded_rect_receipt(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x4fu + relative), &formation) ||
+            !formation.valid || !formation.raw4_hash ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                (const DM2_V1_BootProfile *)s->asset_profile,
+                (uint16_t)(0x53u + relative), 17, 17, &rect) ||
+            rect.w != 17 || rect.h != 17 || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > DM2_VP_WIDTH ||
+            rect.y + rect.h > dm2_v1_viewport_draw_height(s) ||
+            !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                palette, &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (width != 136 || height != 17 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        memcpy(s->active_asset_palette16, palette, sizeof(palette));
+        s->active_asset_palette_hash = palette_hash;
+        s->active_asset_palette_ready = 1;
+        for (int y = 0; y < 17; ++y) {
+            for (int x = 0; x < 17; ++x) {
+                uint8_t pixel = pixels[y * 136 + frame * 17 + x];
+                if (pixel == 12u) continue;
+                target[(rect.y + y) * stride + rect.x + x] =
+                    dm2_v1_material_palette_color(s, pixel,
+                        &s->gdat_interface_palette_consumed_count);
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        seen |= (uint8_t)(1u << relative);
+        ++s->asset_hud_core_drawn_count;
+        s->last_hud_core_pixel_count += 17u * 17u;
+    }
+    memcpy(s->active_asset_palette16, prior_palette, sizeof(prior_palette));
+    s->active_asset_palette_hash = prior_hash;
+    s->active_asset_palette_ready = prior_ready;
+    return 1;
+}
+
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
 {
     DM2_V1_HudChromeRenderPlan plan;
@@ -12648,7 +12946,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->asset_loader && s->asset_loader->gdat_version == 4u;
     if (fmtowns_unmapped_chrome && s->hud_party_valid &&
         s->hud_party.towns_squad_route_valid) {
-        if (!dm2_v1_render_fmtowns_squad_backdrop(s, vp, stride)) {
+        if (!dm2_v1_render_squad_backdrop(s, vp, stride)) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
             return;
@@ -13056,6 +13354,21 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         s->gdat_hud_material_plan &&
         (s->gdat_hud_material_plan->source_native_layout ||
          amiga_move_arrow_hud);
+    if (!plan.outdoor && source_native_hud &&
+        s->asset_loader && s->asset_loader->gdat_version == 5u &&
+        !s->asset_loader->big_endian &&
+        !dm2_v1_render_squad_backdrop(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
+    if (!plan.outdoor && source_native_hud &&
+        s->hud_party_valid && s->hud_party.dos_squad_route_valid &&
+        !dm2_v1_render_dos_squad_figures(s, vp, stride)) {
+        dm2_v1_block_source_material(
+            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        return;
+    }
     /* SKProject c_gui_draw.cpp:390-411 crops INTERFACE_GENERAL/6/heroIndex
      * by the hero's relative direction for RECT 0x5e. Its field zero is
      * therefore not a full-width top bar. c_gui_draw.cpp:1732-1768 uses
@@ -14143,9 +14456,9 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
      * They must not be written into gfxsys.bitmapptr before RECT_7 presents
      * the separate dungeon surface. */
     if (s->render_dungeon_backbuffer_only) {
-        /* Weather is a dungeon pass and was completed above for outdoor;
-         * authenticated indoor weather remains below with the normal path. */
+        /* Weather is a dungeon pass on both indoor and outdoor maps. */
         dm2_v1_render_weather_overlay(s);
+        dm2_v1_render_source_rain(s);
         s->dirty = 0;
         return;
     }
@@ -14155,6 +14468,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
     /* 10. Weather overlay (applies to both indoor and outdoor) */
     dm2_v1_render_weather_overlay(s);
+    dm2_v1_render_source_rain(s);
 
     /* 11. UI chrome (always on top) */
     dm2_v1_render_ui_chrome(s);

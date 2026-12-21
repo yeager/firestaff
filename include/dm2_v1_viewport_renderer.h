@@ -119,6 +119,11 @@ typedef enum {
  * values.  This conversion is the only admitted G1 terrain bridge. Doors
  * still require their direct DB0 route before they are rendered. */
 int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class);
+/* Source byte-tile stairs carry their direction in bit 2. Other tile
+ * formats and classes must not be interpreted as a stair. */
+int dm2_v1_viewport_g1_stair_tile_type(int square_bytes, int raw);
+/* Direct stair assets are verified only for these retail editions. */
+int dm2_v1_viewport_g1_stair_direct_platform(int platform);
 
 /* ── Wall frame ─────────────────────────────────────────────────── */
 /* Wall frame descriptor — source rectangle within wall bitmap.
@@ -1106,6 +1111,10 @@ typedef struct {
     uint8_t amiga_party_position;
     int amiga_absdir_source_bound;
     uint8_t amiga_absdir;
+    int dos_party_position_source_bound;
+    uint8_t dos_party_position;
+    int dos_absdir_source_bound;
+    uint8_t dos_absdir;
     int towns_current_hp_source_bound;
     int16_t towns_current_hp;
     int towns_spell_cooldown_source_bound;
@@ -1121,6 +1130,12 @@ typedef struct DM2_V1_HudPartyState {
     int leader_index;
     int towns_squad_route_valid;
     int amiga_squad_route_valid;
+    int dos_squad_route_valid;
+    uint8_t dos_party_direction;
+    int dos_invisibility_source_bound;
+    uint8_t dos_invisibility;
+    int dos_drag_position_source_bound;
+    uint8_t dos_drag_position;
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
     uint8_t amiga_invisibility;
@@ -2086,6 +2101,14 @@ typedef struct {
     uint32_t gdat_c_light_receipt_hash;
     int gdat_c_light_consumed_count;
     int gdat_scene_weather_consumed_count;
+    /* Source DM2_DRAW_RAIN state, independent of the cloud/rain slots. */
+    int source_rain_valid;
+    int source_rain_zone;
+    uint8_t source_rain_flag;
+    uint8_t source_rain_wind;
+    uint8_t source_rain_party_direction;
+    uint8_t source_rain_graphicsset;
+    unsigned int source_rain_draw_count;
     const DM2_V1_WeatherRendererReceipt *gdat_weather_renderer_receipt;
     uint8_t gdat_weather_renderer_graphicsset;
     uint32_t gdat_weather_renderer_consumed_hash;
@@ -2949,6 +2972,7 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s);
 void dm2_v1_render_carried_item(DM2_V1_ViewportState *s);
 void dm2_v1_render_projectiles(DM2_V1_ViewportState *s);
 void dm2_v1_render_weather_overlay(DM2_V1_ViewportState *s);
+void dm2_v1_render_source_rain(DM2_V1_ViewportState *s);
 void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s);
 /* Draw the source-layout Towns status strips for living champions. */
 int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s);

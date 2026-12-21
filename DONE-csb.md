@@ -6213,3 +6213,10 @@ remains open.
 F0172 now skips relative rear cell zero before updating the text selection
 on ST20/ST21. A focused regression fails on the previous implementation
 and passes with the fix. Original-frame comparison remains open.
+
+## F31 pressure-plate coordinate evidence (2026-12-21)
+
+The original F31E/J executables contain the nine-zero C1500–1508 prefix
+immediately before the unique G0196 signature. This matches the ReDMCSB
+F31 table and the runtime's existing set 0. The byte match establishes table
+identity only. Executed selection, clipping and raster parity remain open.

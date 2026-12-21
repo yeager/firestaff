@@ -2948,17 +2948,23 @@ static void orch_write_raw_weapon_compat(
 }
 
 static int orch_decrease_torches_light_power_f0338_compat(
-    struct GameWorld_Compat* world)
+    struct GameWorld_Compat* world, int candidateOrdinal)
 {
     int championIndex;
+    int championCount;
     unsigned short handThings[DM1_V1_F0338_HAND_COUNT_PC34];
     DM1_V1_TorchDrainReceiptF0338Pc34 receipt;
     if (!world || !world->things) return 0;
+    championCount = world->party.championCount;
+    /* REVIVE.C:272-276 appends the preview candidate as the last member.
+     * PANEL.C F0338:452-455 excludes that last member until confirmation. */
+    if (candidateOrdinal > 0 && candidateOrdinal == championCount)
+        --championCount;
     for (championIndex = 0;
          championIndex < DM1_V1_F0338_HAND_COUNT_PC34;
          ++championIndex) handThings[championIndex] = THING_NONE;
     for (championIndex = 0;
-         championIndex < world->party.championCount &&
+         championIndex < championCount &&
              championIndex < CHAMPION_MAX_PARTY;
          championIndex++) {
         struct ChampionState_Compat* champion =
@@ -2970,7 +2976,7 @@ static int orch_decrease_torches_light_power_f0338_compat(
     }
     memset(&receipt, 0, sizeof(receipt));
     if (!dm1_v1_torch_drain_f0338_pc34(
-            world->things, handThings, world->party.championCount, &receipt) ||
+            world->things, handThings, championCount, &receipt) ||
         !receipt.valid) return 0;
     return receipt.changedCount;
 }
@@ -25929,9 +25935,10 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
     }
 }
 
-void F0890_ORCH_ApplyPeriodicEffects_Compat(
+void F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(
     struct GameWorld_Compat* world,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
 {
     (void)result;
     if (!world) return;
@@ -25949,9 +25956,16 @@ void F0890_ORCH_ApplyPeriodicEffects_Compat(
      * decrements ChargeCount, clearing DoNotDiscard when the torch burns out.
      */
     if (((uint32_t)world->gameTick & ORCH_TORCH_DECAY_TICK_MASK_PC34) == 0u) {
-        (void)orch_decrease_torches_light_power_f0338_compat(world);
+        (void)orch_decrease_torches_light_power_f0338_compat(
+            world, context ? context->candidateChampionOrdinal : 0);
     }
     world->lifecycle.gameTime = world->gameTick;
+}
+
+void F0890_ORCH_ApplyPeriodicEffects_Compat(
+    struct GameWorld_Compat* world, struct TickResult_Compat* result)
+{
+    F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(world, result, NULL);
 }
 
 int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
@@ -26066,7 +26080,7 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
     outResult->postTick = world->gameTick;
 
     /* Step 7: periodic effects */
-    F0890_ORCH_ApplyPeriodicEffects_Compat(world, outResult);
+    F0890_ORCH_ApplyPeriodicEffectsWithContext_Compat(world, outResult, context);
 
     /* Step 8: compute world hash */
     F0891_ORCH_WorldHash_Compat(world, &outResult->worldHashPost);

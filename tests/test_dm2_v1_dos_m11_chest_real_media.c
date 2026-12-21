@@ -64,6 +64,31 @@ int main(void)
             M11_GAME_INPUT_REDRAW || !view.dm2State.inventoryEyeHeld) goto done;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&view, frame, W, H);
+    /* SKWINSPX skguidrw.cpp:4692 draws the opaque mouth glyph at
+     * RAW4 0x221 before the eye and the inventory contents. */
+    memset(&summary, 0, sizeof(summary));
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x25, &summary) ||
+        !summary.accepted || summary.colors != 16u) goto done;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x25,
+        &width, &height, &format);
+    if (!pixels || !dm2_v1_boot_query_blit_rect_details(profile, 0x221u,
+            width, height, &rect, &sx, &sy) || sx < 0 || sy < 0 ||
+        rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 ||
+        sx + rect.w > width || sy + rect.h > height ||
+        rect.x + rect.w > W || rect.y + rect.h > H) goto done;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            uint8_t index = pixels[(size_t)(sy + y) * (size_t)width +
+                                   (size_t)(sx + x)];
+            if ((summary.metadata.bits_per_pixel != 8u && index >= 16u) ||
+                frame[(size_t)(rect.y + y) * W + (size_t)(rect.x + x)] !=
+                    (summary.metadata.bits_per_pixel == 8u
+                        ? index : summary.palette16[index])) goto done;
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    pixels = NULL;
     memset(&summary, 0, sizeof(summary));
     memset(&rect, 0, sizeof(rect));
     if (!dm2_v1_query_gdat_summary_image_receipt(loader, icon.category,

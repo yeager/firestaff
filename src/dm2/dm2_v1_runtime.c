@@ -4563,6 +4563,9 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             map_x, map_y);
         int square_type = dm2_v1_dungeon_get_square_type(
             dd, rt->dungeon_level, map_x, map_y);
+        int stair_type = dm2_v1_viewport_g1_stair_direct_platform(
+            rt->boot->platform) ?
+            dm2_v1_viewport_g1_stair_tile_type(dd->square_bytes, raw) : -1;
         int type;
         if (raw < 0) continue;
         type = raw & DM2_SQUARE_TYPE_MASK;
@@ -4583,14 +4586,11 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * is set. Closed pits retain the underlying floor. */
             if (((unsigned int)raw >> 5) == 2u)
                 square_type = (raw & 8) ? DM2_SQUARE_PIT : DM2_SQUARE_FLOOR;
-            /* Native Towns stairs use the source tile's axis and detail
-             * bits in DRAW_DUNGEON_TILES (skguivwp.cpp:2660-2672). */
-            if (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell > 0 &&
-                visible_cells[i].source_cell <= 15 &&
-                ((unsigned int)raw >> 5) == 3u)
-                square_type = (raw & 4) ? DM2_SQUARE_STAIRS_DOWN :
-                                          DM2_SQUARE_STAIRS_UP;
+            /* All admitted retail byte-tile editions share source class 3.
+             * The native renderer uses the original axis/detail bits. */
+            if (stair_type >= 0 && visible_cells[i].source_cell >= 0 &&
+                visible_cells[i].source_cell <= 15)
+                square_type = stair_type;
             if (((unsigned int)raw >> 5) == 5u && (raw & 0x0c) != 0x0c)
                 square_type = DM2_SQUARE_FLOOR;
             if (square_type < 0) continue;
@@ -4604,11 +4604,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * SkProject SHOP_GLASS. */
             surface->source_map_x = (int16_t)map_x;
             surface->source_map_y = (int16_t)map_y;
-            if (dd->square_bytes == 1 &&
-                rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-                visible_cells[i].source_cell > 0 &&
-                visible_cells[i].source_cell <= 15 &&
-                ((unsigned int)raw >> 5) == 3u) {
+            if (stair_type >= 0 && visible_cells[i].source_cell >= 0 &&
+                visible_cells[i].source_cell <= 15) {
                 surface->square_type = (uint8_t)square_type;
                 surface->towns_stair_source_bound = 1u;
                 surface->g1_terrain_source_tile = (uint8_t)raw;
@@ -5932,6 +5929,23 @@ static int dm2_runtime_spell_create_missile(
     /* Newly-created runtime timers use source index zero, matching the
      * queue's source-index contract and the STEP_MISSILE owner check. */
     dm2_runtime_record_wr16(rt, record + 6, 0u);
+    /* GAME_LOAD keeps a decoded pool beside the original c_map bytes.
+     * Reusing a free DB14 slot changes the pool record, but the raw slot
+     * still holds its saved payload. STEP_MISSILE checks both views of the
+     * timer backlink, so publish the new DB14 payload to the raw slot too. */
+    {
+        int raw_size = 0;
+        uint8_t *raw_record = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(dungeon,
+                (uint16_t)record_handle, NULL, NULL, &raw_size);
+        if (raw_record) {
+            if (raw_size < 8) {
+                if (out_failure_stage) *out_failure_stage = 8;
+                goto missile_cast_rollback;
+            }
+            memcpy(raw_record, record, 8u);
+        }
+    }
     if (out_record) *out_record = record_handle;
     if (out_object) *out_object = object;
     if (out_damage) *out_damage = (uint8_t)damage;
@@ -16226,22 +16240,21 @@ void dm2_v1_runtime_tick(void) {
      * without it, real weather assets stay no-draw.
      *
      * Source: skproject/SKULLWIN/c_weather.cpp:91-506. */
-    if (rt->outdoor && rt->weather_chain_started) {
+    if (rt->weather_chain_started) {
         (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     }
 
-    /* A map being outdoors is not the source-owned c_weather timer chain.
-     * DM2_SET_TIMER_WEATHER is reached only after GAME_LOAD restores the
-     * v1e14xx state and its 0x54 timer owner.  Do not manufacture a valid
-     * receipt from the outdoor flag/tick counter: it could otherwise combine
-     * with independently supplied GDAT slots and authorize weather pixels.
+    /* The weather chain is global, including on indoor maps. Its 0x54
+     * timer is restored from the source queue, independently of map
+     * presentation. Do not infer a timer from a map or a fixed interval.
      *
      * Source: SKProject/SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD and
      *         SKWINSPX/src/v5/c_weather.cpp::DM2_SET_TIMER_WEATHER. */
     memset(&rt->set_timer_weather, 0, sizeof(rt->set_timer_weather));
-    if (rt->outdoor && rt->weather_chain_started) {
-        (void)dm2_v1_weather_set_timer_weather_receipt(
-            1, (uint32_t)rt->tick_count, &rt->set_timer_weather);
+    if (rt->weather_chain_started) {
+        (void)dm2_v1_weather_source_frame_owner_receipt(
+            rt->outdoor, rt->weather_source_timer_pending,
+            (uint32_t)rt->tick_count, &rt->set_timer_weather);
     }
 
     /* Do not advance the legacy standalone creature pool here.  Its only
@@ -16536,7 +16549,7 @@ int dm2_v1_runtime_update_weather_frame(
     if (out_slot_count) *out_slot_count = 0u;
     if (out_slots) memset(out_slots, 0,
                           sizeof(DM2_V1_DistantEnvironmentReceipt) * 3u);
-    if (!rt->outdoor || !rt->weather_chain_started ||
+    if (!rt->weather_chain_started ||
         !rt->gdat_weather_receipt_ready || !rt->boot) {
         (void)dm2_v1_runtime_bind_weather_distant_environment(NULL, 0u);
         return 0;
@@ -16975,6 +16988,27 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         rt->source_party.heros_in_party > 0 &&
         rt->source_party.heros_in_party <= DM2_V1_HUD_CHAMPION_SLOT_COUNT &&
         party_direction >= 0 && party_direction <= 3;
+    hud.dos_squad_route_valid =
+        rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                     rt->boot->platform == DM2_PLATFORM_PC_FR ||
+                     rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        !rt->outdoor && rt->source_party_valid &&
+        rt->source_party.heros_in_party == hud.champion_count &&
+        rt->source_party.heros_in_party > 0 &&
+        rt->source_party.heros_in_party <= DM2_V1_HUD_CHAMPION_SLOT_COUNT &&
+        party_direction >= 0 && party_direction <= 3;
+    hud.dos_party_direction = (uint8_t)(party_direction & 3);
+    hud.dos_invisibility_source_bound = hud.dos_squad_route_valid;
+    hud.dos_invisibility = rt->source_savegames1[2];
+    hud.dos_drag_position_source_bound = hud.dos_squad_route_valid &&
+        (!rt->source_drag_in_progress ||
+         (rt->source_drag_position >= 0 &&
+          rt->source_drag_position <= 3));
+    /* Formation callbacks store a zero-based relative slot; SKProject
+     * _4976_5dbc (SkWinCore.cpp:38922) is zero when idle and one-based
+     * while dragging. */
+    hud.dos_drag_position = rt->source_drag_in_progress
+        ? (uint8_t)(rt->source_drag_position + 1) : 0u;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
     hud.amiga_invisibility_source_bound = hud.amiga_squad_route_valid;
     hud.amiga_invisibility = rt->source_savegames1[2];
@@ -17138,6 +17172,19 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
             if (source_hero->absdir >= 0 && source_hero->absdir <= 3) {
                 dst->amiga_absdir = (uint8_t)source_hero->absdir;
                 dst->amiga_absdir_source_bound = 1;
+            }
+        }
+        if (hud.dos_squad_route_valid &&
+            slot < rt->source_party.heros_in_party) {
+            const DM2_V1_Hero *source_hero = &rt->source_party.hero[slot];
+            dst->occupied = 1;
+            if (source_hero->partypos >= 0 && source_hero->partypos <= 3) {
+                dst->dos_party_position = (uint8_t)source_hero->partypos;
+                dst->dos_party_position_source_bound = 1;
+            }
+            if (source_hero->absdir >= 0 && source_hero->absdir <= 3) {
+                dst->dos_absdir = (uint8_t)source_hero->absdir;
+                dst->dos_absdir_source_bound = 1;
             }
         }
         if (rt->source_party_valid &&
@@ -20389,6 +20436,18 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     viewport.source_rand24 = dm2_runtime_viewport_rand24;
     viewport.source_randbit = dm2_runtime_viewport_randbit;
     viewport.source_rand_user = &rt->session_rng;
+    /* DISPLAY_VIEWPORT's DRAW_RAIN reads the live global weather flag,
+     * current GRAPHICSSET zone and party direction. The separate cloud
+     * slots do not own this screen-space special-effects pass. */
+    if (rt->weather_chain_started && rt->map_graphics_style >= 0 &&
+        rt->map_graphics_style <= 255) {
+        viewport.source_rain_valid = 1;
+        viewport.source_rain_zone = rt->weather_chain.zone_index;
+        viewport.source_rain_flag = (uint8_t)rt->weather_chain.lightning_flag;
+        viewport.source_rain_wind = (uint8_t)rt->weather_chain.wind_dir;
+        viewport.source_rain_party_direction = (uint8_t)(party_dir & 3);
+        viewport.source_rain_graphicsset = (uint8_t)rt->map_graphics_style;
+    }
     dm2_runtime_populate_visible_terrain(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_projectiles(&viewport, party_dir, party_x, party_y);
     /* skproject DRAW_MAP_CHIP dereferences a DB4 Creature record before it
@@ -20483,7 +20542,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     memset(&weather_context, 0, sizeof(weather_context));
     memset(&weather_renderer, 0, sizeof(weather_renderer));
     memset(&weather_m11, 0, sizeof(weather_m11));
-    if (rt->outdoor &&
+    if (rt->weather_chain_started &&
         rt->weather_distant_slot_count > 0u &&
         rt->weather_distant_slots_map_token ==
             dm2_v1_runtime_g1_scene_map_token(rt->dungeon_level,
@@ -20509,7 +20568,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                     &weather_context, &weather_renderer) && weather_renderer.valid) {
                 DM2_V1_WeatherGdatReceipt weather_gdat;
 
-                /* M11 receives outdoor weather only after the same source timer
+                /* M11 receives weather only after the same source timer
                  * owner that selected the live DistantEnvironment slot and every
                  * raw dtText/dtImage identity have passed the final receipt. */
                 {
@@ -30563,7 +30622,7 @@ int dm2_v1_runtime_bind_weather_distant_environment(
      * MapGraphicsStyle.  A raw ten-byte slot alone is not portable across
      * levels or GRAPHICSSETs, even if its command byte happens to exist in
      * both sets. Rebuild its current GDAT owner before accepting it. */
-    if (!g_dm2_runtime.boot || !g_dm2_runtime.outdoor ||
+    if (!g_dm2_runtime.boot || !g_dm2_runtime.weather_chain_started ||
         g_dm2_runtime.map_graphics_style < 0 ||
         g_dm2_runtime.map_graphics_style > 0xff ||
         !g_dm2_runtime.gdat_weather_receipt_ready ||
