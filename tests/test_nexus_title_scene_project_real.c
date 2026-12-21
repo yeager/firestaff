@@ -4362,6 +4362,37 @@ int main(int argc, char **argv)
                                                             if (order12[0].kind != 0u) return 245;
                                                             if (!dump_queue(getenv("FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"),
                                                                     &queue, &shade)) return 250;
+                                                            {
+                                                                Nexus_V1_SceneQueuedFace clipped;
+                                                                Nexus_V1_SceneDrawQueue single;
+                                                                Nexus_V1_SceneVdp1RasterState clip_state = *game_scene.raster;
+                                                                Nexus_V1_SceneVdp1BatchReceipt clip_receipt;
+                                                                int16_t h[1], t[1], l[1];
+                                                                size_t found = 0;
+                                                                for (size_t j = 0; j < queue.count; ++j)
+                                                                    if (queue.faces[j].clipped_submission) {
+                                                                        clipped = queue.faces[j];
+                                                                        ++found;
+                                                                    }
+                                                                if (found != 4 || !nexus_v1_scene_draw_queue_init(
+                                                                        &single, h, t, 1, l, &clipped, 1)) return 251;
+                                                                single.count = 1; h[0] = t[0] = 0; l[0] = -1;
+                                                                raster_a = raster_b;
+                                                                if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(&raster_a,
+                                                                        &batch_scratch, game_scene.dgn, game_scene.dgn_size,
+                                                                        1, game_scene.bank, &single, 0, game_scene.ground_selector_base,
+                                                                        0, game_scene.packet, game_scene.shading, &clip_state,
+                                                                        &ws, &clip_receipt) || clip_receipt.commands != 1 ||
+                                                                    clip_receipt.pixels_written ||
+                                                                    memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 251;
+                                                                clip_state.local_x = 1; clip_state.local_y = 128;
+                                                                if (nexus_v1_scene_vdp1_rasterize_queue_shaded(&raster_a,
+                                                                        &batch_scratch, game_scene.dgn, game_scene.dgn_size,
+                                                                        1, game_scene.bank, &single, 0, game_scene.ground_selector_base,
+                                                                        0, game_scene.packet, game_scene.shading, &clip_state,
+                                                                        &ws, &clip_receipt) ||
+                                                                    memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 251;
+                                                            }
                                                             printf("Live procedural scene: %zu kind-zero slots processed\n",
                                                                 count12);
                                                             {
