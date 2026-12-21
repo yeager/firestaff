@@ -25,6 +25,13 @@ Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
 int nexus_v1_scene_directory_relocate_headers(const uint8_t *payload,
     size_t payload_size, uint32_t base, uint8_t *output, size_t output_size);
 
+/* Relocate the directory and apply the loader's mesh and face material words.
+ * mesh_word_add and material_base are the SH-2 caller's R7 and R6.
+ * Failure leaves output unchanged. */
+int nexus_v1_scene_directory_relocate_materials(const uint8_t *payload,
+    size_t payload_size, uint32_t base, uint16_t mesh_word_add,
+    uint16_t material_base, uint8_t *output, size_t output_size);
+
 /* Resolve a directory entry in the relocated payload produced above. */
 int nexus_v1_scene_directory_entry_address(const uint8_t *relocated,
     size_t size, uint32_t base, uint32_t index, uint32_t *address);

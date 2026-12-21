@@ -213,8 +213,9 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
             graph_overlap(builtin[i], 24, root_base, sizeof(root))) return 0;
     directory = malloc(payload_size);
     pool = malloc(pool_size);
-    if (!directory || !pool || !nexus_v1_scene_directory_relocate_headers(
-            dgn + payload_offset, payload_size, directory_base, directory, payload_size)) goto done;
+    if (!directory || !pool || !nexus_v1_scene_directory_relocate_materials(
+            dgn + payload_offset, payload_size, directory_base, 0x2000,
+            (uint16_t)graph_word(ram + 0x49b0a), directory, payload_size)) goto done;
     meshes[0] = builtin[0];
     meshes[count - 1] = builtin[1];
     for (size_t i = 1; i + 1 < count; ++i)

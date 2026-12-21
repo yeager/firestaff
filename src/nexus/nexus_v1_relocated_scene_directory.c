@@ -1,4 +1,5 @@
 #include "nexus_v1_relocated_scene_directory.h"
+#include "nexus_v1_scene_material_binding.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,6 +31,12 @@ static void write32(uint8_t *p, uint32_t value)
     p[1] = (uint8_t)(value >> 16);
     p[2] = (uint8_t)(value >> 8);
     p[3] = (uint8_t)value;
+}
+
+static void write16(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
 }
 
 int nexus_v1_scene_directory_relocate_headers(const uint8_t *payload,
@@ -85,6 +92,42 @@ int nexus_v1_scene_directory_entry_address(const uint8_t *data, size_t size,
         entry - base > size || size - (entry - base) < 24U) return 0;
     *address = entry;
     return 1;
+}
+
+int nexus_v1_scene_directory_relocate_materials(const uint8_t *payload,
+    size_t size, uint32_t base, uint16_t mesh_word_add, uint16_t material_base,
+    uint8_t *output, size_t capacity)
+{
+    uint8_t *pending;
+    uint32_t count;
+    int ok = 0;
+    if (!payload || !output || size < 4 || capacity < size) return 0;
+    pending = malloc(size);
+    if (!pending) return 0;
+    if (!nexus_v1_scene_directory_relocate_headers(payload, size, base, pending, size)) goto done;
+    count = read32(payload);
+    /* 0601847a adds R7 to each mesh word. 060184ce..060184e6
+     * conditionally adds R6 to each face's material selector. */
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t header_offset = read32(payload + 4u + (size_t)i*4u);
+        const uint8_t *header = payload + header_offset;
+        uint32_t face_offset = read32(header + 16);
+        uint32_t faces = read16(header + 6);
+        if (faces && (!face_offset || (face_offset & 1u) ||
+            !span(payload, size, face_offset, (uint64_t)faces * 12u))) goto done;
+        write16(pending + header_offset, (uint16_t)(read16(header) + mesh_word_add));
+        for (uint32_t j = 0; j < faces; ++j) {
+            size_t offset = face_offset + (size_t)j*12u;
+            const uint8_t *face = payload + offset;
+            write16(pending + offset + 10u, nexus_v1_scene_material_relocate(
+                (uint16_t)read16(face + 8), (uint16_t)read16(face + 10), material_base));
+        }
+    }
+    memcpy(output, pending, size);
+    ok = 1;
+done:
+    free(pending);
+    return ok;
 }
 
 Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(

@@ -7,6 +7,7 @@
 #include "nexus_v1_scene_load.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_relocated_scene_directory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -189,6 +190,34 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
         memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12)) goto done;
     for (size_t i = 0; i < 61; ++i)
         if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
+    {
+        size_t payload = (((unsigned)dgn[0x1c] << 8) | dgn[0x1d]) * 2048u;
+        size_t bytes = longword(dgn + 0x20);
+        uint32_t count = longword(dgn + payload);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint32_t h = longword(dgn + payload + 4 + i*4u);
+            uint32_t f = longword(dgn + payload + h + 16);
+            unsigned faces = ((unsigned)dgn[payload + h + 6] << 8) | dgn[payload + h + 7];
+            if (memcmp(ram + 0xd0564 + h, captured + 0xd0564 + h, 24) ||
+                memcmp(ram + 0xd0564 + f, captured + 0xd0564 + f, faces * 12u)) goto done;
+        }
+        {
+            uint8_t *bad = malloc(bytes), *output = malloc(bytes);
+            int rejected;
+            if (!bad || !output) { free(output); free(bad); goto done; }
+            memcpy(bad, dgn + payload, bytes);
+            memset(output, 0x5a, bytes);
+            {
+                uint32_t h = longword(bad + 4);
+                bad[h + 6] = bad[h + 7] = 0xff;
+            }
+            rejected = !nexus_v1_scene_directory_relocate_materials(bad, bytes,
+                0x060d0564, 0x2000, 0x14c, output, bytes);
+            for (size_t i = 0; i < bytes; ++i) if (output[i] != 0x5a) rejected = 0;
+            free(output); free(bad);
+            if (!rejected) goto done;
+        }
+    }
     ok = 1;
 done:
     free(before);
