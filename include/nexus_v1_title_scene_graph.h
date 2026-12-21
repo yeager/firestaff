@@ -58,4 +58,17 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
     const uint8_t *dm, size_t dm_size, int verified, int32_t center_x, int32_t center_z,
     uint32_t pool_base, uint32_t directory_base, const uint32_t builtin_meshes[2],
     uint8_t *ram, size_t ram_size);
+
+typedef struct {
+    uint32_t floor_header, ceiling_header, vertices, faces, normals;
+    uint32_t ceiling_faces, ceiling_normals;
+} Nexus_V1_TitleGridMeshLayout;
+
+/* Generate the title's floor and empty-ceiling mesh headers and geometry.
+ * The caller owns the listed allocations and has loaded the material flags
+ * and material base into work RAM. Windows containing ceiling faces fail.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size,
+    int verified, int32_t center_x, int32_t center_z,
+    const Nexus_V1_TitleGridMeshLayout *layout, uint8_t *ram, size_t ram_size);
 #endif

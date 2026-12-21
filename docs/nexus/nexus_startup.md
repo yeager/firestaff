@@ -3650,6 +3650,12 @@ initialized built-in meshes. The real-data test compares the root and all 61
 traversal records with Ymir. Face material relocation and built-in mesh
 construction remain separate initialization steps.
 
+`nexus_v1_title_scene_publish_grid_meshes` generates the two built-in mesh
+headers, floor vertices, face material words and normals from the retail grid
+and loaded material flags. The supported title window has no ceiling faces.
+The caller supplies the allocations. The real-data test compares both headers,
+484 vertices, 121 faces and 121 normals against Ymir.
+
 `nexus_v1_scene_load_work_ram` loads the verified DGN texture bank using the
 live header, palette base and initialized VDP1 free list. It publishes the
 descriptors, the first 32 grid flags, the source counts and the allocator head

@@ -140,6 +140,9 @@ done:
 static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8_t *captured)
 {
     const uint32_t builtin[2] = {UINT32_C(0x0606a514), UINT32_C(0x0606a53c)};
+    const Nexus_V1_TitleGridMeshLayout layout = {0x0606a514, 0x0606a53c,
+        0x0606ce38, 0x0606ee48, 0x060700b4, 0x06071320, 0x0607267c};
+    Nexus_V1_TitleGridMeshLayout invalid = layout;
     uint8_t *ram = malloc(0x100000), *before = malloc(0x100000);
     int ok = 0;
     if (!ram || !before) goto done;
@@ -157,6 +160,22 @@ static int verify_title_graph(const uint8_t *dm, const uint8_t *dgn, const uint8
         memcmp(ram + 0x49b10, captured + 0x49b10, 36)) goto done;
     for (size_t i = 0; i < 61; ++i)
         if (memcmp(ram + 0x67634 + i * 0x34, captured + 0x67634 + i * 0x34, 36)) goto done;
+    memset(ram + 0x6a514, 0xa5, 24);
+    memset(ram + 0x6a53c, 0xa5, 24);
+    memset(ram + 0x6ce38, 0xa5, 484 * 12);
+    memset(ram + 0x6ee48, 0xa5, 121 * 12);
+    memset(ram + 0x700b4, 0xa5, 121 * 12);
+    memcpy(before, ram, 0x100000);
+    invalid.faces = invalid.vertices;
+    if (nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 0, 32, 31, &layout, ram, 0x100000) ||
+        nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31, &invalid, ram, 0x100000) ||
+        memcmp(ram, before, 0x100000) ||
+        !nexus_v1_title_scene_publish_grid_meshes(dgn, 147456, 1, 32, 31, &layout, ram, 0x100000) ||
+        memcmp(ram + 0x6a514, captured + 0x6a514, 24) ||
+        memcmp(ram + 0x6a53c, captured + 0x6a53c, 24) ||
+        memcmp(ram + 0x6ce38, captured + 0x6ce38, 484 * 12) ||
+        memcmp(ram + 0x6ee48, captured + 0x6ee48, 121 * 12) ||
+        memcmp(ram + 0x700b4, captured + 0x700b4, 121 * 12)) goto done;
     ok = 1;
 done:
     free(before);

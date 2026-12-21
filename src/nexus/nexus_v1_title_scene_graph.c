@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_relocated_scene_directory.h"
+#include "nexus_v1_flat_grid_geometry.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -152,13 +153,35 @@ static int graph_overlap(uint32_t a, size_t an, uint32_t b, size_t bn)
     return a <= b ? b - a < an : a - b < bn;
 }
 
+static int graph_verified_level(const uint8_t *dgn, size_t size)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    if (!dgn || size != 147456u) return 0;
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= dgn[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash == UINT64_C(0xe715281f66445610);
+}
+
+static void graph_store_word(uint8_t *p, uint16_t value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void graph_store_long(uint8_t *p, uint32_t value)
+{
+    graph_store_word(p, (uint16_t)(value >> 16));
+    graph_store_word(p + 2, (uint16_t)value);
+}
+
 int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
     const uint8_t *dm, size_t dm_size, int verified, int32_t cx, int32_t cz,
     uint32_t pool_base, uint32_t directory_base, const uint32_t builtin[2],
     uint8_t *ram, size_t ram_size)
 {
     const uint32_t root_base = UINT32_C(0x06049b10);
-    uint64_t hash = UINT64_C(1469598103934665603);
     uintptr_t r = (uintptr_t)ram, d = (uintptr_t)dgn, m = (uintptr_t)dm;
     Nexus_V1_TitleSceneNode nodes[256];
     uint32_t meshes[256], block, payload_size;
@@ -170,11 +193,7 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
         (d <= r && r - d < dgn_size) || (r < d && d - r < ram_size) ||
         (m <= r && r - m < dm_size) || (r < m && m - r < ram_size) ||
         !graph_range(builtin[0], 24) || !graph_range(builtin[1], 24)) return 0;
-    for (size_t i = 0; i < dgn_size; ++i) {
-        hash ^= dgn[i];
-        hash *= UINT64_C(1099511628211);
-    }
-    if (hash != UINT64_C(0xe715281f66445610) ||
+    if (!graph_verified_level(dgn, dgn_size) ||
         !nexus_v1_title_scene_graph(dgn, dgn_size, cx, cz, 5, nodes, 256, &count) ||
         !nexus_v1_title_scene_link_root(dm, dm_size, pool_base, root, sizeof(root))) return 0;
     pool_size = count * 0x34u;
@@ -208,5 +227,78 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
 done:
     free(pool);
     free(directory);
+    return ok;
+}
+
+int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size,
+    int verified, int32_t cx, int32_t cz, const Nexus_V1_TitleGridMeshLayout *layout,
+    uint8_t *ram, size_t ram_size)
+{
+    Nexus_V1_SceneWindow w;
+    Nexus_V1_GridVertex vertices[484];
+    Nexus_V1_GridFace faces[121];
+    uint16_t flags[32], selector;
+    uint32_t addresses[5];
+    size_t lengths[5], nf, nv, grid;
+    uint8_t headers[2][24], *data = NULL, *face_data, *normal_data;
+    uintptr_t d = (uintptr_t)dgn, r = (uintptr_t)ram;
+    int ok = 0;
+    if (!verified || !ram || ram_size != 0x100000u || !layout || !dgn ||
+        (d <= r && r - d < dgn_size) || (r < d && d - r < ram_size) ||
+        !graph_verified_level(dgn, dgn_size) ||
+        !nexus_v1_scene_window(cx, cz, 5, 64, 64, &w)) return 0;
+    nf = (size_t)w.width * w.height;
+    nv = nf * 4u;
+    if (nf > 121 || !nexus_v1_grid_empty_ceiling(dgn, dgn_size, w.x, w.z, w.width, w.height)) return 0;
+    addresses[0] = layout->floor_header; addresses[1] = layout->ceiling_header;
+    addresses[2] = layout->vertices; addresses[3] = layout->faces; addresses[4] = layout->normals;
+    lengths[0] = lengths[1] = 24; lengths[2] = nv * 12; lengths[3] = lengths[4] = nf * 12;
+    if (!graph_range(layout->ceiling_faces, 0) || !graph_range(layout->ceiling_normals, 0)) return 0;
+    for (size_t i = 0; i < 5; ++i) {
+        if (!graph_range(addresses[i], lengths[i])) return 0;
+        for (size_t j = 0; j < i; ++j)
+            if (graph_overlap(addresses[i], lengths[i], addresses[j], lengths[j])) return 0;
+    }
+    if (!nexus_v1_grid_geometry(dgn, dgn_size, w.x, w.z, w.width, w.height,
+            vertices, nv, faces, nf)) return 0;
+    data = malloc((nv + nf * 2u) * 12u);
+    if (!data) return 0;
+    face_data = data + nv * 12u;
+    normal_data = face_data + nf * 12u;
+    selector = (uint16_t)graph_word(ram + 0x49b0a);
+    for (size_t i = 0; i < 32; ++i) flags[i] = (uint16_t)graph_word(ram + 0x64588 + i*2u);
+    grid = (size_t)graph_word(dgn + 12) * 2048u;
+    grid += ((size_t)graph_word(dgn + grid + 0x14) << 16) | graph_word(dgn + grid + 0x16);
+    for (size_t i = 0; i < nv; ++i) {
+        graph_store_long(data + i*12, (uint32_t)vertices[i].x);
+        graph_store_long(data + i*12 + 4, (uint32_t)vertices[i].y);
+        graph_store_long(data + i*12 + 8, (uint32_t)vertices[i].z);
+    }
+    for (size_t i = 0; i < nf; ++i) {
+        size_t cell = (w.z + i / w.width) * 64u + w.x + i % w.width;
+        Nexus_V1_GridMaterial material;
+        if (!nexus_v1_grid_material(dgn + grid + cell*8u, 8, selector, flags, &material)) goto done;
+        for (size_t j = 0; j < 4; ++j) graph_store_word(face_data + i*12 + j*2, faces[i].vertex[j]);
+        graph_store_word(face_data + i*12 + 8, material.flags);
+        graph_store_word(face_data + i*12 + 10, material.selector);
+        for (size_t j = 0; j < 3; ++j) graph_store_long(normal_data + i*12 + j*4, (uint32_t)faces[i].normal[j]);
+    }
+    memset(headers, 0, sizeof(headers));
+    for (size_t i = 0; i < 2; ++i) {
+        graph_store_word(headers[i], (uint16_t)(0x32u + i));
+        graph_store_word(headers[i] + 2, 0x100);
+        graph_store_word(headers[i] + 4, (uint16_t)nv);
+        graph_store_word(headers[i] + 6, i ? 0 : (uint16_t)nf);
+        graph_store_long(headers[i] + 8, layout->vertices);
+        graph_store_long(headers[i] + 16, i ? layout->ceiling_faces : layout->faces);
+        graph_store_long(headers[i] + 20, i ? layout->ceiling_normals : layout->normals);
+    }
+    for (size_t i = 0; i < 2; ++i) memcpy(ram + addresses[i] - UINT32_C(0x06000000), headers[i], 24);
+    memcpy(ram + layout->vertices - UINT32_C(0x06000000), data, nv*12u);
+    memcpy(ram + layout->faces - UINT32_C(0x06000000), face_data, nf*12u);
+    memcpy(ram + layout->normals - UINT32_C(0x06000000), normal_data, nf*12u);
+    ok = 1;
+done:
+    free(data);
     return ok;
 }
