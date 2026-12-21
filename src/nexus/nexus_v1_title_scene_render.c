@@ -3,8 +3,49 @@
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_flat_grid_project.h"
 #include <stdlib.h>
 #include <string.h>
+
+static uint32_t render_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+static int render_live_grid(const Nexus_V1_TitleSceneRenderInput *in,
+    const uint8_t **grid, const uint8_t **ids)
+{
+    uint32_t level, address, work_size;
+    const uint8_t *header;
+    if (!in->work_ram_scene_verified || !in->work_ram_high || in->work_ram_size != 0x100000u ||
+        !in->dgn || in->dgn_size < 20)
+        return 0;
+    work_size = render_long(in->dgn + 0x10);
+    level = render_long(in->work_ram_high + 0x6457c);
+    if (level < 0x06000000u || level > 0x060fffc8u || (level & 3u) ||
+        work_size < 32768u || work_size > 0x06100000u - level) return 0;
+    header = in->work_ram_high + (level - 0x06000000u);
+    address = render_long(header + 0x14);
+    if (header[2] != 64 || header[3] != 64 || address < level ||
+        address - level > work_size - 32768u || (address & 3u)) return 0;
+    *grid = in->work_ram_high + (address - 0x06000000u);
+    *ids = header + 8;
+    return 1;
+}
+
+static int project_live_grid_node(const Nexus_V1_TitleSceneRenderInput *in,
+    size_t index, const uint8_t *grid, const uint8_t *ids, int ceiling,
+    Nexus_V1_SceneNodeProjectionBuffers *buffers, Nexus_V1_FlatGridProjection *receipt)
+{
+    const Nexus_V1_TitleSceneTransform *node = &in->nodes[index];
+    if (node->node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
+        node->node.mesh_index != (unsigned)(ceiling ? 2 : 1)) return 0;
+    return nexus_v1_grid_project_live(grid, 32768u, ids, ceiling,
+        in->window->x, in->window->z, in->window->width, in->window->height,
+        in->ground_selector_base, in->grid_flags, node->view, in->direction,
+        in->depth_min, in->depth_max, in->scale_x, in->scale_y,
+        in->dividend_x, in->dividend_y, buffers, receipt);
+}
 
 typedef struct {
     Nexus_V1_HudSceneInput input;
@@ -50,6 +91,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     size_t i;
     int32_t grid_near_depth = 0, grid_far_depth = 0;
     int grid_near_valid = 0;
+    const uint8_t *live_grid = NULL, *ceiling_ids = NULL;
     int gameplay_lines = in && (in->gameplay_line_registers ||
         in->gameplay_line_stride || in->gameplay_line_count || in->gameplay_lines_verified);
     if (gameplay_lines && (!gameplay_receipt || !in->gameplay_lines_verified ||
@@ -95,6 +137,7 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
+    if (in->live_grid_required && !render_live_grid(in, &live_grid, &ceiling_ids)) return 0;
     if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
         (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
     if ((ws->clear_projection_per_node || ws->clear_projection_per_frame) &&
@@ -116,11 +159,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         }
         if (i == 0) {
             Nexus_V1_FlatGridProjection ground;
-            if (!nexus_v1_title_scene_project_ground(&in->nodes[i], in->dgn,
+            if (!(live_grid ? project_live_grid_node(in, i, live_grid, ceiling_ids, 0,
+                    ws->projection, &ground) : nexus_v1_title_scene_project_ground(&in->nodes[i], in->dgn,
                     (size_t)in->dgn_size, in->window, in->ground_selector_base,
                     in->grid_flags, in->direction, in->depth_min, in->depth_max,
                     in->scale_x, in->scale_y, in->dividend_x, in->dividend_y,
-                    ws->projection, &ground) ||
+                    ws->projection, &ground)) ||
                 !nexus_v1_scene_ground_bank_candidates(&ground, ws->projection,
                     in->candidates, ws->candidates, ws->candidate_capacity, &count))
                 return 0;
@@ -131,11 +175,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             size_t first = ws->queue->count, j;
             if (in->nodes[i].node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
                 in->nodes[i].node.mesh_index != 2u ||
-                !nexus_v1_grid_ceiling_project(in->dgn, (size_t)in->dgn_size,
+                !(live_grid ? project_live_grid_node(in, i, live_grid, ceiling_ids, 1,
+                    ws->projection, &ceiling) : nexus_v1_grid_ceiling_project(in->dgn, (size_t)in->dgn_size,
                     in->window->x, in->window->z, in->window->width, in->window->height,
                     in->ground_selector_base, in->grid_flags, in->nodes[i].view,
                     in->direction, in->depth_min, in->depth_max, in->scale_x,
-                    in->scale_y, in->dividend_x, in->dividend_y, ws->projection, &ceiling))
+                    in->scale_y, in->dividend_x, in->dividend_y, ws->projection, &ceiling)))
                 return 0;
             if (!ceiling.face_count) { ++result.nodes; continue; }
             if (!nexus_v1_scene_ground_bank_candidates(&ceiling, ws->projection,

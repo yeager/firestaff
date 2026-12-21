@@ -74,6 +74,7 @@ int nexus_v1_title_scene_binding_prepare(Nexus_V1_TitleSceneBinding *output,
     binding.scene.work_ram_high = ram;
     binding.scene.work_ram_size = ram_size;
     binding.scene.work_ram_scene_verified = verified;
+    binding.scene.live_grid_required = 1;
     *output = binding;
     nexus_v1_title_scene_binding_apply(output);
     return 1;

@@ -3939,7 +3939,11 @@ placement families still use their source decoders.
 Title terrain vertices, face normals, material selectors and ceiling admission
 now read the live grid and level header. The real-data test changes a live
 height and material and verifies their published mesh values. It also checks
-that a live ceiling selection prevents the floor-only mesh publication.
+that invalid ceiling textures and overlapping allocations prevent publication.
+The bound title renderer projects both surfaces from the current work-RAM
+grid and ceiling IDs. The source and live projectors are compared using
+LEV00 and, with `FIRESTAFF_NEXUS_CEILING_LEVEL`, retail LEV02. A changed
+live height is also checked in the projection workspace.
 
 `nexus_v1_title_initial_control` projects the title-mode-zero control
 record from 060110E2..0601111E. The record starts at grid coordinates

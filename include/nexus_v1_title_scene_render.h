@@ -42,6 +42,8 @@ typedef struct {
     /* Optional retail Magic ring submitted after the scene and HUD marker.
      * The caller establishes this order and keeps the source alive. */
     const Nexus_V1_MagicRingOverlay *magic_ring;
+    /* Bind terrain projection to the current level in work RAM. */
+    int live_grid_required;
 } Nexus_V1_TitleSceneRenderInput;
 
 typedef struct {
