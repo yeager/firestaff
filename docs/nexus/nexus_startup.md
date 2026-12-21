@@ -5488,12 +5488,11 @@ program and both fixed resources from the engine's active source.
 The real-resource regression checks that creation reaches the first
 framebuffer boundary without loading a level into the active engine.
 
-The separate `verify_nexus_ymir_node_endpoints.py` compares 61 lower
-selections against register snapshots and writes from two pinned Ymir runs.
-It checks that the upper result includes the first upper candidate. The
-second upper candidate is absent from these register snapshots, so this
-capture does not independently establish the full upper selection. The
-retail instruction replay checks both candidates.
+The separate `verify_nexus_ymir_node_endpoints.py` compares 61 lower and
+upper selections against register snapshots and writes from three pinned
+Ymir runs. The upper capture at 06089E8E records both candidates and the
+selected value. The script checks agreement between the runs before
+comparing the native endpoint helpers with the observed stores.
 
 The optional bounds callback at 06089DFE..06089E2C is decoded by
 `nexus_v1_scene_bounds_dispatch`. It preserves the four callback arguments
