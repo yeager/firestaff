@@ -11,6 +11,11 @@
 - Preserve native Theron mouse focus ownership and verify default native launch. Strict gameplay remains partial.
 
 - Extend regional native Theron display handoffs and correct CDDA stop and leadout handling. Strict gameplay remains partial.
+- Preserve CSB inscription dispatch when a wall sensor selects text from another face.
+
+- Use the native PC 3.4 ceiling-pit graphics and geometry for DM1.
+
+- Correct DM2 DOS alcove item offsets using the original slot displacement table. An authentic-media viewport regression covers one visible alcove pose; full DOS pixel parity remains open.
 
 - Correct native Theron CD audio endpoint and silent-resume timing. Strict gameplay remains partial.
 
@@ -63,6 +68,13 @@
 - Extend native Theron regional descriptor loops. Strict gameplay remains partial.
 
 - Extend native Theron low-frame mapper and renderer ownership. Strict gameplay remains partial.
+
+- Preserve the CSB front inscription when selecting its viewport presentation.
+
+- Draw both native halves of DM1 front stairs under the party.
+
+- Allow the DM2 HUD plan to retain all four champions and active arrow commands.
+
 - Preserve the native DM2 FM Towns HUD layout when selecting active arrow graphics.
 
 - Correct CSB Atari footprint projection to the native MEDIA009 coordinate set.

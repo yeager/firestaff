@@ -5924,17 +5924,87 @@ static int orch_f0249_move_group_first_square_thing_compat(
 /* Shared party F0267 kernel: F0249 submits its physical source square;
  * GAMELOOP submits source(-1,0) after F0003. Both resolve the environment
  * before committing rotation, audio, scent and floor ownership. */
+/* ReDMCSB MOVESENS.C F0267:579-606 clears G0402 after each pit hop;
+ * CHAMPION.C F0324:1991-2022 rolls one attack per champion and F0325:
+ * 2025-2049 converts stamina underflow into pending normal damage. */
+int F0899_ORCH_ApplySourcePitHop_Compat(void* opaque,
+    const struct PartyState_Compat* party, int mapIndex, int mapX, int mapY,
+    int hopOrdinal, struct PostMoveResolution_Compat* resolution)
+{
+    DM1PitHopSourceContext_Compat* pit = (DM1PitHopSourceContext_Compat*)opaque;
+    struct GameWorld_Compat* world;
+    int damaged = 0;
+    (void)hopOrdinal;
+    (void)resolution;
+    if (!pit || !(world = pit->world)) return 0;
+    if (pit->ropePending) {
+        pit->ropePending = 0; /* MOVESENS.C F0267 clears G0402 after one pit. */
+        for (int i = 0; i < world->party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
+            struct ChampionState_Compat* champion = &world->party.champions[i];
+            int icon, maximumLoad, cost, stamina;
+            if (!champion->present || !champion->hp.current) continue;
+            icon = dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+                champion->inventory[CHAMPION_SLOT_FEET],
+                party ? party->direction : world->party.direction);
+            maximumLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(champion,
+                icon, world->pc34F0306FirstOperandFirst);
+            if (maximumLoad <= 0) return 0;
+            cost = ((int)champion->load * 25) / maximumLoad + 1;
+            stamina = (int)champion->stamina.current - cost;
+            champion->stamina.current = (unsigned short)(stamina > 0 ? stamina : 0);
+            if (stamina < 0) {
+                DM1ChampionDamageResult_Compat damage;
+                struct CombatResult_Compat staged = {0};
+                int candidate = pit->runtimeContext ?
+                    pit->runtimeContext->candidateChampionOrdinal : 0;
+                if (!orch_resolve_champion_damage_f0321_source_compat(world, i,
+                        (-stamina) >> 1, 0, COMBAT_ATTACK_NORMAL, candidate,
+                        &world->masterRng, &damage)) return 0;
+                staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+                staged.damageApplied = damage.damage;
+                orch_stage_champion_combat_silent_compat(world, i, champion->cell, &staged);
+            }
+        }
+        return 1;
+    }
+    for (int i = 0; i < world->party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        DM1ChampionDamageResult_Compat damage;
+        struct CombatResult_Compat staged = {0};
+        int attack, candidate = pit->runtimeContext ?
+            pit->runtimeContext->candidateChampionOrdinal : 0;
+        attack = 17 + F0732_COMBAT_RngRandom_Compat(&world->masterRng, 6);
+        if (!orch_resolve_champion_damage_f0321_source_compat(world, i,
+                attack, 0x0030, COMBAT_ATTACK_SELF, candidate,
+                &world->masterRng, &damage)) return 0;
+        if (damage.damage <= 0) continue;
+        staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+        staged.damageApplied = damage.damage;
+        staged.woundMaskAdded = damage.wounds;
+        orch_stage_champion_combat_silent_compat(world, i,
+            world->party.champions[i].cell, &staged);
+        ++damaged;
+    }
+    if (damaged && pit->result)
+        return F0064_ORCH_RequestSourceSoundWithContext_Compat(world,
+            DM1_SND_SCREAM, 0, mapIndex, mapX, mapY,
+            pit->result, pit->runtimeContext);
+    return 1;
+}
+
 static int orch_f0267_party_environment_compat(
     struct GameWorld_Compat* world, int sourceMapIndex, int sourceX, int sourceY,
     struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
 {
     struct PostMoveResolution_Compat postMove;
+    DM1PitHopSourceContext_Compat pit = {world, result, context, 0};
+    int nativePit = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     int sourceDirection = world->party.direction;
 
     memset(&postMove, 0, sizeof(postMove));
-    if (F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+    if (F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
             world->dungeon, world->things, &world->party,
-            world->gameTick, &postMove)) {
+            world->gameTick, nativePit ? F0899_ORCH_ApplySourcePitHop_Compat : NULL,
+            &pit, &postMove)) {
         world->party.mapIndex = postMove.finalMapIndex;
         world->party.mapX = postMove.finalMapX;
         world->party.mapY = postMove.finalMapY;
@@ -5983,7 +6053,7 @@ static int orch_f0267_party_environment_compat(
         for (int championIndex = 0;
              championIndex < CHAMPION_MAX_PARTY;
              ++championIndex) {
-            int damage = postMove.championFallDamage[championIndex];
+            int damage = nativePit ? 0 : postMove.championFallDamage[championIndex];
             if (damage > 0 &&
                 world->party.champions[championIndex].present &&
                 world->party.champions[championIndex].hp.current > 0) {
@@ -23414,6 +23484,8 @@ static int orch_apply_player_input_internal(
             if (mr.resultCode == MOVE_OK) {
                 struct PartyState_Compat movedParty = world->party;
                 struct PostMoveResolution_Compat postMove;
+                DM1PitHopSourceContext_Compat pit = {world, result, runtimeContext, 0};
+                int nativePit = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
                 int oldMapX = world->party.mapX;
                 int oldMapY = world->party.mapY;
                 int oldMapIndex = world->party.mapIndex;
@@ -23424,19 +23496,20 @@ static int orch_apply_player_input_internal(
                 movedParty.mapY = mr.newMapY;
                 movedParty.direction = mr.newDirection;
                 movedParty.mapIndex = mr.newMapIndex;
-                (void)F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+                if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
                     world->dungeon,
                     world->things,
                     &movedParty,
                     world->gameTick,
-                    &postMove);
+                    nativePit ? F0899_ORCH_ApplySourcePitHop_Compat : NULL, &pit,
+                    &postMove)) return 0;
 
                 world->party.mapX = postMove.finalMapX;
                 world->party.mapY = postMove.finalMapY;
                 (void)F0284_CHAMPION_SetPartyDirection_Compat(&world->party, postMove.finalDirection);
                 world->party.mapIndex = postMove.finalMapIndex;
                 for (i = 0; i < CHAMPION_MAX_PARTY; ++i) {
-                    if (postMove.championFallDamage[i] > 0 &&
+                    if (!nativePit && postMove.championFallDamage[i] > 0 &&
                         world->party.champions[i].present &&
                         world->party.champions[i].hp.current > 0) {
                         int hp = (int)world->party.champions[i].hp.current - postMove.championFallDamage[i];

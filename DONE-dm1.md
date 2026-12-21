@@ -54,6 +54,14 @@ The decompressed DOS FIRES executable confirms the F0311 random draw order: base
 
 Native DM1 throwing now uses the original action-hand wound bit. A public action regression checks kinetic energy with a wounded hand.
 
+## Native PC34 pit hop injury (2026-12-21)
+
+Native pit traversal now applies the source rope stamina cost on the first
+hop and source injury, wounds and scream on later hops. A focused two-hop
+regression and an original-media PC34 A-pit fall passed with newly compiled
+engine objects. The original-media checkpoint uses a test-only approach pose;
+broader campaign and viewport parity remain open.
+
 ## DM1 rope descent capacity (2026-12-17)
 
 CLIMB DOWN now obtains current F0309 capacity before computing rope stamina. A public action regression covers a stale capacity cache.
@@ -9480,7 +9488,6 @@ The compatibility sound request now preserves F0064's signed volume at the
 soft-distance boundary. A focused regression checks that a negative-volume
 request cannot replace a zero-volume pending sound solely through priority.
 
-
 ## PC 3.4 center footprint orientation (2026-12-21)
 
 The live floor-ornament pass now follows ReDMCSB DUNVIEW.C F0108's
@@ -9522,3 +9529,22 @@ scent window through movement and decay and render the F0108 C15 overlay
 with the native G0206/G0191 material route. The existing original-media
 ornament test covers C15 raster material separately. A matched live movement
 capture is still needed to establish complete pixel parity.
+
+## Assisted PC34 map 4 item exit (2026-12-21)
+
+An original-media replay with the explicit early-combat assist reached map 4
+through the native prisoner stair, returned for the original Bow, solved the
+Mirror and Blue Gem routes, and killed Couatl42 with four paid Lo Des Ven
+casts through the closed portcullis. Native C14 projectile ownership and
+Couatl retirement passed. The party carried the original Bow, Blue Gem,
+Mirror and Gold Coin to map 5 `(6,20,E)` at tick 31255. This is an assisted
+checkpoint; the continuous normal-resource campaign still stops after the
+map 3 prisoner release, and the map 5 Riddle Room is not verified here.
+
+## Front stairs under the party (2026-12-21)
+
+The D0C front-stair path now draws both source halves on PC34 and MEDIA009. Focused source-path tests cover both directions and side exceptions. Matched original-image comparison remains open.
+
+## PC 3.4 ceiling-pit source geometry (2026-12-21)
+
+The authenticated PC 3.4 path now selects MEDIA720 graphics 64–69 and the native C696 anchors. A focused UBSan test covers all nine routes and invalid inputs. Local original graphics confirm the dimensions and anchors. Full matched raster parity remains open.

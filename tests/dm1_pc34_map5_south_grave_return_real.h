@@ -10,8 +10,16 @@ static int dm1sg_return_skeleton_owner(M11_GameViewState *s)
  const struct DungeonGroup_Compat *g=&s->world.things->groups[44];
  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+44*16;
  int count=(dm1topaz_word(raw+14)>>5)&3;
+ int activeSlot=-1,activeCount=0;
+ for(int i=0;i<s->world.creatureAICount;i++)if(s->world.creatureAI[i].reserved0==44&&
+  s->world.creatureAI[i].groupMapIndex==5&&s->world.pc34ActiveGroupSourceSlotValid[i]==1){
+  activeSlot=s->world.pc34ActiveGroupSourceSlot[i];activeCount++;
+ }
+ /* GROUP.C F0183 publishes the current-map ACTIVE_GROUP slot in raw C04
+  * byte 5; F0189 invalidates that slot on death but leaves byte 5 stale. */
  SG_REQUIRE(g->creatureType==12&&raw[4]==12&&g->count==count&&
-  dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&raw[5]==g->cells,
+  dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&
+  (g->health[0]?(activeCount==1&&raw[5]==activeSlot):(activeCount==0&&g->next==THING_NONE)),
   "original Skeleton44 retains congruent native identity, count, cells, links and possessions");
  for(int k=0;k<4;k++)SG_REQUIRE(g->health[k]==dm1topaz_word(raw+6+k*2)&&
   (!g->health[0]||k>count||g->health[k]>0),
@@ -28,8 +36,9 @@ static void dm1sg_return_retry_diagnostic(M11_GameViewState *s,int phase,int pat
  int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,44,&x,&y,&cells),active=0,pending=0;
  unsigned door=s->world.dungeon->tiles[5].squareData[16*s->world.dungeon->maps[5].height+17]&7;
  for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==5&&s->world.creatureAI[i].reserved0==44;
- for(int q=0;q<s->world.timeline.count;q++) {
-  const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];
+ for(int q=0;q<dm1wt_event_rows(s);q++) {
+  struct TimelineEvent_Compat event;if(!dm1wt_event_at(s,q,&event))continue;
+  const struct TimelineEvent_Compat *e=&event;
   if(e->mapIndex==5&&((e->mapX==16&&e->mapY==17)||
      (e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==44))) {
    ++pending;

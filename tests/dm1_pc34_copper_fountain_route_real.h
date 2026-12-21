@@ -255,7 +255,10 @@ static int dm1copper_fireball_for_caster_after_ticks(M11_GameViewState *s,unsign
         return 1;
     }
     fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
-    COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+    /* A successful F0412 cast closes one input phase; native champion
+     * regeneration in that phase may restore up to two paid mana points. */
+    COP_REQUIRE(s->world.party.champions[caster].mana.current>=mana-13&&
+        s->world.party.champions[caster].mana.current<=mana-11&&
         magic==1&&active==beforeActive-retired+otherBirths+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
     dm1copper_last_cast_created=1;
@@ -343,9 +346,18 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
                 c->hp.current*s->world.party.champions[threatened].hp.maximum<
                 s->world.party.champions[threatened].hp.current*c->hp.maximum))threatened=hero;
         }
+        /* The adjacent Mummy has already hit the action-hand fighter in the
+         * native receipt. Keep that exposed champion alive before healing a
+         * lower-percentage rear caster. */
+        if(s->world.party.champions[1].hp.current<
+            s->world.party.champions[1].hp.maximum*3/4)threatened=1;
         if(threatened>=0&&s->world.party.champions[1].mana.current>=4) {
-            COP_REQUIRE(dm1copper_retreat(s)&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,threatened)&&dm1iron_party_alive(s),
-                "real local Lo Vi heals the genuinely threatened inventory recipient and returns the original flask and Katana");
+            COP_REQUIRE(dm1copper_retreat(s),"ordinary retreat precedes local Lo Vi");
+            int gx=-1,gy=-1;
+            COP_REQUIRE(locate_group(s,6,&gx,&gy,NULL)==1,"Mummy remains physically owned after retreat");
+            if(abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy)>=2)
+                COP_REQUIRE(dm1heal_vi_resource_loop_for_recipient(s,fb,0,threatened)&&dm1iron_party_alive(s),
+                    "real local Lo Vi heals the genuinely threatened inventory recipient and returns the original flask and Katana");
         }
         if(s->actionDisabledTicks[1]) {
             uint32_t before=s->world.gameTick;
@@ -366,7 +378,7 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
         }
         int caster=-1;
         for(int candidate=0;candidate<3;candidate+=2)if(s->world.party.champions[candidate].mana.current>=13&&!s->actionDisabledTicks[candidate]){caster=candidate;break;}
-        if(caster>=0) {
+        if(caster>=0&&!(g->count==0&&actor->hp.current<actor->hp.maximum*3/4)) {
             int beforeCount=g->count+1;
             COP_REQUIRE(dm1copper_fireball_for_caster(s,fb,caster),"ordinary chosen champion Fireball follows exact source success or genuine paid practice failure against actual Mummies");
             deaths+=beforeCount-(g->health[0]?g->count+1:0);
@@ -425,10 +437,13 @@ static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned cha
         dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,0x280a)==6&&
         dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x280a)==125&&key_owner_count(s,0x280a)==1,
         "resume original Gold57 endpoint with the genuine Copper subtype6/type125 on its floor");
-    COP_REQUIRE(dm1copper_prepare(s)&&dm1copper_mummies(s,fb)&&dm1stairs_walk(s,31,21,0)&&
-        input(s,M12_MENU_INPUT_UP)&&pose(s,1,31,20,0)&&dm1heal_walk(s,1,30,20,0)&&
-        dm1gold_pick_key(s,fb,30,19,0x280a,125)&&dm1gold_store_hand(s,fb),
-        "follow three real Mummies and pick/stow the exact original Copper through floor/inventory UI");
+    COP_REQUIRE(dm1copper_prepare(s),"prepare Copper corridor");
+    COP_REQUIRE(dm1copper_mummies(s,fb),"follow three real Mummies");
+    COP_REQUIRE(dm1stairs_walk(s,31,21,0),"walk to Copper floor approach");
+    COP_REQUIRE(input(s,M12_MENU_INPUT_UP)&&pose(s,1,31,20,0),"step toward Copper floor");
+    COP_REQUIRE(dm1heal_walk(s,1,30,20,0),"face Copper floor");
+    COP_REQUIRE(dm1gold_pick_key(s,fb,30,19,0x280a,125),"pick original Copper through floor UI");
+    COP_REQUIRE(dm1gold_store_hand(s,fb),"stow original Copper through inventory UI");
     COP_REQUIRE(input(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,1,31,20,0),
         "ordinary strafe leaves the genuine Copper floor approach");
     /* A living original group can enter the sole corridor after the

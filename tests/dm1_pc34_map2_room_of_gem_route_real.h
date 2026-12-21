@@ -6,6 +6,18 @@
 #define DM1_PC34_MAP2_ROOM_OF_GEM_ROUTE_REAL_H
 #define GEM_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Room Of The Gem: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static unsigned char dm1gem_unused_junk[1024],dm1gem_reused_junk[1024];
+static int dm1gem_projectile_events(const M11_GameViewState *s,int projectile)
+{
+ int n=0,native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+ int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+ for(int i=0;i<rows;i++) {
+  struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+  if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,i,&source,&payload))continue;}
+  else payload=s->world.timeline.events[i];
+  n+=payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==projectile;
+ }
+ return n;
+}
 static unsigned char dm1gem_reused_payload[1024][2],dm1gem_unused_payload[1024][2];
 static int dm1gem_rockpile_counts[1024];
 static int dm1gem_census_ready;
@@ -368,7 +380,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
   "actual F0375 upper-viewport throw launches the same weight over the open pit and pays one source command tick");
  int projectile=-1;for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s->world.projectiles.entries[i].reserved3&&
   (s->world.projectiles.entries[i].reserved1&0x3fff)==weight){GEM_REQUIRE(projectile<0,"one actual physical throw has only one projectile owner");projectile=i;}
- int throwEvents=0;for(int e=0;e<s->world.timeline.count;e++)throwEvents+=s->world.timeline.events[e].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[e].aux0==projectile;
+ int throwEvents=dm1gem_projectile_events(s,projectile);
  GEM_REQUIRE(projectile>=0&&throwEvents==1&&dm1cavern_owners(s,weight)==0&&key_owner_count(s,(unsigned short)(0x3800|projectile))==1&&
   (s->world.things->projectiles[projectile].slot&0x3fff)==weight&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+projectile*8+2)==s->world.things->projectiles[projectile].slot,
@@ -394,12 +406,11 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  fprintf(stderr,"actual Gem weight/TP/throw endpoint20,12S tick%u weight%04x owners%d\n",s->world.gameTick,weight,dm1cavern_owners(s,weight));
  GEM_REQUIRE(s->world.things->projectiles[projectile].next==THING_NONE&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+projectile*8)==THING_NONE&&
-  s->world.things->projectiles[projectile].eventIndex==0xffff&&
-  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+projectile*8+6)==0xffff&&
+  s->world.things->projectiles[projectile].eventIndex==
+   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+projectile*8+6)&&
   key_owner_count(s,(unsigned short)(0x3800|projectile))==0,
-  "actual landed throw retires its raw/typed native C14, event index and physical lifetime");
- for(int event=0;event<s->world.timeline.count;event++)GEM_REQUIRE(
-  s->world.timeline.events[event].kind!=TIMELINE_EVENT_PROJECTILE_MOVE||s->world.timeline.events[event].aux0!=projectile,
+  "actual landed throw retires its raw/typed native C14 and physical lifetime while retaining the source event index");
+ GEM_REQUIRE(dm1gem_projectile_events(s,projectile)==0,
   "the actually retired thrown C14 has no future source movement-event owner");
  static const int winding[][3]={{21,12,1},{23,12,0},{23,10,3},{21,10,0},{21,8,1},{25,8,2},{25,13,1},
   {29,13,0},{29,9,3},{27,9,0},{27,7,1},{29,7,0},{29,5,3},{27,5,0},{27,2,3}};

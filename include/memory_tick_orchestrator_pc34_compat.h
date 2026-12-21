@@ -769,6 +769,19 @@ typedef struct DM1RuntimeContext_Compat {
     const struct DM1SourceInputRuntimePc34_Compat *sourceInputRuntime;
 } DM1RuntimeContext_Compat;
 
+/* F0267 calls this after each actual pit level change. Rope applies to the
+ * first hop only; subsequent hops use F0324 damage and pending wounds. */
+typedef struct DM1PitHopSourceContext_Compat {
+    struct GameWorld_Compat* world;
+    struct TickResult_Compat* result;
+    const DM1RuntimeContext_Compat* runtimeContext;
+    int ropePending;
+} DM1PitHopSourceContext_Compat;
+
+int F0899_ORCH_ApplySourcePitHop_Compat(void* context,
+    const struct PartyState_Compat* party, int mapIndex, int mapX, int mapY,
+    int hopOrdinal, struct PostMoveResolution_Compat* resolution);
+
 /* Mode0/1 request only. Delayed C20 allocation remains with its original
  * owner; a dispatched C20 may subsequently request mode1 here. */
 int F0064_ORCH_RequestSourceSoundWithContext_Compat(

@@ -917,11 +917,20 @@ static int check_original_legacy_materials(M11_GameViewState* state,const char* 
     for(int down=0;down<2;++down)for(int facing=0;facing<2;++facing)
     for(int forward=0;forward<=3;++forward)for(int side=-1;side<=1;++side){
         int member,index; const int* frame;
-        if((!forward&&!side)||(!facing&&(forward==3||!side)))continue;
+        if(!facing&&(forward==3||!side))continue;
         input.kind=0;input.forward=forward;input.side=side;
         input.square=0x60|(down?0:4)|
             (((state->world.party.direction&1)==0)==facing?8:0);
-        if(facing){
+        if(facing && !forward && !side) {
+            member=6+down*7;
+            memset(output,0xe7,sizeof(output));memset(expected,0xe7,sizeof(expected));
+            if(!oracle_native_record(state,expected,90+member,front[down][9],0)||
+               !oracle_native_record(state,expected,90+member,front[down][10],1)||
+               !M11_GameView_ProbeDrawDm1LegacyMaterial(state,&input,output,320,200)||
+               memcmp(output,expected,sizeof(output)))goto failed;
+            ++checks;
+            continue;
+        } else if(facing){
             index=forward?(3-forward)*3+side+1:(side<0?9:10);
             member=(forward?(3-forward)*2+(side==0):6)+down*7;
             frame=front[down][index];

@@ -29,6 +29,9 @@ int main(void)
     DM2_V1_RuntimeFrameOwnershipReceipt ownership;
     uint8_t frame[320 * 200];
     uint16_t water = 0u;
+    uint16_t original_head = 0xfffeu;
+    uint16_t predecessor = 0xfffeu;
+    uint16_t successor = 0xfffeu;
     int x = -1, y = -1;
     int selected_party_x = -1;
     int started = 0;
@@ -85,10 +88,25 @@ int main(void)
                     break;
                 }
     }
-    if (x < 0 || !water ||
+    if (x < 0 || !water) goto fail;
+    original_head = dm2_v1_dungeon_get_first_thing(dungeon, 19, 2, 4);
+    successor = dm2_v1_dungeon_get_next_thing(dungeon, water);
+    {
+        uint16_t cursor = original_head;
+        for (int step = 0; step < 256 && cursor != 0xfffeu; ++step) {
+            uint16_t next = dm2_v1_dungeon_get_next_thing(dungeon, cursor);
+            if (next == water) { predecessor = cursor; break; }
+            cursor = next;
+        }
+    }
+    if (predecessor == 0xfffeu || predecessor == water ||
+        original_head == water || successor == 0xfffeu ||
         M11_GameView_HandlePointerButton(&view, x, y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != water ||
+        dm2_v1_dungeon_get_first_thing(dungeon, 19, 2, 4) != original_head ||
+        dm2_v1_dungeon_get_next_thing(dungeon, predecessor) != successor ||
+        dm2_v1_dungeon_get_next_thing(dungeon, water) != 0xfffeu ||
         square_contains(dungeon, water) != 0 ||
         square_contains(dungeon, water == 0x2835u ? 0xe83eu : 0x2835u) != 1 ||
         dm2_v1_runtime_route_viewport_click(x, y, &hit)) goto fail;

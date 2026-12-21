@@ -1108,6 +1108,43 @@ int main(void)
         check(csb_v1_visible_front_inscription_receipt(&runtime, &front_receipt) &&
               front_receipt.selected_text_thing == ((2u << 14) | (2u << 10)),
               "front sensor selecting the inscription retains M648 text");
+        {
+            int lines = 0;
+            check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                      &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34,
+                      &lines) == -1 && lines == 1,
+                  "F0107 front sensor inscription dispatches text without a plaque");
+        }
+    }
+    /* A C03 on the opposite face can select the inscription slot even
+     * without a C02 on that face. F0172 keeps the square-wide G0290. */
+    {
+        int lines = 0;
+        make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+        put16(raw + 68, (unsigned short)((2u << 14) | (3u << 10)));
+        dungeon.thing_data_bases[3] = 72;
+        dungeon.thing_type_counts[3] = 1;
+        dungeon.map_wall_ornament_count[0] = 1;
+        put16(raw + 72, 0xfffeu);
+        put16(raw + 76, 0x2000u);
+        check(csb_v1_wall_aspect_inscription_receipt(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt) &&
+              receipt.selected_text_thing == ((1u << 14) | (2u << 10)) &&
+              receipt.line_count == 1,
+              "F0172 cross-face sensor uses the square-wide C02 text");
+        check(csb_v1_wall_aspect_inscription_ordinal_callback(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34,
+                  &lines) == -1 && lines == 1,
+              "F0107 dispatches readable cross-face sensor inscription");
+        put16(raw + 76, 0x1000u);
+        check(!csb_v1_wall_aspect_inscription_receipt(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt),
+              "ordinary sensor does not borrow text from another face");
+        put16(raw + 76, 0x2000u);
+        put16(raw + 70, 0u);
+        check(!csb_v1_wall_aspect_inscription_receipt(
+                  &runtime, 0, 1, DM1_V1_VIEW_WALL_D1C_FRONT_PC34, &receipt),
+              "cross-face sensor without visible text has no inscription");
     }
     /* ReDMCSB F0171 random ornaments require the raw wall-side permission
      * bit. F0170 returns a map-local ordinal, which must then resolve through

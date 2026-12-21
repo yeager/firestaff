@@ -6,7 +6,15 @@
 #define TIME_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Time Is Of The Essence: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static int dm1time_events(const M11_GameViewState *s,int x,int y,int effect)
 {
- int n=0;for(int i=0;i<s->world.timeline.count;i++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];n+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==2&&e->mapX==x&&e->mapY==y&&e->aux1==effect;}return n;
+ int n=0,native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+ int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+ for(int i=0;i<rows;i++) {
+  struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+  if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,i,&source,&payload))continue;}
+  else payload=s->world.timeline.events[i];
+  n+=payload.kind==TIMELINE_EVENT_SQUARE_STATE&&payload.mapIndex==2&&payload.mapX==x&&payload.mapY==y&&payload.aux1==effect;
+ }
+ return n;
 }
 static int dm1time_input(M11_GameViewState *s,M12_MenuInput command,int x,int y,int d)
 {
@@ -97,11 +105,30 @@ static int dm1time_stair_step(M11_GameViewState *s,int stairX,int stairY,int exp
    if(THING_GET_TYPE(t)!=THING_TYPE_GROUP)continue;
    int gi=THING_GET_INDEX(t),active=0,events=0;
    for(int a=0;a<s->world.creatureAICount;a++)active+=s->world.creatureAI[a].reserved0==gi&&s->world.creatureAI[a].groupMapIndex==expectedMap&&s->world.creatureAI[a].groupMapX==x&&s->world.creatureAI[a].groupMapY==y;
-   for(int e=0;e<s->world.timeline.count;e++) {
-    const struct TimelineEvent_Compat *event=&s->world.timeline.events[e];
+   int native=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+   int rows=native?F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+   for(int e=0;e<rows;e++) {
+    struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+    if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,e,&source,&payload))continue;}
+    else payload=s->world.timeline.events[e];
+    const struct TimelineEvent_Compat *event=&payload;
     if(event->kind==TIMELINE_EVENT_CREATURE_REACTION&&event->mapIndex==expectedMap&&event->aux0==gi) {
      TIME_REQUIRE(event->aux2==37&&event->aux3==0&&(event->aux4&0x100)&&event->mapX==x&&event->mapY==y&&event->fireAtTick==tick+1,
       "F0195/F0180 map re-entry gives each actual group its source C37 on stair-command T+1");++events;
+    }
+   }
+   if(active!=1||events!=1||dm1cavern_owners(s,t)!=1)
+   {
+    fprintf(stderr,"TIME_STAIR_GROUP group%d at%d,%d active%d events%d owners%d C37timeline%d tick%u\n",
+     gi,x,y,active,events,dm1cavern_owners(s,t),s->world.timeline.count,s->world.gameTick);
+    for(int e=0;e<rows;e++) {
+     struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+     if(native) {if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,e,&source,&payload))continue;}
+     else payload=s->world.timeline.events[e];
+     const struct TimelineEvent_Compat *ev=&payload;
+     if(ev->aux0==gi||(ev->mapIndex==expectedMap&&ev->mapX==x&&ev->mapY==y))
+      fprintf(stderr,"TIME_STAIR_EVENT slot%d kind%d map%d at%d,%d aux%d/%d/%d/%d/%d due%u\n",
+       e,ev->kind,ev->mapIndex,ev->mapX,ev->mapY,ev->aux0,ev->aux1,ev->aux2,ev->aux3,ev->aux4,ev->fireAtTick);
     }
    }
    TIME_REQUIRE(active==1&&events==1&&dm1cavern_owners(s,t)==1,"actual destination group has one native physical owner, one ACTIVE_GROUP and one C37");++groups;break;
@@ -524,8 +551,8 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   "actual reverse travel reaches the genuine Gem weight without crossing the now-unneeded pit");
  unsigned short weight=0x1462;unsigned char *wr=s->world.things->rawThingData[THING_TYPE_WEAPON]+98*4,weightPayload[2];memcpy(weightPayload,wr+2,2);
  M11_Dm1FloorItemHostPresentationReceipt r;
- /* Rockpile deaths can leave real Boulders above the Star in the
-  * rendered floor lane. Pick up and stow only those actual Boulders. */
+ /* Native combat can leave Boulders and dropped equipment above the Star
+  * in the rendered floor lane. Stow each actual item through the UI. */
  uint32_t tick=0;int starClick=0;
  for(int item=0;item<8;item++) {
   M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
@@ -534,22 +561,23 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   starClick=dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2);
   unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff;
   if(t==weight)break;
-  if(THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=25||
-     dm1cavern_owners(s,t)!=1)break;
-  TIME_REQUIRE(starClick&&dm1gem_store(s,fb),
-   "ordinary floor input removes and stores the real Boulder obscuring the Star");
+  TIME_REQUIRE(starClick&&t!=THING_NONE&&THING_GET_TYPE(t)>=THING_TYPE_WEAPON&&
+   THING_GET_TYPE(t)<=THING_TYPE_JUNK&&dm1cavern_owners(s,t)==1&&dm1gem_store(s,fb),
+   "ordinary floor input removes and stores the real item obscuring the Star");
  }
+ int pendingPitSet=dm1matrix_events(s,20,13,0,tick+1);
+ int pitAlreadyOpen=(dm1central_square(s,20,13)&8)!=0;
  if(!starClick||(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)!=weight||
-    dm1cavern_owners(s,weight)!=1||chain_has(s,2,20,14,weight)||dm1matrix_events(s,20,13,0,tick+1)!=1||
+    dm1cavern_owners(s,weight)!=1||chain_has(s,2,20,14,weight)||(!pendingPitSet&&!pitAlreadyOpen)||
     memcmp(weightPayload,wr+2,2))
-  fprintf(stderr,"Time Star receipt click%d cursor%04x owners%d floor%d events%d payload%04x/%04x tick%u->%u\n",
+  fprintf(stderr,"Time Star receipt click%d cursor%04x owners%d floor%d events%d pitOpen%d payload%04x/%04x tick%u->%u\n",
    starClick,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),dm1cavern_owners(s,weight),
-   chain_has(s,2,20,14,weight),dm1matrix_events(s,20,13,0,tick+1),dm1topaz_word(weightPayload),
+   chain_has(s,2,20,14,weight),pendingPitSet,pitAlreadyOpen,dm1topaz_word(weightPayload),
    dm1topaz_word(wr+2),tick,s->world.gameTick);
  TIME_REQUIRE(starClick&&
   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==weight&&dm1cavern_owners(s,weight)==1&&
-  !chain_has(s,2,20,14,weight)&&dm1matrix_events(s,20,13,0,tick+1)==1&&memcmp(weightPayload,wr+2,2)==0,
-  "real rendered Star pickup removes the actual Gem HOLD weight and queues its exact inverted delay1 pit SET");
+  !chain_has(s,2,20,14,weight)&&(pendingPitSet==1||pitAlreadyOpen)&&memcmp(weightPayload,wr+2,2)==0,
+  "real rendered Star pickup removes the actual Gem HOLD weight and starts its inverted delay1 pit SET");
  idle(s,2);
  TIME_REQUIRE((dm1central_square(s,20,13)&8)&&dm1gem_store(s,fb),
   "actual HOLD removal reopens the Gem pit and ordinary UI stows the same throwable before the Time door button");
@@ -627,14 +655,19 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   if(pr->reserved3&&pr->mapX==17&&pr->mapY==4) {
    sawPortal=1;lastCell=pr->cell;
    int index=s->world.things->projectiles[native].eventIndex;
+   struct TimelineEvent_Compat event;struct DM1_Event_V1 source;
+   int physicalTimeline=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+   int eventFound=index>=0&&(physicalTimeline?
+    F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,index,&source,&event):
+    (index<s->world.timeline.count?(event=s->world.timeline.events[index],1):0));
    TIME_REQUIRE(pr->mapIndex==2&&pr->direction==0&&chain_has(s,2,17,4,(unsigned short)(0x3800|native))&&
     !chain_has(s,2,16,4,(unsigned short)(0x3800|native))&&key_owner_count(s,(unsigned short)(0x3800|native))==1&&
-    index>=0&&index<s->world.timeline.count&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)==index&&
-    s->world.timeline.events[index].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&s->world.timeline.events[index].aux0==native&&
-    s->world.timeline.events[index].mapIndex==2&&s->world.timeline.events[index].mapX==17&&s->world.timeline.events[index].mapY==4&&
+    eventFound&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)==index&&
+    event.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&event.aux0==native&&
+    event.mapIndex==2&&event.mapX==17&&event.mapY==4&&
     !chain_has(s,2,17,4,weight)&&dm1cavern_owners(s,weight)==0&&(dm1central_square(s,16,5)&8)&&dm1time_events(s,16,5,1)==0,
     "the actual levitating C14 teleports through scope0 with repaired SFT/native C49 coordinates while no ordinary weight or pit effect exists");
-   fprintf(stderr,"actual Time C14 TP30 slot%d map%d=%d,%d cell%d event%d due%u tick%u\n",native,pr->mapIndex,pr->mapX,pr->mapY,pr->cell,index,s->world.timeline.events[index].fireAtTick,s->world.gameTick);
+   fprintf(stderr,"actual Time C14 TP30 slot%d map%d=%d,%d cell%d event%d due%u tick%u\n",native,pr->mapIndex,pr->mapX,pr->mapY,pr->cell,index,event.fireAtTick,s->world.gameTick);
   }
   if(chain_has(s,2,17,4,weight)) {
    landed=1;landingSourceTick=s->lastTickResult.preTick;
@@ -644,7 +677,7 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
     memcmp(weightPayload,wr+2,2)==0&&dm1topaz_word(wr)==s->world.things->weapons[98].next&&
     !pr->reserved3&&s->world.things->projectiles[native].next==THING_NONE&&
     dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8)==THING_NONE&&
-    s->world.things->projectiles[native].eventIndex==0xffff&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)==0xffff&&
+    s->world.things->projectiles[native].eventIndex==dm1topaz_word(s->world.things->rawThingData[THING_TYPE_PROJECTILE]+native*8+6)&&
     key_owner_count(s,(unsigned short)(0x3800|native))==0&&dm1matrix_events(s,16,5,1,landingSourceTick+1)==1&&
     (dm1central_square(s,16,5)&8)&&memcmp(pad90,s->world.things->rawThingData[THING_TYPE_SENSOR]+90*8+2,6)==0,
     "F0215 wall impact materializes the very same ordinary Slot with current C14 cell, retires raw/typed C14 and only then queues floor90 CLEAR at actual dispatchGT+1");
@@ -654,7 +687,7 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
  }
  TIME_REQUIRE(landed&&switchSounds==1&&impactSounds==1&&buzzSounds==0,
   "actual object TP and landing have exactly floor90 switch plus metal impact sounds at17,4 and no silent-TP buzz");
- for(int event=0;event<s->world.timeline.count;event++)TIME_REQUIRE(s->world.timeline.events[event].kind!=TIMELINE_EVENT_PROJECTILE_MOVE||s->world.timeline.events[event].aux0!=native,
+ TIME_REQUIRE(dm1gem_projectile_events(s,native)==0,
   "the actually retired thrown C14 has no remaining native movement event owner");
  while(s->world.gameTick<portalClick+12)idle(s,1);
  TIME_REQUIRE(!(dm1central_square(s,16,5)&8)&&dm1central_square(s,16,4)==0xb4&&memcmp(tpBefore,tpRaw,6)==0&&

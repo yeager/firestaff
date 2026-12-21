@@ -14,6 +14,14 @@ static const int dm1prisoner_residents[4]={33,34,36,37};
 static struct { unsigned short hp[4];int count,deaths;unsigned short possessions[64];int possessionCount; } dm1prisoner_ledger[4];
 static int dm1prisoner_ledger_active;
 static int dm1prisoner_vi_prepared,dm1prisoner_vi_drunk;
+/* ReDMCSB CLIKMENU.C F0366 admits an open/imaginary fake wall. The
+ * prisoner release opens map3 (6,5); F0702 still validates each edge. */
+static int dm1prisoner_source_floor(unsigned char square)
+{
+ int element=square>>5;
+ return element==DUNGEON_ELEMENT_CORRIDOR||element==DUNGEON_ELEMENT_DOOR||
+  (element==DUNGEON_ELEMENT_FAKEWALL&&(square&5)!=0);
+}
 static int dm1fd_normal_katana_once(M11_GameViewState *,unsigned char *,int,int *);
 static int dm1prisoner_resident_lifetimes(M11_GameViewState *s)
 {
@@ -111,7 +119,7 @@ static void dm1prisoner_vi_initial_diagnostic(M11_GameViewState *s,const char *w
    payload&127,wand->type,(payload>>10)&15,wand->chargeCount,payload,typedPayload,
    dm1topaz_word(raw),wand->next,dm1cavern_owners(s,0x143d),s->world.gameTick);
  }
- dm1p_frontier(s,4,3,1);
+ dm1p_frontier(s,3,3,1);
  /* The bounded frontier helper prints nearby groups. Preserve all current
   * map3 group poses as well, so distance is attributable to real owners. */
  for(int group=0;group<s->world.things->groupCount;group++)if(s->world.things->groups[group].health[0]){
@@ -135,7 +143,7 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
 {
  dm1prisoner_vi_initial_diagnostic(s,"before onward checkpoint edges");
  if(!pose(s,3,0,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
- for(int step=0;step<4;step++){
+ for(int step=0;step<3;step++){
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
   int gated=dm1cavern_wait_step_gate(s);
   int receipts=dm1prisoner_tail_events(s,cursor);
@@ -155,7 +163,7 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
      !pose(s,3,x,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
  }
- return pose(s,3,4,3,1);
+ return pose(s,3,3,3,1);
 }
 static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t cursor)
 {
@@ -164,7 +172,7 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
  fprintf(stderr,"PRISONER finite Vi actual phase result%d nearest%d cooldown%u HP%u/%u/%u T%u\n",
   accepted,nearest,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,
   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
- return accepted&&receipts&&pose(s,3,4,3,1)&&nearest>=4&&
+ return accepted&&receipts&&pose(s,3,3,3,1)&&nearest>=4&&
   dm1cavern_owners(s,0x2015)==1&&dm1cavern_owners(s,dm1g3_original_katana)==1&&
   dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s);
 }
@@ -175,9 +183,9 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
 static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb)
 {
     uint64_t phaseCursor;
-    dm1prisoner_vi_initial_diagnostic(s,"at chosen4,3,E before brew guard");
-    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,4,3,1)&&
-        dm1wt_nearest(s,4,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
+    dm1prisoner_vi_initial_diagnostic(s,"at chosen3,3,E before brew guard");
+    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,3,3,1)&&
+        dm1wt_nearest(s,3,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
         s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==(dm1g3_original_katana&0x3fff)&&
@@ -455,8 +463,7 @@ static int dm1prisoner_adjacent_path(M11_GameViewState *s,int gi,M12_MenuInput *
       edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
    int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection&3;
    if(nx<0||ny<0||nx>=32||ny>=32||dm1m3_group(s,nx,ny)>=0)continue;
-   int element=dm1m3_square(s,nx,ny)>>5;
-   if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+   if(!dm1prisoner_source_floor(dm1m3_square(s,nx,ny)))continue;
    int next=(nx*32+ny)*4+nd;if(parent[next]>=0)continue;
    parent[next]=node;first[next]=node==start?inputs[k]:first[node];queue[tail++]=next;
   }
@@ -534,19 +541,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    }
   }
   if(!(decision%16))fprintf(stderr,"PRISONER combat decision%d group%d at%d,%d range%d party%d,%d cooldown%u HP%u/%u/%u T%u\n",decision,gi,gx,gy,distance,px,py,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
-  if(distance>1){
-   M12_MenuInput toward;int nx=-1,ny=-1;
-   if(dm1prisoner_adjacent_path(s,gi,&toward,&nx,&ny)){
-    uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t tick=s->world.gameTick;
-    int moved=M11_GameView_HandleInput(s,toward);int receipts=dm1prisoner_tail_events(s,cursor);
-    dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual BFS approach",moved,nx,ny);
-    if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
-       s->world.party.mapX!=nx||s->world.party.mapY!=ny||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))
-     PRISONER_COMBAT_FAIL("BFS approach input/pose/ledger");
-    continue;
-   }
-  }
-  int ready=!s->actionDisabledTicks[1]&&s->world.party.champions[1].stamina.current>=s->world.party.champions[1].stamina.maximum/8;
+  int ready=!s->actionDisabledTicks[1];
   /* CHAMPION.C F0331:2362-2412 recovers source stamina through real
    * time/food/water; moving every decision spends the recovery again.
    * Current separation is an observation, never a promise of AI safety. */
@@ -613,6 +608,18 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    retreat=0; /* The observed current separation fulfilled this preference. */
    continue; /* Requery all paths, owners and threats next decision. */
   }
+  if(ready&&distance>1){
+   M12_MenuInput toward;int nx=-1,ny=-1;
+   if(dm1prisoner_adjacent_path(s,gi,&toward,&nx,&ny)){
+    uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t tick=s->world.gameTick;
+    int moved=M11_GameView_HandleInput(s,toward);int receipts=dm1prisoner_tail_events(s,cursor);
+    dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual BFS approach",moved,nx,ny);
+    if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
+       s->world.party.mapX!=nx||s->world.party.mapY!=ny||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))
+     PRISONER_COMBAT_FAIL("BFS approach input/pose/ledger");
+    continue;
+   }
+  }
   if(distance==1&&!dm1prisoner_drink_finite_vi(s,fb))PRISONER_COMBAT_FAIL("finite prepared Vi drink");
   if(distance==1&&ready&&!retreat){
    int face=gx>px?1:gx<px?3:gy>py?2:0;
@@ -652,7 +659,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    int x=edge.newMapX,y=edge.newMapY;
    if(x<0||y<0||x>=32||y>=32||dm1m3_group(s,x,y)>=0)continue;
    unsigned square=dm1m3_square(s,x,y);int element=square>>5;
-   if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+   if(!dm1prisoner_source_floor(square))continue;
    int otherNearest=64;
    for(int group=0;group<s->world.things->groupCount;group++)if(group!=gi&&s->world.things->groups[group].health[0]){
     int ox,oy;if(locate_group(s,group,&ox,&oy,NULL)==3){int range=abs(ox-x)+abs(oy-y);if(range<otherNearest)otherNearest=range;}
@@ -672,8 +679,8 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
      if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&copy,moves[next],&beyond)||beyond.resultCode!=MOVE_OK||beyond.newMapIndex!=3)continue;
      int nx=beyond.newMapX,ny=beyond.newMapY;
      if(nx<0||ny<0||nx>=32||ny>=32||(nx==px&&ny==py)||dm1m3_group(s,nx,ny)>=0)continue;
-     unsigned tile=dm1m3_square(s,nx,ny);int kind=tile>>5;
-     if((kind==DUNGEON_ELEMENT_CORRIDOR||kind==DUNGEON_ELEMENT_DOOR)&&dm1wt_nearest(s,nx,ny)>=2)outlets++;
+     unsigned tile=dm1m3_square(s,nx,ny);
+     if(dm1prisoner_source_floor(tile)&&dm1wt_nearest(s,nx,ny)>=2)outlets++;
     }
     int riskCost=score+outlets*64;
     if(x==preparedX&&y==preparedY)riskCost+=1000;
@@ -817,7 +824,11 @@ static int dm1prisoner_blocked_waypoint_edge(M11_GameViewState *s,unsigned char 
   * not a reward for fleeing indefinitely into a distant dead end. */
  if(attempt>=3){
   int blocker=-1,bestDistance=100000;
-  for(int n=0;n<4;n++){
+  int occupant=dm1m3_group(s,goalX,goalY);
+  for(int n=0;n<4;n++)if(occupant==dm1prisoner_residents[n]&&
+      s->world.things->groups[occupant].health[0])blocker=occupant;
+  if(blocker>=0){int x,y;if(locate_group(s,blocker,&x,&y,NULL)!=3)return 0;bestDistance=abs(x-px)+abs(y-py);}
+  for(int n=0;blocker<0&&n<4;n++){
    int gi=dm1prisoner_residents[n],gx,gy;
    if(!s->world.things->groups[gi].health[0])continue;
    if(locate_group(s,gi,&gx,&gy,NULL)!=3)return 0;
@@ -846,7 +857,7 @@ static int dm1prisoner_blocked_waypoint_edge(M11_GameViewState *s,unsigned char 
     if(nx<0||ny<0||nx>=width||ny>=height||distance[nx][ny]>=0)continue;
     unsigned square=dm1m3_square(s,nx,ny);int element=square>>5;
     if(element==DUNGEON_ELEMENT_DOOR)fprintf(stderr,"PRISONER geodesic admitted source MOVE_OK door%d,%d state%d T%u\n",nx,ny,square&7,s->world.gameTick);
-    if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+    if(!dm1prisoner_source_floor(square))continue;
     distance[nx][ny]=distance[x][y]+1;queue[tail++]=ny*32+nx;
    }
   }
@@ -866,7 +877,7 @@ static int dm1prisoner_blocked_waypoint_edge(M11_GameViewState *s,unsigned char 
     if(nx<0||ny<0||nx>=width||ny>=height||parent[nx][ny]>=0||dm1m3_group(s,nx,ny)>=0||dm1wt_nearest(s,nx,ny)<2)continue;
     unsigned square=dm1m3_square(s,nx,ny);int element=square>>5;
     if(element==DUNGEON_ELEMENT_DOOR)fprintf(stderr,"PRISONER geodesic admitted source MOVE_OK door%d,%d state%d T%u\n",nx,ny,square&7,s->world.gameTick);
-    if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+    if(!dm1prisoner_source_floor(square))continue;
     parent[nx][ny]=node;first[nx][ny]=(x==px&&y==py)?k:first[x][y];queue[tail++]=ny*32+nx;
    }
   }
@@ -898,8 +909,7 @@ static int dm1prisoner_blocked_waypoint_edge(M11_GameViewState *s,unsigned char 
   int occupant=dm1m3_group(s,x,y),nearest=dm1wt_nearest(s,x,y);
   fprintf(stderr,"PRISONER blocked candidate%d at%d,%d element%d doorState%d occupant%d nearest%d\n",
    k,x,y,element,square&7,occupant,nearest);
-  if(occupant>=0||(element!=DUNGEON_ELEMENT_CORRIDOR&&
-     element!=DUNGEON_ELEMENT_DOOR))continue;
+  if(occupant>=0||!dm1prisoner_source_floor(square))continue;
   /* Do not approach any live group while already in contact. A genuine
    * free sidestep is permitted when no distance-increasing retreat exists. */
   if(currentNearest<=2&&nearest<currentNearest)continue;
@@ -1065,8 +1075,8 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
   fprintf(stderr,"PRISONER south actual blocked stair decision%d attempt%d party%d,%d nearest%d HP%u/%u/%u T%u\n",
    decision,blockedAttempts+1,x,y,nearest,s->world.party.champions[0].hp.current,
    s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
-  /* The shared frontier/combat controller admits only actual free source
-   * corridors/doors, retaining the original closed shortcut fakewall. */
+  /* The shared frontier/combat controller admits actual source-open floor
+   * cells, including the opened trick wall, after every AI phase. */
   if(++blockedAttempts>32||!dm1prisoner_blocked_waypoint_edge(s,fb,6,6,1,tailVisits,blockedAttempts)||
      !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)){
    dm1p_frontier(s,6,6,1);return 0;

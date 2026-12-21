@@ -61,6 +61,17 @@ typedef struct DM1V1CeilingPitViewportRectPc34 {
     int height;
 } DM1V1CeilingPitViewportRectPc34;
 
+typedef struct DM1V1CeilingPitNativeRoutePc34 {
+    int graphic;
+    int zone;
+    int flip;
+    DM1V1CeilingPitViewportRectPc34 rect;
+} DM1V1CeilingPitNativeRoutePc34;
+
+/* I34E uses MEDIA720, with native C696 anchors and bitmap dimensions. */
+int dm1_v1_ceiling_pit_native_pc34_route(
+    int relForward, int relSide, DM1V1CeilingPitNativeRoutePc34 *out);
+
 /* F0112's numeric graphic and zone ids overlap between the MEDIA508 and
  * MEDIA720 families.  Callers that render D1/D0 must identify the decoded
  * media family; inferring it from an overlapping (graphic, zone) pair would

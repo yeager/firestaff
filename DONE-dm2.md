@@ -2201,8 +2201,10 @@ They retain hand and original-chain postconditions; placement is exercised
 from the original adjacent pose. The Macintosh linked-chain fixture verifies
 that the old map-10 `(4,8)` facing-south click cannot reach tail `0xe813`,
 then picks it from passable `(3,9)` facing east and checks the middle-chain
-cut. The DOS large-pile water fixture still passes from its admitted east
-pose. These tests do not establish the creature occupancy gate, every pile
+cut. The DOS large-pile water fixture now asserts that its clicked original
+item is non-head, and verifies that the predecessor bypasses it while the
+tile head stays unchanged and the detached item ends its chain. This passes
+from the admitted east pose. These tests do not establish the creature occupancy gate, every pile
 pixel overlap, natural navigation or all editions.
 
 ## DM2 DOS floor-item creature admission (2026-12-19)
@@ -2360,8 +2362,11 @@ DOS floor placement now clears only the cursor after appending the held
 record to the floor chain. The original-media New Game pickup and placement
 test checks the resulting floor record, empty cursor, and an occupied,
 different active hand slot in both the runtime and session snapshot. This
-covers the tested placement path; failed-placement rollback remains
-unverified.
+covers the tested placement path. The same test now finds an original map-9
+floor/wall boundary and rejects a front-floor placement into the wall. Both
+DOS EN and FR media preserve the detached cursor item, target tile head,
+occupied action hand and session snapshot. This exercises pre-mutation
+rejection; rollback after a partially applied append remains unverified.
 
 DOS alcove and keyhole item transfers likewise change only the cursor. The
 original-media wall test places and retrieves an alcove item through M11 and
@@ -2860,3 +2865,25 @@ The overlay checker phase now uses the source button-group anchor. A local origi
 ## FM Towns active HUD arrows (2026-12-21)
 
 The Towns HUD command plan retains its native layout receipt after adding arrow commands. Original-media checks verify the active source fields and 655 changed pixels in the selected arrow. Full-frame parity remains open.
+
+## DOS alcove item placement (2026-12-21)
+
+SKProject `SKWIN/SkWinCore.cpp:23846-23970` applies each alcove slot's
+horizontal and vertical displacement twice before stretching the item image.
+The displacement pairs come from `SKWIN/skval1.h:25-28`. Firestaff now uses
+those pairs for slots 2 through 13. At authentic DOS map 7 party pose
+`(21,8,west)`, the indexed dungeon viewport hash changes from `1593cddf` to
+`be143762`; a focused real-media regression locks the new output. The DOS
+start-corridor occlusion and wall-ornament tests pass. The hash proves a
+Firestaff rendering change at an authentic pose, not original DOS pixel
+parity. The photographed later dungeon artifact remains unlocalized.
+
+The DOS EN and FR door/alcove real-media tests now pass after separating
+alcove click and inventory assertions from viewport pixels. Their first
+candidate can be source-clipped, so the map-7 test owns the positive visual
+regression. This restores transaction coverage without claiming that every
+placed alcove item is visible.
+
+## Four-champion HUD command capacity (2026-12-21)
+
+The HUD command plan can hold all four champions, a selection and aura, and six arrows. A local original-media check consumed 25/25 commands for a four-living-champion scenario.

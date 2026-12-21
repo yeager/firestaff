@@ -41620,11 +41620,17 @@ int M11_GameView_StartIigs(M11_GameViewState* state,
     if (!F0882G_WORLD_InitFromIigsDungeonDatBuffer_Compat(expanded,
             (int)expandedSize, iigsRandomSeed, metadata.creature_info, 27U,
             &state->world)) goto cleanup;
-    /* Both IIGS source revisions share the authenticated graphics bank. The
-     * source MEDIA278/346 policy is shared too: C009 has no later numeric
-     * override and C005 uses the corrected party-type operand. */
+    /* Both IIGS revisions share the graphics bank, but ReDMCSB MOVESENS.C
+     * F0276:1722-1727 selects C009's version limit from the program's
+     * MEDIA337 (G20) or MEDIA342 (G21) branch. C005 still shares its
+     * corrected party-type operand. */
     m11_bind_dm1_sensor_edition_policy(
         state, "1045a36952e64eb2bc7b4c7b2965b112");
+    failureStage = "sensor-policy";
+    if (!state->world.dungeon->dm1SensorEditionPolicyBound ||
+        !state->world.dungeon->dm1SensorFloorC009Supported) goto cleanup;
+    state->world.dungeon->dm1SensorFloorC009VersionLimit =
+        (int)metadata.program_version;
     state->active = 1;
     failureStage = "font-bind";
     if (!F0506_DUNGEON_ReserveFreshPc34Pools_Compat(state->world.dungeon,
@@ -48221,6 +48227,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     if (m11_native_input_blocked(state)) return 0;
     struct PartyState_Compat beforeParty;
     struct Dm1V1MovementPipelinePc34Compat beforePipeline;
+    DM1PitHopSourceContext_Compat pitContext;
+    DM1RuntimeContext_Compat pitRuntime;
     int pipelineProcessed;
     int phaseEnded;
     if (!state || !state->active) {
@@ -48236,11 +48244,20 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_dm1_refresh_carried_loads(state);
     beforeParty = state->world.party;
     beforePipeline = state->dm1V1MovementPipeline;
+    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
+        return 0;
+    memset(&pitContext, 0, sizeof(pitContext));
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        m11_source_runtime_context(state, &pitRuntime);
+        pitContext.world = &state->world;
+        pitContext.result = &state->lastTickResult;
+        pitContext.runtimeContext = &pitRuntime;
+        state->dm1V1MovementPipeline.pitEffect = F0899_ORCH_ApplySourcePitHop_Compat;
+        state->dm1V1MovementPipeline.pitEffectContext = &pitContext;
+    }
     memset(&state->lastDm1V1MovementPipelineResult, 0,
            sizeof(state->lastDm1V1MovementPipelineResult));
 
-    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
-        return 0;
     int footwearIcons[CHAMPION_MAX_PARTY];
     for (int c = 0; c < CHAMPION_MAX_PARTY; ++c) {
         int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
@@ -48262,6 +48279,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             m11_dm1_english_input_identity(state) && state->dm1RawKeyboard.discard
                 ? m11_raw_keyboard_discard_sink : NULL, state,
             &state->lastDm1V1MovementPipelineResult);
+    state->dm1V1MovementPipeline.pitEffect = NULL;
+    state->dm1V1MovementPipeline.pitEffectContext = NULL;
     if (!pipelineProcessed) {
         m11_set_status(state, actionLabel, "PIPELINE REJECTED");
         m11_publish_dm1_v1_movement_outcome(state);
@@ -67131,7 +67150,17 @@ static int m11_draw_dm1_media009_stairs(
     down = !dm1_v1_stairs_square_is_up_pc34(square);
     if (dm1_v1_stairs_front_facing_pc34(square,state->world.party.direction)) {
         if (!forward) {
-            if (!side) return 0;
+            if (!side) {
+                /* F0127:8244-8258 draws the current square's front stairs
+                 * as a left native bitmap and its mirrored right half. */
+                unsigned int graphic = 90u + (unsigned)wallSet * 18u +
+                    6u + (unsigned)down * 7u;
+                int left = m11_dm1_media009_blit(state, graphic,
+                    front[down][9](), 0, framebuffer, fbW, fbH);
+                int right = m11_dm1_media009_blit(state, graphic,
+                    front[down][10](), 1, framebuffer, fbW, fbH);
+                return left && right;
+            }
             index = side < 0 ? 9 : 10;
             member = 6;
         } else {
@@ -68727,6 +68756,25 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
                         framebuffer[fy * fbW + fx] = pixel;
                 }
             }
+            return;
+        }
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            DM1V1CeilingPitNativeRoutePc34 native;
+            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
+                return;
+            /* I34E uses MEDIA720, not the MEDIA508 C063/C862 family.
+             * F0112 delegates to F0104/F0105 with the native bitmap size. */
+            blit.graphicIndex = native.graphic;
+            blit.srcX = blit.srcY = 0;
+            blit.dstX = native.rect.x;
+            blit.dstY = native.rect.y;
+            blit.width = native.rect.width;
+            blit.height = native.rect.height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(
+                state, framebuffer, fbW, fbH, &blit,
+                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
+                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
             return;
         }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
@@ -71281,6 +71329,33 @@ static void m11_draw_dm1_stairs(const M11_GameViewState* state,
                 (void)m11_draw_dm1_media009_stairs(state,framebuffer,fbW,fbH,
                                                    forward,side,cell.square);
             }
+        }
+        return;
+    }
+    if (onlyRelForward == 0 && onlyRelSide == 0 &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        M11_ViewportCell cell;
+        if (!m11_sample_viewport_cell(state, 0, 0, &cell) || !cell.valid ||
+            cell.elementType != DUNGEON_ELEMENT_STAIRS ||
+            !dm1_v1_stairs_front_facing_pc34(cell.square,
+                state->world.party.direction)) return;
+        /* F0127:8244-8258 draws both halves of a front stair under the
+         * party. The D0L/R plans supply its zones, not neighboring cells. */
+        for (int side = -1; side <= 1; side += 2) {
+            DM1_StairsRenderPlanPc34 plan;
+            M11_DM1ZoneBlit blit;
+            const DM1_StairsBlitPc34* source;
+            if (!dm1_v1_stairs_render_plan_for_facing_pc34(0, side, 1, &plan))
+                continue;
+            source = dm1_v1_stairs_square_is_up_pc34(cell.square)
+                ? &plan.upBlit : &plan.downBlit;
+            blit.graphicIndex = source->graphicIndex;
+            blit.srcX = source->srcX; blit.srcY = source->srcY;
+            blit.dstX = source->dstX; blit.dstY = source->dstY;
+            blit.width = source->width; blit.height = source->height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW,
+                fbH, &blit, DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34,
+                side > 0 ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
         }
         return;
     }
@@ -84104,6 +84179,9 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
     struct MovementResult_Compat move;
     struct PartyState_Compat movedParty;
     struct PostMoveResolution_Compat postMove;
+    DM1PitHopSourceContext_Compat pitContext;
+    DM1RuntimeContext_Compat pitRuntime;
+    int nativePit;
     unsigned char frontSquare;
     int dx;
     int dy;
@@ -84162,9 +84240,19 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
     movedParty.direction = move.newDirection;
     movedParty.mapIndex = move.newMapIndex;
     memset(&postMove, 0, sizeof(postMove));
-    (void)F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+    nativePit = F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
+    memset(&pitContext, 0, sizeof(pitContext));
+    if (nativePit) {
+        m11_source_runtime_context(state, &pitRuntime);
+        pitContext.world = &state->world;
+        pitContext.result = &state->lastTickResult;
+        pitContext.runtimeContext = &pitRuntime;
+        pitContext.ropePending = 1;
+    }
+    if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
         state->world.dungeon, state->world.things, &movedParty,
-        state->world.gameTick, &postMove);
+        state->world.gameTick, nativePit ? F0899_ORCH_ApplySourcePitHop_Compat : NULL,
+        &pitContext, &postMove)) return 0;
 
     state->world.party.mapX = postMove.finalMapX;
     state->world.party.mapY = postMove.finalMapY;
@@ -84177,12 +84265,9 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
         movedParty.mapIndex != postMove.finalMapIndex)
         m11_dm1_wire_current_map_alcove_list(state,
                                              postMove.finalMapIndex);
-    /* MOVESENS.C F0267:579-606 keeps G0402 active across the pit transfer.
-     * Its rope branch does not apply the generic 20-point fall damage; every
-     * living champion instead pays ((Load * 25) / F0309(MaxLoad)) + 1
-     * stamina. F0704 still owns the authentic destination/chain traversal,
-     * but its generic damage receipt must not leak into this action route. */
-    for (i = 0; i < state->world.party.championCount &&
+    /* Legacy worlds keep the prior stamina handling. Native F0267 applies
+     * rope cost on the first pit hop inside F0899. */
+    for (i = 0; !nativePit && i < state->world.party.championCount &&
                 i < CHAMPION_MAX_PARTY; ++i) {
         struct ChampionState_Compat* champion =
             &state->world.party.champions[i];

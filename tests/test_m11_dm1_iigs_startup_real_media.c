@@ -1423,11 +1423,12 @@ static int check_native_hoc_stair_torch(const char *root, int version,
     memset(frame, 0, (size_t)M11_FB_WIDTH * M11_FB_HEIGHT);
     M11_GameView_Draw(view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
     {
-        /* ReDMCSB DUNVIEW.C F0107 draws the current local HoC wall ornament
-         * after the D1C wall. G0194 selects its native coordinate set; D1C
+        /* ReDMCSB DUNGEON.C F0172 lets the later sensor on this wall face
+         * replace the earlier ornament ordinal. The storage sensor's ordinal
+         * 8 is visible here; G0194 selects its native coordinate set and D1C
          * advances to the second bitmap in the pair, with C10 transparent.
          * Compare every opaque original GRAPHICS.GAME pixel at the G0205 box. */
-        const int globalOrnament = view->wallOrnamentIndices[0][6];
+        const int globalOrnament = view->wallOrnamentIndices[0][7];
         const DM1_V1_IigsMetadata* metadata =
             &view->dm1IigsInstallation.metadata;
         const unsigned graphic = 121u + (unsigned)globalOrnament * 2u + 1u;
@@ -1442,8 +1443,8 @@ static int check_native_hoc_stair_torch(const char *root, int version,
          * two creature-type bytes. The authenticated 2.0 and 2.1
          * GAME bodies both contain ... 26 2e ... at the seventh/eighth local
          * slots, so reject a plausible but misaligned ornament cache too. */
-        REQUIRE_TORCH(globalOrnament == 38 &&
-            view->wallOrnamentIndices[0][7] == 46,
+        REQUIRE_TORCH(view->wallOrnamentIndices[0][6] == 38 &&
+            globalOrnament == 46,
             "native HoC wall ornament cache matches original Map 1 metadata bytes");
         coordinates = metadata->wall_frames[
             metadata->wall_coordinate_sets[globalOrnament]][12];
@@ -2327,6 +2328,11 @@ static int check_session(const char *root, int version, const char *owner) {
             strcmp(view->dm1IigsInstallation.program_path,expected)==0 &&
             asset_file_matches_md5(expected,version==20 ? "51b9d22c7418651ee49ad77f37c80a3c" :
                 "eccc49e7b29ee233cfb10615e8ec86f3"),"startup retains exact original program owner");
+        REQUIRE(view->world.dungeon->dm1SensorEditionPolicyBound &&
+            view->world.dungeon->dm1SensorFloorC009Supported &&
+            view->world.dungeon->dm1SensorFloorC009VersionLimit==version &&
+            view->world.dungeon->dm1SensorFloorC005PartyTypeFix,
+            "native IIGS C009 version limit follows authenticated G20/G21 program");
         REQUIRE(snprintf(expected,sizeof(expected),"%s::SYSTEM/START",owner)<(int)sizeof(expected) &&
             strcmp(view->dm1IigsInstallation.start_path,expected)==0 &&
             asset_file_matches_md5(expected,"3bcae225346ac24fb1975aa6d93f0fa6"),"startup retains exact original SYSTEM/START owner");

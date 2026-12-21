@@ -54,7 +54,12 @@ static int dm1west_door59(M11_GameViewState *s,unsigned char *fb)
 }
 static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
 {
- static const int heroes[3]={1,2,0};
+ int front=1;
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+    s->world.party.champions[1].hp.current<32&&
+    s->world.party.champions[0].hp.current>s->world.party.champions[1].hp.current)
+  front=0;
+ int heroes[3]={front,2,1-front};
  int targets[3]={0,3,2};
  /* Finish the real C33 leave-icon command left by the preceding button
   * click before starting the next source F0070 drag. */
@@ -107,8 +112,8 @@ static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
    "actual tactical cells and individual directions exactly match independent source F0070 without direct state writes");
   (void)M11_GameView_HandlePointerMove(s,225,32);
  }
- WEST_FOOD_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
-  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==targets[0]&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
+ WEST_FOOD_REQUIRE(((s->world.party.champions[front].cell+4-s->world.party.direction)&3)==targets[0]&&
+  ((s->world.party.champions[1-front].cell+4-s->world.party.direction)&3)==targets[2]&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
   "genuine pointer input puts the selected living champion in the threatened front cell");
  return 1;
 }
@@ -128,13 +133,13 @@ static int dm1west_first_free_group(M11_GameViewState *s)
 static int dm1west_observe_generator_birth(M11_GameViewState *s)
 {
  if(!dm1west_generator_armed||dm1west_generator_proved)return 1;
- int queued=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==10&&e->mapY==17&&e->aux0==5&&e->aux1==0&&e->cell==0&&e->fireAtTick==dm1west_generator_due;}
+ int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==3&&e.mapX==10&&e.mapY==17&&e.aux0==5&&e.aux1==0&&e.cell==0&&e.fireAtTick==dm1west_generator_due;}
  if(queued)return 1;
  int gi=dm1west_generated_index,x,y;unsigned cells;const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];const unsigned char *r=s->world.things->rawThingData[4]+gi*16;
  WEST_FOOD_REQUIRE(s->world.gameTick==dm1west_generator_due+1&&g->creatureType==15&&g->count==1&&((dm1topaz_word(r+14)>>5)&3)==1&&g->health[0]>0&&g->health[1]>0&&!g->health[2]&&!g->health[3]&&g->slot==THING_ENDOFLIST&&locate_group(s,gi,&x,&y,&cells)==3&&x==10&&y==17&&dm1m3_live(s,gi),"the actual named C05 dispatch creates precisely the previously first-free native C04 as a source-owned two-Worm group on generator122's real square");
  dm1west_generator_proved=1;
  fprintf(stderr,"WESTBIRTH C05due%u actualPost%u nativeFirstFree%d createdC04%d pose%d,%d type%d rawCount%d active%d HP%u/%u/%u/%u Next%04x/%04x Slot%04x/%04x owners%d\n",dm1west_generator_due,s->world.gameTick,gi,gi,x,y,g->creatureType,(dm1topaz_word(r+14)>>5)&3,g->count+1,g->health[0],g->health[1],g->health[2],g->health[3],g->next,dm1topaz_word(r),g->slot,dm1topaz_word(r+2),key_owner_count(s,(unsigned short)(0x1000|gi)));
- for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];if(e->mapIndex==3&&((e->mapX==10&&e->mapY==17)||e->aux0==122||e->aux1==122||e->aux2==122))fprintf(stderr,"WESTBIRTH nativePending kind%d due%u xy%d,%d cell%d aux%d/%d/%d/%d/%d\n",e->kind,e->fireAtTick,e->mapX,e->mapY,e->cell,e->aux0,e->aux1,e->aux2,e->aux3,e->aux4);}
+ for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e)&&e.mapIndex==3&&((e.mapX==10&&e.mapY==17)||e.aux0==122||e.aux1==122||e.aux2==122))fprintf(stderr,"WESTBIRTH nativePending kind%d due%u xy%d,%d cell%d aux%d/%d/%d/%d/%d\n",e.kind,e.fireAtTick,e.mapX,e.mapY,e.cell,e.aux0,e.aux1,e.aux2,e.aux3,e.aux4);}
  return 1;
 }
 static int dm1west_observed_step_gate(M11_GameViewState *s)
@@ -170,7 +175,7 @@ static int dm1west_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d
   if(!dm1west_generator_armed&&(oldX!=12||oldY!=11)&&s->world.party.mapX==12&&s->world.party.mapY==11) {
    const struct DungeonSensor_Compat *plate=&s->world.things->sensors[129],*generator=&s->world.things->sensors[122];int events=0;
    WEST_FOOD_REQUIRE(freeGroup>=0&&s->world.gameTick==commandTick+1&&chain_has(s,3,12,11,0x0c81)&&plate->sensorType==3&&plate->sensorData==0&&plate->effect==0&&plate->value==1&&plate->targetMapX==10&&plate->targetMapY==17&&chain_has(s,3,10,17,0x0c7a)&&generator->sensorType==6&&generator->sensorData==15&&generator->value==2&&s->world.things->groups[freeGroup].next==THING_NONE&&dm1topaz_word(s->world.things->rawThingData[4]+freeGroup*16)==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|freeGroup))==0,"actual arrival leaves the first-free raw/typed C04 unused while the authentic plate129 and generator122 still own the future source birth");
-   for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];events+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==10&&e->mapY==17&&e->aux0==5&&e->aux1==0&&e->cell==0&&e->fireAtTick==commandTick+1;}
+   for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))events+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==3&&e.mapX==10&&e.mapY==17&&e.aux0==5&&e.aux1==0&&e.cell==0&&e.fireAtTick==commandTick+1;}
    WEST_FOOD_REQUIRE(events==1,"real source party plate queues exactly one canonical C05 SET at commandT+1, never a fabricated generator event");
    dm1west_generated_index=freeGroup;dm1west_generator_due=commandTick+1;dm1west_generator_armed=1;
    fprintf(stderr,"WESTBIRTH plate129 commandT%u post%u C05due%u nativeFirstFree%d rawTypedNextFFFF owner0 generator122type%d data%d value%d\n",commandTick,s->world.gameTick,dm1west_generator_due,freeGroup,generator->sensorType,generator->sensorData,generator->value);
@@ -266,7 +271,13 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
    }
    WEST_FOOD_REQUIRE(clicked,"only the genuinely rendered Door57 button starts a real close or reopen command");
   }
-  else WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"one ordinary live input phase observes the actual door animation and approaching AI");
+  else {
+   if(M11_GameView_UsesDm1SourceCommandQueue(s))
+    for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+     (void)M11_GameView_PollDm1SourceCommands(s);
+   WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,
+    "one ordinary live input phase observes the actual door animation and approaching AI");
+  }
   int after=g->health[0]?g->count+1:0;
   WEST_FOOD_REQUIRE(after<=before,"ordinary door handling never invents creatures");
   if(after<before) {
@@ -416,9 +427,9 @@ static int dm1_pc34_map3_west_food_route_real(M11_GameViewState *s,unsigned char
   WEST_FOOD_REQUIRE(dm1cavern_owners(s,t)==1&&chain_has(s,3,11,18,t)&&s->world.things->junks[i].type==34&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4+2)==34&&dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==s->world.things->junks[i].next,"each genuine allocated Worm Round retains exact native material and one physical death-square owner");
  }
  for(int j=0;j<retainedCount;j++)WEST_FOOD_REQUIRE(dm1cavern_owners(s,retained[j])==1,"every pre-existing carried owner survives ordinary equipment, Vi and western corridor input");
- for(int j=0;j<s->world.timeline.count;j++) {
-  const struct TimelineEvent_Compat *e=&s->world.timeline.events[j];
-  WEST_FOOD_REQUIRE(!(e->mapIndex==3&&((e->kind==TIMELINE_EVENT_DOOR_DESTRUCTION&&e->mapX==18&&e->mapY==14)||(e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapX==11&&e->mapY==18))),"completed Door59 destruction and Door57 lure leave no stale door timer owner");
+ for(int j=0;j<dm1wt_event_rows(s);j++) {
+  struct TimelineEvent_Compat e;if(!dm1wt_event_at(s,j,&e))continue;
+  WEST_FOOD_REQUIRE(!(e.mapIndex==3&&((e.kind==TIMELINE_EVENT_DOOR_DESTRUCTION&&e.mapX==18&&e.mapY==14)||(e.kind==TIMELINE_EVENT_DOOR_ANIMATE&&e.mapX==11&&e.mapY==18))),"completed Door59 destruction and Door57 lure leave no stale door timer owner");
  }
  WEST_FOOD_REQUIRE(dm1m3_live(s,30)&&dm1m3_live(s,31)&&dm1wt_ghost_c25_death_valid(s)&&dm1cavern_owners(s,0x143d)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,0x2016)==1&&chain_has(s,2,17,4,0x1462),"original Worm30/31 remain native-live and Ghost32 retains its observed native C25 death receipt and current raw/typed death, while Teowand, Ra and the original Time weight stay genuinely owned");
  dm1west_snapshot(s,"original food eaten");

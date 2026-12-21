@@ -5,7 +5,9 @@ action-hand slot; the WIELD miss and positive HP/XP hit fixtures pass after
 the miss fixture explicitly equips its weapon. Full inventory click routing,
 other editions, and save/reload persistence remain open. Floor placement and
 alcove and keyhole transfers now have separate DOS cursor-ownership tests.
-Failed transaction rollback and other editions still need direct evidence.
+DOS EN/FR authentic floor-placement tests now cover pre-mutation rejection
+at a floor/wall boundary. Rollback after a partially applied append and
+other editions still need direct evidence.
 
 2026-12-19 DM2 new-game map ownership: Amiga NEW GAME had a world candidate
 without an SKSAVE mutable-map owner. Runtime incorrectly treated any candidate
@@ -5171,16 +5173,33 @@ the photographed save or coordinates are needed to identify its tile pass and
 compare an aligned original frame. The start-corridor occlusion regression
 therefore does not prove this later artifact is fixed.
 
-The current DOS `test_dm2_v1_dos_door_button_real_media` fails at its alcove
-viewport-pixel assertion on the unchanged main baseline. Its first DB3
+The former DOS `test_dm2_v1_dos_door_button_real_media` failed at its alcove
+viewport-pixel assertion on the earlier main baseline. Its first DB3
 candidate is outdoor map 16, where the indoor wall-ornament renderer does not
 run. The first indoor DB2 candidate is map 6 wall `(10,3)`: a source-plan
 trace at the facing pose shows alcove item handles `0x687d` and `0x6408`,
 but both `QUERY_BLIT_RECT` placements are wholly clipped by rectangle 3187.
-The click transaction changes the record state, while the test assumes the
-item must change viewport pixels. Rework the fixture to select a source-visible
-item and keep the click and pixel claims separate. This does not yet establish
-whether the photographed blue graphic comes from an ornament or an item pass.
+The click transaction changes the record state, but the selected item need
+not change viewport pixels. The door/alcove test now checks the click and
+inventory transaction separately; DOS EN and FR pass. A focused map-7
+real-media regression covers one already visible alcove item. Neither test
+locates the photographed scene or proves whether its blue graphic comes from
+an ornament or an item pass.
+
+A read-only DOS map-style-2 pose scan found a possible investigation lead at
+map 0 `(1,1,north)`: wall `(0,1)` has DB3 handle `0x4c00`, DB2 handle
+`0x4969` (W2 `0x02e2`), four DB6 records and one DB9 record. A temporary
+ornament trace at that pose included left rectangles `(0,0,31,136)` and
+`(0,0,98,136)`; successive direct-pose frames followed a four-frame cycle.
+A normal walked capture of the same reported pose showed a narrow left strip.
+The probe was removed. It does not identify the user's saved pose or prove a
+renderer defect. SKProject `SkWinCore.cpp:9475-9616` and Firestaff's
+`dm2_v1_skproject_query_0cee_1a46_ext_impl` agree on the tick-based
+resuscitation-actuator frame-selection branch. The authentic DB3 record has
+W2 `0x027e`, W4 `0x1084` (once-only set), and wall-GFX ordinal 1 selects
+GDAT index 91 with animation field `0x0004`; the observed four-frame cadence
+therefore follows the source selector. Compare occlusion and an aligned
+original-executable capture before changing this path.
 
 ## Floor-item creature admission
 

@@ -2398,6 +2398,60 @@ int main(void)
                           &two_hero_plan) && two_hero_plan.command_count == 16,
                       "FM Towns keeps the squad HUD available while omitting only unverified fallback figure crops");
                 dm2_v1_gdat_hud_m11_command_plan_free(&two_hero_plan);
+                {
+                    DM2_V1_HudPartyState full = squad;
+                    DM2_V1_GdatHudM11CommandPlan full_plan;
+                    DM2_V1_GdatSceneM11CommandPlan full_scene;
+                    DM2_V1_InterfacePalette full_palette;
+                    DM2_V1_InterfaceHudLayout full_layout;
+                    static DM2_V1_ViewportState full_chrome;
+                    const uint8_t *full_font = NULL;
+                    uint32_t full_font_hash = 0u;
+                    memset(&full_plan, 0, sizeof(full_plan));
+                    memset(&full_scene, 0, sizeof(full_scene));
+                    memset(&full_palette, 0, sizeof(full_palette));
+                    full.champion_count = 4;
+                    for (int i = 1; i < 4; ++i) {
+                        full.champions[i] = full.champions[0];
+                        full.champions[i].towns_party_position = (uint8_t)i;
+                        full.champions[i].towns_absdir = (uint8_t)i;
+                        full.champions[i].towns_ench_power = 0;
+                    }
+                    int full_ready = dm2_v1_boot_gdat_hud_m11_command_plan(
+                            (DM2_V1_BootProfile *)profile, &full, &full_plan) &&
+                        dm2_v1_boot_gdat_scene_m11_command_plan(
+                            (DM2_V1_BootProfile *)profile, 2, &full_scene) &&
+                        dm2_v1_boot_interface_palette(
+                            (DM2_V1_BootProfile *)profile, &full_palette) &&
+                        dm2_v1_boot_interface_hud_layout(
+                            (DM2_V1_BootProfile *)profile, &full_layout) &&
+                        dm2_v1_boot_interface_font_table(
+                            (DM2_V1_BootProfile *)profile, &full_font, &full_font_hash);
+                    if (full_ready && full_plan.command_count == 25) {
+                        memset(framebuffer, 0xfe, sizeof(framebuffer));
+                        dm2_v1_viewport_init(&full_chrome, framebuffer, M11_FB_WIDTH);
+                        dm2_v1_viewport_set_asset_loader(&full_chrome, loader);
+                        full_chrome.asset_profile = profile;
+                        full_chrome.gdat_scene_material_plan = &full_scene;
+                        dm2_v1_viewport_set_source_materials_required(&full_chrome, 1);
+                        dm2_v1_viewport_set_hud_party(&full_chrome, &full);
+                        dm2_v1_viewport_set_gdat_interface_palette(&full_chrome, 1,
+                            full_palette.hash, full_palette.palette16);
+                        dm2_v1_viewport_set_gdat_interface_hud_layout(
+                            &full_chrome, &full_layout);
+                        dm2_v1_viewport_set_gdat_interface_font(
+                            &full_chrome, full_font, full_font_hash);
+                        dm2_v1_viewport_set_gdat_hud_material_plan(&full_chrome, &full_plan);
+                        dm2_v1_render_ui_chrome(&full_chrome);
+                    }
+                    check(full_ready && full_plan.command_count == 25 &&
+                              full_chrome.gdat_hud_material_plan_consumed_count == 25 &&
+                              !(full_chrome.blocked_material_mask &
+                                DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE),
+                          "FM Towns four-hero HUD retains all source commands and the selected aura");
+                    dm2_v1_gdat_hud_m11_command_plan_free(&full_plan);
+                    dm2_v1_gdat_scene_m11_command_plan_free(&full_scene);
+                }
             }
             squad.champions[0].towns_current_hp = 0;
             squad.champions[0].towns_ench_power = 0;
