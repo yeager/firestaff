@@ -5159,3 +5159,13 @@ The platform tail now prepares the VDP1 register shadow, clears the
 associated work areas and waits for VBlank before applying the color
 selection. Four retail SH-2 comparisons verify the preparation. The
 advance sequence stops after 06037FD6, before the resource requests.
+
+Resource lookup now accepts both high and low work RAM. The platform
+requests PALT index zero from category one and index one from category
+zero. Category one can reside in low work RAM. The lookup scans the
+selected directory after its 12-byte header and bounds the returned
+address to its bank. Eight SH-2 comparisons use hash-verified Ymir work
+RAM captures. Set FIRESTAFF_NEXUS_SCENE_LOOKUP_HIGH and
+FIRESTAFF_NEXUS_SCENE_LOOKUP_LOW to those captures for the regression.
+The captured game state establishes lookup behavior. The platform
+startup still needs the original resource loading and ownership.

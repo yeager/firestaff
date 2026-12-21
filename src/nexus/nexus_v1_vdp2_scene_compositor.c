@@ -678,6 +678,37 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
     return 1;
 }
 
+int nexus_v1_scene_resource_lookup(const uint8_t *high, size_t high_size,
+    const uint8_t *low, size_t low_size, unsigned table_index, uint32_t tag,
+    uint32_t entry_index, uint32_t *address)
+{
+    if (!high || !low || high_size != 0x100000U || low_size != 0x100000U ||
+        table_index >= 6U || !address) return 0;
+    uint32_t base = bus_long(high + 0x798c4U + table_index * 4U);
+    uint32_t bank;
+    const uint8_t *memory;
+    if (base >= 0x06000000U && base <= 0x060ffffcU) {
+        bank = 0x06000000U; memory = high;
+    } else if (base >= 0x00200000U && base <= 0x002ffffcU) {
+        bank = 0x00200000U; memory = low;
+    } else return 0;
+    if (base & 3U) return 0;
+    size_t cursor = (size_t)(base - bank) + 12U;
+    while (cursor <= 0x100000U - 12U) {
+        uint32_t current = bus_long(memory + cursor);
+        if (current == UINT32_C(0x4c415354)) return 0;
+        if (current == tag && bus_long(memory + cursor + 4U) == entry_index) {
+            uint32_t relative = bus_long(memory + cursor + 8U);
+            size_t remaining = 0x100000U - (base - bank);
+            if (relative > remaining || remaining - relative < 8U) return 0;
+            *address = base + relative + 8U;
+            return 1;
+        }
+        cursor += 12U;
+    }
+    return 0;
+}
+
 int nexus_v1_scene_prepare_platform_tail(uint8_t *ram, size_t size, int verified)
 {
     if (!ram || size != 0x100000U || !verified) return 0;

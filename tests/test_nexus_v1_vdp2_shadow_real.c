@@ -82,6 +82,19 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 4 && !strcmp(argv[1], "--resource-lookup-probe")) {
+        static uint8_t low[0x100000];
+        uint32_t address = 0;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(low, 1, sizeof(low), stdin) != sizeof(low) || fgetc(stdin) != EOF) return 1;
+        unsigned table = (unsigned)strtoul(argv[2], NULL, 0);
+        uint32_t index = (uint32_t)strtoul(argv[3], NULL, 0);
+        if (!nexus_v1_scene_resource_lookup(ram, sizeof(ram), low, sizeof(low), table,
+                UINT32_C(0x50414c54), index, &address)) address = 0;
+        uint8_t result[] = {(uint8_t)(address >> 24), (uint8_t)(address >> 16),
+            (uint8_t)(address >> 8), (uint8_t)address};
+        return fwrite(result, 1, sizeof(result), stdout) == sizeof(result) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-tail-prepare-probe")) {
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
             !nexus_v1_scene_prepare_platform_tail(ram, sizeof(ram), 1)) return 1;
