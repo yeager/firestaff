@@ -6,4 +6,7 @@
  * caller resumes at $CC9E/$CCAC. IRQ arbitration belongs to the caller. */
 bool theron_v1_startup_46f9_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Direct $46D4 scan entered through $46D2 with the $D224 return. */
+bool theron_v1_startup_46f9_direct_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,uint8_t root);
 #endif

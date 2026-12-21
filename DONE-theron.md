@@ -1,3 +1,9 @@
+## 2026-12-21 — validate regional restore continuations
+
+Original-media tests cover the JP continuation and third US dispatch frame.
+Strict cold replay reaches JP $D237 frame 3381 and US $DB6E frame 3143 with
+zero position changes.
+
 ## 2026-12-20 — extend live outline dispatch and menu initialization
 
 ## 2026-12-21 — validate the direct mapper and third restore

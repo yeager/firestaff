@@ -922,6 +922,45 @@ static inline bool gr_low_jp_d221_step(TheronV1SceneColdMappedBus *b,
     !gr_code(b,0xd221,head,sizeof head) || !gr_code(b,0xd24c,tail,sizeof tail))
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ if(c.pc==0x46d2u) {
+  static const uint8_t stz[]={0x64,0x8d};
+  bool first=c.sp==0xe3u && gr_word(b,0x21e4u,0xd224u);
+  bool second=c.sp==0xe2u && gr_word(b,0x21e3u,0xd236u) &&
+      lus_r(b,0x21e5u,&v) && v==0x80;
+  if((!first && !second) ||
+     !gr_code(b,0x46d2u,stz,sizeof stz) || !lus_w(b,0x208du,0)) return false;
+  c.pc=0x46d4u; *cpu=c; *cycles=4; return true;
+ }
+ /* The first direct scan returns here with the saved $80 still to push.
+  * The next JSR enters the same scan with a different return frame. */
+ static const uint8_t next[]={0xa9,0x80,0x48,0xa9,0x7d,0x85,0x8a,
+  0xa9,0x79,0x85,0x8b,0xa2,0x06,0x68,0x48,0x20,0xd2,0x46};
+ if(c.pc>=0xd225u && c.pc<=0xd234u) {
+  if(!gr_code(b,0xd225u,next,sizeof next)) return false;
+  bool before=c.pc==0xd225u || c.pc==0xd227u || c.pc==0xd233u;
+  if(c.sp!=(before?0xe5u:0xe4u) ||
+     (!before && (!lus_r(b,0x21e5u,&v) || v!=0x80u))) return false;
+  switch(c.pc) {
+  case 0xd225: case 0xd228: case 0xd22c:
+   c.a=c.pc==0xd225u?0x80u:c.pc==0xd228u?0x7du:0x79u;
+   gr_nz(&c,c.a); c.pc+=2; n=2; break;
+  case 0xd22a: case 0xd22e:
+   if(!lus_w(b,c.pc==0xd22au?0x208au:0x208bu,c.a)) return false;
+   c.pc+=2; n=4; break;
+  case 0xd227: case 0xd233:
+   if(!gr_push(b,&c,c.a)) return false;
+   ++c.pc; n=3; break;
+  case 0xd230: c.x=6; gr_nz(&c,c.x); c.pc+=2; n=2; break;
+  case 0xd232:
+   if(!gr_pop(b,&c,&c.a)) return false;
+   gr_nz(&c,c.a); ++c.pc; n=4; break;
+  case 0xd234:
+   if(!gr_jsr(b,&c,0x46d2u)) return false;
+   n=7; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  unsigned depth;
  switch(c.pc) {
  case 0xd221: case 0xd223: depth=0; break;

@@ -35,6 +35,22 @@ static inline bool lub_db93_target_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; return true;
 }
 
+/* The third display returns from the $DB43 far call into the same
+ * dispatch block. Its enclosing frame differs from the $DAFB caller. */
+static inline bool lub_third_dispatch_frame(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+ if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+    b->mpr[2]!=0x68 || b->mpr[3]<0x68 || b->mpr[3]>0x87 ||
+    b->mpr[5]!=0x70 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
+    !lub_eq(b,0x4036,0x50) || !lub_word(b,0x21ea,0x4627) ||
+    !lub_eq(b,0x21ec,0x6a) || !lub_word(b,0x21ed,0xdb43)) return false;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!lub_eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
+ return true;
+}
+
 /* Resume the selected BAT caller after its inline stack restore. The next
  * far JSR and the zero branch remain separate source owners. */
 static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
@@ -45,7 +61,9 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
   0x30,0x05,0xbd,0x64,0x29,0xf0,0x02,0xa0,0x0c,0xa9,0x37,
   0xa2,0x48,0x20,0xe3,0x45,0x99,0x0a};
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeeu ||
-    !lub_frame(b,0) || !lub_word(b,0x21edu,0xdafbu)) return false;
+    !((lub_frame(b,0) && lub_word(b,0x21edu,0xdafbu)) ||
+      (cpu->pc>=0xdb68u && cpu->pc<=0xdb9cu &&
+       lub_third_dispatch_frame(b)))) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0xdafcu+i),code[i])) return false;
  /* The zero-$BA branch enters $DB68 without the next inline far
