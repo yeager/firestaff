@@ -4547,9 +4547,21 @@ Keep gameplay parity partial for DOS and SPX v4/v5, and keep Macintosh, Amiga
 and Mega CD partial, until their distinct input owners and original-media
 transaction state are verified.
 The broader DOS moneybox real-media regression now passes its corrected HUD
-pane comparison but fails the later magic-map fixture at stage 4 (`changed=0`).
-Investigate that separate framebuffer parity gap before treating the full
-regression as green.
+pane comparison and its in-memory magic-map panel and overlay fixtures with
+the English original archive. The saved dungeon marks map 0 outdoor even
+though the mounted File_header marks it indoor, so fixture pose selection now
+uses the saved metadata. A saved graph can also have more visible records
+than the original File_header declared; the local scan uses the mutable pool
+capacity as its bound. These synthetic save mutations do not establish an
+unmodified original-executable moneybox or magic-map pixel comparison.
+The DOS unnamed-save regression now uses authentic SKSAVE0 map 3 `(19,7)`
+record `0x1411` and verifies the floor-item render receipt after Resume.
+The former hard-coded water handles `0x2835` and `0xe83e` belong to a
+separate New Game fixture; SKSAVE0 map 19 `(2,4)` has only root `0x0ea7`.
+Two saved item poses rendered their item but yielded no accepted floor-item
+click pixels in a full-frame click scan. A source-aligned click pose and
+post-click transaction remain to be verified separately. This fixture does
+not establish pixel parity or resolve the photographed dungeon artifact.
 
 
 2026-11-02 SKProject `COUNT_BY_COIN_TYPES` live moneybox rendering:
