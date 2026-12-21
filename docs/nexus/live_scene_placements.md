@@ -192,3 +192,9 @@ ordering remain the scene traversal's responsibility. The integration test
 uses the captured LEV08 slots with a controlled window and flat bounds because
 the captured slots lie outside the captured window. It requires the retail
 DM.BIN through `FIRESTAFF_NEXUS_DM_BIN`.
+
+`nexus_v1_scene_placement_list_live_with_textures` preserves the live row,
+cell and family order while including texture slots. Texture entries retain
+the source record index and image ID. Their terrain-dependent position is
+resolved by the texture builder. The retail LEV08 test checks both texture
+entries and the order of the remaining placements.

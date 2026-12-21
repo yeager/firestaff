@@ -1,6 +1,7 @@
 #include "nexus_v1_floor_texture_project.h"
 #include "nexus_v1_scene_texture_upload.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +46,34 @@ int main(void)
     dm = read_verified(mp, 555144, UINT64_C(0x8d82bb551f4c5b67));
     vram = calloc(1, 0x80000);
     if (!ram || !dgn || !dm || !vram) goto done;
+    {
+        uint32_t context = read_long(ram + 0x6457c);
+        const uint8_t *ctx, *slots, *rows, *grid;
+        Nexus_V1_ScenePlacement ordinary[64], ordered[64];
+        size_t a, b, j = 0, textures = 0;
+        if (context < 0x06000000u || context > 0x060fffd4u) goto done;
+        ctx = ram + context - 0x06000000u;
+        if (read_long(ctx + 0x28) != 0x06064dd4u ||
+            read_long(ctx + 0x24) != 0x060d6808u ||
+            read_long(ctx + 0x14) != 0x060ce7b8u) goto done;
+        slots = ram + 0x64dd4; rows = ram + 0xd6808; grid = ram + 0xce7b8;
+        if (!nexus_v1_scene_placement_list_live(dgn, 303104, 41, 21, 41, 22,
+                slots, rows, grid, ordinary, 64, &a) ||
+            !nexus_v1_scene_placement_list_live_with_textures(dgn, 303104, 41, 21, 41, 22,
+                slots, rows, grid, ordered, 64, &b) || b != a + 2u) goto done;
+        for (size_t i = 0; i < b; ++i) {
+            if (ordered[i].family == NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) {
+                if (ordered[i].source_index != 4u + textures || ordered[i].mesh_index != 22u)
+                    goto done;
+                ++textures;
+            } else {
+                if (j >= a || ordered[i].family != ordinary[j].family ||
+                    ordered[i].source_index != ordinary[j].source_index) goto done;
+                ++j;
+            }
+        }
+        if (j != a || textures != 2u) goto done;
+    }
     for (unsigned slot = 23; slot <= 24; ++slot) {
         const uint8_t *s = ram + 0x64dd4 + 20u * slot;
         uint8_t temp[24] = {0}, descriptor[10];
