@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check validation of native replay receipts without game data."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -54,6 +55,61 @@ class ReceiptTests(unittest.TestCase):
             binary.write_bytes(b"abc")
             self.assertEqual(replay.executable_digest(binary),
                              "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
+    def test_source_change_invalidates_replay_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            source = root / "src/theron/example.c"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"initial")
+            expected = provenance.source_digest(root)
+            self.assertTrue(replay.source_unchanged(root, expected))
+            source.write_bytes(b"changed")
+            self.assertFalse(replay.source_unchanged(root, expected))
+            source.unlink()
+            (root / provenance.REQUIRED[0]).unlink()
+            self.assertFalse(replay.source_unchanged(root, expected))
+
+    def test_replay_stops_if_source_changes_during_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in provenance.REQUIRED:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            source = root / "src/theron/example.c"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"initial")
+            expected = provenance.source_digest(root)
+            executable = root / "replay"
+            executable.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\nfrom pathlib import Path\n"
+                f"if '--build-provenance' in sys.argv: print({json.dumps(expected)!r})\n"
+                f"else: Path({str(source)!r}).write_bytes(b'changed')\n",
+                encoding="utf-8",
+            )
+            executable.chmod(0o700)
+            media = root / "media"
+            media.write_bytes(b"fixture")
+            env = dict(os.environ, FIRESTAFF_THERON_SYSCARD3_RAW=str(media),
+                       FIRESTAFF_THERON_JP_ZIP=str(media),
+                       FIRESTAFF_THERON_US_ZIP=str(media))
+            output = root / "receipts"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/verify_theron_native_replay.py"),
+                 "--executable", str(executable), "--source-root", str(root),
+                 "--output-dir", str(output)],
+                env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            receipts = json.loads((output / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(receipts), 1)
+            self.assertEqual(receipts[0]["error"], "native source changed during replay")
 
     def test_stop_diagnostics_keep_last_eight_pcs(self):
         with tempfile.TemporaryDirectory() as directory:

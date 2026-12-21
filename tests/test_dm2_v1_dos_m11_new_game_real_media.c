@@ -2497,7 +2497,7 @@ static int dos_inventory_scroll_survey_check(
     if (!view || !profile || !loader || !framebuffer) goto done;
     if (!dm2_v1_runtime_live_missile_selector_context(
             &dungeon, &pools, &runtime_loader) || !dungeon || !pools ||
-        runtime_loader != loader || pools->pools[2].record_count <= 0) {
+        runtime_loader != loader || pools->pools[7].record_count <= 0) {
         fputs("DM2 scroll setup failed: no live record/dungeon context\n",
               stderr);
         goto done;
@@ -2536,15 +2536,15 @@ static int dos_inventory_scroll_survey_check(
     eye_y = (int16_t)(eye.destination.y + 1);
 
     if (expected_scroll != 0u && expected_scroll != 0xffffu) {
-        if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 2 ||
+        if (dm2_v1_record_handle_pool((int16_t)expected_scroll) != 7 ||
             dm2_v1_runtime_set_leader_hand_object(expected_scroll) != 0 ||
             !dm2_v1_runtime_get_leader_hand_scroll_survey_source(&source))
             goto done;
         selected = (uint16_t)expected_scroll;
     } else {
         phase = 3;
-        for (int index = 0; index < pools->pools[2].record_count; ++index) {
-            uint16_t handle = (uint16_t)(0x0800u | (uint16_t)index);
+        for (int index = 0; index < pools->pools[7].record_count; ++index) {
+            uint16_t handle = (uint16_t)(0x1c00u | (uint16_t)index);
             int set_result;
             if (!dm2_v1_record_pool_address(pools, (int16_t)handle)) continue;
             set_result = dm2_v1_runtime_set_leader_hand_object(handle);
@@ -2609,9 +2609,9 @@ static int dos_inventory_scroll_survey_check(
 done:
     if (!ok)
         fprintf(stderr,
-                "DM2 scroll diagnostic: phase=%d pool2=%d scanned=%d resolved=%d selected=%04x valid=%u text-source=%u index=%u msglen=%zu pressed=%d\n",
+                "DM2 scroll diagnostic: phase=%d pool7=%d scanned=%d resolved=%d selected=%04x valid=%u text-source=%u index=%u msglen=%zu pressed=%d\n",
                 phase,
-                pools ? pools->pools[2].record_count : -1, scanned,
+                pools ? pools->pools[7].record_count : -1, scanned,
                 resolvable, selected, source.valid, source.text_source,
                 source.text_index, strlen(source.text), pressed);
     dm2_v1_asset_free_pixels(eye_pixels);
@@ -2734,6 +2734,147 @@ done:
     return ok;
 }
 
+static int dos_inventory_option_pixels(
+    DM2_V1_BootProfile *profile, const DM2_V1_InterfaceRect *name_rect,
+    size_t name_length, int next_champion, const uint8_t *framebuffer)
+{
+    static const struct { uint8_t entry; uint16_t rect; } options[] = {
+        {0x11u, 0x238u}, {0x13u, 0x267u}, {0x0fu, 0x232u},
+        {0x0du, 0x234u}, {0x0bu, 0x236u}
+    };
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    if (!loader) return 0;
+    for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
+        DM2_V1_QueryGdatSummaryImageReceipt summary;
+        DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        int width = 0, height = 0, checked = 0, entry = options[i].entry;
+        uint8_t *pixels;
+        if (next_champion != 0 && i >= 1u && i <= 3u) continue;
+        memset(&summary, 0, sizeof(summary));
+        memset(&placement, 0, sizeof(placement));
+        if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry, &summary) ||
+            !summary.accepted || summary.colors != 16u) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, entry,
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, options[i].rect, width, height, &placement) ||
+            placement.source_x < 0 || placement.source_y < 0 ||
+            placement.source_x + placement.destination.w > width ||
+            placement.source_y + placement.destination.h > height) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < placement.destination.h; ++y)
+            for (int x = 0; x < placement.destination.w; ++x) {
+                int px = placement.destination.x + x;
+                int py = placement.destination.y + y;
+                uint8_t index = pixels[(placement.source_y + y) * width +
+                                       placement.source_x + x];
+                /* The name pass follows the option pictures. */
+                if (px >= name_rect->x - 1 &&
+                    px < name_rect->x + (int)name_length * 6 &&
+                    py >= name_rect->y - 1 && py < name_rect->y + 7) continue;
+                if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                    py >= M11_FB_HEIGHT || index >= 16u ||
+                    framebuffer[py * M11_FB_WIDTH + px] != summary.palette16[index]) {
+                    dm2_v1_asset_free_pixels(pixels);
+                    return 0;
+                }
+                ++checked;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+        if (!checked) return 0;
+    }
+    return 1;
+}
+
+static int dos_inventory_name_pixels(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile, uint8_t *framebuffer)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    const uint8_t *font = NULL;
+    uint8_t colors[16], mask[7][175] = {{0}};
+    uint32_t hash = 0;
+    char name[30] = {0};
+    size_t n = 0;
+    int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    int checked = 0, event_hero, next_champion;
+    if (!view || !profile || !framebuffer || !view->inventoryPanelActive ||
+        !dm2_v1_runtime_get_inventory_name_source_state(
+            &event_hero, &next_champion) ||
+        champion < 0 || !dm2_v1_runtime_get_source_hero_state(
+            (uint8_t)champion, &hero) ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &hash) || !hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_action_table(profile, &actions)) return 0;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16u, 0u, -1, -1)) return 0;
+    for (size_t i = 0; i < sizeof(hero.name1) && hero.name1[i]; ++i)
+        name[n++] = hero.name1[i];
+    if (!n) return 0;
+    if (hero.name2[0] != ',' && hero.name2[0] != ';' &&
+        hero.name2[0] != '-') name[n++] = ' ';
+    for (size_t i = 0; i < sizeof(hero.name2) && hero.name2[i]; ++i)
+        name[n++] = hero.name2[i];
+    for (size_t i = 0; i < n; ++i)
+        if ((uint8_t)name[i] >= 128u) return 0;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 0x229u, (int)n * 6 - 1, 5, &rect)) return 0;
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t i = 0; i < n; ++i)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col)
+                    if (font[row * 128 + (uint8_t)name[i]] & (0x10u >> col))
+                        mask[row + (pass < 2)][i * 6 + col + (pass == 1)] =
+                            pass < 2 ? 1u : 2u;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!dos_inventory_option_pixels(profile, &rect, n, next_champion,
+                                      framebuffer)) return 0;
+    if (next_champion != 0) {
+        for (int y = -1; y < 6; ++y)
+            for (int x = -1; x < (int)n * 6; ++x) {
+                int px = rect.x + x, py = rect.y + y;
+                if (y >= 0 && x >= 0 && mask[y][x]) continue;
+                if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                    py >= M11_FB_HEIGHT ||
+                    framebuffer[py * M11_FB_WIDTH + px] != colors[1])
+                    return 0;
+            }
+    }
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < (int)n * 6 + 1; ++x) {
+            int px = rect.x + x, py = rect.y + y;
+            int foreground = champion == event_hero && next_champion == 0
+                ? 9 : 15;
+            if (!mask[y][x]) continue;
+            if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
+                py >= M11_FB_HEIGHT ||
+                framebuffer[py * M11_FB_WIDTH + px] !=
+                    colors[mask[y][x] == 2 ? foreground : 0]) return 0;
+            ++checked;
+        }
+    if (!checked || view->dm2State.inventoryEyeHeld) return 0;
+    /* v1e0228 (eye held) affects the eye glyph, not v1e100c's
+     * CHARSHEET option bits. Exercise the presentation state separately. */
+    view->dm2State.inventoryEyeHeld = 1;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    {
+        int ok = dos_inventory_option_pixels(profile, &rect, n,
+                                              next_champion, framebuffer);
+        view->dm2State.inventoryEyeHeld = 0;
+        M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        return ok;
+    }
+}
+
 static int dos_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile,
     uint8_t *framebuffer)
@@ -2754,6 +2895,10 @@ static int dos_inventory_item_click_roundtrip(
     if (champion < 0 || champion >= 4) {
         fputs("DM2 DOS CHARSHEET shortcut did not select source inventory owner\n",
               stderr);
+        return 0;
+    }
+    if (!dos_inventory_name_pixels(view, profile, framebuffer)) {
+        fputs("FAIL: DM2 DOS selected champion full-name raster\n", stderr);
         return 0;
     }
     held_before = dm2_v1_runtime_get_leader_hand_object();
@@ -3387,6 +3532,52 @@ static int dos_squad_backdrop_matches_source(
     printf("DM2 DOS F5 style %d source pixels %d matched %d\n",
            style, opaque, matched);
     return opaque > 1000 && matched == opaque;
+}
+
+/* SKWINDOS/dm2bya.cpp:2494-2505 selects a 4x4 aura sheet,
+ * with direction in X and game tick in Y. Check the original DOS
+ * materials and clipped placement without extracting game data. */
+static int dos_squad_aura_assets_match_source(DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = profile
+        ? dm2_v1_boot_asset_loader(profile) : NULL;
+    static const int expected[4][4] = {
+        {232, 62, 0, 0}, {296, 62, 0, 0},
+        {296, 86, 0, 2}, {232, 86, 0, 2}
+    };
+    if (!loader) return 0;
+    for (int relative = 0; relative < 4; ++relative) {
+        DM2_V1_InterfaceRect rect;
+        int16_t sx = 0, sy = 0;
+        if (!dm2_v1_boot_query_blit_rect_details(profile,
+                (uint16_t)(0x53 + relative), 21, 21, &rect, &sx, &sy) ||
+            rect.x != expected[relative][0] ||
+            rect.y != expected[relative][1] ||
+            rect.w != 21 || rect.h != 19 ||
+            sx != expected[relative][2] || sy != expected[relative][3])
+            return 0;
+    }
+    for (int field = 0; field < 7; ++field) {
+        DM2_V1_GdatImageMetadata metadata;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16], *pixels;
+        uint32_t hash = 0u;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_metadata(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field, &metadata) ||
+            metadata.bits_per_pixel != 4u ||
+            !dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field, palette, &hash) ||
+            !hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, field,
+            &width, &height, &format);
+        int valid = pixels && width == 84 && height == 84 &&
+            (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_IMG9);
+        dm2_v1_asset_free_pixels(pixels);
+        if (!valid) return 0;
+    }
+    return 1;
 }
 
 static int dos_squad_figures_match_source(
@@ -5494,6 +5685,13 @@ int main(int argc, char **argv)
     if (!dos_squad_backdrop_matches_source(
             (DM2_V1_BootProfile *)view.dm2BootProfile, 0, framebuffer)) {
         fputs("FAIL: DOS New Game F5 squad backdrop does not match GDAT\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_squad_aura_assets_match_source(
+            (DM2_V1_BootProfile *)view.dm2BootProfile)) {
+        fputs("FAIL: DOS squad aura source material or clipping differs\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

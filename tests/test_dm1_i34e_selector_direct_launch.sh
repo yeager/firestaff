@@ -89,5 +89,24 @@ if ! grep -Fq 'phase=selector action=await-enter-or-click' "$wait_log" ||
     exit 1
 fi
 
+# SELECTOR.C:1026,1038 plays the switch and waits for it even on Quit.
+for quit_input in key:q click:quit; do
+    if ! FIRESTAFF_CONFIG_PATH="$config_file" \
+         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+         FIRESTAFF_AUTOTEST_SELECTOR_INPUT="$quit_input" \
+         "$firestaff_bin" --game dm1 --platform pc --debug \
+             --data-dir "$data_root" --duration 12000 >"$wait_log" 2>&1; then
+        cat "$wait_log" >&2
+        echo "FAIL: I34E selector quit returned nonzero ($quit_input)" >&2
+        exit 1
+    fi
+    if ! grep -Fq 'phase=selector command=quit switch-event-queued=1' "$wait_log" ||
+       grep -Eq 'phase=selector-door|DM1 READY:|launch phase=runtime-entered' "$wait_log"; then
+        cat "$wait_log" >&2
+        echo "FAIL: I34E selector quit skipped sound or entered game ($quit_input)" >&2
+        exit 1
+    fi
+done
+
 echo "PASS: authenticated I34E SWOOSH -> TITLE -> SELECTOR/F8360 -> FIRES direct launch"
 echo "PASS: direct I34E selector remains closed until user input"

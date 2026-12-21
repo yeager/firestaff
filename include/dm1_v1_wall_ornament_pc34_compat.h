@@ -65,6 +65,12 @@ typedef struct DM1_WallOrnamentZoneBlitPc34 {
     int height;
 } DM1_WallOrnamentZoneBlitPc34;
 
+/* F0635 resolves a C696 ornament record against the 224x136 viewport.
+ * The record is {type, parent, x, y}, with the checked parent 4 -> 3. */
+int dm1_v1_wall_ornament_layout_zone_pc34(
+    const int16_t record[4], int bitmapWidth, int bitmapHeight,
+    DM1_WallOrnamentZoneBlitPc34* outZone);
+
 typedef struct DM1_WallOrnamentViewSpecPc34 {
     int relForward;
     int relSide;

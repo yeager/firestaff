@@ -118,6 +118,9 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
 
 static unsigned char dm1stairs_mummy_killed[2];
 static int dm1stairs_mummy_deaths[2];
+/* Scoped to the later Time-branch return, never the first descent. */
+static int dm1stairs_time_trip_combat;
+static int dm1cavern_drink_ready_vi(M11_GameViewState *s,unsigned char *fb,int recipient);
 static int dm1stairs_swap_champions(M11_GameViewState *s,unsigned char *fb,int first,int second);
 static int dm1stairs_cooldown_retreat(M11_GameViewState *s,int group);
 static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,int count)
@@ -135,6 +138,10 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
             return 1;
         } /* Stop chasing while the real corridor is physically open. */
         STAIR_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
+        if(dm1stairs_time_trip_combat&&index==8&&s->world.things->potions[21].type==14&&
+            s->world.party.champions[1].hp.current*4<s->world.party.champions[1].hp.maximum*3)
+            STAIR_REQUIRE(dm1cavern_drink_ready_vi(s,fb,1),
+                "the carried source Vi heals IAIDO during the live return-corridor fight");
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++) {
             int retreat=index==9&&getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?
                 dm1stairs_cooldown_retreat(s,index):0;
@@ -168,7 +175,8 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         /* Undertrained Fire casters can spend mana and time without producing
          * a projectile. Use the equipped Katana in the normal-resource run. */
         int caster=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?
-            (index==9&&s->world.party.champions[0].mana.current>=13&&
+            ((index==9||(index==8&&dm1stairs_time_trip_combat))&&
+                s->world.party.champions[0].mana.current>=13&&
                 M11_GameView_GetSkillLevel(s,0,16)>=3&&!s->actionDisabledTicks[0]?0:-1):
             s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;

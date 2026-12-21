@@ -1,3 +1,20 @@
+## DOS character-sheet option state
+
+The normal option pictures are drawn, but source UI mode variables
+v1d26a0/2 and option flags v1e100c are not yet owned by the runtime.
+Bind the event-table case 13 transitions and redraw tracking before
+claiming pressed-state and modal parity for the five options.
+
+## Native damage indicator ownership
+
+SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
+damage indicator after distributing pending damage. Firestaff currently
+writes damagesuffered on several paths without assigning an active hero
+timeridx, and the M11 viewport lacks the DRAW_PLAYER_DAMAGE pass from
+skguidr5.cpp:4534–4553. Implement and verify the timer lifecycle before
+binding the native indicator raster. A standalone raster test cannot
+establish natural gameplay parity.
+
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle
 passed for six styles and light levels 0–50. Matched-pose RGB comparison
@@ -5283,6 +5300,14 @@ New Game state. Each frame was admitted, but each had zero live DB5/DB9
 static-object delivery plans. Neither direct pose can explain the foreground
 objects in the photos; progression-dependent records remain possible. The
 diagnostic and output remain under `.codex-scratch/`.
+An additional scratch diagnostic replayed the 132 map-0 square-type-1
+direct poses in the DOS New Game state. It initially found seven east-facing
+frames blocked by an empty alcove wall chain. After the source-backed
+end-marker fix in DONE-dm2.md, all 132 frames are admitted and none reports
+a fallback item or creature draw. This excludes those fallback draws only
+in the direct-pose New Game state; it does not identify the photographed
+pose or exclude progression-dependent record and draw-order errors. The
+probe is `.codex-scratch/dm2-map0-fallback-scan.c`.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
@@ -5456,3 +5481,11 @@ strengthened cast, but does not verify presented projectile pixels. Find a
 valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
 and an unmodified retail WIELD/Fireball hit. The photographed New Game
 artifacts remain unresolved.
+
+- Compare the complete active DOS squad composition against a matched original
+  frame. The isolated aura raster passes original EN/FR resource comparisons.
+
+- Compare complete JewelCase HUD frames against a matched original capture.
+
+- Bind the remaining DOS right-panel dirty sources and compare complete
+  interactive HUD frames against the original, including special panels.

@@ -12,6 +12,7 @@ bool theron_v1_native_game_command_helper_owns(
     const TheronV1SceneColdMappedBus *,uint16_t,bool jp);
 /* Execute a bounded $453A/$4540 self-modifying transfer helper instruction.
  * The caller must own the matching $CD87 invocation and its live stack. */
+bool theron_v1_native_game_command_us_cc85_frame(TheronV1SceneColdMappedBus *,uint8_t,unsigned);
 bool theron_v1_native_game_command_helper_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,bool jp,unsigned *cycles);
 /* Execute one instruction, including real stack writes for JSR and TII.
@@ -30,8 +31,11 @@ bool theron_v1_native_game_command_reference_exit_frame(
 /* Check the remaining live stack after the second display's RTS. */
 bool theron_v1_native_game_command_us_second_restore_frame(TheronV1SceneColdMappedBus *);
 bool theron_v1_native_game_command_us_third_restore_frame(TheronV1SceneColdMappedBus *);
+bool theron_v1_native_game_command_us_outer_restore_frame(TheronV1SceneColdMappedBus *);
 /* Reverse the selected-reference $453A/$4540 saved RAM context after
  * the target returns to $4578/$457E. The caller clocks each instruction. */
+bool theron_v1_native_game_command_postwait_return_step(
+    TheronV1SceneColdMappedBus *bus,TheronV1ColdCpu *cpu,unsigned *cycles);
 bool theron_v1_native_game_command_reference_restore_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,bool jp,unsigned *cycles);
 /* The selected slot's $6E:$CA9A far target retains the inline

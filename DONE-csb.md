@@ -1,3 +1,18 @@
+## FM Towns pressure-plate geometry
+
+A focused original-media probe compared the production geometry with
+C696/F0635 for 44 view/edition pairs. The 36 visible and eight offscreen
+cases matched. Both original executables confirm the zero coordinate
+prefix used for ornament indices 04 and 07. This does not establish
+complete interactive frame parity.
+
+## FM Towns English message right edge
+
+F0047 now wraps and retries when F0646 returns an empty fragment at
+the right edge of a previous message. The focused trv2 test reproduces
+the previous failure and passes after the fix. Live frame comparison
+remains open.
+
 ## FM Towns original media checks
 
 The F31 English and Japanese executables contain the same 10,240-byte
@@ -6248,3 +6263,44 @@ The primary C100 command remains available with C017 open on Atari.
 The input rectangle ends at y=73, one row above the painted bitmap.
 A focused trv2 test passed 204 checks with eight media skips. The prior
 implementation failed four checks.
+
+## FM Towns pressure-pad clipping
+
+The original-media test now checks the actual IMG2 dimensions for selectors
+04 and 07 across all 11 views against the C696/F0635 placement oracle.
+Both language editions passed the local focused media probe. The trv2
+syntax check passed. Matched original final-frame comparison remains open.
+
+## FM Towns delayed sound distance
+
+The F31E/J C20 dispatch test now checks the party position at playback time
+against SOUND.C F0064. All 24 new checks passed in an incremental trv2 link.
+The incremental archive initially failed eight F31 G0407 scent checks.
+Recompiling the current runtime object resolved them without source changes.
+The full focused test then passed 4,065 checks on trv2.
+
+## FM Towns English message scrolling
+
+F0045 now flushes a pending row and clears staging before starting another
+scroll. A focused trv2 test passed with multiple line feeds in one message.
+The previous implementation lost an earlier row. A local probe checked 216
+pixels per original CDATA/CJDATA font using the F31E routine. This does not
+verify F31J rendering. Full original-media handoff and matched raster
+comparison remain open.
+
+## Inventory weight and allowed-slot source audit
+
+Compared the live PC34 tables against ReDMCSB DUNGEON.C G0239, G0241 and
+G0237. All 58 armour weights, 53 junk weights and 180 allowed-slot values
+matched. F0140 water weight and content addition and the F0342/F0336
+inspection and F31E consumption paths also followed the source in the
+reviewed branches. The original F31E GRAPHICS.DAT item 694 contained 199
+names, with a maximum length of 14 characters. This audit does not verify
+all inventory types or complete interactive presentation.
+
+## FM Towns English message wrapping
+
+The F0047 continuation now checks the index returned by F0646 before choosing
+a line break. A boundary space before LF or NUL previously created an extra
+row or indentation. The new boundary tests fail on the previous code and
+pass on trv2 with the correction. Original pixel raster parity remains open.

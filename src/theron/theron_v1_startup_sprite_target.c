@@ -1,4 +1,5 @@
 #include "theron_v1_startup_sprite_target.h"
+#include "theron_v1_startup_low_us_wait_nested.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_sprite_frame.h"
 #include "theron_v1_startup_sprite_clip_frame.h"
@@ -173,11 +174,13 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
  for(unsigned i=0;i<sizeof original;i++) expected[i]=original[i];
  if(!jp) { expected[0x41]=0xed; expected[0x45]=0xf7; }
  uint16_t m0=jp?0x44e7:0x44ed, m1=(uint16_t)(m0+10u);
- if(b->mpr[6]!=0x69 || !frame(b,0xe4,0,jp) ||
-    !eq(b,st(0xe0,1),0xa7) || !eq(b,st(0xe0,2),0xc3) ||
-    !eq(b,0x2001,sprite_c100(b,jp)?0x3f:
+ bool wait=!jp && lub_wait_clip_descriptor_frame(b,cpu);
+ uint8_t anchor=wait?0xe2u:0xe0u;
+ if(b->mpr[6]!=0x69 || (!wait && !frame(b,0xe4,0,jp)) ||
+    !eq(b,st(anchor,1),0xa7) || !eq(b,st(anchor,2),0xc3) ||
+    !eq(b,0x2001,wait?0x10:sprite_c100(b,jp)?0x3f:
         selected_frame(b,jp)?(jp?0x52:0x58):(jp?0xe3:0xe9)) ||
-    !eq(b,0x2002,sprite_c100(b,jp)?0xc1:0x49) ||
+    !eq(b,0x2002,wait?0x49:sprite_c100(b,jp)?0xc1:0x49) ||
     !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
     !code(b,0xc200,expected,sizeof expected) || !code(b,m0,maps,sizeof maps))
   return false;
@@ -187,9 +190,10 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   unsigned off=(unsigned)(c.pc-base);
   if(off==4 || off==6) return false;
   unsigned extra=off==0?0u:off==1?1u:off==8?1u:off==9?0u:2u;
-  if(c.sp!=(uint8_t)(0xdeu-extra) ||
-     !eq(b,st(0xde,1),second?0x46:0x42) ||
-     !eq(b,st(0xde,2),0xc2) )
+  uint8_t map_sp=wait?0xe0u:0xdeu;
+  if(c.sp!=(uint8_t)(map_sp-extra) ||
+     !eq(b,st(map_sp,1),second?0x46:0x42) ||
+     !eq(b,st(map_sp,2),0xc2) )
    return false;
   switch(off) {
   case 0: if(!push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
@@ -212,7 +216,7 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   default: return false;
   }
  } else {
-  if(c.sp!=0xe0) return false;
+  if(c.sp!=anchor) return false;
   switch(c.pc) {
   case 0xc200: if(!wr(b,0x2027,0)) return false; c.pc+=2; n=4; break;
   case 0xc202: if(!wr(b,0x20a0,c.x)) return false; c.pc+=2; n=4; break;

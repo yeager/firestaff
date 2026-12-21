@@ -729,6 +729,8 @@ static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group,
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
 #include "dm1_pc34_map6_pre_stair_storage_real.h"
+#include "dm1_pc34_map6_food_rest_real.h"
+#include "dm1_pc34_map7_ghost118_real.h"
 static int dm1fd_report_square_route_blockers(M11_GameViewState *s,
                                                 int map, int goalX, int goalY)
 {
@@ -5457,9 +5459,17 @@ int main(void)
     puts("PASS natural PC34 campaign through original map6 stair handoff");
     REQUIRE(dm1m6_store_surplus_boulders_real(&state, frame),
         "normal-resource public Boulder storage and chest transfer keep unique original owners");
+    int normalStorageOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY") != NULL;
+    int normalGhostOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_GHOST_ONLY") != NULL;
+    if (normal && strcmp(normal, "1") == 0 && !normalStorageOnly && !normalGhostOnly) {
+        REQUIRE(dm1m6_eat_near_stair_food_real(&state, frame),
+            "two source-owned map6 rations feed IAIDO through public pickup and mouth input");
+        REQUIRE(dm1m6_rest_after_food_real(&state),
+            "160 native REST phases restore stamina and mana with the original party alive");
+    }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 6), "natural original map6 staircase reaches map7");
     puts("PASS natural PC34 campaign through original map7 stair handoff");
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY")) {
+    if (normalStorageOnly) {
         int stored = state.world.party.mapIndex == 7 &&
             state.world.party.mapX == 12 && state.world.party.mapY == 20 &&
             dm1wt_poison(&state) &&
@@ -5479,10 +5489,51 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return stored ? 0 : 1;
     }
+    REQUIRE(dm1m7_clear_ghost118_real(&state, frame),
+        "normal-resource public movement or paid Des Ew opens the original Solid-key route");
+    if (normalGhostOnly) {
+        int ghostDead = state.world.party.mapIndex == 7 &&
+            state.world.party.champions[0].hp.current > 0 &&
+            state.world.party.champions[1].hp.current > 0 &&
+            state.world.party.champions[2].hp.current > 0 &&
+            state.world.things->groups[118].health[0] == 0 &&
+            dm1cavern_owners(&state, (THING_TYPE_GROUP << 10) | 118) == 0 &&
+            dm1fd_plan_square(&state, 7, 20, 2, NULL, 0);
+        printf("%s normal-resource PC34 native Ghost118 death and open Solid-key route\n",
+            ghostDead ? "PASS" : "FAIL");
+        M11_GameView_Shutdown(&state);
+        return ghostDead ? 0 : 1;
+    }
+    if (normal && strcmp(normal, "1") == 0 && !normalGhostOnly)
+        REQUIRE(dm1m7_share_load_after_key_real(&state, frame),
+            "public inventory sharing restores native two-tick movement after the Solid-key approach");
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
     REQUIRE(dm1fd_open_arena_exit(&state, frame),
         "ordinary Axe actions destroy the original buttonless Arena exit");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_SOLID_ONLY")) {
+        int keyCarried = 0;
+        for (int hero = 0; hero < 3; hero++)
+            for (int slot = 0; slot < CHAMPION_SLOT_COUNT; slot++)
+                if ((state.world.party.champions[hero].inventory[slot] & 0x3fff) == 0x284d)
+                    keyCarried++;
+        unsigned char door = state.world.dungeon->tiles[7].squareData[
+            16 * state.world.dungeon->maps[7].height + 5];
+        int verified = normal && strcmp(normal, "1") == 0 &&
+            dm1iron_party_alive(&state) && keyCarried == 1 &&
+            dm1cavern_owners(&state, 0x284d) == 1 &&
+            !chain_has(&state, 7, 20, 2, 0x284d) && (door & 7) == 5;
+        fprintf(stderr, "Map7 normal Solid endpoint T%u pose%d,%d HP%u/%u/%u keyCarried%d owner%d ArenaDoor%d\n",
+            state.world.gameTick, state.world.party.mapX, state.world.party.mapY,
+            state.world.party.champions[0].hp.current,
+            state.world.party.champions[1].hp.current,
+            state.world.party.champions[2].hp.current,
+            keyCarried, dm1cavern_owners(&state, 0x284d), door & 7);
+        puts(verified ? "PASS normal-resource PC34 original map7 Solid key and Arena exit" :
+                        "FAIL normal-resource PC34 original map7 Solid key and Arena exit");
+        M11_GameView_Shutdown(&state);
+        return verified ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");

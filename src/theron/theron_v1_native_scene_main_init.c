@@ -1126,7 +1126,7 @@ TheronV1NativeMainInitResult theron_v1_native_main_init_step(
             c.pc+=7; n=29; break;
         }
         case 0x08: NEED(push(b,&c,(uint8_t)(c.p|0x10u))); ++c.pc; n=3; break;
-        case 0x28: NEED(pop(b,&c,&c.p)); c.p&=(uint8_t)~0x10u; ++c.pc; n=4; break;
+        case 0x28: NEED(pop(b,&c,&c.p)); ++c.pc; n=4; break;
         case 0x60: NEED(rts(b,&c)); n=7; break;
         case 0x64: NEED(wr(b,(uint16_t)(0x2000u|arg),0)); c.pc+=2; n=4; break;
         case 0x85: case 0x86: case 0x84:

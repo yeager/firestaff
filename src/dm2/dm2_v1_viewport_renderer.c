@@ -11287,6 +11287,51 @@ static int dm2_v1_render_fmtowns_command_slot_button(DM2_V1_ViewportState *s)
     return 1;
 }
 
+/* SKWINDOS/dm2bya.cpp:2515-2521 paints both opaque command-slot
+ * pictures before the name. The DOS images carry their own local palettes. */
+static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
+{
+    static const int fields[2] = {20, 14};
+    static const uint16_t rects[2] = {0x3cu, 0x3bu};
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer)
+        return 0;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        int width = 0, height = 0;
+        int16_t sx = 0, sy = 0;
+        uint8_t palette[16];
+        uint32_t hash = 0u;
+        uint8_t *pixels;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i], palette,
+                &hash) || !hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if (format != DM2_IMG_FMT_IMG3 || width != (i == 0 ? 74 : 17) ||
+            height != 9 || !dm2_v1_boot_query_blit_rect_details(
+                (const DM2_V1_BootProfile *)s->asset_profile, rects[i],
+                width, height, &rect, &sx, &sy) || sx < 0 || sy < 0 ||
+            rect.w <= 0 || rect.h <= 0 || sx + rect.w > width ||
+            sy + rect.h > height || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > DM2_VP_WIDTH ||
+            rect.y + rect.h > dm2_v1_viewport_draw_height(s)) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t pixel = pixels[(sy + y) * width + sx + x];
+                s->framebuffer[(rect.y + y) * s->fb_stride + rect.x + x] =
+                    pixel < 16u ? palette[pixel] : pixel;
+            }
+        dm2_v1_asset_free_pixels(pixels);
+    }
+    return 1;
+}
+
 /* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
  * 3-stat rows into the active viewport bitmap. This is separate from the
  * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
@@ -11296,10 +11341,10 @@ static int dm2_v1_render_hud_local_stat_string(
 {
     DM2_V1_SkprojectTextMetricsReceipt metrics;
     DM2_V1_InterfaceRect rect;
-    const int glyph_height = 5;
+    const int query_height = 5;
+    const int glyph_height = 6;
     const int glyph_width = 5;
     const int glyph_advance = 6;
-    const int top_adjust = 1; /* baseline y+4, then gfxstrw3(1)-height+1(-4) */
     size_t length = 0u;
     if (!s || !text || !s->asset_profile || !s->gdat_interface_font_rows ||
         !s->gdat_interface_font_hash) return 0;
@@ -11307,7 +11352,7 @@ static int dm2_v1_render_hud_local_stat_string(
     if (!length || length >= 16u ||
         !dm2_v1_skproject_query_str_metrics(text, &metrics) ||
         !metrics.valid || metrics.width != (int)(length * glyph_advance - 1) ||
-        metrics.height != glyph_height ||
+        metrics.height != query_height ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(
             (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
             metrics.width, metrics.height, &rect) ||
@@ -11330,7 +11375,7 @@ static int dm2_v1_render_hud_local_stat_string(
                     if (bits & (0x10u >> column)) {
                         DM2_V1_ViewportRect pixel = {
                             rect.x + (int)glyph * glyph_advance + column + dx,
-                            rect.y + top_adjust + row + dy, 1, 1 };
+                            rect.y + row + dy, 1, 1 };
                         dm2_v1_fill_rect(s, &pixel, color);
                     }
                 }
@@ -11338,6 +11383,67 @@ static int dm2_v1_render_hud_local_stat_string(
         }
     }
     s->gdat_interface_font_consumed_count += (int)length;
+    return 1;
+}
+
+/* SKWINSPX skguidr5.cpp:4555-4591 draws the food/water and ability
+ * indicators after the selected living hero's stat text. The source blits
+ * INTERFACE_GENERAL/2/{4,5} at the expanded rectangles with color key 12. */
+static int dm2_v1_render_hud_status_indicators(DM2_V1_ViewportState *s)
+{
+    uint8_t fields[2];
+    static const uint16_t rect_ids[2] = {0x221u, 0x222u};
+    const DM2_V1_BootProfile *profile;
+    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer ||
+        !dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
+        return 0;
+    profile = (const DM2_V1_BootProfile *)s->asset_profile;
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t palette[16];
+        uint32_t palette_hash = 0u;
+        uint8_t *pixels;
+        int width = 0, height = 0;
+        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i], palette,
+                &palette_hash) || !palette_hash) return 0;
+        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i],
+            &width, &height, &format);
+        if (!pixels) return 0;
+        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            width <= 0 || height <= 0 ||
+            /* DM2_guidraw_2405_011f uses the source's 16x16 query
+             * dimensions, then inflates by one on every edge. */
+            !dm2_v1_boot_query_blit_rect_details(profile, rect_ids[i],
+                16, 16, &rect, NULL, NULL) ||
+            rect.w <= 0 || rect.h <= 0 || rect.w + 2 > width ||
+            rect.h + 2 > height) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+        }
+        --rect.x;
+        --rect.y;
+        rect.w += 2;
+        rect.h += 2;
+        /* DRAW_DIALOGUE_PARTS_PICT always starts at source (0,0). */
+        for (int y = 0; y < rect.h; ++y) {
+            int dy = rect.y + y;
+            if (dy < 0 || dy >= dm2_v1_viewport_draw_height(s)) continue;
+            for (int x = 0; x < rect.w; ++x) {
+                int dx = rect.x + x;
+                uint8_t pixel = pixels[y * width + x];
+                if (dx < 0 || dx >= DM2_VP_WIDTH || pixel == 12u) continue;
+                if (pixel >= 16u) {
+                    dm2_v1_asset_free_pixels(pixels);
+                    return 0;
+                }
+                s->framebuffer[dy * s->fb_stride + dx] = palette[pixel];
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
     return 1;
 }
 
@@ -11351,6 +11457,7 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (profile->platform != DM2_PLATFORM_PC_EN &&
         profile->platform != DM2_PLATFORM_PC_FR &&
+        profile->platform != DM2_PLATFORM_PC_JEWEL &&
         !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
           s->hud_party.towns_squad_route_valid)) return 1;
     if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
@@ -11381,6 +11488,11 @@ static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
                                               draw.stamina.text) ||
         !dm2_v1_render_hud_local_stat_string(s, draw.mana.rect_no,
                                               draw.mana.text)) return 0;
+    /* Towns' native panel has a different presentation path. */
+    if ((profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+        !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
 
@@ -12005,7 +12117,7 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
 /* SKWINSPX v5 skguidrw.cpp:5126-5147 draws an enchanted hero's
  * aura immediately after that hero's formation figure. This is separate
  * from DRAW_PLAYER_ATTACK_DIR's selected-hero aura at offset 94. */
-static int dm2_v1_render_fmtowns_formation_aura(
+static int dm2_v1_render_formation_aura(
     DM2_V1_ViewportState *s, uint8_t *target, int stride,
     const DM2_V1_HudChampionState *hero, int relative)
 {
@@ -12021,11 +12133,18 @@ static int dm2_v1_render_fmtowns_formation_aura(
     if (!hero->towns_ench_aura_source_bound) return 0;
     if (!hero->towns_ench_power) return 1;
     if (!s->hud_party.towns_game_tick_source_bound ||
-        !hero->towns_absdir_source_bound || hero->towns_absdir > 3u ||
-        s->hud_party.towns_party_direction > 3u ||
         relative < 0 || relative > 3) return 0;
-    direction = (hero->towns_absdir + 4 -
-        s->hud_party.towns_party_direction) & 3;
+    if (s->hud_party.dos_squad_route_valid) {
+        if (!hero->dos_absdir_source_bound || hero->dos_absdir > 3u ||
+            s->hud_party.dos_party_direction > 3u) return 0;
+        direction = (hero->dos_absdir + 4 -
+            s->hud_party.dos_party_direction) & 3;
+    } else {
+        if (!hero->towns_absdir_source_bound || hero->towns_absdir > 3u ||
+            s->hud_party.towns_party_direction > 3u) return 0;
+        direction = (hero->towns_absdir + 4 -
+            s->hud_party.towns_party_direction) & 3;
+    }
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
     if (!dm2_v1_asset_load_image_metadata(s->asset_loader,
             DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
@@ -12041,7 +12160,11 @@ static int dm2_v1_render_fmtowns_formation_aura(
     pixels = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
         &width, &height, &format);
-    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_U4) {
+    /* Towns stores U4; DOS stores the same 4-by-4 sheet as IMG3/IMG9.
+     * Each edition supplies its own palette and source rectangle. */
+    if (!pixels || width != 84 || height != 84 ||
+        (format != DM2_IMG_FMT_U4 && format != DM2_IMG_FMT_IMG3 &&
+         format != DM2_IMG_FMT_IMG9)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -12080,6 +12203,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
 
     if (!s || !target || stride <= 0 || !s->hud_party_valid ||
         !s->hud_party.towns_squad_route_valid ||
+        !s->hud_party.dos_drag_position_source_bound ||
+        s->hud_party.dos_drag_position > 4u ||
         !s->gdat_interface_palette_ready || !plan || !plan->valid ||
         (plan->source_push_pull_active != 0 &&
          plan->source_push_pull_active != 1) ||
@@ -12101,7 +12226,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
             !hero->towns_current_hp_source_bound ||
             !hero->towns_spell_cooldown_source_bound ||
             hero->towns_party_position > 3u) return 0;
-        if (hero->towns_current_hp != 0) {
+        if (hero->towns_current_hp != 0 &&
+            (((hero->towns_party_position + 4 -
+                s->hud_party.towns_party_direction) & 3) + 1 !=
+             s->hud_party.dos_drag_position)) {
             DM2_V1_GdatImageMetadata figure_metadata;
             figure_raw = dm2_v1_asset_load_typed_sized(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
@@ -12272,6 +12400,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
             const int invisible =
                 s->hud_party.towns_savegames1_b02 != 0u;
             if (hero->towns_current_hp == 0 ||
+                relative + 1 == s->hud_party.dos_drag_position ||
                 !hero->towns_absdir_source_bound ||
                 !s->hud_party.towns_savegames1_b02_source_bound ||
                 command->gdat_category !=
@@ -12342,7 +12471,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                         &s->gdat_interface_palette_consumed_count);
                 }
             }
-            if (!dm2_v1_render_fmtowns_formation_aura(
+            if (!dm2_v1_render_formation_aura(
                     s, target, stride, hero, relative)) return 0;
             ++s->gdat_hud_material_plan_consumed_count;
             ++s->asset_hud_portrait_drawn_count;
@@ -13259,6 +13388,10 @@ static int dm2_v1_render_dos_squad_figures(
             }
         }
         dm2_v1_asset_free_pixels(pixels);
+        /* SKWINDOS/dm2bya.cpp:2494-2505 overlays the aura after
+         * each visible figure, before the next figure is painted. */
+        if (!dm2_v1_render_formation_aura(s, target, stride, hero, relative))
+            return 0;
         seen |= (uint8_t)(1u << relative);
         ++s->asset_hud_core_drawn_count;
         s->last_hud_core_pixel_count += 17u * 17u;
@@ -13814,7 +13947,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
                          DM2_PLATFORM_PC_EN ||
                      ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_FR);
+                         DM2_PLATFORM_PC_FR ||
+                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
+                         DM2_PLATFORM_PC_JEWEL);
                 if (!dead && (!dos_inventory_portrait_only ||
                     s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;
@@ -13964,6 +14099,21 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             s->source_materials_required) {
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+        }
+        /* SKW_UPDATE_RIGHT_PANEL calls SKW_DRAW_PLAYER_NAME_AT_CMDSLOT
+         * for the normal active panel. The event hero controls name color. */
+        if (source_native_hud && s->hud_party.dos_squad_route_valid &&
+            s->hud_party.dos_command_slot_name_source_bound) {
+            int slot = s->hud_party.dos_command_slot_hero_index;
+            if (slot < 0 || slot >= s->hud_party.champion_count ||
+                !s->hud_party.champions[slot].occupied ||
+                !dm2_v1_render_dos_command_slot_buttons(s) ||
+                !dm2_v1_render_hud_name_at_rect(s, 0x3du,
+                    s->hud_party.champions[slot].name,
+                    slot == s->hud_party.dos_command_slot_event_hero_index)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            }
         }
         /* SKWINDOS/dm2bya.cpp:2458-2512, SKW_29ee_0396:
          * DRAW_SQUAD_POS_INTERFACE applies DRAW_GRAY_OVERLAY to expanded

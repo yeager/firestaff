@@ -30,9 +30,44 @@ static void fill_door(unsigned char* door, unsigned char base) {
     unsigned int y;
     for (y = 0u; y < DOOR_H; ++y) {
         for (x = 0u; x < DOOR_W; ++x) {
-            door[y * DOOR_W + x] = (unsigned char)(base + (x & 15u));
+            door[y * DOOR_W + x] = (unsigned char)(base + x + 3u * y);
         }
     }
+}
+
+/* ENTRANCE.C:567-579 saves the C004 background before drawing closed
+ * doors. F0438:175-231 starts each frame from that saved background. */
+static int check_all_opening_frames(unsigned char* framebuffer,
+                                    const EntranceCompatCompositePixels* pixels) {
+    unsigned int step, x, y;
+    for (step = 1u; step <= 31u; ++step) {
+        EntranceCompatDoorStep door;
+        const int leftRight = 100 - 4 * (int)(step - 1u);
+        const unsigned int rightLeft = 109u + 4u * (step - 1u);
+        if (!ENTRANCE_Compat_GetDoorAnimationStep(step, &door) ||
+            !ENTRANCE_Compat_CompositeDoorOpeningFrame(
+                framebuffer, FB_W, FB_H, pixels, &door)) return 0;
+        for (y = 0u; y < FB_H; ++y) {
+            for (x = 0u; x < FB_W; ++x) {
+                unsigned char expected = pixels->entranceScreen[y * FB_W + x];
+                if (y >= 33u && y < 169u && x < 224u)
+                    expected = pixels->dungeonFrame[y * FB_W + x];
+                if (y >= 30u && y <= 190u && (int)x <= leftRight)
+                    expected = pixels->leftDoor[
+                        (y - 30u) * DOOR_W + x + 4u * step];
+                if (y >= 30u && y <= 190u && x >= rightLeft && x <= 231u)
+                    expected = pixels->rightDoor[
+                        (y - 30u) * DOOR_W + x - rightLeft];
+                if (framebuffer[y * FB_W + x] != expected) {
+                    fprintf(stderr, "opening frame %u pixel %u,%u got %u want %u\n",
+                            step, x, y, (unsigned)framebuffer[y * FB_W + x],
+                            (unsigned)expected);
+                    return 0;
+                }
+            }
+        }
+    }
+    return 1;
 }
 
 int main(void) {
@@ -118,6 +153,7 @@ int main(void) {
         ok = 0;
     }
 
+    ok &= check_all_opening_frames(framebuffer, &pixels);
     printf("entranceDoorOpeningCompositeOk=%d\n", ok);
     return ok ? 0 : 1;
 }

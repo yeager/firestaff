@@ -92,4 +92,37 @@ static inline bool lub_loop_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+/* Resume the resident draw after the inline $4540 helper. The helper
+ * left its synthetic $457D return above the real $DBD2 caller. */
+static inline bool lub_exit_draw_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+ static const uint8_t code[]={0x85,0xbb,0x86,0xba,0xa9,0xff,0x85,0xb5,
+   0xbd,0x78,0x29,0x1d,0x7c,0x29,0xd0,0x01,0x60,0x20,0x99,0x5b};
+ if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xeau ||
+    !lub_loop_frame(b) || !lub_word(b,0x21eb,0x457d) ||
+    !lub_word(b,0x21ed,0xdbd2) || !lub_word(b,0xdbd0,0xaf20)) return false;
+ for(unsigned i=0;i<sizeof code;i++) if(!lub_eq(b,0xd6b3u+i,code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ switch(c.pc) {
+ case 0xd6b3: case 0xd6b5:
+  if(!lub_w(b,c.pc==0xd6b3u?0x20bb:0x20ba,c.pc==0xd6b3u?c.a:c.x)) return false;
+  c.pc+=2; n=4; break;
+ case 0xd6b7: c.a=0xff; lub_nz(&c,c.a); c.pc+=2; n=2; break;
+ case 0xd6b9: if(!lub_w(b,0x20b5,c.a)) return false; c.pc+=2; n=4; break;
+ case 0xd6bb: case 0xd6be:
+  if(!lub_r(b,(uint16_t)((c.pc==0xd6bbu?0x2978u:0x297cu)+c.x),&v)) return false;
+  if(c.pc==0xd6bbu) c.a=v; else c.a|=v;
+  lub_nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0xd6c1: c.pc=(c.p&2u)?0xd6c3u:0xd6c4u; n=(c.p&2u)?2:4; break;
+ case 0xd6c4:
+  if(!lub_w(b,0x21ea,0xd6) || !lub_w(b,0x21e9,0xc6)) return false;
+  c.sp=0xe8; c.pc=0x5b99; n=7; break;
+ case 0xd6c3:
+  if(!lub_word(b,0x21eb,0x457d)) return false;
+  c.sp=0xec; c.pc=0x457e; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
 #endif

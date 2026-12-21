@@ -4,6 +4,7 @@
  * in RAM.  Do not replace this with a developer-maintained extracted tree. */
 
 #include "dm1_v1_fmtowns_startup.h"
+#include "dm1_fmtowns_title_frame_check.h"
 #include "firestaff_fmtowns_disc.h"
 #include "firestaff_zip_extract.h"
 
@@ -144,6 +145,18 @@ int main(void)
         strcmp(menu_receipt.entries[1].program_path, "\\EDM.EXP")) {
         fputs("FAIL: original TMENU.INF launch records\n", stderr);
         goto done;
+    }
+    {
+        uint8_t *graphics = NULL;
+        size_t graphics_size = 0u;
+        int valid = extract_retail_file(image, image_size, &disc,
+            "DATA/GRAPHICS.DAT", &graphics, &graphics_size) &&
+            check_title_frames(graphics, graphics_size, &receipt);
+        free(graphics);
+        if (!valid) {
+            fputs("FAIL: original FM Towns title frame composition\n", stderr);
+            goto done;
+        }
     }
     result = 0;
     puts("PASS: original FM Towns ZIP reaches native startup and menu owners in RAM");

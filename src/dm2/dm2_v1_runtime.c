@@ -37,6 +37,9 @@
 #include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_dos_command_slot_refresh.h"
+#include "dm2_v1_scroll_text_selector.h"
+#include "dm2_v1_scroll_text_format.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
@@ -278,6 +281,10 @@ struct DM2_V1_RuntimeState {
     uint16_t source_skill_level_up_flash[DM2_MAX_HEROES][4];
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
+    DM2_V1_DosCommandSlotRefresh source_dos_command_slot;
+    uint8_t source_dos_panel_relative_dirs[DM2_MAX_HEROES];
+    uint8_t source_dos_panel_relative_positions[DM2_MAX_HEROES];
+    int source_dos_panel_cache_valid;
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
     int magic_map_view_valid, magic_map_view_item;
     int magic_map_view_map, magic_map_view_x, magic_map_view_y, magic_map_view_dir;
@@ -4411,7 +4418,10 @@ static int dm2_runtime_wall_rendered_record_root(
             thing = dm2_v1_dungeon_get_next_thing(dungeon, handle);
         }
     }
-    return 0;
+    /* SUMMARIZE_STONE_ROOM stores OBJECT_END_MARKER in xsrd.id4 when an
+     * otherwise valid wall chain has no post-actuator records. An empty
+     * alcove is complete and DRAW_ALCOVE_ITEMS returns without drawing. */
+    return thing < 0 || thing == DM2_THING_END_MARKER;
 }
 
 /* SKWINSPX skguivwp.cpp:158-230 DRAW_PIT_ROOF locates the tile on
@@ -5436,6 +5446,8 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.source_stat_accumulator = 0;
     g_dm2_runtime.source_v1e0b7c = 0;
     g_dm2_runtime.source_v1e0b62 = 0;
+    dm2_v1_dos_command_slot_refresh_reset(&g_dm2_runtime.source_dos_command_slot);
+    g_dm2_runtime.source_dos_panel_cache_valid = 0;
     g_dm2_runtime.source_v1e0b4e = 0;
     g_dm2_runtime.source_drag_in_progress = 0;
     g_dm2_runtime.source_drag_position = 0;
@@ -7056,6 +7068,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
             &rt->session_snapshot, i, &candidate->party.hero[i]);
     }
     rt->session_snapshot.original_champion_records_valid = 1u;
+    dm2_v1_dos_command_slot_refresh_reset(&rt->source_dos_command_slot);
+    rt->source_dos_panel_cache_valid = 0;
     rt->source_curacthero = candidate->party.curacthero;
     rt->source_curactmode = candidate->party.curactmode;
     rt->source_drag_in_progress = 0;
@@ -16037,6 +16051,41 @@ void dm2_v1_runtime_tick(void) {
     }
     rt->tick_count++;
 
+    /* SKW_2e62_0cfa(true) calls SKW_UPDATE_RIGHT_PANEL once per
+     * source update. Its 2473-2489 direction cache can latch v1e0b30.
+     * Keep this out of the host render path. */
+    if (rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                     rt->boot->platform == DM2_PLATFORM_PC_FR ||
+                     rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        !rt->outdoor && rt->source_party_valid &&
+        rt->source_party.heros_in_party > 0 &&
+        rt->source_party.heros_in_party <= DM2_MAX_HEROES) {
+        int dirty = 0, changed = 0;
+        int direction = dm2_v1_runtime_get_party_dir() & 3;
+        for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+            const DM2_V1_Hero *hero = &rt->source_party.hero[i];
+            uint8_t relative_dir = (uint8_t)((hero->absdir + 4 - direction) & 3);
+            uint8_t relative_pos = (uint8_t)((hero->partypos + 4 - direction) & 3);
+            /* v1e00b8 is the carried formation position, not the
+             * inventory/status selection v1e0976. */
+            if (!hero->curHP || (rt->source_drag_in_progress &&
+                rt->source_drag_position == relative_dir))
+                relative_dir = 0xffu;
+            if (!rt->source_dos_panel_cache_valid ||
+                rt->source_dos_panel_relative_dirs[i] != relative_dir ||
+                rt->source_dos_panel_relative_positions[i] != relative_pos) {
+                changed = 1;
+                if (relative_dir != 0xffu) dirty = 1;
+                rt->source_dos_panel_relative_dirs[i] = relative_dir;
+                rt->source_dos_panel_relative_positions[i] = relative_pos;
+            }
+        }
+        rt->source_dos_panel_cache_valid = 1;
+        dm2_v1_dos_command_slot_refresh_step(&rt->source_dos_command_slot,
+            &rt->source_v1e0b6c, &rt->source_v1e0b62,
+            rt->source_curacthero - 1, rt->source_event_hero_index, dirty, changed);
+    }
+
     /* SKWINSPX/startend.cpp:930-939 schedules champion stat updates on
      * source game ticks. Only the mana portion is bound here. */
     if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
@@ -16968,7 +17017,12 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     if (hud.champion_count > DM2_V1_HUD_CHAMPION_SLOT_COUNT) {
         hud.champion_count = DM2_V1_HUD_CHAMPION_SLOT_COUNT;
     }
-    hud.leader_index = rt->session_snapshot.leader_index;
+    /* SKWINSPX v5 skguidrw.cpp:1085-1088 highlights the hero owned by
+     * eventqueue.event_heroidx. party.curactevhero is the last drawn hero
+     * and may still differ at a resumed or newly selected frame. */
+    hud.leader_index = rt->source_event_hero_index >= 0 &&
+        rt->source_event_hero_index < hud.champion_count
+        ? rt->source_event_hero_index : rt->session_snapshot.leader_index;
     if (hud.leader_index < 0 || hud.leader_index >= hud.champion_count) {
         hud.leader_index = 0;
     }
@@ -17002,7 +17056,8 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.dos_party_direction = (uint8_t)(party_direction & 3);
     hud.dos_invisibility_source_bound = hud.dos_squad_route_valid;
     hud.dos_invisibility = rt->source_savegames1[2];
-    hud.dos_drag_position_source_bound = hud.dos_squad_route_valid &&
+    hud.dos_drag_position_source_bound =
+        (hud.dos_squad_route_valid || hud.towns_squad_route_valid) &&
         (!rt->source_drag_in_progress ||
          (rt->source_drag_position >= 0 &&
           rt->source_drag_position <= 3));
@@ -17020,6 +17075,13 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         rt->source_curacthero > 0 && rt->source_selected_hand_2 == 2 &&
         rt->source_spell_panel_flag > 0
             ? rt->source_curacthero - 1 : -1;
+    /* The source retains the last painted name across special panels. */
+    hud.dos_command_slot_name_source_bound = hud.dos_squad_route_valid &&
+        rt->source_curacthero > 0 && rt->source_dos_command_slot.name_hero >= 0 &&
+        rt->source_dos_command_slot.name_hero < hud.champion_count;
+    hud.dos_command_slot_hero_index = rt->source_dos_command_slot.name_hero;
+    hud.dos_command_slot_event_hero_index =
+        rt->source_dos_command_slot.name_event_hero;
     hud.dos_sleeping_source_bound = hud.dos_squad_route_valid;
     hud.dos_sleeping = rt->source_sleeping != 0;
     hud.amiga_party_direction = (uint8_t)(party_direction & 3);
@@ -17056,7 +17118,8 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.towns_savegames1_b02 = rt->source_savegames1[2];
     hud.towns_party_direction = (uint8_t)(party_direction & 3);
     hud.towns_game_tick_source_bound =
-        hud.towns_squad_route_valid || hud.amiga_squad_route_valid;
+        hud.towns_squad_route_valid || hud.amiga_squad_route_valid ||
+        hud.dos_squad_route_valid;
     hud.towns_game_tick = (uint32_t)rt->tick_count;
     hud.towns_sleeping = rt->source_sleeping != 0;
 
@@ -17197,6 +17260,11 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         if (hud.dos_squad_route_valid &&
             slot < rt->source_party.heros_in_party) {
             const DM2_V1_Hero *source_hero = &rt->source_party.hero[slot];
+            /* SKWINDOS/dm2bya.cpp:2494-2505 draws the live hero's
+             * enchantment aura immediately after the squad figure. */
+            dst->towns_ench_aura_source_bound = 1;
+            dst->towns_ench_aura = (uint8_t)source_hero->ench_aura;
+            dst->towns_ench_power = source_hero->ench_power;
             dst->occupied = 1;
             if (source_hero->partypos >= 0 && source_hero->partypos <= 3) {
                 dst->dos_party_position = (uint8_t)source_hero->partypos;
@@ -30119,6 +30187,17 @@ int dm2_v1_runtime_get_source_leader_champion_index(void)
     return hero;
 }
 
+int dm2_v1_runtime_get_inventory_name_source_state(
+    int *out_event_hero, int *out_next_champion)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_event_hero || !out_next_champion || !rt->source_party_valid ||
+        !rt->session_snapshot_valid) return 0;
+    *out_event_hero = rt->source_event_hero_index;
+    *out_next_champion = rt->source_next_champion_number;
+    return 1;
+}
+
 int dm2_v1_runtime_select_leader_at_position(int relative_position)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -30161,10 +30240,45 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     if (previous >= 0 && previous < rt->source_party.heros_in_party)
         rt->source_party.hero[previous].heroflag |= 0x4000;
     rt->source_v1e0976 = (int16_t)(champion_index + 1);
+    /* SKW_38c8_0060 schedules the dungeon panel after leaving the
+     * inventory screen. Switching between inventory heroes stays inside it. */
+    if (previous >= 0 && champion_index < 0 && rt->boot &&
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR ||
+         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)) {
+        dm2_v1_dos_command_slot_screen_return(&rt->source_dos_command_slot,
+            &rt->source_v1e0b6c, rt->source_curacthero - 1);
+    }
     /* SKWINSPX skguidr5.cpp::DM2_guidraw_24a5_1798 requests a full
      * status refresh on the newly selected hero. */
     if (champion_index >= 0)
         rt->source_party.hero[champion_index].heroflag |= (int16_t)0xfc00;
+    return 1;
+}
+
+int dm2_v1_runtime_get_status_indicator_fields(uint8_t *food_water_field,
+                                               uint8_t *ability_field)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_Hero *hero;
+    int index = rt->source_v1e0976 - 1;
+    if (!food_water_field || !ability_field || !rt->source_party_valid ||
+        index < 0 || index >= rt->source_party.heros_in_party ||
+        index >= DM2_MAX_HEROES) return 0;
+    hero = &rt->source_party.hero[index];
+    if (hero->curHP == 0) return 0;
+    /* SKWINSPX v5 skguidr5.cpp:4555-4591: the source compares signed
+     * food/water and the poison flag, but unsigned ability bytes 1..6.
+     * Enhanced abilities and temporary bonuses do not enter these tests. */
+    *food_water_field = (uint8_t)(
+        hero->food >= 0 && hero->water >= 0 && hero->poisoned == 0 ? 4 : 5);
+    *ability_field = 4;
+    for (int a = 1; a < DM2_NUM_ABILITIES; ++a) {
+        if ((uint8_t)hero->ability[a][0] < (uint8_t)hero->ability[a][1]) {
+            *ability_field = 5;
+            break;
+        }
+    }
     return 1;
 }
 
@@ -31846,7 +31960,8 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
     const DM2_V1_AssetLoader *loader;
     const DM2_V1_DungeonData *dungeon;
     const uint8_t *record;
-    uint16_t object, word, text_index;
+    uint16_t object, word, text_word = 0u, text_index;
+    DM2_V1_ScrollTextSelector selector;
     size_t length;
 
     if (out_source) memset(out_source, 0, sizeof(*out_source));
@@ -31854,45 +31969,59 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
     if (!out_source || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
         !rt->record_pools.valid || !rt->boot ||
-        rt->leader_hand_object == 0u ||
-        rt->leader_hand_object == 0xffffu ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu ||
         rt->leader_hand_object > 0xffffu ||
         dm2_v1_record_handle_pool((int16_t)rt->leader_hand_object) !=
-            DM2_DB_TEXT ||
+            DM2_V1_SCROLL_RECORD_POOL ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data))
         return 0;
 
     object = (uint16_t)rt->leader_hand_object;
     record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)object);
-    if (!record || dm2_v1_record_pool_record_size(DM2_DB_TEXT) < 4)
+    if (!record || dm2_v1_record_pool_record_size(DM2_V1_SCROLL_RECORD_POOL) < 4)
         return 0;
     word = dm2_runtime_record_rd16(rt, record + 2u);
+    if ((word >> 10) == 0u) {
+        /* The low ten bits refer to DB2, not to the dungeon text array. */
+        uint16_t text_handle = (uint16_t)((DM2_DB_TEXT << 10) |
+                                          (word & 0x03ffu));
+        record = dm2_v1_record_pool_address(&rt->record_pools,
+                                            (int16_t)text_handle);
+        if (!record || dm2_v1_record_pool_record_size(DM2_DB_TEXT) < 4)
+            return 0;
+        text_word = dm2_runtime_record_rd16(rt, record + 2u);
+    }
+    if (!dm2_v1_scroll_text_select(word, text_word, 1, &selector)) return 0;
     result.source_record = object;
-    if ((word >> 10) != 0u) {
+    text_index = selector.index;
+    if (selector.gdat) {
         DM2_V1_GdatTextReceipt text;
-        text_index = (uint16_t)((word >> 10) & 0x3fu);
         memset(&text, 0, sizeof(text));
-        if (!dm2_v1_query_gdat_text_receipt(loader, 3, text_index, 0,
+        if (!dm2_v1_query_gdat_text_receipt(loader, 3, 0, text_index,
                                              &text) || !text.accepted ||
             text.byte_count >= sizeof(result.text)) return 0;
         memcpy(result.text, text.text, (size_t)text.byte_count + 1u);
         result.text_source = 1u;
     } else {
-        text_index = (uint16_t)(word & 0x03ffu);
         if (!dm2_v1_dungeon_decode_text(
                 dungeon, text_index, result.text, sizeof(result.text)))
             return 0;
         result.text_source = 0u;
     }
-    length = strlen(result.text);
-    if (length == 0u || length >= sizeof(result.text)) return 0;
-    /* DOS FORMAT_SKSTR can substitute runtime-owned champion, map and party
-     * values. Until those inputs are bound for this survey path, reject such
-     * control bytes instead of printing them as glyphs. */
-    for (size_t i = 0u; i < length; ++i) {
-        unsigned char ch = (unsigned char)result.text[i];
-        if (ch >= 128u || (ch < 32u && ch != '\n')) return 0;
+    /* Both GDAT and dungeon strings pass through FORMAT_SKSTR. DOS owns
+     * the initialized drive/path strings; other editions may differ. */
+    {
+        char formatted[sizeof(result.text)];
+        int dos_paths = rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                        rt->boot->platform == DM2_PLATFORM_PC_FR ||
+                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL;
+        if (!dm2_v1_scroll_text_format(result.text, formatted,
+                                        sizeof(formatted), dos_paths))
+            return 0;
+        length = strlen(formatted);
+        if (length == 0u || length >= sizeof(result.text)) return 0;
+        memcpy(result.text, formatted, length + 1u);
     }
     result.text_index = text_index;
     result.valid = 1u;

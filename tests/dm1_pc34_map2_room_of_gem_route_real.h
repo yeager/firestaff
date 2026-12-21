@@ -93,7 +93,8 @@ static int dm1gem_place_formation(M11_GameViewState *s,unsigned char *fb)
   s->world.party.champions[0].hp.current*s->world.party.champions[2].hp.maximum;
  int targets[3]={1,protectWuuf?3:0,protectWuuf?0:3};
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
-  targets[0]=1;targets[1]=0;targets[2]=3;
+  /* IAIDO takes the front cell; both finite-resource casters stay behind. */
+  targets[0]=1;targets[1]=2;targets[2]=3;
  }
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;

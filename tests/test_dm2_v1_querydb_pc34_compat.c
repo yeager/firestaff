@@ -1,4 +1,6 @@
 #include "dm2_v1_querydb_pc34_compat.h"
+#include "dm2_v1_scroll_text_selector.h"
+#include "dm2_v1_scroll_text_format.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -490,8 +492,59 @@ static void test_player_load_queries(void)
 /* ================================================================ */
 /* Main                                                              */
 /* ================================================================ */
+static void test_scroll_text_format(void)
+{
+    char output[64];
+    const char compact[] = {'A', 1, 0x26, 'B', 0};
+    assert(dm2_v1_scroll_text_format("A.Z005B.Z029C", output, sizeof(output), 1));
+    assert(strcmp(output, "ABC") == 0);
+    assert(dm2_v1_scroll_text_format(compact, output, sizeof(output), 1));
+    assert(strcmp(output, "AB") == 0);
+    assert(dm2_v1_scroll_text_format(".Z003/.Z004/.Z008/.Z009/.Z020/.Z026",
+                                      output, sizeof(output), 1));
+    assert(strcmp(output, "C:/C:/C:/C:/C:DATA\\/C:DATA\\") == 0);
+    for (unsigned code = 0; code <= 28; ++code) {
+        char token[8];
+        int bound = code == 3 || code == 4 || code == 5 || code == 6 ||
+                    code == 8 || code == 9 || code == 16 || code == 18 ||
+                    code == 19 || code == 20 || code == 21 || code == 26;
+        snprintf(token, sizeof(token), ".Z%03u", code);
+        assert(dm2_v1_scroll_text_format(token, output, sizeof(output), 1)
+               == bound);
+    }
+    assert(!dm2_v1_scroll_text_format(".Z003", output, sizeof(output), 0));
+    assert(!dm2_v1_scroll_text_format("A.Z007B", output, sizeof(output), 1));
+    assert(!dm2_v1_scroll_text_format("A.Z05", output, sizeof(output), 1));
+    assert(!dm2_v1_scroll_text_format(".Z020", output, 3, 1));
+}
+
+static void test_scroll_text_selectors(void)
+{
+    DM2_V1_ScrollTextSelector selector;
+    /* Direct scroll messages take precedence over a DB2 reference. */
+    assert(dm2_v1_scroll_text_select(0xffffu, 0xffffu, 0, &selector));
+    assert(selector.gdat && selector.index == 63u);
+    assert(dm2_v1_scroll_text_select(0x0400u, 0, 0, &selector));
+    assert(selector.gdat && selector.index == 1u);
+    /* A zero direct selector requires the referenced text record. */
+    assert(!dm2_v1_scroll_text_select(0x03ffu, 0, 0, &selector));
+    assert(dm2_v1_scroll_text_select(0x03ffu, 0xfff9u, 1, &selector));
+    assert(!selector.gdat && selector.index == 8191u);
+    assert(dm2_v1_scroll_text_select(0, 0, 1, &selector));
+    assert(!selector.gdat && selector.index == 0u);
+    /* Mode 1, extension 14, eight-bit GDAT index, visibility clear. */
+    assert(dm2_v1_scroll_text_select(0, (14u << 11) | (255u << 3) | 2u,
+                                     1, &selector));
+    assert(selector.gdat && selector.index == 255u);
+    assert(!dm2_v1_scroll_text_select(0, (13u << 11) | 2u, 1, &selector));
+    assert(!dm2_v1_scroll_text_select(0, 4u, 1, &selector));
+    assert(!dm2_v1_scroll_text_select(0, 6u, 1, &selector));
+}
+
 int main(void)
 {
+    test_scroll_text_format();
+    test_scroll_text_selectors();
     test_query_098d_000f();
     test_is_cls1_critical_for_load();
     test_is_tile_blocked();

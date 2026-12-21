@@ -1140,10 +1140,15 @@ typedef struct DM2_V1_HudPartyState {
     uint8_t dos_party_direction;
     int dos_invisibility_source_bound;
     uint8_t dos_invisibility;
+    /* Legacy DOS name. Native squad passes share the source's one-based
+     * dragged relative position, or zero when no position is carried. */
     int dos_drag_position_source_bound;
     uint8_t dos_drag_position;
     int dos_spell_selection_source_bound;
     int dos_spell_selected_hero_index;
+    int dos_command_slot_name_source_bound;
+    int dos_command_slot_hero_index;
+    int dos_command_slot_event_hero_index;
     int dos_sleeping_source_bound;
     /* Global source sleep state; legacy name retained for native squad routes. */
     int dos_sleeping;

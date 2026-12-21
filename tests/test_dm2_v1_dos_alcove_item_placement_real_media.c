@@ -1,5 +1,6 @@
 #include "m11_game_view.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
 
 #include <stdint.h>
@@ -52,12 +53,40 @@ int main(void)
             hash *= 16777619u;
         }
     passed = hash == UINT32_C(0xbe143762);
+    if (passed) {
+        const DM2_V1_DungeonData *dungeon =
+            (const DM2_V1_DungeonData *)profile->dungeon_data;
+        DM2_V1_RuntimeFrameOwnershipReceipt owner;
+        const int first = dm2_v1_dungeon_get_first_thing(dungeon, 0, 6, 4);
+        if (first != 0xc863 ||
+            dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)first) !=
+                DM2_THING_END_MARKER) {
+            fputs("FAIL: DOS map-0 empty alcove source chain changed\n", stderr);
+            passed = 0;
+        } else {
+            /* SUMMARIZE_STONE_ROOM gives the DB2-only wall an end-marker
+             * post-actuator root. DRAW_ALCOVE_ITEMS then draws no item. */
+            dm2_v1_runtime_set_position(0, 3, 4, 1);
+            M11_GameView_Draw(&view, frame, 320, 200);
+            if (!dm2_v1_runtime_last_frame_ownership(&owner) ||
+                !view.dm2LastRuntimeFrameAccepted ||
+                !view.dm2LastRuntimeNoCoreFallbacks ||
+                view.dm2LastRuntimeFallbackDrawCount != 0 ||
+                owner.blocked_material_draws != 0 ||
+                owner.wall_ornament_material_required_mask !=
+                    owner.wall_ornament_material_consumed_mask) {
+                fputs("FAIL: DOS map-0 empty alcove blocked its wall ornament\n",
+                      stderr);
+                passed = 0;
+            }
+        }
+    }
 done:
     M11_GameView_Shutdown(&view);
     if (!passed) {
         fprintf(stderr, "FAIL: DOS alcove item viewport hash %08x\n", hash);
         return 1;
     }
-    puts("PASS: authentic DOS front alcove item placement is stable");
+    puts("PASS: authentic DOS alcove item placement and empty alcove frame are admitted");
     return 0;
 }

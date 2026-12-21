@@ -1,3 +1,25 @@
+## PC34 empty line-feed lifetime
+
+F0046 now refreshes the previous message row when F0047 prints an empty
+line-feed buffer. The focused trv2 UBSan test passed 210 checks and
+reproduced the premature expiration on the previous implementation.
+
+## PC34 scroll centering
+
+The PC scroll raster now centers using the source F0645 width of 6*n-1
+for nonempty lines. A focused original-font raster comparison passed
+with zero mismatched pixels and reproduced 55 mismatches before the fix.
+Full interactive M11 frame comparison remains open.
+
+## PC message wrapping and scroll centering
+
+F20E message scanning now uses the available pixel width and preserves
+the source's last-space continuation behavior. Double trailing newlines
+no longer add an extra centered scroll line. The focused trv2 UBSan test
+passed 205 checks, including width and UTF-8 boundaries. Oversized words
+without a space use a safe glyph split where the F20E source leaves the
+result undefined. Interactive frame comparison remains open.
+
 ## Post-step movement timing
 
 After a successful F0267 step, the DM1 runtime now refreshes F0309
@@ -103,6 +125,37 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+## Normal-resource PC34 map 7 Solid Key and Arena exit (2026-12-21)
+
+The continuous original DOS 3.4 replay now takes both source-owned map 6 floor
+rations at `(28,24)` through ordinary pickup and mouth input. IAIDO receives
+600 and 500 food; the intervening original floor item is stowed through public
+inventory input with one owner. At the same square, 160 native REST phases
+advance T33384 to T33544 with all three alive. Mana changes 13/0/5 to
+18/5/10 and stamina 0/0/16 to 112/314/162. Ordinary movement reaches map 7
+through the original stair at T33550. In this timing the live route opens
+without a Ghost cast. Public inventory transfer restores two-tick movement,
+and ordinary pickup carries original Solid Key `0x684d` from `(20,2)` at
+T33670. Ordinary Axe actions destroy buttonless Arena Door152 by T33759.
+The focused original-media endpoint exits 0 with HP19/34/11, one carried key,
+one physical key owner, and the Arena exit open. It uses no state writes,
+resource refills, or synthetic combat. A further exploratory continuation
+loses the party near map 7 `(4,2)` at T33788 while seeking the Arena chest
+key, so full normal-resource completion remains open.
+
+
+## Normal-resource PC34 native Ghost118 death (2026-12-21)
+
+After the public pre-stair storage below, the original-media party reaches
+map 7 `(17,15,E)` at T33421 with HP13/10/5. The live route to the Solid
+Key is blocked by original non-material Ghost118 at `(17,16)`, HP1.
+CHANI turns south and pays 12 mana for a genuine Lo Des Ew through the rune
+panel, mana14 to 2. Native projectile and C25 processing retire Ghost118
+at T33426: HP0, raw and typed next `FFFF`, zero physical owners. Party HP
+remains 13/10/5 and the live-group-aware route to the original Solid Key
+at `(20,2)` opens. The opt-in original-media checkpoint exits 0. An
+exploratory continuation later loses IAIDO to depleted food and water at
+T33454 before picking up the key; normal-resource completion remains open.
 
 ## Normal-resource PC34 pre-stair storage and map 7 arrival (2026-12-21)
 
@@ -114,8 +167,8 @@ Loads become 171/163/37; all three remain alive. The continuous original-media
 replay follows the native map 6 stair to map 7 `(12,20,E)` at T33391 with
 HP24/29/7 and 17 live groups. It then uses ordinary movement to `(17,15,E)`
 at T33421, HP13/10/5. The live-group-aware planner has no route from there
-to the original Solid Key at `(20,2)`. No key pickup or map 8 arrival is
-claimed by this normal-resource continuation.
+until the paid Ghost death described above. No key pickup or map 8 arrival
+is claimed by this normal-resource continuation.
 
 ## Earlier normal-resource PC34 map 7 arrival (2026-12-21)
 
@@ -10002,3 +10055,118 @@ Explicit sensor ornaments remain eligible. The viewport also filters random
 alcoves on out-of-map walls as F0171 does. The focused trv2 test passed
 39 assertions with one opt-in skip. The out-of-map branch has source
 review only and still needs an integrated fixture.
+
+## PC entrance and virtual-wall regression coverage
+
+The entrance compositor uses the C004 snapshot taken before drawing the
+closed doors. A source-order screen-space oracle now checks every pixel of
+all 31 opening frames. The left-door bounds use signed arithmetic.
+The focused UBSan test passed on trv2. This does not establish original
+frame timing or matched-capture parity.
+
+The public viewport sampler now has a regression for virtual-wall alcove
+filtering. The focused trv2 test passed 43 assertions with one media skip.
+The prior unfiltered implementation fails the new assertion.
+
+## PC selector presentation pacing
+
+The I34E selector counts a blocking host present toward the next 70 Hz
+source retrace. The focused timing test covers nonblocking, 60 Hz and stalled
+presentations. The current main loop passed a trv2 syntax check. Physical
+display cadence and original-hardware timing still need measurement.
+
+## Diagonal closed fake walls
+
+F0172 clears the object-chain head for closed fake walls diagonal to the
+party after processing wall sensors. M11 now preserves the wall and sensors
+while excluding that chain from floor and live-effect presentation. The
+focused trv2 test passed 97 checks with one original-media skip. The previous
+static path failed four checks. Matched original frames remain to be compared.
+
+## PC message line feeds
+
+Explicit F0047 line feeds now create a row even at the origin and reset the
+cursor to column zero. The 12-pixel indent remains reserved for implicit
+wrapping. The focused trv2 test passed 185 checks, including empty lines.
+
+## PC entrance selector switch sound
+
+The PC34 selector now requests the native switch sample after the selection
+loop, at source volume 3. Authentic PC boot media use the existing Sound
+Blaster bank path. A focused production-path check covers the PC request
+and the separate Atari ownership. Physical audio timing remains unmeasured.
+
+## PC entrance door sound gain
+
+The PC selector's door rattle now uses Sound Blaster volume 3 through the
+resident sample bank. The focused production probe covered 11 audible and
+20 silent steps, with separate Atari volume ownership. Physical playback
+timing remains unmeasured.
+
+## I34E selector sound ownership
+
+The authenticated PC selector submits switch and door samples through its
+resident Sound Blaster bank at volume 3. Quit now plays and drains the switch
+before leaving, as SELECTOR.C:1026–1038 requires. Focused branch tests and
+the main-loop syntax check passed. Full SDL integration remains unverified.
+
+## I34E credits input
+
+The PC selector credits screen now accepts the current mouse-button state
+and repeated keyboard input as SELECTOR.C F8327 does. All dismissal paths
+restore the closed selector palette and frame. Focused source-function tests
+and the main-loop syntax check passed on trv2. Full SDL integration remains
+unverified.
+
+## FM Towns original title frames
+
+The original-media startup test now decodes the title picture from the
+English FM Towns archive and checks all 20 composed frames, palette selection
+and the 18 source VBlank intervals. The test passed with the original ZIP.
+Physical presentation timing and Japanese title composition remain unverified.
+
+## PC 3.4 English front fountain hit area
+
+The front fountain click zone now uses the native 96 by 56 graphic's
+placement from the I34E C696 records and ReDMCSB's F0635/F0791 path.
+Focused tests cover the inclusive edges and points outside the zone.
+Other editions retain their existing hit areas pending their own checks.
+
+## PC 3.4 Creature Cavern compact group census
+
+The normal-resource original-media campaign's living-group retreat census now
+compares C04 byte5 with packed `Cells` under the compact timeline. ReDMCSB
+`GROUP.C F0183:434-435` aliases that byte with the ACTIVE_GROUP source slot
+only under the native timeline. The corrected test passed the former false
+assertion at tick10972 and continued to a distinct combat death at tick11071.
+It does not prove a survivable Creature Cavern route or full DM1 completion.
+
+## PC 3.4 normal-resource map 3 arrival
+
+The original-media `m11_dm1_pc34_normal_map3_arrival_real` checkpoint passes
+with the continuous party and ordinary input. The route kills Cavern groups
+17, 50 and 19, preserves the bypassed generated group 0, passes Room Of The
+Gem and Time Is Of The Essence, heals IAIDO with the carried source Vi during
+the returning Mummy8 fight and pays for a real Fireball. It reaches map3
+`(30,31,N)` at tick17913 with HP47/59/28 and one owner for the original Ra.
+The longer prisoner-release replay stops at map3 food exhaustion; it does not
+establish normal-resource completion beyond this arrival.
+
+## PC 3.4 English front ornament interaction
+
+Front ornament hit zones now share the checked C696/F0635 placement used by
+the raster path. The focused ornament tests passed on trv2, including clipping
+and source-derived anchors. Interactive click parity remains unverified.
+
+## FM Towns Japanese title frames
+
+The original JDM test now checks all 20 composed title frames against
+JDATA/GRAPHICS.DAT and the source palette and timing receipt. The English
+and Japanese original-media tests passed. Physical presentation timing
+remains unverified.
+
+## PC 3.4 English door button placement
+
+The native PC 3.4 button frames now follow I34E C696 and F0675 scaling.
+The D1C click zone shares the rendered frame. The focused frame test and
+M11 syntax check passed on trv2. Interactive verification remains open.

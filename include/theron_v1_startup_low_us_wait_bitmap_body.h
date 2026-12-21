@@ -24,6 +24,23 @@ static inline bool lub_wait_bitmap_body_step(TheronV1SceneColdMappedBus *b,
  }
  if(hash!=UINT32_C(0x88e4c0be)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n;
+ if(c.pc>=0xb9cbu && c.pc<=0xb9d3u) {
+  static const uint8_t resume[]={0x64,0xa7,0xa5,0xbb,0x85,0xb1,0xa5,0xb9,
+   0x85,0xad,0x73,0xaa,0x20,0xb4,0x20,0x02,0x00,0x44,0x46};
+  for(unsigned i=0;i<sizeof resume;i++)
+   if(!lub_eq(b,(uint16_t)(0xb9cbu+i),resume[i])) return false;
+  switch(c.pc) {
+  case 0xb9cb: if(!lub_w(b,0x20a7,0)) return false; c.pc+=2; n=4; break;
+  case 0xb9cd: case 0xb9d1:
+   if(!lub_r(b,c.pc==0xb9cd?0x20bb:0x20b9,&c.a)) return false;
+   lub_nz(&c,c.a); c.pc+=2; n=4; break;
+  case 0xb9cf: case 0xb9d3:
+   if(!lub_w(b,c.pc==0xb9cf?0x20b1:0x20ad,c.a)) return false;
+   c.pc+=2; n=4; break;
+  default: return false;
+  }
+  *cpu=c; *cycles=n; return true;
+ }
  switch((unsigned)(uint16_t)(c.pc-0xb9adu)) {
  case 0: if(!lub_w(b,0x20b7,c.x)) return false; c.pc+=2; n=4; break;
  case 2: if(!lub_w(b,0x20bb,c.y)) return false; c.pc+=2; n=4; break;

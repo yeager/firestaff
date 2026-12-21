@@ -8896,6 +8896,9 @@ static int dm2_v1_boot_gdat_hud_source_native_platform(DM2_Platform platform)
 {
     return platform == DM2_PLATFORM_PC_EN ||
         platform == DM2_PLATFORM_PC_FR ||
+        /* JewelCase uses the DOS HUD layout. Its original GRAPHICS.DAT
+         * has the same RAW4 and matching status/arrow dimensions and palettes. */
+        platform == DM2_PLATFORM_PC_JEWEL ||
         platform == DM2_PLATFORM_MAC_EN ||
         platform == DM2_PLATFORM_MAC_FR;
 }
@@ -8979,7 +8982,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
         DM2_V1_GdatHudTownsSquadSlot towns_slots[4];
         memset(towns_slots, 0, sizeof(towns_slots));
         if (party->champion_count <= 0 || party->champion_count > 4 ||
-            party->towns_party_direction > 3u) return 0;
+            party->towns_party_direction > 3u ||
+            !party->dos_drag_position_source_bound ||
+            party->dos_drag_position > 4u) return 0;
         for (slot = 0; slot < party->champion_count; ++slot) {
             const DM2_V1_HudChampionState *hero = &party->champions[slot];
             DM2_V1_GdatHudTownsSquadSlot *destination = &towns_slots[slot];
@@ -9013,7 +9018,10 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
             destination->formation_rect = (DM2_V1_ViewportRect){
                 formation.rect.x / 2, formation.rect.y / 2,
                 formation.rect.w / 2, formation.rect.h / 2 };
-            if (hero->towns_current_hp != 0) {
+            /* SKWINSPX v5 skguidrw.cpp:5091-5098 omits the carried
+             * relative position's figure and aura from the formation. */
+            if (hero->towns_current_hp != 0 &&
+                relative + 1 != party->dos_drag_position) {
                 DM2_V1_GdatImageMetadata figure_metadata;
                 size_t figure_raw_size = 0u;
                 const uint8_t *figure_raw = dm2_v1_asset_load_typed_sized(

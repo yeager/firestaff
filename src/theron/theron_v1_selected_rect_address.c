@@ -1,7 +1,9 @@
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_selected_rect_address.h"
+#include "theron_v1_selected_pixel.h"
 #include "theron_v1_scene_media_internal.h"
 #include <string.h>
+#include "theron_v1_startup_low_us_wait_scan.h"
 #define TAG UINT32_C(0x52414431)
 bool theron_v1_selected_rect_address_read(const uint8_t *raw,size_t n,
     const char *md5,TheronV1SelectedRectAddressSource *out)
@@ -84,15 +86,17 @@ bool theron_v1_selected_rect_address_step(const TheronV1SelectedRectAddressSourc
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     uint8_t glyph_sp=0;
+    unsigned draw=s && s->jp ? theron_v1_selected_pixel_low_jp_draw_shift(b) : 0u;
+    bool wait=s && !s->jp && b && b->mpr[6]==0x69u && lub_wait_scan_frame(b,cpu);
     bool glyph=s && theron_v1_selected_bitmap_glyph_frame(b,s->jp,&glyph_sp);
     bool low=s && (s->jp ? (theron_v1_startup_4e2c_pixel_frame(b) || theron_v1_startup_jp_shape_frame(b) || theron_v1_startup_low_jp_48_bitmap_frame(b)) : theron_v1_startup_4e44_pixel_frame(b));
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[2]!=0x68u || b->mpr[5]!=0x70u ||
-        (!low && !glyph && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
+        (!wait && !low && !glyph && !draw && (b->mpr[6]!=0x6bu || !theron_v1_selected_bitmap_frame(b,s->jp))))
         return false;
     uint16_t sprite=low?(s->jp?theron_v1_startup_jp_c100_bitmap_caller(b):
         theron_v1_startup_us_c100_bitmap_caller(b)):0;
-    unsigned shift=(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
+    unsigned shift=draw?draw:wait?7u:(s->jp && theron_v1_startup_low_jp_48_bitmap_frame(b))?7u:low?(theron_v1_startup_4e44_outline_pixel_frame(b)?theron_v1_startup_4e44_outline_shift(b):theron_v1_startup_jp_shape_frame(b)?(theron_v1_startup_jp_shape_direct_frame(b)?4u:2u):sprite?5u:8u):glyph?(unsigned)((int)glyph_sp-0xdf):
         theron_v1_selected_bitmap_stack_offset(b,s->jp);
     unsigned delta=s->jp?0u:0x83u;
     uint16_t pc=cpu->pc, q=(uint16_t)(pc-delta);

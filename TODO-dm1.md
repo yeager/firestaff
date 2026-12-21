@@ -6,7 +6,18 @@ DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
 original-media presentation remains unverified.
 
-## Normal-resource PC34 map 7 Ghost corridor (2026-12-21)
+## Normal-resource PC34 Arena chest key and survival (2026-12-21)
+
+The source-paid map 6 food and REST route now carries the original map 7
+Solid Key and destroys Arena Door152, with all three alive at T33759
+(HP19/34/11). Continue from that verified endpoint to recover the Arena
+chest key and open the Solid lock. The current exploratory continuation dies
+near `(4,2)` at T33788 while seeking the chest key. Check nearby safe rest,
+finite original food and water, and public-input combat timing before
+claiming the later map 7 or map 8 route. The earlier paid Ghost118 death
+remains a separate verified checkpoint on the no-rest timing.
+
+## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
 The continuous original-media replay now stores three native 81-weight
 Boulders through public floor input at map 6 `(25,25)` and moves the original
@@ -14,7 +25,7 @@ chest through public inventory input. All four keep unique owners; party
 loads become 171/163/37. The same source-paid route enters map 7 `(12,20,E)`
 at T33391 with HP24/29/7. Ordinary movement reaches `(17,15,E)` at T33421,
 HP13/10/5, but the live-group-aware route to Solid Key `(20,2)` is blocked
-by the original Ghost corridor. A strict no-adjacent-Ghost planner cannot
+by Ghost118 until the paid cast above. A strict no-adjacent-Ghost planner cannot
 leave the eastern stair landing, and the alternate map 6 stair `(22,29)`
 is not reachable from the live map 6 pose `(25,25)` in this replay. Check
 public-input Ghost avoidance or one paid Lo Des Ew and source-owned food
@@ -7329,6 +7340,41 @@ resident Worms move to their original release squares with unique owners and
 preserved active-group slots. The post-release route toward the map4 stairs
 still needs a survivable tactic around those living residents; no normal
 resource map4 handoff or campaign ending is claimed.
+
+A fresh local `m11_dm1_pc34_normal_prisoner_release_real` run on the current
+main build reaches a live two-member Trolin group17 at map2 `(19,20)`,
+tick10913, HP23. The first Fireball fails source spell validation. The
+controller disengages at tick10972 with the group still alive. The original
+failure there was a false test assertion: this profile uses the compact
+timeline, where C04 raw byte5 retains packed `Cells` (11), while the test
+mistakenly required the ACTIVE_GROUP source slot (12). The corrected census
+passes that retreat and exposes the next genuine blocker: WUUF dies at
+tick11071 while group17 remains alive at HP20. A separate diagnostic that
+forced combat without disengagement reached the same death and was reverted.
+Find a survivable normal-resource tactic for the moving guard; no map3
+prisoner-release completion is established by this current replay. The older
+prisoner-release evidence above comes from a different replay path.
+
+A later continuous normal-resource replay now passes the existing
+`m11_dm1_pc34_normal_map3_arrival_real` original-media checkpoint. It defeats
+the required Creature Cavern and Time corridor blockers with ordinary input,
+paid magic, carried Vi and live group ownership checks, then reaches map3
+`(30,31,N)` at tick17913 with HP47/59/28 and the original Ra uniquely owned.
+The longer `m11_dm1_pc34_normal_prisoner_release_real` replay stops at the
+first map3 supply precondition: food is -11/-68/-88 and WUUF stamina is zero
+despite water 1930/1898/1814. The second map1 resource trip recovered zero
+new original Slices. Plan a source-owned food route and finite recovery before
+the map3 Rockpile corridor; this current replay has not verified map3 first
+resupply, prisoner release, later maps or the ending.
+
+A separate local tactical replay consumed the carried original Apple through
+the native inventory and mouth UI at map3 arrival. WUUF's food rose from
+-88 to 562, and ordinary rest raised his stamina from zero to 116 while all
+three champions survived. The party reached Rockpile29, but the bounded
+strike/retreat policy stopped with it alive at HP111; the fallback adjacent
+melee then let IAIDO die at tick18839. That experiment was reverted. It proves
+the Apple is usable and recovery can reach the Rockpile, but neither a safe
+first resupply nor a prisoner release on this replay.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)

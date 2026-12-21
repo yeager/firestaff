@@ -2,6 +2,66 @@
 
 ## Current verification status
 
+Authentic JP captures verify 121 native transitions through facing selection to $C4DC and 123 to the collision gate at $C4E0. CPU, MPR, main RAM and final physical CD RAM match.
+
+Strict original-media replay reaches JP $B8FF frame 3382 and US $C3F8 frame 3143 with zero position changes. The native JP row setup and first clocked transfer and the US clip caller have focused bridge coverage.
+
+Two authentic JP captures verify 115 native transitions through $5104 to $C4A3, including CPU, MPR, main RAM and final physical CD RAM.
+
+Two authentic JP captures verify 108 native transitions through $C48E to $5104, including CPU, MPR, main RAM and final physical CD RAM.
+
+Two authentic JP captures verify 101 native transitions through $C14E to $C48E, including CPU, MPR, main RAM and final physical CD RAM. The main-init PLP preserves the observed status byte.
+
+Two authentic JP captures verify 97 native transitions through $C446 to $C14E, including CPU, MPR, main RAM and final physical CD RAM.
+
+The JP startup gateway and mapper cover the $C640, $C643, $4B1D, $4B29/$4B3F, $4505, $4B11, $B920, $5981 and $B92A paths. The US wait-draw continuation reaches $C200 after the clocked transfer. Composed original-media bridge tests cover the live stack and reject corrupted frames.
+
+Two authentic JP captures verify 93 native transitions through $C446, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
+Two authentic JP captures verify 87 native transitions through $C332, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
+Two authentic JP captures verify 79 native transitions through $50FD, including CPU, MPR, main RAM and final physical CD RAM. Reference timing and devices remain unverified.
+
+Two authentic JP captures verify 21 native post-transfer transitions against CPU registers, MPRs and all 8192 RAM bytes. Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143 with zero position changes. Timing and devices remain unverified.
+
+
+Original-media tests cover the JP product and US draw-return frames.
+Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143
+with zero position changes.
+
+The corrected JP builder and product return have original-media coverage.
+Two private [pre-TII captures](THERON_PRE_TII_CAPTURE.md) exercise the native
+transfer with captured RAM and registers. Strict cold replay reaches JP $C640
+frame 3381 and US $B9CB frame 3143 with zero position changes.
+
+Original-media tests cover the JP inline handoff and US draw return.
+Strict cold replay reaches JP $453A frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
+The JP VBlank wait continuation has original-media coverage through $C63D.
+Strict cold replay reaches JP $C63D frame 3381 and US $B9CB frame 3143 with
+zero position changes. The replay verifier rejects source changes during a run.
+
+Original-media tests cover the JP continuation and US nested dispatch frame.
+Strict cold replay reaches JP $4629 frame 3381 and US $B9CB frame 3143 with
+zero position changes.
+
+Original-media tests cover the JP continuation and third US dispatch frame.
+Strict cold replay reaches JP $D237 frame 3381 and US $DB6E frame 3143 with
+zero position changes.
+
+Original-media tests cover the JP direct mapper and the third US restore.
+Strict cold replay reaches JP $46D2 frame 3381 and US $DB68 frame 3143 with
+zero position changes.
+
+Original-media tests cover the third US display tail and inline handoff.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A1 frame 3143 with
+zero position changes.
+
+Original-media tests cover the JP bank-$6B handoff and US inline return.
+Strict cold replay reaches JP $D221 frame 3381 and US $D1A6 frame 3143 with
+zero position changes.
+
 Original-media tests cover the JP far-call entry and the US reverse-copy
 fixture using values captured from the original replay. Strict cold replay
 reaches JP $D765 frame 3381 and US $D185 frame 3143 with zero position changes.
@@ -2699,3 +2759,32 @@ and the US empty-slot helper accept their source-qualified frames.
 
 The $4CA3 mapper and $3B86/$3B90 prefix preserve the live bank stack
 through the $3BAD handoff. Composed tests use both original tracks.
+
+The JP timed scene command now reaches the $6E:$D156 far handoff. The
+regional startup bridges also cover the US $4918 mapper restore and the JP
+$B8FF/$B948 row continuation. Full native dungeon movement remains
+unverified.
+
+The JP $D156 helper now returns to the live $D15A instruction. The US
+startup continuation covers the $DB98 branch and selected JSR handoff.
+The following JP transfer and complete native movement remain open.
+
+The JP timed far helper and transfer reach the scan prefix at $D17E.
+The US startup branch and subcall retain the dynamic mapper frame. The JP
+startup pixel and mask bridges cover the nested and direct $B9CD paths
+through $B95B. Strict cold replay and interactive movement still require
+verification beyond these handoffs.
+
+The selected JP collision scan now reaches the $4578 helper return.
+Native cold startup and interactive movement still require further work.
+
+The JP collision helper has a source-qualified restore and timed transfer
+through $4622. The regional startup bridges continue the US $DBB6/$DBC6
+far route to $D1F2 and the JP $B95B bitmap tail. Interactive native
+movement and persistent save and reload remain to be verified.
+
+The selected JP timed far helper continues through $C554. The US
+startup path now executes the $D1F2 inline helper through $D1F6.
+
+The JP collision helper also covers the second far call to $C559.
+The US startup path reaches the $D1F6 far-call handoff. Cold native movement and persistent saves remain unverified.

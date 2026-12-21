@@ -1460,6 +1460,157 @@ done:
     return ok;
 }
 
+/* SKWINSPX gfxstr.cpp:42-60, 98-132, 145-162 uses six glyph rows
+ * for DRAW_LOCAL_TEXT, although QUERY_STR_METRICS returns height five. */
+static int test_selected_hp_text_pixels(DM2_V1_BootProfile *profile,
+                                        const uint8_t *frame)
+{
+    const uint8_t *font = NULL;
+    uint32_t hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    DM2_V1_InterfaceRect rect;
+    uint8_t colors[16], mask[7][43] = {{0}};
+    const char *text = "100/321";
+    int checked = 0;
+    if (!profile || !frame ||
+        !dm2_v1_boot_interface_font_table(profile, &font, &hash) || !hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_action_table(profile, &actions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x226u,
+                                                     41, 5, &rect)) return 0;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16, 0, -1, -1)) return 0;
+    for (int pass = 0; pass < 3; ++pass)
+        for (int glyph = 0; glyph < 7; ++glyph)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 5; ++col)
+                    if (font[row * 128 + (unsigned char)text[glyph]] &
+                        (0x10u >> col))
+                        mask[row + (pass < 2)][glyph * 6 + col + (pass == 1)] =
+                            pass == 2 ? 2 : 1;
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 43; ++x) {
+            int fx = rect.x + x, fy = rect.y + y;
+            if (!mask[y][x]) continue;
+            if (fx < 0 || fx >= 320 || fy < 0 || fy >= 200 ||
+                frame[fy * 320 + fx] != colors[mask[y][x] == 2 ? 13 : 0]) {
+                fprintf(stderr, "Selected HP text pixel xy=%d,%d\n", fx, fy);
+                return 0;
+            }
+            ++checked;
+        }
+    return checked > 0;
+}
+
+static int test_status_indicator_pixels(const char *archive, const char *path,
+                                        int depleted)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_BootRuntimeRenderReceipt render = {0};
+    static uint8_t framebuffer[320 * 200];
+    static const uint16_t rect_ids[2] = {0x221u, 0x222u};
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 1) goto done;
+    DM2_V1_Hero *hero = &candidate->party.hero[0];
+    hero->curHP = 100;
+    hero->maxHP = 321;
+    hero->food = depleted ? -1 : 0;
+    hero->water = 0;
+    hero->poisoned = 0;
+    for (int a = 1; a < DM2_NUM_ABILITIES; ++a) {
+        hero->ability[a][0] = 100;
+        hero->ability[a][1] = 100;
+    }
+    if (depleted) hero->ability[6][0] = 99;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_select_status_champion(0)) goto done;
+    memset(framebuffer, 0, sizeof(framebuffer));
+    (void)dm2_v1_boot_runtime_render_frame(
+        launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+    if (!render.v1_succeeded ||
+        !test_selected_hp_text_pixels(launch.profile, framebuffer)) goto done;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
+    for (int i = 0; i < 2; ++i) {
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        DM2_V1_InterfaceRect rect;
+        uint8_t palette[16], *pixels;
+        uint32_t hash = 0u;
+        int width = 0, height = 0, checked = 0, mismatches = 0;
+        if (!dm2_v1_asset_load_image_local_palette(loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, depleted ? 5 : 4,
+                palette, &hash) || !hash) goto done;
+        pixels = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, depleted ? 5 : 4,
+            &width, &height, &format);
+        if (!pixels) goto done;
+        /* Source DM2_guidraw_2405_011f uses 16x16 and inflates by 1. */
+        if (!dm2_v1_boot_query_blit_rect_details(launch.profile, rect_ids[i],
+                16, 16, &rect, NULL, NULL)) {
+            dm2_v1_asset_free_pixels(pixels);
+            goto done;
+        }
+        --rect.x;
+        --rect.y;
+        rect.w += 2;
+        rect.h += 2;
+        if (rect.w > width || rect.h > height || rect.x < 0 || rect.y < 0 ||
+            rect.x + rect.w > 320 || rect.y + rect.h > 200) {
+            dm2_v1_asset_free_pixels(pixels);
+            goto done;
+        }
+        for (int y = 0; y < rect.h; ++y) {
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t pixel = pixels[y * width + x];
+                if (pixel == 12u) continue;
+                ++checked;
+                if (pixel >= 16u ||
+                    framebuffer[(rect.y + y) * 320 + rect.x + x] != palette[pixel])
+                    ++mismatches;
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        if (!checked || mismatches) goto done;
+    }
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+static int test_event_hero_hud_owner(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_BootRuntimeRenderReceipt render = {0};
+    DM2_V1_HudPartyState hud;
+    static uint8_t framebuffer[320 * 200];
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2) goto done;
+    /* curactevhero is the last drawn hero, distinct from the event owner
+     * consumed by DRAW_SQUAD_SPELL_AND_LEADER_ICON. */
+    candidate->party.curactevhero = 0;
+    candidate->source_event_hero_index = 1;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    (void)dm2_v1_boot_runtime_render_frame(
+        launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+    if (!render.v1_succeeded || !dm2_v1_runtime_last_hud_party_state(&hud))
+        goto done;
+    ok = hud.leader_index == 1 && !hud.champions[0].leader &&
+        hud.champions[1].leader;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 static int test_pending_leader_flags(const char *archive, const char *path, int pending)
 {
     DM2_V1_BootStartupLaunch launch = {0};
@@ -1665,7 +1816,20 @@ done:
         fprintf(stderr, "FAIL: DM2 spell selection leaves physical hand mode active\n");
         return 1;
     }
-    if (!test_pending_leader_flags(archive, path, 1) ||
+    {
+        /* SKSAVE3 is indoors. SKSAVE2's outdoor presentation does not
+         * execute the indoor character-sheet status pass. */
+        char status_path[1024];
+        if (snprintf(status_path, sizeof(status_path), "%s::data/sksave3.bak",
+                     save_archive) >= (int)sizeof(status_path) ||
+            !test_status_indicator_pixels(archive, status_path, 0) ||
+            !test_status_indicator_pixels(archive, status_path, 1)) {
+            fprintf(stderr, "FAIL: DM2 source status indicator pixels\n");
+            return 1;
+        }
+    }
+    if (!test_event_hero_hud_owner(archive, path) ||
+        !test_pending_leader_flags(archive, path, 1) ||
         !test_pending_leader_flags(archive, path, 0)) {
         fprintf(stderr, "FAIL: DM2 pending leader flags\n");
         return 1;

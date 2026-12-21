@@ -83,27 +83,24 @@ static void dm1_v1_text_create_new_row(DM1_V1_TextMessageState* state) {
 }
 
 /* ── Internal: F0046 PrintString ────────────────────────────────────── */
+static size_t dm1_v1_text_utf8_character_bytes(const unsigned char* cursor) {
+    size_t expected, i;
+    if ((*cursor & 0xe0u) == 0xc0u) expected = 2u;
+    else if ((*cursor & 0xf0u) == 0xe0u) expected = 3u;
+    else if ((*cursor & 0xf8u) == 0xf0u) expected = 4u;
+    else return 1u;
+    for (i = 1u; i < expected; ++i) {
+        if ((cursor[i] & 0xc0u) != 0x80u) return 1u;
+    }
+    return expected;
+}
+
 static size_t dm1_v1_text_utf8_glyph_count(const char* text) {
     size_t count = 0u;
     const unsigned char* cursor = (const unsigned char*)text;
     if (!cursor) return 0u;
     while (*cursor) {
-        size_t bytes = 1u;
-        if ((*cursor & 0xe0u) == 0xc0u && cursor[1] != 0u &&
-            (cursor[1] & 0xc0u) == 0x80u) {
-            bytes = 2u;
-        } else if ((*cursor & 0xf0u) == 0xe0u && cursor[1] != 0u &&
-                   cursor[2] != 0u && (cursor[1] & 0xc0u) == 0x80u &&
-                   (cursor[2] & 0xc0u) == 0x80u) {
-            bytes = 3u;
-        } else if ((*cursor & 0xf8u) == 0xf0u && cursor[1] != 0u &&
-                   cursor[2] != 0u && cursor[3] != 0u &&
-                   (cursor[1] & 0xc0u) == 0x80u &&
-                   (cursor[2] & 0xc0u) == 0x80u &&
-                   (cursor[3] & 0xc0u) == 0x80u) {
-            bytes = 4u;
-        }
-        cursor += bytes;
+        cursor += dm1_v1_text_utf8_character_bytes(cursor);
         ++count;
     }
     return count;
@@ -114,9 +111,15 @@ static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
     DM1_V1_MessageRow* row;
     size_t existingLen, addLen, maxLen, copied;
 
-    if (!text || !text[0]) return;
+    if (!text) return;
 
     row = &state->rows[state->cursorRow];
+    /* TEXT.C F0047:1746 calls F0046 even for the empty buffer before LF.
+     * F0046:1662-1664 refreshes the row lifetime without drawing glyphs. */
+    if (!text[0]) {
+        row->expirationTime = state->gameTime + DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS;
+        return;
+    }
     existingLen = strlen(row->text);
     if (existingLen == 0) row->startX = state->cursorColumn;
     addLen = strlen(text);
@@ -217,43 +220,64 @@ void dm1_v1_text_clear_expired_rows(DM1_V1_TextMessageState* state) {
 
 void dm1_v1_text_print_message(DM1_V1_TextMessageState* state,
                                int color, const char* text) {
-    char word[DM1_V1_MESSAGE_MAX_LENGTH];
-    int wordIdx;
-    int maxCol;
-
     if (!state || !text) return;
 
-    maxCol = DM1_V1_MESSAGE_MAX_CHARS_PER_ROW;
-
     while (*text) {
-        if (*text == '\n') {
-            text++;
-            if (state->cursorColumn != 0 || state->cursorRow != 0) {
-                state->cursorColumn = 0;
-                dm1_v1_text_create_new_row(state);
-            }
-        } else if (*text == ' ') {
-            text++;
-            if (state->cursorColumn / DM1_V1_TEXT_CHARACTER_WIDTH < maxCol) {
-                dm1_v1_text_print_string(state, color, " ");
-            }
+        char segment[DM1_V1_MESSAGE_MAX_LENGTH];
+        const char* scan = text;
+        const char* lastSpace = NULL;
+        size_t bytes = 0u;
+        int width = 0;
+        int available = state->messageAreaWidth - state->cursorColumn;
+
+        /* ReDMCSB TEXT.C F0646:406-449 (F20E) measures six pixels
+         * per character and stops when the next character reaches the
+         * available width. It remembers the last space before the stop.
+         * Keep UTF-8 glyphs intact for localized text. */
+        while (*scan && *scan != '\n') {
+            size_t glyphBytes;
+            if (*scan == ' ') lastSpace = scan;
+            glyphBytes = dm1_v1_text_utf8_character_bytes(
+                (const unsigned char*)scan);
+            if (width + DM1_V1_TEXT_CHARACTER_WIDTH >= available ||
+                bytes + glyphBytes >= sizeof(segment)) break;
+            memcpy(segment + bytes, scan, glyphBytes);
+            bytes += glyphBytes;
+            scan += glyphBytes;
+            width += DM1_V1_TEXT_CHARACTER_WIDTH;
+        }
+        segment[bytes] = '\0';
+        /* F0047:1746-1749 prints the F20E scan buffer before handling
+         * the separator or wrap. Its buffer retains the scanned prefix
+         * after the last space. */
+        dm1_v1_text_print_string(state, color, segment);
+        if (*scan == '\n') {
+            /* F0047:1752-1762 creates a row even at (0,0) and resets
+             * the column. F0051 passes its line feed through F0047. */
+            dm1_v1_text_create_new_row(state);
+            state->cursorColumn = 0;
+            text = scan + 1;
+        } else if (!*scan) {
+            break;
         } else {
-            wordIdx = 0;
-            while (*text && *text != ' ' && *text != '\n') {
-                if (wordIdx < DM1_V1_MESSAGE_MAX_LENGTH - 1) {
-                    word[wordIdx++] = *text;
-                }
-                text++;
+            const char* next = lastSpace ? lastSpace + 1 : scan;
+            /* F20E's no-space overflow leaves the saved index/width
+             * undefined. Split at the measured glyph boundary here to
+             * guarantee progress for oversized custom/localized words. */
+            if (next == text && state->cursorColumn ==
+                                    DM1_V1_MESSAGE_CONTINUATION_INDENT) {
+                char forced[5];
+                size_t glyphBytes = dm1_v1_text_utf8_character_bytes(
+                    (const unsigned char*)next);
+                memcpy(forced, next, glyphBytes);
+                forced[glyphBytes] = '\0';
+                dm1_v1_text_print_string(state, color, forced);
+                next += glyphBytes;
+                if (!*next) break;
             }
-            word[wordIdx] = '\0';
-
-            if (state->cursorColumn / DM1_V1_TEXT_CHARACTER_WIDTH +
-                    (int)dm1_v1_text_utf8_glyph_count(word) > maxCol) {
-                state->cursorColumn = DM1_V1_MESSAGE_CONTINUATION_INDENT;
-                dm1_v1_text_create_new_row(state);
-            }
-
-            dm1_v1_text_print_string(state, color, word);
+            dm1_v1_text_create_new_row(state);
+            state->cursorColumn = DM1_V1_MESSAGE_CONTINUATION_INDENT;
+            text = next;
         }
     }
 }
@@ -477,7 +501,10 @@ int dm1_v1_text_scroll_measure_layout(const char* text,
         }
         if (end > tail) {
             if (*(end - 1) != '\n') lineCount++;
-            else if (end - tail >= 2 && *(end - 2) == '\n') lineCount--;
+            /* The preceding character may be the first separator itself
+             * (e.g. "ONE\n\n"). It still counts as a double terminator.
+             * ReDMCSB PANEL.C F0341:990-997 tests the full string here. */
+            else if (*(end - 2) == '\n') lineCount--;
         }
     }
 

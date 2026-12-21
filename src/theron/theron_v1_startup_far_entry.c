@@ -283,13 +283,13 @@ static uint8_t indirect(const TheronV1HostCpuIrqBus *b,uint8_t y)
 }
 unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
 {
-    if ((jp && (pc==0xdb02u || pc==0xdb25u || pc==0xdb2cu || pc==0xdb80u)) || (!jp && (pc==0xdb15u || pc==0xdb38u || pc==0xdb3fu || pc==0xdb93u)) || (!jp && pc==0xd9cfu) || (jp && pc==0xd9bcu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
+    if ((jp && pc==0xc643u) || (jp && (pc==0xdb02u || pc==0xdb25u || pc==0xdb2cu || pc==0xdb80u)) || (!jp && (pc==0xdb15u || pc==0xdb38u || pc==0xdb3fu || pc==0xdb93u || pc==0xdbd3u)) || (!jp && pc==0xd9cfu) || (jp && pc==0xd9bcu) || pc==(jp?0xda22u:0xda35u) || (!jp && pc==0xda42u) || (jp && pc==0xda2fu) || pc==(jp?0x5de9u:0x5debu) || (!jp && pc==0x5d64u) || pc==0xd018u || pc==0xc458u || pc==0xc466u || pc==0xc474u || pc==0x41a7u || pc==0x4159u || pc==(jp?0x41deu:0x41e1u) ||
         pc==(jp?0xd839u:0xd84cu) || pc==(jp?0xd858u:0xd86bu) || pc==(jp?0x5dd3u:0x5dd5u) || pc==(jp?0x49fbu:0x4a01u) ||
         pc==(jp?0x4a01u:0x4a07u) || pc==(jp?0x4200u:0x4203u) || pc==(jp?0x420au:0x420du) || pc==0x4045u ||
         pc==(jp?0xcbb5u:0xcbc8u) ||
         pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) || pc==(jp?0xce02u:0xce15u) || pc==(jp?0xce07u:0xce1au) || pc==(jp?0xc7e5u:0xc7f3u) || pc==(jp?0x4927u:0x492du) ||
         pc==(jp?0xcbedu:0xcc00u) || pc==(jp?0x5d97u:0x5d99u) || pc==(jp?0x5d8bu:0x5d8du) ||
-        (jp && pc==0xcaacu) || pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
+        (jp && (pc==0xcaacu || pc==0xcab1u)) || pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
         pc==(jp?0x5d9du:0x5d9fu) || pc==(jp?0xd695u:0xd6a8u) ||
         pc==(jp?0x5d50u:0x5d52u) ||
         pc==(jp?0xcc09u:0xcc1cu) || pc==(jp?0xcc10u:0xcc23u) || pc==(jp?0xcc18u:0xcc2bu)) return 7;
@@ -324,12 +324,16 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t clear_caller=s->jp?0x41deu:0x41e1u, base=s->jp?0x45ddu:0x45e3u;
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
-    bool low_bitmap=s->jp && caller==0xcaacu;
+    bool low_bitmap=s->jp && (caller==0xcaacu || caller==0xcab1u);
+    bool low_bitmap_second=low_bitmap && caller==0xcab1u;
     bool low_bat=!s->jp && caller==0xd9cfu;
     bool low_loop=(s->jp && (caller==0xdb02u || caller==0xdb25u || caller==0xdb2cu || caller==0xdb80u)) ||
-        (!s->jp && (caller==0xdb15u || caller==0xdb38u || caller==0xdb3fu || caller==0xdb93u));
+        (!s->jp && (caller==0xdb15u || caller==0xdb38u || caller==0xdb3fu || caller==0xdb93u || caller==0xdbb6u || caller==0xdbd3u));
     const uint8_t low_loop_call[]={0x20,s->jp?0xdd:0xe3,0x45,
-        caller==0xdb80u?0xb0:(caller==0xdb3fu || caller==0xdb2cu)?0x3f:s->jp?0x93:caller==0xdb93u?0xb6:0x99,caller==0xdb80u?0x08:(caller==0xdb3fu || caller==0xdb2cu)?0x91:caller==0xdb93u?0x08:0x0a};
+        caller==0xdbb6u?0xf2:caller==0xdbd3u?0x85:caller==0xdb80u?0xb0:(caller==0xdb3fu || caller==0xdb2cu)?0x3f:s->jp?0x93:caller==0xdb93u?0xb6:0x99,
+        caller==0xdbb6u?0x91:caller==0xdbd3u?0x6c:caller==0xdb80u?0x08:(caller==0xdb3fu || caller==0xdb2cu)?0x91:caller==0xdb93u?0x08:0x0a};
+    bool low_c643=s->jp && caller==0xc643u;
+    const uint8_t low_c643_call[]={0x20,0xdd,0x45,0x1d,0x0b};
     bool low_jp_next=s->jp && caller==0xd9bcu;
     bool selected_direct=low_bat || low_jp_next || caller==(s->jp?0xda22u:0xda35u) ||
         (s->jp && caller==0xda2fu) || (!s->jp && caller==0xda42u);
@@ -373,20 +377,35 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         caller==(s->jp?0x5d8bu:0x5d8du)?15:caller==(s->jp?0xce07u:0xce1au)?16:zero_c7?17:child_c7?18:-1;
     uint8_t nested_bank=selected_direct?0x68u:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:(nested==16 || nested==17 || nested==18)?0x6bu:nested==15?0x6eu:nested==14?0x6au:nested==13?0x6au:nested==12?0x6au:nested==11?0x6eu:nested==8?0x6au:(nested==6 || nested==7)?0x6bu:nested==4?0x6eu:
         (nested==2 || nested==5)?0x6du:0x6cu;
-    if (caller!=0x41a7u && caller!=0x4159u && caller!=clear_caller && !play && !finish && !game && !reference && !sprite && sprite_child<0 && nested<0 && command<0 && !command_draw && !command_collision && !glyph_far && !selected_direct && !low_loop && !low_bitmap)
+    if (caller!=0x41a7u && caller!=0x4159u && caller!=clear_caller && !play && !finish && !game && !reference && !sprite && sprite_child<0 && nested<0 && command<0 && !command_draw && !command_collision && !glyph_far && !selected_direct && !low_loop && !low_bitmap && !low_c643)
         return THERON_START_FAR_INVALID;
     bool bat=caller==0x41a7u;
     bool scene=caller==0x4159u;
     const uint8_t third_call[]={0x20,0xe3,0x45,0xb0,0xf0};
     const uint8_t bitmap_call[]={0x20,0xdd,0x45,0x65,0xb7};
-    const uint8_t *call=low_bitmap ? bitmap_call : low_loop ? low_loop_call : selected_direct ? s->selected_direct_call : glyph_far ? glyph_call : command_collision ? collision_call : command_draw ? draw_call : command==2 ? third_call : command>=0 ? s->command_call[command] : bat ? s->bat_call : scene ? s->scene_call :
+    const uint8_t bitmap_second_call[]={0x20,0xdd,0x45,0x21,0x72};
+    const uint8_t *call=low_c643 ? low_c643_call : low_bitmap ? (low_bitmap_second ? bitmap_second_call : bitmap_call) : low_loop ? low_loop_call : selected_direct ? s->selected_direct_call : glyph_far ? glyph_call : command_collision ? collision_call : command_draw ? draw_call : command==2 ? third_call : command>=0 ? s->command_call[command] : bat ? s->bat_call : scene ? s->scene_call :
         sprite_child>=0 ? s->sprite_child_call[sprite_child] : reference ? s->reference_call : play ? s->play_call : finish ? s->finish_call : game ? s->game_call : sprite ? s->sprite_call :
         nested==18 ? s->selected_c7_child_call : nested==17 ? s->selected_zero_call : nested==16 ? s->selected_next_call : nested==15 ? s->slot_call : nested==14 ? s->object_5d50_call : nested==13 ? s->object_cf57_call : nested==12 ? s->object_lookup_call : nested==11 ? s->object_tail_call : nested>=8 ? s->object_call[nested-8] : nested>=5 ? s->target_call[nested-5] : nested==4 ? s->deep_call : nested>=2 ? s->scene_nested_call[nested-2] :
         nested>=0 ? s->nested_call[nested] : s->call;
     if (!state->active) {
         if (state->next_pc || c->core.pc!=caller ||
             b->peek(b->context,0x2000u)!=0x68u) return THERON_START_FAR_INVALID;
-        if (low_bitmap) {
+        if (low_c643) {
+            static const uint8_t frame[]={0xad,0xc6,0xac,0xdb,0x77,0x45,0x5c,0xce,
+                0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
+            static const uint8_t code[]={0xa6,0xdb,0xca,0x20,0xdd,0x45,0x1d,0x0b,
+                0xa9,0x01,0x8d,0xfa,0x2e,0x60};
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[3]<0x68 || mpr[3]>0x87 ||
+                mpr[5]!=0x70 || mpr[6]!=0x6a || mpr[7]!=0 || c->core.sp!=0xea ||
+                b->peek(b->context,0x4036)!=0x4a) return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof frame;i++)
+                if(b->peek(b->context,(uint16_t)(0x21ebu+i))!=frame[i])
+                    return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof code;i++)
+                if(b->peek(b->context,(uint16_t)(0xc640u+i))!=code[i])
+                    return THERON_START_FAR_INVALID;
+        } else if (low_bitmap) {
             static const uint8_t frame[]={0xa7,0xc6,0xac,0xdb,0x77,0x45,0x5c,0xce,
                 0x77,0x45,0xa9,0xcc,0x77,0x45,0x21,0x46,0x69,0x04,0x42,0x3f,0x40};
             if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x70 || mpr[6]!=0x6a ||
@@ -396,6 +415,14 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 if(b->peek(b->context,(uint16_t)(0x21ebu+i))!=frame[i])
                     return THERON_START_FAR_INVALID;
         } else if (low_loop) {
+            if (caller==0xdbb6u &&
+                (mpr[3]!=(uint8_t)(b->peek(b->context,0x2000)+b->peek(b->context,0x209f)) ||
+                 mpr[4]!=(uint8_t)(mpr[3]+1u) ||
+                 b->peek(b->context,0x21edu)!=0xb5 || b->peek(b->context,0x21eeu)!=0xdb))
+                return THERON_START_FAR_INVALID;
+            if (caller==0xdbd3u && (mpr[5]!=0x70 ||
+                b->peek(b->context,0x21edu)!=0xd2 || b->peek(b->context,0x21eeu)!=0xdb ||
+                b->peek(b->context,0xdbd8u)!=0xa5)) return THERON_START_FAR_INVALID;
             const uint8_t outer[]={s->jp?0x77:0x7d,0x45,s->jp?0x5c:0x6f,0xce,
                 s->jp?0x77:0x7d,0x45,s->jp?0xa9:0xbc,0xcc,
                 s->jp?0x77:0x7d,0x45,s->jp?0x21:0x27,0x46,0x69,s->jp?0x04:0x07,0x42,0x3f,0x40};
@@ -813,7 +840,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     reference=state->caller==(s->jp?0xd839u:0xd84cu);
     if (c->core.pc!=state->next_pc) return THERON_START_FAR_INVALID;
     unsigned off=(unsigned)(uint16_t)(c->core.pc-base);
-    if (off>0x42u || mpr[6]!=(off>0x3cu?(low_loop?(caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu)?0x6cu:0x6au):selected_direct?0x6au:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du):state->saved_mpr6))
+    if (off>0x42u || mpr[6]!=(off>0x3cu?(low_c643?0x6au:low_bitmap_second?0x6bu:low_loop?(caller==0xdbd3u?0x6bu:caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu || caller==0xdbb6u)?0x6cu:0x6au):selected_direct?0x6au:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du):state->saved_mpr6))
         return THERON_START_FAR_INVALID;
     /* The wrapper modifies its JSR operand at offsets $43/$44. */
     for(unsigned i=0;i<sizeof s->wrapper;++i)
@@ -860,21 +887,21 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         c->a>>=1u; nz(c,c->a); break;
     case 0x2d:
         if (c->core.p&2u) {
-            if (!sprite && !zero_c7 && !selected_direct && !low_loop) return THERON_START_FAR_INVALID;
+            if (!sprite && !zero_c7 && !selected_direct && !low_loop && !low_c643) return THERON_START_FAR_INVALID;
             len=2;
         } else len=0x0cu;
         break; /* BNE or fall through for a zero bank selector */
     case 0x2f:
-        if (!sprite && !zero_c7 && !selected_direct && !low_loop) return THERON_START_FAR_INVALID;
+        if (!sprite && !zero_c7 && !selected_direct && !low_loop && !low_c643) return THERON_START_FAR_INVALID;
         c->a=b->read(b->context,(uint16_t)(base+0x44u)); nz(c,c->a); len=3; break;
     case 0x32:
-        if (!sprite && !zero_c7 && !selected_direct && !low_loop) return THERON_START_FAR_INVALID;
+        if (!sprite && !zero_c7 && !selected_direct && !low_loop && !low_c643) return THERON_START_FAR_INVALID;
         c->a&=v; nz(c,c->a); len=2; break;
     case 0x34:
-        if (!sprite && !zero_c7 && !selected_direct && !low_loop) return THERON_START_FAR_INVALID;
+        if (!sprite && !zero_c7 && !selected_direct && !low_loop && !low_c643) return THERON_START_FAR_INVALID;
         b->write(b->context,(uint16_t)(base+0x44u),c->a); len=3; break;
     case 0x37:
-        if (!sprite && !zero_c7 && !selected_direct && !low_loop) return THERON_START_FAR_INVALID;
+        if (!sprite && !zero_c7 && !selected_direct && !low_loop && !low_c643) return THERON_START_FAR_INVALID;
         len=7; break;
     case 0x39: c->core.p&=(uint8_t)~1u; break;
     case 0x3a:
@@ -882,14 +909,14 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         if (v!=0x68u) return THERON_START_FAR_INVALID;
         adc(c,v); len=2; break;
     case 0x3c:
-        if (c->a!=(low_loop?(caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu)?0x6cu:0x6au):selected_direct?0x68u:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du)) return THERON_START_FAR_INVALID;
+        if (c->a!=(low_c643?0x6au:low_bitmap_second?0x6bu:low_loop?(caller==0xdbd3u?0x6bu:caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu || caller==0xdbb6u)?0x6cu:0x6au):selected_direct?0x68u:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du)) return THERON_START_FAR_INVALID;
         mpr[6]=c->a; len=2; break;
     case 0x3e:
         c->y=b->read(b->context,0x20d9u); nz(c,c->y); len=2; break;
     case 0x40:
         c->a=b->read(b->context,0x20d8u); nz(c,c->a); len=2; break;
     case 0x42: {
-        uint16_t target=low_bitmap?0xd765u:low_loop?(caller==0xdb80u?0x48b0u:(caller==0xdb3fu || caller==0xdb2cu)?0xd13fu:caller==0xdb93u?0x48b6u:s->jp?0x4a93u:0x4a99u):selected_direct?(s->jp?0x4e2cu:0x4e31u):glyph_far?(s->jp?0xda2cu:0xda67u):command_collision?0xd12fu:command_draw?0xce24u:command>=0?(command==2?0xd0b0u:command?0xd07fu:0xdac3u):child_c7?(s->jp?0xc7f5u:0xc803u):zero_c7?(s->jp?0x4927u:0x492du):nested==16?(s->jp?0xc7c6u:0xc7d4u):reference?0xcf91u:bat?(s->jp?0xd868u:0xd8a3u):
+        uint16_t target=low_c643?0x4b1du:low_bitmap?(low_bitmap_second?0xd221u:0xd765u):low_loop?(caller==0xdbd3u?0xcc85u:caller==0xdb80u?0x48b0u:(caller==0xdb3fu || caller==0xdb2cu)?0xd13fu:caller==0xdb93u?0x48b6u:caller==0xdbb6u?0xd1f2u:s->jp?0x4a93u:0x4a99u):selected_direct?(s->jp?0x4e2cu:0x4e31u):glyph_far?(s->jp?0xda2cu:0xda67u):command_collision?0xd12fu:command_draw?0xce24u:command>=0?(command==2?0xd0b0u:command?0xd07fu:0xdac3u):child_c7?(s->jp?0xc7f5u:0xc803u):zero_c7?(s->jp?0x4927u:0x492du):nested==16?(s->jp?0xc7c6u:0xc7d4u):reference?0xcf91u:bat?(s->jp?0xd868u:0xd8a3u):
             sprite?(s->jp?0x49b4u:0x49bau):
             sprite_child==0?(s->jp?0xd909u:0xd944u):
             sprite_child==1?0xd70cu:scene?(s->jp?0xd9b5u:0xd9f0u):
@@ -899,10 +926,18 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
              nested==7?(s->jp?0xcc77u:0xcc85u):nested==6?(s->jp?0xcde0u:0xcdeeu):nested==5?0xcf02u:
              nested==15?0xca9au:nested==4?0xddb3u:nested==0?0xd3d7u:nested==1?0xd4e4u:nested==2?
                 (s->jp?0xda6du:0xdb9fu):0xd55fu):0xd5fau;
-        if (low_bitmap) {
-            const uint8_t expected[]={0xa9,0x18,0x80,0xe0,0xa9,0x0e,0x80,0xdc};
+        if (low_c643) {
+            const uint8_t expected[]={0xda,0x20,0x26,0x45,0x20,0xbf,0x43,0xad};
             for(unsigned i=0;i<sizeof expected;i++)
                 if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
+        if (low_bitmap) {
+            const uint8_t expected[]={0xa9,0x18,0x80,0xe0,0xa9,0x0e,0x80,0xdc};
+            const uint8_t second[]={0xa9,0x80,0x44,0x2b,0xa9,0x80,0x48,0xa9};
+            const uint8_t *code=low_bitmap_second?second:expected;
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=code[i])
                     return THERON_START_FAR_INVALID;
         }
         if (nested==11 && s->jp) {
@@ -913,6 +948,18 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
         }
         if (nested==10 && s->jp) {
             const uint8_t expected[]={0x20,0x3a,0x45,0x06,0x73,0x36,0x20,0xb6};
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
+        if (low_loop && caller==0xdbb6u) {
+            const uint8_t expected[]={0x20,0x40,0x45,0x02,0x20,0xe3,0x45,0x65};
+            for(unsigned i=0;i<sizeof expected;i++)
+                if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
+                    return THERON_START_FAR_INVALID;
+        }
+        if (low_loop && caller==0xdbd3u) {
+            const uint8_t expected[]={0x20,0x40,0x45,0x04,0x86,0xbb,0x8a,0x18};
             for(unsigned i=0;i<sizeof expected;i++)
                 if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
                     return THERON_START_FAR_INVALID;
@@ -929,7 +976,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 if(b->peek(b->context,(uint16_t)(target+i))!=expected[i])
                     return THERON_START_FAR_INVALID;
         }
-        if (low_loop && caller!=0xdb93u && caller!=0xdb80u) {
+        if (low_loop && caller!=0xdb93u && caller!=0xdb80u && caller!=0xdbd3u && caller!=0xdbb6u) {
             const uint8_t first[]={0x5a,0x8d,s->jp?0xa6:0xac,0x4a,0x8e,s->jp?0xa7:0xad,0x4a,0x20};
             const uint8_t third[]={0x20,s->jp?0x3a:0x40,0x45,0x01,0x86,0xbb,0xbd,s->jp?0x77:0x78};
             const uint8_t *expected=(caller==0xdb3fu || caller==0xdb2cu)?third:first;
@@ -992,7 +1039,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                 if (b->peek(b->context,(uint16_t)(target+i))!=s->reference_target[i])
                     return THERON_START_FAR_INVALID;
         }
-        if (mpr[6]!=(low_loop?(caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu)?0x6cu:0x6au):selected_direct?0x6au:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du) ||
+        if (mpr[6]!=(low_c643?0x6au:low_bitmap_second?0x6bu:low_loop?(caller==0xdbd3u?0x6bu:caller==0xdb80u?0x6au:(caller==0xdb3fu || caller==0xdb2cu || caller==0xdbb6u)?0x6cu:0x6au):selected_direct?0x6au:command_collision?0x6bu:command_draw?0x6eu:command>=0?0x6fu:reference?0x6eu:sprite?0x6bu:nested>=0?nested_bank:play?0x6au:0x6du) ||
             b->peek(b->context,(uint16_t)(base+0x43u))!=(uint8_t)target ||
             b->peek(b->context,(uint16_t)(base+0x44u))!=(uint8_t)(target>>8u))
             return THERON_START_FAR_INVALID;

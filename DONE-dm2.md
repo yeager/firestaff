@@ -1,3 +1,27 @@
+## DOS character-sheet option pictures
+
+The inventory panel now draws the five source GDAT option pictures in
+their normal state and suppresses the three source-hidden options while
+a recruit is pending. Original DOS image and rectangle checks passed.
+The full M11 original-media frame test remains open.
+
+## DOS inventory champion name
+
+The selected champion's full name is drawn after the inventory panel
+using RECT_553 and the source event-hero and pending-recruit color state.
+The new original-media M11 test checks the glyph and shadow pixels.
+The changed translation units passed syntax checks on trv2, and the
+event-state accessor passed a focused test. The complete original-media
+frame test remains to be run with a current linked runtime.
+
+## Selected hero stat text raster
+
+The local-stat pass now draws the six source glyph rows at their native
+baseline while retaining the five-pixel query height. A focused test with
+the original DOS font passed and reproduced the old pixel offset before
+the fix. The complete original-save frame test remains to be verified
+against a current linked runtime.
+
 ## DOS normal HUD champion portrait gate (2026-12-21)
 
 SKProject `SKWIN/SkWinCore.cpp::REFRESH_PLAYER_STAT_DISP` (14588, 14661)
@@ -3216,6 +3240,21 @@ capture. This verifies the two empty-hand images in the tested New Game
 state; complete right-panel parity and the photographed cave artifacts remain
 open.
 
+## DOS empty alcove wall chain (2026-12-21)
+
+The authentic map-0 wall at `(6,4)` has DB2 `0xc863` followed by the record
+end marker. SKProject `SkWinCore.cpp::SUMMARIZE_STONE_ROOM` stores that marker
+as the post-actuator root, and `DRAW_ALCOVE_ITEMS` returns without drawing.
+Firestaff's root query previously marked this valid empty chain as a failed
+lookup. The wall-ornament renderer then blocked seven east-facing cave
+frames, including party pose `(3,4,1)`. It now admits the end marker as a
+complete root while preserving rejection of malformed chains. The authentic
+DOS alcove regression checks the DB2 chain, a fully admitted frame at that
+pose, and zero blocked materials or fallbacks. A scratch scan of all 132
+map-0 square-type-1 direct poses now admits all 132 with zero fallback item
+and creature draws. This fixes those direct poses; it does not identify the
+machine or floor objects in the user's later photos.
+
 ## PC scene palette lighting
 
 Opaque floor and ceiling planes now apply the source lighting transform to
@@ -3238,3 +3277,84 @@ The selected-hero aura now uses source color key 12 as specified by
 SKWINSPX v5, independently of formation aura transparency. A focused
 original-media probe checked the source pixels and background using an
 incremental link. Full interactive comparison remains open.
+
+## FM Towns dragged formation position
+
+The Towns squad pass now omits the dragged relative position's figure and
+aura as in SKWINSPX v5. An original-media probe passed for all four positions.
+The trv2 syntax checks passed. Full interactive comparison remains open.
+
+## Event-hero HUD ownership
+
+The HUD highlight now follows the source event hero rather than the last
+drawn hero, as in SKWINSPX v5. An original DOS save probe passed with the
+change and failed against the previous behavior. The probe used incremental
+local linking. Full platform and interactive comparisons remain open.
+
+## DOS selected-hero status indicators
+
+The indoor status panel now draws the source food, water, poison and ability
+indicators from the selected hero. A focused original SKSAVE3 probe passed
+for healthy and depleted states and failed before the change. The trv2
+syntax checks passed. Other platform presentation remains to be verified.
+
+## DOS squad formation auras
+
+The DOS squad pass now draws each enchanted hero's source aura immediately
+after the figure, using the live direction and game tick. Original EN and
+FR media probes verified the aura materials and clipped rectangles. The
+focused checks do not establish full live-frame raster parity.
+
+## JewelCase selected-status ownership
+
+JewelCase now uses the DOS selected-hero text, indicator and inventory
+portrait gates shared with the English and French PC editions. A focused
+test passed on trv2. Native HUD plan activation and matched-frame raster
+parity remain unverified for JewelCase.
+
+## DOS formation aura raster probe
+
+An isolated production-renderer probe compared all seven original DOS EN
+and FR aura sheets across four positions, directions and tick frames.
+All 448 cases per edition matched the source crop, palette and transparent
+pixels. The probe does not establish full live-frame composition parity.
+
+## JewelCase native HUD plan
+
+JewelCase now uses the DOS source-native HUD plan. The original-media HUD
+command test passed for DOS EN, FR and German JewelCase using an incremental
+local link. The test now binds the source scene-control receipt required by
+the live backdrop. Full interactive JewelCase frame parity remains open.
+
+## DOS command-slot presentation and formation regression
+
+The normal DOS command panel now draws its two source button images and the
+active hero's name. Original-media tests passed for EN, FR and JewelCase.
+A public HUD compositor regression checks 28 aura combinations against the
+original sheet and palette, including transparent pixels. The special-panel
+refresh transaction and complete interactive frame parity remain open.
+
+## DOS command-slot refresh timing
+
+The DOS HUD now retains the last painted command-slot name and event-hero
+color across special panels. A source-tick refresh models the formation cache,
+dirty latch and redraw countdown. Focused transaction tests and original-media
+HUD tests passed for DOS EN, FR and JewelCase. Full dirty-source coverage and
+matched interactive frames remain open.
+
+## Scroll text source selection
+
+The live scroll path now resolves DB7 direct GDAT messages or the referenced
+DB2 text record using the SKProject mode and index fields. Focused selector
+tests cover direct and indirect boundaries and invalid modes. A DOS English
+original-media probe checked nine direct scroll records and exposed the GDAT
+argument order; five resolved successfully and four had no decodable GDAT
+text. Full M11 presentation verification remains open.
+
+## DOS scroll text formatting
+
+The scroll path now expands the source-owned DOS drive and path strings and
+empty substitutions before rendering. Focused tests cover these tokens and
+rejected or truncated inputs. A DOS English media probe passed for five
+decodable scrolls; none contained substitutions. Dynamic substitutions
+still need their live source owners.
