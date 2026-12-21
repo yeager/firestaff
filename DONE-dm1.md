@@ -10179,3 +10179,12 @@ source-rendered front ornament rather than a stale upper-wall coordinate.
 Sensor424 opens the original fakewall `(20,28)`, and D button S351 opens its
 target on the continued route. The Ruster encounter retains test-only
 resource refills; this does not establish a normal-resource campaign.
+
+## PC 3.4 mirror depth material oracle
+
+The original-media C127 viewport-material test passes after correcting its
+expected native backing offset for view indices 10 and 11. The renderer
+already selected C346 and suppressed the side/depth portrait as the test
+requires; the previous failure came from an expected C345 in those two rows.
+The separate original-media mirror skills/equipment test also passes. These
+checks do not establish exact rendered pixels for every mirror pose.
