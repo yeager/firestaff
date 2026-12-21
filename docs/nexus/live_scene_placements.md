@@ -71,6 +71,8 @@ the wrapped resource index, rotation, extents and command flags. The two
 resource offsets come from the live words at `06049b0a` and the address
 pointed to by `06064630`. The output is a 24-byte temporary record. It has
 yet to be projected and submitted for drawing.
+The work-RAM entry point resolves both offsets and validates the slot and
+pointer spans against the supplied authenticated snapshot.
 
 Run `python3 scripts/verify_nexus_floor_texture_node_sh2.py DM.BIN WRAM_HI
 NATIVE_LIBRARY` with the pinned LEV08 diagnostic dump and a shared library

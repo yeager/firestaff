@@ -184,6 +184,27 @@ int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
     return 1;
 }
 
+static int16_t signed_word(const uint8_t *p)
+{
+    uint32_t value = read16(p);
+    return (int16_t)(value < 0x8000u ? (int32_t)value : (int32_t)value - 0x10000);
+}
+
+int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24])
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    uint32_t texture_address;
+    if (!verified || !ram || size != 0x100000u || !node ||
+        (slot_address & 3u) || slot_address < base ||
+        slot_address - base > size - 20u) return 0;
+    texture_address = read32(ram + 0x64630u);
+    if ((texture_address & 1u) || texture_address < base ||
+        texture_address - base > size - 2u) return 0;
+    return nexus_v1_floor_texture_node_initialize(ram + (slot_address - base),
+        signed_word(ram + 0x49b0au), signed_word(ram + (texture_address - base)), node);
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

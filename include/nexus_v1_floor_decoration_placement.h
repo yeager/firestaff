@@ -44,6 +44,10 @@ int nexus_v1_floor_texture_live(const uint8_t *dgn, size_t size,
  * The destination's word at +20 must be zero. Failure preserves it. */
 int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+/* Resolve the slot and resource offsets in an authenticated 1 MiB high
+ * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
+int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24]);
 
 /* Match a captured node to exactly one source floor decoration.
  * Duplicate matches and unsupported records are rejected. */
