@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_prs3_decode.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,7 +27,7 @@ static int test_platform_advance(const uint8_t *input)
     memset(expected_vram, 0xa5, sizeof(expected_vram));
     memset(aperture, 0x5a, sizeof(aperture));
     memset(expected_aperture, 0x5a, sizeof(expected_aperture));
-    for (unsigned i = 0; i < 3; ++i) {
+    for (unsigned i = 0; i < 4; ++i) {
         if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
                 vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 2 ||
             phase != (Nexus_V1_PlatformPhase)(NEXUS_PLATFORM_WAIT_FIRST + i))
@@ -41,7 +42,7 @@ static int test_platform_advance(const uint8_t *input)
     }
     if (nexus_v1_scene_platform_advance(&phase, ram, sizeof(ram), 1,
             vram, sizeof(vram), &control, aperture, sizeof(aperture)) != 1 ||
-        phase != NEXUS_PLATFORM_PALETTE_READY) return 0;
+        phase != NEXUS_PLATFORM_COMMAND_BUFFER_READY) return 0;
     if (!nexus_v1_scene_init_platform(expected, sizeof(expected), 1,
             expected_vram, sizeof(expected_vram), &expected_control) ||
         !nexus_v1_vdp2_scene_init_platform_configs(expected, sizeof(expected), 1) ||
@@ -61,7 +62,13 @@ static int test_platform_advance(const uint8_t *input)
         !nexus_v1_scene_begin_platform_palette(expected, sizeof(expected), 1)) return 0;
     memset(expected + 0x97434, 0, 8);
     if (!nexus_v1_scene_upload_platform_palette(expected, sizeof(expected), 1,
-            expected_aperture, sizeof(expected_aperture))) return 0;
+            expected_aperture, sizeof(expected_aperture)) ||
+        !nexus_v1_scene_load_platform_command_texture(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram))) return 0;
+    expected[0x95278] |= 0x80U;
+    expected[0x97404] = 0; expected[0x97405] = 1;
+    if (!nexus_v1_scene_init_platform_command_buffer(expected, sizeof(expected), 1,
+            expected_vram, sizeof(expected_vram))) return 0;
     return control == expected_control && !memcmp(ram, expected, sizeof(ram)) &&
         !memcmp(vram, expected_vram, sizeof(vram)) &&
         !memcmp(aperture, expected_aperture, sizeof(aperture));
@@ -72,6 +79,27 @@ int main(int argc, char **argv)
     static uint8_t ram[0x100000], expected[0x200], actual[0x200], saved[0x200];
     uint8_t config[12];
     static const unsigned priorities[4] = {4, 4, 4, 7};
+    if (argc == 2 && !strcmp(argv[1], "--platform-texture-probe")) {
+        static uint8_t vram[0x80000];
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) ||
+            fread(vram, 1, sizeof(vram), stdin) != sizeof(vram) || fgetc(stdin) != EOF ||
+            !nexus_v1_scene_load_platform_command_texture(ram, sizeof(ram), 1,
+                vram, sizeof(vram))) return 1;
+        return fwrite(ram, 1, sizeof(ram), stdout) == sizeof(ram) &&
+            fwrite(vram, 1, sizeof(vram), stdout) == sizeof(vram) ? 0 : 1;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--platform-prs3-probe")) {
+        static uint8_t decoded[0x1000];
+        Nexus_V1_Prs3Header header;
+        Nexus_V1_Prs3DecodeResult result;
+        if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||
+            !nexus_v1_prs3_parse_header(ram + 0x488f4, 0x3f5, &header) ||
+            header.uncompressed_size != sizeof(decoded)) return 1;
+        result = nexus_v1_prs3_decompress(header.stream, (int)header.compressed_size,
+            decoded, sizeof(decoded), (int)header.uncompressed_size);
+        if (!result.success) return 1;
+        return fwrite(decoded, 1, sizeof(decoded), stdout) == sizeof(decoded) ? 0 : 1;
+    }
     if (argc == 2 && !strcmp(argv[1], "--platform-framebuffer-interrupt-probe")) {
         Nexus_V1_PlatformFramebufferResult result;
         if (fread(ram, 1, sizeof(ram), stdin) != sizeof(ram) || fgetc(stdin) != EOF ||

@@ -5142,3 +5142,11 @@ comparisons cover the control-register and EDSR branches. The platform
 sequence test uses this projection to resume each pending wait. Runtime
 integration still needs to deliver the emulated VBlank event and apply
 the reported hardware write.
+
+The embedded platform PRS3 resource at 060488F4 is decoded into a
+4 KiB VDP2 texture. The loader checks the source fingerprint before
+writing the texture and initializing the back table. The SH-2 comparison
+runs the retail decoder and checks the full VDP2 VRAM image and work
+RAM effects. The platform advance sequence now includes this load,
+the display-enable wait and the command-buffer upload. It stops before
+the remaining instructions at 06037F60.

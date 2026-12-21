@@ -164,6 +164,12 @@ int nexus_v1_scene_upload_platform_palette(const uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *bus_aperture,
     size_t aperture_size);
 
+/* Decode the embedded PRS3 resource and apply 060385D8..060385F2.
+ * This precedes the command-buffer upload. */
+int nexus_v1_scene_load_platform_command_texture(uint8_t *work_ram_high,
+    size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
+    size_t vdp2_vram_size);
+
 /* Apply 06038C02 and its 06084034 command-buffer upload. */
 int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
     size_t work_ram_size, int scene_verified, uint8_t *vdp2_vram,
@@ -172,14 +178,15 @@ int nexus_v1_scene_init_platform_command_buffer(uint8_t *work_ram_high,
 /* Resume the verified platform sequence at its framebuffer boundaries.
  * The caller services pending framebuffer requests through the emulated
  * interrupt path before calling again. Returns 2 while waiting, 1 when
- * palette uploads are ready, and 0 on invalid input. Completion stops
- * before PRS3 loading. */
+ * the command buffer is ready, and 0 on invalid input. Completion stops
+ * before the remaining platform tail. */
 typedef enum {
     NEXUS_PLATFORM_START = 0,
     NEXUS_PLATFORM_WAIT_FIRST,
     NEXUS_PLATFORM_WAIT_SECOND,
     NEXUS_PLATFORM_WAIT_PALETTE,
-    NEXUS_PLATFORM_PALETTE_READY
+    NEXUS_PLATFORM_WAIT_DISPLAY,
+    NEXUS_PLATFORM_COMMAND_BUFFER_READY
 } Nexus_V1_PlatformPhase;
 
 int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,

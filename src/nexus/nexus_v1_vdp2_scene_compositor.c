@@ -1,7 +1,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_vdp2_normal_maps.h"
 #include "nexus_v1_vdp2_normal_format.h"
-#include "nexus_v1_vdp2_normal_maps.h"
+#include "nexus_v1_prs3_decode.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -592,15 +592,63 @@ int nexus_v1_scene_platform_advance(Nexus_V1_PlatformPhase *phase,
             if (wait != 1) return wait;
             if (!nexus_v1_scene_upload_platform_palette(ram, size, verified,
                     aperture, aperture_size)) return 0;
-            *phase = NEXUS_PLATFORM_PALETTE_READY;
+            if (!nexus_v1_scene_load_platform_command_texture(ram, size, verified,
+                    vram, vram_size)) return 0;
+            /* 060385F6 enables display and requests another framebuffer wait. */
+            ram[0x95278] |= 0x80U;
+            ram[0x97404] = 0; ram[0x97405] = 1;
+            *phase = NEXUS_PLATFORM_WAIT_DISPLAY;
+            wait = nexus_v1_scene_request_framebuffer(ram, size, verified);
+            break;
+        case NEXUS_PLATFORM_WAIT_DISPLAY:
+            wait = nexus_v1_scene_poll_framebuffer(ram, size, verified);
+            if (wait != 1) return wait;
+            if (!nexus_v1_scene_init_platform_command_buffer(ram, size, verified,
+                    vram, vram_size)) return 0;
+            *phase = NEXUS_PLATFORM_COMMAND_BUFFER_READY;
             return 1;
-        case NEXUS_PLATFORM_PALETTE_READY:
+        case NEXUS_PLATFORM_COMMAND_BUFFER_READY:
             return 1;
         default:
             return 0;
         }
         if (wait != 1) return wait;
     }
+}
+
+int nexus_v1_scene_load_platform_command_texture(uint8_t *ram, size_t size,
+    int verified, uint8_t *vram, size_t vram_size)
+{
+    Nexus_V1_Prs3Header header;
+    Nexus_V1_Prs3DecodeResult decoded;
+    uint8_t pixels[0x1000];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    if (!ram || size != 0x100000U || !verified || !vram || vram_size != 0x80000U)
+        return 0;
+    /* 060488F4 is the embedded PRS3 resource used at 060385AE. */
+    const uint8_t *source = ram + 0x488f4U;
+    for (unsigned i = 0; i < 0x3f5U; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x5cabad5f46fa2d3e) ||
+        !nexus_v1_prs3_parse_header(source, 0x3f5, &header) ||
+        header.uncompressed_size != sizeof(pixels)) return 0;
+    decoded = nexus_v1_prs3_decompress(header.stream, (int)header.compressed_size,
+        pixels, sizeof(pixels), sizeof(pixels));
+    if (!decoded.success) return 0;
+    /* 060385D8..060385F2 copies the decoded data, clears the back
+     * screen area, then initializes the interrupt back table. */
+    memcpy(vram + 0x7e000U, pixels, sizeof(pixels));
+    memset(vram + 0x7c000U, 0, 0x1000U);
+    for (unsigned i = 0x7c000U; i < 0x7d000U; i += 2U) {
+        vram[i] = 0x0f;
+        vram[i + 1U] = 0;
+    }
+    memset(ram + 0x7967cU, 0, 4);
+    ram[0x79680] = ram[0x79681] = ram[0x79682] = 0;
+    ram[0x79683] = 1;
+    return 1;
 }
 
 int nexus_v1_scene_init_platform_command_buffer(uint8_t *ram, size_t size,
