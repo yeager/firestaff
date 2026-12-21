@@ -2552,6 +2552,16 @@ int nexus_v1_launcher_boot_level0_runtime_startup_with_debug(
 int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload, Nexus_V1_BkrContinuePose *pose);
 
+/* Staged source data for a selected Saturn Continue. Preparing it leaves
+ * the active engine unchanged. The saved world still needs installation. */
+typedef struct {
+    Nexus_V1_BkrContinueParty party;
+    Nexus_V1_BkrContinueWorld world;
+} Nexus_V1_LauncherBkrPrepared;
+int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    Nexus_V1_LauncherBkrPrepared *prepared);
+
 int nexus_v1_launcher_resume_from_save_path(
     const char *save_path,
     Nexus_V1_LightRuntime *light_runtime,

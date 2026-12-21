@@ -545,6 +545,32 @@ static int check_card(const char *root, const Corpus *c)
                 selected.level != payload.loader_tuple.level ||
                 selected.x != payload.loader_tuple.x || selected.y != payload.loader_tuple.y ||
                 engine->level_loaded) goto preflight_done;
+            {
+                Nexus_V1_LauncherBkrPrepared *prepared = calloc(1, sizeof(*prepared));
+                Nexus_V1_LauncherBkrPrepared *before = calloc(1, sizeof(*before));
+                if (!prepared || !before) { free(prepared); free(before); goto preflight_done; }
+                memset(prepared, 0x5a, sizeof(*prepared));
+                *before = *prepared;
+                if (nexus_v1_launcher_bkr_prepare(engine, &entries[0], bytes, 1, prepared) ||
+                    memcmp(prepared, before, sizeof(*prepared)) ||
+                    !nexus_v1_launcher_bkr_prepare(engine, &entries[0], bytes,
+                        entries[0].payload_bytes, prepared) ||
+                    prepared->party.record_count != payload.champion_count ||
+                    prepared->party.pose.level != selected.level ||
+                    prepared->world.level_mask != 1U || engine->level_loaded) {
+                    free(prepared); free(before); goto preflight_done;
+                }
+                *before = *prepared;
+                strcpy(engine->data_dir, "/nonexistent-nexus-level-directory");
+                if (nexus_v1_launcher_bkr_prepare(engine, &entries[0], bytes,
+                        entries[0].payload_bytes, prepared) ||
+                    memcmp(prepared, before, sizeof(*prepared)) || engine->level_loaded) {
+                    free(prepared); free(before); goto preflight_done;
+                }
+                strcpy(engine->data_dir, level_dir);
+                free(prepared);
+                free(before);
+            }
             before_pose = selected;
             invalid = payload;
             invalid.loader_tuple.x = 0xffffU;

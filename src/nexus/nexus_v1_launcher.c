@@ -9602,6 +9602,46 @@ int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
     return 1;
 }
 
+int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
+    const Nexus_V1_SaturnBkrEntry *entry, const uint8_t *payload, size_t payload_size,
+    Nexus_V1_LauncherBkrPrepared *prepared)
+{
+    Nexus_V1_LauncherBkrPrepared *next = NULL;
+    Nexus_V1_LevelAuxSourceReceipt source;
+    Nexus_V1_Level *level = NULL;
+    uint8_t *rlowfix = NULL, *dgn = NULL;
+    int rlowfix_size = 0, dgn_size = 0, ok = 0, index;
+    char name[32];
+    if (!engine || !prepared || !entry || !payload) return 0;
+    next = calloc(1, sizeof(*next));
+    if (!next || !nexus_v1_bkr_continue_describe_world(entry, payload, payload_size,
+            &next->world)) goto done;
+    index = next->world.payload.loader_tuple.level;
+    if (index < NEXUS_V1_FIRST_PLAYABLE_LEVEL || index >= NEXUS_MAX_LEVELS) goto done;
+    if (nexus_v1_named_asset_source_receipt(engine, "RLOWFIX.BIN", &source) != 0 ||
+        !source.canonical_hash_verified) goto done;
+    rlowfix = nexus_v1_read_file(engine, "RLOWFIX.BIN", &rlowfix_size);
+    if (!rlowfix || rlowfix_size <= 0 ||
+        !asset_memory_matches_md5(rlowfix, (size_t)rlowfix_size, source.canonical_md5)) goto done;
+    snprintf(name, sizeof(name), "LEV%02d.DGN", index);
+    dgn = nexus_v1_read_file(engine, name, &dgn_size);
+    if (!dgn || dgn_size <= 0 ||
+        !nexus_v1_dgn_bytes_match_canonical_md5(dgn, dgn_size,
+            nexus_v1_known_file_md5(name))) goto done;
+    level = calloc(1, sizeof(*level));
+    if (!level || nexus_v1_level_load(level, dgn, dgn_size, index) ||
+        !nexus_v1_bkr_continue_load_party(entry, payload, payload_size, rlowfix,
+            (size_t)rlowfix_size, level, index, &next->party)) goto done;
+    *prepared = *next;
+    ok = 1;
+done:
+    free(level);
+    free(dgn);
+    free(rlowfix);
+    free(next);
+    return ok;
+}
+
 int nexus_v1_launcher_resume_from_save_path(
     const char *save_path,
     Nexus_V1_LightRuntime *light_runtime,

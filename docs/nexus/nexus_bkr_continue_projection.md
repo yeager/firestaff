@@ -794,3 +794,17 @@ restoration remain necessary before the desktop can admit this party
 to gameplay. The four-card regression verifies the original roster is
 unchanged, each saved record is retained, and failure leaves the
 destination unchanged.
+
+### Desktop Continue preparation
+
+The desktop Load menu now calls `nexus_v1_launcher_bkr_prepare`.
+It validates the saved world directory, authenticates the installed
+RLOWFIX and selected DGN, loads the level for collision checks, and
+constructs the independent saved party. The staged result belongs to
+the menu. Preparation leaves the running engine unchanged.
+
+The menu continues to report that world loading is unavailable after
+successful preparation. Installing the saved level tables and their
+runtime consumers is still required before gameplay can begin.
+The real-card regression checks preparation and failure atomicity with
+the installed Japanese resources.

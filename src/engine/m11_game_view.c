@@ -38651,8 +38651,7 @@ typedef struct {
     const Nexus_V1_SaturnBkrEntry *internal_slot, *cartridge_slots[4];
     uint8_t selected_payload[NEXUS_V1_SATURN_BKR_NEXUS_PAYLOAD_BYTES];
     Nexus_V1_SaturnBkrNexusFileReceipt selected_receipt;
-    Nexus_V1_BkrContinueWorld selected_world;
-    Nexus_V1_BkrContinuePose selected_pose;
+    Nexus_V1_LauncherBkrPrepared selected_prepared;
     uint8_t *menu, *rhifix;
     size_t menu_size, rhifix_size;
     Nexus_V1_Vdp2SceneFrame frame;
@@ -38764,28 +38763,24 @@ static M11_GameInputResult m11_nexus_bkr_menu_result(M11_GameViewState *state, i
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REQUEST) {
-        int level_ready = 0;
+        int prepared_ok = 0;
         int readable = nexus_v1_bkr_device_presenter_read_selected(&menu->presenter,
             menu->internal_slot, menu->cartridge_slots,
             getenv("FIRESTAFF_NEXUS_INTERNAL_BKR"), getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR"),
             menu->selected_payload, sizeof(menu->selected_payload), &menu->selected_receipt);
-        if (readable) readable = nexus_v1_bkr_continue_describe_world(
+        if (readable) prepared_ok = nexus_v1_launcher_bkr_prepare(state->nexusEngine,
             &menu->selected_receipt.entry, menu->selected_payload,
-            sizeof(menu->selected_payload), &menu->selected_world);
+            sizeof(menu->selected_payload), &menu->selected_prepared);
+        if (!prepared_ok) memset(&menu->selected_prepared, 0, sizeof(menu->selected_prepared));
         if (!readable) {
             memset(&menu->selected_receipt, 0, sizeof(menu->selected_receipt));
             memset(menu->selected_payload, 0, sizeof(menu->selected_payload));
-            memset(&menu->selected_world, 0, sizeof(menu->selected_world));
-            memset(&menu->selected_pose, 0, sizeof(menu->selected_pose));
         }
-        if (readable) level_ready = nexus_v1_launcher_bkr_preflight(state->nexusEngine,
-            &menu->selected_receipt.nexus_payload, &menu->selected_pose);
-        if (!level_ready) memset(&menu->selected_pose, 0, sizeof(menu->selected_pose));
         /* World restoration remains source-gated. Keep the title session
          * intact until the complete saved world can be admitted. */
         menu->dirty = 1;
         m11_set_status(state, "LOAD", !readable ? "NEXUS SAVE FAILED" :
-            !level_ready ? "NEXUS LEVEL UNAVAILABLE" : "NEXUS WORLD LOAD UNAVAILABLE");
+            !prepared_ok ? "NEXUS SAVE DATA UNAVAILABLE" : "NEXUS WORLD LOAD UNAVAILABLE");
         return M11_GAME_INPUT_REDRAW;
     }
     if (result == NEXUS_BKR_LOAD_REDRAW) {
