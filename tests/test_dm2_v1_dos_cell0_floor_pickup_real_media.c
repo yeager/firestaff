@@ -2,6 +2,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_skproject_core.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,6 +66,29 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto fail;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    {
+        uint8_t wall_gfx[16] = {0};
+        int count = dm2_v1_dungeon_get_map_wall_gfx_list(
+            dungeon, 0, wall_gfx, 16);
+        int head = dm2_v1_dungeon_get_first_thing(dungeon, 0, 2, 5);
+        int16_t summary[8] = {0}, index = -1, field = -1;
+        DM2_V1_SkprojectQuery0cee1a46Receipt receipt;
+        int cell = -1, pass = -1;
+        /* This unmodified map-0 wall is a reproducible outer-lane source
+         * ornament. The current 12-square renderer plan does not bind it. */
+        if (count != 1 || head < 0 || head == 0xfffe ||
+            dm2_v1_dungeon_get_square_type(dungeon, 0, 2, 5) != 0 ||
+            dm2_v1_dungeon_get_square_type(dungeon, 0, 4, 8) != 1 ||
+            dm2_v1_skproject_query_0cee_1a46_ext_summary(
+                dungeon, (uint16_t)head, 0, 0, 0, wall_gfx, count,
+                dm2_v1_boot_asset_loader(profile), summary, &index,
+                &field, &receipt) != 1 || !receipt.valid || index != 91 ||
+            field != 1 || ((uint16_t)summary[3] & 0x00ffu) != 91u ||
+            !dm2_v1_viewport_static_object_cell_for_map(
+                2, 5, 0, 4, 8, &cell, &pass) || cell != 14 || pass != 5 ||
+            !dm2_v1_viewport_wall_ornament_visible(14, 0))
+            goto fail;
+    }
     /* SKProject skguivwp.cpp:6932-7163 paints type-0 cells through
      * DRAW_WALL_TILE, without DRAW_STATIC_OBJECT. The original map-0 walls
      * retain DB5..DB10 records, but they must not leak into floor art at
