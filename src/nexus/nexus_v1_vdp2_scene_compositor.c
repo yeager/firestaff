@@ -529,11 +529,13 @@ int nexus_v1_scene_platform_framebuffer_interrupt(uint8_t *ram, size_t size,
     int verified, uint16_t edsr, Nexus_V1_PlatformFramebufferResult *result)
 {
     Nexus_V1_PlatformFramebufferResult r = {0};
-    if (!ram || size != 0x100000U || !verified || !result ||
-        !bus_long(ram + 0x97434U)) return 0;
-    if (bus_word(ram + 0x97424U) == 2U) {
-        /* 06087042..060870F0 waits for the VDP1 end flag when
-         * 0609747C is set, then writes the framebuffer control word. */
+    if (!ram || size != 0x100000U || !verified || !result) return 0;
+    int requested = bus_long(ram + 0x97434U) != 0;
+    int pending = bus_long(ram + 0x97438U) != 0 && bus_long(ram + 0x967fcU) == 2U;
+    if (!requested && !pending) return 0;
+    if (bus_word(ram + 0x97424U) == 2U && (requested || pending)) {
+        /* 06087042..060870F0 resumes the saved operation when the
+         * VDP1 end flag arrives, including on a later interrupt. */
         if (bus_long(ram + 0x9747cU) && !(edsr & 2U)) {
             memset(ram + 0x97438U, 0, 4);
             ram[0x9743b] = 1;

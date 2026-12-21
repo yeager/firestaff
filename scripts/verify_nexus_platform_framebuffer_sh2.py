@@ -22,10 +22,13 @@ def interrupt_harness(wait_flag, edsr, pending):
     mov #{wait_flag},r0
     mov.l r0,@r1
     mov.l request_addr,r1
-    mov #1,r0
+    mov #{int(not pending)},r0
     mov.l r0,@r1
     mov.l pending_addr,r1
     mov #{int(pending)},r0
+    mov.l r0,@r1
+    mov.l operation_addr,r1
+    mov #{2 if pending else 0},r0
     mov.l r0,@r1
     mov.l edsr_addr,r1
     mov #{edsr},r0
@@ -47,6 +50,7 @@ def interrupt_harness(wait_flag, edsr, pending):
 wait_addr: .long 0x0609747c
 request_addr: .long 0x06097434
 pending_addr: .long 0x06097438
+operation_addr: .long 0x060967fc
 edsr_addr: .long 0x25d00010
 fbcr_addr: .long 0x25d00002
 sentinel: .word 0x55aa
@@ -72,7 +76,8 @@ def main():
         work = Path(tmp)
         (work / "dm.bin").symlink_to(dm)
         (work / "link.ld").write_text(LINKER)
-        for wait_flag, edsr, pending in ((0, 0, False), (1, 0, False), (1, 2, True), (0, 2, True)):
+        for wait_flag, edsr, pending in ((0, 0, False), (1, 0, False), (1, 2, False),
+                (1, 0, True), (1, 2, True), (0, 2, True)):
             (work / "h.s").write_text(interrupt_harness(wait_flag, edsr, pending))
             subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True, capture_output=True)
             subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],
@@ -82,12 +87,24 @@ def main():
                 raise ValueError(f"Unexpected SH output size {len(raw)}")
             native = subprocess.check_output([str(args.native_probe.resolve()), "--platform-framebuffer-probe",
                 str(edsr)], input=raw[:0x100000], timeout=15)
+            if (wait_flag, edsr, pending) == (1, 0, False):
+                waiting = native[:0x100000]
+                if int.from_bytes(waiting[0x97438:0x9743c], "big") != 1:
+                    raise ValueError("Missing pending VDP1 end flag")
+                resumed = subprocess.check_output(
+                    [str(args.native_probe.resolve()), "--platform-framebuffer-probe", "2"],
+                    input=waiting, timeout=15)
+                if (int.from_bytes(resumed[0x97438:0x9743c], "big") or
+                    int.from_bytes(resumed[0x967fc:0x96800], "big") or
+                    int.from_bytes(resumed[-2:], "big") !=
+                        (int.from_bytes(waiting[0x972be:0x972c0], "big") | 3)):
+                    raise ValueError("Deferred VDP1 completion differs")
             after = raw[0x100000:]
             indices = list(range(0xfe000)) + [0x100000, 0x100001]
             diff = [(hex(i), native[i], after[i]) for i in indices if native[i] != after[i]]
             if diff:
                 raise ValueError(f"Framebuffer {wait_flag}/{edsr}/{pending} differs at {diff[:20]}")
-    print("PASS: four retail framebuffer interrupt cases match")
+    print("PASS: six retail framebuffer interrupt cases match")
     return 0
 
 
