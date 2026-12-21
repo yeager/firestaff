@@ -13,6 +13,9 @@ of the temporary record initializer at `060161ee..060162ac`. Kind 3 uses a
 separate mesh pointer table. The initializer preserves untouched destination
 words and rejects a nonzero word at offset 20. Scene draw submission remains
 to be connected.
+`nexus_v1_structure1f12_from_work_ram` resolves the live resource and texture
+offsets from the same authenticated snapshot as the slot. The SH-2 witness
+checks the resulting initialization against the captured instructions.
 
 `nexus_v1_structure1f12_list_live` enumerates the third linked slot group
 within an inclusive grid rectangle. It retains the live record and both the

@@ -143,12 +143,18 @@ int main(int argc, char **argv)
     }
     if (argc == 4 && !strcmp(argv[1], "--position12")) {
         uint8_t temporary[24] = {0};
+        uint8_t live_temporary[24] = {0};
         Nexus_V1_FloorTexturePosition position;
         Nexus_V1_FloorTextureCache cache;
         uint32_t parent, mesh_index;
         if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
             !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
             !nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            !nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, 0x060650b8u, live_temporary) ||
+            memcmp(temporary, live_temporary, sizeof(temporary)) ||
+            nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 0, 0x060650b8u, live_temporary) ||
+            nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, 0x060ffffcu, live_temporary) ||
+            memcmp(temporary, live_temporary, sizeof(temporary)) ||
             !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram, sizeof(ram),
                 1, parent, temporary, 24, 40, &position)) return 14;
         for (unsigned j = 0; j < 3; ++j)

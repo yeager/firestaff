@@ -80,6 +80,10 @@ def main():
     native = library.nexus_v1_structure1f12_initialize
     native.argtypes = [C.c_void_p, C.c_int16, C.c_int16, C.c_void_p]
     native.restype = C.c_int
+    live = library.nexus_v1_structure1f12_from_work_ram
+    live.argtypes = [C.c_void_p, C.c_size_t, C.c_int, C.c_uint32, C.c_void_p]
+    live.restype = C.c_int
+    ram_buffer = C.create_string_buffer(ram, len(ram))
     ground = library.nexus_v1_structure1f12_ground_cache
     ground.argtypes = [C.c_void_p, C.POINTER(Cache)]
     ground.restype = C.c_int
@@ -120,6 +124,10 @@ def main():
             output = C.create_string_buffer(seed, 24)
             if not native(C.create_string_buffer(source, 20), resource, texture, output) or output.raw != expected:
                 raise ValueError(f"Initializer differs for slot {i}: {output.raw.hex()} != {expected.hex()}")
+            if variant is None:
+                live_output = C.create_string_buffer(seed, 24)
+                if not live(ram_buffer, len(ram), 1, address, live_output) or live_output.raw != expected:
+                    raise ValueError("Live slot binding differs from retail initializer")
             if expected[4:6] == b"\0\0":
                 verify_cache(ram, output.raw, ground, 0)
             # Controlled kind-one geometry uses the authenticated slot dimensions.
