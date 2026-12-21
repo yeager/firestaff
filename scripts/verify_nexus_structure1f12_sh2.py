@@ -19,8 +19,42 @@ class Type12Machine(FloorMachine):
             value = self.r[n]
             self.t = bool(value & 1)
             self.r[n] = (signed(value, 32) >> 1) & 0xffffffff
+        elif op & 0xf00f == 0x600b:  # NEG
+            self.r[(op >> 8) & 15] = (-self.r[(op >> 4) & 15]) & 0xffffffff
         else:
             super().plain(pc)
+
+
+class Geometry(C.Structure):
+    _fields_ = [("vertices", (C.c_int32 * 3) * 4), ("face", C.c_uint16 * 6)]
+
+
+class Cache(C.Structure):
+    _fields_ = [("flags", C.c_uint16), ("vertex_count", C.c_uint16),
+                ("face_count", C.c_uint16), ("auxiliary", C.c_int32 * 3), ("geometry", Geometry)]
+
+
+def verify_ground(ram, temporary, native):
+    machine = Type12Machine(ram)
+    for i, byte in enumerate(temporary):
+        machine.write(0x060ff000 + i, 1, byte)
+    machine.write(0x060fe000, 4, 0)
+    machine.r[4], machine.r[5], machine.r[7] = 0x060fd000, 0x060fc000, 0
+    machine.r[0] = 1
+    machine.r[12], machine.r[13], machine.r[14], machine.r[15] = 0, 0x060fb000, 0x060ff000, 0x060fe000
+    machine.run(0x0601aec6, {0x0601aff0})
+    cache = Cache()
+    if not native(C.create_string_buffer(temporary, 24), C.byref(cache)):
+        raise ValueError("Native ground cache rejected")
+    for i in range(12):
+        if cache.geometry.vertices[i // 3][i % 3] & 0xffffffff != machine.read(0x060fc000 + i * 4, 4):
+            raise ValueError("Ground vertex differs")
+    for i in range(6):
+        if cache.geometry.face[i] != machine.read(0x060fd000 + i * 2, 2):
+            raise ValueError("Ground face differs")
+    for i in range(3):
+        if cache.auxiliary[i] & 0xffffffff != machine.read(0x060fb000 + i * 4, 4):
+            raise ValueError("Ground normal differs")
 
 
 def main():
@@ -35,9 +69,13 @@ def main():
     start, stop = 0x060160ac, 0x060162b2
     if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
         raise ValueError("Initializer code differs")
-    native = C.CDLL(str(args.native_library.resolve())).nexus_v1_structure1f12_initialize
+    library = C.CDLL(str(args.native_library.resolve()))
+    native = library.nexus_v1_structure1f12_initialize
     native.argtypes = [C.c_void_p, C.c_int16, C.c_int16, C.c_void_p]
     native.restype = C.c_int
+    ground = library.nexus_v1_structure1f12_ground_cache
+    ground.argtypes = [C.c_void_p, C.POINTER(Cache)]
+    ground.restype = C.c_int
     count = 0
     slots = int.from_bytes(ram[0x6457c:0x64580], "big") - BASE
     slots = int.from_bytes(ram[slots+0x28:slots+0x2c], "big")
@@ -71,6 +109,8 @@ def main():
             output = C.create_string_buffer(seed, 24)
             if not native(C.create_string_buffer(source, 20), resource, texture, output) or output.raw != expected:
                 raise ValueError(f"Initializer differs for slot {i}: {output.raw.hex()} != {expected.hex()}")
+            if expected[4:6] == b"\0\0":
+                verify_ground(ram, output.raw, ground)
             count += 1
     if not count:
         raise ValueError("No procedural type-0x12 slots found")

@@ -578,6 +578,34 @@ int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
     return 1;
 }
 
+int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    int32_t x, z;
+    if (!temporary || !cache || read16(temporary + 4) != 0u) return 0;
+    /* SH-2 060aec6..060af56 constructs the horizontal quad for kind zero. */
+    x = (int32_t)signed_word(temporary + 12) * 512;
+    z = (int32_t)signed_word(temporary + 14) * 512;
+    result.flags = 0x100u;
+    result.vertex_count = 4;
+    result.face_count = 1;
+    result.auxiliary[1] = 65536;
+    result.geometry.vertices[0][0] = -x;
+    result.geometry.vertices[0][2] = -z;
+    result.geometry.vertices[1][0] = x;
+    result.geometry.vertices[1][2] = -z;
+    result.geometry.vertices[2][0] = x;
+    result.geometry.vertices[2][2] = z;
+    result.geometry.vertices[3][0] = -x;
+    result.geometry.vertices[3][2] = z;
+    for (unsigned i = 0; i < 4; ++i) result.geometry.face[i] = (uint16_t)i;
+    result.geometry.face[4] = (uint16_t)read16(temporary + 8);
+    result.geometry.face[5] = (uint16_t)read16(temporary + 6);
+    *cache = result;
+    return 1;
+}
+
 int nexus_v1_floor_decoration_match(
     const uint8_t *dgn, size_t size, uint32_t mesh,
     const int32_t position[3], const uint16_t angles[3],

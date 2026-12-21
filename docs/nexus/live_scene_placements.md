@@ -28,7 +28,10 @@ position of the generated node for slot 37. Set
 `FIRESTAFF_NEXUS_MOVED_TEXTURE_RAM` to its `wram-hi.bin` when running
 `nexus_live_game_graph`. Its SHA-256 is
 `81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5`.
-The helper does not establish the generated mesh geometry or draw ownership.
+The kind-zero cache helper reconstructs the horizontal quad and its normal.
+The regression compares its vertices, face and normal with the generated Ymir
+mesh. The SH-2 witness also executes `0601aec6..0601af56` for captured and
+modified inputs. Scene draw ownership and submission remain unbound.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run

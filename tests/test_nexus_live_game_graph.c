@@ -113,6 +113,7 @@ int main(int argc, char **argv)
     if (argc == 4 && !strcmp(argv[1], "--position12")) {
         uint8_t temporary[24] = {0};
         Nexus_V1_FloorTexturePosition position;
+        Nexus_V1_FloorTextureCache cache;
         uint32_t parent;
         if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
             !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
@@ -121,7 +122,19 @@ int main(int argc, char **argv)
                 1, parent, temporary, 24, 40, &position)) return 14;
         for (unsigned j = 0; j < 3; ++j)
             if ((uint32_t)position.xyz[j] != read_be32(ram + 0x6769c + 12 + j * 4)) return 15;
-        if (read_be32(ram + 0x6769c + 24) != 0x0606a564u) return 16;
+        if (read_be32(ram + 0x6769c + 24) != 0x0606a564u ||
+            !nexus_v1_structure1f12_ground_cache(temporary, &cache) ||
+            read_be32(ram + 0x6a56c) != 0x0606a58cu ||
+            read_be32(ram + 0x6a574) != 0x0606a5bcu ||
+            read_be32(ram + 0x6a578) != 0x0606a5c8u) return 16;
+        for (unsigned j = 0; j < 12; ++j)
+            if ((uint32_t)cache.geometry.vertices[j / 3][j % 3] !=
+                read_be32(ram + 0x6a58c + j * 4)) return 17;
+        for (unsigned j = 0; j < 6; ++j)
+            if (cache.geometry.face[j] != ((unsigned)ram[0x6a5bc + j * 2] << 8 |
+                    ram[0x6a5bd + j * 2])) return 18;
+        for (unsigned j = 0; j < 3; ++j)
+            if ((uint32_t)cache.auxiliary[j] != read_be32(ram + 0x6a5c8 + j * 4)) return 19;
         puts("Captured type-0x12 position verified");
         return 0;
     }

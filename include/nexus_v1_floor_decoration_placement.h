@@ -136,6 +136,11 @@ typedef struct {
     Nexus_V1_FloorTextureGeometry geometry;
 } Nexus_V1_FloorTextureCache;
 
+/* Reconstruct the local quad and normal for a kind-zero type-0x12 record.
+ * Allocation and scene transforms remain the caller's responsibility. */
+int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache);
+
 /* Reconstruct the type-two cache payload after allocation. Pointer fields
  * remain owned by the caller's allocator. Failure leaves output unchanged. */
 int nexus_v1_floor_texture_cache(const uint8_t temporary[24],
