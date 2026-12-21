@@ -226,6 +226,7 @@ static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
     Nexus_V1_Vdp2SceneReceipt a, b;
     Nexus_V1_Vdp2SceneInput input;
     uint8_t original = registers[0xf9];
+    uint8_t sprite_control_high = registers[0xe0];
     int ok = 0, stage = 0;
     if (!surface || !first || !next) goto done;
     for (size_t y = 0; y < NEXUS_FB_H; ++y)
@@ -251,6 +252,15 @@ static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
         }
         registers[0x21] = original_bgon;
     }
+    stage = 20;
+    registers[0xe0] = 0x05;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a)) goto done;
+    registers[0xe0] = 0x15;
+    if (!nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b) ||
+        memcmp(first, next, sizeof(*first))) goto done;
+    registers[0xe0] = 0x25;
+    if (nexus_v1_vdp2_scene_compose_title_nbg1(next, &input, &b)) goto done;
+    registers[0xe0] = sprite_control_high;
     registers[0xf9] = (uint8_t)(original & 0xf8U);
     stage = 1;
     if (!nexus_v1_vdp2_scene_compose_title_nbg1(first, &input, &a) || a.nbg0_pixels) goto done;
@@ -269,6 +279,7 @@ static int title_nbg0_priority_probe(const uint8_t *fbs, const uint8_t *vram,
 done:
     if (!ok) fprintf(stderr, "FAIL: title NBG0 priority probe stage %d\n", stage);
     registers[0xf9] = original;
+    registers[0xe0] = sprite_control_high;
     free(next); free(first); free(surface);
     return ok;
 }
