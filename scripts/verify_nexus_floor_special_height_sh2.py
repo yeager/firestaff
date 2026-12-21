@@ -32,14 +32,14 @@ def main():
     gate.restype = C.c_int
     rng = random.Random(19898)
     cell, context, grid, table, output, stack = (
-        0x060f0000, 0x060f0100, 0x060e0000, 0x060d0000, 0x060f0200, 0x060fe000)
+        0x060f0000, 0x060f0100, 0x060d0000, 0x06090000, 0x060f0200, 0x060fe000)
     for i in range(160):
         memory = bytearray(ram)
 
         def put(address, width, value):
             memory[address-BASE:address-BASE+width] = (value & ((1 << (width*8))-1)).to_bytes(width, "big")
 
-        first, second = rng.randrange(32), rng.randrange(32)
+        first, second = rng.randrange(4096), rng.randrange(4096)
         flags = (0, 0x40, 0x50, 0x60, 0x70, 0xe0, 0xf0)[i % 7]
         put(0x0606457c, 4, context)
         put(context + 16, 4, table)
