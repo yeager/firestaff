@@ -1,6 +1,7 @@
 #include "nexus_v1_retail_title_menu.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int failures;
 
@@ -214,6 +215,14 @@ int main(void)
               state.music_enabled && state.stereo_enabled &&
               !state.easy_level_enabled && state.monster_gauge_enabled,
           "English Configuration page opens with captured retail defaults");
+    {
+        unsigned char before[sizeof(state)];
+        memcpy(before, &state, sizeof(state));
+        check(nexus_v1_retail_title_menu_select_pointer(&state, 150, 153, 1) ==
+                  NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT &&
+              memcmp(&state, before, sizeof(state)) == 0,
+              "title rows cannot be selected behind Configuration");
+    }
     check(nexus_v1_retail_title_menu_select_configuration_pointer(
               &state, 100, 83) ==
               NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED &&

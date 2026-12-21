@@ -329,7 +329,8 @@ Nexus_V1_RetailTitleMenuResult nexus_v1_retail_title_menu_select_pointer(
 {
     Nexus_V1_RetailTitleMenuSelection selection;
 
-    if (!state || state->menu_active != 1 || x < 0 || y < 0 ||
+    if (!state || state->menu_active != 1 || state->configuration_active != 0 ||
+        x < 0 || y < 0 ||
         state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
         state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION) {
         return NEXUS_V1_RETAIL_TITLE_MENU_RESULT_UNVERIFIED_INPUT;
