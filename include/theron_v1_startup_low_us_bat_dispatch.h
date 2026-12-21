@@ -49,7 +49,10 @@ static inline bool lub_third_dispatch_frame_at(TheronV1SceneColdMappedBus *b,uin
   * $21EA/$21EC is scratch. The outer frame begins at $21EF. */
  if(raw==0xdb43 && (!lub_word(b,0x21ea,0x4627) || !lub_eq(b,0x21ec,0x6a)))
   return false;
- if(raw!=0xdb43 && raw!=0xdb70) return false;
+ /* $DBD3 returns through $4628 to $DBD8 with the same outer
+  * frame. The saved $6A byte and adjusted return remain below SP. */
+ if(raw==0xdbd7 && !lub_eq(b,0x21ec,0x6a)) return false;
+ if(raw!=0xdb43 && raw!=0xdb70 && raw!=0xdbd7) return false;
  for(unsigned i=0;i<sizeof outer;i++)
   if(!lub_eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
  return true;
@@ -92,7 +95,9 @@ static inline bool lub_dispatch_step(TheronV1SceneColdMappedBus *b,
     !((lub_frame(b,0) && lub_word(b,0x21edu,0xdafbu)) ||
       (cpu->pc>=0xdb68u && cpu->pc<=0xdbe7u &&
        ((cpu->pc<=0xdb70u && lub_third_dispatch_frame(b)) ||
-        (cpu->pc>=0xdb71u && lub_third_dispatch_frame_at(b,0xdb70)))))) return false;
+        (cpu->pc>=0xdb71u && cpu->pc<0xdbd8u &&
+         lub_third_dispatch_frame_at(b,0xdb70)) ||
+        (cpu->pc>=0xdbd8u && lub_third_dispatch_frame_at(b,0xdbd7)))))) return false;
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0xdafcu+i),code[i])) return false;
  /* The zero-$BA branch enters $DB68 without the next inline far

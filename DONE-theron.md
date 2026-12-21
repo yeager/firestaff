@@ -1,3 +1,9 @@
+## 2026-12-21 — extend regional builder and draw returns
+
+Original-media tests cover the JP product and US draw-return frames.
+Strict cold replay reaches JP $C640 frame 3381 and US $B9CB frame 3143
+with zero position changes.
+
 ## 2026-12-21 — validate JP builder boundaries and captured TII
 
 Original-media tests cover the corrected JP builder and product return.

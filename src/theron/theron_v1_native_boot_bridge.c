@@ -2564,6 +2564,10 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 (c.core.pc==0xd9fbu || c.core.pc==0xda0eu || c.core.pc==0xd663u || c.core.pc==0xd676u || c.core.pc==0xd689u ||
                  c.core.pc==0xd3fdu || c.core.pc==0xd2edu))
                 b->startup_phase=START_IDLE;
+            else if (b->startup_low_us_restore && c.core.pc==0xcc85u &&
+                c.core.sp==0xe9u && h->bus.mpr[6]==0x6bu) {
+                b->startup_low_us_resume=true; b->startup_phase=START_IDLE;
+            }
             else if (b->startup_target_far &&
                 (c.core.pc==0xcf02u || c.core.pc==0xcde0u || c.core.pc==0xcdeeu ||
                  c.core.pc==0xcc77u || c.core.pc==0xcc85u))
@@ -2943,7 +2947,7 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
                 b->startup_low_jp_restore=false; b->startup_phase=START_IDLE;
             } else if (b->startup_low_us_restore &&
                 (c.core.pc==0xda3au || c.core.pc==0xda47u || c.core.pc==0xd9d4u ||
-                 c.core.pc==0xdb1au || c.core.pc==0xdb3du || c.core.pc==0xdb44u || c.core.pc==0xdb98u) && h->bus.mpr[6]==0x6au) {
+                 c.core.pc==0xdb1au || c.core.pc==0xdb3du || c.core.pc==0xdb44u || c.core.pc==0xdb98u || c.core.pc==0xdbd8u) && h->bus.mpr[6]==0x6au) {
                 b->startup_low_us_restore=false; b->startup_low_us_resume=true;
                 b->startup_phase=START_IDLE;
             } else if (b->startup_far_source.jp && c.core.pc==0xdb2au &&
@@ -3794,6 +3798,25 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
         }
         if (b->tia.active) return step_loaded_tia(b,budget);
+        /* Resume the display builder after its nested product and mapper.
+         * This frame retains $C63F/$C6AD beneath the inline trampoline. */
+        if (b->phase==BOOT_LOADED && b->startup_phase==START_IDLE &&
+            !b->startup_low_jp_resume && !b->borrowed_game_irq &&
+            !t->service_wait && !t->pending_master &&
+            h->cpu.pc>=0xc14du && h->cpu.pc<=0xc187u &&
+            gr_low_jp_c14d_frame(&h->bus)) {
+            unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (h->cpu.pc==0xc14fu) {
+                if (!gr_low_jp_c14f_tii(&b->tia,&h->bus,&h->cpu,
+                        b->speed==THERON_CPU_CLOCK_HIGH?3u:12u)) return boundary(b,0);
+                return step_loaded_tia(b,budget);
+            }
+            if (!gr_low_jp_c14d_step(&h->bus,&h->cpu,&cycles) || !cycles)
+                return boundary(b,0);
+            b->previous=prior;
+            b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->play_done) {
             /* The $440F caller resumes at its original $4412 JMP after
              * CD_PLAY. Other callers retain their explicit boundary. */
@@ -6199,7 +6222,40 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             b->startup_low_us_resume && !b->startup_scene_active && !b->borrowed_game_irq &&
             !t->service_wait && !t->pending_master) {
             unsigned cycles=0; uint8_t prior=h->cpu.p;
+            if (b->startup_low_us_restore && h->cpu.sp==0xe7u &&
+                h->cpu.pc>=0xcc89u && h->cpu.pc<=0xcca9u &&
+                theron_v1_native_game_command_us_cc85_frame(&h->bus,h->cpu.sp,2u)) {
+                if (!theron_v1_startup_slot_step(&h->bus,&h->cpu,&cycles,false) || !cycles)
+                    return boundary(b,0);
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            if (b->startup_low_us_restore && h->cpu.pc==0xcc85u &&
+                h->cpu.sp==0xe9u && h->bus.mpr[6]==0x6bu) {
+                if (!lub_word(&h->bus,0x21eau,0x4627u) ||
+                    !lub_word(&h->bus,0x21edu,0xdbd7u) ||
+                    !lub_word(&h->bus,0x21efu,0x457du)) return boundary(b,0);
+                uint8_t saved;
+                const uint8_t code[]={0x20,0x40,0x45,0x04,0x86,0xbb};
+                if (!theron_v1_scene_cold_bus_read(&h->bus,0x21ecu,&saved) ||
+                    saved!=0x6au) return boundary(b,0);
+                for(unsigned i=0;i<sizeof code;i++) {
+                    uint8_t v;
+                    if (!theron_v1_scene_cold_bus_read(&h->bus,(uint16_t)(0xcc85u+i),&v) ||
+                        v!=code[i]) return boundary(b,0);
+                }
+                if (!theron_v1_scene_cold_bus_write(&h->bus,0x21e9u,0xccu) ||
+                    !theron_v1_scene_cold_bus_write(&h->bus,0x21e8u,0x87u))
+                    return boundary(b,0);
+                h->cpu.sp-=2u; h->cpu.pc=0x4540u; cycles=7;
+                b->previous=prior;
+                b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH?3u:12u);
+                return THERON_BOOT_BRIDGE_STEP;
+            }
             if (b->startup_low_us_restore && h->cpu.pc==0x4628u && h->cpu.sp==0xebu) {
+                if (lub_word(&h->bus,0x21edu,0xdbd7u) &&
+                    lub_word(&h->bus,0x21efu,0x457du)) b->startup_phase=START_RESTORE;
                 TheronV1BootBridgeResult q;
                 if (!step_startup_scene(b,&q)) return boundary(b,0);
                 return q;
@@ -6423,7 +6479,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
                 return THERON_BOOT_BRIDGE_STEP;
             }
             if (h->cpu.pc==0xce70u || (h->cpu.pc>=0x457eu && h->cpu.pc<=0x45a4u &&
-                (h->cpu.sp==0xecu || h->cpu.sp==0xf0u || h->cpu.sp==0xf4u))) {
+                (h->cpu.sp==0xecu || h->cpu.sp==0xf0u || h->cpu.sp==0xf4u ||
+                 (h->cpu.sp==0xe9u && lub_word(&h->bus,0x21eau,0x4627u))))) {
                 if (!theron_v1_native_game_command_reference_restore_step(
                         &h->bus,&h->cpu,false,&cycles) || !cycles) return boundary(b,0);
                 b->previous=prior;
