@@ -228,3 +228,10 @@ scenes. Rendering resolves the binding after building the live graph. A root,
 matrix or schedule mismatch rejects the frame. The order workspace supports
 up to 256 texture entries. The captured New Game integration test exercises
 the automatic path, and the LEV08 test separately checks two ordered textures.
+
+To locate captures with textures inside the scene window, run
+`python3 scripts/find_nexus_floor_texture_frames.py --dgn LEV08.DGN WRAM_HI`.
+The tool checks the live slot chains and reports the window, texture records,
+grid differences and input hashes. Supply the DGN belonging to each capture.
+An in-window record is a placement lead that still requires projection and
+emulator command evidence for pixel verification.
