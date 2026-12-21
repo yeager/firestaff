@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,11 @@ static Nexus_V1_DgnStructure3Face faces[4096];
 static uint16_t screen[4096][2], saved_screen[4096][2];
 static unsigned masks[4096], saved_masks[4096];
 static uint32_t flags[4096], saved_flags[4096];
+
+static uint32_t read_be32(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
 
 static int check_projections(const uint32_t *addresses, size_t count, uint32_t directory)
 {
@@ -127,10 +133,22 @@ int main(int argc, char **argv)
             0,0,0,0,0,0,0xff,0xff
         };
         uint8_t temporary[24] = {0};
+        Nexus_V1_Structure1F12Placement placements[4];
+        size_t found = 0;
+        uint32_t context = read_be32(ram + 0x6457c) - 0x06000000u;
+        const uint8_t *slots = ram + (read_be32(ram + context + 0x28) - 0x06000000u);
+        const uint8_t *rows = ram + (read_be32(ram + context + 0x24) - 0x06000000u);
+        const uint8_t *grid = ram + (read_be32(ram + context + 0x14) - 0x06000000u);
         if (!nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
             memcmp(temporary, expected, sizeof(expected))) return 11;
         temporary[20] = 1;
         if (nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary)) return 12;
+        if (!nexus_v1_structure1f12_list_live(dgn, sizeof(dgn), 0, 0, 63, 63,
+                slots, rows, grid, placements, 4, &found) || found != 4 ||
+            !nexus_v1_structure1f12_list_live(dgn, sizeof(dgn), 24, 40, 24, 40,
+                slots, rows, grid, placements, 4, &found) || found != 1 ||
+            placements[0].slot_index != 37 || placements[0].source_index != 1 ||
+            placements[0].kind != 0 || memcmp(placements[0].record, ram + 0x650b8, 16)) return 13;
     }
     if (!check_projections(addresses, count, directory)) return 9;
     scene.nodes = transforms;

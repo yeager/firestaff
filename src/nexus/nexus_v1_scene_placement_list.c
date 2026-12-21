@@ -286,6 +286,49 @@ int nexus_v1_scene_floor_texture_list_live(const uint8_t *d, size_t size,
     return 1;
 }
 
+int nexus_v1_structure1f12_list_live(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_Structure1F12Placement *out, size_t capacity, size_t *count)
+{
+    const uint8_t *floor;
+    uint32_t first, total, floor_count, third;
+    size_t ignored, n;
+    if (!slots || !rows || !grid || !count || (!out && capacity) ||
+        x0 > x1 || z0 > z1 || x1 >= 64u || z1 >= 64u ||
+        !nexus_v1_scene_slot_layout(d, size, &first, &total) ||
+        !floor_rows(d, size, &floor, &floor_count) || first > total ||
+        floor_count > total - first ||
+        !placement_list(d, size, 0, 0, 0, 0, slots, rows, grid, 0, NULL, 0, &ignored)) return 0;
+    third = first + floor_count;
+    for (unsigned pass = 0; pass < (out ? 2u : 1u); ++pass) {
+        n = 0;
+        for (unsigned z = z0; z <= z1; ++z) {
+            uint32_t index = word(rows + z * 2u);
+            while (index != UINT16_MAX) {
+                const uint8_t *slot = slots + index * 20u;
+                if (index >= third && slot[0] == 0x12u && slot[2] >= x0 && slot[2] <= x1) {
+                    if (pass) {
+                        out[n].source_index = index - third;
+                        out[n].slot_index = index;
+                        out[n].grid_x = slot[2];
+                        out[n].grid_z = slot[3];
+                        out[n].kind = (slot[9] & 0x60u) >> 5;
+                        memcpy(out[n].record, slot, 16u);
+                    }
+                    ++n;
+                }
+                index = word(slot + 16);
+            }
+        }
+        if (!pass) {
+            *count = n;
+            if (out && capacity < n) return 0;
+        }
+    }
+    return 1;
+}
+
 int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
     const uint8_t *dm_bin, size_t dm_size, const int32_t parent[12],
     int32_t output[12])

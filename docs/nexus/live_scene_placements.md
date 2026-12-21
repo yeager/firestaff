@@ -15,6 +15,13 @@ initializer preserves untouched destination words and rejects a nonzero word
 at offset 20. Geometry generation and draw submission for these records remain
 to be connected.
 
+`nexus_v1_structure1f12_list_live` enumerates the third linked slot group
+within an inclusive grid rectangle. It retains the live record and both the
+group-relative and slot indices. The LEV01 capture contains four entries,
+including slot 37 at `(24,40)`. The real-data regression checks the full list
+and the single-cell selection. Kind 3 entries remain in the list for separate
+mesh-directory resolution.
+
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
 `python3 scripts/verify_nexus_structure1f12_sh2.py DM.BIN WRAM_HI NATIVE_LIBRARY`
