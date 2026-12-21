@@ -5901,3 +5901,12 @@ It preserves the link, unused texture words and final reserved word.
 The caller supplies the template and owns command allocation and linking.
 The replay compares all 32 bytes with the retail command stores for renderer
 modes zero, 0x100 and 0x200.
+
+`nexus_v1_scene_face_submit_staged` combines the live face gates, bucket
+selection, lighting index, command allocation and packet composition on a
+caller-owned RAM image. A culled face succeeds without submitting a command.
+On failure the caller must discard the staging image because earlier stores
+may have occurred. Renderer mode 0x300 is unsupported. The helper requires
+verified work RAM and does not yet schedule faces in the startup renderer.
+The composed path is tested against its individual operations for flat and
+textured faces in modes zero, 0x100 and 0x200.

@@ -49,6 +49,11 @@ typedef struct {
     uint8_t bytes[NEXUS_V1_VDP1_PACKET_BYTES];
 } Nexus_V1_LiveFlatPacket;
 
+typedef struct {
+    int submitted;
+    uint32_t command_address, bucket;
+} Nexus_V1_LiveFaceSubmission;
+
 /* Execute the face gates at 0608F098..0608F1D4 and, when admitted,
  * the material stores at 0608F1E4. The node supplies the face and
  * visibility arrays. The live renderer context supplies the projected
@@ -120,4 +125,11 @@ int nexus_v1_scene_face_flat_packet_live(uint8_t *ram, size_t size, int verified
  * Failure leaves RAM and the address unchanged. */
 int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, const Nexus_V1_LiveFaceBucket *bucket, uint32_t *command_address);
+
+/* Execute one face on a caller-owned staging image. On failure the image
+ * may have changed and must be discarded by the caller. A culled face
+ * succeeds with submitted == 0. The caller publishes the completed image. */
+int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, size_t face_index, size_t vertex_count, int32_t depth_bias,
+    Nexus_V1_LiveFaceSubmission *output);
 #endif

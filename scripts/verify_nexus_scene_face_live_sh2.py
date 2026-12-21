@@ -116,6 +116,10 @@ class FlatPacket(ctypes.Structure):
     _fields_ = [("flat", ctypes.c_int), ("data", ctypes.c_uint8 * 32)]
 
 
+class Submission(ctypes.Structure):
+    _fields_ = [("submitted", ctypes.c_int), ("address", ctypes.c_uint32), ("bucket", ctypes.c_uint32)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
@@ -172,6 +176,9 @@ def main():
     allocate = library.nexus_v1_scene_face_command_allocate
     allocate.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
                          ctypes.POINTER(Bucket), ctypes.POINTER(ctypes.c_uint32)]
+    submit = library.nexus_v1_scene_face_submit_staged
+    submit.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32,
+                       ctypes.c_size_t, ctypes.c_size_t, ctypes.c_int32, ctypes.POINTER(Submission)]
     seen, counts, skipped = set(), [0] * 4, 0
     derived_seed = None
     with trace.open(newline="") as stream:
@@ -266,6 +273,7 @@ def main():
     check_flat(image, flat)
     check_gouraud(image, node, face, gouraud)
     check_allocate(image, node, allocate)
+    check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit)
     # Invalid calls must preserve both the image and the caller's result.
     for verified, address, index, vertices in ((0, node, 0, 65536),
             (1, BASE - 4, 0, 65536), (1, node, 1, 65536), (1, node, 0, 0)):
@@ -279,6 +287,54 @@ def main():
             raise ValueError("Invalid input changed state")
     print("SH-2 face gates", dict(zip(("visibility", "screen", "depth", "material"), counts)),
           "unavailable final-RAM operands", skipped)
+
+
+def check_submit(image, node, bucket, shade, allocate, packet, flat_packet, submit):
+    for mode in (0, 0x100, 0x200):
+        for projection in (0, 1):
+            changed = bytearray(image)
+            def put(offset, value):
+                changed[offset:offset+4] = (value & 0xffffffff).to_bytes(4, "big")
+            put(0x96880, 0x80000000); put(0x96884, 8); put(0x96888, 1024)
+            put(0x96880+48, mode); put(0x96880+52, 0)
+            put(0x96880+36, BASE+0xd4000)
+            put(node-BASE+20, BASE+0xd0000); put(node-BASE+24, BASE+0xe0000)
+            put(node-BASE+28, 2); put(node-BASE+32, BASE+0xff300); put(node-BASE+36, 0x1234)
+            put(node-BASE+40, 0); put(node-BASE+44, 0x12340001 | (projection << 14))
+            face = int.from_bytes(changed[node-BASE+4:node-BASE+8], "big")
+            vis = int.from_bytes(changed[node-BASE+8:node-BASE+12], "big")
+            put(vis-BASE, 0)
+            changed[0xd0000:0xd1000] = b"\xff" * 4096
+            for i in range(4):
+                index = int.from_bytes(changed[face-BASE+i*2:face-BASE+i*2+2], "big")
+                put(0xd4000+index*4, index % 32)
+            expected = ctypes.create_string_buffer(bytes(changed), len(changed))
+            actual = ctypes.create_string_buffer(bytes(changed), len(changed))
+            b, address, index, result = Bucket(), ctypes.c_uint32(), ctypes.c_uint32(), Submission()
+            if not bucket(expected, len(changed), 1, node, 0, 65536, ctypes.byref(b)) or not b.has_bucket:
+                raise ValueError("Submission seed has no bucket")
+            if not shade(b.face.visibility, b.face.depths, 0x80000, ctypes.byref(index)) or not allocate(
+                    expected, len(changed), 1, node, ctypes.byref(b), ctypes.byref(address)):
+                raise ValueError("Submission reference allocation failed")
+            slot = address.value-BASE
+            if projection:
+                state = PacketState(*(int.from_bytes(expected.raw[slot+i:slot+i+2], "big") for i in (2, 28, 30)))
+                out = Packet()
+                ok = packet(expected, len(changed), 1, node, ctypes.byref(b), index.value,
+                            ctypes.byref(state), ctypes.byref(out))
+            else:
+                out = FlatPacket()
+                template = (ctypes.c_uint8 * 32).from_buffer_copy(expected.raw[slot:slot+32])
+                ok = flat_packet(expected, len(changed), 1, node, ctypes.byref(b), index.value,
+                                 template, 32, ctypes.byref(out))
+            if not ok:
+                raise ValueError("Submission reference packet failed")
+            ctypes.memmove(ctypes.addressof(expected)+slot, bytes(out.data), 32)
+            if not submit(actual, len(changed), 1, node, 0, 65536, 0x80000, ctypes.byref(result)) or (
+                not result.submitted or result.address != address.value or result.bucket != b.bucket or
+                actual.raw != expected.raw
+            ):
+                raise ValueError("Composed submission differs")
 
 
 def check_allocate(image, node, allocate):

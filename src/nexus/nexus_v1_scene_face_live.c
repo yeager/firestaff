@@ -482,3 +482,55 @@ int nexus_v1_scene_face_command_allocate(uint8_t *ram, size_t size, int verified
     *command_address = UINT32_C(0x06000000) + (uint32_t)slot;
     return 1;
 }
+
+int nexus_v1_scene_face_submit_staged(uint8_t *ram, size_t size, int verified,
+    uint32_t node_address, size_t face_index, size_t vertex_count, int32_t depth_bias,
+    Nexus_V1_LiveFaceSubmission *output)
+{
+    Nexus_V1_LiveFaceSubmission result = {0};
+    Nexus_V1_LiveFaceBucket bucket;
+    Nexus_V1_LiveFacePacket texture;
+    Nexus_V1_LiveFlatPacket flat;
+    Nexus_V1_SceneVdp1PacketState state;
+    uint8_t command_template[NEXUS_V1_VDP1_PACKET_BYTES];
+    uint32_t mode, shade, address;
+    size_t node, slot, palette;
+    if (!verified || !ram || size != 0x100000u || !output ||
+        !live_span(node_address, 0, 48, 4, &node)) return 0;
+    mode = live_long(ram + 0x96880 + 48) & 0x300u;
+    if (mode == 0x300u) return 0;
+    if (!nexus_v1_scene_face_bucket_live(ram, size, 1, node_address, face_index,
+            vertex_count, &bucket)) return 0;
+    if (!bucket.has_bucket) {
+        *output = result;
+        return 1;
+    }
+    if (!nexus_v1_scene_shade_index(bucket.face.visibility, bucket.face.depths, depth_bias, &shade) ||
+        !nexus_v1_scene_face_command_allocate(ram, size, 1, node_address, &bucket, &address) ||
+        !live_span(address, 0, NEXUS_V1_VDP1_PACKET_BYTES, 4, &slot)) return 0;
+    if (live_overlap(slot, 32, node, 48) ||
+        live_overlap(slot, 32, bucket.face.face_address - UINT32_C(0x06000000), 12) ||
+        live_overlap(slot, 32, 0x96880, 64)) return 0;
+    if (mode == 0x200u || (mode == 0x100u && live_long(ram + 0x96880 + 52))) {
+        if (!live_span(live_long(ram + node + 32), 0, 8, 2, &palette) ||
+            live_overlap(slot, 32, palette, 8)) return 0;
+    }
+    if (bucket.face.material.projection_mode == 1) {
+        state.link = live_word(ram + slot + 2);
+        state.gouraud = live_word(ram + slot + 28);
+        state.reserved = live_word(ram + slot + 30);
+        if (!nexus_v1_scene_face_packet_live(ram, size, 1, node_address, &bucket,
+                shade, &state, &texture) || !texture.textured) return 0;
+        memcpy(ram + slot, texture.bytes, sizeof(texture.bytes));
+    } else {
+        memcpy(command_template, ram + slot, sizeof(command_template));
+        if (!nexus_v1_scene_face_flat_packet_live(ram, size, 1, node_address, &bucket,
+                shade, command_template, sizeof(command_template), &flat) || !flat.flat) return 0;
+        memcpy(ram + slot, flat.bytes, sizeof(flat.bytes));
+    }
+    result.submitted = 1;
+    result.command_address = address;
+    result.bucket = bucket.bucket;
+    *output = result;
+    return 1;
+}
