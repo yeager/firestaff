@@ -583,7 +583,9 @@ static inline bool gr_low_jp_4904_step(TheronV1SceneColdMappedBus *b,
  static const uint8_t code[]={0xfa,0xda,0x30,0x09,0x20,0xdf,0xc1};
  if(!cpu || !cycles || (cpu->p&0x28u) ||
     !theron_v1_startup_low_jp_48_bitmap_frame(b) ||
-    !gr_word(b,0x21ea,0x4621) || !gr_word(b,0x2003,0x4904) ||
+    !gr_word(b,0x21ea,0x4621) ||
+    !(gr_word(b,0x2003,0x4904) ||
+      ((cpu->pc==0x4911u || cpu->pc==0x4912u) && gr_word(b,0x2003,0x4911))) ||
     !gr_code(b,0x4904,code,sizeof code) ||
     !gr_code(b,0x4911,(const uint8_t[]){0xfa,0x60},2) ||
     !gr_code(b,0xc1df,(const uint8_t[]){0x20,0x81,0x59,0x20,0x9e,0xc3},6))

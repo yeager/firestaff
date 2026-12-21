@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend native Theron JP inline and far return coverage. Strict gameplay remains partial.
+
 - Extend native Theron JP slot and far resume coverage. Strict gameplay remains partial.
 
 - Extend native Theron JP copy and US far return coverage. Strict gameplay remains partial.

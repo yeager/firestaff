@@ -1024,6 +1024,26 @@ static void selected_display_bridge_test(TheronV1SceneColdHost *host,
                                                         }
                                                         assert(resume_steps<100u && rh->cpu.pc==target &&
                                                             rh->cpu.sp==0xe8u && ram[1]==lo && ram[2]==hi);
+                                                        /* The consumed descriptor ends at the
+                                                         * caller's PLX/RTS, not the $4904 stub. */
+                                                        assert(target==0x4911u);
+                                                        uint8_t saved_x=ram[0x1e9];
+                                                        ram[3]^=1u;
+                                                        unsigned cycles=0;
+                                                        assert(!gr_low_jp_4904_step(&rh->bus,
+                                                            &rh->cpu,&cycles));
+                                                        ram[3]^=1u;
+                                                        route->remaining=0;
+                                                        assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                            THERON_BOOT_BRIDGE_STEP &&
+                                                            rh->cpu.pc==0x4912u && rh->cpu.sp==0xe9u &&
+                                                            rh->cpu.x==saved_x);
+                                                        route->remaining=0;
+                                                        assert(theron_v1_native_boot_bridge_step(route,1000)==
+                                                            THERON_BOOT_BRIDGE_STEP &&
+                                                            rh->cpu.pc==0x4622u && rh->cpu.sp==0xebu &&
+                                                            route->startup_phase==START_RESTORE &&
+                                                            route->startup_saved_mpr6==0x6au);
 
                                                     }
                                                     else assert(route->startup_sprite_clip_phase==27u &&

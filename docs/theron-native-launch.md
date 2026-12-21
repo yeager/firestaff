@@ -2,6 +2,10 @@
 
 ## Current verification status
 
+Original-media tests cover the $4911/$4912 return through $4622 to $DB85.
+Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
+zero position changes.
+
 Original-media tests cover JP slot handoffs and the guarded far resume.
 Strict replay reaches JP $C522 frame 3380 and US $59A5 frame 3143 with
 zero position changes.
