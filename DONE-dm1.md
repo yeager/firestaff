@@ -10648,3 +10648,16 @@ approach beyond this waypoint is not yet verified in the normal route.
 ## Normal PC34 northwest westward continuation (2026-12-22)
 
 A focused continuous original-media replay adds `FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY=1` to the verified Door98, plate and northwest crossing flags. Two further public forward inputs reach map8 `(6,0,W)` at tick34813, HP13/19/13, while group75 remains at `(7,1)` with 172 HP. The first step reaches `(7,0)` at tick34810 and HP14/19/13. The original throwing star, chest and Green Gem remain uniquely owned. The focused run exits 0.
+
+## Assisted PC34 Vexirk73 refuge to spent fireball field (2026-12-22)
+
+A bounded continuous replay against the unchanged original DOS PC34 archive
+used the existing early combat HP assist and the documented Vexirk73 stair
+refuge, including test-assisted combat resources. Public stair input returned
+from map9 after group73's native death, reached Door98 at game tick 44752, and
+carried the unique original chest and Green Gem. Public inventory and floor
+inputs then activated all six original plates and crossed the spent fireball
+field to map8 `(21,3,E)` at tick 44901, HP102/122/5, with one owner each for
+the chest and Gem. This receipt is from a bounded exploratory run that stopped
+later at the northwest approach; it does not prove a continuous key pickup or
+normal-resource survival.
