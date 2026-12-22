@@ -62,3 +62,6 @@ GPU-to-SDL composition remain open.
 `dm2_v2_scene_build_mesh` now converts the bounded snapshot's wall and floor
 types into camera-relative unit geometry and exposes masks for special tiles,
 map edges and missing record overlays. It does not emit a complete scene.
+`dm2_v2_scene_capture_doors` can join type-4 cells to live source door states
+through a read-only callback. Its local original-media fixture uses injected
+states, so live door geometry and animation remain unverified.

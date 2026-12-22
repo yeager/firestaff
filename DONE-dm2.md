@@ -3820,3 +3820,10 @@ preserving each tile's coordinate and raw value. A standalone original DOS
 media test passes and confirms that special square types remain unresolved.
 Map edges and all record overlays are marked explicitly. This is topology
 input only; no material, GPU draw or gameplay integration is claimed.
+
+2026-12-22 DM2 V2 door-state boundary: a bounded read-only adapter joins
+source type-4 cells to caller-supplied live door states 0..5 and the source
+openness mapping. An authentic DOS dungeon supplies the center door tile in
+the standalone test; the states are injected through a callback, and missing
+or invalid states stay unresolved. This does not verify a live door animation
+or door geometry in the GPU viewport.
