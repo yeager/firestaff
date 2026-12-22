@@ -7214,3 +7214,9 @@ bit. At five new poses, the native boot probe matches the complete Hatari
 320x200 RGB frame (64,000 pixels); the focused original-media regression
 locks those hashes and native party coordinates. The button door at (7,15)
 and the G0196 wall sensor remain beyond this empty-party visual route.
+The original-STX recruited route now has RAM-checked Hatari poses at (8,15)
+south and west after a right turn. With the pointer aligned at source
+(152,151), both complete frames match the native original-media boot probe
+at all 64,000 RGB pixels, including the closed C05 button door at (7,15).
+The focused Entrance/Mirror test locks the two hashes and native party
+coordinates. The button activation and G0196 panel remain open.

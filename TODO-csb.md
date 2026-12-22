@@ -3437,9 +3437,10 @@ runtime test does not establish emulator activation or ornament pixels.
 The original-STX Hatari/native route now has RAM-checked same-pose full-frame
 matches through the imaginary wall at `(8,14)` to `(8,15)` facing south.
 ReDMCSB `CLIKMENU.C:F0366` allows movement through an imaginary fake wall
-even when its open bit is clear. The button door at `(7,15)` still requires
-a recruited leader to open it. Continue the natural Hatari route through
-that door and the western stairs to reach the wall-click sensor at `(1,12)`.
+even when its open bit is clear. The recruited route now matches Hatari at
+`(8,15)` south and west facing the closed button door at `(7,15)`. Activate
+that button in Hatari, compare its open panel and the first step through,
+then follow the western stairs to the wall-click sensor at `(1,12)`.
 Check RAM pose at each stage because keyboard injection has dropped inputs.
 The original-STX RAM pose and visual evidence are in
 `parity-evidence/csb-atari-west-route-pose-20261222.md`.

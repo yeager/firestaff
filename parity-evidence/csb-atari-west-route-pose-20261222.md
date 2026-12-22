@@ -55,3 +55,17 @@ each listed pose. The focused original-media regression now locks these
 five comparisons. This verifies the visual result of crossing the authentic
 imaginary wall with an empty party. It does not activate the button door at
 `(7,15)` or the remote G0196 wall sensor.
+
+## Recruited party at the western button door
+
+After selecting the first Mirror champion's Resurrect option in the same
+original STX, a RAM-checked Hatari route reached `(8,15)` south. With the
+pointer aligned at source `(152,151)`, the complete Hatari and native RGB
+frames share SHA-256
+`7ccbac48e9c01791f4e3d282673bbe6498abd8098c5acffb0b7517394dee9a4c`.
+One right turn leaves the party at `(8,15)` west, facing the closed C05
+button door at `(7,15)`. Its full-frame hash is
+`b98b5c61bb48de89885d54738df3ab950a04eca1b1af4788d669272a0e70997a`
+in both implementations. Hatari RAM checked both positions and directions;
+the native boot probe checked them independently. The door click and its
+open panel remain unverified in Hatari.
