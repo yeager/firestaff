@@ -105,3 +105,19 @@ It does not authenticate the original internal party tuple or prove parity
 after a movement command. The direct wall-collision probe hashes above belong
 to a separate presentation path and do not override the actual startup-frame
 comparison. Continue with a paired, command-traced first turn.
+
+## First right turn from the actual startup path
+
+The same Firestaff menu route then issued `key:kp6`. The opt-in presented
+capture recorded the first PC34 frame at host tuple `(map0,1,3,W)`, zero
+champions. It was compared at 320×200 with the same-archive DOSBox-X emulator
+screenshot after a click in the original turn-right zone `(305,135)`.
+The complete 224×136 viewport again had **0/30,464 differing RGB pixels**.
+The full frame had 61/64,000 differences, all within `(305,136)-(314,150)`,
+the original host cursor area. These captures stayed in local scratch space.
+
+This verifies the visible first right-turn frame for the tested routes. The
+original binary's internal party tuple and command dispatch remain untraced;
+do not extend this result to other poses or interactions. The earlier direct
+probe comparison above used a different Firestaff rendering path and is not
+evidence of a defect in the actual startup and turn presentation.

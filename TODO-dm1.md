@@ -7613,9 +7613,10 @@ The actual PC34 startup path now has a paired first Hall screenshot: its
 224x136 viewport matches the original DOSBox-X post-Enter screenshot at
 every RGB pixel. See the first-turn capture audit. The original internal
 party tuple and subsequent command/presentation phase remain unauthenticated.
-Continue by reaching
-and recording the exact original map/coordinate/facing and capture the complete
-224x136 viewport, then render the same pose in Firestaff. Do not infer the
+The first right-turn viewport also matches all 30,464 RGB pixels against an
+original DOSBox-X right-turn click capture. The original runtime tuple and
+command dispatch are still untraced; authenticate them before claiming
+exact-pose parity beyond these visually matched frames. Do not infer the
 reported wall, door, inscription, alcove or item differences from initial-frame
 parity or source-material receipts alone.
 

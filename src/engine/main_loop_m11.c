@@ -2752,6 +2752,7 @@ static int m11_present_game_frame_and_publish_startup_capture(
     int csb_source_output_matches = 0;
     int csb_special_palette = -1;
     static int dm1_pc34_first_hall_captured = 0;
+    static int dm1_pc34_first_turn_captured = 0;
 
     if (!m11_present_game_frame(gameView, &presented_frame)) {
         return 0;
@@ -2825,6 +2826,19 @@ static int m11_present_game_frame_and_publish_startup_capture(
         gameView->world.party.championCount == 0) {
         m11_capture_dm1_authenticated_startup_frame("i34e-hall-first");
         dm1_pc34_first_hall_captured = 1;
+    }
+    if (!dm1_pc34_first_turn_captured && gameView &&
+        getenv("FIRESTAFF_DM1_STARTUP_CAPTURE_DIR") &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5,
+               "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
+        gameView->world.party.mapIndex == 0 &&
+        gameView->world.party.mapX == 1 &&
+        gameView->world.party.mapY == 3 &&
+        gameView->world.party.direction == 3 &&
+        gameView->world.party.championCount == 0) {
+        m11_capture_dm1_authenticated_startup_frame("i34e-hall-first-right-turn");
+        dm1_pc34_first_turn_captured = 1;
     }
     return 1;
 }
@@ -8932,6 +8946,34 @@ dismiss:
     return 1;
 }
 
+static int m11_push_dm1_selector_test_click(int sourceX, int sourceY)
+{
+    int windowW = 0, windowH = 0, drawableW = 0, drawableH = 0;
+    int rectX = 0, rectY = 0, rectW = 0, rectH = 0;
+    int drawableX, drawableY, windowX, windowY;
+    char token[64];
+    int length;
+
+    if (!M11_Render_GetWindowAndDrawableSize(
+            &windowW, &windowH, &drawableW, &drawableH) ||
+        M11_Render_ComputeDrawablePresentationRect(
+            windowW, windowH, drawableW, drawableH,
+            M11_FB_WIDTH, M11_FB_HEIGHT, M11_Render_GetScaleMode(),
+            M11_Render_GetIntegerScaling(), M11_Render_GetDisplayAspectMode(),
+            &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK ||
+        rectW <= 0 || rectH <= 0 || drawableW <= 0 || drawableH <= 0)
+        return 0;
+    drawableX = rectX + (int)(((int64_t)(sourceX * 2 + 1) * rectW) /
+                              (2 * M11_FB_WIDTH));
+    drawableY = rectY + (int)(((int64_t)(sourceY * 2 + 1) * rectH) /
+                              (2 * M11_FB_HEIGHT));
+    windowX = (int)(((int64_t)drawableX * windowW) / drawableW);
+    windowY = (int)(((int64_t)drawableY * windowH) / drawableH);
+    length = snprintf(token, sizeof(token), "click:%d:%d", windowX, windowY);
+    return length > 0 && length < (int)sizeof(token) &&
+           m11_push_script_event_token(token, (size_t)length);
+}
+
 static int m11_play_dm1_i34e_selector_enter_if_available(
     M11_GameViewState *gameView,
     M12_StartupMenuState *menuState,
@@ -9097,11 +9139,8 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "click:enter") == 0) {
-            /* ReDMCSB SELECTOR.C:959 places Enter at source (243,46) with a
-             * 14x13 hitbox. Its center maps to window (723,140) at 960x540. */
-            static const char enterClick[] = "click:723:140";
-            (void)m11_push_script_event_token(
-                enterClick, sizeof(enterClick) - 1u);
+            /* ReDMCSB SELECTOR.C:959 places Enter at source (243,46). */
+            (void)m11_push_dm1_selector_test_click(250, 52);
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "key:r") == 0) {
@@ -9118,30 +9157,20 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "click:quit") == 0) {
-            /* ReDMCSB SELECTOR.C places Quit at source (243,111); the dummy
-             * 960x540 window maps the center of that 14x13 box to 723,316. */
-            static const char quitClick[] = "click:723:316";
-            (void)m11_push_script_event_token(
-                quitClick, sizeof(quitClick) - 1u);
+            /* ReDMCSB SELECTOR.C places Quit at source (243,111). */
+            (void)m11_push_dm1_selector_test_click(250, 117);
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "click:resume") == 0) {
-            /* ReDMCSB SELECTOR.C:960 places the 14x13 Resume hitbox at
-             * source (243,78); the dummy 960x540 window maps its center to
-             * window (723,227). */
-            static const char resumeClick[] = "click:723:227";
-            (void)m11_push_script_event_token(
-                resumeClick, sizeof(resumeClick) - 1u);
+            /* ReDMCSB SELECTOR.C:960 places Resume at source (243,78). */
+            (void)m11_push_dm1_selector_test_click(250, 84);
         } else if (getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT") &&
                    strcmp(getenv("FIRESTAFF_AUTOTEST_SELECTOR_INPUT"),
                           "credits-then-enter") == 0) {
-            /* The dummy test window is 960x540 with a 2.7x 320x200 surface
-             * centered at x=48, so this lands inside the source CREDITS box. */
-            static const char creditsClick[] = "click:720:510";
+            /* SELECTOR.C credits button lies near source (250,189). */
             static const char creditsDismiss[] = "key:return";
             static const char enterAfterCredits[] = "key:return";
-            (void)m11_push_script_event_token(
-                creditsClick, sizeof(creditsClick) - 1u);
+            (void)m11_push_dm1_selector_test_click(250, 189);
             (void)m11_push_script_event_token(
                 creditsDismiss, sizeof(creditsDismiss) - 1u);
             (void)m11_push_script_event_token(

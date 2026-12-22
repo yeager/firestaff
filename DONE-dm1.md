@@ -10372,3 +10372,23 @@ the PC34 selector handoff. Against a same-archive DOSBox-X screenshot after
 Enter, the 224x136 viewport matches at all 30,464 RGB pixels. The full frame
 differs only at 54 cursor pixels. This is a startup-frame match; the original
 internal pose and subsequent movement remain unverified.
+
+## PC34 first right-turn presented frame (2026-12-22)
+
+After the actual menu handoff, Firestaff's first `key:kp6` right-turn frame at
+host tuple `(map0,1,3,W)` matches a same-archive original DOSBox-X right-turn
+click screenshot at all 30,464 viewport RGB pixels. The full frame differs at
+61 original cursor pixels. The original internal command and pose are not yet
+traced, so this is a bounded visual match.
+
+## PC34 native CLI test fixture repair (2026-12-22)
+
+The original-media CLI fixture now includes the authentic `END` companion in
+its mixed and no-SWSH installations, excludes duplicate PC34 graphics archives
+from the distinct-edition selection case, and maps selector test clicks
+through the current presentation rectangle. Its forward movement assertion
+checks the resulting movement receipt without depending on the diagnostic
+action label. The complete script passed locally with authentic PC34 media;
+its roughly 28-minute run exceeded CTest's previous 1,500-second default, so
+the CTest case now has a 2,400-second timeout. This verifies the scripted
+routes, not all DM1 platform or gameplay parity.
