@@ -7325,3 +7325,14 @@ the native original-media boot probe also remains there. ReDMCSB
 adjacent-party reaction. The original and native scenes show combat, but
 the independent runs have different group timing. The position check does
 not establish matched monster placement, damage or survival.
+
+A later original-STX Hatari capture from the two-champion blocked-step run
+shows the `Chaos Creators` credits after both champions die. The native
+boot probe also reaches a terminal state: its `wait400`, `wait800` and
+`wait1200` captures are the same black game image with a hand pointer.
+The probe's runtime tick stops at 1566 by `wait400`, so those later script
+waits do not establish that the normal SDL loop has advanced an endgame
+timer. ReDMCSB `GAMELOOP.C:329` calls `ENDGAME.C:F0444` on party death;
+`ENDGAME.C:652-680` expands C005 credits and fades to the credits palette
+for Atari ST. Hatari fast-forward wall time is not a matched native VBlank
+count. This is a diagnosed presentation gap, not a proven timing defect.

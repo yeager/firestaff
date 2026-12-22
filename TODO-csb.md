@@ -3514,6 +3514,13 @@ route to map 1 (5,12) west. The first west command is blocked by a creature
 group in both. Compare the subsequent moving group, damage, and survival
 in a time-aligned run. The
 single-champion Hatari party died shortly after arrival at (5,12).
+The two-champion Hatari party also dies after the blocked map 1 step and
+shows `Chaos Creators` credits. Native boot probes at `wait400`, `wait800`
+and `wait1200` show a black game image after their runtime tick stops at
+1566. Capture the normal SDL death sequence with original STX media and
+check source VBlank timing before implementing `ENDGAME.C:F0444` C006/C005
+presentation. The existing startup C005 credits renderer may be reusable;
+do not infer full endgame parity from that startup path alone.
 
 The first original-STX Hatari inventory frame after Mirror Resurrect and the
 native boot-probe frame differ in their Food and Water bar lengths. The
