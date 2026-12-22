@@ -7693,6 +7693,12 @@ lure or source-paid combat against group 73 from a safely reachable
 tile before attempting the six plates. Continue from the verified
 reciprocal-return checkpoint without treating the Vi trial or graph
 calculation as a plate entry proof.
+An isolated bounded lure setup from `(4,9,N)` at tick34681 found no
+live route to any of the nearby candidate approach squares `(8,11)`,
+`(8,10)`, `(7,11)`, `(7,10)`, `(7,9)` or `(6,9)`. It therefore issued no
+movement toward group 73 and did not verify a lure. A different reachable
+staging square or source-paid ranged tactic still needs a public-input
+trial.
 
 The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
