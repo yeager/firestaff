@@ -6651,3 +6651,12 @@ With original STX media, `AT` followed by scripted Backspace matches the
 on-screen C027 Backspace and the original Hatari image outside pointer
 positions; the masked RGB SHA-256 is
 `b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff`.
+ReDMCSB `REVIVE.C` F0281:535-545 ignores Return while already editing the
+title. The host keydown gate had instead treated that key as C027 OK and
+closed the form. It now sends carriage return through the same F0281 field
+rule in both name and title. The focused gate test passes 90 checks; with
+original STX media the native title frame stays identical after Return and
+continues to match the previously captured Hatari title frame outside the
+pointer mask. The previous native build fails this frame check. The new
+Hatari attempt did not reach C027, so an independent post-Return emulator
+capture remains open.

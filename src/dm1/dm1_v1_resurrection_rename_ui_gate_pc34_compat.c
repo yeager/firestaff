@@ -318,15 +318,11 @@ dm1_v1_resurrection_rename_ui_gate_host_keydown_decision_pc34(
         break;
     case DM1_V1_RESURRECTION_RENAME_UI_HOST_KEY_RETURN_PC34_COMPAT:
     case DM1_V1_RESURRECTION_RENAME_UI_HOST_KEY_KEYPAD_RETURN_PC34_COMPAT:
-        if (state->fieldMode ==
-            DM1_V1_RESURRECTION_RENAME_UI_FIELD_NAME_PC34_COMPAT) {
-            decision.useAscii = 1;
-            decision.ascii = '\r';
-        } else {
-            decision.useCommand = 1;
-            decision.command =
-                DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT;
-        }
+        /* ReDMCSB REVIVE.C F0281:535-545: Return advances a nonempty
+         * name to the title; while editing the title it has no effect.
+         * Only the separate C027 OK command accepts the champion. */
+        decision.useAscii = 1;
+        decision.ascii = '\r';
         break;
     default:
         break;
