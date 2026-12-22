@@ -616,6 +616,51 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
     return 0;
 }
 
+/* A mounted DOS door must reach the V2 presentation snapshot through the
+ * committed runtime state query, not through an injected test callback. */
+static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
+{
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ?
+        (DM2_V1_GameState *)profile->dm2_state : NULL;
+    int saved_map, saved_x, saved_y, saved_dir;
+    if (!dungeon || !game || !dm2_v1_runtime_get_party_pose(
+            &saved_map, &saved_x, &saved_y, &saved_dir)) return 0;
+    for (int map = 0; map < dungeon->level_count; ++map)
+        for (int y = 0; y < dungeon->level_heights[map]; ++y)
+            for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                DM2_V2_LiveScene scene;
+                int expected = dm2_v1_runtime_get_door_state(map, x, y);
+                if (expected < 0 || expected > 5) continue;
+                dm2_v1_runtime_set_position(map, x, y, 0);
+                game->current_level = map;
+                view->dm2State.party_x = x;
+                view->dm2State.party_y = y;
+                view->dm2State.party_dir = 0;
+                if (dm2_v2_live_scene_capture(profile, &scene)) {
+                    for (int i = 0; i < scene.doors.count; ++i) {
+                        const DM2_V2_SceneDoor *door = &scene.doors.doors[i];
+                        if (door->source_x == x && door->source_y == y &&
+                            door->state == expected &&
+                            door->cell_index == 4u &&
+                            !(scene.doors.unresolved_mask & (1u << 4))) {
+                            dm2_v1_runtime_set_position(saved_map, saved_x,
+                                                        saved_y, saved_dir);
+                            game->current_level = saved_map;
+                            view->dm2State.party_x = saved_x;
+                            view->dm2State.party_y = saved_y;
+                            view->dm2State.party_dir = saved_dir;
+                            return 1;
+                        }
+                    }
+                }
+                return 0;
+            }
+    return 0;
+}
+
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
  * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
  * come from retail New Game data; only the party pose changes in memory. */
@@ -6218,6 +6263,14 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
         int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--v2-live-door-only") == 0) {
+        int ok = dos_new_game_v2_live_door_check(&view);
+        if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
+                       stderr);
+        else puts("PASS: authentic DOS door state reaches the V2 live scene");
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
