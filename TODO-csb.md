@@ -3390,7 +3390,9 @@ The live SDL rename route is source-backed; compare it with a physical
 keyboard event in a visible session before claiming full keyboard parity.
 The boot-probe `key:a,text:A` sequence now reproduces Hatari's first typed
 `A` frame exactly. A visible physical-keyboard run remains necessary to
-verify the platform's SDL text-input delivery and focus behavior.
+verify the platform's hardware delivery and focus behavior. A separate
+normal SDL-loop original-STX regression now reaches C027 through the
+Entrance wait states and reproduces the same full Hatari typed-A frame.
 The title-field Return no-op now has a matching original Hatari capture.
 Title Backspace and the return to the name now match Hatari at every RGB
 pixel with a matched pointer position. Continue with longer edits and

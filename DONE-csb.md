@@ -6804,3 +6804,8 @@ that form, alongside the launcher and CSB Utility editors. A boot-probe
 `key:a`, its first-name frame matches the recorded Hatari scancode-30 frame
 at all 64,000 RGB pixels after aligning the pointer hotspot. The full
 original-STX Entrance and Mirror regression passed with this path included.
+The separate normal SDL-loop original-STX regression waits for the real
+Entrance and runtime handoffs, replays a keydown plus text-input event, and
+matches Hatari's full C027 typed-A frame. It verifies the event route in
+the running frontend; a hardware keyboard and display-focus trial remains
+open.
