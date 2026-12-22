@@ -1,0 +1,55 @@
+# CSB V2.2 Modern: 3D renderer contract
+
+V2.2 Modern is the requested CSB 3D presentation mode. The game simulation,
+click zones and Original renderer remain source-owned. This document records
+the implementation boundary; it is not a claim that the 3D mode is available.
+
+## Source inputs and admission
+
+ReDMCSB `DUNVIEW.C` F0111 draws doors, F0115 draws objects, creatures and
+projectiles, and F0128 copies source floor and ceiling bitmaps. These call
+sites fix the order and source identity of visible surfaces. The V2.2 scene
+builder must consume the already admitted dungeon state, bitmap indices and
+active RGB6 palette; archive decoding stays in bounded memory. Original game
+media under `.firestaff/data` supply colors and silhouettes. No generated
+artpack, host PNG cache, emulator or BIOS is a runtime input.
+
+The first material component, `csb_v22_material_from_indexed`, converts a
+bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
+normal, roughness 1 and metallic 0 are conservative defaults. They do not
+represent authored normal or roughness maps. Material maps need a documented
+derivation or an original-media source before they can be enabled.
+
+## Required render path
+
+1. Construct camera and meshes for every visible wall, floor, ceiling, door,
+   object, creature, projectile and effect from current simulation state.
+   Keep source draw order and interaction ownership available for parity
+   checks.
+2. Upload source-derived color and verified normal/roughness maps. Use one
+   consistent linear-light BRDF and image-based environment lighting for all
+   mesh classes. The environment map must be derived from admitted source
+   media or generated procedurally from the scene without external artwork.
+3. Generate depth, normals and per-object motion vectors. Use them for contact
+   shadows, atmospheric depth, screen-space reflections, temporal AA and
+   velocity-based blur. Reset temporal history on teleports, scene changes,
+   palette changes and presentation-mode switches.
+4. Apply cinematic tone mapping and bounded bloom once after scene lighting.
+   Compose UI separately so text, hit zones and original gameplay remain
+   readable and responsive.
+5. Budget texture memory, history buffers and passes explicitly. Measure frame
+   time at the target viewport size on supported hardware; use quality tiers
+   that retain geometry and gameplay while scaling expensive effects.
+
+## Admission evidence
+
+Keep V2.2 unavailable until a complete original-media dungeon run can enter,
+move, interact, fight, and exit using the 3D view. Test each object class and
+effect on a scene that actually exercises it. Compare simulation receipts to
+Original mode; use emulator captures for source appearance and interaction
+reference, not as an expected pixel match for the new 3D art direction.
+Record frame-time percentiles and GPU memory on a real-time run. Original mode
+pixel parity remains a separate gate.
+
+At present the material conversion alone is implemented. No mesh scene,
+lighting, reflections, temporal effects or performance result is established.
