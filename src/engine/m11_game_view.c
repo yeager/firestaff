@@ -88158,6 +88158,10 @@ static int m11_draw_dm_action_icon_cells(const M11_GameViewState* state,
         innerW = iconReceipt.inner_rect.w;
         innerH = iconReceipt.inner_rect.h;
 
+        /* PC34 C093 is one row below the S20 direct box used by F0386.
+         * The original DOS C201 icon begins at screen y=96. */
+        if (m11_dm1_english_input_identity(state)) innerY = 96;
+
         /* ACTIDRAW.C F0386:235,280-288 uses C089+slot for fill/hatch
          * and C093+slot for the centered icon. JDM C088 is20x62,
          * not EDM's20x35; COORD.C:2177 centers in that larger parent.
@@ -91113,10 +91117,17 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
                 framebufferWidth, framebufferHeight, 235 + 14 * caster,
                 42, bounded, 0, 0, 4);
         } else if (m11_dm1_pc34_hud_font_is_source_bound(state)) {
-            for (i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i) {
+            char displayedName[CHAMPION_NAME_LENGTH + 1];
+            /* F0393/F0650 print the terminated name. Imported PC34 names
+             * may be space padded; painting those cells adds cyan beyond
+             * the original last glyph. */
+            m11_format_champion_name(name, displayedName,
+                                     sizeof(displayedName));
+            for (i = 0; displayedName[i]; ++i) {
                 (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
                     g_activeOriginalFont, framebuffer, framebufferWidth,
-                    framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset, name[i],
+                    framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset,
+                    (unsigned char)displayedName[i],
                     0, DM1_V1_CPSAO_COLOR_CYAN_PC34,
                     0, 0, framebufferWidth, framebufferHeight);
             }
@@ -98630,6 +98641,14 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
         }
     }
 
+    if (!state->showDebugHUD && m11_dm1_english_input_identity(state)) {
+        /* PANEL.C F0355:2391-2393 clears C568 unless the original DOS
+         * -M option enables G2106_ShowMusicState. That switch is separate
+         * from audio playback; PC34 places C568 at viewport (168,3). */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 168, M11_VIEWPORT_Y + 3, 9, 9, 12);
+    }
+
     if (!state->showDebugHUD && showCandidatePanel &&
         m11_dm1_english_input_identity(state)) {
         /* ReDMCSB PANEL.C F0355:2381-2384 and BLITFILL.C F0734:475-482
@@ -98642,9 +98661,11 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                       M11_VIEWPORT_X + 209, M11_VIEWPORT_Y + 2, 11, 11, 12);
     }
 
-    if (!state->showDebugHUD && m11_dm1_english_input_identity(state)) {
+    if (!state->showDebugHUD && !showCandidatePanel &&
+        m11_dm1_english_input_identity(state)) {
         /* PANEL.C F0352:2151 writes C203 after Delay(8); F0353:2178
-         * restores C202. C546 is viewport-local (12,13), not C019. */
+         * restores C202. F0355's candidate C017 retains its embedded eye
+         * until that release event. C546 is viewport-local (12,13). */
         (void)m11_draw_dm_object_icon_index(state,framebuffer,
             framebufferWidth,framebufferHeight,
             state->dm1EyeLookingIcon ? 203 : 202,
@@ -98715,14 +98736,33 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
             unsigned short thingId = champ->inventory[slotIdx];
             int sourceSlotBox =
                 dm1_v1_inventory_source_slot_box_for_champion_slot_pc34(slotIdx);
+            int sourceSlotIndex = sourceSlotBox - 8;
+            int iconIndex;
             if (!sourceSlotBox) continue;
-            if (thingId != THING_NONE && thingId != THING_ENDOFLIST &&
-                state->assetsAvailable &&
-                (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
-                 state->world.things)) {
+            if (!state->assetsAvailable ||
+                (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+                 !state->world.things)) continue;
+            if (thingId == THING_NONE || thingId == THING_ENDOFLIST) {
+                /* CHAMDRAW.C F0291:594-614 indexes empty silhouettes by
+                 * original C507..C536 order, not the host slot enum. C204
+                 * is a flat C12 cell already supplied by C017. */
+                if (!m11_dm1_english_input_identity(state)) continue;
+                if (sourceSlotIndex <= 5) {
+                    iconIndex = 212 + sourceSlotIndex * 2 +
+                        ((champ->wounds & (1u << sourceSlotIndex)) ? 1 : 0);
+                } else if (sourceSlotIndex >= 10 && sourceSlotIndex <= 13) {
+                    iconIndex = 208 + sourceSlotIndex - 10;
+                } else {
+                    continue;
+                }
+            } else {
+                iconIndex = m11_dm1_get_slot_box_icon_index(
+                    state, sourceSlotBox,
+                    m11_v1_inventory_slot_icon_index_for_thing(
+                        state, slotIdx, thingId));
+            }
+            {
                 DM1_V1_InventorySlotBoxZonePc34 zone;
-                int iconIndex = m11_v1_inventory_slot_icon_index_for_thing(
-                    state, slotIdx, thingId);
                 int zx = 0, zy = 0;
                 int f31_profile = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                     m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)
@@ -98736,8 +98776,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                     if (!f31_slot) { zx = zone.x; zy = zone.y; }
                     (void)m11_draw_dm_object_icon_index(
                         state, framebuffer, framebufferWidth, framebufferHeight,
-                        m11_dm1_get_slot_box_icon_index(
-                            state, sourceSlotBox, iconIndex),
+                        iconIndex,
                         M11_VIEWPORT_X + zx,
                         M11_VIEWPORT_Y + zy,
                         0);

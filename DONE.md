@@ -2730,6 +2730,20 @@ new original-media C040 comparison matches the entire top row at all
 local build and focused authentic PC34 mirror equipment and HoC viewport
 CTests pass. Remaining inventory-slot and right-side HUD pixels are open.
 
+PC34 C093 places the empty-hand C201 action icon at screen y=96. Moving
+that bitmap down one row matches the original action region exactly. The
+imported champion name is space padded; trimming it for F0393's spell-tab
+print removes 15 spurious cyan pixels. `PANEL.C F0355` clears C568 when
+the separate DOS `-M` show-music-state option is absent; the default
+Firestaff PC34 inventory now clears that zone regardless of audio playback.
+A source-slot-indexed `CHAMDRAW.C F0291` empty-slot overlay closes 209 of
+the remaining 210 pixel differences. Keeping C017's embedded eye until the
+source eye-release event closes the final pixel. The same-phase original
+DOS and Firestaff C040 frames now match at all 64,000 RGB pixels for this
+one candidate, pose and frame. The local build and focused authentic PC34
+mirror equipment and HoC viewport CTests pass. Other candidate states and
+animation frames remain unverified.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's

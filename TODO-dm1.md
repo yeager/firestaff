@@ -7645,32 +7645,29 @@ Firestaff now draws candidate inventory slots beneath C040, clears the three
 unavailable C017 controls, and places the saved portrait in the top status
 box as `PANEL.C F0354` does. The original status portrait box matches all
 928 RGB pixels. The candidate name was four rows too low in the prior
-Firestaff frame and has been moved to the original C553 glyph row. Full C040
-pixel parity remains open. A fresh same-phase Firestaff capture after the text
-baseline and selected-status-box fill fixes differs from the original at
-291/64,000 RGB pixels, including 242/30,464 in the viewport. The name,
-lower status text, complete top row, portrait and C040 panel regions match
-exactly. Remaining differences are 210 pixels in the inventory slots, 15 in
-the spell controls, 34 in the action controls, and 32 elsewhere. A local
+Firestaff frame and has been moved to the original C553 glyph row. A fresh
+same-phase Firestaff C040 capture matches this original DOS frame at all
+64,000 RGB pixels. This proves one candidate, pose and frame, not all C040
+states or complete DM1 parity. A local
 original-media diagnostic confirms
 all four mirror-square objects are staged in the candidate inventory: source
-things `a802`, `9827`, `9826` and `9828` occupy slots 1–4. The remaining
-slot pixels therefore need an icon composition comparison, including the
-source's empty-slot silhouettes in `CHAMDRAW.C F0291`. An experiment drawing
-all empty-slot icons increased the full-frame difference from 412 to 596
-pixels and was reverted. Check atlas selection and draw cadence before
-retrying. The C009 movement-arrow hatch
+things `a802`, `9827`, `9826` and `9828` occupy slots 1–4. The source
+`CHAMDRAW.C F0291` empty-slot silhouettes, indexed by source slot order,
+closed 209 of the final 210 pixel differences. Preserving C017's embedded
+eye before the source eye-release event closed the last pixel. The C009 movement-arrow hatch
 matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
 and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
-right-side differences are 15 spell pixels and 34 action-icon pixels after
-applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
-against the original source object and atlas selection.
+right-side differences were closed by placing PC34 C093's C201 icon at
+y=96 and trimming the space-padded spell-tab name before painting glyph
+backgrounds. ReDMCSB `PANEL.C F0355` clears C568 because the DOS `-M`
+show-music-state option is off; Firestaff now clears it independently of
+audio playback. Compare other mirror candidates, phases, inventory contents
+and animation cadence before extending the parity claim.
 The confirmed DOS capture is retained locally under
 `.codex-scratch/dm1-c040-recapture-followup-20261222/`; the matching
-Firestaff frame is in `.codex-scratch/dm1-c040-status-fill-20261222/`.
+Firestaff frame is in `.codex-scratch/dm1-c040-exact-20261222/`.
 Original media and screenshots remain outside the repository. Compare the
-remaining slot art and HUD details against `image0004-raw.png` before
-claiming parity.
+additional states against `image0004-raw.png` before claiming broader parity.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
