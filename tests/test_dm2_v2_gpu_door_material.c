@@ -1,7 +1,11 @@
 #include "dm2_v2_gpu_door_material.h"
+#include "dm2_v1_asset_loader.h"
+#include "dm2_v1_door_mechanics.h"
+#include "firestaff_zip_extract.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint32_t hash_bytes(const uint8_t *bytes, size_t count)
@@ -14,11 +18,13 @@ static uint32_t hash_bytes(const uint8_t *bytes, size_t count)
     return hash;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     uint8_t pixels[4] = {1u, 2u, 7u, 17u};
     uint8_t rgb8[256][3] = {{0}};
-    uint8_t expected[16] = {0};
+    uint8_t *expected = NULL, *graphics = NULL, *owned_pixels = NULL;
+    size_t graphics_size = 0u, byte_count;
+    DM2_V1_AssetLoader loader = {0};
     DM2_V1_GdatDoorOverlayM11Command command = {0};
     SDL_GPUDevice *device = NULL;
     SDL_GPUTexture *texture = NULL;
@@ -30,10 +36,66 @@ int main(void)
     SDL_GPUTextureRegion region = {0};
     SDL_GPUTextureTransferInfo destination = {0};
     const uint8_t *mapped;
+    int real_mode = argc == 2 && strcmp(argv[1], "--real-media") == 0;
+    int loader_ready = 0;
     int result = 1;
+    if (argc > 2 || (argc == 2 && !real_mode)) return 1;
+    if (real_mode) {
+        const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+        int width = 0, height = 0;
+        uint32_t palette_receipt = 0u;
+        DM2_V1_InterfacePalette scene_palette;
+        if (!archive || !archive[0]) {
+            puts("SKIP: FIRESTAFF_DM2_DOS_ARCHIVE is not set");
+            return 77;
+        }
+        if (firestaff_zip_extract_by_suffix(archive, "data/graphics.dat",
+                &graphics, &graphics_size) != 0 || !graphics ||
+            dm2_v1_asset_loader_init(&loader, graphics, graphics_size) != 0)
+            goto done;
+        loader_ready = 1;
+        owned_pixels = dm2_v1_asset_load_image_field(&loader,
+            DM2_GDAT_CATEGORY_DOORS, 0, 0, &width, &height, NULL);
+        if (!owned_pixels || width <= 0 || height <= 0 ||
+            width > 1024 || height > 1024 ||
+            !dm2_v1_asset_load_image_local_palette(&loader,
+                DM2_GDAT_CATEGORY_DOORS, 0, 0, command.palette16,
+                &palette_receipt) || !palette_receipt ||
+            !dm2_v1_asset_load_word_value(&loader, DM2_GDAT_CATEGORY_DOORS,
+                0, DM2_V1_DOOR_GDAT_COLORKEY_FIELD,
+                &command.color_key) ||
+            !dm2_v1_asset_load_interface_palette(&loader,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+                DM2_GDAT_INTERFACE_PALETTE_FIELD, &scene_palette) ||
+            !scene_palette.hash) goto done;
+        /* render_sdl_m11.c::M11_Render_SetIndexedPaletteRgb6 expands the
+         * mounted DOS VGA DAC channels to RGB8 by (value<<2)|(value>>4). */
+        for (unsigned i = 0u; i < 256u; ++i)
+            for (unsigned channel = 0u; channel < 3u; ++channel) {
+                uint8_t value = scene_palette.rgb6[i][channel];
+                rgb8[i][channel] = (uint8_t)((value << 2) | (value >> 4));
+            }
+        command.pixels = owned_pixels;
+        command.width = command.source_width = (uint16_t)width;
+        command.height = command.source_height = (uint16_t)height;
+    } else {
+        command.pixels = pixels;
+        command.width = command.height = 2u;
+        command.source_width = command.source_height = 2u;
+        command.color_key = 2u;
+        command.palette16[1] = 9u;
+        command.palette16[2] = 7u;
+        command.palette16[7] = 11u;
+    }
+    byte_count = (size_t)command.width * command.height * 4u;
+    expected = malloc(byte_count);
+    if (!expected) goto done;
+    command.decoded_hash = hash_bytes(command.pixels, byte_count / 4u);
+    command.palette_hash = hash_bytes(command.palette16, 16u);
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         puts("SKIP: SDL video unavailable");
-        return 77;
+        result = 77;
+        goto done;
     }
     device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
     if (!device) {
@@ -41,29 +103,21 @@ int main(void)
         result = 77;
         goto done;
     }
-    command.pixels = pixels;
-    command.width = command.height = 2u;
-    command.source_width = command.source_height = 2u;
-    command.color_key = 2u;
-    command.palette16[1] = 9u;
-    command.palette16[2] = 7u;
-    command.palette16[7] = 11u;
-    command.decoded_hash = hash_bytes(pixels, sizeof(pixels));
-    command.palette_hash = hash_bytes(command.palette16, 16u);
-    for (unsigned i = 0u; i < 256u; ++i) {
-        rgb8[i][0] = (uint8_t)i;
-        rgb8[i][1] = (uint8_t)(i ^ 0x55u);
-        rgb8[i][2] = (uint8_t)(255u - i);
-    }
+    if (!real_mode)
+        for (unsigned i = 0u; i < 256u; ++i) {
+            rgb8[i][0] = (uint8_t)i;
+            rgb8[i][1] = (uint8_t)(i ^ 0x55u);
+            rgb8[i][2] = (uint8_t)(255u - i);
+        }
     if (!dm2_v2_door_material_expand_rgba(&command, rgb8, expected,
-            sizeof(expected), 8u)) goto done;
+            byte_count, (size_t)command.width * 4u)) goto done;
     texture = dm2_v2_gpu_door_material_upload(device, &command, rgb8);
     if (!texture) {
         fprintf(stderr, "FAIL: GPU upload: %s\n", SDL_GetError());
         goto done;
     }
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-    transfer_info.size = sizeof(expected);
+    transfer_info.size = (Uint32)byte_count;
     download = SDL_CreateGPUTransferBuffer(device, &transfer_info);
     if (!download) goto done;
     commands = SDL_AcquireGPUCommandBuffer(device);
@@ -71,11 +125,12 @@ int main(void)
     pass = SDL_BeginGPUCopyPass(commands);
     if (!pass) goto done;
     region.texture = texture;
-    region.w = region.h = 2u;
+    region.w = command.width;
+    region.h = command.height;
     region.d = 1u;
     destination.transfer_buffer = download;
-    destination.pixels_per_row = 2u;
-    destination.rows_per_layer = 2u;
+    destination.pixels_per_row = command.width;
+    destination.rows_per_layer = command.height;
     SDL_DownloadFromGPUTexture(pass, &region, &destination);
     SDL_EndGPUCopyPass(pass);
     pass = NULL;
@@ -84,9 +139,11 @@ int main(void)
     if (!fence || !SDL_WaitForGPUFences(device, true, &fence, 1u)) goto done;
     mapped = SDL_MapGPUTransferBuffer(device, download, false);
     if (!mapped) goto done;
-    result = memcmp(mapped, expected, sizeof(expected)) == 0 ? 0 : 1;
+    result = memcmp(mapped, expected, byte_count) == 0 ? 0 : 1;
     SDL_UnmapGPUTransferBuffer(device, download);
-    if (result == 0) puts("PASS: SDL GPU sRGB door texture byte readback");
+    if (result == 0) printf("PASS: %s SDL GPU sRGB door image %ux%u byte readback\n",
+        real_mode ? "original-media" : "synthetic", command.width,
+        command.height);
     else fputs("FAIL: GPU door texture bytes differ\n", stderr);
 done:
     if (pass) SDL_EndGPUCopyPass(pass);
@@ -96,6 +153,10 @@ done:
     if (download) SDL_ReleaseGPUTransferBuffer(device, download);
     if (texture) SDL_ReleaseGPUTexture(device, texture);
     if (device) SDL_DestroyGPUDevice(device);
+    if (owned_pixels) dm2_v1_asset_free_pixels(owned_pixels);
+    if (loader_ready) dm2_v1_asset_loader_free(&loader);
+    free(graphics);
+    free(expected);
     SDL_Quit();
     return result;
 }

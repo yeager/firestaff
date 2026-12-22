@@ -97,6 +97,10 @@ RGB8 palette snapshot. The DOS GDAT door-plan test checks every converted
 pixel against the source command, with separate raw-key and corrupt-receipt
 cases. An opt-in SDL GPU upload now creates an sRGB sampled texture and waits
 for a transfer fence; an offscreen two-by-two test reads back identical bytes.
-That GPU test uses a synthetic source command. No sampled panel, same-frame
+An original-media DOS test also uploads the decoded 96x88 `DOORS/0/dtImage/0`
+image with its local palette and color key, and matches the full byte readback.
+It also uses the mounted DOS interface RGB6 palette with M11's VGA expansion.
+It constructs the command from mounted entries rather than a live frame.
+No sampled panel, same-frame
 palette capture or playable viewport is established. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.

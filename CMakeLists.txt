@@ -8651,13 +8651,19 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     target_include_directories(test_dm2_v2_gpu_door_material PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_dm2_v2_gpu_door_material PRIVATE
-        firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 SDL3::SDL3)
+        firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 firestaff_m10 SDL3::SDL3)
     add_test(NAME dm2_v2_gpu_door_material
         COMMAND test_dm2_v2_gpu_door_material)
+    add_test(NAME dm2_v2_gpu_door_material_dos_real_media
+        COMMAND test_dm2_v2_gpu_door_material --real-media)
     set_tests_properties(dm2_v2_gpu_door_material PROPERTIES
         SKIP_RETURN_CODE 77
         ENVIRONMENT "SDL_VIDEODRIVER=offscreen"
         LABELS "dm2;gpu;door;offscreen;skip-safe")
+    set_tests_properties(dm2_v2_gpu_door_material_dos_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;gpu;door;dos;offscreen;real-media;in-memory;skip-safe")
 endif()
 
 if(Python3_EXECUTABLE)

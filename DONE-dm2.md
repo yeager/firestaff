@@ -3934,6 +3934,15 @@ remains unverified.
 The optional SDL GPU module can transfer the validated RGBA8 door image to an
 sRGB sampled texture at load time. A local offscreen Vulkan test uploads a
 synthetic two-by-two command, downloads the texture and matches all 16 bytes.
-The transfer waits for a fence before staging memory is released. This proves
-the upload path on that local backend, not a sampled panel, original-media
-GPU image, live palette snapshot or full platform coverage.
+The transfer waits for a fence before staging memory is released. The
+synthetic test proves byte transfer on that local backend; it does not prove a
+sampled panel, live palette snapshot or full platform coverage.
+
+An opt-in DOS original-media offscreen test also loads the mounted
+`DOORS/0/dtImage/0` image and its local palette and color key in memory,
+loads the mounted DOS interface RGB6 palette and applies M11's VGA expansion,
+uploads the decoded 96x88 image to the sRGB texture, and matches every
+downloaded RGBA byte with the CPU expansion. This proves authentic source
+image byte transfer on the local Vulkan backend. The test constructs the
+command from those entries; it does not use a same-frame V1 door plan or
+verify the final panel placement and shading.
