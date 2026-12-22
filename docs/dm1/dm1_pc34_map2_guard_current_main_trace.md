@@ -72,3 +72,23 @@ The full northwest profile still exits 1 later at the map 2 Time Is Of The
 Essence SET7 window, tick 23446, pose `(15,3,E)`, HP 10/71/24: the native
 zero-delay timeline closes pit `(15,3)` before both ordinary backsteps finish.
 It has not reached map 8 on current main.
+
+## Time Is Of The Essence next frontier
+
+The second backstep failure is live occupancy. The first SET7 input moves
+`(16,3,E)` to `(15,3,E)` at tick 23445. At tick 23446, movement gates are
+zero and F0702 projects the next backward step to `(14,3)` as passable, but
+the public input leaves the party at `(15,3)`. Native group 68 had moved to
+`(14,3)` at tick 23138. A bounded wait on the safe `(16,3,E)` side of the
+open pit keeps party HP 10/71/24 and moves group 68 off `(14,3)` after 25
+actual idle ticks. Both backsteps then succeed, at ticks 23470 and 23472.
+The required reset corridor still fails: IAIDO dies at tick 23517,
+`(14,3,W)`, HP 10/0/24.
+
+Waiting another 32 genuine ticks before clicking moves group 68 to `(12,3)`
+by tick 23485. Both backsteps again succeed by tick 23504, but the live
+reset route fails at tick 23552, pose `(20,4,E)`, HP 0/71/21. These public
+waits clear the first occupancy but do not prove a survivable reset route.
+Their trial code was reverted. The next route needs a live-group-aware path
+from `(14,3)` to the reset button or source-paid recovery before facing
+group 68; the existing HP 10/71/24 is too fragile for this observed detour.
