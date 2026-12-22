@@ -94,10 +94,11 @@ int main(void)
     assert(mesh.quads[29].surface == CSB_V22_MESH_PIT_RIM);
     assert(mesh.quads[30].surface == CSB_V22_MESH_PIT_SHAFT);
     check_winding(&mesh);
-    before = mesh;
     snapshot.cells[14].raw_square |= 4;
-    assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 38);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_PIT_INVISIBLE_FLOOR);
+    check_winding(&mesh);
     snapshot.cells[14].square_type = 3;
     snapshot.cells[14].raw_square = (3 << 5) | 8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));

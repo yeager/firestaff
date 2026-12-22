@@ -7527,3 +7527,13 @@ modelling choices. The focused local test verifies 38/45 quad counts, winding
 and rejection of invisible pits. Both F31 original-media baseline scenes
 still pass, but their two dungeon maps contain no pit square, so the new pit
 appearance has no original-media parity evidence yet.
+
+## V2.2 invisible-pit material identity
+
+An open pit with the source invisible bit now retains a separate floor
+surface in the 3D mesh, matching ReDMCSB `DUNGEON.C` F0172:2628-2634 and
+the distinct bitmap selection in `DUNVIEW.C`:7005-7013. The local test
+checks its 38-quads topology and winding; English and Japanese F31 startup
+scenes still pass their existing original-media tests. Their dungeon files
+contain no pit square, and the invisible-pit source bitmap is not decoded
+yet, so original appearance remains unverified.

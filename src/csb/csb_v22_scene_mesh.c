@@ -80,6 +80,21 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             add_quad(&next, square, CSB_V22_MESH_FLOOR, up, floor);
             add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
         } else if (geometry_type == 2 && (cell->raw_square & 8) &&
+                   (cell->raw_square & 4)) {
+            /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps the pit open but
+             * flags it invisible; DUNVIEW.C:7005-7013 selects its distinct
+             * floor bitmap. The separate surface preserves that material
+             * identity until the original image is admitted. */
+            const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
+                                       {right, 0, far_z}, {left, 0, far_z}};
+            const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
+                                         {right, 1, near_z}, {left, 1, near_z}};
+            const float up[3] = {0, 1, 0};
+            const float down[3] = {0, -1, 0};
+            add_quad(&next, square, CSB_V22_MESH_PIT_INVISIBLE_FLOOR,
+                     up, floor);
+            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+        } else if (geometry_type == 2 && (cell->raw_square & 8) &&
                    !(cell->raw_square & 4)) {
             /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps open visible pits;
              * DUNVIEW.C:7005-7013 draws their floor-hole bitmap. The

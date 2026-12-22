@@ -3555,9 +3555,10 @@ connected to the playable renderer. A wall/corridor quad mesh is available
 for source-only views; fully closed source doors have two-sided panels and
 open state-0 doors have no panel. Moving states 1-3 and destroyed state 5
 still need door-thing type and source zone placement.
-Visible pit shaft geometry is in the source-scene mesh, but no available F31
-original dungeon contains a pit square; obtain an admitted original-media
-pit view and verify its bitmap/3D relation. Build invisible-pit appearance,
+Visible pit shaft and invisible-pit floor geometry are in the source-scene
+mesh, but neither F31 startup dungeon contains a pit square. Decode the
+source-selected invisible-pit bitmap and use the authenticated F31 save
+corpus to seek a real pit view for appearance comparison. Build
 side stair and landing continuity, moving/destroyed door,
 teleporter, fake-wall ornaments,
 object and

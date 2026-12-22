@@ -66,10 +66,14 @@ Closed pits use corridor floor and ceiling, following ReDMCSB `DUNGEON.C`
 F0172:2628-2646. Open visible pits emit a ceiling, four floor-rim pieces and
 four inward shaft walls; the rim width and shaft depth are V2.2 modelling
 choices based on the source's pit bitmap call in `DUNVIEW.C`:7005-7013.
-Open invisible pits are still rejected. The focused mesh test checks counts,
-surface classes, winding and rejection. Neither available F31 original
-dungeon contains a pit square, so the English/Japanese original-media scene
-tests only show that existing entrance and closed-door views still build.
+Open invisible pits retain a distinct floor surface so the source-selected
+invisible-pit bitmap family can later be bound without changing geometry or game
+state. The probe temporarily maps it to the admitted floor bitmap. The
+focused mesh test checks counts, surface classes and winding. Neither
+available F31 startup dungeon contains a pit square, so the English/Japanese
+original-media scene tests only show that existing entrance and closed-door
+views still build. The separate F31 user-save corpus has an authenticated
+saved dungeon but is not yet a V2.2 pit test.
 Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
