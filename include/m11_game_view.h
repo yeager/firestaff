@@ -2341,6 +2341,7 @@ typedef struct M11_GameViewState {
     /* F31 F0115 C04 and F0107 C05 belong to the completed source page. */
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveClick;
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveWall;
+    int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
 
 } M11_GameViewState;
 

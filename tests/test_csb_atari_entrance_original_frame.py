@@ -31,6 +31,8 @@ EXPECTED_CANDIDATE_ARROWS_SHA256 = "962ce9cae28ac0777aefb8b1f13ed4515f69358a2c51
 EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d9322e24ff43ecd027ab6e1357182"
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
+EXPECTED_CANDIDATE_FROZEN_SHA256 = "019ead4900a22063c62af63b60c6c17e7a7adca679a90c5bda4e10488b89e89d"
+EXPECTED_CANDIDATE_UNFROZEN_SHA256 = "0b7901b5b00824ec091fdd0a3fb7a5d256480f99f21c6228c37200d7acf5be6f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_RESURRECT_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
 EXPECTED_RESURRECT_INVENTORY_FROZEN_SHA256 = "56123e526ea68b679f8e44b1864a892c5b19d3e7f28fdbf0af7abaa5b053a587"
@@ -243,6 +245,19 @@ def main() -> int:
     if digest != EXPECTED_CANDIDATE_FULL_SHA256:
         raise AssertionError(
             f"Atari candidate full RGB hash {digest} != Hatari {EXPECTED_CANDIDATE_FULL_SHA256}")
+    # STARTUP2.C F0456 forces an arrow while disabling the candidate
+    # menus. F0457 calls F0069 after unfreeze, selecting the hand here.
+    for label, suffix, expected in (
+            ("frozen", ",key:escape,wait20", EXPECTED_CANDIDATE_FROZEN_SHA256),
+            ("unfrozen", ",key:escape,wait20,key:escape,wait20",
+             EXPECTED_CANDIDATE_UNFROZEN_SHA256)):
+        frame = capture_rgb(executable, media, scratch, 0,
+                            front_mirror + ",click:336:240,wait20" + suffix,
+                            "inactive")
+        digest = hashlib.sha256(frame).hexdigest()
+        if digest != expected:
+            raise AssertionError(
+                f"Atari candidate {label} RGB hash {digest} != Hatari {expected}")
     # REVIVE.C F0282:745-766 routes C162 Cancel, removes the temporary
     # champion and restores the dungeon. Align the hand pointer with the
     # stable original Hatari result before comparing the complete frame.

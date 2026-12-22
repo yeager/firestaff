@@ -51504,6 +51504,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
     state->candidateMirrorOrdinal = mirrorOrdinal;
     state->candidateMirrorPartyIndex = previousPartyCount;
     state->candidateMirrorPanelActive = 1;
+    state->csbAtariCandidatePointerReenabled = 0;
     if (m11_source_is_csb(state)) {
         /* PANEL.C G0423 owns the candidate inventory independently of
          * G0411 (the leader). Preserve it across GAMEBLOCK mirror refresh. */
@@ -52125,6 +52126,7 @@ static int m11_iigs_select_front_candidate(M11_GameViewState* state)
     if (slot == 0) state->world.party.activeChampionIndex = 0;
     state->candidateMirrorOrdinal = ordinal; state->candidateMirrorPartyIndex = slot;
     state->candidateMirrorPanelActive = 1; state->inventoryPanelActive = 1;
+    state->csbAtariCandidatePointerReenabled = 0;
     state->dm1IigsCandidateSensorIndex = sensor;
     state->dm1IigsCandidateMap = state->world.party.mapIndex;
     state->dm1IigsCandidateX = state->world.party.mapX;
@@ -85911,7 +85913,9 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     /* COMMAND.C F0380:2383-2419 switches C147 freeze to the C148 input
      * list. Hatari keeps the arrow over the frozen viewport. */
     if (s->resting || s->csbGameFrozen ||
-        s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
+        (s->candidateMirrorPanelActive &&
+         !s->csbAtariCandidatePointerReenabled) ||
+        s->candidateMirrorRenameActive)
         type = CSB_ST_CURSOR_ARROW;
     if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive ||
         p->runtime.champion_count > 0) {
@@ -94531,6 +94535,11 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
     }
     if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
         state->csbGameFrozen = !state->csbGameFrozen;
+        /* ReDMCSB STARTUP2.C F0456:383 sets the candidate arrow when
+         * disabling menus; F0457:425 calls F0069 to select the pointer
+         * again after C148 unfreezes. */
+        if (!state->csbGameFrozen && state->candidateMirrorPanelActive)
+            state->csbAtariCandidatePointerReenabled = 1;
         /* STARTUP2.C F0456 closes the Atari inventory chest before
          * COMMAND.C C147 clears the viewport. F0457 redraws the inventory
          * through F0355/F0347 on C148, reopening only the action-hand chest.

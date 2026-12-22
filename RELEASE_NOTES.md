@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Restore the Atari CSB hand pointer over a Champion Mirror candidate after unfreezing, as the original menu reenable path does; frozen and restored frames now match Hatari pixel for pixel.
 - Verify against Hatari that Atari CSB freeze preserves the selected inventory panel and that unfreeze restores it outside the known Food and Water bar-tip difference.
 - Use the original arrow pointer over the Atari CSB frozen viewport; the first freeze and unfreeze frames now match Hatari pixel for pixel.
 - Verify against Hatari that F2 cannot open an absent second champion's inventory after the first Atari CSB Mirror recruit, whether the first inventory is closed or open.

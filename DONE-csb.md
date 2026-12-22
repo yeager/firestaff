@@ -6828,6 +6828,21 @@ The next Escape restores the same selected inventory panel outside the known
 10x32 Food/Water bar-tip zone. The original-media regression checks both
 states. The bar-tip RNG and timing mismatch remains open.
 
+## Atari candidate unfreeze pointer
+
+ReDMCSB `STARTUP2.C` F0456:383 sets the arrow when disabling menus.
+`COMMAND.C` F0380 C147/C148 freezes and unfreezes the candidate screen;
+`STARTUP2.C` F0457:425 calls F0069 to choose the pointer again. Original
+STX Hatari uses the arrow in the candidate's first and frozen frames, then
+the hand over Resurrect after unfreeze. The native view had kept the arrow.
+The candidate pointer now follows that menu transition, and a new candidate
+starts with the arrow again. Native original-media frames match Hatari at all
+64,000 RGB pixels while frozen (SHA-256
+`019ead4900a22063c62af63b60c6c17e7a7adca679a90c5bda4e10488b89e89d`)
+and after unfreeze (SHA-256
+`0b7901b5b00824ec091fdd0a3fb7a5d256480f99f21c6228c37200d7acf5be6f`).
+Other pointer locations and repeated freeze cycles remain open.
+
 ## Atari C027 physical text-input session
 
 ReDMCSB `REVIVE.C` F0281:515-529 accepts keyboard characters while the
