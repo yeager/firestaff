@@ -5788,6 +5788,7 @@ int main(void)
         int secondPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SECOND_PLATE_ONLY") != NULL;
         int thirdPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_THIRD_PLATE_ONLY") != NULL;
         int fourthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY") != NULL;
+        int fifthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIFTH_PLATE_ONLY") != NULL;
         if (directPlate) {
             unsigned start = state.world.gameTick;
             unsigned hp = state.world.party.champions[0].hp.current;
@@ -6095,6 +6096,93 @@ int main(void)
                                 dm1cavern_owners(&state, thirdWeight),
                                 dm1cavern_owners(&state, 0x2405u),
                                 dm1cavern_owners(&state, 0x2848u));
+                            if (fifthPlate) {
+                                int lanesBusy = 1;
+                                for (int wait = 0; wait < 32 && lanesBusy; wait++) {
+                                    lanesBusy = 0;
+                                    for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; slot++) {
+                                        const struct ProjectileInstance_Compat *p = &state.world.projectiles.entries[slot];
+                                        lanesBusy |= p->reserved3 && p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                                                     p->mapIndex == 8 && (p->mapY == 3 || p->mapY == 4);
+                                    }
+                                    for (int row = 0; row < dm1wt_event_rows(&state); row++) {
+                                        struct TimelineEvent_Compat e;
+                                        if (!dm1wt_event_at(&state, row, &e) || e.mapIndex != 8) continue;
+                                        lanesBusy |= e.kind == TIMELINE_EVENT_SQUARE_STATE && e.mapX == 22 &&
+                                                     (e.mapY == 3 || e.mapY == 4);
+                                        lanesBusy |= e.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                                                     (e.mapY == 3 || e.mapY == 4);
+                                    }
+                                    if (lanesBusy) REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED &&
+                                        pose(&state, 8, 18, 3, 1) && dm1iron_party_alive(&state),
+                                        "both native firing rows retire before fifth-plate pickup");
+                                }
+                                REQUIRE(!lanesBusy && chain_has(&state, 8, 19, 3, thirdWeight) &&
+                                        dm1cavern_owners(&state, thirdWeight) == 1,
+                                        "the source-owned third weight remains directly ahead");
+                                M11_GameView_Draw(&state, frame, 320, 200);
+                                M11_Dm1FloorItemHostPresentationReceipt pickup5;
+                                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&pickup5);
+                                REQUIRE(pickup5.valid && pickup5.floorItemLane &&
+                                        pickup5.destinationW > 0 && pickup5.destinationH > 0 &&
+                                        dm1heal_click(&state, frame,
+                                            pickup5.destinationX + pickup5.destinationW / 2,
+                                            pickup5.destinationY + pickup5.destinationH / 2) &&
+                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == thirdWeight &&
+                                        !chain_has(&state, 8, 19, 3, thirdWeight) &&
+                                        dm1cavern_owners(&state, thirdWeight) == 1,
+                                        "rendered floor pickup uniquely transfers the third weight to the leader hand");
+                                REQUIRE(dm1cavern_wait_step_gate(&state) &&
+                                        M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                                        pose(&state, 8, 19, 3, 1) && dm1iron_party_alive(&state),
+                                        "ordinary east step carries the reclaimed third weight to the fifth plate");
+                                int fx5 = -1, fy5 = -1, fe5 = -1, fi5 = -1, fs5 = -1;
+                                REQUIRE(M11_GameView_ProbeViewportFloorItemCounts(&state, 1, 0,
+                                        &fx5, &fy5, &fe5, &fi5, &fs5) && fx5 == 20 && fy5 == 3 && fi5 == 0 &&
+                                        state.world.things->sensors[263].sensorType == 1 &&
+                                        state.world.things->sensors[263].effect == DM1_EFFECT_SET,
+                                        "the empty fifth plate owns its original upper-row launcher sensor");
+                                M11_GameView_Draw(&state, frame, 320, 200);
+                                uint32_t fifthDropTick = state.world.gameTick;
+                                REQUIRE(dm1heal_click(&state, frame, 120, 133) &&
+                                        state.world.gameTick == fifthDropTick + 1 &&
+                                        chain_has(&state, 8, 20, 3, thirdWeight) &&
+                                        dm1cavern_owners(&state, thirdWeight) == 1 &&
+                                        M11_GameView_HandleInput(&state, M12_MENU_INPUT_STRAFE_RIGHT) != M11_GAME_INPUT_IGNORED &&
+                                        pose(&state, 8, 19, 4, 1) && dm1iron_party_alive(&state),
+                                        "public fifth-plate drop and immediate south strafe avoid its fireball row");
+                                int fifthLaunched = 0;
+                                for (int wait = 0; wait < 32 && !fifthLaunched && dm1iron_party_alive(&state); wait++) {
+                                    for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; slot++) {
+                                        const struct ProjectileInstance_Compat *p = &state.world.projectiles.entries[slot];
+                                        fifthLaunched |= p->reserved3 && p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                                                         p->launchedAtTick >= (int)fifthDropTick && p->mapY == 3;
+                                    }
+                                    if (!fifthLaunched) REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                                        "native fifth-plate launcher advances while the party stays off its row");
+                                }
+                                REQUIRE(fifthLaunched && pose(&state, 8, 19, 4, 1) && dm1iron_party_alive(&state) &&
+                                        chain_has(&state, 8, 18, 3, weight) &&
+                                        chain_has(&state, 8, 19, 4, secondWeight) &&
+                                        chain_has(&state, 8, 20, 3, thirdWeight) &&
+                                        dm1cavern_owners(&state, weight) == 1 &&
+                                        dm1cavern_owners(&state, secondWeight) == 1 &&
+                                        dm1cavern_owners(&state, thirdWeight) == 1 &&
+                                        dm1cavern_owners(&state, 0x2405u) == 1 &&
+                                        dm1cavern_owners(&state, 0x2848u) == 1,
+                                        "fifth original plate launches its native fireball after source-owned weight reuse");
+                                fprintf(stderr, "Map8 normal fifth plate reused%04x T%u pose%d:%d,%d,d%d HP%u/%u/%u owners%d/%d/%d/%d/%d\n",
+                                    thirdWeight, state.world.gameTick, state.world.party.mapIndex,
+                                    state.world.party.mapX, state.world.party.mapY, state.world.party.direction,
+                                    state.world.party.champions[0].hp.current,
+                                    state.world.party.champions[1].hp.current,
+                                    state.world.party.champions[2].hp.current,
+                                    dm1cavern_owners(&state, weight),
+                                    dm1cavern_owners(&state, secondWeight),
+                                    dm1cavern_owners(&state, thirdWeight),
+                                    dm1cavern_owners(&state, 0x2405u),
+                                    dm1cavern_owners(&state, 0x2848u));
+                            }
                         }
                     }
                 }
@@ -6126,7 +6214,8 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (directPlate ? ((fourthPlate ? pose(&state, 8, 18, 3, 1) :
+            (directPlate ? ((fifthPlate ? pose(&state, 8, 19, 4, 1) :
+                             fourthPlate ? pose(&state, 8, 18, 3, 1) :
                              thirdPlate ? pose(&state, 8, 18, 4, 1) :
                              secondPlate ? pose(&state, 8, 17, 3, 1) :
                              firstPlate ? pose(&state, 8, 17, 4, 1) : pose(&state, 8, 16, 3, 0)) &&
@@ -6170,7 +6259,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(fourthPlate ? (verified ? "PASS normal-resource PC34 fourth plate fireball" :
+        puts(fifthPlate ? (verified ? "PASS normal-resource PC34 fifth plate fireball" :
+                                     "FAIL normal-resource PC34 fifth plate fireball") :
+             fourthPlate ? (verified ? "PASS normal-resource PC34 fourth plate fireball" :
                                       "FAIL normal-resource PC34 fourth plate fireball") :
              thirdPlate ? (verified ? "PASS normal-resource PC34 third plate fireball" :
                                      "FAIL normal-resource PC34 third plate fireball") :
