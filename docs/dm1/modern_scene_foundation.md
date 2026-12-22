@@ -67,16 +67,22 @@ draws to real GPU HDR RGBA16F, unsigned material-ID, and 32-bit depth
 attachments. Optional readback populates the shared HDR, depth, and material
 buffers. It does not modify the classic SDL texture renderer.
 
-The OpenGL prototype does not yet sample source textures, submit creatures,
-items, projectiles, or doors as distinct mesh assets, or write normals and
-velocity from GPU geometry. Its environment term is a constant color; the
-CPU reference supports an optional HDR equirectangular image. The GL backend
-requires a current SDL_GL 3.3 context and is intended for an optional target.
-It is a renderable foundation rather than a complete AAA pipeline.
+The OpenGL prototype uploads reviewed albedo/normal/roughness texture slots
+from the shared material contract into small per-material texture arrays.
+Missing maps use neutral defaults. It also uploads an optional linear HDR
+equirectangular environment and samples a reflection direction. Materials
+must be reuploaded explicitly after asset changes; normal frame rendering
+does not upload textures again. Environment reflections are not prefiltered
+by roughness. The backend does not yet submit creatures, items, projectiles,
+or doors as distinct mesh assets, or write normals and velocity from GPU
+geometry. It requires a current SDL_GL 3.3 context and remains a renderable
+foundation rather than a complete AAA pipeline.
 
 Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
 Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
 all three offscreen attachments and read back finite HDR/depth and both wall
-and floor material IDs. A local 50-frame 320 × 200 readback benchmark took
+and floor material IDs. A follow-up smoke test changes reviewed map slots and
+the HDR environment and verifies the offscreen pixels change. A local
+50-frame 320 × 200 readback benchmark took
 0.13 seconds with optimized code; this excludes the full application and
 should not be treated as a gameplay frame rate.

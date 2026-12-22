@@ -14,6 +14,11 @@ int main(void){
  Dm1ModernCamera camera={0};
  Dm1ModernFrame frame={0};
  int i,sawFloor=0,sawWall=0;
+ float before,withAlbedo;
+ static const uint8_t albedo[4]={70,40,30,255};
+ static const uint8_t normal[4]={130,127,255,255};
+ static const uint8_t roughness[4]={80,80,80,255};
+ static const float environment[3]={4.0f,0.2f,0.2f};
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();
   SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
@@ -41,6 +46,19 @@ int main(void){
   sawFloor|=frame.materialId[i]==1&&frame.depth[i]<30.0f;
  }
  assert(sawWall&&sawFloor);
+ assert(frame.materialId[(H/2)*W+W/2]==0);
+ before=frame.hdrRgb[((H/2)*W+W/2)*3];
+ scene.materials[0].albedo=(Dm1ModernTexture){albedo,1,1,4};
+ scene.materials[0].normal=(Dm1ModernTexture){normal,1,1,4};
+ scene.materials[0].roughnessMap=(Dm1ModernTexture){roughness,1,1,4};
+ assert(dm1_modern_gl_upload_materials(&backend,&scene));
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ withAlbedo=frame.hdrRgb[((H/2)*W+W/2)*3];
+ assert(fabsf(withAlbedo-before)>0.001f);
+ scene.environment=(Dm1ModernEnvironment){environment,1,1,3};
+ assert(dm1_modern_gl_upload_materials(&backend,&scene));
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(fabsf(frame.hdrRgb[((H/2)*W+W/2)*3]-withAlbedo)>0.001f);
  dm1_modern_gl_destroy(&backend);
  free(frame.hdrRgb);free(frame.depth);free(frame.materialId);
  SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
