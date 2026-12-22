@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Verify the original Atari CSB second Mirror Resurrect result with Dema against Hatari; the immediate two-champion frame matches outside the pointer pose.
 - Preserve the first Atari CSB champion's spell controls beneath the second Mirror candidate's disabled menu hatch, without marking the candidate's spell tab live; the frame matches Hatari outside the independent pointer pose.
 - Match the original Atari CSB second Champion Mirror approach at (10,8) north to Hatari on all 64,000 RGB pixels after recruiting the first champion.
 - Restore DOS DM2 delayed sound lookup when PROCESS_SOUND replays a queued event.

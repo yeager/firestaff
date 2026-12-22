@@ -567,6 +567,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari second Mirror candidate masked RGB hash {digest} "
             "!= Hatari frame")
+    # F0282 C160 admits Dema and restores the live dungeon. Independent
+    # pointer poses differ, while both complete game rasters match.
+    second_resurrect = capture_rgb(
+        executable, media, scratch, 0,
+        second_mirror + ",move:336:240,wait20,click:336:240,wait20" +
+        ",click:360:345,wait20", "inactive", "10,8,0")
+    digest = masked_regions_sha256(second_resurrect, (119, 116, 135, 138))
+    if digest != "b7530ef28c639ab813cba3483ca7d99e55b9e455fc22f21c5b08019b4b7996cd":
+        raise AssertionError(
+            f"Atari second Mirror Resurrect masked RGB hash {digest} "
+            "!= Hatari frame")
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(

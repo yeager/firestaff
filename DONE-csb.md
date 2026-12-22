@@ -7301,3 +7301,11 @@ frame match Hatari everywhere outside the independent 10x21 pointer pose.
 The focused original-media capture has 81 differing pointer pixels and a
 matching masked full-frame SHA-256
 `2ef7ab955e5e81ee1981cbe685840fc1c7868620aae553501426ded1406aaa75`.
+
+Choosing Dema's Resurrect control in original-STX Hatari leaves the party
+at (10,8) north with two champions. The native original-media boot probe
+reaches the same pose and matches the complete Hatari game image outside
+the independent pointer region x119-134, y116-137. Its masked full-frame
+SHA-256 is `b7530ef28c639ab813cba3483ca7d99e55b9e455fc22f21c5b08019b4b7996cd`.
+This verifies the immediate recruit frame; later movement and combat remain
+open.
