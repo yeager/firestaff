@@ -3217,3 +3217,8 @@ and 832x588 pixels including Hatari's border and status line. It was not
 committed. A matched Firestaff frame and synchronized input are still needed
 for pixel-level parity. The local pcrecomp `difftest16.py` compares lifted
 16-bit PC instructions and cannot produce Atari screenshots.
+
+A second Hatari STE session made two Entrance screenshots two host seconds
+apart. Both have the same SHA-256 as the first capture above, so the
+reference scene is stable over that interval. This does not synchronize
+Firestaff's animation phase or establish pixel parity.
