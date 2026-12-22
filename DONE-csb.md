@@ -6983,3 +6983,14 @@ and the native original-media regression match the entire 320x200 frame at
 `039797376b0d668becf219501010a980d73be8ba65a2c49afe2ab10ba5bfd0a6`.
 The focused Entrance and Mirror original-media test passed with this checkpoint.
 The next step at (14,7) has an unresolved 18-pixel F1 wall difference.
+
+## Atari ST CHAOS title zoom sampling
+
+ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both
+16.16 sampling accumulators at half a truncated source step plus 32767.
+The native ST game title had started the horizontal accumulator at zero.
+The corrected `TITLE.C` F0437 C425 zoom matches normal-speed Hatari captures
+at three sizes (224x56, 256x64 and 288x72) for all 64,000 RGB pixels per
+frame. The completed C426 title also matches. The focused VBlank cadence test
+and the original-STX title zoom test pass. These checkpoints verify the
+sampled title rasters; the intervening fade timing remains open.

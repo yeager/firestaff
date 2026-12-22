@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Match the original Atari CSB CHAOS title zoom's centered horizontal sampling; three intermediate zoom frames and the completed title now match Hatari pixel for pixel.
 - Flip the original DOS DM1 Hall door's right frame; the corrected viewport matches the same-archive DOSBox-X capture pixel for pixel.
 - Darken DOS DM2 wall ornaments through the source distance and scene-light palette translations, including custom GRAPHICSSET tables; the authenticated New Game machine displays now resemble the original capture more closely.
 - Verify the first Atari CSB Mirror Resurrect and F1 inventory through the normal SDL game loop against Hatari, including live title and Entrance handoffs; the open panel matches outside the known RNG bar-tip zone.

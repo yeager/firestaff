@@ -165,6 +165,10 @@ remains open.
 
 ## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
 
+The C425 CHAOS zoom now matches three normal-speed Hatari raster checkpoints
+and the completed C426 title pixel for pixel. Compare the remaining zoom
+steps, fade timing and title-to-Entrance cadence at matched VBlanks.
+
 A private Hatari run with TOS 1.62 and the authenticated Atari ST 2.1 English
 campaign STX now captures the native startup sequence: FTL logo at 18 seconds,
 `Presents` at 36, the CSB title at 54, and the stable `PRISON / RESUME`
