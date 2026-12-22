@@ -11,6 +11,15 @@ original-media presentation remains unverified.
 
 ## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
+Current main replay check (2026-12-22): after rebuilding
+`test_m11_dm1_pc34_campaign_first_key_real`, the normal-resource profile
+with the map8 sixth-plate endpoint selected still stops at the map3 Teowand
+requirement at tick19898, with WUUF at 0 HP. The same test reaches the first
+Gold checkpoint before this failure. Thus the later six-plate receipts below
+are historical successful route evidence, but are not a passing end-to-end
+regression on current main. Restore a reproducible live continuation through
+the Worm lure before using that profile to claim current plate coverage.
+
 The authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retains all
 three original champions and the unique Gold key. The longer original-media
 Worm/Teowand continuation is still blocked. A local per-edge diagnostic of
