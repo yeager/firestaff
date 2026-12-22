@@ -3478,6 +3478,14 @@ are present but remain unverified in a complete original-media run.
 
 ## DOS New Game emulator recapture (2026-12-22)
 
+A focused DOS English New Game original-media regression compares complete
+320×200 frames drawn into a reused host framebuffer with the same frames
+drawn into a cleared framebuffer, without advancing source ticks. It checks
+map-0 corridor machine poses `(1,5,N)` to `(1,4,N)`, then map-3 `(18,7,E)`
+and map-20 `(8,5,N)` creature scenes. All three next frames match byte for
+byte. This excludes retained host framebuffer pixels in these transitions;
+it does not identify or fix the photographed later cave artifacts.
+
 A local DOSBox-X 2026.08.02 run on an isolated X display followed the
 recorded New Game route from the authenticated DOS English archive. Four
 cursor-free host captures passed the scaffold's raw-frame health check; the

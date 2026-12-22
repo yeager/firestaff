@@ -5308,6 +5308,12 @@ function catalog for the original DOS executable. Identify the specific
 viewport blit and clipping routines in that catalog, then compare their
 branches with SKProject before attributing the photographed fragments to
 stale-frame composition or changing Firestaff's painter.
+A focused original-media regression now finds zero complete-frame differences
+between reused and cleared host buffers after three controlled New Game
+scene changes (map-0 machine corridor, map-3 and map-20 creatures). This
+excludes retained host pixels in those poses only; the photographed scene
+and any source backbuffer or progression-dependent draw-order issue remain
+unresolved.
 
 The user supplied two DOS dungeon photos with a large blue and grey graphic
 on the left in one view. The palette appears correct. Local New Game captures

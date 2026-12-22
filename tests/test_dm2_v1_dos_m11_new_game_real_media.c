@@ -74,6 +74,66 @@ static int file_readable(const char *path)
     return 1;
 }
 
+/* A no-tick transition comparison separates old host pixels from the next
+ * source scene. It does not identify the user's later photographed pose. */
+static int dos_new_game_framebuffer_reuse_check(M11_GameViewState *view)
+{
+    static uint8_t reused[M11_FB_BYTES];
+    static uint8_t fresh[M11_FB_BYTES];
+    int differing = 0;
+    if (!view) return 0;
+    dm2_v1_runtime_set_position(0, 1, 5, 0);
+    view->dm2State.party_x = 1;
+    view->dm2State.party_y = 5;
+    view->dm2State.party_dir = 0;
+    memset(reused, 0xa5, sizeof(reused));
+    M11_GameView_Draw(view, reused, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    dm2_v1_runtime_set_position(0, 1, 4, 0);
+    view->dm2State.party_x = 1;
+    view->dm2State.party_y = 4;
+    view->dm2State.party_dir = 0;
+    M11_GameView_Draw(view, reused, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    memset(fresh, 0, sizeof(fresh));
+    M11_GameView_Draw(view, fresh, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    for (size_t i = 0; i < sizeof(reused); ++i)
+        if (reused[i] != fresh[i]) ++differing;
+    if (differing != 0) {
+        fprintf(stderr, "New Game corridor reused/cleared difference=%d\n",
+                differing);
+        return 0;
+    }
+    {
+        static const int poses[2][4] = {{3, 18, 7, 1}, {20, 8, 5, 0}};
+        for (int p = 0; p < 2; ++p) {
+            int map = poses[p][0], x = poses[p][1];
+            int y = poses[p][2], dir = poses[p][3];
+            dm2_v1_runtime_set_position(map, x, y, dir);
+            view->dm2State.party_x = x;
+            view->dm2State.party_y = y;
+            view->dm2State.party_dir = dir;
+            M11_GameView_Draw(view, reused, M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!view->dm2LastRuntimeFrameAccepted) return 0;
+            memset(fresh, 0, sizeof(fresh));
+            M11_GameView_Draw(view, fresh, M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!view->dm2LastRuntimeFrameAccepted) return 0;
+            differing = 0;
+            for (size_t i = 0; i < sizeof(reused); ++i)
+                if (reused[i] != fresh[i]) ++differing;
+            if (differing != 0) {
+                fprintf(stderr,
+                        "New Game map-%d reused/cleared difference=%d\n",
+                        map, differing);
+                return 0;
+            }
+        }
+    }
+    puts("PASS: three New Game scene changes ignore prior framebuffer pixels");
+    return 1;
+}
+
 static int dos_push_pull_two_cell_membership(
     const DM2_V1_DungeonData *dungeon, int map,
     int from_x, int from_y, int to_x, int to_y,
@@ -5778,6 +5838,11 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--new-game-failed-lift-only") == 0) {
         int ok = dos_new_game_failed_lift_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--new-game-framebuffer-reuse") == 0) {
+        int ok = dos_new_game_framebuffer_reuse_check(&view);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
