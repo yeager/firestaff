@@ -59,7 +59,14 @@ in memory. The test casts YA YA BRO with both the original `0x2000` possession
 handle and an oriented `0xa000` handle in separate candidates. Both casts
 spend mana and RNG, clear runes, retain their handles in inventory and the
 session snapshot, and change the original DB8 record's class-2 value and
-bytes. The existing no-flask failure, DOS spell flow, DOS New Game, and Mac
+bytes. The source `DM2_REMOVE_POSSESSION` / `DM2_EQUIP_ITEM_TO_HAND` sequence
+also runs before and after the record change. The retail flask weighs 1 and
+the resulting potion weighs 0; both fixture cases now recompute the hero's
+equipped load from the authenticated inventory and update it from 232 to 191.
+The private fixture clears the saved cursor item, and the original saved load
+does not equal the equipped-record sum. This is a source-weight-walk
+postcondition, not a 1-point saved-load delta.
+The existing no-flask failure, DOS spell flow, DOS New Game, and Mac
 inventory original-media tests also pass. This does not prove a natural
 campaign cast, Macintosh spell behavior, or original-executable parity.
 

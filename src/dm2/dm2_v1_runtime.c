@@ -6285,6 +6285,10 @@ static int dm2_runtime_spell_make_potion(
     uint8_t *record;
     uint16_t power_word;
     uint16_t random_low;
+    uint8_t record_before[4];
+    DM2_V1_Hero hero_before;
+    DM2_V1_ProcessItemBonusReceipt bonus;
+    const DM2_V1_AssetLoader *loader;
     int potion_power;
     if (!rt || !cast || !rt->source_party_valid ||
         !rt->record_pools_valid || hero_index < 0 ||
@@ -6297,21 +6301,44 @@ static int dm2_runtime_spell_make_potion(
      * only the 0xffff possession sentinel is empty. */
     if (item == -1 || dm2_runtime_spell_find_empty_flask(rt, hero) != hand ||
         !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, item)) ||
-        rt->record_pools.pools[8].record_size < 4)
+        rt->record_pools.pools[8].record_size < 4 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)))
         return 0;
+    hero_before = *hero;
+    memcpy(record_before, record, sizeof(record_before));
+    /* SKWINSPX/v5/skevents.cpp:2378-2399 removes the old flask before
+     * changing its type, then equips the new potion in the same hand. Both
+     * steps apply source item bonuses and recompute the hero's load. */
+    hero->item[hand] = -1;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, (uint16_t)item, (int16_t)hand, -1,
+            &rt->record_pools, loader, &bonus)) {
+        *hero = hero_before;
+        return 0;
+    }
     /* DM2_RAND() is consumed once; source uses CUTX16(RAND()) & 15. */
     random_low = (uint16_t)dm2_v1_drops_rand24(&rt->session_rng);
     potion_power = cast->cast_power * 40 + (random_low & 0x0fu);
     power_word = (uint16_t)potion_power;
     if (!dm2_v1_record_pool_set_itemtype(&rt->record_pools, item,
-                                        (uint8_t)(spell_value & 0x3f)))
+                                        (uint8_t)(spell_value & 0x3f))) {
+        *hero = hero_before;
         return 0;
+    }
     if (rt->record_pools.words_big_endian) {
         record[2] = (uint8_t)(power_word >> 8);
         record[3] = (uint8_t)power_word;
     } else {
         record[2] = (uint8_t)power_word;
         record[3] = (uint8_t)(power_word >> 8);
+    }
+    hero->item[hand] = item;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, (uint16_t)item, (int16_t)hand, 1,
+            &rt->record_pools, loader, &bonus)) {
+        memcpy(record, record_before, sizeof(record_before));
+        *hero = hero_before;
+        return 0;
     }
     /* The hand slot remains the same record throughout the source operation;
      * refresh snapshot ownership after the record mutation. */

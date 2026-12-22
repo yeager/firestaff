@@ -1,5 +1,6 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_item_ops_pc34_compat.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
@@ -25,11 +26,13 @@ static int check_case(const char *archive, uint16_t handle)
     const DM2_V1_DungeonData *dungeon = NULL;
     const DM2_V1_AssetLoader *loader = NULL;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_SourceItemWeightReceipt weight_before, weight_after;
     const uint8_t runes[4] = {DM2_RUNE_YA, DM2_RUNE_YA, DM2_RUNE_BRO, 0};
     uint8_t after_runes[4] = {0};
     uint8_t before_record[4];
     uint8_t cls2 = 0xffu;
     uint32_t seed_before = 0u, seed_after = 0u;
+    int equipped_weight = 0;
     int rune_count = 0, ok = 0, stage = 0, cast_result = 0;
 
     if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
@@ -63,6 +66,8 @@ static int check_case(const char *archive, uint16_t handle)
             &dungeon, &pools, &loader) || !pools || !dungeon || !loader ||
         !dm2_v1_skproject_query_cls2_from_record(handle, pools, &cls2,
             &cls2_receipt) || !cls2_receipt.valid || cls2 != 20u ||
+        !dm2_v1_query_source_item_weight(handle, pools, loader,
+            &weight_before) || !weight_before.valid ||
         !dm2_v1_record_pool_address(pools, (int16_t)handle)) goto done;
     memcpy(before_record,
         dm2_v1_record_pool_address(pools, (int16_t)handle),
@@ -86,16 +91,34 @@ static int check_case(const char *archive, uint16_t handle)
             ->inventory[0] != handle ||
         !dm2_v1_skproject_query_cls2_from_record(handle, pools, &cls2,
             &cls2_receipt) || !cls2_receipt.valid || cls2 == 20u ||
+        !dm2_v1_query_source_item_weight(handle, pools, loader,
+            &weight_after) || !weight_after.valid ||
+        weight_after.final_weight >= weight_before.final_weight ||
         memcmp(before_record,
             dm2_v1_record_pool_address(pools, (int16_t)handle),
             sizeof(before_record)) == 0) goto done;
+    for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot) {
+        uint16_t owned = ((const DM2_ChampionRecord *)
+            snapshot.champion_data[0])->inventory[slot];
+        DM2_V1_SourceItemWeightReceipt weight;
+        int db;
+        if (owned == 0xffffu) continue;
+        db = dm2_v1_record_handle_pool((int16_t)owned);
+        if (db < 5 || db > 10) continue;
+        if (!dm2_v1_query_source_item_weight(owned, pools, loader, &weight) ||
+            !weight.valid || weight.blocked) goto done;
+        equipped_weight += weight.final_weight;
+    }
+    if (hero_after.weight != equipped_weight) goto done;
     ok = 1;
 done:
     if (!ok) fprintf(stderr,
-        "FAIL: DOS flask spell handle=%04x stage=%d cast=%d valid=%d success=%d applied=%d owner=%d failure=%d spell=%d\n",
+        "FAIL: DOS flask spell handle=%04x stage=%d cast=%d valid=%d success=%d applied=%d owner=%d failure=%d spell=%d itemweight=%d/%d heroweight=%d/%d\n",
         handle, stage, cast_result, cast.valid, cast.cast.cast_success,
         cast.applied, cast.source_owner_available,
-        cast.cast.failure.failure_class, cast.cast.spell_index);
+        cast.cast.failure.failure_class, cast.cast.spell_index,
+        weight_before.final_weight, weight_after.final_weight,
+        hero_before.weight, hero_after.weight);
     dm2_v1_boot_startup_launch_cleanup(&launch);
     return ok;
 }
