@@ -2154,6 +2154,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    if (taa) fx.motionBlurStrength = 0.0f;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -2376,22 +2377,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_temporal_reset(&history);
         jitterFrame = 0;
     }
-    /* The GPU path currently has no source object billboards or centered
-     * door slab. Route those cells through the complete CPU scene renderer. */
-    gpuEligible = scene.primitiveCount == 0 &&
-        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+    /* Scene construction has already rejected unsupported source visuals.
+     * The optional GPU now accepts the same door and thing primitives. */
+    gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
-    if (gpuEligible) for (z = 0; z < map->height; ++z)
-        for (x = 0; x < map->width; ++x) {
-            int dx = x - view->world.party.mapX;
-            int dz = z - view->world.party.mapY;
-            int forward = dx * (int[]){0,1,0,-1}[direction] +
-                          dz * (int[]){-1,0,1,0}[direction];
-            int side = dx * (int[]){1,0,-1,0}[direction] +
-                       dz * (int[]){0,1,0,-1}[direction];
-            if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
-                scene.sourceClass[z][x] == 4) gpuEligible = 0;
-        }
     if (gpuEligible)
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
