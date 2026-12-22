@@ -23,6 +23,7 @@ EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b01
 EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074"
 EXPECTED_MIRROR_D1_STRAFE_LEFT_SHA256 = "0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb76b5248f8bf15a5d587b63cd3b"
 EXPECTED_MIRROR_D1_LEFT_TURN_SHA256 = "27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051"
+EXPECTED_MIRROR_LEFT_FORWARD_SHA256 = "9bd9793eb3ce1d66d13f1ed57a2f040c8714591f4339f4b5cfd1fa6db264fe89"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -160,7 +161,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari D1 Mirror left turn RGB hash {digest} != Hatari "
             f"{EXPECTED_MIRROR_D1_LEFT_TURN_SHA256}")
-    print("Atari Entrance, first move, Mirror D3/D2/D1, sidestep and turn match Hatari")
+    # The next forward command leaves the mirror side view and advances
+    # one square; this also checks the following wall projection.
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, left_turn + ",up,wait20",
+        "inactive")).hexdigest()
+    if digest != EXPECTED_MIRROR_LEFT_FORWARD_SHA256:
+        raise AssertionError(
+            f"Atari post-mirror forward RGB hash {digest} != Hatari "
+            f"{EXPECTED_MIRROR_LEFT_FORWARD_SHA256}")
+    print("Atari Entrance, first move and Mirror turn, sidestep and forward match Hatari")
     return 0
 
 

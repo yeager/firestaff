@@ -6256,6 +6256,13 @@ SHA-256 `27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051`.
 This verifies the left-side near mirror frame, but does not establish
 parity for all D1L wall ornaments or interactions.
 
+One forward step after that left turn also matches the original Atari
+frame at all 64,000 pixels, SHA-256
+`9bd9793eb3ce1d66d13f1ed57a2f040c8714591f4339f4b5cfd1fa6db264fe89`.
+The next forward input is blocked by the wall and its unchanged frame
+also matched in a read-only comparison. These captures cover this short
+route, not later dungeon movement or all wall sets.
+
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.
