@@ -1,3 +1,12 @@
+## PC34 normal-resource profile excludes assists (2026-12-22)
+
+The campaign executable now rejects a normal-resource profile combined with
+HP, mana or stamina assist flags before gameplay. A local negative invocation
+returned code 2 with the new diagnostic; the original-media first-Gold normal
+profile passed, and the explicit assisted native-map2 profile completed with
+its assisted endpoint receipt. This guards the profile label; it does not
+resolve the map3 Teowand route or reproduce the later six-plate checkpoint.
+
 ## Normal-resource PC34 first map3 Gold
 
 `m11_dm1_pc34_normal_map3_first_gold_real` passes locally with the original

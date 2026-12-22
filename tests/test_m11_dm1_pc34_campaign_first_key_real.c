@@ -2013,6 +2013,13 @@ int main(void)
     const char *nativeBoot = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
     const char *normal = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES");
     const char *nativeAssisted = getenv("FIRESTAFF_TEST_DM1_NATIVE_ASSISTED");
+    if (normal && (getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST") ||
+                   getenv("FIRESTAFF_TEST_DM1_MANA_ASSIST") ||
+                   getenv("FIRESTAFF_TEST_DM1_STAMINA_ASSIST") ||
+                   getenv("FIRESTAFF_TEST_DM1_PRISONER_STAMINA_ASSIST"))) {
+        fputs("FAIL normal-resource profile cannot enable HP, mana or stamina assistance\n", stderr);
+        return 2;
+    }
     if (nativeAssisted &&
         (strcmp(nativeAssisted, "1") != 0 || !nativeBoot || strcmp(nativeBoot, "1") != 0 ||
          !map2Flag || strcmp(map2Flag, "1") != 0 || normal ||
