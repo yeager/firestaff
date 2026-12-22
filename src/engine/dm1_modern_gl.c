@@ -42,6 +42,7 @@ typedef struct GlApi {
  PFNGLUNIFORM1IPROC Uniform1i;
  PFNGLUNIFORM2FPROC Uniform2f;
  PFNGLUNIFORM3FPROC Uniform3f;
+ PFNGLUNIFORM4FVPROC Uniform4fv;
  PFNGLGENVERTEXARRAYSPROC GenVertexArrays;
  PFNGLBINDVERTEXARRAYPROC BindVertexArray;
  PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays;
@@ -97,6 +98,10 @@ typedef struct GlState {
  int width,height;
  SDL_GLContext ownerContext;
  int materialsReady,rendered;
+ int contactCount,contactFloorMaterial;
+ float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
+ float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
+ float contactTanHalf,contactJitterX;
 } GlState;
 
 static int load_api(GlApi *g){
@@ -111,7 +116,7 @@ static int load_api(GlApi *g){
  LOAD(UseProgram,"glUseProgram");LOAD(GetUniformLocation,"glGetUniformLocation");
  LOAD(Uniform1f,"glUniform1f");LOAD(Uniform1i,"glUniform1i");
  LOAD(Uniform2f,"glUniform2f");
- LOAD(Uniform3f,"glUniform3f");LOAD(GenVertexArrays,"glGenVertexArrays");
+ LOAD(Uniform3f,"glUniform3f");LOAD(Uniform4fv,"glUniform4fv");LOAD(GenVertexArrays,"glGenVertexArrays");
  LOAD(BindVertexArray,"glBindVertexArray");LOAD(DeleteVertexArrays,"glDeleteVertexArrays");
  LOAD(GenBuffers,"glGenBuffers");LOAD(BindBuffer,"glBindBuffer");
  LOAD(BufferData,"glBufferData");LOAD(DeleteBuffers,"glDeleteBuffers");
@@ -309,8 +314,11 @@ static const char *present_vertex_shader=
  "void main(){gl_Position=vec4(p[gl_VertexID],0,1);}\n";
 static const char *present_fragment_shader=
  "#version 330 core\n"
- "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform float exposure;\n"
+ "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength;\n"
+ "uniform int contactCount; uniform int contactFloorMaterial;\n"
+ "uniform vec4 contactPrimitives[128]; uniform vec2 contactCameraXZ,contactForward;\n"
+ "uniform float contactTanHalf,contactJitterX;\n"
  "out vec4 outColor;\n"
  "void main(){\n"
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
@@ -320,6 +328,23 @@ static const char *present_fragment_shader=
  "  if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
  "   vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
  "   if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;\n"
+ "  }\n"
+ " }\n"
+ " if(contactCount>0&&p.y<size.y/2&&\n"
+ "    texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)&&\n"
+ "    texelFetch(normalMap,p,0).g>=0.9){\n"
+ "  float d=texelFetch(depthMap,p,0).r;d=3.2/(64.0-d*63.95);\n"
+ "  if(d<=20.0){\n"
+ "   float sx=(2.0*(float(p.x)+0.5-contactJitterX)/float(size.x)-1.0)*contactTanHalf;\n"
+ "   vec2 ray=vec2(contactForward.x-contactForward.y*sx,\n"
+ "                 contactForward.y+contactForward.x*sx);\n"
+ "   vec2 world=contactCameraXZ+ray*d;\n"
+ "   for(int i=0;i<contactCount;i++){\n"
+ "    vec4 object=contactPrimitives[i];\n"
+ "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
+ "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
+ "     hdr*=factor;}\n"
+ "   }\n"
  "  }\n"
  " }\n"
  " float occlusion=0.0;\n"
@@ -1126,6 +1151,17 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform_integer(g,s->presentProgram,"velocityMap",1);
  uniform_integer(g,s->presentProgram,"normalMap",2);
  uniform_integer(g,s->presentProgram,"depthMap",3);
+ uniform_integer(g,s->presentProgram,"materialMap",4);
+ uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
+ uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
+ uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
+ uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
+ uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
+ uniform1(g,s->presentProgram,"contactJitterX",s->contactJitterX);
+ if(s->contactCount>0){
+  GLint location=g->GetUniformLocation(s->presentProgram,"contactPrimitives[0]");
+  if(location>=0)g->Uniform4fv(location,s->contactCount,s->contactData);
+ }
  uniform1(g,s->presentProgram,"exposure",exposure);
  uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
  uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
@@ -1136,6 +1172,7 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
  g->BindVertexArray(s->vao);
  g->DrawArrays(GL_TRIANGLES,0,3);
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -1252,4 +1289,49 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  float motionBlurStrength){
  return dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
                  bloomStrength,bloomThreshold,motionBlurStrength,0.0f);
+}
+
+int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,
+                                       const Dm1ModernScene *scene,
+                                       const Dm1ModernCamera *camera,
+                                       uint8_t *rgba8,int strideBytes,
+                                       float exposure,float contactAoStrength){
+ GlState *s;int i,ok;float strength;
+ if(!backend||!backend->state||!scene||!camera||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
+    scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ s=(GlState *)backend->state;
+ if(!isfinite(scene->primitiveContactShadowStrength))return 0;
+ strength=fmaxf(0.0f,fminf(1.0f,scene->primitiveContactShadowStrength));
+ /* This bounded path matches CPU contact-before-post only with bloom, blur,
+  * and temporal history disabled. Call the ordinary API for other effects. */
+ if(s->temporalResolved&&strength>0.0f&&scene->primitiveCount>0)return 0;
+ s->contactCount=strength>0.0f?scene->primitiveCount:0;
+ s->contactFloorMaterial=scene->floorMaterialId;
+ s->contactCameraX=camera->x;s->contactCameraZ=camera->z;
+ s->contactForwardX=cosf(camera->yawRadians);
+ s->contactForwardZ=sinf(camera->yawRadians);
+ s->contactTanHalf=tanf(camera->fieldOfViewRadians*0.5f);
+ s->contactJitterX=camera->jitterX;
+ for(i=0;i<s->contactCount;i++){
+  const Dm1ModernPrimitive *object=&scene->primitives[i];
+  float cx=object->x,cz=object->z;
+  float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
+  float height=fmaxf(0.0f,fminf(1.5f,object->height));
+  float lx=scene->lightDirection[0],lz=scene->lightDirection[2];
+  float ly=scene->lightDirection[1];
+  if(scene->pointLightIntensity>0.0f&&scene->pointLightRadius>0.0f){
+   lx=scene->pointLightPosition[0]-cx;
+   lz=scene->pointLightPosition[2]-cz;
+   ly=scene->pointLightPosition[1]-object->y;
+  }
+  if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
+   cx-=lx*shift;cz-=lz*shift;}
+  s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
+  s->contactData[i*4+2]=radius;s->contactData[i*4+3]=strength;
+ }
+ ok=dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                                       0.0f,0.0f,0.0f,contactAoStrength);
+ s->contactCount=0;
+ return ok;
 }

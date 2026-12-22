@@ -44,6 +44,13 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
 int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
                                     int cameraCut);
 void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend);
+/* Optional source-primitive floor contact presentation. For parity this
+ * excludes bloom, motion blur, and temporal resolve. Call after GL render. */
+int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,
+                                       const Dm1ModernScene *scene,
+                                       const Dm1ModernCamera *camera,
+                                       uint8_t *rgba8,int strideBytes,
+                                       float exposure,float contactAoStrength);
 void dm1_modern_gl_destroy(Dm1ModernGl *backend);
 
 #ifdef __cplusplus
