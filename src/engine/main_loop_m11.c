@@ -2751,6 +2751,7 @@ static int m11_present_game_frame_and_publish_startup_capture(
     int mac_window_capture_ready = 0;
     int csb_source_output_matches = 0;
     int csb_special_palette = -1;
+    static int dm1_pc34_first_hall_captured = 0;
 
     if (!m11_present_game_frame(gameView, &presented_frame)) {
         return 0;
@@ -2812,6 +2813,19 @@ static int m11_present_game_frame_and_publish_startup_capture(
         }
     }
     m11_publish_dm1_hoc_presented_capture_to_m12(gameView, menuState);
+    if (!dm1_pc34_first_hall_captured && gameView &&
+        getenv("FIRESTAFF_DM1_STARTUP_CAPTURE_DIR") &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5,
+               "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
+        gameView->world.party.mapIndex == 0 &&
+        gameView->world.party.mapX == 1 &&
+        gameView->world.party.mapY == 3 &&
+        gameView->world.party.direction == 2 &&
+        gameView->world.party.championCount == 0) {
+        m11_capture_dm1_authenticated_startup_frame("i34e-hall-first");
+        dm1_pc34_first_hall_captured = 1;
+    }
     return 1;
 }
 
@@ -17998,8 +18012,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         m11_draw_launcher(&menuState, launcherFramebuffer, modernRgba, useModern);
     }
     if (gameView.active) {
-        /* ReDMCSB ENTRANCE.C F0797/F0441 hands its opened Hall frame to
-         * DRAWVIEW before input.  The initial HoC frame must use the same
+        /* ReDMCSB SELECTOR.C F8360 (I34E) and ENTRANCE.C F0441 (other
+         * editions) hand their opened Hall frame to gameplay before input.
+         * The initial HoC frame must use the same
          * M11 presentation path as every later materialized DM1 frame so
          * V1 palette/nearest scaling and V2 targets are applied before the
          * M12 presented-capture consumer records the PC34 receipt.  Calling

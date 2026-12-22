@@ -87,3 +87,21 @@ these are diagnostic paired views, not an authenticated exact-pose parity
 verdict. The older host-drawable captures above also used a different capture
 backend and palette result; do not combine their RGB values with these new
 emulator screenshots as one palette observation. No original imagery is in Git.
+
+## First Hall frame from the actual startup path
+
+The opt-in `FIRESTAFF_DM1_STARTUP_CAPTURE_DIR` capture now records the first
+presented Firestaff Hall frame at the PC34 boot archive and host tuple
+`(map0,1,3,S)`, with zero champions. A local `--menu --game dm1 --platform pc`
+run advanced through SWSH, TITLE and `SELECTOR.C F8360` with Enter. Its
+`i34e-hall-first` presented frame was compared at 320×200 against the original
+DOSBox-X emulator screenshot immediately after Enter from the same archive.
+The 224×136 viewport had **0/30,464 differing RGB pixels**. The full frame
+had 54/64,000 differences, all within `(251,53)-(259,67)`, where the original
+host cursor appears. No game media or screenshots were committed.
+
+This verifies the visible first Hall frame for this local PC34 startup route.
+It does not authenticate the original internal party tuple or prove parity
+after a movement command. The direct wall-collision probe hashes above belong
+to a separate presentation path and do not override the actual startup-frame
+comparison. Continue with a paired, command-traced first turn.

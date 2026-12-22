@@ -7609,7 +7609,10 @@ uses a read-only mount by default. A local dry-run confirms those settings,
 and the live comparison confirms the initial closed-door Entrance screen
 against the freshly built current branch: 63,904/64,000 normalized pixels
 match, with the remaining 96 pixels confined to the original host cursor.
-The live attempt still has not produced an authenticated later HoC pose.
+The actual PC34 startup path now has a paired first Hall screenshot: its
+224x136 viewport matches the original DOSBox-X post-Enter screenshot at
+every RGB pixel. See the first-turn capture audit. The original internal
+party tuple and subsequent command/presentation phase remain unauthenticated.
 Continue by reaching
 and recording the exact original map/coordinate/facing and capture the complete
 224x136 viewport, then render the same pose in Firestaff. Do not infer the

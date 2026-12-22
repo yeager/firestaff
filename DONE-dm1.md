@@ -10364,3 +10364,11 @@ native movement gate, and steps through the reciprocal stair to map8
 the chest and Green Gem each retain exactly one owner. The original upper
 plate approach is reachable from this returned pose. Alternate stair access
 and map10 remain outside this focused normal-resource proof.
+
+## PC34 first Hall startup frame (2026-12-22)
+
+The actual Firestaff menu route captured its first presented Hall frame after
+the PC34 selector handoff. Against a same-archive DOSBox-X screenshot after
+Enter, the 224x136 viewport matches at all 30,464 RGB pixels. The full frame
+differs only at 54 cursor pixels. This is a startup-frame match; the original
+internal pose and subsequent movement remain unverified.
