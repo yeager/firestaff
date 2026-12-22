@@ -7007,6 +7007,12 @@ and 3090 after reversing the native `/10` normalization. This proves these
 Atari ornament data tables against the selected original STX item, while
 other on-screen placements still need matched emulator frames.
 
+The authenticated C558 item also matches the shared G0206 floor coordinate
+table (162 bytes at offset 2248) and G0207 door ornament coordinate table
+(72 bytes at offset 2176). The focused original-media test checks all six
+ornament tables. These byte matches do not establish complete rendered
+floor or door parity.
+
 ## Atari F3R1 wall ornament palette
 
 ReDMCSB `DUNVIEW.C` G0198 (MEDIA379, line 1042) maps original D3 ornament

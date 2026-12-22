@@ -1,5 +1,7 @@
 #include "csb_v1_atari_st_wall_ornament_data.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "firestaff/dm1/v1/G0206_pc34_compat.h"
+#include "firestaff/dm1/v1/G0207_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +58,19 @@ int main(int argc, char **argv)
         fprintf(stderr, "Atari C558 G0194 selector mismatch\n");
         return 4;
     }
-    puts("Atari C558 G0194/G0198/G0199/G0205 match original bytes");
+    /* ReDMCSB DUNVIEW.C G0206/G0207 are shared with the existing DM1
+     * coordinate readers. Lock both complete tables to the Atari C558
+     * source bytes before asserting their visible blit geometry. */
+    if (memcmp(c558 + 2248u, dm1_v1_g0206_table_pc34(),
+               DM1_V1_G0206_PC34_COMPAT_SIZE) != 0) {
+        fprintf(stderr, "Atari C558 G0206 floor coordinate mismatch\n");
+        return 5;
+    }
+    if (memcmp(c558 + 2176u, dm1_v1_g0207_table_pc34(),
+               DM1_V1_G0207_PC34_COMPAT_SIZE) != 0) {
+        fprintf(stderr, "Atari C558 G0207 door coordinate mismatch\n");
+        return 6;
+    }
+    puts("Atari C558 wall, floor and door ornament tables match original bytes");
     return 0;
 }
