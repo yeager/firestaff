@@ -740,8 +740,14 @@ after the gameplay foundation: exploration/combat, inventory/containers and
 optional map/journal. The plan distinguishes the final detailed viewport from
 an initial UI prototype, source-owned rules from Custom variants, and actual
 rendering from inert V2 interfaces. The user approved the mockups as the visual
-target; no Modern implementation or full visual coverage is claimed.
-DM1 playability and parity remain first, then CSB and DM2.
+target. An opt-in geometric viewport now runs in V2.1/V2.2 with a classic
+fallback for unsupported source visuals. PBR/HDRI preview assets, CPU and
+GPU shading, temporal resolve, bloom, blur, contact approximations and
+exposure have focused component coverage; several GPU presentation effects
+are prototypes outside the live host. The preview has no complete source
+object artwork or full visual-state coverage, and the original-media Modern
+campaign has not been verified. DM1 playability and parity remain first,
+then CSB and DM2.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
