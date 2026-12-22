@@ -5847,6 +5847,23 @@ static int dm2_v1_draw_source_teleporter_effect(
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,
             plan->category, plan->index, plan->effect_field,
             palette, &palette_hash) || !palette_hash) goto done;
+    /* SKWINDOS/dm2bya.cpp:3476-3491,3720-3724 passes the image-local
+     * PAL16 through R_B073 before the teleporter texture blit. */
+    if (s->gdat_c_light_receipt_ready && s->gdat_c_light_level != 0u) {
+        DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)s->asset_profile;
+        DM2_V1_InterfaceActionTable action_table;
+        if (!profile || s->gdat_c_light_level > 5u) goto done;
+        if (dm2_v1_boot_interface_action_table(profile, &action_table)) {
+            if (!dm2_v1_interface_action_table_remap_palette(
+                    &action_table, palette, 16u,
+                    (uint8_t)(s->gdat_c_light_level * 10u), 0, -1))
+                goto done;
+        } else if (profile->platform == DM2_PLATFORM_PC_EN ||
+                   profile->platform == DM2_PLATFORM_PC_FR ||
+                   profile->platform == DM2_PLATFORM_PC_JEWEL) {
+            goto done;
+        }
+    }
     pixel_count = (size_t)width * (size_t)height;
     packed = malloc(pixel_count / 2u);
     if (!packed) goto done;

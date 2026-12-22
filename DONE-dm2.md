@@ -147,6 +147,15 @@ invisible tile at map 41 `(6,23,N)`. The M11 original-media regression covers
 both poses. Masked cells retain their previous rendering path, and complete
 original-frame pixel parity remains open.
 
+The DOS source-effect tile now remaps its image-local PAL16 with the
+authenticated viewport `c_light` level before the packed teleporter blit,
+matching SKProject `SKWINDOS/dm2bya.cpp:3476-3491,3720-3724`. A focused
+New Game original-media regression mounts the retail effect image and dt07
+action table, then draws the same texture with controlled light levels zero
+and five. Every changed destination index matches the source palette remap;
+the test fails against the previous renderer. This verifies the nonzero-light
+palette path, not an original-executable frame or the reported cyan artifact.
+
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
 The empty-hand eye view draws source GDAT labels, class names, levels and

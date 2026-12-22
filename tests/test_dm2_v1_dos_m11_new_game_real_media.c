@@ -14,6 +14,7 @@
 #include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_game.h"
+#include "dm2_v1_gfx_main_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,6 +73,88 @@ static int file_readable(const char *path)
     if (!path || !path[0] || !(file = fopen(path, "rb"))) return 0;
     fclose(file);
     return 1;
+}
+
+static uint32_t dos_teleporter_test_rand24(void *user)
+{
+    (void)user;
+    return 0u;
+}
+
+static int dos_teleporter_test_randbit(void *user)
+{
+    (void)user;
+    return 0;
+}
+
+/* Authenticated DOS effect image and dt07 table, with a controlled c_light
+ * receipt. SKWINDOS/dm2bya.cpp:3476-3491,3720-3724 remaps the image-local
+ * palette before the effect blit; compare the two actual framebuffer draws. */
+static int dos_teleporter_local_palette_light_check(DM2_V1_BootProfile *boot)
+{
+    uint8_t frames[2][DM2_GFX_BACKBUFFER_W * DM2_GFX_BACKBUFFER_H];
+    uint8_t base_palette[16], lit_palette[16];
+    DM2_V1_ViewportState viewport;
+    DM2_V1_CLightM11Receipt receipt;
+    DM2_V1_InterfaceActionTable table;
+    DM2_V1_ViewportTeleporterTilePlan plan;
+    const DM2_V1_AssetLoader *loader;
+    uint32_t palette_hash = 0u;
+    int changed = 0, checked = 0;
+
+    if (!boot || !(loader = dm2_v1_boot_asset_loader(boot)) ||
+        !dm2_v1_boot_interface_action_table(boot, &table) ||
+        !dm2_v1_asset_load_image_local_palette(loader,
+            DM2_GDAT_CATEGORY_TELEPORTERS, 0u, 0x14u,
+            base_palette, &palette_hash) || !palette_hash)
+        return 0;
+    memcpy(lit_palette, base_palette, sizeof(lit_palette));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &table, lit_palette, 16u, 50u, 0, -1)) return 0;
+    for (int light = 0; light <= 5; light += 5) {
+        uint8_t *frame = frames[light == 0 ? 0 : 1];
+        memset(frame, 0x5a, sizeof(frames[0]));
+        dm2_v1_viewport_init(&viewport, frame, DM2_GFX_BACKBUFFER_W);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(&viewport, 1, 1,
+            0x54454c50u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        dm2_v1_viewport_set_asset_loader(&viewport, loader);
+        viewport.asset_profile = boot;
+        viewport.source_rand24 = dos_teleporter_test_rand24;
+        viewport.source_randbit = dos_teleporter_test_randbit;
+        dm2_v1_viewport_set_render_dungeon_backbuffer_only(&viewport, 1);
+        viewport.squares[DM2_SQ_D0C].square_type = DM2_SQUARE_TELEPORTER;
+        memset(&receipt, 0, sizeof(receipt));
+        receipt.valid = 1;
+        receipt.graphicsset = 1u;
+        receipt.light_level = (uint8_t)light;
+        receipt.scene_control_hash = 0x54454c50u;
+        receipt.source_state_hash = 1u;
+        receipt.receipt_hash = (uint32_t)light + 1u;
+        dm2_v1_viewport_set_c_light_receipt(&viewport, &receipt);
+        dm2_v1_render_teleporter_fields(&viewport);
+        if (viewport.source_teleporter_effect_drawn_count != 1 ||
+            !viewport.last_source_teleporter_tile_plan.valid) return 0;
+        plan = viewport.last_source_teleporter_tile_plan;
+    }
+    for (int y = plan.destination.y;
+         y < plan.destination.y + plan.destination.h; ++y) {
+        for (int x = plan.destination.x;
+             x < plan.destination.x + plan.destination.w; ++x) {
+            size_t pos = (size_t)y * DM2_GFX_BACKBUFFER_W + (size_t)x;
+            uint8_t before = frames[0][pos], after = frames[1][pos];
+            int matched = 0;
+            if (before == 0x5au && after == 0x5au) continue;
+            for (int i = 0; i < 16; ++i)
+                if (before == base_palette[i] && after == lit_palette[i])
+                    matched = 1;
+            if (!matched) return 0;
+            ++checked;
+            changed += before != after;
+        }
+    }
+    return checked > 100 && changed > 0 &&
+        frames[0][0] == 0x5au && frames[1][0] == 0x5au;
 }
 
 /* A no-tick transition comparison separates old host pixels from the next
@@ -5822,6 +5905,13 @@ int main(int argc, char **argv)
         view.dm2State.startup_menu_active || !view.dm2State.level_loaded ||
         view.world.party.championCount < 1) {
         fputs("FAIL: DM2 DOS mouse New Game did not commit the source runtime\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_teleporter_local_palette_light_check(
+            (DM2_V1_BootProfile *)view.dm2BootProfile)) {
+        fputs("FAIL: DOS teleporter local palette did not follow c_light\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

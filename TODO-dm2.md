@@ -5385,8 +5385,11 @@ through `SKW_32cb_0649` (`:3476-3491`), which applies `R_B073` to its local
 PAL16 with the scene light `v1e12d2`. Firestaff reports light level zero at
 this pose, so that remap alone would be an identity if the light receipt is
 correct. The local pcrecomp reconstruction's `skull-functions.json` catalog
-has no semantic teleporter/palette attribution yet. Compare the original
-indexed image, local palette and light state before changing this renderer.
+has no semantic teleporter/palette attribution yet. The source-owned
+nonzero-light remap now has an original-media material regression
+(DONE-dm2.md), but it does not explain the zero-light paired capture.
+Compare the original indexed image, display palette and light state at the
+paired pose before changing its remaining renderer path.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
