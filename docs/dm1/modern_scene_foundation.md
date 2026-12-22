@@ -177,6 +177,14 @@ For source-class doors, the GPU stone jamb extends beyond the tile by a
 camera-distance-dependent amount. This matches the CPU ray marcher, which
 advances an oblique door hit from the tile entry face to its center; it is a
 view-dependent parity measure rather than physical door geometry.
+In the original map-0 door at party `(1,3,N)`, the CPU marcher hits the door
+cell `(1,2)` at its entry edge, then advances the ray to the door center
+without checking the adjacent wall `(2,2)`. The GPU depth test correctly
+keeps that wall in front of the projected stone wing near the right viewport
+edge. Its west-facing normal also receives less direct light, so the two
+views visibly diverge. Closed source doors therefore remain on the CPU
+presentation path until source-faithful door visibility is resolved; the GPU
+door geometry is an opt-in prototype.
 
 The CPU reference now builds the same radial depth map when a point light is
 active, so wall contact occlusion can be compared on both paths. An optional
