@@ -6821,7 +6821,12 @@ frame now matches Hatari at all 64,000 RGB pixels, SHA-256
 `3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494`.
 The second Escape restores the original Resurrect frame at all 64,000 pixels.
 The original-media regression checks both frames. Other freeze entry points
-and inventory-open freeze remain open.
+remain open. With the first recruit's inventory already open, Escape produces
+a frozen frame that matches Hatari at all 64,000 RGB pixels, SHA-256
+`56123e526ea68b679f8e44b1864a892c5b19d3e7f28fdbf0af7abaa5b053a587`.
+The next Escape restores the same selected inventory panel outside the known
+10x32 Food/Water bar-tip zone. The original-media regression checks both
+states. The bar-tip RNG and timing mismatch remains open.
 
 ## Atari C027 physical text-input session
 

@@ -33,6 +33,7 @@ EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_RESURRECT_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
+EXPECTED_RESURRECT_INVENTORY_FROZEN_SHA256 = "56123e526ea68b679f8e44b1864a892c5b19d3e7f28fdbf0af7abaa5b053a587"
 EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
@@ -335,6 +336,25 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256:
         raise AssertionError(
             f"Atari inventory outside Food/Water bar tips {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
+    # COMMAND.C C147 preserves the chosen inventory panel while freezing.
+    # With bars covered by the frozen viewport, Hatari's full frame matches.
+    inventory_frozen = capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_script + ",key:f1,wait20,key:escape,wait20", "inactive")
+    digest = hashlib.sha256(inventory_frozen).hexdigest()
+    if digest != EXPECTED_RESURRECT_INVENTORY_FROZEN_SHA256:
+        raise AssertionError(
+            f"Atari frozen inventory RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_INVENTORY_FROZEN_SHA256}")
+    inventory_unfrozen = capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_script + ",key:f1,wait20,key:escape,wait20,key:escape,wait20",
+        "inactive")
+    digest = masked_regions_sha256(inventory_unfrozen, (192, 102, 202, 134))
+    if digest != EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari unfrozen inventory outside bar tips {digest} != Hatari "
             f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
     # F2 also leaves champion 0's open inventory selected. Hatari's bar
     # tip advances between captures; compare the established bounded area.
