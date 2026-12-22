@@ -1,7 +1,6 @@
 /* F0797's transient C255 must not modify the live campaign or its caches. */
 #include "m11_game_view.h"
 #include "memory_graphics_dat_pc34_compat.h"
-#include "vga_palette_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,31 +62,6 @@ int main(void)
             if (first[i * 225 + col] != first[0]) varied = 1;
     }
     ok = varied;
-    if (ok && getenv("FIRESTAFF_TEST_C255_REFERENCE_PPM")) {
-        /* Local DOSBox-X capture only. Never commit the original frame. */
-        static const char header[] = "P6\n224 136\n255\n";
-        char actual_header[sizeof(header) - 1];
-        FILE *reference = fopen(getenv("FIRESTAFF_TEST_C255_REFERENCE_PPM"), "rb");
-        int mismatches = 0;
-        if (!reference || fread(actual_header, 1, sizeof(actual_header), reference) !=
-                sizeof(actual_header) || memcmp(actual_header, header, sizeof(actual_header))) ok = 0;
-        if (ok) for (int row = 0; row < 136; ++row)
-            for (int col = 0; col < 224; ++col) {
-                unsigned char rgb[3];
-                unsigned char index = first[row * 225 + col];
-                const unsigned char *expected = F9011_VGA_GetSpecialColorRgb_Compat(
-                    index & 15u, VGA_PALETTE_PC34_SPECIAL_ENTRANCE);
-                if (fread(rgb, 1, sizeof(rgb), reference) != sizeof(rgb) ||
-                    index < 16u || index > 31u || !expected || memcmp(rgb, expected, 3))
-                    ++mismatches;
-            }
-        if (reference) {
-            if (fgetc(reference) != EOF) ok = 0;
-            fclose(reference);
-        }
-        if (mismatches) ok = 0;
-        fprintf(stderr, "DM1 PC34 entrance matched-frame differing pixels: %d / 30464\n", mismatches);
-    }
 restore:
     state.assetLoader.cacheUsed = used;
 done:

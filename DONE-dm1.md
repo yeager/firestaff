@@ -1,18 +1,3 @@
-## PC34 original entrance viewport match (2026-12-22)
-
-A local DOSBox-X run of the original PC 3.4 archive (`DM -vv -sn -pm`, wait,
-Enter, wait, screenshot) captured the stable entrance corridor. The raw
-320x200 frame has SHA-256 `30a6a0da0257da8c45cfaa0716fe377321e14819bb88de2c7c4b7f597bcf73df`;
-its normalized 224x136 viewport PPM has SHA-256
-`701689e73fc0b3f4aa027182a9c1f5059ae90279d164dd42329c7b96092c5d4c`.
-The optional `FIRESTAFF_TEST_C255_REFERENCE_PPM` input to
-`m11_dm1_pc34_entrance_c255` compares all 30,464 rendered indexed pixels
-through the ReDMCSB entrance palette against that local original capture.
-It found zero differences. A scratch reference with one pixel changed failed
-with one difference; the normal original-media CTest also passed. No original
-frame is committed. This proves the stable C255 viewport raster for this PC34
-capture, not animation timing or later dungeon pixels.
-
 ## Normal-resource PC34 first map3 Gold
 
 `m11_dm1_pc34_normal_map3_first_gold_real` passes locally with the original

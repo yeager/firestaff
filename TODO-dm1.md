@@ -1,6 +1,9 @@
-DM1 PC34 F0797 C255 now has a matched original DOSBox-X viewport comparison,
-recorded in DONE-dm1.md. Entrance animation timing, other editions, and later
-dungeon views remain separate parity work.
+DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
+`ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.
+A local captured corridor raster equals Firestaff's isolated C255
+helper, but that does not verify the PC34 source path. Current loaded-map
+initial and right-turn captures differ from the new emulator screenshots;
+the original party tuple is still uninstrumented. See the first-turn audit.
 
 DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full

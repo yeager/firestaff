@@ -59,3 +59,31 @@ evidence but does not authenticate those source runtime events. Preserve the
 local screenshots as diagnostic artifacts only, and obtain a source runtime
 transcript before promoting pixel parity or assigning the RGB difference to
 Firestaff's game renderer.
+
+## 2026-12-22 source-path correction and new capture
+
+The original PC 3.4 `I34E` path uses `SELECTOR.C F8360` for the Entrance
+(`SELECTOR.C:621-650, 954, 1030`). `ENTRANCE.C:57-58, 519-520` excludes
+I34E from `F0797`; its `F0097` post-door call at `ENTRANCE.C:366-367` is
+also excluded from I34E.
+An isolated Firestaff C255 helper rendered a pixel-identical raster to a
+local original screenshot after Enter, but this coincidence does not show
+that the original PC34 binary executed F0797. The optional paired C255
+assertion was removed; the existing C255 test still checks isolation and
+repeatability.
+
+A fresh DOSBox-X 2026.08.02 emulator screenshot route used `DM -vv -sn -pm`,
+wait, Enter, wait, then a right-turn click at `(305,135)`. The viewport crops
+were distinct. Original initial/right PPM SHA-256 values were
+`701689e73fc0b3f4aa027182a9c1f5059ae90279d164dd42329c7b96092c5d4c`
+and `1e71ed8799806ff0594943c52a0a99a12c3f6f441888a750f7f6be0f7c2c6d81`.
+The current same-archive Firestaff wall-collision probe reported host tuples
+`(0,1,3,S)` and `(0,1,3,W)`, with presented-palette PPM SHA-256 values
+`c77e85d5ba47f8041671950b2e4fd60a95e5338c6fbd8e5e48f0c5c004336f69`
+and `0828155dae337245daa4fb2c6c032d9d9635871be33ae6e6b2523c7ae57de3c5`.
+Direct RGB comparison found 4,931/30,464 and 4,827/30,464 differing pixels.
+The original runtime party tuple and redraw phase remain uninstrumented, so
+these are diagnostic paired views, not an authenticated exact-pose parity
+verdict. The older host-drawable captures above also used a different capture
+backend and palette result; do not combine their RGB values with these new
+emulator screenshots as one palette observation. No original imagery is in Git.
