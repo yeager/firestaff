@@ -4,7 +4,7 @@
 #include "dm1_v22_finished_art_material_gate_pc34.h"
 #include "dm1_v2_viewport_renderer_pc34.h"
 
-#include <assert.h>
+#define CHECK(expr) do { if (!(expr)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); return 1; } } while (0)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,58 +24,60 @@ static const unsigned char png[70]={
 };
 
 int main(void){
-    char base[]="/tmp/dm1-modern-reviewed-XXXXXX";
+    char cwd[1024],base[1024];
     char path[1024],data[1024],manifest[1024],image[1024];
     Dm1ModernReviewedAssets assets;
     Dm1ModernScene scene;
     Dm1ModernTexture texture={0};
     DM1_V22_RealArtRuntimeGate_PC34 gate={0};
     FILE *file;
-    assert(mkdtemp(base));
-    snprintf(path,sizeof(path),"%s/data",base);assert(mkdir(path,0700)==0);
-    snprintf(data,sizeof(data),"%s/data/dm1",base);assert(mkdir(data,0700)==0);
-    snprintf(path,sizeof(path),"%s/assets",base);assert(mkdir(path,0700)==0);
-    snprintf(path,sizeof(path),"%s/assets/dm1",base);assert(mkdir(path,0700)==0);
-    snprintf(path,sizeof(path),"%s/assets/dm1/modern",base);assert(mkdir(path,0700)==0);
-    snprintf(path,sizeof(path),"%s/assets/dm1/modern/wall_shapes",base);assert(mkdir(path,0700)==0);
+    CHECK(getcwd(cwd,sizeof(cwd))!=NULL);
+    CHECK(snprintf(base,sizeof(base),"%s/.dm1-modern-reviewed-XXXXXX",cwd)>0);
+    CHECK(mkdtemp(base)!=NULL);
+    snprintf(path,sizeof(path),"%s/data",base);CHECK(mkdir(path,0700)==0);
+    snprintf(data,sizeof(data),"%s/data/dm1",base);CHECK(mkdir(data,0700)==0);
+    snprintf(path,sizeof(path),"%s/assets",base);CHECK(mkdir(path,0700)==0);
+    snprintf(path,sizeof(path),"%s/assets/dm1",base);CHECK(mkdir(path,0700)==0);
+    snprintf(path,sizeof(path),"%s/assets/dm1/modern",base);CHECK(mkdir(path,0700)==0);
+    snprintf(path,sizeof(path),"%s/assets/dm1/modern/wall_shapes",base);CHECK(mkdir(path,0700)==0);
     snprintf(manifest,sizeof(manifest),"%s/assets/dm1/modern/modern_asset_manifest.json",base);
     snprintf(image,sizeof(image),"%s/assets/dm1/modern/wall_shapes/wall.png",base);
-    file=fopen(image,"wb");assert(file&&fwrite(png,1,sizeof(png),file)==sizeof(png));fclose(file);
-    file=fopen(manifest,"wb");assert(file);
-    assert(fputs("{\"assets\":{\"wall_shapes\":{\"wall_d3_carved_hero_01\":{"
+    file=fopen(image,"wb");CHECK(file&&fwrite(png,1,sizeof(png),file)==sizeof(png));fclose(file);
+    file=fopen(manifest,"wb");CHECK(file);
+    CHECK(fputs("{\"assets\":{\"wall_shapes\":{\"wall_d3_carved_hero_01\":{"
                  "\"id\":\"wall_d3_carved_hero_01\","
                  "\"generator\":\"original_graphics_dat_10x_palette_expansion\","
                  "\"source_file\":\"wall.png\",\"width\":1,\"height\":1}}}}",file)>=0);
     fclose(file);
     dm1_v22_famg_set_manifest_path(data);
-    assert(strcmp(dm1_v22_famg_get_manifest_path(),manifest)==0);
-    assert(dm1_v22_famg_classify_slot(DM1_V22_FAMG_WALL_D3_CARVED)==DM1_V22_FAMG_CLASS_REAL);
+    CHECK(strcmp(dm1_v22_famg_get_manifest_path(),manifest)==0);
+    CHECK(dm1_v22_famg_classify_slot(DM1_V22_FAMG_WALL_D3_CARVED)==DM1_V22_FAMG_CLASS_REAL);
     snprintf(gate.manifest_path,sizeof(gate.manifest_path),"%s",manifest);
-    assert(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
+    CHECK(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
     gate.admitted=1;
-    assert(dm1_modern_reviewed_assets_load(&assets,&gate)==1);
-    assert(dm1_modern_reviewed_texture(&assets,97,&texture));
-    assert(texture.width==64&&texture.height==64&&texture.rgba8[0]==200&&
+    CHECK(dm1_modern_reviewed_assets_load(&assets,&gate)==1);
+    CHECK(dm1_modern_reviewed_texture(&assets,97,&texture));
+    CHECK(texture.width==64&&texture.height==64&&texture.rgba8[0]==200&&
            texture.rgba8[1]==30&&texture.rgba8[2]==20);
-    assert(!dm1_modern_reviewed_texture(&assets,78,&texture));
+    CHECK(!dm1_modern_reviewed_texture(&assets,78,&texture));
     dm1_modern_scene_init(&scene);
-    assert(dm1_modern_scene_bind_v22_materials(&scene,
+    CHECK(dm1_modern_scene_bind_v22_materials(&scene,
            dm1_modern_reviewed_texture,&assets));
-    assert(scene.materials[0].albedo.width==64);
-    assert(scene.materials[1].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    assert(scene.materials[2].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    CHECK(scene.materials[0].albedo.width==64);
+    CHECK(scene.materials[1].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    CHECK(scene.materials[2].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
     snprintf(gate.manifest_path,sizeof(gate.manifest_path),"%s",image);
-    assert(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
-    assert(!dm1_modern_reviewed_texture(&assets,97,&texture));
+    CHECK(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
+    CHECK(!dm1_modern_reviewed_texture(&assets,97,&texture));
     snprintf(gate.manifest_path,sizeof(gate.manifest_path),"%s",manifest);
-    file=fopen(manifest,"wb");assert(file);
-    assert(fputs("{\"assets\":{\"wall_shapes\":{\"wall_d3_carved_hero_01\":{"
+    file=fopen(manifest,"wb");CHECK(file);
+    CHECK(fputs("{\"assets\":{\"wall_shapes\":{\"wall_d3_carved_hero_01\":{"
                  "\"id\":\"wall_d3_carved_hero_01\","
                  "\"generator\":\"placeholder\","
                  "\"source_file\":\"wall.png\",\"width\":1,\"height\":1}}}}",file)>=0);
     fclose(file);
-    assert(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
-    assert(!dm1_modern_reviewed_texture(&assets,97,&texture));
+    CHECK(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
+    CHECK(!dm1_modern_reviewed_texture(&assets,97,&texture));
     unlink(image);unlink(manifest);
     snprintf(path,sizeof(path),"%s/assets/dm1/modern/wall_shapes",base);rmdir(path);
     snprintf(path,sizeof(path),"%s/assets/dm1/modern",base);rmdir(path);
