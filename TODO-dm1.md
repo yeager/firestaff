@@ -25,6 +25,10 @@ passes the Axe input and map3 west-food checkpoint in two full original-media
 replays, with the original ration consumed and all three champions alive. The
 focused northwest profile now stops in the map3 prisoner east corridor at
 tick27420, `(3,3)`, HP32/40/32 after the source star-impact prisoner death.
+The longer normal-resource profile feeds the original prisoner ration to WUUF,
+passes its prior death point, and currently stops at tick30348, map3 `(0,4,N)`,
+HP30/37/48 when group36 closes the recovery exit. Shortening the native
+stamina wait or extending it by another pulse did not open a safe route.
 The older map8 six-plate receipts below remain historical route evidence, not
 a passing end-to-end regression on current main. Earlier map3 Teowand failures
 below were superseded by this current-main replay. See the
