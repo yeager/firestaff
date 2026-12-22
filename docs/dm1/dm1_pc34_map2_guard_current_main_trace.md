@@ -224,3 +224,12 @@ not safely proceed toward `(6,6)`. Its subsequent group34 combat ended
 with IAIDO dead at T28497, party `(4,3,W)`, HP15/0/20. The full focused
 profile returned 1; the conditional step was discarded. Local receipt:
 `.codex-scratch/map3-prisoner-contact-step/run-wqsuiwp6/run.log`.
+
+That same exact replay supplies a source-paid local attack receipt after
+the contact step. At T27926 group33 is original type15, count two, active
+HP147+152 (299), adjacent at `(10,6)` to the party at `(9,6)`.
+WUUF has one mana in the nearby inventory census. The existing combat
+controller consumes the prepared Vi, faces east and executes an ordinary
+Katana action at T27928. It accepts 15 damage, leaves group33 count two
+with no lethal or repel event, and sets Katana cooldown 19. One such action
+cannot clear the 299-HP occupant; the subsequent route remains unsafe.
