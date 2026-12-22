@@ -47689,6 +47689,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;
+                    /* ReDMCSB STARTUP2.C:1444-1451 enters F0435 after
+                     * F0441 returns. The verified game-disk profile already
+                     * owns that dungeon; admit its first live F0128 frame. */
+                    state->csbAtariStRuntimeHandoffComplete = 1;
                 }
             }
             return M11_GAME_INPUT_REDRAW;

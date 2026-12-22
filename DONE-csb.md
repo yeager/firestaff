@@ -6415,6 +6415,18 @@ its RGB SHA-256 is
 `efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b81ab`.
 The regression checks the full closed image plus opening steps 1, 13 and 31.
 
+After the source door step 31, the native game-disk path now admits its first
+live F0128 frame when the opening reaches step 32. ReDMCSB `STARTUP2.C`
+1444-1451 returns from F0441 and enters F0435 at this boundary. Previously
+the boot probe reported `phase=inactive` but the runtime gate rejected the
+viewport and the screenshot painted only 54 cursor pixels. With the handoff,
+the same original-STX route paints 28,572 nonblack pixels. At the matched
+pointer position, 62,103 of 64,000 RGB pixels match the stable first dungeon
+frame captured in Hatari. The remaining 1,897 differences are within two
+wall regions at x=60..163, y=53..123. The original-media regression now
+requires the first live frame to paint at least 28,000 pixels; it does not
+assert complete runtime visual parity.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari

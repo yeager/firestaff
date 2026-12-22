@@ -18,8 +18,8 @@ EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a
 EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
 
 
-def capture_digest(executable: Path, media: Path, scratch: Path,
-                   frames: int, script: Optional[str], phase: str) -> str:
+def capture_rgb(executable: Path, media: Path, scratch: Path,
+                frames: int, script: Optional[str], phase: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-entrance-", dir=scratch) as capture:
         env = os.environ.copy()
         env.update({
@@ -64,7 +64,7 @@ def capture_digest(executable: Path, media: Path, scratch: Path,
             start = offset + row * stride + x * 3
             blue, green, red = data[start:start + 3]
             rgb.extend((red, green, blue))
-    return hashlib.sha256(rgb).hexdigest()
+    return bytes(rgb)
 
 
 def main() -> int:
@@ -93,10 +93,19 @@ def main() -> int:
          EXPECTED_OPEN_STEP_31_SHA256),
     )
     for frames, script, phase, expected in cases:
-        digest = capture_digest(executable, media, scratch, frames, script, phase)
+        digest = hashlib.sha256(capture_rgb(
+            executable, media, scratch, frames, script, phase)).hexdigest()
         if digest != expected:
             raise AssertionError(f"{phase} RGB hash {digest} != Hatari {expected}")
-    print("Atari Entrance: closed and opening steps 1, 13, 31 match all 64,000 Hatari RGB pixels")
+    # STARTUP2.C returns from F0441 and admits the live F0435 dungeon here.
+    # The former native frame was black apart from the source cursor.
+    runtime = capture_rgb(executable, media, scratch, 0,
+                          "wait180,click:753:153,wait52", "inactive")
+    painted = sum(runtime[i:i + 3] != b"\x00\x00\x00"
+                  for i in range(0, len(runtime), 3))
+    if painted < 28000:
+        raise AssertionError(f"first live Atari dungeon frame painted only {painted} pixels")
+    print("Atari Entrance: four frames match Hatari; first live dungeon frame is painted")
     return 0
 
 

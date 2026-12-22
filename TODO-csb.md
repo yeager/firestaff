@@ -3315,4 +3315,9 @@ pixels and scanline seams; four early screenshots preceded a stable moving
 step. The closed native frame now also matches the original pointer raster
 at (251,51), giving a full 64,000-pixel match. A complete current-source
 build, scanline transition behavior, pointer motion across input and fades,
-fade cadence and first live dungeon frame remain open.
+fade cadence and complete live dungeon parity remain open. The first live
+dungeon frame now draws after the step-32 handoff. With the pointer at the
+same position as Hatari, 62,103 of 64,000 pixels match; 1,897 differences
+remain in two wall regions at x=60..163, y=53..123. Determine whether the
+live wall material order or source state causes those differences before
+claiming a matched dungeon viewport.
