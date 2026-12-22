@@ -3402,3 +3402,10 @@ independent Hatari and native sessions do not yet have a proven common RNG
 seed and call history. Compare the seed and intervening draws before
 claiming exact inventory bar parity. The 69 remaining RGB pixel differences
 are confined to x192-201 at the two bar tips; the top HUD edge now matches.
+ReDMCSB `BASE.C`:180 initializes Atari S20/S21 `G0349` from the host
+`Random()` call, while `BASE.C`:197 sets the PC/I34 seed to zero and the
+native boot probe currently starts from zero. `DEFS.H` M003 and `BASE.C`
+F0027:1688-1695 confirm the subsequent LCG and 256-value mask. A fixed
+Hatari screenshot therefore cannot prove the native session used the same
+seed; preserve deterministic regression checks without hardcoding the
+captured emulator's bar lengths into gameplay.
