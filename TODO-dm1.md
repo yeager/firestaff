@@ -1,6 +1,6 @@
-DM1 PC34 entrance now renders the isolated F0797 C255 map. A local
-original-media check verified repeatability and live cache and stream
-isolation. A matched original-frame comparison remains open.
+DM1 PC34 F0797 C255 now has a matched original DOSBox-X viewport comparison,
+recorded in DONE-dm1.md. Entrance animation timing, other editions, and later
+dungeon views remain separate parity work.
 
 DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
