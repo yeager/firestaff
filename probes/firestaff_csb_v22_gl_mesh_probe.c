@@ -12,6 +12,7 @@
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_door_source.h"
+#include "csb_v22_source_environment.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -136,7 +137,10 @@ int main(int argc, char **argv)
         "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
         "out vec4 result; uniform sampler2D albedo_atlas;\n"
         "uniform sampler2D detail_atlas;\n"
+        "uniform sampler2D environment_map; uniform float ibl_weight;\n"
         "const float pi=3.14159265359;\n"
+        "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
+        "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
         "void main(){\n"
         "vec4 source=texture(albedo_atlas,uv);\n"
         "if(source.a<0.5)discard;\n"
@@ -166,6 +170,10 @@ int main(int argc, char **argv)
         "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
         "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
         "radiance+=albedo*0.12;\n"
+        "vec3 env_d=texture(environment_map,env_uv(n)).rgb;\n"
+        "vec3 env_s=texture(environment_map,env_uv(reflect(-v,n))).rgb;\n"
+        "radiance+=ibl_weight*(albedo*(vec3(1.0)-f)*env_d*0.65+"
+        "f*env_s*(1.0-rough*0.5));\n"
         "result=vec4(radiance,1.0);}\n";
     static const char *display_vertex_source =
         "#version 330 core\n"
@@ -184,12 +192,13 @@ int main(int argc, char **argv)
     CSB_V22_SceneMesh mesh;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
-    GLuint vertex_shader, fragment_shader, program, vao, vbo, texture[2];
+    GLuint vertex_shader, fragment_shader, program, vao, vbo, texture[3];
     GLuint display_vertex_shader, display_fragment_shader, display_program;
     GLuint hdr_framebuffer, hdr_color, hdr_depth;
     CSB_V22_DrawPacket packet;
     float view_projection[16] = {0};
     CSB_V22_AtlasRect atlas_rects[CSB_V22_F31_SURFACE_COUNT];
+    float environment_rgb[CSB_V22_ENV_FLOATS];
     uint8_t *atlas;
     uint8_t *detail;
     uint8_t *pixels;
@@ -203,6 +212,7 @@ int main(int argc, char **argv)
 
     if (argc < 5 || argc > 6 ||
         (strcmp(argv[4], "entrance") && strcmp(argv[4], "door") &&
+         strcmp(argv[4], "door-no-ibl") &&
          strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit") &&
          strcmp(argv[4], "moving-door") &&
          strcmp(argv[4], "split-door") &&
@@ -210,7 +220,7 @@ int main(int argc, char **argv)
          strcmp(argv[4], "side-stair") &&
          strcmp(argv[4], "teleporter") &&
          strcmp(argv[4], "hidden-teleporter"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|destroyed-door|side-stair|pit|invisible-pit|teleporter|hidden-teleporter [capture.ppm]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|door-no-ibl|moving-door|split-door|destroyed-door|side-stair|pit|invisible-pit|teleporter|hidden-teleporter [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -220,7 +230,10 @@ int main(int argc, char **argv)
         !source_albedo_atlas(argv[2], argv[3], atlas, atlas_rects) ||
         !csb_v22_fmtowns_estimate_detail_atlas(
             atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, atlas_rects,
-            detail, CSB_V22_F31_ATLAS_RGBA_BYTES)) {
+            detail, CSB_V22_F31_ATLAS_RGBA_BYTES) ||
+        !csb_v22_source_environment_build(
+            atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, atlas_rects,
+            environment_rgb, CSB_V22_ENV_FLOATS)) {
         fputs("FAIL: cannot decode original material atlas\n", stderr);
         free(atlas);
         free(detail);
@@ -360,7 +373,7 @@ int main(int argc, char **argv)
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glGenTextures(2, texture);
+    glGenTextures(3, texture);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture[0]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
@@ -369,6 +382,15 @@ int main(int argc, char **argv)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, texture[2]);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F,
+                 CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
+                 0, GL_RGB, GL_FLOAT, environment_rgb);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, texture[1]);
@@ -420,6 +442,9 @@ int main(int argc, char **argv)
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(program, "detail_atlas"), 1);
+    glUniform1i(glGetUniformLocation(program, "environment_map"), 2);
+    glUniform1f(glGetUniformLocation(program, "ibl_weight"),
+                strcmp(argv[4], "door-no-ibl") == 0 ? 0.0f : 1.0f);
     glUniformMatrix4fv(glGetUniformLocation(program, "view_projection"),
                        1, GL_FALSE, view_projection);
     glDrawArrays(GL_TRIANGLES, 0, packet.vertex_count);
@@ -484,7 +509,7 @@ int main(int argc, char **argv)
            glGetString(GL_VERSION));
     free(pixels);
     glDeleteBuffers(1, &vbo);
-    glDeleteTextures(2, texture);
+    glDeleteTextures(3, texture);
     glDeleteTextures(1, &hdr_color);
     glDeleteRenderbuffers(1, &hdr_depth);
     glDeleteFramebuffers(1, &hdr_framebuffer);

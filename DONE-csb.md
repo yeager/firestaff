@@ -7654,3 +7654,19 @@ invalid RGB6 value without replacing the result, and find 72,936 changed
 atlas RGB texels with unchanged alpha under a valid palette change. This
 includes transparent texels and does
 not verify live M11 GPU upload, palette timing or frame-time cost.
+
+## V2.2 source-image environment lighting diagnostic
+
+`csb_v22_source_environment_build` derives a bounded 64x32 linear-light
+equirectangular image from original F31 ceiling, wall and floor atlas
+columns. ReDMCSB `DUNVIEW.C` F0128 owns floor/ceiling presentation and
+`DEFS.H` MEDIA720 binds D1C wall item 97. The offscreen GPU diagnostic
+uploads the image as RGB16F and samples it for diffuse and reflected light
+on every admitted mesh surface. English and Japanese original-media tests
+verify the three source bands, bounded linear output, palette response and
+atomic rejection. Original-media door GPU probes pass in both languages.
+English IBL/no-IBL captures differ in 253,283 of 256,000 pixels; measured
+HDR peak changes from 1.515 to 1.855, and the IBL capture was inspected.
+This verifies diagnostic image-based lighting. The environment is an artistic
+source-image interpretation; physical radiance, roughness prefiltering,
+live M11 integration and frame-time performance remain open.
