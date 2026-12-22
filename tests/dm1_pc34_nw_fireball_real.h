@@ -102,6 +102,24 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
             s->world.party.champions[0].hp.current, s->world.party.champions[1].hp.current,
             s->world.party.champions[2].hp.current, castMana,
             s->world.party.champions[0].mana.current, s->world.things->groups[75].health[0]);
+    fprintf(stderr, "Map8 NW retreat live10,0=%d live10,1=%d nearest%d group75map%d at%d,%d\n",
+            dm1fd_plan_square(s, 8, 10, 0, NULL, 0),
+            dm1fd_plan_square(s, 8, 10, 1, NULL, 0),
+            dm1wt_nearest(s, s->world.party.mapX, s->world.party.mapY),
+            locate_group(s, 75, &gx, &gy, NULL), gx, gy);
+    for (int hero = 0; hero < s->world.party.championCount; hero++) {
+        const struct ChampionState_Compat *champ = &s->world.party.champions[hero];
+        fprintf(stderr, "Map8 NW resource hero%d HP%u mana%u stamina%u food%d water%d\n",
+                hero, champ->hp.current, champ->mana.current, champ->stamina.current,
+                champ->food, champ->water);
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; slot++) {
+            unsigned short item = champ->inventory[slot];
+            if (item == THING_NONE) continue;
+            fprintf(stderr, "Map8 NW item hero%d slot%d thing%04x icon%d owner%d\n",
+                    hero, slot, item, M11_GameView_GetObjectIconIndexForThing(s, item),
+                    dm1cavern_owners(s, item));
+        }
+    }
     return 1;
 }
 #undef NW_REQUIRE

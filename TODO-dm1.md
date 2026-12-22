@@ -7801,8 +7801,14 @@ A later focused normal-resource replay uses IAIDO's already prepared
 unique Vi potion on CHANI and reaches `(9,0,W)` at tick34787, HP20/19/13.
 One source-paid CHANI Lo Ful Ir reduces original group75 HP195 to 173,
 with mana27 to 14 and all unique owners intact. Group75 remains at
-`(7,0)`, adjacent to the next `(8,0)` step. Find a safe public retreat,
-recovery or further damage tactic before crossing that guarded edge.
+`(7,0)`, adjacent to the next `(8,0)` step. A read-only survey at this
+checkpoint finds live paths back to `(10,0)` and `(10,1)`, but the nearest
+group is only two tiles away. CHANI has HP20, mana14, stamina0 and negative
+food/water; IAIDO has HP19, mana1, stamina161 and carries the original Axe
+`0x141e` and Bow `0x1424`; WUUF has HP13, mana3, stamina40. No food is
+carried. Safe REST, Bow ammunition and effective weapon damage at this
+corridor have not been verified. Find a safe public retreat, recovery or
+further damage tactic before crossing the guarded edge.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
