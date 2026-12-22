@@ -3257,3 +3257,11 @@ Entrance capture: `m11_csb_present_atari_st_entrance` returned zero after
 `m11_csb_present_atari_st_runtime_viewport`, which returned zero. C002–C004
 were decoded far enough to reach that call. The exact runtime viewport
 rejection in the current source still needs a current-build probe.
+
+Further GDB checks on the older binary found that the micro viewport's
+`csb_v1_csbwin_viewport_layout_022e_read_graphics_dat` and
+`csb_v1_csbwin_viewport_build_f0128_material_plan` both returned success.
+Its first two `m11_csb_install_runtime_source_graphic` calls also succeeded,
+and the ceiling asset slot had the expected 224x29 dimensions. The failure
+is later in that viewport draw. These observations are diagnostic for the
+older binary only and need reproduction with the current source.
