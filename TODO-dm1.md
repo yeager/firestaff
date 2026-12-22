@@ -22,6 +22,12 @@ before claiming Teowand or later-map parity. Rest attempts at `(16,24)` and
 `(16,20)` were interrupted by live groups; reallocating the original Cheese
 to WUUF made IAIDO unable to recover for the first-Gold approach. Those
 experiments were reverted.
+Another original-media trial used ordinary REST at `(23,21)` after the
+southern passage. A live group interrupted it after 16 ticks; WUUF's stamina
+rose only from 33 to 53, and the continuation still lost him before Teowand.
+Directly targeting `(17,27)` from the west entry or from `(12,30)` was also
+source-blocked by the current live group positions. These trial route edits
+were reverted.
 
 ## Normal-resource PC34 map 8 chest route (2026-12-21)
 
