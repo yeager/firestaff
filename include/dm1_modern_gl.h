@@ -20,6 +20,12 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                                     const Dm1ModernScene *scene);
 int dm1_modern_gl_render(Dm1ModernGl *backend, const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera, Dm1ModernFrame *readback);
+/* Optional GPU HDR->LDR presentation. Call after render on the same context.
+ * bloomStrength=0 matches the CPU ACES-like tone curve up to shader precision.
+ * Caller supplies its existing exposure value; no eye adaptation is changed. */
+int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold);
 void dm1_modern_gl_destroy(Dm1ModernGl *backend);
 
 #ifdef __cplusplus
