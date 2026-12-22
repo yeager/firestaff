@@ -92,3 +92,15 @@ waits clear the first occupancy but do not prove a survivable reset route.
 Their trial code was reverted. The next route needs a live-group-aware path
 from `(14,3)` to the reset button or source-paid recovery before facing
 group 68; the existing HP 10/71/24 is too fragile for this observed detour.
+
+A genuine 256-tick REST at `(16,3,E)` while the original pit remains open
+solves this Time frontier in an original-media replay. From tick 23443 to
+23699, group 68 leaves `(14,3)`; HP changes 10/71/24 to 9/71/28, mana
+12/12/17 to 20/18/23, and food -522/382/-554 to -650/256/-682. Both
+actual backsteps then succeed at ticks 23701 and 23703. The continuous run
+passes Time Is Of The Essence, fourth Gold, the fourth Gold exit and original
+map 3 arrival. It stops at map 3 first play, tick 23977 `(30,31,N)`, because
+the required original Apple is unavailable. The same Apple was already
+source-consumed by the Time route at tick 23329, before this REST. Therefore
+the rest solves the observed map 2 guard and pit timing but does not restore
+the later Apple resource chain.
