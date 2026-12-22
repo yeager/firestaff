@@ -33,6 +33,18 @@ depict an attack while source gameplay is idle. Selecting a fixed frame from
 No animated creature path is enabled until that mapping is tested. The
 existing reviewed sprite or neutral billboard remains the GPU fallback.
 
+A read-only query, `dm1_modern_creature_signal_read`, can now copy the live
+active-group Aspect byte and game tick for a named raw C04 group and living
+creature slot. It validates the decoded group against its raw Thing owner and
+the active group row against creature type and party map. The query exposes
+the source attack latch (Aspect bit `0x80`), flip flag (`0x40`), and the packed
+horizontal and vertical offsets. ReDMCSB `DEFS.H` defines those bit masks;
+Firestaff's `dm1_v1_group_timeline_f0179_f0181_pc34_compat.h` and
+`dm1_v1_creature_render_pc34_compat.h` carry the same definitions. This is
+an observation API only: the host has not yet mapped a primitive to a
+validated aspect query, and the Aspect byte does not give a continuous
+scorpion clip phase. Invalid or inactive owners return no signal.
+
 ## Next bounded slice
 
 1. Extend the source primitive contract with an explicit valid source type,
