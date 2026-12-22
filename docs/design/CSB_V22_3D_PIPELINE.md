@@ -53,6 +53,33 @@ treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
 geometry, landing continuity and the next-map connection remain open.
 
+## GPU geometry diagnostic
+
+`probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
+context and draws the source-derived entrance or west-door mesh with depth
+testing and face culling. Its colors encode geometry classes for diagnosis;
+they are not game art or admitted materials. On this host, Mesa 4.6 rendered
+360 vertices for the English and Japanese entrance views and 468 for the
+closed-door views. The door occupies 40,000 pixels at 640x400 with a 90-degree
+vertical diagnostic camera. This tests that triangles reach a GPU framebuffer,
+not that the 3D mode runs in M11. No source textures, PBR, HDR, lighting,
+shadows, reflections, temporal effects or performance budget is verified.
+
+The probe builds without touching game files or extracting media to disk:
+
+```sh
+cc -std=c11 -O2 -ffunction-sections -fdata-sections -Iinclude \
+  -Wl,--gc-sections probes/firestaff_csb_v22_gl_mesh_probe.c \
+  src/csb/csb_v22_scene_cell.c src/csb/csb_v22_scene_snapshot.c \
+  src/csb/csb_v22_scene_mesh.c \
+  src/csb/csb_v1_dungeon_loader_pc34_compat.c \
+  src/shared/dungeon_decompressor_ftl.c \
+  -o /dev/shm/firestaff-csb-v22-gl-mesh-probe \
+  $(pkg-config --cflags --libs sdl3 gl) -lm
+SDL_VIDEODRIVER=offscreen /dev/shm/firestaff-csb-v22-gl-mesh-probe \
+  "$FIRESTAFF_CSB_DUNGEON_DAT" entrance
+```
+
 ## Required render path
 
 1. Construct camera and meshes for every visible wall, floor, ceiling, door,

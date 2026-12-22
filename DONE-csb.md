@@ -7434,3 +7434,13 @@ F0155 exit direction 1. The complete source view now builds 78 quads in
 each edition. Step count and shape are V2.2 geometry choices; this proves
 source state selection and bounded mesh generation, not rendered stair
 appearance, motion, or level-transition parity.
+
+## V2.2 offscreen GPU geometry diagnostic
+
+A separate OpenGL 3.3 probe now draws the source-derived mesh to a GPU
+framebuffer with depth testing and culling. Mesa 4.6 readback passed for both
+original FM Towns English and Japanese dungeons: the entrance drew 60 quads
+and 360 vertices, while the closed west-door view drew 78 quads and 468
+vertices with 40,000 diagnostic door pixels at 640x400. This is a geometry
+diagnostic with semantic colors. It does not use original graphics as
+materials or establish playable 3D, PBR, performance or visual parity.
