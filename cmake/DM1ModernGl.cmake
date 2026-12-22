@@ -15,6 +15,25 @@ firestaff_link_zlib(firestaff_dm1_modern_reviewed PUBLIC)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_reviewed)
 
 if(BUILD_TESTING)
+    add_executable(test_dm1_modern_creature_signal
+        tests/test_dm1_modern_creature_signal.c
+        src/engine/dm1_modern_creature_signal.c)
+    target_include_directories(test_dm1_modern_creature_signal PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm1_modern_creature_signal COMMAND test_dm1_modern_creature_signal)
+    set_tests_properties(dm1_modern_creature_signal PROPERTIES
+        LABELS "dm1;modern;creature")
+
+    add_executable(test_dm1_modern_atmosphere
+        tests/test_dm1_modern_atmosphere.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_atmosphere PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_atmosphere PRIVATE m)
+    add_test(NAME dm1_modern_atmosphere COMMAND test_dm1_modern_atmosphere)
+    set_tests_properties(dm1_modern_atmosphere PROPERTIES
+        LABELS "dm1;modern;render")
+
     add_executable(test_dm1_modern_exposure
         tests/test_dm1_modern_exposure.c
         src/engine/dm1_modern_scene.c)

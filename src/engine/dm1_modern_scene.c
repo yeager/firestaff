@@ -150,6 +150,8 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->materials[2].roughness=0.60f;s->ceilingMaterialId=0;
  generate_procedural_maps(s);
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
+ s->atmosphere.color[0]=0.11f;s->atmosphere.color[1]=0.14f;
+ s->atmosphere.color[2]=0.20f;s->atmosphere.maxOpacity=0.35f;
  s->lightDirection[0]=0.35f;s->lightDirection[1]=0.75f;s->lightDirection[2]=0.56f;
  s->lightColor[0]=1.0f;s->lightColor[1]=0.78f;s->lightColor[2]=0.52f;s->lightIntensity=3.0f;
 }
@@ -224,6 +226,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
       envSpecular[c]*fresnel*(1.0f-rough);
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
   out[c]=(direct+ambient+pointDirect)*(1.0f-fog)+s->environmentColor[c]*fog;
+ }
+ if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
+  float density=limit(s->atmosphere.density,0.0f,0.25f);
+  float falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
+  float height=limit(position[1]+0.5f,0.0f,1.5f);
+  float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
+  float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
+  for(c=0;c<3;c++)
+   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*opacity;
  }
 }
 
@@ -506,8 +517,6 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
   size_t i=(size_t)y*frame->width+x;
   float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
   float blur[3]={0.0f,0.0f,0.0f};
-  float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
-  float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
   for(k=0;k<4;k++){
    int nx=x+offsetX[k],ny=y+offsetY[k];
    size_t ni;
@@ -526,15 +535,19 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
         (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
   }
-  for(k=-1;k<=1;k++){
-   int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
-   size_t ni;
-   if(nx<0)nx=0;
-   if(ny<0)ny=0;
-   if(nx>=frame->width)nx=frame->width-1;
-   if(ny>=frame->height)ny=frame->height-1;
-   ni=(size_t)ny*frame->width+nx;
-   for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+  if(blurStrength>0.0f){
+   float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
+   float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
+   for(k=-1;k<=1;k++){
+    int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+    size_t ni;
+    if(nx<0)nx=0;
+    if(ny<0)ny=0;
+    if(nx>=frame->width)nx=frame->width-1;
+    if(ny>=frame->height)ny=frame->height-1;
+    ni=(size_t)ny*frame->width+nx;
+    for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+   }
   }
   for(c=0;c<3;c++)
    scratch[i*3+c]=fmaxf(0.0f,(blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c])*

@@ -2154,6 +2154,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    if (taa) fx.motionBlurStrength = 0.0f;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -2314,6 +2315,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 count = things->groups[index].count + 1;
                 if (count < 1 || count > 4) return 0;
                 primitive.kind = DM1_MODERN_CREATURE;
+                primitive.sourceCreatureType = things->groups[index].creatureType;
                 primitive.width = 0.55f; primitive.height = 0.85f;
                 primitive.y = -0.03f; primitive.materialId = 4;
             } else if (type == THING_TYPE_PROJECTILE) {
@@ -2376,21 +2378,24 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_temporal_reset(&history);
         jitterFrame = 0;
     }
-    /* The GPU path currently has no source object billboards or centered
-     * door slab. Route those cells through the complete CPU scene renderer. */
-    gpuEligible = scene.primitiveCount == 0 &&
-        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+    /* GPU object billboards are supported. Closed source doors still use the
+     * CPU scene: its DDA source order differs from GPU depth at side-wall
+     * jambs, so the GPU view can expose a wall that the CPU door masks. */
+    gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
     if (gpuEligible) for (z = 0; z < map->height; ++z)
         for (x = 0; x < map->width; ++x) {
+            static const int stepX[4] = { 0, 1, 0, -1 };
+            static const int stepZ[4] = { -1, 0, 1, 0 };
             int dx = x - view->world.party.mapX;
             int dz = z - view->world.party.mapY;
-            int forward = dx * (int[]){0,1,0,-1}[direction] +
-                          dz * (int[]){-1,0,1,0}[direction];
-            int side = dx * (int[]){1,0,-1,0}[direction] +
-                       dz * (int[]){0,1,0,-1}[direction];
+            int forward = dx * stepX[direction] + dz * stepZ[direction];
+            int side = dx * -stepZ[direction] + dz * stepX[direction];
             if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
-                scene.sourceClass[z][x] == 4) gpuEligible = 0;
+                scene.sourceClass[z][x] == 4 &&
+                !m11_dm1_modern_source_cell_occluded(tiles, map,
+                    view->world.party.mapX, view->world.party.mapY, x, z))
+                gpuEligible = 0;
         }
     if (gpuEligible)
         usedGpu = dm1_modern_backend_render(&scene, &camera,
