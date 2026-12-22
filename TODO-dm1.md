@@ -32,16 +32,22 @@ Directly targeting `(17,27)` from the west entry or from `(12,30)` was also
 source-blocked by the current live group positions. These trial route edits
 were reverted.
 
-## Normal-resource PC34 map 8 chest route (2026-12-21)
+## Normal-resource PC34 map 9 north side branch (2026-12-21)
 
-The source-paid original-media route opens Door97, carries its Lightning
-Bolt scroll, opens Doors122 and 132, triggers original sensor252, and picks
-up the unique chest after the native upper pit fall at `(9,7,N)`, T34558,
-HP9/18/13. The original chest UI yields its uniquely owned Green Gem. Its public floor drop activates sensor253 and opens Door98; 24 ordinary movement inputs then reach the native stair and map9 `(12,0,S)`, T34615, HP9/19/13. Continue the normal-resource campaign on map9 with the carried Gem and 22 live groups. The focused replay
-uses 160 native REST ticks and finite original-flask Vi; no state refill or
-pose write is involved. The later exploratory path still dies before the
-chest. The assisted route establishes topology and public-input controls,
-but its resource assists do not prove this normal continuation.
+The source-paid original-media route opens Door97, carries the Lightning Bolt
+scroll, opens Doors122 and 132, triggers sensor252, and picks up the unique
+original chest after the native upper pit fall at `(9,7,N)`, T34558,
+HP9/18/13. Public chest input extracts its uniquely owned Green Gem; a
+public drop activates sensor253 and opens Door98. Twenty-four ordinary
+movement inputs reach the native stair and map9 `(12,0,S)`, T34615,
+HP9/19/13, with all three champions alive and the chest and Gem uniquely
+owned. This north landing is a side branch: the original corridor ends at
+`(12,3)` with a wall at `(12,4)`, and no live or terrain route reaches a
+map10 stair or floor food from the landing. Verify the reciprocal return to
+map8, then find a source-paid alternate stair or puzzle route toward map10.
+The focused replay uses 160 native REST ticks and finite original-flask Vi;
+no state refill or pose write is involved. Assisted route topology does not
+establish this normal-resource continuation beyond the north branch.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
