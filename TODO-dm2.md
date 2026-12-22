@@ -5468,6 +5468,19 @@ among the six frames of that route, but other map-0 poses reuse much of the
 same wall art. Without a confirmed tile and a fresh current-build symptom,
 the visual match cannot establish that the reported artifact is fixed or
 attribute the extra machinery to a specific painter pass.
+A further scratch public-input sweep restarted DOS New Game for each of the
+132 map-0 floor-facing poses, then drove a shortest sequence of actual turn
+and forward inputs to that pose. Every intermediate pose matched the planned
+coordinate and facing, all 132 target frames were admitted, and four extra
+runtime frames at each target (528 total) reported zero item and creature
+material-plan commands. A separate continuous 57-action tour, including 40
+forward moves, reached all 33 map-0 floor cells in one New Game. All action
+poses and frames were admitted; eight more captures across 128 idle ticks at
+the endpoint likewise reported zero item and creature commands. The contact
+sheet (`.codex-scratch/dm2-map0-continuous-contact.png`) shows no photographed
+foreground fragments. These checks cover map-0 movement through normal
+input, but not every longer route, later map, or interaction. The user's
+current build could not be retested, so the reported artifact remains open.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
