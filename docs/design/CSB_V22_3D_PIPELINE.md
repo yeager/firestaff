@@ -19,6 +19,14 @@ bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
 normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
+`csb_v22_fmtowns_material_from_graphics` now decodes four source item families
+from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97
+and door-set-0 D1C panel 248. The base LIGHT palette is scanned from the
+original F31 executable with the source G8151 signature and six-row
+validation. The English and Japanese original-media tests check dimensions,
+palette values, color variation and conservative material defaults. F0093
+dynamic color replacements, later wall/floor/door sets and texture UVs remain
+open; the decoded source images are not yet bound to the GPU scene.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,

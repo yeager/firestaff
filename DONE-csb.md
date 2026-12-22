@@ -7444,3 +7444,14 @@ and 360 vertices, while the closed west-door view drew 78 quads and 468
 vertices with 40,000 diagnostic door pixels at 640x400. This is a geometry
 diagnostic with semantic colors. It does not use original graphics as
 materials or establish playable 3D, PBR, performance or visual parity.
+
+## V2.2 original FM Towns source albedo
+
+The bounded material path now finds the source G8151..G8156 LIGHT corpus in
+the original F31 executable and decodes `GRAPHICS.DAT` items 78 (floor), 79
+(ceiling), 97 (D1C wall) and 248 (door-set-0 D1C panel) to linear albedo.
+Focused original-media tests passed for English and Japanese files with
+respective dimensions 224x97, 224x39, 160x111 and 96x88. The source images
+all have nontrivial color variation; the flat normal, fully rough and
+nonmetallic defaults remain intact. This is a material decoding check, not
+an active textured GPU scene or a live F0093 palette check.

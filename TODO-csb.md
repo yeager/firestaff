@@ -3566,3 +3566,6 @@ complete playable 3D path can be verified with original media.
 An offscreen GPU geometry diagnostic passes for the entrance and west door;
 connect a production GPU viewport to M11 only after source materials and
 the remaining object classes are admitted.
+Original FM Towns floor, ceiling, D1C wall and door-set-0 panel pixels now
+decode to linear albedo. Bind them to meshes with reviewed UVs and the live
+F0093 palette changes; add other active sets and source-derived detail maps.
