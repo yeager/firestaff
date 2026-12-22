@@ -110,14 +110,17 @@ only; it did not arm a source push/pull and was not retained as a test.
 An independent mounted map-3 DB4 fixture now verifies a successful command-4
 pull through an opaque center click and arrow 2, including party/body moves,
 stamina and two-cell chain conservation. Natural campaign access, unchanged
-retail RNG outcomes, original-executable timing, and cross-platform behavior
-remain open.
+retail RNG outcomes for the successful pull, original-executable timing, and
+cross-platform behavior remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
 `0x69` priority and `0xc8` volume to the compatibility queue in its actual
 parameter order. The old original-media push/pull gameplay fixture is now
-skipped; sound sample playback is also unverified.
+skipped. A separate New Game map-20 weight-95 fixture verifies immediate
+failed lift with retail hero stats/RNG, five stamina spent, an advancing RNG,
+and unchanged party/body chains from an in-memory pose. Audible sound sample
+playback remains unverified.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
 ordering (`category, 0x88, 0xfe, decoration`), but the authentic map-22

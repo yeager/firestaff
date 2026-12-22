@@ -1823,6 +1823,15 @@ tile chains agree and the set of handles in the two cells is conserved.
 The focused local DOS English original-media test passed. This does not
 establish a natural campaign route or original-executable timing.
 
+A third New Game fixture uses mounted type-7 DB4 `0x1080` (source AI weight
+95) on map 20 `(8,4)`. It moves only the party pose to `(8,5,N)` and leaves
+the retail hero stats and RNG seed unchanged. The opaque center click and
+arrow 2 fail the lift immediately: the body and party stay in place, hero-0
+stamina falls by five, the source RNG advances, and the two tile chains retain
+all their handles. The focused DOS English original-media test passed.
+This verifies the tested natural-stat failure outcome, not the DOS
+executable's exact RNG value or audible failed-lift sound.
+
 ## Historical DOS push/pull fixture (invalidated 2026-12-22)
 
 The corrected DOS SKSAVE0 decoder has an end marker at map 11 `(7,10)`;
@@ -2254,7 +2263,8 @@ SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's
 failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
 The runtime now passes those values in the compatibility queue's parameter
 order. The previous DOS push/pull fixture is invalidated as described above;
-its party, creature and stamina outcomes need a new authenticated pose.
+the separate New Game map-20 fixture now verifies its party, creature and
+stamina failure outcome from an in-memory pose.
 The focused sound-argument test does not prove audible playback.
 
 ## DM2 wall and thrown-item sound arguments (2026-12-19)

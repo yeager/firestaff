@@ -79,6 +79,121 @@ static int dos_push_pull_two_cell_membership(
     int from_x, int from_y, int to_x, int to_y,
     uint8_t membership[8192], int *out_count);
 
+static int dos_new_game_failed_lift_check(M11_GameViewState *view,
+                                          uint8_t *framebuffer)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    static const int pointer_x[6] = {10, 210, 210, 160, 100, 100};
+    static const int pointer_y[6] = {10, 100, 120, 120, 120, 100};
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_BootExpandedRectReceipt scene;
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_RuntimeCreatureRecordReceipt body;
+    const DM2_AIDefinition *ai;
+    int16_t handle = DM2_V1_RECORD_HANDLE_NULL;
+    uint8_t chain_before[8192], chain_after[8192];
+    int chain_count_before = 0, chain_count_after = 0;
+    int source_contains = 0, destination_contains = 0;
+    if (!dungeon || !dm2_v1_runtime_query_creature_at(
+            20, 8, 4, &handle) || (uint16_t)handle != 0x1080u ||
+        !dm2_v1_runtime_creature_record_receipt(handle, &body) ||
+        body.creature_type != 7u ||
+        !(ai = dm2_v1_creature_ai_spec(body.creature_type)) ||
+        ai->Weight != 95u || !(ai->w0AIFlags & 1u) ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            20, 8, 4, handle, &source_contains) || !source_contains ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            20, 8, 5, handle, &destination_contains) ||
+        destination_contains ||
+        !dos_push_pull_two_cell_membership(
+            dungeon, 20, 8, 4, 8, 5, chain_before,
+            &chain_count_before) ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 7u, &scene) || !scene.valid) return 0;
+    for (int dir = 0; dir < 4; ++dir) {
+        int party_x = 8 - dx[dir], party_y = 4 - dy[dir];
+        int center_x = -1, center_y = -1;
+        dm2_v1_runtime_set_position(20, party_x, party_y, dir);
+        view->dm2State.party_x = party_x;
+        view->dm2State.party_y = party_y;
+        view->dm2State.party_dir = dir;
+        memset(framebuffer, 0, M11_FB_BYTES);
+        M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!view->dm2LastRuntimeFrameAccepted) continue;
+        for (int y = 0; y < M11_FB_HEIGHT && center_x < 0; ++y) {
+            for (int x = 0; x < M11_FB_WIDTH; ++x) {
+                if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                    hit.accepted && hit.target_kind == 5 &&
+                    hit.view_slot == 3 && hit.map_x == 8 &&
+                    hit.map_y == 4 && hit.orientation == 0) {
+                    center_x = x;
+                    center_y = y;
+                    break;
+                }
+            }
+        }
+        if (center_x < 0 || M11_GameView_HandlePointerButton(
+                view, center_x, center_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                M11_GAME_INPUT_REDRAW || !dm2_v1_runtime_push_pull_active())
+            continue;
+        for (int arrow = 0; arrow < 6; ++arrow) {
+            (void)M11_GameView_HandlePointerMove(
+                view, scene.rect.x + pointer_x[arrow],
+                scene.rect.y + pointer_y[arrow]);
+            if (dm2_v1_runtime_push_pull_selected_arrow() != arrow)
+                continue;
+            DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
+            DM2_V1_InterfaceRect arrow_rect;
+            int16_t body_after = DM2_V1_RECORD_HANDLE_NULL;
+            uint32_t seed_before = 0, seed_after = 0;
+            if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
+                !dm2_v1_runtime_get_source_rng_seed(&seed_before) ||
+                !dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, (uint16_t)(40 + arrow), 29, 23,
+                    &arrow_rect) || arrow_rect.w <= 0 || arrow_rect.h <= 0)
+                return 0;
+            int click = M11_GameView_HandlePointerButton(
+                view, arrow_rect.x + arrow_rect.w / 2,
+                arrow_rect.y + arrow_rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (dir != 0 || arrow != 2 || party_x != 8 || party_y != 5 ||
+                click != M11_GAME_INPUT_REDRAW ||
+                !dm2_v1_runtime_query_creature_at(20, 8, 4, &body_after) ||
+                body_after != handle ||
+                dm2_v1_runtime_get_party_x() != 8 ||
+                dm2_v1_runtime_get_party_y() != 5 ||
+                dm2_v1_runtime_get_party_dir() != 0 ||
+                dm2_v1_runtime_push_pull_active() ||
+                !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+                hero_before.cur_stamina - hero_after.cur_stamina != 5 ||
+                !dm2_v1_runtime_get_source_rng_seed(&seed_after) ||
+                seed_after == seed_before ||
+                !dm2_v1_runtime_tile_chain_mirrors_complete(
+                    20, 8, 4, handle, &source_contains) ||
+                !source_contains ||
+                !dm2_v1_runtime_tile_chain_mirrors_complete(
+                    20, 8, 5, handle, &destination_contains) ||
+                destination_contains ||
+                !dos_push_pull_two_cell_membership(
+                    dungeon, 20, 8, 4, 8, 5, chain_after,
+                    &chain_count_after) ||
+                chain_count_after != chain_count_before ||
+                memcmp(chain_before, chain_after,
+                       sizeof(chain_before)) != 0)
+                return 0;
+            puts("PASS: authentic New Game weight-95 lift fails with body and party fixed, five stamina spent and RNG advanced");
+            return 1;
+        }
+        dm2_v1_runtime_cancel_push_pull();
+    }
+    fputs("FAIL: mounted New Game failed-lift pose has no center arrow\n",
+          stderr);
+    return 0;
+}
+
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
  * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
  * come from retail New Game data; only the party pose changes in memory. */
@@ -5658,6 +5773,11 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--new-game-command4-pull-only") == 0) {
         int ok = dos_new_game_command4_pull_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--new-game-failed-lift-only") == 0) {
+        int ok = dos_new_game_failed_lift_check(&view, framebuffer);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
