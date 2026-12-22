@@ -6577,3 +6577,14 @@ residual pixels respectively on the transition rows. This supports a
 partially updated emulator screen during the copy. It verifies the visible
 door layer in the exact captures, while the revealed F0797 viewport and
 frame timing remain open.
+## Atari Champion Mirror candidate panel
+
+Clicking the front Champion Mirror now opens the original C040 candidate
+panel over C017. ReDMCSB `REVIVE.C` F0280, `PANEL.C` F0346/F0355 and
+`STARTUP2.C` F0456 determine the overlay, inventory clear box and disabled
+menus. The checkerboard uses the parity seen in the original ST frame.
+The focused local hatch test passes. An original-STX boot regression checks
+the C040 center, disabled spell area and movement arrows against stable
+Hatari captures at every RGB pixel. The complete candidate frame still has
+314 differing pixels, chiefly status and inventory details and the action
+icon; complete candidate parity remains open.

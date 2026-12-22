@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Open the Atari CSB Champion Mirror candidate panel with original C040 art and source-matched disabled controls. The panel center and disabled areas match Hatari; remaining full-frame details are tracked in TODO-csb.md.
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
 - Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
 - Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.

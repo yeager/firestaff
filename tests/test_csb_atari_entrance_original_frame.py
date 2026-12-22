@@ -25,6 +25,15 @@ EXPECTED_MIRROR_D1_STRAFE_LEFT_SHA256 = "0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb7
 EXPECTED_MIRROR_D1_LEFT_TURN_SHA256 = "27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051"
 EXPECTED_MIRROR_LEFT_FORWARD_SHA256 = "9bd9793eb3ce1d66d13f1ed57a2f040c8714591f4339f4b5cfd1fa6db264fe89"
 EXPECTED_MIRROR_FRONT_SHA256 = "648cd1136e4a8d2b3c79f595db0926531c812b384a01f9241b5c74c8ff46bd8a"
+EXPECTED_CANDIDATE_C040_CENTER_SHA256 = "db2e027afc256c92b435ad84e04d5ff7bbd83eb76768946229f6f0ff1d3ef172"
+EXPECTED_CANDIDATE_SPELL_SHA256 = "73aa3708808ee4b9fb9c7f1fe2b24e6bf654494303354eb6605f4080341cd52f"
+EXPECTED_CANDIDATE_ARROWS_SHA256 = "962ce9cae28ac0777aefb8b1f13ed4515f69358a2c510e927f80adb70c7d3fd7"
+
+
+def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
+    region = b"".join(rgb[(y * 320 + left) * 3:(y * 320 + right) * 3]
+                      for y in range(top, bottom))
+    return hashlib.sha256(region).hexdigest()
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -180,7 +189,19 @@ def main() -> int:
         raise AssertionError(
             f"Atari Champion Mirror front RGB hash {digest} != Hatari "
             f"{EXPECTED_MIRROR_FRONT_SHA256}")
-    print("Atari Entrance, first move and Champion Mirror side/front route match Hatari")
+    # REVIVE.C F0280 opens C017 and PANEL.C F0346 overlays C040 after
+    # STARTUP2.C F0456 disables the spell and movement controls. These
+    # regions match the stable original Hatari candidate frame exactly.
+    candidate = capture_rgb(executable, media, scratch, 0,
+                            front_mirror + ",click:336:240,wait20", "inactive")
+    for label, box, expected in (
+            ("C040 center", (100, 100, 210, 140), EXPECTED_CANDIDATE_C040_CENTER_SHA256),
+            ("disabled spell", (224, 42, 320, 75), EXPECTED_CANDIDATE_SPELL_SHA256),
+            ("disabled arrows", (224, 124, 320, 169), EXPECTED_CANDIDATE_ARROWS_SHA256)):
+        actual = region_sha256(candidate, *box)
+        if actual != expected:
+            raise AssertionError(f"Atari candidate {label} RGB hash {actual} != Hatari {expected}")
+    print("Atari Entrance, Mirror route and candidate regions match Hatari")
     return 0
 
 

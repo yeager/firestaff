@@ -7510,7 +7510,7 @@ void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
     if (!pixels) return;
     for (y = 124; y <= 168; ++y)
         for (x = 224; x <= 319; ++x)
-            if (((x ^ y) & 1) == 0) pixels[y * 320 + x] = 0;
+            if (((x ^ y) & 1) != 0) pixels[y * 320 + x] = 0;
 }
 
 /* TEXT.C F0046/F0047: Atari prints four 6x7 cells per column.
@@ -7762,9 +7762,38 @@ static int m11_csb_present_atari_st_runtime_hud(
     /* F0456 hatches the entire spell/action areas before F0379
      * replaces the viewport with the rest screen. The movement box is
      * also disabled when the inventory is closed. */
-    if (state->resting || state->world.partyIsResting ||
-        profile->runtime.csbwin_party_sleeping)
+    if (!state->candidateMirrorPanelActive &&
+        (state->resting ||
+        state->world.partyIsResting ||
+        profile->runtime.csbwin_party_sleeping))
         m11_csb_atari_st_hatch_rest_menus(candidate, state->inventoryPanelActive);
+    if (state->candidateMirrorPanelActive) {
+        const uint8_t *panel = NULL;
+        int panel_width = 0, panel_height = 0;
+        /* ReDMCSB REVIVE.C F0280:353-354 opens C017, then F0456
+         * hatches the menus. PANEL.C F0346:1632 overlays C040 at the
+         * G0032 panel box (80,52) within the (0,33) viewport, with
+         * C06 transparent. */
+        if (!m11_csb_csbwin_hud_source_resolver(
+                state, 40u, &panel, &panel_width, &panel_height) ||
+            !panel || panel_width != 144 || panel_height != 73) return 0;
+        /* PANEL.C F0355:2375-2379 fills G0041 (174..218, 2..12)
+         * within C017 with C12 before C040 is painted. */
+        for (int clear_y = 35; clear_y <= 45; ++clear_y)
+            memset(candidate + clear_y * 320 + 174, 12, 45u);
+        /* The first Atari candidate has no F0394 spell selection. */
+        for (int clear_y = 42; clear_y <= 74; ++clear_y)
+            memset(candidate + clear_y * 320 + 224, 0, 96u);
+        for (int icon_y = 86; icon_y <= 120; ++icon_y)
+            memset(candidate + icon_y * 320 + 233, 4, 20u);
+        m11_csb_atari_st_hatch_rest_menus(candidate, 1);
+        for (int panel_y = 0; panel_y < 73; ++panel_y)
+            for (int panel_x = 0; panel_x < 144; ++panel_x) {
+                const uint8_t color = panel[panel_y * 144 + panel_x];
+                if (color != 6u)
+                    candidate[(85 + panel_y) * 320 + 80 + panel_x] = color;
+            }
+    }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
         const struct ChampionState_Compat *champion =
@@ -85797,6 +85826,9 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     type = csb_st_cursor_type(x, y, p->runtime.champion_count,
         inventory, p->runtime.leader_index,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
+    /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
+     * opens the candidate C040 panel after a mirror click. */
+    if (s->candidateMirrorPanelActive) type = CSB_ST_CURSOR_ARROW;
     if (type == CSB_ST_CURSOR_OBJECT) return 0;
     pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
     for (int row = 0; row < 16; ++row) for (int column = 0; column < 16; ++column) {

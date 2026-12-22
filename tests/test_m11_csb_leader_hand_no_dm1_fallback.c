@@ -1323,7 +1323,7 @@ static void check_atari_inventory_movement_arrows(void)
     for (y = 0; y < 200; ++y)
         for (x = 0; x < 320; ++x) {
             uint8_t expected = x >= 224 && y >= 124 && y <= 168 &&
-                ((x ^ y) & 1) == 0 ? 0u : 7u;
+                ((x ^ y) & 1) != 0 ? 0u : 7u;
             if (pixels[y * 320 + x] != expected) {
                 check(0, "Atari movement hatch preserves the alternate source pixels");
                 return;
