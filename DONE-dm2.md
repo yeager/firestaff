@@ -1879,6 +1879,17 @@ four DOS WIELD original-media tests pass locally. This proves the continuous
 saved-party route and its damage/XP postconditions; original-executable
 input timing and full combat parity remain open.
 
+## DM2 source timer due-tick refresh (2026-12-22)
+
+The bounded DM2 timer queue can now refresh a live ticket's map and due tick
+and reinsert it in source comparison order without changing its ticket or
+source slot. SKProject `SKWINSPX/src/v5/sktimer.cpp::DM2_timer_3a15_05f7`
+(284–290) re-heaps the changed timer after the hero-damage extension. The
+focused timeline test verifies both later and earlier due ticks, stable
+identity, dispatch order and fail-closed invalid inputs. This is queue
+infrastructure; it does not yet apply pending hero damage or draw its HUD
+indicator.
+
 ## DM2 DOS wall creature generator (2026-12-19)
 
 DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to

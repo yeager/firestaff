@@ -125,6 +125,13 @@ int dm2_v1_source_timer_peek_ticket(
 int dm2_v1_source_timer_update_payload(DM2_V1_SourceTimerQueue *queue,
                                        uint32_t ticket,
                                        int x, int y, int map);
+/* Refresh an existing timer's source due tick/map without changing its
+ * stable ticket or source slot. SKWINSPX skhero.cpp:2812-2818 updates the
+ * damage timer and sktimer.cpp:284-290 reorders that slot in the heap.
+ * Returns 0 for an unknown ticket or out-of-range map/tick. */
+int dm2_v1_source_timer_update_due_tick(DM2_V1_SourceTimerQueue *queue,
+                                        uint32_t ticket, int map,
+                                        uint32_t tick);
 /* SKULLWIN/c_tim_proc.cpp::DM2_ADVANCE_TILES_TIME updates DB14 missile
  * timers by the record's source timerarray index (DB14 word@6). Preserve the
  * timer's due tick and queue position while rewriting the packed tile/action

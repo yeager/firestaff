@@ -18,9 +18,11 @@ The eight bundled DOS SKSAVE0–3 `.dat`/`.bak` entries contain no hero with
 an active `timeridx` or nonzero `damagesuffered`, so they do not supply a
 saved live-indicator frame. A source-order runtime pass needs separate
 pending-damage ownership, HP/defeat handling, and a stable refreshable
-timer slot before the HUD can consume this state. The current source timer
-queue has a monotonic 32-bit ticket, while `c_hero.timeridx` is signed 16-bit;
-its due-tick update and slot-range contract remain to be resolved.
+timer slot before the HUD can consume this state. The source timer queue now
+supports reordering an existing ticket after a due-tick refresh, but its
+monotonic 32-bit ticket is not yet a proven equivalent of the signed 16-bit
+`c_hero.timeridx` slot. Resolve that slot-range/reuse contract and the defeat
+path before binding the source damage timer.
 
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle

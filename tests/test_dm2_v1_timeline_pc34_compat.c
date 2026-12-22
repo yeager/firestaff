@@ -112,6 +112,48 @@ int main(void)
     assert(dm2_v1_source_timer_cancel_source_index(&queue, 13U) == 0);
     assert(queue.count == 2U);
 
+    /* Refreshing a live hero damage timer preserves its slot identity but
+     * changes dispatch order, as sktimer.cpp::DM2_timer_3a15_05f7 does. */
+    {
+        DM2_V1_SourceTimerResult result = DM2_V1_SOURCE_TIMER_OK;
+        DM2_V1_SourceTimer first = make_timer(2U, 0x0cU, 0U);
+        DM2_V1_SourceTimer second = make_timer(4U, 0x0cU, 1U);
+        DM2_V1_SourceTimer third = make_timer(6U, 0x0cU, 2U);
+        uint32_t first_ticket, second_ticket, third_ticket;
+        dm2_v1_source_timer_queue_init(&queue);
+        first_ticket = dm2_v1_source_timer_enqueue_ticketed(
+            &queue, &first, 4U, &result);
+        assert(first_ticket != 0U && result == DM2_V1_SOURCE_TIMER_OK);
+        second_ticket = dm2_v1_source_timer_enqueue_ticketed(
+            &queue, &second, 5U, &result);
+        third_ticket = dm2_v1_source_timer_enqueue_ticketed(
+            &queue, &third, 6U, &result);
+        assert(second_ticket != 0U && third_ticket != 0U);
+        assert(dm2_v1_source_timer_update_due_tick(
+            &queue, first_ticket, 2, 5U));
+        assert(queue.count == 3U && queue.tickets[0] == second_ticket &&
+               queue.tickets[1] == first_ticket &&
+               queue.tickets[2] == third_ticket &&
+               queue.source_indices[1] == 4U &&
+               dm2_v1_source_timer_tick(&queue.timers[1]) == 5U &&
+               (queue.timers[1].ticks_and_map >> 24) == 2U);
+        assert(dm2_v1_source_timer_update_due_tick(
+            &queue, first_ticket, 1, 1U));
+        assert(queue.tickets[0] == first_ticket &&
+               queue.source_indices[0] == 4U &&
+               dm2_v1_source_timer_tick(&queue.timers[0]) == 1U);
+        assert(!dm2_v1_source_timer_update_due_tick(
+            &queue, first_ticket, 256, 2U));
+        assert(!dm2_v1_source_timer_update_due_tick(
+            &queue, UINT32_MAX, 0, 2U));
+        assert(queue.count == 3U && queue.tickets[0] == first_ticket);
+        assert(dm2_v1_source_timer_pop_due(&queue, 1U, &timer,
+                                           &source_index) ==
+               DM2_V1_SOURCE_TIMER_OK);
+        assert(timer.type == 0x0cU && source_index == 4U &&
+               (timer.ticks_and_map >> 24) == 1U);
+    }
+
     dm2_v1_source_timer_queue_init(&queue);
     capture.reject_type = 2;
     assert(enqueue_timer(&queue, 5U, 2U, 0U, 1U) ==

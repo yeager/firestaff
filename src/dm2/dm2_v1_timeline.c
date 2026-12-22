@@ -208,6 +208,53 @@ int dm2_v1_source_timer_update_payload(DM2_V1_SourceTimerQueue *queue,
     return 0;
 }
 
+int dm2_v1_source_timer_update_due_tick(DM2_V1_SourceTimerQueue *queue,
+                                        uint32_t ticket, int map,
+                                        uint32_t tick)
+{
+    DM2_V1_SourceTimer timer;
+    uint16_t source_index;
+    size_t i, position;
+
+    if (!queue || queue->count > DM2_V1_SOURCE_TIMER_MAX ||
+        ticket == 0U || map < 0 || map > 0xff ||
+        tick > DM2_V1_SOURCE_TIMER_TICK_MASK)
+        return 0;
+    for (i = 0U; i < queue->count; ++i)
+        if (queue->tickets[i] == ticket) break;
+    if (i == queue->count) return 0;
+
+    timer = queue->timers[i];
+    source_index = queue->source_indices[i];
+    timer.ticks_and_map = ((uint32_t)map << 24) | tick;
+    /* DM2_timer_3a15_05f7 re-heaps the changed source slot. Keep its
+     * identity and reinsert under the same comparison key used by enqueue. */
+    if (i + 1U < queue->count) {
+        memmove(&queue->timers[i], &queue->timers[i + 1U],
+                (queue->count - i - 1U) * sizeof(queue->timers[0]));
+        memmove(&queue->source_indices[i], &queue->source_indices[i + 1U],
+                (queue->count - i - 1U) * sizeof(queue->source_indices[0]));
+        memmove(&queue->tickets[i], &queue->tickets[i + 1U],
+                (queue->count - i - 1U) * sizeof(queue->tickets[0]));
+    }
+    --queue->count;
+    position = queue->count;
+    while (position > 0U &&
+           dm2_v1_source_timer_compare(&timer, source_index,
+               &queue->timers[position - 1U],
+               queue->source_indices[position - 1U]) < 0) {
+        queue->timers[position] = queue->timers[position - 1U];
+        queue->source_indices[position] = queue->source_indices[position - 1U];
+        queue->tickets[position] = queue->tickets[position - 1U];
+        --position;
+    }
+    queue->timers[position] = timer;
+    queue->source_indices[position] = source_index;
+    queue->tickets[position] = ticket;
+    ++queue->count;
+    return 1;
+}
+
 static int dm2_v1_source_timer_destination_valid(
     int x, int y, int map, int direction)
 {
