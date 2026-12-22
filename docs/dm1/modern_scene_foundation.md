@@ -39,3 +39,12 @@ The module is independent of the classic presentation path so emulator pixel
 parity remains an explicit selectable mode. Modern mode integration should
 map dungeon cell types through the existing V2.2 shape/material bridge and
 never change collision, timing, item ownership, or other game state.
+
+`dm1_modern_scene_bridge` performs that mapping through
+`m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the
+live door/fake-wall blocking state; the bridge never decides gameplay
+collision. A texture resolver is opt-in and should accept only reviewed source
+art. When normal or roughness maps are unavailable, a deterministic 2 × 2
+procedural fallback supplies low-amplitude detail. The bridge is a separate
+link unit because it depends on the V2.2 shape library; classic M11 users do
+not need that dependency.
