@@ -10428,3 +10428,15 @@ hatch to C009. In a same-phase original DOSBox-X candidate comparison, all
 3,915 pixels of the movement-arrow rectangle match; its previous 553
 differences became zero. Full-frame differences fell from 3,718 to 3,165.
 Candidate inventory and the other right-side controls remain open.
+## Normal PC34 direct six-plate entry (2026-12-21)
+
+A focused continuous replay of the unchanged original PC 3.4 archive with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1`,
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DIRECT_PLATE_ONLY=1` exits 0. From the
+verified Door98 crossing at map8 `(9,9,N)`, tick34567 and HP9/19/13,
+public inventory input stows the unique Green Gem. WUUF spends finite
+source mana 5→1 on one original-flask Lo Vi, healing CHANI to HP20.
+Ordinary movement then reaches the original six-plate entry `(16,3,N)`
+at tick34593, HP20/19/13. The original chest `0x2405` and Green Gem
+`0x2848` each retain one owner. Plate activation and passage remain open.

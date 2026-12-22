@@ -7675,6 +7675,13 @@ their full composition against a matched original frame.
 
 ## PC34 map 9 continuation after the assisted native stair (2026-12-21)
 
+The continuous normal-resource original-media route now reaches the
+six-plate entry at map8 `(16,3,N)`, tick34593, HP20/19/13, by using one
+source-paid WUUF Lo Vi after Door98 and walking directly from `(9,9,N)`.
+Activate the six original plates and cross their fireball field from this
+checkpoint while preserving the unique chest and Green Gem. The earlier
+map9 reciprocal-return branch below remains a separate verified route.
+
 A separate continuous normal-resource original-media replay reaches map9
 `(12,0,S)` with the unique original chest `0x2405` and Green Gem `0x2848`,
 then returns through the reciprocal stair to map8 `(10,4,N)`. An isolated

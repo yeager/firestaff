@@ -5783,6 +5783,35 @@ int main(void)
         int door98 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY") != NULL;
         int map9 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY") != NULL;
         int returned = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY") != NULL;
+        int directPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DIRECT_PLATE_ONLY") != NULL;
+        if (directPlate) {
+            unsigned start = state.world.gameTick;
+            unsigned hp = state.world.party.champions[0].hp.current;
+            unsigned mana = state.world.party.champions[2].mana.current;
+            REQUIRE(door98 && pose(&state, 8, 9, 9, 0) &&
+                    dm1cavern_owners(&state, 0x2405u) == 1 &&
+                    dm1cavern_owners(&state, 0x2848u) == 1 &&
+                    dm1gem_store(&state, frame) &&
+                    dm1prisoner_prepare_potion(&state, frame, 1) &&
+                    dm1cavern_drink_ready_vi(&state, frame, 0) &&
+                    state.world.party.champions[0].hp.current > hp &&
+                    state.world.party.champions[2].mana.current < mana,
+                    "public original-flask WUUF Lo Vi heals CHANI after Door98");
+            REQUIRE(dm1fd_walk_to_square(&state, 8, 16, 3) &&
+                    pose(&state, 8, 16, 3, 0) && dm1iron_party_alive(&state) &&
+                    dm1cavern_owners(&state, 0x2405u) == 1 &&
+                    dm1cavern_owners(&state, 0x2848u) == 1,
+                    "ordinary direct movement reaches the original six-plate entry");
+            fprintf(stderr, "Map8 normal direct plate entry T%u->%u pose%d:%d,%d,d%d HP%u/%u/%u WUUFmana%u->%u chestOwner%d gemOwner%d\n",
+                start, state.world.gameTick, state.world.party.mapIndex,
+                state.world.party.mapX, state.world.party.mapY, state.world.party.direction,
+                state.world.party.champions[0].hp.current,
+                state.world.party.champions[1].hp.current,
+                state.world.party.champions[2].hp.current,
+                mana, state.world.party.champions[2].mana.current,
+                dm1cavern_owners(&state, 0x2405u),
+                dm1cavern_owners(&state, 0x2848u));
+        }
         if (returned) {
             unsigned start = state.world.gameTick;
             REQUIRE(pose(&state, 9, 12, 0, 2) && dm1cavern_face(&state, 0) &&
@@ -5800,7 +5829,10 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (returned ? (pose(&state, 8, 10, 4, 0) &&
+            (directPlate ? (pose(&state, 8, 16, 3, 0) &&
+                            dm1cavern_owners(&state, 0x2405u) == 1 &&
+                            dm1cavern_owners(&state, 0x2848u) == 1) :
+             returned ? (pose(&state, 8, 10, 4, 0) &&
                          dm1cavern_owners(&state, 0x2405u) == 1 &&
                          dm1cavern_owners(&state, 0x2848u) == 1 &&
                          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2848u) :
@@ -5838,7 +5870,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(returned ? (verified ? "PASS normal-resource PC34 reciprocal map8 return" :
+        puts(directPlate ? (verified ? "PASS normal-resource PC34 direct six-plate entry" :
+                                      "FAIL normal-resource PC34 direct six-plate entry") :
+             returned ? (verified ? "PASS normal-resource PC34 reciprocal map8 return" :
                                    "FAIL normal-resource PC34 reciprocal map8 return") :
              map9 ? (verified ? "PASS normal-resource PC34 native map9 stair arrival" :
                                 "FAIL normal-resource PC34 native map9 stair arrival") :
