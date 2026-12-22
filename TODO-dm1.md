@@ -45,6 +45,11 @@ tick19657 instead of 19693, but spent 122 decisions waiting for the live
 group. CHANI had only 16 HP at `(9,24,E)` on tick19682, where the prepared
 antivenin step failed. The trial code was reverted; fewer movement inputs
 alone did not yield a safe continuation.
+An opt-in trial of the existing Worm combat controller also stopped at
+`(9,25,N)`, tick19519, HP40/59/31: no unoccupied source-passable path
+reached an adjacent attack square for Worm30. It made no Worm kill or food
+receipt. The trial code was reverted; combat needs a different real approach
+before it can replace the living lure.
 
 ## Normal-resource PC34 map 9 north side branch (2026-12-21)
 
