@@ -20,8 +20,11 @@ original map1 Screamer Slice for the Time route meal and preserves the unique
 Apple through the map3 first-play check in two original-media replays. The
 original Apple meal now pays for a longer native rest; two full original-media
 replays pass Rockpile29, first Gold, Wasp25, and Teowand with Worm30/31 alive
-and Ghost32 retired. The focused northwest profile now stops during the map3
-west-food rest at tick25868, `(18,13,S)`, HP68/71/0, with WUUF dead.
+and Ghost32 retired. Waking from the Door59 rest at two-thirds IAIDO stamina
+passes the Axe input and map3 west-food checkpoint in two full original-media
+replays, with the original ration consumed and all three champions alive. The
+focused northwest profile now stops in the map3 prisoner east corridor at
+tick27420, `(3,3)`, HP32/40/32 after the source star-impact prisoner death.
 The older map8 six-plate receipts below remain historical route evidence, not
 a passing end-to-end regression on current main. Earlier map3 Teowand failures
 below were superseded by this current-main replay. See the
