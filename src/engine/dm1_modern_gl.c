@@ -973,6 +973,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
  result=!readback||readback_frame(state,readback);
+ if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
 finish:
  free(list.data);

@@ -422,6 +422,59 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
   }
  }
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues);
+ return dm1_modern_contact_shadows(s,camera,frame);
+}
+
+/* Screen-space soft floor projection shared by CPU and GPU readback paths.
+ * It uses existing source-owned primitive placement and only darkens visible
+ * floor samples, so walls, objects, and hidden floor remain occluders. */
+int dm1_modern_contact_shadows(const Dm1ModernScene *s,
+                                const Dm1ModernCamera *camera,
+                                const Dm1ModernFrame *frame){
+ int p,x,y,c;float strength,fx,fz,plane,focal;
+ if(!s||!camera||!frame||!frame->hdrRgb||!frame->depth||
+    !frame->materialId||frame->width<=0||frame->height<=0||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ strength=limit(s->primitiveContactShadowStrength,0.0f,1.0f);
+ if(strength==0.0f||s->primitiveCount==0)return 1;
+ if(!frame->normalXyz)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ plane=tanf(camera->fieldOfViewRadians*0.5f);
+ focal=frame->width/(2.0f*plane);
+ for(p=0;p<s->primitiveCount;p++){
+  const Dm1ModernPrimitive *object=&s->primitives[p];
+  float cx=object->x,cz=object->z;
+  float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
+  float height=fmaxf(0.0f,fminf(1.5f,object->height));
+  float lx=s->lightDirection[0],lz=s->lightDirection[2],ly=s->lightDirection[1];
+  if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f){
+   lx=s->pointLightPosition[0]-cx;
+   lz=s->pointLightPosition[2]-cz;
+   ly=s->pointLightPosition[1]-object->y;
+  }
+  if(ly>0.05f){
+   float shift=fminf(0.6f,height*0.28f/ly);
+   cx-=lx*shift;cz-=lz*shift;
+  }
+  for(y=frame->height/2;y<frame->height;y++){
+   float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
+   if(sy>=0.0f)continue;
+   for(x=0;x<frame->width;x++){
+    size_t i=(size_t)y*frame->width+x;
+    float sx,dx,dz,wx,wz,dist2,weight;
+    if(frame->materialId[i]!=s->floorMaterialId||
+       frame->normalXyz[i*3+1]<0.9f||frame->depth[i]>20.0f)continue;
+    sx=(2.0f*(x+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
+    dx=fx-fz*sx;dz=fz+fx*sx;
+    wx=camera->x+dx*frame->depth[i];
+    wz=camera->z+dz*frame->depth[i];
+    dist2=((wx-cx)*(wx-cx)+(wz-cz)*(wz-cz))/(radius*radius);
+    if(dist2>=1.0f)continue;
+    weight=strength*0.38f*(1.0f-dist2)*(1.0f-dist2);
+    for(c=0;c<3;c++)frame->hdrRgb[i*3+c]*=1.0f-weight;
+   }
+  }
+ }
  return 1;
 }
 
