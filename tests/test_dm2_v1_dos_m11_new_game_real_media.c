@@ -74,6 +74,11 @@ static int file_readable(const char *path)
     return 1;
 }
 
+static int dos_push_pull_two_cell_membership(
+    const DM2_V1_DungeonData *dungeon, int map,
+    int from_x, int from_y, int to_x, int to_y,
+    uint8_t membership[8192], int *out_count);
+
 /* Probe an unmodified mounted-dungeon creature from the normal New Game
  * session. The party pose is local to this process; no campaign route is
  * implied. A side-zone hit cannot arm SKProject's C080 push/pull path. */
@@ -89,6 +94,8 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
     int16_t handle = DM2_V1_RECORD_HANDLE_NULL;
     const int target_x = 8, target_y = 10;
     int source_contains = 0, destination_contains = 0;
+    int chain_count_before = 0, chain_count_after = 0;
+    uint8_t chain_before[8192], chain_after[8192];
     if (!view || !view->dm2BootProfile ||
         !dm2_v1_runtime_query_creature_at(11, target_x, target_y, &handle) ||
         handle == DM2_V1_RECORD_HANDLE_NULL ||
@@ -112,6 +119,9 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
         !dm2_v1_runtime_tile_chain_mirrors_complete(
             11, 8, 9, handle, &destination_contains) ||
         destination_contains ||
+        !dos_push_pull_two_cell_membership(
+            dungeon, 11, 8, 10, 8, 9, chain_before,
+            &chain_count_before) ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_before)) return 0;
     for (int y = 0; y < M11_FB_HEIGHT; ++y) {
         for (int x = 0; x < M11_FB_WIDTH; ++x) {
@@ -165,6 +175,12 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
                         !dm2_v1_runtime_tile_chain_mirrors_complete(
                             11, 8, 9, handle, &destination_contains) ||
                         !destination_contains ||
+                        !dos_push_pull_two_cell_membership(
+                            dungeon, 11, 8, 10, 8, 9, chain_after,
+                            &chain_count_after) ||
+                        chain_count_after != chain_count_before ||
+                        memcmp(chain_before, chain_after,
+                               sizeof(chain_before)) != 0 ||
                         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
                         hero_after.cur_stamina >= hero_before.cur_stamina)
                         return 0;

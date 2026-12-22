@@ -1805,8 +1805,9 @@ A DOS New Game original-media test mounts an existing DB4 type-22 body at
 map 11 `(8,10)`, changes only the party pose in memory to `(7,10,E)`, and
 finds an opaque center-zone C080 hit. The retail arrow-5 pointer and click
 move the body to `(8,9)` and the party into `(8,10)` after one runtime tick.
-The test checks reduced hero stamina and complete decoded/raw source and
-destination tile-chain mirrors. It passed against the local DOS English ZIP.
+The test checks reduced hero stamina, complete decoded/raw source and
+destination tile-chain mirrors, and conservation of all handles across the
+two cells. It passed against the local DOS English ZIP.
 This verifies the tested live transaction, not a natural campaign route,
 original-executable timing, other arrows or full push/pull parity.
 
