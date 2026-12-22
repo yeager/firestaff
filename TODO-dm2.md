@@ -1879,9 +1879,13 @@ read bits 9–15. Original SKSAVE2.BAK DB8 `0x2000` has W2 `0x1400`, source
 class-2 value 20: it is an empty flask, not an antidote potion. The earlier
 kind-4 interpretation and fixture encoding were incorrect. Direct runtime
 tests re-encode that record only in private candidate memory, transfer it
-from its dead owner to a living cursor hand, consume it,
+from its decoded hero-0 hand slot to the cursor, consume it,
 and check the empty DB8 flask type `0x14`. Separate M11 retail mouth pointer
 tests pass for kinds 4 and 6. The other kinds have direct runtime tests only.
+The former hero-1/slot-9 fixture assumption was invalid after the corrected
+save decode; all twelve affected tests now detach hero-0/slot-0 and pass
+against the local DOS archive. These are private candidate states; natural
+acquisition and matched original-executable potion timing remain open.
 A separate in-memory poisoned
 fixture checks cure amount 8 across two timers in source-slot order despite
 opposite tick order, leaving poison 2 and one timer of value 2. The original

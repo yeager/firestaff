@@ -38,7 +38,7 @@ static int check_case(const char *archive, int16_t initial_hp, int power,
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
     if (!candidate || candidate->party.heros_in_party < 2 ||
-        candidate->party.hero[1].item[9] != 0x2000 ||
+        candidate->party.hero[0].item[0] != 0x2000 ||
         candidate->party.hero[0].curHP <= 0 ||
         !(record = dm2_v1_record_pool_address_mut(
               &candidate->record_pools, 0x2000)) ||
@@ -59,7 +59,7 @@ static int check_case(const char *archive, int16_t initial_hp, int power,
         record[2] = raw_record[2] = (uint8_t)power;
         record[3] = raw_record[3] = 0x0eu;
     }
-    candidate->party.hero[1].item[9] = -1;
+    candidate->party.hero[0].item[0] = -1;
     candidate->leader_hand_record = 0x2000;
     candidate->party.hero[0].curHP = initial_hp;
     candidate->party.hero[0].maxHP = 160;

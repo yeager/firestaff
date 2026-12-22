@@ -63,7 +63,7 @@ int main(void)
     if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         profile->game_load_runtime_session_candidate;
-    if (!candidate || candidate->party.hero[1].item[9] != 0x2000 ||
+    if (!candidate || candidate->party.hero[0].item[0] != 0x2000 ||
         candidate->party.hero[0].curHP <= 0) goto done;
     {
         uint8_t *pool_record = dm2_v1_record_pool_address_mut(
@@ -77,7 +77,7 @@ int main(void)
         pool_record[2] = raw_record[2] = 0x00u;
         pool_record[3] = raw_record[3] = 0x0au;
     }
-    candidate->party.hero[1].item[9] = -1;
+    candidate->party.hero[0].item[0] = -1;
     candidate->leader_hand_record = 0x2000;
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(profile) ||

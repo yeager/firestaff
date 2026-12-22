@@ -25,6 +25,16 @@ snapshot, and compares 90 opaque icon pixels with the authenticated Mac
 GDAT image and palette. This proves that C4 case and transaction, not the
 other slot/item variants or a matched original-executable frame.
 
+## DOS potion fixture owner correction
+
+The corrected SKSAVE2.BAK decode places the original empty-flask record
+`0x2000` in hero 0's hand slot 0, not hero 1's slot 9. Twelve private
+candidate potion tests now verify that owner before moving the unchanged
+retail record into the cursor. All twelve focused DOS original-media tests
+pass, covering ability, HP/injury, stamina/mana, aura, water, antidote,
+empty-flask rejection, item fit and M11 mouth routing. The fixture edits
+do not establish natural potion acquisition or original-executable timing.
+
 ## DOS character-sheet option pictures
 
 The inventory panel now draws the five source GDAT option pictures in

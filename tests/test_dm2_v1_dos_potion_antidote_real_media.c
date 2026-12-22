@@ -45,7 +45,7 @@ static int check_case(const char *archive, int mode)
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
     if (!candidate || candidate->party.heros_in_party < 2 ||
-        candidate->party.hero[1].item[9] != 0x2000 ||
+        candidate->party.hero[0].item[0] != 0x2000 ||
         candidate->party.hero[0].curHP <= 0 ||
         !(old_record = dm2_v1_record_pool_address_mut(
               &candidate->record_pools, 0x2000))) goto done;
@@ -64,9 +64,9 @@ static int check_case(const char *archive, int mode)
         old_record[3] = raw_record[3] = mode == 1 ? 0x8au : 0x0au;
     }
 
-    /* No original archive byte is changed. Remove the dead owner's link,
+    /* No original archive byte is changed. Remove the decoded owner's link,
      * then publish the exact DB8 handle in the living hero's cursor hand. */
-    candidate->party.hero[1].item[9] = -1;
+    candidate->party.hero[0].item[0] = -1;
     candidate->leader_hand_record = 0x2000;
     if (poisoned) {
         candidate->party.hero[0].poison = 10;
