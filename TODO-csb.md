@@ -3618,14 +3618,14 @@ The source Thing collector finds two C04 mummy groups in the map-1 diagnostic
 view. Compare their 3D presentation against authenticated game frames;
 extend to all group, object, projectile and explosion classes before
 enabling V2.2 gameplay.
-The viewport currently rejects any scene with unresolved Thing candidates.
-Remove this gate only as each source actor class receives verified geometry,
+The viewport admits resolved F31 mummy groups but rejects other Things and
+unresolved owners. Add each source actor class only with verified geometry,
 material and interaction coverage.
 Map-1 F0195 activation now feeds five source-cell positions from two groups
 and their edition-specific aspects into a GPU diagnostic in both F31 editions.
 The bounded aspect cache avoids repeated uploads in a static F31 probe.
 Measure moving-scene performance and verify movement and attacks after
 runtime ticks. Resolve F0115 occlusion and
-other Things before enabling V2.2 gameplay. The isolated viewport still
-gates Thing scenes, and the GPU diagnostic does not establish source draw
-ordering or actor visibility through doors and walls.
+other Things before enabling V2.2 gameplay. The isolated viewport now draws
+these two mummy groups, but source draw ordering and actor visibility through
+doors and walls remain unverified.

@@ -516,7 +516,35 @@ int main(int argc, char **argv)
             &renderer, &packet, group_draws, active_actor_count,
             view_projection, second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+    if (!csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) || viewport_quads != active_quads ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    if (!csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, changed_palette,
+            view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) || memcmp(first, second, pixels) == 0 ||
+        !csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) || memcmp(first, second, pixels) != 0)
+        goto cleanup;
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        int rejected;
+        if (!record || record[4] != 10u) goto cleanup;
+        record[4] = 9u;
+        rejected = !csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) && viewport_quads == active_quads &&
+            memcmp(first, second, pixels) == 0;
+        record[4] = 10u;
+        if (!rejected) goto cleanup;
+    }
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,

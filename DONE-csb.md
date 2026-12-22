@@ -7907,3 +7907,16 @@ and verify that an identical second frame adds no uploads and has identical
 pixels. A one-byte change triggers exactly one upload; restoring the byte
 restores the original frame. This verifies cache identity and invalidation,
 not an end-to-end frame-time budget or moving-actor throughput.
+
+## V2.2 active mummy viewport path
+
+The reusable CSB-only GL viewport now resolves live F31 mummy groups, builds
+their source aspect images and thin volumes, and draws them with the same
+depth/HDR pipeline as the dungeon. English and Japanese F31 GPU probes
+activate the two map-1 groups and confirm the viewport's five-actor frame is
+pixel-identical to the independently assembled GPU diagnostic. Changing the
+active RGB6 palette changes the frame, and restoring it restores exact
+pixels. An unresolved owner or an unsupported creature type still rejects
+the frame without changing output.
+This verifies the read-only viewport path, not M11 gameplay integration,
+source F0115 occlusion or moving-group parity.
