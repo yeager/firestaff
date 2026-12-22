@@ -111,7 +111,6 @@ static int dos_new_game_command4_pull_check(M11_GameViewState *view,
         !dos_push_pull_two_cell_membership(
             dungeon, 3, 19, 7, 18, 7, chain_before,
             &chain_count_before) ||
-        !dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
         !dm2_v1_boot_query_expanded_rect_receipt(
             profile, 7u, &scene) || !scene.valid)
         return 0;
@@ -121,7 +120,8 @@ static int dos_new_game_command4_pull_check(M11_GameViewState *view,
     view->dm2State.party_dir = 1;
     memset(framebuffer, 0, M11_FB_BYTES);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
-    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero_before)) return 0;
     for (int y = 0; y < M11_FB_HEIGHT && center_x < 0; ++y) {
         for (int x = 0; x < M11_FB_WIDTH; ++x) {
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
