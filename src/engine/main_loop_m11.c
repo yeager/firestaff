@@ -34,6 +34,7 @@
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_backend_registry.h"
+#include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
@@ -2078,8 +2079,32 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
-/* Optional geometric viewport preview. The source framebuffer still owns
- * input, objects, and every HUD pixel; unsupported states use the normal path. */
+/* Optional geometric viewport preview. The source world owns input and thing
+ * chains, and the source framebuffer owns every HUD pixel. Unsupported visual
+ * states use the normal presentation path. */
+static int m11_dm1_modern_source_cell_occluded(
+    const struct DungeonMapTiles_Compat* tiles,
+    const struct DungeonMapDesc_Compat* map,
+    int fromX, int fromZ, int targetX, int targetZ) {
+    int dx = targetX - fromX, dz = targetZ - fromZ;
+    int steps = (abs(dx) > abs(dz) ? abs(dx) : abs(dz)) * 16;
+    int i;
+    for (i = 1; i < steps; ++i) {
+        int x = (int)floorf(fromX + 0.5f + dx * (float)i / steps);
+        int z = (int)floorf(fromZ + 0.5f + dz * (float)i / steps);
+        unsigned char square;
+        unsigned element;
+        if ((x == fromX && z == fromZ) || (x == targetX && z == targetZ))
+            continue;
+        if (x < 0 || z < 0 || x >= map->width || z >= map->height) return 1;
+        square = tiles->squareData[x * map->height + z];
+        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (element == DUNGEON_ELEMENT_WALL ||
+            (element == DUNGEON_ELEMENT_DOOR && (square & 7) != 0 &&
+             (square & 7) != 5)) return 1;
+    }
+    return 0;
+}
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2112,8 +2137,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     tiles = &dungeon->tiles[mapIndex];
     if (!tiles->squareData || map->width < 1 || map->height < 1 ||
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
-    /* Until doors, pits, fields and things have geometric instances, keep
-     * source presentation whenever one is near enough to affect the view. */
+    /* Keep source presentation for nearby visual states without a supported
+     * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
         static const int stepX[4] = { 0, 1, 0, -1 };
         static const int stepZ[4] = { -1, 0, 1, 0 };
@@ -2125,6 +2150,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         unsigned char square;
         unsigned element;
         if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
+        if (m11_dm1_modern_source_cell_occluded(tiles, map,
+            view->world.party.mapX, view->world.party.mapY, x, z)) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
         if (element == DUNGEON_ELEMENT_DOOR && (square & 7) >= 1 &&
@@ -2260,7 +2287,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
     /* The GPU path currently has no source object billboards or centered
      * door slab. Route those cells through the complete CPU scene renderer. */
-    gpuEligible = scene.primitiveCount == 0;
+    gpuEligible = scene.primitiveCount == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
     if (gpuEligible) for (z = 0; z < map->height; ++z)
         for (x = 0; x < map->width; ++x) {
             int dx = x - view->world.party.mapX;
