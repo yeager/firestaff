@@ -7965,3 +7965,5 @@ replay completed its focused endpoint. The temporary survey code was removed.
 Thus none of these three documented poses supplies a demonstrated floor-food
 detour. Access from a different map9 stair or earlier map8 switch state remains
 unverified; do not infer a pickup or nutrition gain from the floor census.
+
+A read-only survey of the same authenticated map9 arrival shows that its `(12,0)` landing is enclosed in a seven-tile terrain component with no teleporter or switch. The other map9 up-stairs at `(16,12)`, `(18,22)`, and `(21,24)` lie outside it and cannot be reached by ordinary movement from that native landing, even with groups ignored. See `docs/dm1/dm1_pc34_map9_alternate_stair_food_survey.md`. A different map8 entry or topology change would need its own original-media route proof.
