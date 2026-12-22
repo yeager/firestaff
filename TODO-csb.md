@@ -3510,8 +3510,9 @@ The second Mirror approach at (10,8) north now matches original-STX Hatari
 on the full frame. Its Dema candidate matches outside the independent
 pointer pose. The immediate Dema Resurrect result also matches outside
 the independent pointer pose. Hatari and native both take the two-champion
-route to map 1 (5,12) west. Compare the subsequent moving group, damage,
-and survival in a time-aligned run. The
+route to map 1 (5,12) west. The first west command is blocked by a creature
+group in both. Compare the subsequent moving group, damage, and survival
+in a time-aligned run. The
 single-champion Hatari party died shortly after arrival at (5,12).
 
 The first original-STX Hatari inventory frame after Mirror Resurrect and the

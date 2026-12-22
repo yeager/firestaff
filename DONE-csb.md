@@ -7317,3 +7317,11 @@ map 1 at (5,12) facing west. The native original-media boot probe follows
 the same commands and reaches the same map and party pose. Dynamic monster
 positions and combat timing prevent a fixed arrival-frame comparison; this
 test establishes route admission and stair transition, not combat parity.
+
+At that arrival, the first forward command toward map 1's west corridor
+meets a creature group. Hatari RAM remains at (5,12) west after the command;
+the native original-media boot probe also remains there. ReDMCSB
+`CLIKMENU.C:F0366:312-317` blocks movement into a group and queues an
+adjacent-party reaction. The original and native scenes show combat, but
+the independent runs have different group timing. The position check does
+not establish matched monster placement, damage or survival.

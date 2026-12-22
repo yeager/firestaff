@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Verify that the first west command after the Atari CSB map 1 stair is blocked by a creature group in both Hatari and Firestaff; combat timing remains open.
 - Verify the original Atari CSB two-champion route through the west stair to map 1 at (5,12) west in both Hatari and Firestaff; combat timing remains open.
 - Verify the original Atari CSB second Mirror Resurrect result with Dema against Hatari; the immediate two-champion frame matches outside the pointer pose.
 - Preserve the first Atari CSB champion's spell controls beneath the second Mirror candidate's disabled menu hatch, without marking the candidate's spell tab live; the frame matches Hatari outside the independent pointer pose.

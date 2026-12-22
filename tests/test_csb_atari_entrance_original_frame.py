@@ -596,6 +596,14 @@ def main() -> int:
                 second_mirror + ",move:336:240,wait20,click:336:240,wait20" +
                 ",click:360:345,wait20" + second_to_stair,
                 "inactive", "5,12,3", expected_map=1)
+    # CLIKMENU.C F0366:312-317 rejects a forward step into a creature
+    # group and schedules its adjacent-party reaction. Hatari RAM still
+    # reads (5,12) west after the first command on map 1. This checks the
+    # blocked position, while combat timing and damage remain open.
+    capture_rgb(executable, media, scratch, 0,
+                second_mirror + ",move:336:240,wait20,click:336:240,wait20" +
+                ",click:360:345,wait20" + second_to_stair + ",up,wait20",
+                "inactive", "5,12,3", expected_map=1)
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(
