@@ -7668,10 +7668,15 @@ the terrain path remains open. After 32 native idle ticks, map8 groups 73
 and 72 stand at `(9,12)` and `(14,9)` respectively; the entry remains
 live-unreachable at tick34681, with HP and both unique object owners
 unchanged. This identifies moving group occupancy on the approach as the
-current normal-route blocker. The specific group whose removal would
-reopen the route has not been isolated. Continue from the verified
-reciprocal-return checkpoint without treating the Vi trial as a plate
-entry proof.
+current normal-route blocker. A read-only planner calculation at that
+same original-media tick finds the plate entry reachable when group 73
+at `(9,12)` alone is treated as passable; treating any one of groups
+70–72 or 74–77 as passable does not reopen it. Group 73 is therefore
+the specific live route blocker at this instant. Test a bounded public
+lure or source-paid combat against group 73 from a safely reachable
+tile before attempting the six plates. Continue from the verified
+reciprocal-return checkpoint without treating the Vi trial or graph
+calculation as a plate entry proof.
 
 The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
