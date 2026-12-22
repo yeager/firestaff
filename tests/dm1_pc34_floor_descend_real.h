@@ -593,7 +593,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
    foundScroll=1;
    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
-      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")){
     unsigned hp=s->world.party.champions[0].hp.current;
     FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
      dm1cavern_drink_ready_vi(s,fb,0)&&
@@ -722,9 +723,11 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
      }
      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")){
       if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
-         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
+         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")){
        int walked=dm1fd_walk_to_square(s,map,9,10);
        int stepped=walked&&dm1cavern_face(s,2)&&
         M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
@@ -737,7 +740,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,
         s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
         s->world.gameTick);
-       if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+       if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
+          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")){
         int toStair=dm1fd_walk_to_square(s,map,11,12);
         int up=toStair&&dm1cavern_face(s,0)&&
          M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
@@ -774,6 +778,23 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
          if(!chestPickup&&(held==THING_NONE||!dm1gem_store(s,fb)))break;
         }
         fprintf(stderr,"Map8 normal chest pickup toStair%d up%d upper%d fell%d chest%d pose%d:%d,%d,d%d owner%d floor%d HP%u/%u/%u T%u\n",toStair,up,upper,fell,chestPickup,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1cavern_owners(s,0x2405u),chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+        if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")){
+         if(s->inventoryPanelActive&&!dm1heal_close_inventory(s,fb,s->dm1InventoryChampionOrdinal-1))return 0;
+         if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE)
+          if(!dm1heal_open_inventory(s,fb,0)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+             !dm1gem_store(s,fb))return 0;
+         if(!dm1heal_open_inventory(s,fb,0)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+            !s->v1OpenChestSlotsValid||(s->v1OpenChestThing&0x3fffu)!=0x2405u)return 0;
+         int gemSlot=-1;
+         for(int n=0;n<8;n++)if((s->v1OpenChestSlots[n]&0x3fffu)==0x2848u)gemSlot=n;
+         int gemX=0,gemY=0,gemW=0,gemH=0;
+         int gemPickup=gemSlot>=0&&M11_GameView_GetV1ChestSlotBoxZone(gemSlot,&gemX,&gemY,&gemW,&gemH)&&
+          dm1heal_click(s,fb,gemX+gemW/2,33+gemY+gemH/2)&&dm1heal_close_inventory(s,fb,0)&&
+          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
+          dm1cavern_owners(s,0x2848u)==1;
+         fprintf(stderr,"Map8 normal Gem pickup%d slot%d cursor%04x chestOwners%d gemOwners%d HP%u/%u/%u T%u\n",gemPickup,gemSlot,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+         return gemPickup&&dm1iron_party_alive(s);
+        }
         return foundScroll&&secondOpen&&walked&&stepped&&toStair&&up&&upper&&fell&&
          chestPickup&&pose(s,map,9,7,0)&&dm1cavern_owners(s,0x2405u)==1&&
          !chain_has(s,map,9,7,0x2405u)&&dm1iron_party_alive(s);

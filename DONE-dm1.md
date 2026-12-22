@@ -10317,3 +10317,15 @@ movement reaches the upper pit, its native fall lands on map8 `(9,7)`, and
 public floor pickup removes original chest `0x2405` with exactly one owner.
 At T34558 all three original champions remain alive, HP9/18/13. Green Gem
 extraction, Door98 and the map9 stair remain outside this focused proof.
+
+## Normal PC34 map8 Green Gem extraction (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY=1` exits 0. From the verified
+upper pit chest pickup, ordinary inventory input places original chest
+`0x2405` in CHANI's action hand and opens its native slots. The public
+slot click extracts Green Gem `0x2848` into the leader hand with exactly
+one chest owner and one Gem owner. At map8 `(9,7,N)`, T34558, all three
+original champions remain alive, HP9/18/13. Sensor253, Door98 and the
+map9 stair remain outside this focused normal-resource proof.
