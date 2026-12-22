@@ -6396,3 +6396,13 @@ RGB SHA-256 outside it is
 This verifies source asset decoding, closed-door placement and palette
 against one original emulator frame. It does not prove Firestaff's live
 presenter, opening animation, pointer raster or input behavior.
+
+A normal-speed Hatari click sequence also accepted the Prison control and
+captured 50 frames during the original Atari door opening. The source
+`ENTRANCE.C` F0438 closed/opening door geometry, applied to authentic
+C002/C003, matched every door-covered RGB pixel in 45 captured frames.
+Those exact captures include steps 0–17, 20–24, 27–28 and 31. Five
+intermediate captures had 19–556 door-pixel differences from their nearest
+single step and may straddle updates; they are not counted as matches.
+This verifies the visible door layer in those original captures, while the
+revealed F0797 viewport and frame timing remain open.
