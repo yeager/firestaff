@@ -32,6 +32,7 @@ EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d932
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
+EXPECTED_RESURRECT_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
 EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
@@ -298,6 +299,23 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # COMMAND.C F0380 C147/C148 selects the frozen input list and restores
+    # the normal one on a second Escape. Hatari uses the arrow while frozen.
+    frozen = capture_rgb(executable, media, scratch, 0,
+                         resurrect_script + ",key:escape,wait20", "inactive")
+    digest = hashlib.sha256(frozen).hexdigest()
+    if digest != EXPECTED_RESURRECT_FROZEN_SHA256:
+        raise AssertionError(
+            f"Atari frozen RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_FROZEN_SHA256}")
+    unfrozen = capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_script + ",key:escape,wait20,key:escape,wait20", "inactive")
+    digest = hashlib.sha256(unfrozen).hexdigest()
+    if digest != EXPECTED_RESURRECT_SHA256:
+        raise AssertionError(
+            f"Atari unfrozen RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_SHA256}")
     # COMMAND.C F0380 rejects F2 when only champion 0 is in the party.
     # Hatari leaves this closed dungeon frame unchanged.
     absent_champion = capture_rgb(executable, media, scratch, 0,

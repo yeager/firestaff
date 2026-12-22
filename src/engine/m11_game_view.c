@@ -85908,7 +85908,10 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     /* ReDMCSB COMMAND.C F0380:2344-2352 switches C145 rest to the
      * C146 wake input list. The original Atari rest frame keeps the arrow
      * over the former rest icon, not the dungeon interaction hand. */
-    if (s->resting || s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
+    /* COMMAND.C F0380:2383-2419 switches C147 freeze to the C148 input
+     * list. Hatari keeps the arrow over the frozen viewport. */
+    if (s->resting || s->csbGameFrozen ||
+        s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
         type = CSB_ST_CURSOR_ARROW;
     if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive ||
         p->runtime.champion_count > 0) {

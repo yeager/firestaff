@@ -6810,6 +6810,19 @@ the native and Hatari frames match. The emulator's bar tip itself changed by
 14 pixels between its F1 and F2 captures, so that comparison does not prove
 bar timing or RNG state parity.
 
+## Atari frozen viewport pointer
+
+ReDMCSB `COMMAND.C` F0380:2383-2438 switches to the C148 frozen-game input
+list after Escape and restores the normal list on the next Escape. The first
+original-STX Hatari frozen frame uses the arrow pointer over the viewport;
+the native Atari path had retained the dungeon hand. Selecting the arrow
+while frozen removes the 123 differing pointer pixels. The complete frozen
+frame now matches Hatari at all 64,000 RGB pixels, SHA-256
+`3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494`.
+The second Escape restores the original Resurrect frame at all 64,000 pixels.
+The original-media regression checks both frames. Other freeze entry points
+and inventory-open freeze remain open.
+
 ## Atari C027 physical text-input session
 
 ReDMCSB `REVIVE.C` F0281:515-529 accepts keyboard characters while the
