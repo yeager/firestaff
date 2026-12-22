@@ -99,6 +99,7 @@ int main(int argc, char **argv)
     float view_projection[16] = {0};
     size_t graphics_size = 0, executable_size = 0;
     size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
+    size_t atmosphere_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int ok = 0;
@@ -211,8 +212,23 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu restored=yes\n",
-           quads, entrance_quads, changed, transitions, palette_changed);
+    if (csb_v22_gl_renderer_set_atmosphere(&renderer, -0.1f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.2f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        atmosphere_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (atmosphere_changed < 1000u ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu restored=yes\n",
+           quads, entrance_quads, changed, transitions, palette_changed,
+           atmosphere_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",

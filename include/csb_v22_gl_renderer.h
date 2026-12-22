@@ -27,6 +27,11 @@ int csb_v22_gl_renderer_update_materials(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Beer-Lambert distance attenuation in scene-linear light. Zero disables it;
+ * the scattered light color is sampled from the source-image environment. */
+int csb_v22_gl_renderer_set_atmosphere(
+    CSB_V22_GLRenderer *renderer, float density);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

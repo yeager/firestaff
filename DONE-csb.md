@@ -7701,3 +7701,15 @@ under a synthetic valid inversion of all RGB6 registers, and restore the
 original frame exactly after uploading the base materials again. This proves
 the refresh path, not live palette timing, source-accurate transitions or
 frame-time performance.
+
+## V2.2 source-environment atmospheric depth diagnostic
+
+The isolated GL renderer can apply Beer-Lambert distance attenuation to each
+admitted surface in scene-linear light, mixing toward a directional sample of
+the source-image environment before filmic display. English and Japanese F31
+original-media door probes each change 224,763 of 256,000 pixels at synthetic
+density 0.2. A negative density is rejected with no frame change; zero
+restores the original frame exactly. The source images supply the color, but
+the density and single-sample scattering approximation are V2.2 choices.
+Physical calibration, moving camera verification, missing object/creature
+meshes and live M11 integration remain open.

@@ -212,6 +212,16 @@ editions, a synthetic valid inversion of all sixteen RGB6 registers changes
 an unchanged frame, and restoring the original materials restores the exact
 original frame. This tests GPU updates and input rejection, not live palette
 timing, source-accurate palette transitions or frame-time cost.
+The reusable renderer also supports per-surface Beer-Lambert distance
+attenuation before the filmic pass. Scattered light is approximated by a
+directional sample of the admitted source-image environment; the distance is
+measured from the diagnostic camera to each fragment. With a synthetic 0.2
+world-unit density, the English and Japanese original-media door images each
+change 224,763 of 256,000 pixels. Negative density is rejected without a
+frame change, and setting density back to zero restores the reference frame
+exactly. This verifies a consistent scene-linear atmospheric path on the
+admitted mesh, not physical scattering, calibrated fog, live M11 presentation
+or coverage of objects and creatures that lack meshes.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

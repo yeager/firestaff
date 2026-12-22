@@ -3602,3 +3602,6 @@ render-thread ownership are defined; then verify live movement and memory/
 frame-time costs with original media.
 The reusable GL material refresh passes a synthetic palette cycle, but must
 be driven by actual F31 palette changes in M11 and measured during live play.
+The offscreen atmosphere path uses a source-image environment color and
+synthetic density. Calibrate distance and scattering with reviewed scenes,
+then verify live camera motion and frame-time cost before admission.

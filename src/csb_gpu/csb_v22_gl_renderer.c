@@ -12,6 +12,7 @@
 
 typedef struct CSB_V22_GLState {
     int width, height;
+    float atmosphere_density;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment;
@@ -36,6 +37,7 @@ static const char scene_fragment_source[] =
     "out vec4 result; uniform sampler2D albedo_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
+    "uniform float atmosphere_density;\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -72,7 +74,10 @@ static const char scene_fragment_source[] =
     "vec3 env_s=texture(environment_map,env_uv(reflect(-v,n))).rgb;\n"
     "radiance+=albedo*(vec3(1.0)-f)*env_d*0.65+"
     "f*env_s*(1.0-rough*0.5);\n"
-    "result=vec4(radiance,1.0);}\n";
+    "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
+    "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
+    "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
+    "result=vec4(mix(fog_light,radiance,transmission),1.0);}\n";
 static const char display_vertex_source[] =
     "#version 330 core\n"
     "out vec2 uv;\n"
@@ -296,6 +301,16 @@ int csb_v22_gl_renderer_update_materials(
     return glGetError() == GL_NO_ERROR;
 }
 
+int csb_v22_gl_renderer_set_atmosphere(
+    CSB_V22_GLRenderer *renderer, float density)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(density) || density < 0.0f || density > 1.0f) return 0;
+    state->atmosphere_density = density;
+    return 1;
+}
+
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const float view_projection[16], uint8_t *output_rgba,
@@ -335,6 +350,9 @@ int csb_v22_gl_renderer_draw(
     glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
+    glUniform1f(glGetUniformLocation(state->scene_program,
+                                    "atmosphere_density"),
+                state->atmosphere_density);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, view_projection);
