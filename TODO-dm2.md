@@ -121,6 +121,12 @@ skipped. A separate New Game map-20 weight-95 fixture verifies immediate
 failed lift with retail hero stats/RNG, five stamina spent, an advancing RNG,
 and unchanged party/body chains from an in-memory pose. Audible sound sample
 playback remains unverified.
+A temporary live probe of that map-20 failed lift reached GEN2, but the
+source `c_sfx.cpp:156-163` audible-map gate rejected its one-tick request
+(`rejected_map_gate=1`); the next tick dispatched no type-`0x15` sound timer.
+The direct party pose does not update New Game's source audible-map ownership.
+Find a natural map-20 route or a source-valid gate state before treating this
+fixture as sound admission or playback evidence.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
 ordering (`category, 0x88, 0xfe, decoration`), but the authentic map-22
