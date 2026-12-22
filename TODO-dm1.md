@@ -7696,8 +7696,10 @@ dimensions. Correcting the earlier inferred 100-pixel width to 95 reduces
 the latest CHANI portrait-click difference to 101/64,000 pixels. The
 local capture is in `.codex-scratch/dm1-c040-food-layout95-20261222/`.
 The original food bar spans 82 pixels and Firestaff 83; the water bars span
-85 and 79 respectively. Match RNG/state before changing the proportional
-formula or claiming full panel parity.
+85 and 79 respectively. The F0344/F0637 two-step integer truncation is
+now implemented and checked at a boundary value; the traced CHANI values
+are unaffected. Match RNG/state before tuning bar output to the captured
+lengths or claiming full panel parity.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

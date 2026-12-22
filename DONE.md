@@ -2777,6 +2777,14 @@ portrait-click comparison from 113 to 101/64,000 different RGB pixels.
 The local build and focused food/water contract test pass. The original
 RNG draw and small status differences remain unmatched.
 
+ReDMCSB `PANEL.C F0344` truncates `(amount+1024)*10000/3072` before
+`COORD.C F0637` scales C102's width. Firestaff now keeps that two-step
+integer rounding; direct multiplication was one pixel too wide at 15
+values across the normal bar range for C102's 95-pixel width. The source
+boundary at food 1660 now yields 82 pixels. The focused needs source-lock
+and basic needs CTests pass. CHANI's traced 1684/1534 values fall outside
+those 15 boundaries, so the 101-pixel portrait comparison is unchanged.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's

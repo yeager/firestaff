@@ -130,6 +130,8 @@ static void test_food_water_bar_render_command(void) {
               "maximum need keeps source 3071/3072 cap");
     ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(512, 96), 48,
               "middle need scales linearly");
+    ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(1660, 95), 82,
+              "F0344/F0637 truncate percentage before C102 width");
     ASSERT_EQ(DM1_V1_Needs_BarColorPc34Compat(-600, 5),
               DM1_V1_NEEDS_BAR_COLOR_RED, "starving red");
     ASSERT_EQ(DM1_V1_Needs_BarColorPc34Compat(-1, 5),

@@ -249,11 +249,16 @@ int dm1_needs_decrement_stamina(int16_t *current_stamina,
 
 int DM1_V1_Needs_BarWidthPc34Compat(int amount, int fullWidth) {
     int scaled;
+    int proportion;
     if (fullWidth <= 0) return 0;
     scaled = amount + 1024;
     if (scaled <= 0) return 0;
     if (scaled >= 3072) scaled = 3071;
-    return (scaled * fullWidth) / 3072;
+    /* PANEL.C F0344:1546-1558 truncates the 0..10000 proportion first;
+     * COORD.C F0637:2451-2484 then scales layout-696 C102's width.
+     * A direct multiply rounds one pixel higher at source thresholds. */
+    proportion = (int)(((long long)scaled * 10000) / 3072);
+    return (int)(((long long)proportion * fullWidth) / 10000);
 }
 
 int DM1_V1_Needs_BarColorPc34Compat(int amount, int normalColor) {
