@@ -3544,3 +3544,15 @@ Hatari screenshot therefore cannot prove the native session used the same
 seed. Verify the exact TOS `Random()` startup value and intervening draw
 history before claiming numeric bar parity; preserve deterministic regression
 checks outside the bar tips without hardcoding a captured emulator bar length.
+
+## V2.2 Modern 3D renderer
+
+V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
+linear-albedo material conversion is implemented but is not connected to a
+scene renderer. Build source-derived wall, floor, ceiling, door, object and
+creature meshes and original-media textures; supply verified normal and
+roughness maps. Integrate GPU lighting, HDR environment lighting, contact
+shadows, atmospheric depth, reflections, tone mapping, bloom, temporal AA and
+velocity-based motion blur across the scene. Measure frame time and memory on
+supported hardware. Preserve Original mode and keep V2.2 unavailable until a
+complete playable 3D path can be verified with original media.

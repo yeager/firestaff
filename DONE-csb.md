@@ -7346,3 +7346,16 @@ instead of fixed scripted delays.
 Increasing the scripted delay from 20 to 40 frames immediately before the
 previously dropped west step produced a different stop at map 0 (10,13)
 after 105 seconds. The extra delay did not yield a reliable live route.
+
+## V2.2 source-palette material boundary
+
+Added a bounded conversion of source palette indices and RGB6 entries to
+linear albedo for the future 3D pipeline. The conversion supplies a flat
+normal, fully rough, nonmetallic default and does not infer nonexistent
+surface relief from the indexed image. An eight-check standalone C test covers
+color conversion, defaults and rejected bounds. This is an isolated material
+component, not an active V2.2 renderer or visual parity claim.
+The original-STX Atari Entrance and Mirror choice regression passed against
+Hatari using the existing native executable. That protects the existing
+Original path at its tested checkpoints; it does not exercise this new,
+currently disconnected material conversion with original-media pixels.
