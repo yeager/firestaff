@@ -6353,3 +6353,9 @@ The row-one original-font assertion now indexes the A glyph as a bit address
 checks. The focused test passed with original Amiga 3.3 Graphics.DAT after
 this correction. The earlier indexing checked a different font byte and
 therefore did not prove the row-one glyph pixels as claimed.
+
+A focused A33 leading-LF regression also passes with the original 3.3
+Graphics.DAT font. ReDMCSB TEXT.C F0047 (1745–1756) creates the next row
+before sending its empty prefix through F0046, which sets the direct-output
+pending flag and row expiration. This checks message state, not a captured
+emulator frame.

@@ -69,6 +69,16 @@ static int check_original_font(const char *path)
             CHECK(area.screen[7 + y][306 + x] == expected);
             CHECK(area.screen[7 + y][312 + x] == expected);
         }
+    /* A33 TEXT.C F0047:1745-1756 prints the empty prefix after LF. */
+    csb_amiga_message_init(&area);
+    csb_amiga_message_move(&area, 0, 0);
+    waited = 0;
+    CHECK(csb_amiga_message_print(&area, font, 768u, "\n", 5, 10, &waited));
+    CHECK(area.row == 1 && area.column == 0 && waited == 0);
+    CHECK(area.scroll_pending && area.expires[1] == 80);
+    for (unsigned y = 0; y < 6; ++y)
+        for (unsigned x = 0; x < 320; ++x)
+            CHECK(area.screen[7 + y][x] == 0);
     /* A33 TEXT.C F0045:1512-1570 scrolls the bottom row for LF. */
     csb_amiga_message_init(&area);
     csb_amiga_message_move(&area, 51, 3);
