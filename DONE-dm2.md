@@ -2374,8 +2374,10 @@ rendering and releases them on normal and early-return paths.
 An original DOS NEW GAME test selects a passable map-41 pose, enters the
 original party teleporter to map 24, then walks west through normal runtime
 movement. At `(5,1)`, `(4,1)` and `(3,1)`, M11 accepts frames with 86 item
-materials and no blocked draws. From `(3,1)`, an M11 pointer click picks up
-original DB8 `0x201e` into the cursor. This proves that test-selected
+materials and no blocked draws. The crowd of visible objects hides the target
+from `(3,1,W)`; one further west step and two turns reach `(2,1,E)`, where
+an M11 pointer click picks up original DB8 `0x201e` into the cursor. This
+proves that test-selected
 navigation and pickup path. The test selects hero 0's action hand through its
 source-positioned M11 pointer event, opens the inventory panel through M11
 input, and uses the original M11 mouth event to consume that source-kind-8

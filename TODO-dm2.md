@@ -403,14 +403,12 @@ After source-positioned M11 action-hand selection and inventory-panel
 opening, the original kind-8 potion reaches the M11 mouth event, raises
 hero HP from 830 to 893 and becomes an empty flask in the cursor. Other
 potion kinds and natural campaign arrival at map 41 remain unverified.
-The current map-24 real-media test again reaches the outdoor map-41 frame
-after the indoor-palette gate correction, then walks to map-24 `(3,1,W)`
-with accepted GDAT frames and 86 item materials. Its viewport click scan
-does not find the formerly targeted DB8 `0x201e`; visible clicks at that pose
-include DB8 `0x201d` and `0x2023`. Determine whether source draw order now
-occludes `0x201e` or whether another reachable pose exposes it before
-restoring the pickup and mouth-event assertion. The map-41 frame regression
-is separate and passes; the full map-24 scenario remains failing.
+The map-24 real-media test now continues through the passable pile square
+from `(3,1,W)` to `(2,1,E)`, where the original DB8 `0x201e` is exposed to
+the viewport click raster. The complete pickup, inventory and mouth-event
+assertions pass again. The earlier `(3,1,W)` view exposes other items instead;
+its precise source draw-order parity remains open. The route is selected from
+an authenticated New Game state, not proof of natural campaign arrival.
 An original Macintosh test takes the same teleporter, presents 85 item
 materials at map-24 `(5,1)`, and picks up original kind-8 DB8 `0xa01d`
 through M11 at `(3,1)` with floor-chain detachment. Mac potion consumption

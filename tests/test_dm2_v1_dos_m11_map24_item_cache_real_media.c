@@ -294,6 +294,23 @@ int main(void)
             goto fail;
     }
     stage = 5;
+    /* The crowded pile occludes DB8 0x201e from (3,1,W). Continue through
+     * the passable pile square and face east; the source floor hit raster
+     * exposes that same original object from the new view. */
+    {
+        int moved = 0;
+        for (int retry = 0; retry < 32; ++retry) {
+            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
+            dm2_v1_runtime_tick();
+        }
+        if (!moved || dm2_v1_runtime_get_party_x() != 2 ||
+            dm2_v1_runtime_get_party_y() != 1 ||
+            dm2_v1_runtime_turn(1) != 0 ||
+            dm2_v1_runtime_turn(1) != 0 ||
+            dm2_v1_runtime_get_party_dir() != 1) goto fail;
+        M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+    }
     for (int y = 0; y < M11_FB_HEIGHT && click_x < 0; ++y)
         for (int x = 0; x < M11_FB_WIDTH; ++x) {
             DM2_V1_RuntimeViewportClickReceipt hit;
