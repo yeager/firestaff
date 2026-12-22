@@ -22,6 +22,7 @@ EXPECTED_MIRROR_D3_SHA256 = "6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add42
 EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805"
 EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074"
 EXPECTED_MIRROR_D1_STRAFE_LEFT_SHA256 = "0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb76b5248f8bf15a5d587b63cd3b"
+EXPECTED_MIRROR_D1_LEFT_TURN_SHA256 = "27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -150,7 +151,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari D1 Mirror left sidestep RGB hash {digest} != Hatari "
             f"{EXPECTED_MIRROR_D1_STRAFE_LEFT_SHA256}")
-    print("Atari Entrance, first move, Mirror D3/D2/D1 and D1 sidestep match Hatari")
+    # COMMAND.C G0459 maps ST numeric pad 4 (scancode 0x52) to turn-left.
+    left_turn = "wait180,click:753:153,wait52" + ",up,wait20" * 8 + \
+        ",turn-left,wait20"
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, left_turn, "inactive")).hexdigest()
+    if digest != EXPECTED_MIRROR_D1_LEFT_TURN_SHA256:
+        raise AssertionError(
+            f"Atari D1 Mirror left turn RGB hash {digest} != Hatari "
+            f"{EXPECTED_MIRROR_D1_LEFT_TURN_SHA256}")
+    print("Atari Entrance, first move, Mirror D3/D2/D1, sidestep and turn match Hatari")
     return 0
 
 

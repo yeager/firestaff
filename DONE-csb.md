@@ -6239,15 +6239,22 @@ side bitmap makes the D1R frame match the original STX capture at all
 64,000 pixels (SHA-256
 `c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074`).
 The focused route test and the original-media regression for Entrance,
-first move, D3, D2 and D1 pass. D1L and other wall ornaments remain
-unverified against original emulator frames.
+first move, D3, D2 and D1 pass. Other wall ornaments remain unverified
+against original emulator frames.
 
 Hatari's Atari cursor-left sidestep from the D1R mirror pose at (9,8,2)
 matches the native `strafe-left` input at all 64,000 RGB pixels, SHA-256
 `0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb76b5248f8bf15a5d587b63cd3b`.
 The original-media regression now covers that next movement frame. The
 native replay token `left` means turn-left, so it is not equivalent to
-the original cursor-left key. This check does not exercise D1L.
+the original cursor-left key. The sidestep check alone does not exercise D1L.
+
+ReDMCSB `COMMAND.C` G0459 maps ST numeric pad 4 (scancode 0x52) to
+turn-left. A Hatari capture after that turn from the D1 mirror pose shows
+the mirror on the left wall. Native `turn-left` matches all 64,000 pixels,
+SHA-256 `27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051`.
+This verifies the left-side near mirror frame, but does not establish
+parity for all D1L wall ornaments or interactions.
 
 ## Atari footprint coordinate set (2026-12-21)
 
