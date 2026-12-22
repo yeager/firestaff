@@ -5549,10 +5549,14 @@ direct-index color handling and clipping against the original resources.
 
 ## Spell Reflector follow-up
 
-The DOS saved-session DB15 subtype `0x0e` creation and one-shot expiry now
-have original-media coverage. Verify incoming projectile reflection, sound
-playback, and the same lifecycle on Amiga, FM Towns and Macintosh. The GEN2
-sound wrapper's class selection and trailing argument mapping now follow
+The DOS saved-session DB15 subtype `0x0e` creation, one-shot expiry and one
+incoming Fireball bounce now have original-media fixture coverage. Compare
+the bounce and subsequent missile path with a matched original DOS executable
+trace; verify other projectile types, sound playback, and the same lifecycle
+on Amiga, FM Towns and Macintosh. The normal missile step into an empty tile
+passed one pool/raw chain check; verify a failed insertion rollback and
+cross-map continuation separately. The GEN2 sound wrapper's class selection
+and trailing argument mapping now follow
 `SKWINDOS/src/c_sfx.cpp:337-343`;
 the DOS cloud, ornate, wall, hero, shooter, merchant and consumption callers
 have source-matched argument order. Verify their actual sound entry selection,

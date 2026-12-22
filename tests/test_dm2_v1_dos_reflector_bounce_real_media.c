@@ -1,0 +1,129 @@
+/* Authentic DOS SKSAVE3.bak supplies the world and target creature. */
+#include "dm2_v1_boot.h"
+#include "dm2_v1_creature.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_runtime.h"
+#include "dm2_v1_spell.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
+    const char *save = getenv("FIRESTAFF_DM2_SKSAVE3_BAK");
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSpellCastReceipt cloud = {0}, fireball = {0};
+    DM2_V1_G1MissileTimerReceipt before = {0}, after = {0};
+    DM2_V1_RuntimeCreatureRecordReceipt creature_before = {0}, creature_after = {0};
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    const uint8_t reflector_runes[] = {DM2_RUNE_YA, DM2_RUNE_ZO,
+                                       DM2_RUNE_BRO, DM2_RUNE_ROS};
+    const uint8_t fireball_runes[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR};
+    int ok = 0, stage = 0, expected_handle;
+    uint8_t energy_before = 0u;
+#define REQUIRE(expr) do { if (!(expr)) goto done; } while (0)
+    if (!archive || !save) return 77;
+    REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) &&
+            launch.profile && dm2_v1_boot_prepare_sksave_resume_path(&launch, save));
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    REQUIRE(candidate && candidate->party.heros_in_party >= 4 &&
+            dm2_v1_get_creature_at(&candidate->record_pools,
+                                   &candidate->dungeon, 34, 5, 4) == 0x1003);
+    REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(candidate, 34));
+    candidate->party.hero[3].skill[0][3] = 65536;
+    candidate->party.hero[3].curMP = 999;
+    candidate->party.hero[3].maxMP = 999;
+    REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
+    stage = 1;
+    dm2_v1_runtime_set_position(34, 5, 4, 0);
+    REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
+            dm2_v1_runtime_set_spell_runes(3, reflector_runes, 4) &&
+            dm2_v1_runtime_cast_spell_player(3, 0, &cloud) &&
+            cloud.applied && cloud.cast.cast_success && cloud.cast.spell_index == 12);
+    stage = 2;
+    dm2_v1_runtime_set_position(34, 5, 5, 0);
+    REQUIRE(dm2_v1_runtime_get_party_x() == 5 &&
+            dm2_v1_runtime_get_party_y() == 5 &&
+            dm2_v1_runtime_creature_record_receipt(0x1003, &creature_before) &&
+            dm2_v1_runtime_set_spell_runes(3, fireball_runes, 3) &&
+            dm2_v1_runtime_cast_spell_player(3, 0, &fireball) &&
+            fireball.applied && fireball.cast.cast_success &&
+            fireball.cast.spell_index == 16 &&
+            dm2_v1_runtime_live_missile_timer_receipt(fireball.missile_record, &before) &&
+            dm2_v1_runtime_live_missile_selector_context(
+                &dungeon, &pools, &loader));
+    {
+        const uint8_t *record = dm2_v1_record_pool_address(
+            pools, (int16_t)fireball.missile_record);
+        REQUIRE(record && pools->pools[14].record_size >= 8);
+        energy_before = record[4];
+    }
+    {
+        int record_dir = (fireball.missile_record >> 14) & 3;
+        int reflected_dir = ((before.direction & 1) != (record_dir & 1))
+            ? (record_dir + 1) & 3 : (record_dir + 3) & 3;
+        expected_handle = (fireball.missile_record & 0x3fff) |
+            (reflected_dir << 14);
+    }
+    stage = 3;
+    for (int tick = 0; tick < 8; ++tick) {
+        dm2_v1_runtime_tick();
+        dm2_v1_runtime_live_missile_timer_receipt(expected_handle, &after);
+        if (after.valid && after.direction ==
+            (uint8_t)((before.direction + 2) & 3)) break;
+    }
+    REQUIRE(after.valid && after.map_index == 34 && after.map_x == 5 &&
+            after.map_y == 5 && after.direction == (uint8_t)((before.direction + 2) & 3) &&
+            dm2_v1_runtime_creature_record_receipt(0x1003, &creature_after) &&
+            creature_after.hp == creature_before.hp &&
+            creature_after.pending_damage == creature_before.pending_damage);
+    {
+        int16_t cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, 34, 5, 5);
+        int found = 0;
+        for (int budget = 0; budget < 256 &&
+             cursor != DM2_V1_RECORD_HANDLE_NULL &&
+             cursor != DM2_V1_RECORD_HANDLE_END; ++budget) {
+            int16_t next;
+            REQUIRE(dm2_v1_record_pool_next_link(pools, cursor, &next));
+            if ((uint16_t)cursor == (uint16_t)expected_handle) found = 1;
+            cursor = next;
+        }
+        REQUIRE(found && cursor == DM2_V1_RECORD_HANDLE_END &&
+            energy_before > (before.action_word >> 12) &&
+            dm2_v1_record_pool_address(pools, (int16_t)expected_handle)[4] ==
+                energy_before - (before.action_word >> 12));
+    }
+    stage = 4;
+    REQUIRE(dm2_v1_dungeon_get_square_type(dungeon, 34, 5, 6) == 1);
+    dm2_v1_runtime_set_position(34, 5, 7, 0);
+    dm2_v1_runtime_tick();
+    {
+        int next_dir = (((uint16_t)expected_handle >> 14) + 1) & 3;
+        int next_handle = (expected_handle & 0x3fff) | (next_dir << 14);
+        int contains = 0;
+        memset(&after, 0, sizeof(after));
+        REQUIRE(dm2_v1_runtime_live_missile_timer_receipt(next_handle,
+                &after) && after.valid && after.map_index == 34 &&
+                after.map_x == 5 && after.map_y == 6 &&
+                after.direction == (uint8_t)((before.direction + 2) & 3) &&
+                dm2_v1_runtime_tile_chain_mirrors_complete(
+                    34, 5, 6, (int16_t)next_handle, &contains) && contains &&
+                dm2_v1_record_pool_address(pools,
+                    (int16_t)next_handle)[4] ==
+                    energy_before - 2 * (before.action_word >> 12));
+    }
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "FAIL: DOS reflector bounce stage=%d direction=%u->%u tile=%u,%u\n",
+                     stage, before.direction, after.direction, after.map_x, after.map_y);
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    if (ok) puts("PASS: authentic DOS reflector cloud reverses incoming Fireball");
+    return ok ? 0 : 1;
+#undef REQUIRE
+}

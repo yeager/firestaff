@@ -15376,7 +15376,7 @@ static int dm2_runtime_missile_move_pool_between_tiles(
     DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
     int source_map, int source_x, int source_y,
     int destination_map, int destination_x, int destination_y,
-    int16_t missile)
+    int16_t missile, int16_t destination_missile)
 {
     int budget = 0;
     int16_t cursor, source_prev = DM2_V1_RECORD_HANDLE_NULL;
@@ -15385,7 +15385,10 @@ static int dm2_runtime_missile_move_pool_between_tiles(
     int same_tile;
     uint8_t *raw;
 
-    if (!pools || !dungeon || missile < 0) return 0;
+    if (!pools || !dungeon ||
+        missile == DM2_V1_RECORD_HANDLE_NULL ||
+        missile == DM2_V1_RECORD_HANDLE_END ||
+        dm2_v1_record_handle_pool(missile) != 14) return 0;
     same_tile = source_map == destination_map && source_x == destination_x &&
         source_y == destination_y;
     for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
@@ -15395,7 +15398,7 @@ static int dm2_runtime_missile_move_pool_between_tiles(
 
     cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, source_map, source_x, source_y);
-    for (int steps = 0; cursor >= 0 &&
+    for (int steps = 0; cursor != DM2_V1_RECORD_HANDLE_NULL &&
              cursor != DM2_V1_RECORD_HANDLE_END && steps++ < budget;) {
         int16_t next;
         if (!dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
@@ -15411,14 +15414,15 @@ static int dm2_runtime_missile_move_pool_between_tiles(
 
     cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, destination_map, destination_x, destination_y);
-    for (int steps = 0; cursor >= 0 &&
+    for (int steps = 0; cursor != DM2_V1_RECORD_HANDLE_NULL &&
              cursor != DM2_V1_RECORD_HANDLE_END && steps++ < budget;) {
         int16_t next;
         if (!dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
         destination_prev = cursor;
         cursor = next;
     }
-    if (cursor != DM2_V1_RECORD_HANDLE_END) return 0;
+    if (cursor != DM2_V1_RECORD_HANDLE_END &&
+        cursor != DM2_V1_RECORD_HANDLE_NULL) return 0;
 
     if (source_prev == DM2_V1_RECORD_HANDLE_NULL) {
         if (dm2_v1_dungeon_set_first_thing(dungeon, source_map, source_x,
@@ -15447,19 +15451,102 @@ static int dm2_runtime_missile_move_pool_between_tiles(
         int16_t destination_head = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, destination_map, destination_x, destination_y);
         if (!dm2_v1_record_pool_append_to_list(
-                pools, &destination_head, missile)) return 0;
+                pools, &destination_head, destination_missile)) return 0;
         if (destination_prev == DM2_V1_RECORD_HANDLE_NULL) {
-            if (dm2_v1_dungeon_set_first_thing(
-                    dungeon, destination_map, destination_x, destination_y,
-                    (uint16_t)missile)) return 0;
+            if (cursor == DM2_V1_RECORD_HANDLE_NULL) {
+                int inserted = dm2_v1_dungeon_insert_first_thing_empty_tile(
+                        dungeon, destination_map, destination_x,
+                        destination_y,
+                        (uint16_t)destination_missile);
+                if (inserted != 0) return 0;
+            } else if (dm2_v1_dungeon_set_first_thing(
+                           dungeon, destination_map, destination_x,
+                           destination_y,
+                           (uint16_t)destination_missile) != 0) return 0;
         } else {
             raw = dm2_v1_record_pool_address_mut(pools, destination_prev);
             if (!raw) return 0;
-            dm2_runtime_missile_wr16(pools, raw, (uint16_t)missile);
+            dm2_runtime_missile_wr16(pools, raw,
+                                    (uint16_t)destination_missile);
             raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
                 dungeon, (uint16_t)destination_prev, NULL, NULL, NULL);
-            if (raw) dm2_runtime_missile_wr16(pools, raw, (uint16_t)missile);
+            if (raw) dm2_runtime_missile_wr16(pools, raw,
+                                               (uint16_t)destination_missile);
         }
+    }
+    return 1;
+}
+
+/* SKWINDOS/dm2bye.cpp:3719-3735 scans the prospective tile for a DB15
+ * subtype 0x0e before moving the missile. A malformed chain fails closed. */
+static int dm2_runtime_missile_reflector_at(
+    const DM2_V1_RecordPoolSet *pools, const DM2_V1_DungeonData *dungeon,
+    int map, int x, int y)
+{
+    int budget = 0;
+    int16_t cursor;
+    if (!pools || !dungeon || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return -1;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
+        budget += pools->pools[db].record_count +
+            pools->pools[db].extension_count;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (cursor == DM2_V1_RECORD_HANDLE_NULL) return 0;
+    while (cursor != DM2_V1_RECORD_HANDLE_END && budget-- > 0) {
+        const uint8_t *record;
+        int16_t next;
+        if (cursor == DM2_V1_RECORD_HANDLE_NULL ||
+            !(record = dm2_v1_record_pool_address(pools, cursor)) ||
+            !dm2_v1_record_pool_next_link(pools, cursor, &next)) return -1;
+        if (dm2_v1_record_handle_pool(cursor) == 15 &&
+            pools->pools[15].record_size >= 4 &&
+            (dm2_runtime_missile_rd16(pools, record + 2) & 0x7fu) == 0x0eu)
+            return 1;
+        cursor = next;
+    }
+    return cursor == DM2_V1_RECORD_HANDLE_END ? 0 : -1;
+}
+
+/* SKWINDOS/dm2bye.cpp:3739-3773 cuts a reflected DB14 and appends it
+ * to the same tile with a rotated ObjectID direction. */
+static int dm2_runtime_missile_reorient_on_tile(
+    DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int16_t missile, int16_t reoriented)
+{
+    int16_t head, tail = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t cursor;
+    int budget = 0;
+    uint8_t *raw;
+
+    if (!pools || !dungeon ||
+        !dm2_runtime_missile_move_pool_between_tiles(
+            pools, dungeon, map, x, y, map, x, y, missile, missile))
+        return 0;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
+        budget += pools->pools[db].record_count +
+            pools->pools[db].extension_count;
+    head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    cursor = head;
+    while (cursor != DM2_V1_RECORD_HANDLE_END && budget-- > 0) {
+        int16_t next;
+        if (cursor == DM2_V1_RECORD_HANDLE_NULL ||
+            !dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
+        tail = cursor;
+        cursor = next;
+    }
+    if (cursor != DM2_V1_RECORD_HANDLE_END ||
+        !dm2_v1_record_pool_append_to_list(pools, &head, reoriented))
+        return 0;
+    if (tail == DM2_V1_RECORD_HANDLE_NULL) {
+        if (dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
+                                           (uint16_t)head) != 0)
+            return 0;
+    } else {
+        raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)tail, NULL, NULL, NULL);
+        if (raw) dm2_runtime_missile_wr16(pools, raw,
+                                           (uint16_t)reoriented);
     }
     return 1;
 }
@@ -15528,6 +15615,7 @@ static int dm2_runtime_step_missile_timer(
     uint8_t record_energy;
     int move_dir;
     int record_direction;
+    int reflector_ahead = 0;
     int next_x, next_y;
     int cloned = 0;
     int caii_cloned = 0;
@@ -15564,6 +15652,20 @@ static int dm2_runtime_step_missile_timer(
      * timer direction before any teleporter adjustment below. */
     move_dir = (int)((packed_b >> 10) & 0x3u);
     record_direction = (int)(((uint16_t)missile >> 14) & 0x3u);
+    if (record_direction == move_dir ||
+        record_direction == ((move_dir + 1) & 3)) {
+        static const int missile_dx[4] = {0, 1, 0, -1};
+        static const int missile_dy[4] = {-1, 0, 1, 0};
+        int probe_x = x + missile_dx[move_dir];
+        int probe_y = y + missile_dy[move_dir];
+        if (probe_x >= 0 && probe_y >= 0 &&
+            probe_x < dungeon->level_widths[map] &&
+            probe_y < dungeon->level_heights[map]) {
+            reflector_ahead = dm2_runtime_missile_reflector_at(
+                &rt->record_pools, dungeon, map, probe_x, probe_y);
+            if (reflector_ahead < 0) goto missile_reject;
+        }
+    }
 
     dungeon_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         dungeon, (uint16_t)missile, NULL, NULL, &size_dungeon);
@@ -15578,7 +15680,8 @@ static int dm2_runtime_step_missile_timer(
      * the party cell therefore has no creature at (x,y), but must still
      * enter the same ATTACK_CREATURE owner when the next cell contains a
      * DB4 creature. */
-    if (creature == DM2_V1_RECORD_HANDLE_NULL && timer->type != 0x1du) {
+    if (creature == DM2_V1_RECORD_HANDLE_NULL && timer->type != 0x1du &&
+        !reflector_ahead) {
         static const int missile_dx[4] = { 0, 1, 0, -1 };
         static const int missile_dy[4] = { -1, 0, 1, 0 };
         int next_dir = (int)((packed_b >> 10) & 0x3u);
@@ -15769,7 +15872,8 @@ static int dm2_runtime_step_missile_timer(
         for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
             budget += rt->record_pools.pools[db].record_count +
                 rt->record_pools.pools[db].extension_count;
-        while (cursor != DM2_V1_RECORD_HANDLE_END && cursor >= 0 &&
+        while (cursor != DM2_V1_RECORD_HANDLE_END &&
+               cursor != DM2_V1_RECORD_HANDLE_NULL &&
                steps++ < budget) {
             int16_t next;
             if (cursor == missile) found = 1;
@@ -15799,7 +15903,7 @@ static int dm2_runtime_step_missile_timer(
     if ((uint16_t)record_energy <= energy_step) {
         if (!dm2_runtime_missile_move_pool_between_tiles(
                 &rt->record_pools, dungeon, map, x, y,
-                map, x, y, missile))
+                map, x, y, missile, missile))
             goto missile_rollback;
         record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
         if (!record) goto missile_rollback;
@@ -15832,6 +15936,26 @@ static int dm2_runtime_step_missile_timer(
                 int teleporter_y = -1;
                 int16_t teleporter_missile = missile;
                 int teleporter_route = 0;
+                const int candidate_x = next_x;
+                const int candidate_y = next_y;
+                if (reflector_ahead) {
+                    int old_direction = move_dir;
+                    record_direction = ((old_direction & 1) !=
+                                        (record_direction & 1))
+                        ? (record_direction + 1) & 3
+                        : (record_direction + 3) & 3;
+                    teleporter_missile = (int16_t)(
+                        ((uint16_t)missile & 0x3fffu) |
+                        ((uint16_t)record_direction << 14));
+                    if (!dm2_runtime_missile_reorient_on_tile(
+                            &rt->record_pools, dungeon, map, x, y,
+                            missile, teleporter_missile))
+                        goto missile_rollback;
+                    missile = teleporter_missile;
+                    move_dir = (old_direction + 2) & 3;
+                    next_x = x;
+                    next_y = y;
+                } else {
                 if (next_x >= 0 && next_y >= 0 &&
                     next_x < dungeon->level_widths[map] &&
                     next_y < dungeon->level_heights[map]) {
@@ -15867,21 +15991,38 @@ static int dm2_runtime_step_missile_timer(
                     packed_b = (uint16_t)((packed_b & ~0x3ffu) |
                         (uint16_t)next_x | ((uint16_t)next_y << 5) |
                         (uint16_t)(move_dir << 10));
-                } else if (next_x >= 0 && next_y >= 0 &&
-                           next_x < dungeon->level_widths[map] &&
-                           next_y < dungeon->level_heights[map] &&
+                } else if (candidate_x >= 0 && candidate_y >= 0 &&
+                           candidate_x < dungeon->level_widths[map] &&
+                           candidate_y < dungeon->level_heights[map] &&
                            dm2_runtime_missile_is_plain_passage(
-                               dungeon, map, next_x, next_y) &&
+                               dungeon, map, candidate_x, candidate_y) &&
                            (nonmaterial_pass_through ||
                             dm2_v1_get_creature_at(
-                                &rt->record_pools, dungeon, map, next_x, next_y) ==
+                                &rt->record_pools, dungeon, map,
+                                candidate_x, candidate_y) ==
                                 DM2_V1_RECORD_HANDLE_NULL)) {
+                /* SKWINDOS/dm2bye.cpp:3746-3760 rotates ObjectID by one
+                 * quarter turn on each admitted forward step. The timer
+                 * travel direction remains separate. */
+                int next_record_direction = ((move_dir & 1) !=
+                                             (record_direction & 1))
+                    ? (record_direction + 1) & 3
+                    : (record_direction + 3) & 3;
+                int16_t next_missile = (int16_t)(
+                    ((uint16_t)missile & 0x3fffu) |
+                    ((uint16_t)next_record_direction << 14));
                 if (!dm2_runtime_missile_move_pool_between_tiles(
                         &rt->record_pools, dungeon, map, x, y,
-                        map, next_x, next_y, missile))
+                        map, candidate_x, candidate_y,
+                        missile, next_missile))
                     goto missile_rollback;
+                missile = next_missile;
+                record_direction = next_record_direction;
+                next_x = candidate_x;
+                next_y = candidate_y;
                 packed_b = (uint16_t)((packed_b & ~0x3ffu) |
                     (uint16_t)next_x | ((uint16_t)next_y << 5));
+                }
                 }
             }
             /* c_tim_proc.cpp:3593-3665 updates the source DB14 timer slot

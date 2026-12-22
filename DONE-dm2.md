@@ -3469,8 +3469,22 @@ mana debit, survival before expiry, timer dispatch and removal at expiry.
 two shared ownership defects: a restored CAII index could cancel an unrelated
 new timer ticket, and a dynamic DB15 slot could be confused with a stale raw
 archive record at the same index. The adjacent CAII and cloud unit tests pass.
-This establishes one DOS saved-session lifecycle, not spell-bounce behavior or
-parity on other editions.
+This establishes one DOS saved-session lifecycle, not parity on other editions.
+
+## DOS Spell Reflector missile bounce
+
+`SKWINDOS/dm2bye.cpp:3712-3773` checks the next tile's DB15 subtype
+`0x0e` before moving a DB14 missile. It reverses the timer's travel
+direction, keeps the missile on its source tile, rotates its ObjectID and
+queues the next step. The live owner now follows this path and admits signed
+ObjectIDs and an empty destination root. It also retains the forward-step
+coordinates and source ObjectID rotation for the following ordinary move.
+The authentic DOS SKSAVE3.bak fixture casts a reflector at map 34 `(5,4)`
+and a Fireball from `(5,5)`. It verifies the reversal, record-chain handle,
+energy survival, unchanged creature HP/pending damage, the next step to
+`(5,6)` and its pool/raw tile-chain mirror. The fixture strengthens one
+hero's stats and repositions the party in memory; it is not a matched
+original-executable trace or cross-platform parity proof.
 
 ## DOS GEN2 sound caller argument audit
 

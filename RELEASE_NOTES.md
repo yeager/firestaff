@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
 - Match the first Atari CSB Champion Mirror candidate frame to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
 - Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
