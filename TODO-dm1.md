@@ -7647,11 +7647,12 @@ box as `PANEL.C F0354` does. The original status portrait box matches all
 928 RGB pixels. The candidate name was four rows too low in the prior
 Firestaff frame and has been moved to the original C553 glyph row. Full C040
 pixel parity remains open. A fresh same-phase Firestaff capture after the text
-baseline fixes differs from the original at 412/64,000 RGB pixels, including
-242/30,464 in the viewport. The name, lower status text, portrait and C040
-panel regions match exactly. Remaining differences are 210 pixels in the
-inventory slots, 121 in the upper HUD, 15 in the spell controls, 34 in the
-action controls, and 32 elsewhere. A local original-media diagnostic confirms
+baseline and selected-status-box fill fixes differs from the original at
+291/64,000 RGB pixels, including 242/30,464 in the viewport. The name,
+lower status text, complete top row, portrait and C040 panel regions match
+exactly. Remaining differences are 210 pixels in the inventory slots, 15 in
+the spell controls, 34 in the action controls, and 32 elsewhere. A local
+original-media diagnostic confirms
 all four mirror-square objects are staged in the candidate inventory: source
 things `a802`, `9827`, `9826` and `9828` occupy slots 1–4. The remaining
 slot pixels therefore need an icon composition comparison, including the
@@ -7666,7 +7667,7 @@ applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
 against the original source object and atlas selection.
 The confirmed DOS capture is retained locally under
 `.codex-scratch/dm1-c040-recapture-followup-20261222/`; the matching
-Firestaff frame is in `.codex-scratch/dm1-c040-labels-20261222/`.
+Firestaff frame is in `.codex-scratch/dm1-c040-status-fill-20261222/`.
 Original media and screenshots remain outside the repository. Compare the
 remaining slot art and HUD details against `image0004-raw.png` before
 claiming parity.

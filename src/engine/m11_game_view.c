@@ -96219,6 +96219,11 @@ static int m11_draw_dm1_v1_top_row_receipt(
             selected < CHAMPION_MAX_PARTY &&
             state->world.party.champions[selected].present &&
             state->world.party.champions[selected].hp.current > 0) {
+            /* CHAMDRAW.C F0292:771-812 fills C151+selected with C12 before
+             * F0354 paints M516's portrait. The status bars to its right
+             * are already composed by the top-row receipt above. */
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          selected * 69, 0, 43, 29, M11_COLOR_DARK_GRAY);
             (void)m11_draw_saved_champion_portrait_pc34(
                 &state->world.party.champions[selected], framebuffer,
                 framebufferWidth, framebufferHeight,

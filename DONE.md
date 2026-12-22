@@ -2722,6 +2722,14 @@ lower status text, portrait and C040 panel pixel for pixel. The complete
 builds and both focused authentic PC34 mirror equipment and HoC viewport
 CTests pass.
 
+ReDMCSB `CHAMDRAW.C F0292:771-812` clears the selected C151 status box
+before drawing its saved portrait. Firestaff now clears the portrait's
+non-bar portion with C12 at that point in the top-row composition. The
+new original-media C040 comparison matches the entire top row at all
+10,560 RGB pixels; the complete 320x200 frame differs at 291 pixels. The
+local build and focused authentic PC34 mirror equipment and HoC viewport
+CTests pass. Remaining inventory-slot and right-side HUD pixels are open.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
