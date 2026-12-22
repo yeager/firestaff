@@ -31,9 +31,11 @@ int main(void){
     Dm1ModernTexture texture={0};
     DM1_V22_RealArtRuntimeGate_PC34 gate={0};
     FILE *file;
+    int baseLength;
     CHECK(getcwd(cwd,sizeof(cwd))!=NULL);
-    CHECK(snprintf(base,sizeof(base),"%s/.dm1-modern-reviewed-XXXXXX",cwd)>0);
-    CHECK(mkdtemp(base)!=NULL);
+    baseLength=snprintf(base,sizeof(base),"%s/.dm1-modern-reviewed-%ld",cwd,(long)getpid());
+    CHECK(baseLength>0&&(size_t)baseLength<sizeof(base));
+    CHECK(mkdir(base,0700)==0);
     snprintf(path,sizeof(path),"%s/data",base);CHECK(mkdir(path,0700)==0);
     snprintf(data,sizeof(data),"%s/data/dm1",base);CHECK(mkdir(data,0700)==0);
     snprintf(path,sizeof(path),"%s/assets",base);CHECK(mkdir(path,0700)==0);
