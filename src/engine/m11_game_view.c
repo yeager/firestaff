@@ -7230,6 +7230,11 @@ static int m11_csb_atari_st_draw_spell_area(
         unsigned living_mask = 0;
         for (int index = 0; index < profile->runtime.party_state.ChampionCount &&
                             index < CSB_V1_MAX_CHAMPIONS; ++index) {
+            /* REVIVE.C F0280:273-286 admits the candidate into party
+             * storage, but redraws F0394's spell tabs only for the first
+             * champion. Later candidates do not receive a live tab. */
+            if (profile->runtime.candidate_champion_ordinal == index + 1)
+                continue;
             if (profile->runtime.party_state.Champions[index].CurrentHealth > 0)
                 living_mask |= 1u << index;
         }

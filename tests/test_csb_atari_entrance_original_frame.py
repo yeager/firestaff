@@ -557,14 +557,12 @@ def main() -> int:
         raise AssertionError(
             f"Atari second Mirror approach RGB hash {digest} != Hatari frame")
     # F0280 admits Dema as candidate while F0456 hatches Toadrot's
-    # existing spell controls. The independent emulator cursor and a
-    # 12x7 spell glyph differ; all other candidate pixels match.
+    # existing spell controls. Only the independent cursor pose differs.
     second_candidate = capture_rgb(
         executable, media, scratch, 0,
         second_mirror + ",move:336:240,wait20,click:336:240,wait20",
         "inactive", "10,8,0")
-    digest = masked_regions_sha256(
-        second_candidate, (111, 81, 121, 102), (280, 42, 292, 49))
+    digest = masked_regions_sha256(second_candidate, (111, 81, 121, 102))
     if digest != "2ef7ab955e5e81ee1981cbe685840fc1c7868620aae553501426ded1406aaa75":
         raise AssertionError(
             f"Atari second Mirror candidate masked RGB hash {digest} "

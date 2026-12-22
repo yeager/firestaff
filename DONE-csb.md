@@ -7289,8 +7289,15 @@ Opening that Mirror presents Dema. ReDMCSB `REVIVE.C:F0280` retains the
 first champion's spell controls before `STARTUP2.C:F0456` hatches them. The
 native candidate renderer previously cleared those controls as it does
 for a party with no champion. It now clears only for that first candidate.
-The original-STX comparison changed from 449 to 123 differing pixels; 81
-are the independent pointer position and 42 form one 12x7 spell glyph.
-Every other candidate pixel matches Hatari under those two explicit masks.
+That reduced the original-STX comparison from 449 to 123 differing pixels.
 The original-media entrance regression passes, including the first Mirror
 checkpoints and the second candidate.
+
+ReDMCSB `REVIVE.C:F0280:273-286` adds a later candidate to party storage
+without refreshing the spell caster tabs. The native renderer had marked
+the second candidate's tab as live, leaving 42 cyan pixels at x280-291,
+y42-48. Excluding the active candidate from the tab mask makes the Dema
+frame match Hatari everywhere outside the independent 10x21 pointer pose.
+The focused original-media capture has 81 differing pointer pixels and a
+matching masked full-frame SHA-256
+`2ef7ab955e5e81ee1981cbe685840fc1c7868620aae553501426ded1406aaa75`.
