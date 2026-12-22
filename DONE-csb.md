@@ -6610,8 +6610,15 @@ including both hands and the pointer. The original-media regression checks
 the full frame hash. A forward command at the front mirror keeps that same
 frame, and the next right turn matches a stable original Hatari dungeon
 frame at all 64,000 RGB pixels. One forward step into the newly faced
-corridor also matches Hatari at all 64,000 RGB pixels. Reincarnate, Cancel
-and farther dungeon movement remain open.
+corridor also matches Hatari at all 64,000 RGB pixels. A single longer
+Hatari session captured four further forward steps, each matching the native
+original-STX frame at all 64,000 RGB pixels. Their raw RGB SHA-256 values,
+in order, were `087d50a3f1ca354467e6d8ae3d0ea4d4a041008894cf4a6ef15123d1ed82ea6b`,
+`04357d24f67079a732ef5ac3da7e5fa2d8440578e76c88f87ba7cb1ec5ac4bf5`,
+`347b4a81f92d8720a52354d34734ecb3140b542caad3533b55fc6074346cc755`,
+and `5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593`.
+The original-media regression retains the farthest step and passes with the
+current native renderer. Reincarnate, Cancel and later dungeon routes remain open.
 ## Atari Champion Mirror Reincarnate form
 
 ReDMCSB `REVIVE.C` F0281 clears the inventory name strip, overlays
