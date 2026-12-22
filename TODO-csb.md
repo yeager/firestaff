@@ -3373,7 +3373,11 @@ parity.
 
 The C027 Reincarnate form matches a stable Hatari frame outside a 21x29
 pointer mask. Align the emulated mouse position to verify the whole frame,
-then compare title edits and more name lengths against original
+then compare longer title edits and more name lengths against original
 Hatari behavior. Cancel's dungeon surface also matches outside the two
 pointer positions in the current synthetic capture; capture one matched
 pointer pose before adding a full-frame regression.
+The native boot-probe `key:return` token did not move this form to the
+title field, while the C027 on-screen title control did; check the
+scripted SDL key route against a live keyboard event before attributing
+this to gameplay input.

@@ -37,6 +37,7 @@ EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d4240279
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
+EXPECTED_RENAME_TITLE_T_MASKED_SHA256 = "5bebb87b5f1f2285d415858ae90dfed2c1060d7098ad61743f05b54b40bba06f"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -288,6 +289,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename OK RGB hash outside pointer {digest} != Hatari "
             f"{EXPECTED_RENAME_OK_MASKED_SHA256}")
+    # F0281 moves from name to title on Return. The original captured
+    # Atari Return and T scancodes; the native path clicks the matching
+    # C027 title control and T key. Mask the differing mouse positions.
+    titled = capture_rgb(executable, media, scratch, 0,
+                         front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:630:390,wait20,click:570:390,wait20",
+                         "inactive")
+    digest = masked_pointer_sha256(titled, (184, 107, 216, 149))
+    if digest != EXPECTED_RENAME_TITLE_T_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename title RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 

@@ -6625,5 +6625,7 @@ form surface. Hatari `AT` and then Backspace also match the native C027
 on-screen controls outside their synthetic pointer regions. These checks
 cover a second glyph, cursor advance and erasure. Selecting OK after `A`
 returns to the dungeon in both versions, matching every RGB pixel outside
-the 23x24 hand-pointer rectangle. Title edits and exact pointer placement
-remain open.
+the 23x24 hand-pointer rectangle. Hatari Enter followed by title `T`
+also matches the native C027 title-control and `T` clicks outside the
+synthetic pointer region. Exact pointer placement and later edits remain
+open.
