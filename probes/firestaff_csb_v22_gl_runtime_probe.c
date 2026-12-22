@@ -1,6 +1,7 @@
 /* Focused original-media smoke test for the reusable CSB V2.2 GL renderer.
  * This is a separate GPU viewport, not an M11 gameplay integration. */
 #include <SDL3/SDL.h>
+#include <GL/gl.h>
 
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
@@ -81,6 +82,13 @@ static int write_capture(const char *path, const uint8_t *rgba)
     return fclose(file) == 0;
 }
 
+static int compare_milliseconds(const void *left, const void *right)
+{
+    double a = *(const double *)left;
+    double b = *(const double *)right;
+    return (a > b) - (a < b);
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_DungeonData dungeon;
@@ -108,9 +116,10 @@ int main(int argc, char **argv)
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
+    int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int ok = 0;
     if (argc != 4 && argc != 5 && argc != 6) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm]]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm] | --bench]\n",
               stderr);
         return 2;
     }
@@ -171,7 +180,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 ? argv[4] : NULL, first)) goto cleanup;
+        !write_capture(argc >= 5 && !bench ? argv[4] : NULL, first))
+        goto cleanup;
     runtime->party_x = 9;
     runtime->party_y = 0;
     runtime->party_dir = 2;
@@ -296,6 +306,27 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
+    if (bench) {
+        double milliseconds[120];
+        uint64_t frequency = SDL_GetPerformanceFrequency();
+        int frame;
+        for (frame = -20; frame < 120; ++frame) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                           initial_palette, view_projection,
+                                           second, pixels, WIDTH * 4,
+                                           &viewport_quads)) goto cleanup;
+            if (frame >= 0)
+                milliseconds[frame] =
+                    (double)(SDL_GetPerformanceCounter() - start) *
+                    1000.0 / (double)frequency;
+        }
+        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+              compare_milliseconds);
+        printf("CSB V2.2 viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+               milliseconds[60], milliseconds[114],
+               (const char *)glGetString(GL_RENDERER));
+    }
     printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu viewport=door/entrance/palette/invalid restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed);

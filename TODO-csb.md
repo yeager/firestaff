@@ -3611,3 +3611,6 @@ The CSB-only GL viewport session consumes current runtime pose and retained
 graphics but needs an M11-owned GL context, palette trigger and composition
 path. Verify movement, clicks and mode switches in actual gameplay before
 admitting it as the V2.2 renderer.
+The optional offscreen benchmark covers one static original F31 door view
+with synchronous readback. Measure moving scenes, palette updates, complete
+geometry/effects and M11 composition before assigning a real-time budget.

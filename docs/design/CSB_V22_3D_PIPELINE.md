@@ -244,6 +244,14 @@ change updates and restores the frame, and an invalid palette leaves the
 output and quad count unchanged. It still needs an M11-owned GL context,
 presentation surface, live palette trigger and lifecycle integration;
 objects and creatures remain unmeshed.
+The original-media viewport probe can also run `--bench`, which warms twenty
+frames and times 120 steady closed-door frames including source-scene build,
+GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi
+Raphael/Mendocino renderer, the English run measured p50 0.882 ms and p95
+1.057 ms; Japanese measured p50 0.873 ms and p95 0.898 ms. This is a narrow
+single-view GPU diagnostic. It does not measure M11 composition, camera
+movement, palette refresh, missing actors, post-processing beyond the
+current passes or sustained gameplay; those remain performance gates.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

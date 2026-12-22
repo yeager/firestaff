@@ -7736,3 +7736,13 @@ quads to 60 entrance quads on movement, refresh and restore a synthetic
 valid palette change, and reject an invalid palette without changing the
 output or quad count. This is a ready CSB-only GPU session API, not an M11
 presentation connection or a playable 3D mode.
+
+## V2.2 original-media viewport timing probe
+
+The viewport probe now has an optional `--bench` mode. After twenty warmup
+frames, it times 120 source-scene build, GL draw and synchronous 640x400
+readback frames on the authentic F31 closed-door view. Local Mesa radeonsi
+Raphael/Mendocino runs measured English p50/p95 0.882/1.057 ms and Japanese
+0.873/0.898 ms. This establishes only the steady diagnostic cost of that
+scene on this renderer, not complete-game frame time, M11 composition or a
+performance budget for missing geometry and effects.
