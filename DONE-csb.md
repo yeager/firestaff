@@ -6608,3 +6608,13 @@ hotspot. A stable Hatari frame after releasing the C040 click and choosing
 Resurrect matches the native original-STX frame at all 64,000 RGB pixels,
 including both hands and the pointer. The original-media regression checks
 the full frame hash. Reincarnate, Cancel and later gameplay remain open.
+## Atari Champion Mirror Reincarnate form
+
+ReDMCSB `REVIVE.C` F0281 clears the inventory name strip, overlays
+original C027 with C04 transparency, prints its guides and starts the
+gold cursor. The Atari renderer now presents this form after C161. A
+stable original-STX Hatari capture and the native Reincarnate capture
+match at all 63,391 RGB pixels outside the pointer rectangle
+x=184..204, y=107..135. The original-media regression checks that
+masked hash. The 99 differing pixels are within that pointer area;
+its synthetic placement, typing, confirmation and later frames remain open.

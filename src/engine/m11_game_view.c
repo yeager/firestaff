@@ -7120,6 +7120,10 @@ static int m11_csb_draw_atari_st_champion_identity(
 
         if (!champion->present) continue;
         m11_format_champion_name(champion->name, name, sizeof(name));
+        /* REVIVE.C F0281 clears the inventory name/title before C027.
+         * The runtime party snapshot still retains the old identity. */
+        if (state->candidateMirrorRenameActive && state->inventoryPanelActive &&
+            index == m11_inventory_champion_index(state)) continue;
         if (champion->hp.current == 0u) {
             const M11_AssetSlot *dead_box = M11_AssetLoader_Load(
                 (M11_AssetLoader *)&state->assetLoader, 8u);
@@ -7814,6 +7818,44 @@ static int m11_csb_present_atari_st_runtime_hud(
                 if (color != 6u)
                     candidate[(85 + panel_y) * 320 + 80 + panel_x] = color;
             }
+    }
+    if (state->candidateMirrorRenameActive) {
+        const uint8_t *panel = NULL;
+        const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
+            &state->candidateMirrorRename;
+        int panel_width = 0, panel_height = 0;
+        /* REVIVE.C F0281 clears the inventory name/title, blits C027
+         * over G0032 with C04 transparent, then prints the two guides
+         * and the current cursor through the Atari F0052/F0040 font. */
+        if (!m11_csb_csbwin_hud_source_resolver(
+                state, 27u, &panel, &panel_width, &panel_height) ||
+            !panel || panel_width != 144 || panel_height != 73 ||
+            !state->originalFontAvailable ||
+            !M11_Font_IsLoaded(&state->originalFont)) return 0;
+        for (int clear_y = 36; clear_y <= 41; ++clear_y)
+            memset(candidate + clear_y * 320 + 3, 12, 168u);
+        for (int panel_y = 0; panel_y < 73; ++panel_y)
+            for (int panel_x = 0; panel_x < 144; ++panel_x) {
+                const uint8_t color = panel[panel_y * 144 + panel_x];
+                if (color != 4u)
+                    candidate[(85 + panel_y) * 320 + 80 + panel_x] = color;
+            }
+        m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+            177, 87, "_______", 13u, 12u);
+        m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+            105, 105, "___________________", 13u, 12u);
+        if (rename->name[0])
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                177, 87, rename->name, 13u, 12u);
+        if (rename->title[0])
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                105, 105, rename->title, 13u, 12u);
+        if (!(rename->fieldMode ==
+                  DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT &&
+              rename->characterIndex >=
+                  DM1_V1_RESURRECTION_RENAME_UI_TITLE_MAX_PC34_COMPAT))
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                rename->cursorX, rename->cursorY - 4, "_", 9u, 12u);
     }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
@@ -85858,8 +85900,10 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
     /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
      * opens the candidate C040 panel after a mirror click. */
-    if (s->candidateMirrorPanelActive) type = CSB_ST_CURSOR_ARROW;
-    if (s->candidateMirrorPanelActive || p->runtime.champion_count > 0) {
+    if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
+        type = CSB_ST_CURSOR_ARROW;
+    if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive ||
+        p->runtime.champion_count > 0) {
         /* F0456 restores the arrow, and F0073 subsequently selects the
          * hand over the dungeon. Hatari's Atari hotspot places both
          * raster shapes left/down of the host event after admission. */

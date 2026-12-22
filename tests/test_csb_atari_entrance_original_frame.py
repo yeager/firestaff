@@ -32,12 +32,22 @@ EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d932
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
+EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
     region = b"".join(rgb[(y * 320 + left) * 3:(y * 320 + right) * 3]
                       for y in range(top, bottom))
     return hashlib.sha256(region).hexdigest()
+
+
+def masked_pointer_sha256(rgb: bytes, left: int, top: int,
+                          right: int, bottom: int) -> str:
+    masked = bytearray(rgb)
+    for y in range(top, bottom):
+        masked[(y * 320 + left) * 3:(y * 320 + right) * 3] = \
+            b"\x00" * ((right - left) * 3)
+    return hashlib.sha256(masked).hexdigest()
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -220,7 +230,18 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
-    print("Atari Entrance, Mirror candidate and Resurrect frames match Hatari")
+    # REVIVE.C F0281 presents C027 and clears the old name/title. The
+    # Hatari SDL injection and native script place their cursors a few
+    # pixels apart here; all other 63,391 RGB pixels must match.
+    rename = capture_rgb(executable, media, scratch, 0,
+                         front_mirror + ",click:336:240,wait20,click:570:345,wait100",
+                         "inactive")
+    digest = masked_pointer_sha256(rename, 184, 107, 205, 136)
+    if digest != EXPECTED_REINCARNATE_RENAME_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename RGB hash outside pointer {digest} != Hatari "
+            f"{EXPECTED_REINCARNATE_RENAME_MASKED_SHA256}")
+    print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 
 

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Present the Atari CSB Reincarnate C027 name form with its original art and source text; its first frame matches Hatari outside the synthetic pointer position.
 - Match the first Atari CSB Champion Mirror Resurrect result to Hatari at all 64,000 RGB pixels, including native status hand slots and the post-admission pointer.
 - Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
 - Match the first Atari CSB Champion Mirror candidate frame to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
