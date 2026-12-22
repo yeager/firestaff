@@ -100,11 +100,12 @@ int main(int argc, char **argv)
     size_t graphics_size = 0, executable_size = 0;
     size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
     size_t atmosphere_changed = 0;
+    size_t exposure_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int ok = 0;
-    if (argc != 4 && argc != 5) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [capture.ppm]\n",
+    if (argc != 4 && argc != 5 && argc != 6) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm]]\n",
               stderr);
         return 2;
     }
@@ -146,7 +147,8 @@ int main(int argc, char **argv)
             &renderer, WIDTH, HEIGHT, material->albedo_rgba,
             sizeof(material->albedo_rgba), material->detail_rgba,
             sizeof(material->detail_rgba), environment,
-            CSB_V22_ENV_FLOATS)) goto cleanup;
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_set_exposure(&renderer, 1.0f)) goto cleanup;
     factor = 1.0f / tanf(1.57079632679f * 0.5f);
     view_projection[0] = factor * HEIGHT / WIDTH;
     view_projection[5] = factor;
@@ -161,7 +163,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc == 5 ? argv[4] : NULL, first)) goto cleanup;
+        !write_capture(argc >= 5 ? argv[4] : NULL, first)) goto cleanup;
     runtime->party_x = 9;
     runtime->party_y = 0;
     runtime->party_dir = 2;
@@ -226,9 +228,24 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu restored=yes\n",
+    if (csb_v22_gl_renderer_set_exposure(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        !write_capture(argc == 6 ? argv[5] : NULL, second)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        exposure_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (exposure_changed < 1000u ||
+        !csb_v22_gl_renderer_set_exposure(&renderer, 1.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
-           atmosphere_changed);
+           atmosphere_changed, exposure_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",

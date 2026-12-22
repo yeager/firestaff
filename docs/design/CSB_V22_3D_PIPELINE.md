@@ -222,6 +222,16 @@ frame change, and setting density back to zero restores the reference frame
 exactly. This verifies a consistent scene-linear atmospheric path on the
 admitted mesh, not physical scattering, calibrated fog, live M11 presentation
 or coverage of objects and creatures that lack meshes.
+The display pass now has a bounded exposure control before the filmic curve.
+The isolated renderer defaults to 0.45 for the bright original F31 D1C
+source material, while the probe explicitly selects 1.0 to retain its
+pixel-identical legacy diagnostic reference. In both language editions,
+changing 1.0 to 0.45 changes all 256,000 display pixels; restoring 1.0
+restores the original frame exactly. On the English door frame, mean RGB
+falls from 195.0 to 151.0, and pixels with mean RGB at least 240 fall from
+5,423 to zero. The lower-exposure capture was visually inspected. This is a
+reviewable diagnostic default, not a calibrated scene exposure across maps or
+a live M11 presentation result.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

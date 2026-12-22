@@ -13,6 +13,7 @@
 typedef struct CSB_V22_GLState {
     int width, height;
     float atmosphere_density;
+    float exposure;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment;
@@ -86,7 +87,8 @@ static const char display_vertex_source[] =
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
+    "uniform float exposure;\n"
+    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb*exposure;\n"
     "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
     "(radiance*(2.43*radiance+0.59)+0.14);\n"
     "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
@@ -183,6 +185,7 @@ int csb_v22_gl_renderer_create(
     renderer->state = state;
     state->width = width;
     state->height = height;
+    state->exposure = 0.45f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
@@ -311,6 +314,16 @@ int csb_v22_gl_renderer_set_atmosphere(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_exposure(
+    CSB_V22_GLRenderer *renderer, float exposure)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(exposure) || exposure < 0.1f || exposure > 4.0f) return 0;
+    state->exposure = exposure;
+    return 1;
+}
+
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const float view_projection[16], uint8_t *output_rgba,
@@ -364,6 +377,8 @@ int csb_v22_gl_renderer_draw(
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->hdr_color);
     glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
+    glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
+                state->exposure);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glReadPixels(0, 0, state->width, state->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, state->readback);

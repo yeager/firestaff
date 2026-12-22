@@ -32,6 +32,10 @@ int csb_v22_gl_renderer_update_materials(
 int csb_v22_gl_renderer_set_atmosphere(
     CSB_V22_GLRenderer *renderer, float density);
 
+/* Linear exposure multiplier before the filmic display curve. */
+int csb_v22_gl_renderer_set_exposure(
+    CSB_V22_GLRenderer *renderer, float exposure);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

@@ -3605,3 +3605,5 @@ be driven by actual F31 palette changes in M11 and measured during live play.
 The offscreen atmosphere path uses a source-image environment color and
 synthetic density. Calibrate distance and scattering with reviewed scenes,
 then verify live camera motion and frame-time cost before admission.
+The isolated filmic exposure default was reviewed only on the F31 D1C door
+scene. Review it across authentic maps and light levels when live V2.2 runs.

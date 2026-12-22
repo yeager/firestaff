@@ -7713,3 +7713,14 @@ restores the original frame exactly. The source images supply the color, but
 the density and single-sample scattering approximation are V2.2 choices.
 Physical calibration, moving camera verification, missing object/creature
 meshes and live M11 integration remain open.
+
+## V2.2 filmic exposure control
+
+The isolated renderer applies a bounded linear exposure before the existing
+filmic curve and defaults to 0.45. Its original-media probe uses 1.0 for the
+legacy pixel-identical reference, then tests 0.45 and restores 1.0. English
+and Japanese door frames each change all 256,000 pixels at 0.45 and return
+exactly to the reference at 1.0. English mean RGB falls from 195.0 to 151.0;
+pixels with mean RGB at least 240 fall from 5,423 to zero. The lower-exposure
+capture was inspected. Other maps, live light changes, perceptual review and
+frame-time cost remain open.
