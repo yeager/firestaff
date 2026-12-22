@@ -2765,6 +2765,13 @@ water 1534, both within `REVIVE.C F0280`'s 1500–1755 range; the trace was
 removed. The local build and focused food/water panel CTest pass. The
 remaining bar lengths and status pixels require a matched RNG/state capture.
 
+`PANEL.C F0355` initially retains C017's embedded eye; `F0352/F0353`
+substitute C203/C202 only after an eye press or release. The PC34 inventory
+now preserves that initial pixel and records the release blit separately.
+The CHANI portrait-click frame difference falls from 114 to 113/64,000 RGB
+pixels. The local build, focused eye material/route checks and original-media
+capture pass. Other eye sequences still need matched original frames.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's

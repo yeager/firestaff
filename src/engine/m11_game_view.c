@@ -86193,6 +86193,11 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     if (!state || !state->v1EyePressActive) return 0;
     state->v1EyePressActive = 0;
     state->dm1EyeLookingIcon=0;
+    if (m11_dm1_english_input_identity(state)) {
+        /* PANEL.C F0353:2178 blits C202 only after an actual eye release.
+         * Preserve C017's embedded eye before the first press. */
+        state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -98678,13 +98683,14 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     }
 
     if (!state->showDebugHUD && !showCandidatePanel &&
+        state->dm1EyeLookingIcon != 0 &&
         m11_dm1_english_input_identity(state)) {
         /* PANEL.C F0352:2151 writes C203 after Delay(8); F0353:2178
-         * restores C202. F0355's candidate C017 retains its embedded eye
-         * until that release event. C546 is viewport-local (12,13). */
+         * restores C202. F0355's C017 retains its embedded eye until
+         * that release event. C546 is viewport-local (12,13). */
         (void)m11_draw_dm_object_icon_index(state,framebuffer,
             framebufferWidth,framebufferHeight,
-            state->dm1EyeLookingIcon ? 203 : 202,
+            state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED ? 202 : 203,
             M11_VIEWPORT_X+12,M11_VIEWPORT_Y+13,0);
     }
 

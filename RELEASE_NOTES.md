@@ -3,6 +3,7 @@
 - Match one same-phase DM1 PC 3.4 mirror candidate C040 frame against the original DOS capture at all 64,000 RGB pixels, including empty inventory slots and the action and spell controls.
 - Match the following DM1 PC 3.4 resurrection frame, including its source message and status hand boxes, against the original DOS capture at all 64,000 RGB pixels.
 - Align the DM1 PC 3.4 inventory food and water bar zones with the original DOS frame; exact bar lengths still depend on matching the source RNG state.
+- Preserve the DM1 PC 3.4 inventory's embedded eye icon until the eye press and release path draws its replacement.
 - Draw the DM1 PC 3.4 mirror candidate's inventory body beneath its C040 decision panel and clear the unavailable inventory controls.
 - Use the original DM1 PC 3.4 leader and nonleader colors for inventory names and titles.
 - Assign the first DM1 PC 3.4 mirror candidate as leader and magic caster, and show its status row and disabled spell menu.

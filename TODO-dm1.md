@@ -7686,7 +7686,12 @@ confirmed Firestaff food 1684 and water 1534 at tick 29; both satisfy the
 `REVIVE.C F0280` source range. The original captured bars have different
 lengths, so this is not exact same-state parity. Match the original RNG and
 source state before changing the bar value formula. Eight top-row pixels,
-25 statistic pixels and one other viewport pixel also remain to be checked.
+25 statistic pixels remain to be checked. `PANEL.C F0355` retains C017's
+embedded eye before any eye press; preserving it in the normal inventory
+closes the one other viewport pixel. The latest local frame is in
+`.codex-scratch/dm1-c040-food-eye-20261222/` and differs at 113/64,000
+pixels. Verify an actual F0352/F0353 eye press and release against original
+DOS frames before extending that interaction claim.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
