@@ -6942,3 +6942,11 @@ party enters (9,2). The normal SDL runtime at tick 1 matches the original
 STX Hatari capture at all 64,000 RGB pixels, including all three C015
 message rows. The focused original-media live test proves that frame;
 later scrolling and expiration timing are still open.
+
+## Atari post-Cancel side corridor
+
+After C162 Cancel, the empty party can turn toward the east passage after
+three northbound steps. ReDMCSB CLIKMENU.C F0366 admits the turn and
+movement. The original STX Hatari and native original-media frames at
+(10,6) match at all 64,000 RGB pixels. This verifies that route and
+presentation, not later rooms or other dungeon branches.

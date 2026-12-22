@@ -3378,7 +3378,8 @@ The first Resurrect result, blocked forward command, right turn and five
 corridor steps now match stable Hatari frames at all 64,000 RGB pixels.
 The first Cancel result, reopened mirror candidate, blocked forward command,
 right turn, five corridor steps and the corridor-end right turn match stable
-Hatari frames at all 64,000 RGB pixels. Compare other dungeon routes and
+Hatari frames at all 64,000 RGB pixels. The east side passage after the
+third corridor step also matches at (10,6). Compare other dungeon routes and
 mouse hotspots after other
 actions before claiming complete parity.
 ## Atari Reincarnate form follow-up
