@@ -102,7 +102,8 @@ movement-arrow code remains implemented. A separate New Game original-media
 test now verifies one mounted type-22 DB4 at map 11 `(8,10)`, a center-zone
 viewport click, arrow-5 move, stamina decrease, decoded/raw tile-chain
 postconditions, and two-cell handle conservation after one runtime tick.
-It uses an in-memory party pose;
+The same pose rejects arrows 0–4 at preview without party, body or hero-0
+stamina changes. It uses an in-memory party pose;
 natural campaign access and original-executable timing remain open. A probe
 that copied a retail mounted DB4 into the saved map in memory rendered its side click zone
 only; it did not arm a source push/pull and was not retained as a test.

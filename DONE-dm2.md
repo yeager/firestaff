@@ -1807,7 +1807,9 @@ finds an opaque center-zone C080 hit. The retail arrow-5 pointer and click
 move the body to `(8,9)` and the party into `(8,10)` after one runtime tick.
 The test checks reduced hero stamina, complete decoded/raw source and
 destination tile-chain mirrors, and conservation of all handles across the
-two cells. It passed against the local DOS English ZIP.
+two cells. In the same pose, arrows 0–4 are blocked at preview without moving
+the party or body or changing hero-0 stamina. It passed against the local DOS
+English ZIP.
 This verifies the tested live transaction, not a natural campaign route,
 original-executable timing, other arrows or full push/pull parity.
 

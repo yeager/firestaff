@@ -145,9 +145,26 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
                     (void)M11_GameView_HandlePointerMove(
                         view, scene.rect.x + px[arrow],
                         scene.rect.y + py[arrow]);
-                    if (arrow != 5) continue;
-                    if (!dm2_v1_runtime_push_pull_has_selected_arrow() ||
-                        dm2_v1_runtime_push_pull_selected_arrow() != 5) return 0;
+                    if (arrow != 5) {
+                        DM2_V1_RuntimeSourceHeroStateReceipt hero_now;
+                        int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+                        int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+                        if (!dm2_v1_runtime_push_pull_active() ||
+                            dm2_v1_runtime_push_pull_has_selected_arrow() ||
+                            !dm2_v1_runtime_query_creature_at(
+                                11, 8, 10, &source) || source != handle ||
+                            !dm2_v1_runtime_query_creature_at(
+                                11, 8, 9, &destination) ||
+                            destination == handle ||
+                            dm2_v1_runtime_get_party_x() != 7 ||
+                            dm2_v1_runtime_get_party_y() != 10 ||
+                            !dm2_v1_runtime_get_source_hero_state(
+                                0, &hero_now) ||
+                            hero_now.cur_stamina != hero_before.cur_stamina)
+                            return 0;
+                    } else if (!dm2_v1_runtime_push_pull_has_selected_arrow() ||
+                               dm2_v1_runtime_push_pull_selected_arrow() != 5)
+                        return 0;
                 }
             }
             if (!dm2_v1_boot_query_blit_rect_for_dimensions(
