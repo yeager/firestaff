@@ -35,3 +35,21 @@ admitted CPU, and 14.01/86.31 admitted GPU. The GPU maximum includes cold
 initialization and upload; these aggregate receipts are not warm-frame
 percentiles. The preview remains opt-in because admitted CPU exceeded the
 16.7 ms frame target in this run.
+
+## CPU stage profile and HDRI lookup
+
+A bounded live profile of 22 stable Modern frames at `(1,3,W)` measured
+median scene/postprocess/present times of 10.329/4.799/0.248 ms with
+procedural materials and 12.617/4.860/0.258 ms with admitted PBR+HDRI.
+The added time is in CPU scene shading. The manifest pair is checked only
+when it changes, and admitted assets are read once; no asset disk I/O occurs
+per frame.
+
+The frame-local diffuse environment lookup cache reuses the exact sampled
+HDRI color for repeated normal directions. It leaves per-pixel reflection
+sampling unchanged. In a repeat 22-frame admitted run, scene median was
+12.175 ms and full render/present median was 17.312 ms versus 12.617 and
+17.867 ms before the cache. The full 640×400 screenshot was pixel-identical.
+A deterministic 448×272 synthetic HDR frame had the same FNV-1a hash
+`51bf69c895e84469` in uncached and cached builds. The admitted CPU preview
+still exceeds the 16.7 ms target and stays opt-in.
