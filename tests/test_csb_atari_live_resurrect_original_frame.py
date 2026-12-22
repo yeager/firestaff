@@ -9,31 +9,14 @@ import sys
 import tempfile
 
 from test_csb_atari_c027_live_text_original_frame import bmp_rgb
+from test_csb_atari_entrance_original_frame import masked_regions_sha256
 
 
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
+EXPECTED_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: test_csb_atari_live_resurrect_original_frame.py FIRESTAFF")
-    executable = Path(sys.argv[1])
-    media = Path(os.environ.get(
-        "FIRESTAFF_CSB_ATARI_STX",
-        str(Path.home() / ".firestaff/data/csb/Chaos Strikes Back.stx"),
-    ))
-    if not executable.is_file() or not media.exists():
-        print("SKIP: Firestaff executable or original Atari STX media unavailable")
-        return 77
-    scratch = Path(os.environ.get(
-        "FIRESTAFF_TEST_SCRATCH", str(Path.home() / ".codex-scratch"),
-    ))
-    scratch.mkdir(parents=True, exist_ok=True)
-    # REVIVE.C F0280 appends the candidate; F0282 C160 confirms it. These
-    # clicks pass through the normal SDL title, Entrance and runtime loops.
-    script = ("wait-csb-entrance,click:753:153,wait-game-runtime" +
-              ",up,wait20" * 9 +
-              ",turn-right,wait20,click:336:240,wait20,click:360:345,wait20")
+def capture_live(executable: Path, media: Path, scratch: Path, script: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-live-resurrect-", dir=scratch) as capture:
         config = Path(capture) / "config.ini"
         config.write_text(
@@ -59,11 +42,43 @@ def main() -> int:
         screenshots = list(Path(capture).glob("*.bmp"))
         if len(screenshots) != 1:
             raise AssertionError(f"expected one live Resurrect BMP, found {len(screenshots)}")
-        digest = hashlib.sha256(bmp_rgb(screenshots[0].read_bytes())).hexdigest()
+        return bmp_rgb(screenshots[0].read_bytes())
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: test_csb_atari_live_resurrect_original_frame.py FIRESTAFF")
+    executable = Path(sys.argv[1])
+    media = Path(os.environ.get(
+        "FIRESTAFF_CSB_ATARI_STX",
+        str(Path.home() / ".firestaff/data/csb/Chaos Strikes Back.stx"),
+    ))
+    if not executable.is_file() or not media.exists():
+        print("SKIP: Firestaff executable or original Atari STX media unavailable")
+        return 77
+    scratch = Path(os.environ.get(
+        "FIRESTAFF_TEST_SCRATCH", str(Path.home() / ".codex-scratch"),
+    ))
+    scratch.mkdir(parents=True, exist_ok=True)
+    # REVIVE.C F0280 appends the candidate; F0282 C160 confirms it. These
+    # clicks pass through the normal SDL title, Entrance and runtime loops.
+    script = ("wait-csb-entrance,click:753:153,wait-game-runtime" +
+              ",up,wait20" * 9 +
+              ",turn-right,wait20,click:336:240,wait20,click:360:345,wait20")
+    digest = hashlib.sha256(capture_live(executable, media, scratch, script)).hexdigest()
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"live Resurrect RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
-    print("Atari live Mirror Resurrect frame matches Hatari")
+    # F1 opens the C151 owner inventory in the real SDL key loop. Fresh
+    # Atari and Hatari boots have independent OS Random() seeds, so compare
+    # the complete frame outside the established 10x32 Food/Water bar tips.
+    inventory = capture_live(executable, media, scratch, script + ",key:f1,wait20")
+    digest = masked_regions_sha256(inventory, (192, 102, 202, 134))
+    if digest != EXPECTED_INVENTORY_MASKED_SHA256:
+        raise AssertionError(
+            f"live inventory outside bar tips {digest} != Hatari "
+            f"{EXPECTED_INVENTORY_MASKED_SHA256}")
+    print("Atari live Mirror Resurrect and F1 inventory frames match Hatari")
     return 0
 
 

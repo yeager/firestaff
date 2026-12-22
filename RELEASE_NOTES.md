@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Verify the first Atari CSB Mirror Resurrect through the normal SDL game loop against Hatari, including live title and Entrance handoffs and a full-frame match.
+- Verify the first Atari CSB Mirror Resurrect and F1 inventory through the normal SDL game loop against Hatari, including live title and Entrance handoffs; the open panel matches outside the known RNG bar-tip zone.
 - Verify that Escape stays within Atari CSB's C027 Reincarnate editor, matching Hatari's modal keyboard list without freezing the game.
 - Verify against Hatari that Atari CSB Reincarnate rejects OK with an empty name and keeps the original C027 form visible at full-frame pixel parity.
 - Verify against Hatari the first Atari CSB Mirror recruit's left turn, adjacent wall view and four blocked forward commands at full-frame pixel parity.

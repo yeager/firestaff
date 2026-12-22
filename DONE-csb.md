@@ -6881,7 +6881,12 @@ champion with the first recruit as leader. Its complete 320x200 frame matches
 the original Hatari Resurrect capture at all 64,000 RGB pixels, SHA-256
 `e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4`.
 This verifies the live frontend route in addition to the deterministic boot
-probe; later champions and physical display input remain open.
+probe. The same normal SDL loop now opens F1 inventory. Its full original-STX
+frame outside the previously bounded 10x32 Food/Water bar-tip zone matches
+Hatari, SHA-256
+`b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb`.
+This verifies the live F1 key and panel route; exact bar lengths, later
+champions and physical display input remain open.
 
 ## Atari C027 Escape input list
 
