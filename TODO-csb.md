@@ -3639,3 +3639,7 @@ The original mummy aspects now form thin source-silhouette 3D volumes.
 Upload their texture and geometry into the V2.2 scene, position individual
 creatures from active Cells/Directions, and review depth/occlusion and
 animation against an authenticated moving group.
+The original mummy volume now renders in an isolated GPU preview with
+synthetic placement. Cache its four aspect textures, bind active GROUP
+Cells/Directions/Aspects to individual actor transforms, then test actual
+map 1 visibility, occlusion and animation before lifting the Thing gate.

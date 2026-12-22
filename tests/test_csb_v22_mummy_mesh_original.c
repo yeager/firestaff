@@ -1,6 +1,7 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_actor_packet.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -35,12 +36,14 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     uint8_t palette[256][3];
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     CSB_V22_MummyMesh *mesh = NULL;
+    CSB_V22_ActorPacket *packet = NULL;
     size_t graphics_size = 0, executable_size = 0;
     int aspect, width, height, quad, ok = 0;
     graphics = read_bounded(graphics_path, &graphics_size);
     executable = read_bounded(executable_path, &executable_size);
     mesh = (CSB_V22_MummyMesh *)malloc(sizeof(*mesh));
-    if (!graphics || !executable || !mesh ||
+    packet = (CSB_V22_ActorPacket *)malloc(sizeof(*packet));
+    if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
     for (aspect = 0; aspect < 4; ++aspect) {
@@ -51,7 +54,10 @@ static int check_edition(const char *graphics_path, const char *executable_path,
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
             mesh->quad_count < 10 ||
-            mesh->quad_count > CSB_V22_MUMMY_MESH_MAX_QUADS)
+            mesh->quad_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
+            !csb_v22_actor_packet_from_mummy(
+                mesh, 0.25f, -1.5f, packet) ||
+            packet->vertex_count != mesh->quad_count * 6)
             goto cleanup;
         counts[aspect] = mesh->quad_count;
         for (quad = 0; quad < mesh->quad_count; ++quad) {
@@ -82,7 +88,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     }
     ok = 1;
 cleanup:
-    free(mesh); free(graphics); free(executable);
+    free(mesh); free(packet); free(graphics); free(executable);
     return ok;
 }
 

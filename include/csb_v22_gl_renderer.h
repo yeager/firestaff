@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_GL_RENDERER_H
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
 
 #include <stddef.h>
@@ -40,6 +41,16 @@ int csb_v22_gl_renderer_set_exposure(
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+/* Composite one original-media actor packet into the same depth/HDR lighting
+ * pass as the source scene. Actor texture upload is diagnostic for now. */
+int csb_v22_gl_renderer_draw_with_actor(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_ActorPacket *actor,
+    const uint8_t *actor_rgba, size_t actor_rgba_size,
+    int actor_width, int actor_height,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
 

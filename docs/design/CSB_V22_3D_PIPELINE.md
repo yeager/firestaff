@@ -308,6 +308,17 @@ winding and reject undersized input atomically. This creates a true bounded
 volume from original media, but it is still a thin relief rather than an
 anatomically modeled mummy; GPU drawing and source cell placement remain
 open.
+`csb_v22_actor_packet_from_mummy` now translates the source-silhouette volume
+to the scene shader's shared position/UV/normal vertex format. The isolated
+GL renderer can composite one original-media actor packet in the same depth,
+scene-linear HDR, source-environment and filmic passes as the dungeon mesh.
+It uses a flat dielectric detail texel pending reviewed creature maps. The
+English and Japanese F31 GPU probes each draw the original front mummy in a
+synthetic position in front of the authentic D1C closed-door scene, changing
+19,624 of 256,000 pixels; a short actor texture buffer is rejected without
+changing output. The English capture was visually inspected. This verifies
+GPU delivery and pass sharing, not actual map 1 group placement, 3D anatomy,
+emulator parity, cached actor textures or live gameplay.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

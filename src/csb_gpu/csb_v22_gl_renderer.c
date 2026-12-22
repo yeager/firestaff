@@ -16,7 +16,7 @@ typedef struct CSB_V22_GLState {
     float exposure;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
-    GLuint albedo, detail, environment;
+    GLuint albedo, detail, environment, actor_albedo, actor_detail;
     GLuint hdr_fbo, hdr_color, hdr_depth;
     GLuint display_fbo, display_color;
     uint8_t *readback;
@@ -143,6 +143,8 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->albedo) glDeleteTextures(1, &state->albedo);
     if (state->detail) glDeleteTextures(1, &state->detail);
     if (state->environment) glDeleteTextures(1, &state->environment);
+    if (state->actor_albedo) glDeleteTextures(1, &state->actor_albedo);
+    if (state->actor_detail) glDeleteTextures(1, &state->actor_detail);
     if (state->hdr_color) glDeleteTextures(1, &state->hdr_color);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
     if (state->hdr_depth) glDeleteRenderbuffers(1, &state->hdr_depth);
@@ -174,7 +176,9 @@ int csb_v22_gl_renderer_create(
     const float *environment_rgb, size_t environment_count)
 {
     CSB_V22_GLState *state;
-    GLuint textures[5], framebuffers[2];
+    GLuint textures[7], framebuffers[2];
+    const uint8_t empty_actor[4] = {0,0,0,0};
+    const uint8_t flat_detail[4] = {128,128,255,255};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
         width < 1 || height < 1 || width > 2048 || height > 2048 ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -212,12 +216,14 @@ int csb_v22_gl_renderer_create(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glGenTextures(5, textures);
+    glGenTextures(7, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
     state->environment = textures[2];
     state->hdr_color = textures[3];
     state->display_color = textures[4];
+    state->actor_albedo = textures[5];
+    state->actor_detail = textures[6];
     glActiveTexture(GL_TEXTURE0);
     upload_texture(state->albedo, GL_SRGB8_ALPHA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
@@ -238,6 +244,13 @@ int csb_v22_gl_renderer_create(
                    GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
     upload_texture(state->display_color, GL_RGBA8, width, height,
                    GL_RGBA, GL_UNSIGNED_BYTE, NULL,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    upload_texture(state->actor_albedo, GL_SRGB8_ALPHA8, 1, 1,
+                   GL_RGBA, GL_UNSIGNED_BYTE, empty_actor,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    upload_texture(state->actor_detail, GL_RGBA8, 1, 1,
+                   GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
     glGenRenderbuffers(1, &state->hdr_depth);
     glBindRenderbuffer(GL_RENDERBUFFER, state->hdr_depth);
@@ -324,8 +337,11 @@ int csb_v22_gl_renderer_set_exposure(
     return 1;
 }
 
-int csb_v22_gl_renderer_draw(
+static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_ActorPacket *actor,
+    const uint8_t *actor_rgba, size_t actor_rgba_size,
+    int actor_width, int actor_height,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
@@ -337,10 +353,20 @@ int csb_v22_gl_renderer_draw(
         !view_projection || !output_rgba ||
         output_stride < state->width * 4 ||
         output_size < (size_t)output_stride * state->height) return 0;
+    if (actor && (!actor_rgba || actor_width < 1 || actor_width > 64 ||
+                  actor_height < 1 || actor_height > 96 ||
+                  actor_rgba_size < (size_t)actor_width * actor_height * 4u ||
+                  actor->vertex_count < 1 ||
+                  actor->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES))
+        return 0;
     for (i = 0; i < 16; ++i)
         if (!isfinite(view_projection[i])) return 0;
     for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
         if (!isfinite(packet->vertices[i])) return 0;
+    if (actor)
+        for (i = 0; i < actor->vertex_count *
+                        CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
+            if (!isfinite(actor->vertices[i])) return 0;
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
@@ -370,6 +396,23 @@ int csb_v22_gl_renderer_draw(
                                             "view_projection"),
                        1, GL_FALSE, view_projection);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    if (actor) {
+        /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
+         * aspect. Use the same scene BRDF, depth and HDR target as walls. */
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, state->actor_albedo);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
+                     actor_width, actor_height, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, actor_rgba);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, state->actor_detail);
+        glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+        glBufferData(GL_ARRAY_BUFFER,
+                     (GLsizeiptr)actor->vertex_count *
+                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
+                     actor->vertices, GL_DYNAMIC_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, actor->vertex_count);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
@@ -391,4 +434,29 @@ int csb_v22_gl_renderer_draw(
                (size_t)state->width * 4u);
     }
     return 1;
+}
+
+int csb_v22_gl_renderer_draw(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride)
+{
+    return draw_internal(renderer, packet, NULL, NULL, 0, 0, 0,
+                         view_projection, output_rgba, output_size,
+                         output_stride);
+}
+
+int csb_v22_gl_renderer_draw_with_actor(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_ActorPacket *actor,
+    const uint8_t *actor_rgba, size_t actor_rgba_size,
+    int actor_width, int actor_height,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride)
+{
+    if (!actor) return 0;
+    return draw_internal(renderer, packet, actor, actor_rgba,
+                         actor_rgba_size, actor_width, actor_height,
+                         view_projection, output_rgba, output_size,
+                         output_stride);
 }

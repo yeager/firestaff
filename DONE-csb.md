@@ -7826,3 +7826,16 @@ Japanese produces 434/460/310/504 because its attack raster differs.
 Original-media tests verify positive face-normal winding for every quad and
 atomic rejection of short input. This proves bounded source-derived geometry,
 not actual GPU actor rendering, live placement or full anatomical modelling.
+
+## V2.2 original mummy GPU actor preview
+
+The source-silhouette mesh now translates to the shared scene vertex format.
+The isolated GL renderer composites one original-media actor through the
+same depth, HDR, source-environment, dielectric lighting and filmic passes as
+the dungeon. English and Japanese F31 GPU probes draw the original front
+mummy at a synthetic position in front of the authentic D1C closed-door
+scene, changing 19,624 of 256,000 pixels in each edition. A short actor
+texture buffer is rejected without changing output, and the English frame
+was visually inspected. This proves diagnostic GPU delivery and shared pass
+use, not live map 1 placement, animation, emulator parity or actor upload
+performance.

@@ -6,12 +6,15 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_actor_packet.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
+#include "csb_v22_mummy_mesh.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -99,6 +102,8 @@ int main(int argc, char **argv)
     CSB_V22_GLRenderer renderer = {0};
     CSB_V22_GLViewport viewport = {0};
     CSB_V22_DrawPacket packet;
+    CSB_V22_MummyMesh *mummy_mesh = NULL;
+    CSB_V22_ActorPacket *actor_packet = NULL;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     uint8_t *graphics = NULL, *executable = NULL;
@@ -106,6 +111,7 @@ int main(int argc, char **argv)
     uint8_t palette[256][3];
     uint8_t initial_palette[16][3];
     uint8_t changed_palette[16][3];
+    uint8_t mummy_rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
     float environment[CSB_V22_ENV_FLOATS];
     float recolored_environment[CSB_V22_ENV_FLOATS];
     float view_projection[16] = {0};
@@ -113,13 +119,14 @@ int main(int argc, char **argv)
     size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
     size_t atmosphere_changed = 0;
     size_t exposure_changed = 0;
+    size_t actor_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int ok = 0;
-    if (argc != 4 && argc != 5 && argc != 6) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm] | --bench]\n",
+    if (argc != 4 && argc != 5 && argc != 6 && argc != 7) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm]] | --bench]\n",
               stderr);
         return 2;
     }
@@ -132,8 +139,10 @@ int main(int argc, char **argv)
     first = (uint8_t *)malloc(pixels);
     second = (uint8_t *)malloc(pixels);
     saved = (uint8_t *)malloc(pixels);
+    mummy_mesh = (CSB_V22_MummyMesh *)malloc(sizeof(*mummy_mesh));
+    actor_packet = (CSB_V22_ActorPacket *)malloc(sizeof(*actor_packet));
     if (!graphics || !executable || !runtime || !profile || !first || !second ||
-        !saved ||
+        !saved || !mummy_mesh || !actor_packet ||
         csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0 ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
@@ -253,7 +262,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
-        !write_capture(argc == 6 ? argv[5] : NULL, second)) goto cleanup;
+        !write_capture(argc >= 6 ? argv[5] : NULL, second)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         exposure_changed += memcmp(first + i, second + i, 3u) != 0;
     if (exposure_changed < 1000u ||
@@ -338,9 +347,36 @@ int main(int argc, char **argv)
                milliseconds[60], milliseconds[114],
                (const char *)glGetString(GL_RENDERER));
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+    if (!csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette) ||
+        !csb_v22_fmtowns_mummy_front_build(
+            graphics, graphics_size, palette, mummy_rgba,
+            sizeof(mummy_rgba)) ||
+        !csb_v22_mummy_mesh_build(
+            mummy_rgba, sizeof(mummy_rgba),
+            CSB_V22_F31_MUMMY_FRONT_WIDTH,
+            CSB_V22_F31_MUMMY_FRONT_HEIGHT, mummy_mesh) ||
+        !csb_v22_actor_packet_from_mummy(
+            mummy_mesh, 0.0f, -0.75f, actor_packet) ||
+        !csb_v22_gl_renderer_draw_with_actor(
+            &renderer, &packet, actor_packet, mummy_rgba,
+            sizeof(mummy_rgba), CSB_V22_F31_MUMMY_FRONT_WIDTH,
+            CSB_V22_F31_MUMMY_FRONT_HEIGHT, view_projection,
+            second, pixels, WIDTH * 4) ||
+        !write_capture(argc == 7 ? argv[6] : NULL, second)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        actor_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (actor_changed < 1000u) goto cleanup;
+    memcpy(saved, second, pixels);
+    if (csb_v22_gl_renderer_draw_with_actor(
+            &renderer, &packet, actor_packet, mummy_rgba, 1u,
+            CSB_V22_F31_MUMMY_FRONT_WIDTH,
+            CSB_V22_F31_MUMMY_FRONT_HEIGHT, view_projection,
+            second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
-           atmosphere_changed, exposure_changed);
+           atmosphere_changed, exposure_changed, actor_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
@@ -354,6 +390,7 @@ cleanup:
     csb_v22_live_material_free_f31(recolored);
     csb_v1_dungeon_free(&dungeon);
     free(first); free(second); free(saved); free(profile); free(runtime);
+    free(mummy_mesh); free(actor_packet);
     free(graphics); free(executable);
     return ok ? 0 : 1;
 }
