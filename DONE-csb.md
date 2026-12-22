@@ -6843,6 +6843,21 @@ and after unfreeze (SHA-256
 `0b7901b5b00824ec091fdd0a3fb7a5d256480f99f21c6228c37200d7acf5be6f`).
 Other pointer locations and repeated freeze cycles remain open.
 
+## Atari fresh-game RNG seed
+
+ReDMCSB `BASE.C`:180 initializes Atari S20/S21 `G0349` from TOS `Random()`;
+its PC/I34 branch starts at zero and the F31 branch starts at 31459. Native
+CSB had applied the PC zero seed to Atari too. Fresh Atari runtime boot now
+uses a changing host clock value before the first source F0027 draw. Saved
+games still restore their persisted RNG state. Two independent original-STX
+native boots produced different first-recruit Food/Water bar-tip hashes
+(`7d1b89bcfcaf61aa930c20028a9b2d2c300356216a14f4de28543cb5c46b59a3`
+and `a6a1b081ba43dde337f4619e7c9799e0b37b84f45c902d4d3e75defc41465437`),
+while both full frames outside the established 10x32 tip mask matched the
+Hatari capture. The complete original-STX Entrance/Mirror regression passed.
+This verifies a changing seed reaches the recruit bars, but does not prove
+the host clock produces the same TOS `Random()` value or call history.
+
 ## Atari C027 physical text-input session
 
 ReDMCSB `REVIVE.C` F0281:515-529 accepts keyboard characters while the

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Seed a fresh Atari CSB game from changing host clock entropy as the original Atari branch does through TOS Random(); exact numeric alignment with a separate Hatari session remains open.
 - Restore the Atari CSB hand pointer over a Champion Mirror candidate after unfreezing, as the original menu reenable path does; frozen and restored frames now match Hatari pixel for pixel.
 - Verify against Hatari that Atari CSB freeze preserves the selected inventory panel and that unfreeze restores it outside the known Food and Water bar-tip difference.
 - Use the original arrow pointer over the Atari CSB frozen viewport; the first freeze and unfreeze frames now match Hatari pixel for pixel.

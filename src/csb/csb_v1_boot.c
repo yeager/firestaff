@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* ReDMCSB source-lock for this boot/profile boundary:
  * ENTRANCE.C F0806 lines 409-441 builds the entrance micro-dungeon and
@@ -10271,6 +10272,14 @@ int csb_v1_boot_probe_available(const char *data_dir)
     return available;
 }
 
+static uint32_t csb_v1_boot_atari_os_random_seed(void)
+{
+    struct timespec now;
+    if (timespec_get(&now, TIME_UTC) == TIME_UTC)
+        return (uint32_t)now.tv_sec ^ ((uint32_t)now.tv_nsec << 1);
+    return (uint32_t)time(NULL);
+}
+
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
 {
     uint8_t f31_layout[10000];
@@ -10387,6 +10396,13 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         profile->runtime.csbwin_random_seed = 31459u;
+    } else if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        /* ReDMCSB BASE.C:180 initializes S20/S21 G0349 from TOS Random(),
+         * before the first F0027 draw. A fresh host clock value supplies
+         * that OS-owned entropy; saved games restore their persisted G0349. */
+        profile->runtime.csbwin_random_seed =
+            csb_v1_boot_atari_os_random_seed();
     }
     profile->runtime.difficulty = CSB_V1_DIFFICULTY_UNBOUND;
     profile->runtime.save_dir = profile->save_root;
