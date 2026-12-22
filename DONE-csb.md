@@ -6662,3 +6662,11 @@ Hatari run reached C027 and captured the title `T` frame immediately before
 and after a second Return. Both full 320x200 RGB frames were identical,
 SHA-256 `59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51`.
 The native post-Return frame matches both outside the synthetic pointer mask.
+In a separate Hatari run, F0281 title Backspace erased `T` and a second
+Backspace returned to the name and erased `A`. The native original-STX
+captures match both emulator frames at all 62,656 RGB pixels outside the
+pointer mask x=184..215, y=107..148. Their masked SHA-256 values are
+`c9dc29eb10914a2df4c99ee6a21991c980200e065c610c732d692636ec6c4e79`
+and `67d05f39cdc38687f27df3969d2ecdb1a88019e14e1bbeff178e6a7f097a0d8d`.
+The 190 differing pixels in each comparison are confined to the two
+synthetic pointer positions. The original-media regression checks both states.
