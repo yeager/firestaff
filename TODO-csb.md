@@ -3572,7 +3572,8 @@ original-media textures; supply verified normal and
 roughness maps. The isolated GL viewport has estimated GGX materials,
 source-derived environment light, atmospheric depth, filmic tone mapping and
 a small-radius HDR highlight bloom. Calibrate HDRI lighting, add realistic
-contact shadows, reviewed reflections, multi-scale bloom, temporal AA and
+contact shadows, calibrated reflection filtering and BRDF integration,
+multi-scale bloom, temporal AA and
 velocity-based motion blur across the scene. Measure frame time and memory on
 supported hardware. Preserve Original mode and keep V2.2 unavailable until a
 complete playable 3D path can be verified with original media.

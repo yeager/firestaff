@@ -51,6 +51,11 @@ int csb_v22_gl_renderer_set_exposure(
 int csb_v22_gl_renderer_set_bloom(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Scale roughness-dependent environment reflection blur. One is the normal
+ * filtered path; zero samples the sharp source environment for diagnosis. */
+int csb_v22_gl_renderer_set_reflection_blur(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

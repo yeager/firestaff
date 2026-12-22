@@ -25,6 +25,7 @@ typedef struct CSB_V22_GLState {
     float atmosphere_density;
     float exposure;
     float bloom_strength;
+    float reflection_blur;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment, actor_detail;
@@ -51,7 +52,7 @@ static const char scene_fragment_source[] =
     "out vec4 result; uniform sampler2D albedo_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
-    "uniform float atmosphere_density;\n"
+    "uniform float atmosphere_density,reflection_blur;\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -85,9 +86,10 @@ static const char scene_fragment_source[] =
     "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
     "radiance+=albedo*0.12;\n"
     "vec3 env_d=texture(environment_map,env_uv(n)).rgb;\n"
-    "vec3 env_s=texture(environment_map,env_uv(reflect(-v,n))).rgb;\n"
+    "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
+    "rough*5.0*reflection_blur).rgb;\n"
     "radiance+=albedo*(vec3(1.0)-f)*env_d*0.65+"
-    "f*env_s*(1.0-rough*0.5);\n"
+    "f*env_s;\n"
     "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
@@ -222,6 +224,7 @@ int csb_v22_gl_renderer_create(
     state->height = height;
     state->exposure = 0.45f;
     state->bloom_strength = 0.04f;
+    state->reflection_blur = 1.0f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
@@ -272,6 +275,10 @@ int csb_v22_gl_renderer_create(
                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                    GL_RGB, GL_FLOAT, environment_rgb,
                    GL_LINEAR, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 5);
+    glGenerateMipmap(GL_TEXTURE_2D);
     glActiveTexture(GL_TEXTURE0);
     upload_texture(state->hdr_color, GL_RGBA16F, width, height,
                    GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
@@ -348,6 +355,7 @@ int csb_v22_gl_renderer_update_materials(
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                     GL_RGB, GL_FLOAT, environment_rgb);
+    glGenerateMipmap(GL_TEXTURE_2D);
     return glGetError() == GL_NO_ERROR;
 }
 
@@ -379,6 +387,17 @@ int csb_v22_gl_renderer_set_bloom(
         !isfinite(strength) || strength < 0.0f || strength > 0.25f)
         return 0;
     state->bloom_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_reflection_blur(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->reflection_blur = strength;
     return 1;
 }
 
@@ -481,6 +500,9 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
+    glUniform1f(glGetUniformLocation(state->scene_program,
+                                    "reflection_blur"),
+                state->reflection_blur);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, view_projection);

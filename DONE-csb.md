@@ -7962,3 +7962,16 @@ synchronous readback. Sequential local Mesa radeonsi samples measured
 (Japanese), versus prior local samples around 1.53 ms p50 before the CPU
 aspect cache. These are limited local samples, not a moving-scene or M11
 frame-time guarantee.
+
+## V2.2 roughness-filtered environment reflections
+
+The CSB-only GL renderer now builds mip levels for its source-derived linear
+environment image and samples a roughness-scaled level for dielectric
+reflections. Palette updates regenerate the levels. A bounded diagnostic
+control can select the sharp level; English and Japanese F31 door probes
+change 119,283 of 256,000 pixels between sharp and filtered reflection
+sampling and restore exact output at the default. The English GPU capture
+was visually inspected. A local static five-actor sample with the filtered
+path measured 1.012 ms p50 / 1.135 ms p95 including synchronous readback.
+This verifies roughness-dependent filtering and palette refresh, not a
+calibrated HDRI, split-sum BRDF integration or physically accurate materials.
