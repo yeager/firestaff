@@ -214,6 +214,8 @@ static const char fragment_shader[]=
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
  "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
+ "uniform vec3 atmosphereColor; uniform float atmosphereDensity;\n"
+ "uniform float atmosphereHeightFalloff; uniform float atmosphereMaxOpacity;\n"
  "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
  "uniform vec2 previousJitter;\n"
  "uniform float tanHalf; uniform float aspect;\n"
@@ -255,7 +257,15 @@ static const char fragment_shader[]=
  " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
  " linear+=base*(1.0-metal)*pointColor*pointIntensity*falloff*falloff*\n"
  " max(dot(n,pointVector/pointDistance),0.0)*visibility/3.14159265; }\n"
- " float fog=1.0-exp(-vDepth*0.025); hdrColor=vec4(mix(linear,environmentColor,fog),1.0);\n"
+ " float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
+ " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
+ " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
+ " float density=clamp(atmosphereDensity,0.0,0.25);\n"
+ " float falloff=clamp(atmosphereHeightFalloff,0.0,4.0);\n"
+ " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
+ " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
+ " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
+ " hdrColor=vec4(shaded,1.0);\n"
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
@@ -704,6 +714,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
  uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);
+ uniform3(g,state->program,"atmosphereColor",scene->atmosphere.color);
+ uniform1(g,state->program,"atmosphereDensity",scene->atmosphere.density);
+ uniform1(g,state->program,"atmosphereHeightFalloff",scene->atmosphere.heightFalloff);
+ uniform1(g,state->program,"atmosphereMaxOpacity",scene->atmosphere.maxOpacity);
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);

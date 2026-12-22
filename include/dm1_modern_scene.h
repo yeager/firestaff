@@ -43,6 +43,13 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture roughnessMap;
 } Dm1ModernMaterial;
 
+typedef struct Dm1ModernAtmosphere {
+    float density;       /* Extra Beer-Lambert extinction per world unit; 0 disables. */
+    float heightFalloff; /* Extinction falls with height above the floor. */
+    float color[3];      /* Linear HDR in-scattering color. */
+    float maxOpacity;    /* Clamped to 0..0.35; clue materials cap at 0.15. */
+} Dm1ModernAtmosphere;
+
 typedef struct Dm1ModernCamera {
     float x;
     float z;
@@ -80,6 +87,7 @@ typedef struct Dm1ModernScene {
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
     float environmentColor[3];
+    Dm1ModernAtmosphere atmosphere;
     Dm1ModernEnvironment environment;
     float lightDirection[3];
     float lightColor[3];

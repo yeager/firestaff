@@ -109,6 +109,31 @@ int main(void){
  }
  assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
  {
+  Dm1ModernFrame reference={0};
+  float error=0.0f;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  scene.atmosphere.density=0.12f;
+  scene.atmosphere.heightFalloff=1.3f;
+  scene.atmosphere.maxOpacity=1.0f; /* Renderer caps to preserve clues. */
+  scene.atmosphere.color[0]=0.22f;
+  scene.atmosphere.color[1]=0.26f;
+  scene.atmosphere.color[2]=0.31f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N*3;i++)error+=fabsf(reference.hdrRgb[i]-frame.hdrRgb[i]);
+  assert(error/(N*3)<0.015f);
+  scene.atmosphere.density=0.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
+ {
   Dm1ModernExposure exposure={0};
   Dm1ModernExposureSettings exposureSettings={0.18f,0.25f,4.0f,4.0f};
   unsigned char ldr[N*4];

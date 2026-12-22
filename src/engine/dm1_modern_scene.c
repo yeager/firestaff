@@ -150,6 +150,8 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->materials[2].roughness=0.60f;s->ceilingMaterialId=0;
  generate_procedural_maps(s);
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
+ s->atmosphere.color[0]=0.11f;s->atmosphere.color[1]=0.14f;
+ s->atmosphere.color[2]=0.20f;s->atmosphere.maxOpacity=0.35f;
  s->lightDirection[0]=0.35f;s->lightDirection[1]=0.75f;s->lightDirection[2]=0.56f;
  s->lightColor[0]=1.0f;s->lightColor[1]=0.78f;s->lightColor[2]=0.52f;s->lightIntensity=3.0f;
 }
@@ -224,6 +226,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
       envSpecular[c]*fresnel*(1.0f-rough);
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
   out[c]=(direct+ambient+pointDirect)*(1.0f-fog)+s->environmentColor[c]*fog;
+ }
+ if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
+  float density=limit(s->atmosphere.density,0.0f,0.25f);
+  float falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
+  float height=limit(position[1]+0.5f,0.0f,1.5f);
+  float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
+  float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
+  for(c=0;c<3;c++)
+   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*opacity;
  }
 }
 

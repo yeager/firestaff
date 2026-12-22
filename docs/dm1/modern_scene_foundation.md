@@ -14,6 +14,20 @@ GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use
 material constants. The first corridor scene needs no private art assets.
 
+An optional `Dm1ModernAtmosphere` layer adds height-aware Beer-Lambert
+extinction and linear HDR in-scattering color after the existing mild distance
+haze. Density zero disables the new layer. Opacity is capped at 0.35 on walls
+and floors, and 0.15 on door/object/magic material IDs, preserving at least
+65% or 85% of the shaded clue respectively. CPU and GL use the same formula;
+this is single-scattering-inspired depth fog, not volumetric ray marching.
+In a bounded 448 × 272 corridor with density 0.12 and height falloff 1.3,
+CPU/GPU HDR MAE was 0.0021 across matching geometry. A close procedural door
+remained visible in a visual check. On the local machine, 30 CPU frames took
+0.31 seconds before and 0.35 seconds with atmosphere; 50 GPU 320 × 200
+frames with synchronous readback rounded to 0.09 seconds both ways. These
+measurements do not include live host presentation and do not establish a
+GPU cost ceiling. The live host leaves this layer disabled by default.
+
 An optional CPU postprocess consumes the produced buffers with explicit
 strengths for a local bright-pass bloom, velocity-sampled blur, and a
 depth/normal-based contact occlusion approximation. A caller-owned scratch
