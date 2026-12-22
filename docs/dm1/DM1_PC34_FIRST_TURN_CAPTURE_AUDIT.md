@@ -139,3 +139,20 @@ This verifies the visible first forward frame on this route. The original
 binary's internal pose, command dispatch and presentation seam still need
 instrumentation before claiming exact-state parity or extending the result
 to later movement and interaction scenes.
+
+## First visible Hall champion mirror
+
+The existing 28-key Firestaff Hall route was replayed after Enter in the
+original DOSBox-X PC34 executable, using keypad inputs separated by 500 ms.
+Its terminal screenshot visibly contains a centered champion mirror and
+portrait. The same key sequence in Firestaff's actual menu route reached host
+tuple `(map0,14,3,N)`, zero champions, before any mirror click. An opt-in
+capture recorded the presented Firestaff frame there. At 320×200, the
+224×136 viewport had **0/30,464 differing RGB pixels** against the original
+emulator screenshot. The full frame had 54/64,000 differences, all within
+`(251,53)-(259,67)`, the original cursor area. Both local captures show the
+same visible portrait; no game imagery was committed.
+
+This verifies one preinteraction mirror view on the tested route. It does not
+verify the original binary's internal pose, the mirror click, champion
+recruitment, or any of the other mirror views.

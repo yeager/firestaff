@@ -2754,6 +2754,7 @@ static int m11_present_game_frame_and_publish_startup_capture(
     static int dm1_pc34_first_hall_captured = 0;
     static int dm1_pc34_first_turn_captured = 0;
     static int dm1_pc34_first_forward_captured = 0;
+    static int dm1_pc34_first_mirror_captured = 0;
 
     if (!m11_present_game_frame(gameView, &presented_frame)) {
         return 0;
@@ -2853,6 +2854,19 @@ static int m11_present_game_frame_and_publish_startup_capture(
         gameView->world.party.championCount == 0) {
         m11_capture_dm1_authenticated_startup_frame("i34e-hall-first-forward");
         dm1_pc34_first_forward_captured = 1;
+    }
+    if (!dm1_pc34_first_mirror_captured && gameView &&
+        getenv("FIRESTAFF_DM1_STARTUP_CAPTURE_DIR") &&
+        strcmp(gameView->sourceId, "dm1") == 0 &&
+        strcmp(gameView->bootAssetMd5,
+               "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
+        gameView->world.party.mapIndex == 0 &&
+        gameView->world.party.mapX == 14 &&
+        gameView->world.party.mapY == 3 &&
+        gameView->world.party.direction == 0 &&
+        gameView->world.party.championCount == 0) {
+        m11_capture_dm1_authenticated_startup_frame("i34e-hall-first-mirror");
+        dm1_pc34_first_mirror_captured = 1;
     }
     return 1;
 }

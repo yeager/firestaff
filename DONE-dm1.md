@@ -10400,3 +10400,11 @@ host tuple `(map0,1,4,S)` matches a same-archive original DOSBox-X forward
 arrow click screenshot at all 30,464 viewport RGB pixels. The full frame
 differs only at 71 original cursor pixels. The original binary's internal
 pose and command dispatch remain untraced; this is a bounded visual match.
+
+## PC34 first Hall champion mirror view (2026-12-22)
+
+After the 28-key Hall route from New Game, the first visible original DOSBox-X
+champion mirror viewport and Firestaff's actual presented view at host tuple
+`(map0,14,3,N)` match at all 30,464 RGB pixels. The full frame differs at
+54 original cursor pixels. The mirror was not clicked in this capture; other
+mirrors, recruitment interactions and the original internal pose remain open.
