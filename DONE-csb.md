@@ -6359,3 +6359,15 @@ Graphics.DAT font. ReDMCSB TEXT.C F0047 (1745–1756) creates the next row
 before sending its empty prefix through F0046, which sets the direct-output
 pending flag and row expiration. This checks message state, not a captured
 emulator frame.
+
+## CSB PC-9801 original executable pcrecomp spot check
+
+The original PC-9801 3.1 HDM contains a FAT12 `CSB.EXE` MZ file. A
+read-only analysis copy of its load module was made under `/dev/shm`.
+The local pcrecomp `difftest16.py` compared six testable entry-region
+instructions across 16 vectors each with Unicorn x86, and all 96 pairs
+agreed. This required a temporary tool-copy correction from `unsigned long`
+to `uint32_t` for the generated memory checksum, because the reference
+checksum is 32-bit on this host. The unmodified tool reported spurious
+memory differences. No game media or tool copy was committed. This proves
+only isolated instruction lifting, not CSB runtime or visual parity.

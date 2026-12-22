@@ -3230,3 +3230,8 @@ binary predates the current source, so it is unsuitable as a parity result.
 A current build on the dedicated host and a matched menu frame are still
 needed. The local PC-9801 archives contain raw tracks or HDM disk images,
 not a directly supplied executable for pcrecomp's 16-bit differential test.
+
+The pcrecomp PC-9801 spot check covers six isolated instructions from
+`CSB.EXE`'s entry region. Full executable reconstruction, PC-9801 video
+output, and a matched Firestaff frame remain open. The temporary checksum
+fix should be made in pcrecomp itself before relying on unmodified runs.
