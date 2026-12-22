@@ -5510,9 +5510,10 @@ did not alter the archive.
 Saved retail hero stats and RNG yield a two-damage WIELD hit and two aggregate
 skill-0 XP. The pending damage is not consumed by a natural think timer in
 20 runtime ticks; explicit scheduling consumes it and lowers DB4 HP 160 to
-158. SKProject `SKWINSPX/src/v5/bcreatur.cpp::DM2_ATTACK_CREATURE`
-(325–655) can return before its `DM2_1c9a_0cf7` think producer for a
-low-damage hit. Check the original DOS executable's timer state and the
+158. SKProject DOS `SKWINDOS/dm2byf.cpp::SKW_ATTACK_CREATURE`
+(6315–6447) returns before its `SKW_1c9a_0cf7` think producer when the
+pending damage is below DB4 HP under the matching source branch. Check the
+original DOS executable's timer state and the
 saved DB4/CAII timer slot before attributing this pending-damage behavior
 to Firestaff or claiming a fully automatic HP postcondition.
 
