@@ -39,3 +39,12 @@ host keeps the source viewport. CPU Modern, explicit GPU Modern, and classic
 640×400 presented captures at this pose were pixel identical, including the
 HUD (full-frame RGB mean absolute error 0). This verifies fallback behavior;
 it does not verify a Modern creature or floor-item rendering frame.
+
+Source viewport construction in `m11_game_view.c` maps TextStrings to
+inscription ornaments only on wall-like squares; corridor TextStrings instead
+serve party-entry text. A temporary corridor-only guard skip confirmed that
+`0x0803` cannot supply viewport pixels at this pose, but exposed a second
+nearby guard: wall TextString `0xc86b` at `(5,17)` on raw wall square `0x11`.
+That wall may supply visible inscription art. The skip was not retained, and
+the Hall scroll stays on the classic path until wall TextString ownership is
+validated.
