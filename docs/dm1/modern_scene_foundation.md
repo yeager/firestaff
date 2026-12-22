@@ -18,11 +18,19 @@ An optional CPU postprocess consumes the produced buffers with explicit
 strengths for a local bright-pass bloom, velocity-sampled blur, and a
 depth/normal-based contact occlusion approximation. A caller-owned scratch
 buffer keeps it allocation-free. These are bounded screen-space effects, not
-physically accurate contact shadows or a temporal reconstruction system.
+physically accurate contact shadows or full temporal reconstruction.
+
+A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
+It reprojects by the current velocity buffer, rejects large depth or normal
+changes, clamps history to the current 3 × 3 color range, and exposes an
+explicit camera-cut reset. This is a temporal accumulation foundation; the
+host must add subpixel projection jitter and stable animated-object velocities
+before it can be called full temporal antialiasing.
 
 This foundation does not yet include a GPU backend, tangent-space normal
 mapping, geometry for doors/creatures/items, contact shadows, probe or screen
-space reflections, prefiltered environment maps, or temporal antialiasing.
+space reflections, prefiltered environment maps, or complete temporal
+antialiasing.
 The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
 resolution and quality settings should precede expensive full-scene effects.

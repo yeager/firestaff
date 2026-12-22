@@ -241,3 +241,58 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
  memcpy(frame->hdrRgb,scratch,(size_t)frame->width*frame->height*3*sizeof(float));
  return 1;
 }
+
+void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history){
+ if(history)history->valid=0;
+}
+
+int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
+                                 Dm1ModernTemporalHistory *history,
+                                 float *scratch,float historyWeight){
+ int x,y,c,nx,ny;
+ size_t pixels;
+ float weight=limit(historyWeight,0.0f,0.98f);
+ if(!frame||!history||!scratch||!frame->hdrRgb||!frame->depth||
+    !frame->normalXyz||!frame->velocityXy||!history->hdrRgb||
+    !history->depth||!history->normalXyz||frame->width<=0||frame->height<=0||
+    history->width!=frame->width||history->height!=frame->height||
+    scratch==frame->hdrRgb||scratch==history->hdrRgb||
+    frame->hdrRgb==history->hdrRgb)return 0;
+ pixels=(size_t)frame->width*frame->height;
+ for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
+  size_t i=(size_t)y*frame->width+x;
+  float blend=0.0f;
+  int previousX=(int)floorf(x-frame->velocityXy[i*2]+0.5f);
+  int previousY=(int)floorf(y-frame->velocityXy[i*2+1]+0.5f);
+  size_t previous=0;
+  if(history->valid&&previousX>=0&&previousY>=0&&
+     previousX<frame->width&&previousY<frame->height){
+   float normalAgreement,depthDifference;
+   previous=(size_t)previousY*frame->width+previousX;
+   normalAgreement=frame->normalXyz[i*3]*history->normalXyz[previous*3]+
+       frame->normalXyz[i*3+1]*history->normalXyz[previous*3+1]+
+       frame->normalXyz[i*3+2]*history->normalXyz[previous*3+2];
+   depthDifference=fabsf(frame->depth[i]-history->depth[previous]);
+   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
+    blend=weight;
+  }
+  for(c=0;c<3;c++){
+   float minimum=frame->hdrRgb[i*3+c],maximum=minimum,prior;
+   for(ny=y-1;ny<=y+1;ny++)for(nx=x-1;nx<=x+1;nx++){
+    float value;
+    if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
+    value=frame->hdrRgb[((size_t)ny*frame->width+nx)*3+c];
+    if(value<minimum)minimum=value;
+    if(value>maximum)maximum=value;
+   }
+   prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum,maximum):0.0f;
+   scratch[i*3+c]=frame->hdrRgb[i*3+c]*(1.0f-blend)+prior*blend;
+  }
+ }
+ memcpy(frame->hdrRgb,scratch,pixels*3*sizeof(float));
+ memcpy(history->hdrRgb,scratch,pixels*3*sizeof(float));
+ memcpy(history->depth,frame->depth,pixels*sizeof(float));
+ memcpy(history->normalXyz,frame->normalXyz,pixels*3*sizeof(float));
+ history->valid=1;
+ return 1;
+}

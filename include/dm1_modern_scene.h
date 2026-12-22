@@ -74,6 +74,15 @@ typedef struct Dm1ModernPostFx {
     float contactAoStrength;  /* 0..1, screen-space depth approximation */
 } Dm1ModernPostFx;
 
+typedef struct Dm1ModernTemporalHistory {
+    int width;
+    int height;
+    float *hdrRgb;    /* Caller-owned width * height * 3 floats. */
+    float *depth;     /* Caller-owned width * height floats. */
+    float *normalXyz; /* Caller-owned width * height * 3 floats. */
+    int valid;
+} Dm1ModernTemporalHistory;
+
 void dm1_modern_scene_init(Dm1ModernScene *scene);
 int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
@@ -84,6 +93,10 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
                              uint8_t *rgba8, int strideBytes, float exposure);
 int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
                             const Dm1ModernPostFx *settings);
+void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history);
+int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
+                                 Dm1ModernTemporalHistory *history,
+                                 float *scratchHdrRgb, float historyWeight);
 
 #ifdef __cplusplus
 }
