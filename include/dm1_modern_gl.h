@@ -32,6 +32,12 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength);
+/* Optional four-neighbor depth/normal contact AO, matching CPU postprocess.
+ * This operates on current depth/normal even after temporal HDR resolve. */
+int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength);
 /* Optional GPU temporal resolve for the latest rendered HDR frame. The caller
  * supplies camera jitter and calls reset (or cameraCut=1) on cuts/scene changes.
  * Present then uses the resolved color; HDR readback remains the raw frame. */

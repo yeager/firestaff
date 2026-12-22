@@ -308,8 +308,8 @@ static const char *present_vertex_shader=
  "void main(){gl_Position=vec4(p[gl_VertexID],0,1);}\n";
 static const char *present_fragment_shader=
  "#version 330 core\n"
- "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform float exposure;\n"
- "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength;\n"
+ "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform float exposure;\n"
+ "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength;\n"
  "out vec4 outColor;\n"
  "void main(){\n"
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
@@ -321,6 +321,22 @@ static const char *present_fragment_shader=
  "   if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;\n"
  "  }\n"
  " }\n"
+ " float occlusion=0.0;\n"
+ " if(contactAoStrength>0.0){\n"
+ "  float d0=texelFetch(depthMap,p,0).r;d0=3.2/(64.0-d0*63.95);\n"
+ "  vec3 n0=texelFetch(normalMap,p,0).rgb;\n"
+ "  for(int k=0;k<4;k++){ivec2 q=p+d[k];\n"
+ "   if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "    float d1=texelFetch(depthMap,q,0).r;d1=3.2/(64.0-d1*63.95);\n"
+ "    float gap=d0-d1;\n"
+ "    if(gap>0.02&&gap<0.7){\n"
+ "     vec3 n1=texelFetch(normalMap,q,0).rgb;\n"
+ "     occlusion+=clamp(gap*1.5,0.0,1.0)*\n"
+ "      (0.25+0.75*clamp(dot(n0,n1),0.0,1.0))*0.25;\n"
+ "    }\n"
+ "   }\n"
+ "  }\n"
+ " }\n"
  " if(motionBlurStrength>0.0){\n"
  "  vec2 velocity=clamp(texelFetch(velocityMap,p,0).rg*motionBlurStrength,-8.0,8.0);\n"
  "  hdr=vec3(0);\n"
@@ -329,7 +345,7 @@ static const char *present_fragment_shader=
  "   hdr+=texelFetch(hdrMap,clamp(q,ivec2(0),size-ivec2(1)),0).rgb/3.0;\n"
  "  }\n"
  " }\n"
- " vec3 v=max(vec3(0),(hdr+bloom*bloomStrength)*exposure);\n"
+ " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
  " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
  " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
  "}\n";
@@ -1079,14 +1095,15 @@ finish:
  return result;
 }
 
-int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
-                                 float motionBlurStrength){
+                                 float motionBlurStrength,float contactAoStrength){
  GlState *s;GlApi *g;uint8_t *raw;int y;
  if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
     !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
-    !isfinite(bloomThreshold)||!isfinite(motionBlurStrength))return 0;
+    !isfinite(bloomThreshold)||!isfinite(motionBlurStrength)||
+    !isfinite(contactAoStrength))return 0;
  s=(GlState *)backend->state;g=&s->gl;
  if(!s->rendered||strideBytes<s->width*4)return 0;
  raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
@@ -1097,13 +1114,18 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->UseProgram(s->presentProgram);
  uniform_integer(g,s->presentProgram,"hdrMap",0);
  uniform_integer(g,s->presentProgram,"velocityMap",1);
+ uniform_integer(g,s->presentProgram,"normalMap",2);
+ uniform_integer(g,s->presentProgram,"depthMap",3);
  uniform1(g,s->presentProgram,"exposure",exposure);
  uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
  uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
+ uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
     s->temporalResolved?s->temporalColor[s->temporalIndex]:s->hdr);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
  g->BindVertexArray(s->vao);
  g->DrawArrays(GL_TRIANGLES,0,3);
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -1119,8 +1141,8 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
 int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold){
- return dm1_modern_gl_present_effects_rgba8(backend,rgba8,strideBytes,exposure,
-                                            bloomStrength,bloomThreshold,0.0f);
+ return dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                                           bloomStrength,bloomThreshold,0.0f,0.0f);
 }
 
 static int ensure_temporal_targets(GlState *s){
@@ -1211,4 +1233,12 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;
  return 1;
+}
+
+int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength){
+ return dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                 bloomStrength,bloomThreshold,motionBlurStrength,0.0f);
 }

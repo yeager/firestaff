@@ -207,6 +207,36 @@ int main(int argc,char **argv){
   free(history.hdrRgb);free(history.depth);free(history.normalXyz);
   free(scratch);free(cpuLdr);free(gpuLdr);free(rawLdr);
  }
+ {
+  Dm1ModernFrame reference=gpu;Dm1ModernPostFx post={0};
+  float *copy=malloc((size_t)N*3*sizeof(float)),*scratch=malloc((size_t)N*3*sizeof(float));
+  uint8_t *cpuLdr=malloc((size_t)N*4),*gpuLdr=malloc((size_t)N*4),*plain=malloc((size_t)N*4);
+  double error=0,response=0;uint64_t total;int run,pixel,changed=0;
+  if(!copy||!scratch||!cpuLdr||!gpuLdr||!plain)return 31;
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 35;
+  reference.hdrRgb=copy;post.contactAoStrength=0.8f;
+  memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+  if(!dm1_modern_postprocess(&reference,scratch,&post)||
+     !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f)||
+     !dm1_modern_gl_present_full_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f,0.0f,0.8f)||
+     !dm1_modern_gl_present_rgba8(&gl,plain,W*4,1.2f,0.0f,0.8f))return 32;
+  for(pixel=0;pixel<N;pixel++){
+   int channel,delta=0;
+   for(channel=0;channel<3;channel++){
+    error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+    delta+=abs((int)plain[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+   }
+   if(delta){changed++;response+=delta;}
+  }
+  start=SDL_GetTicksNS();
+  for(run=0;run<30;run++)
+   if(!dm1_modern_gl_present_full_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f,0.0f,0.8f))return 33;
+  total=SDL_GetTicksNS()-start;
+  printf("GPU contact AO LDR MAE %.3f/255; response %.3f/255 (%d pixels); present+readback %.3f ms\n",
+   error/(N*3),response/(N*3),changed,total/30000000.0);
+  if(error/(N*3)>2.0||changed<10)return 34;
+  free(copy);free(scratch);free(cpuLdr);free(gpuLdr);free(plain);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  dm1_modern_hdri_destroy(&owner);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;
