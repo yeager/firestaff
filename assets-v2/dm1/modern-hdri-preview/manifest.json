@@ -1,0 +1,10 @@
+{
+  "provenance": "authored_synthetic",
+  "explicitOptIn": false,
+  "format": "PFM_RGB32F_LE",
+  "width": 128,
+  "height": 64,
+  "file": "synthetic_atrium.pfm",
+  "fnv1a64": "f5bbd5f224080b50",
+  "sha256": "478fc3a147c8e231a85179f512c59814c9160f8d34ebaa9a86a8fbda42b47f37"
+}
