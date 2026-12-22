@@ -1978,6 +1978,11 @@ bits after a left shift, whereas DOS `SKWINDOS/dm2bya.cpp:5606-5633`
 extracts from a 16-bit word. Explicit right-shift masks correct the action
 and continuation fields. The authenticated SKSAVE0 fixture checks the relay
 and tick-generator records before dispatch; original data is untouched.
+On the current authenticated DOS archive, the live map-1 control words are
+`0x03a4` for the wall generator and `0x0084` for both the relay and tick
+generator. The original-media test previously required versions with bit 2
+cleared, so it stopped before dispatch. After correcting those exact record
+checks, the relay-to-creature timer-chain test passes again.
 The player's natural trigger remains unverified.
 
 ## DM2 DOS floor party-move actuator (2026-12-19)

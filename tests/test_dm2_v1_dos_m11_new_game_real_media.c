@@ -5380,14 +5380,14 @@ static int dos_wall_generator_real_media_check(
             actuator->direction == 3 &&
             actuator->actuator_type == DM2_ACTU_CREATURE_GENERATOR &&
             actuator->actuator_data == 42 &&
-            actuator->control_word == 0x03a0u &&
+            actuator->control_word == 0x03a4u &&
             actuator->target_x == 8 && actuator->target_y == 6) {
             found = 1;
         }
         if (actuator->x == 12 && actuator->y == 13 &&
             actuator->direction == 0 &&
             actuator->actuator_type == DM2_ACTU_RELAY_2 &&
-            actuator->control_word == 0x0080u &&
+            actuator->control_word == 0x0084u &&
             actuator->target_x == 14 && actuator->target_y == 10 &&
             actuator->target_direction == 3)
             relay_found = 1;
@@ -5395,7 +5395,7 @@ static int dos_wall_generator_real_media_check(
             actuator->direction == 3 &&
             actuator->actuator_type == DM2_ACTU_TICK_GENERATOR &&
             actuator->actuator_data == 128 &&
-            actuator->control_word == 0x0080u &&
+            actuator->control_word == 0x0084u &&
             actuator->target_x == 14 && actuator->target_y == 7 &&
             actuator->target_direction == 3)
             tick_generator_found = 1;
