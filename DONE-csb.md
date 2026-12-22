@@ -6843,6 +6843,19 @@ and after unfreeze (SHA-256
 `0b7901b5b00824ec091fdd0a3fb7a5d256480f99f21c6228c37200d7acf5be6f`).
 Other pointer locations and repeated freeze cycles remain open.
 
+## Atari post-recruit left corridor
+
+ReDMCSB `COMMAND.C` G0459 maps Atari numeric pad 4 to C001 turn left.
+From the first Mirror Resurrect result, original-STX Hatari and the native
+runtime match the complete 320x200 left-turn frame at all 64,000 RGB pixels,
+SHA-256 `a73e482bc5f061adf1bf9d86b9cfeee77f7d7827f54d2a39aa9ab749d0b9e709`.
+The first forward command reaches the adjacent wall view; four more forward
+commands are blocked there. All five Hatari frames and the matching native
+frames share full-frame SHA-256
+`acb41bc6442ca3a1302539de1c330ccf5869df90b11c14c7bb7fcbb92a4bd9cc`.
+The original-media regression checks the turn and final blocked result.
+Other movement routes after recruitment remain open.
+
 ## Atari fresh-game RNG seed
 
 ReDMCSB `BASE.C`:180 initializes Atari S20/S21 `G0349` from TOS `Random()`;

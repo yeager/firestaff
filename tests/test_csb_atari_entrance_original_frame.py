@@ -38,6 +38,8 @@ EXPECTED_RESURRECT_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca
 EXPECTED_RESURRECT_INVENTORY_FROZEN_SHA256 = "56123e526ea68b679f8e44b1864a892c5b19d3e7f28fdbf0af7abaa5b053a587"
 EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
+EXPECTED_RESURRECT_LEFT_TURN_SHA256 = "a73e482bc5f061adf1bf9d86b9cfeee77f7d7827f54d2a39aa9ab749d0b9e709"
+EXPECTED_RESURRECT_LEFT_FORWARD_SHA256 = "acb41bc6442ca3a1302539de1c330ccf5869df90b11c14c7bb7fcbb92a4bd9cc"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
 EXPECTED_CANDIDATE_CANCEL_SHA256 = "2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c"
@@ -315,6 +317,24 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # COMMAND.C G0459 maps ST numeric pad 4 to a left turn. The first
+    # forward step opens the adjacent wall view; the next four are blocked.
+    left = capture_rgb(executable, media, scratch, 0,
+                       resurrect_script + ",turn-left,wait20", "inactive")
+    digest = hashlib.sha256(left).hexdigest()
+    if digest != EXPECTED_RESURRECT_LEFT_TURN_SHA256:
+        raise AssertionError(
+            f"Atari resurrected left turn {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_LEFT_TURN_SHA256}")
+    left_blocked = capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_script + ",turn-left,wait20" + ",up,wait20" * 5,
+        "inactive")
+    digest = hashlib.sha256(left_blocked).hexdigest()
+    if digest != EXPECTED_RESURRECT_LEFT_FORWARD_SHA256:
+        raise AssertionError(
+            f"Atari resurrected left corridor {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_LEFT_FORWARD_SHA256}")
     # COMMAND.C F0380 C147/C148 selects the frozen input list and restores
     # the normal one on a second Escape. Hatari uses the arrow while frozen.
     frozen = capture_rgb(executable, media, scratch, 0,
