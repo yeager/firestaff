@@ -3365,8 +3365,8 @@ first stable candidate frame. Compare later Resurrect/Reincarnate/Cancel
 frames and pointer motion before claiming complete interaction parity.
 ## Atari Champion Mirror later choices
 
-The first Resurrect result, blocked forward command and following right
-turn now match stable Hatari frames at all 64,000 RGB pixels. Compare
+The first Resurrect result, blocked forward command, right turn and first
+corridor step now match stable Hatari frames at all 64,000 RGB pixels. Compare
 Reincarnate and Cancel, farther movement, and mouse hotspots after other
 actions before claiming complete mirror interaction parity.
 ## Atari Reincarnate form follow-up

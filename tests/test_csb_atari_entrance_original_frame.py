@@ -33,6 +33,7 @@ EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
+EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
 EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
@@ -251,6 +252,14 @@ def main() -> int:
         raise AssertionError(
             f"Atari post-resurrection right turn {digest} != Hatari "
             f"{EXPECTED_RESURRECT_RIGHT_TURN_SHA256}")
+    corridor = capture_rgb(executable, media, scratch, 0,
+                           resurrect_script + ",up,wait20,turn-right,wait20,up,wait20",
+                           "inactive")
+    digest = hashlib.sha256(corridor).hexdigest()
+    if digest != EXPECTED_RESURRECT_CORRIDOR_SHA256:
+        raise AssertionError(
+            f"Atari post-resurrection corridor step {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_CORRIDOR_SHA256}")
     # REVIVE.C F0281 presents C027 and clears the old name/title. The
     # Hatari SDL injection and native script place their cursors a few
     # pixels apart here; all other 63,391 RGB pixels must match.
