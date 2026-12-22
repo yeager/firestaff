@@ -7797,6 +7797,13 @@ HP20/19/13, with all six source objects uniquely owned. Continue toward
 the northwest sensor and Skeleton Key from this verified field exit. The earlier
 map9 reciprocal-return branch below remains a separate verified route.
 
+A read-only original-media survey at that field exit finds the corridor
+waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
+and the northwest waypoint `(8,0)` are terrain-reachable but blocked in
+the live graph. Original group75 stands at `(9,0)`, type5, HP195 at
+tick34720. Test a bounded public approach or source-paid tactic from the
+reachable corridor before claiming the northwest sensor route.
+
 A separate continuous normal-resource original-media replay reaches map9
 `(12,0,S)` with the unique original chest `0x2405` and Green Gem `0x2848`,
 then returns through the reciprocal stair to map8 `(10,4,N)`. An isolated
