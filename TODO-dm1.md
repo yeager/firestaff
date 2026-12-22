@@ -7659,6 +7659,20 @@ their full composition against a matched original frame.
 
 ## PC34 map 9 continuation after the assisted native stair (2026-12-21)
 
+A separate continuous normal-resource original-media replay reaches map9
+`(12,0,S)` with the unique original chest `0x2405` and Green Gem `0x2848`,
+then returns through the reciprocal stair to map8 `(10,4,N)`. An isolated
+one-dose Vi continuation reaches `(4,9,N)` alive at tick34649 with HP
+`22/19/13`, but its live path to the six-plate entry `(16,3)` closes while
+the terrain path remains open. After 32 native idle ticks, map8 groups 73
+and 72 stand at `(9,12)` and `(14,9)` respectively; the entry remains
+live-unreachable at tick34681, with HP and both unique object owners
+unchanged. This identifies moving group occupancy on the approach as the
+current normal-route blocker. The specific group whose removal would
+reopen the route has not been isolated. Continue from the verified
+reciprocal-return checkpoint without treating the Vi trial as a plate
+entry proof.
+
 The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
 isolated replay also obtains chest `0x2405` through the map7 upper pit,
