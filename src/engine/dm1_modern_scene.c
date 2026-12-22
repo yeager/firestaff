@@ -538,15 +538,21 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
   if(blurStrength>0.0f){
    float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
    float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
-   for(k=-1;k<=1;k++){
-    int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
-    size_t ni;
-    if(nx<0)nx=0;
-    if(ny<0)ny=0;
-    if(nx>=frame->width)nx=frame->width-1;
-    if(ny>=frame->height)ny=frame->height-1;
-    ni=(size_t)ny*frame->width+nx;
-    for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+   if(vx==0.0f&&vy==0.0f){
+    /* Preserve the three rounded samples and their float summation order. */
+    for(k=-1;k<=1;k++)
+     for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[i*3+c]/3.0f;
+   }else{
+    for(k=-1;k<=1;k++){
+     int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+     size_t ni;
+     if(nx<0)nx=0;
+     if(ny<0)ny=0;
+     if(nx>=frame->width)nx=frame->width-1;
+     if(ny>=frame->height)ny=frame->height-1;
+     ni=(size_t)ny*frame->width+nx;
+     for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+    }
    }
   }
   for(c=0;c<3;c++)

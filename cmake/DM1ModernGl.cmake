@@ -137,6 +137,14 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         add_test(NAME dm1_modern_gl_smoke COMMAND test_dm1_modern_gl)
         set_tests_properties(dm1_modern_gl_smoke PROPERTIES
             LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_blur_fast
+            tests/test_dm1_modern_blur_fast.c
+            src/engine/dm1_modern_scene.c)
+        target_include_directories(test_dm1_modern_blur_fast PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm1_modern_blur_fast PRIVATE m)
+        add_test(NAME dm1_modern_blur_fast COMMAND test_dm1_modern_blur_fast)
+        set_tests_properties(dm1_modern_blur_fast PROPERTIES LABELS "dm1;modern")
         add_executable(test_dm1_modern_hdri_gl
             tests/test_dm1_modern_hdri_gl.c
             src/engine/dm1_modern_scene.c)
