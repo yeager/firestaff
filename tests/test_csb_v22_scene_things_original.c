@@ -30,6 +30,7 @@ static int check_edition(const char *path)
     CSB_V1_RuntimeProfile *runtime = NULL;
     CSB_V22_F31_MummyAspect aspect;
     int mirror;
+    float actor_x, actor_z;
     uint8_t *record;
     uint8_t saved_next[2];
     int ok = 0;
@@ -73,6 +74,36 @@ static int check_edition(const char *path)
         resolved.items[0].active_directions != 0x0123u ||
         resolved.items[0].active_aspects[0] != 0x40u)
         goto cleanup;
+    if (!csb_v22_scene_creature_position_pc34(
+            &resolved.items[0], 1, 0, &actor_x, &actor_z) ||
+        actor_x != 0.75f || actor_z != -0.75f ||
+        !csb_v22_scene_creature_position_pc34(
+            &resolved.items[0], 1, 1, &actor_x, &actor_z) ||
+        actor_x != 1.25f || actor_z != -0.75f ||
+        !csb_v22_scene_creature_position_pc34(
+            &resolved.items[0], 1, 2, &actor_x, &actor_z) ||
+        actor_x != 1.25f || actor_z != -1.25f)
+        goto cleanup;
+    actor_x = 7.0f;
+    actor_z = 8.0f;
+    if (csb_v22_scene_creature_position_pc34(
+            &things.items[0], 1, 0, &actor_x, &actor_z) ||
+        actor_x != 7.0f || actor_z != 8.0f)
+        goto cleanup;
+    resolved.items[0].active_cells = 0xffu;
+    resolved.items[0].creature_count = 1;
+    if (!csb_v22_scene_creature_position_pc34(
+            &resolved.items[0], 1, 0, &actor_x, &actor_z) ||
+        actor_x != 1.0f || actor_z != -1.0f)
+        goto cleanup;
+    resolved.items[0].creature_count = 3;
+    actor_x = 7.0f;
+    actor_z = 8.0f;
+    if (csb_v22_scene_creature_position_pc34(
+            &resolved.items[0], 1, 0, &actor_x, &actor_z) ||
+        actor_x != 7.0f || actor_z != 8.0f)
+        goto cleanup;
+    resolved.items[0].active_cells = 0x2cu;
     if (!csb_v22_mummy_aspect_for_group_pc34(
             &resolved.items[0], 2, 0, &aspect, &mirror) ||
         aspect != CSB_V22_F31_MUMMY_SIDE || mirror ||
@@ -124,6 +155,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }

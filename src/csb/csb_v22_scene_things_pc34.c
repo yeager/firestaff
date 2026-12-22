@@ -122,3 +122,38 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
     *output = candidate;
     return 1;
 }
+
+int csb_v22_scene_creature_position_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, float *out_x, float *out_z)
+{
+    static const float cell_dx[4] = {-0.25f, 0.25f, 0.25f, -0.25f};
+    static const float cell_dy[4] = {-0.25f, -0.25f, 0.25f, 0.25f};
+    static const int forward_x[4] = {0, 1, 0, -1};
+    static const int forward_y[4] = {-1, 0, 1, 0};
+    int cell, right;
+    float dx, dy;
+    if (!group || !out_x || !out_z || group->type != 4 ||
+        !group->active_group_resolved || group->creature_count < 1 ||
+        group->creature_count > 4 || creature_index < 0 ||
+        creature_index >= group->creature_count || party_direction < 0 ||
+        party_direction > 3) return 0;
+    /* ReDMCSB DEFS.H:445-448 numbers NW, NE, SE, SW; M050:1369 packs
+     * each creature's cell in two bits. GROUP.C F0176:69-105 reads live
+     * ActiveGroup.Cells, with 0xff reserved for a centered singleton. */
+    if (group->active_cells == 0xffu) {
+        if (group->creature_count != 1) return 0;
+        dx = dy = 0.0f;
+    } else {
+        cell = (group->active_cells >> (creature_index * 2)) & 3;
+        dx = cell_dx[cell];
+        dy = cell_dy[cell];
+    }
+    right = (party_direction + 1) & 3;
+    *out_x = (float)group->lateral +
+        dx * forward_x[right] + dy * forward_y[right];
+    *out_z = -(float)group->depth -
+        dx * forward_x[party_direction] -
+        dy * forward_y[party_direction];
+    return 1;
+}

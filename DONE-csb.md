@@ -7839,3 +7839,15 @@ texture buffer is rejected without changing output, and the English frame
 was visually inspected. This proves diagnostic GPU delivery and shared pass
 use, not live map 1 placement, animation, emulator parity or actor upload
 performance.
+
+## V2.2 live creature cell placement
+
+The CSB source Thing candidate now maps each resolved ActiveGroup.Cells
+two-bit value to a view-local 3D position. ReDMCSB `DEFS.H` cells 0..3 mean
+NW, NE, SE and SW, and `GROUP.C` F0176 reads those values from the live
+active group. The original English and Japanese F31 map 1 mummy record has
+three creatures; paired with a synthetic active owner retaining its original
+packed cells, the focused test places them in distinct right-hand view cells.
+It also verifies the centered single-creature sentinel and unchanged output
+on unresolved or invalid requests. This proves coordinate translation for
+the original record, not actual runtime activation or GPU placement.

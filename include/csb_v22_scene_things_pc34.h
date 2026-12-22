@@ -46,4 +46,9 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
     const CSB_V22_SceneThings *input,
     CSB_V22_SceneThings *output);
 
+/* Place one live creature within its source square in view-local world units. */
+int csb_v22_scene_creature_position_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, float *out_x, float *out_z);
+
 #endif

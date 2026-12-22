@@ -3643,3 +3643,7 @@ The original mummy volume now renders in an isolated GPU preview with
 synthetic placement. Cache its four aspect textures, bind active GROUP
 Cells/Directions/Aspects to individual actor transforms, then test actual
 map 1 visibility, occlusion and animation before lifting the Thing gate.
+The source cell-to-3D coordinate transform now passes original F31 records
+with synthetic active ownership. Verify positions against an actually
+activated group and feed all three transforms into the GL renderer with
+source F0115 occlusion ordering.
