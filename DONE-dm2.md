@@ -3477,9 +3477,11 @@ This establishes one DOS saved-session lifecycle, not parity on other editions.
 it skips launch-cell collision and energy depletion, changes the continuation
 to `0x1e`, and moves the missile. Firestaff now applies the same first-step
 condition. The authentic DOS `SKSAVE3.bak` world with an in-memory DB14
-missile added at map 34 `(5,6)` passes the focused test: the first tick moves
-it to `(5,7)` with energy bytes still 9; the next tick moves it to `(5,8)`
-with both bytes reduced to 1. The reflector and saved Fireball regressions
+missile appended to the original creature's map 34 `(5,4)` tile passes the
+focused test: the first tick leaves that DB4 creature's HP and pending damage
+unchanged, moves the missile to `(5,5)` and retains both energy bytes at 9;
+the next tick moves it to `(5,6)` with both bytes reduced to 1. The reflector
+and saved Fireball regressions
 also pass. This proves this constructed DOS-world path, not a naturally
 fired missile or executable-level parity. pcrecomp's function catalog has
 not identified a corresponding original executable routine.

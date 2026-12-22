@@ -1,5 +1,6 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_creature.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include <stdio.h>
@@ -13,6 +14,10 @@ int main(void)
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
     DM2_V1_SourceTimer timer={0};
     DM2_V1_G1MissileTimerReceipt after={0};
+    DM2_V1_SkprojectAppendRecordReceipt append={0};
+    DM2_V1_RuntimeCreatureRecordReceipt creature_before={0};
+    DM2_V1_RuntimeCreatureRecordReceipt creature_after={0};
+    DM2_V1_RuntimeMissileImpactReceipt impact={0};
     const DM2_V1_DungeonData *dungeon=NULL;
     const DM2_V1_RecordPoolSet *pools=NULL;
     const DM2_V1_AssetLoader *loader=NULL;
@@ -25,7 +30,10 @@ int main(void)
         launch.profile && dm2_v1_boot_prepare_sksave_resume_path(&launch,save));
     candidate=(DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
-    REQUIRE(candidate && dm2_v1_game_load_runtime_session_candidate_change_current_map_to(candidate,34));
+    REQUIRE(candidate && dm2_v1_game_load_runtime_session_candidate_change_current_map_to(candidate,34) &&
+        dm2_v1_get_creature_at(&candidate->record_pools,&candidate->dungeon,34,5,4)==0x1003 &&
+        dm2_v1_dungeon_get_square_type(&candidate->dungeon,34,5,5)==1 &&
+        dm2_v1_dungeon_get_square_type(&candidate->dungeon,34,5,6)==1);
     stage=1;
     handle=dm2_v1_record_pool_alloc_new_record(&candidate->record_pools,14u);
     REQUIRE(handle!=DM2_V1_RECORD_HANDLE_NULL &&
@@ -40,13 +48,24 @@ int main(void)
         &candidate->dungeon,(uint16_t)handle,NULL,NULL,NULL);
     REQUIRE(raw);
     memcpy(raw,record,8);
-    REQUIRE(dm2_v1_dungeon_insert_first_thing_empty_tile(&candidate->dungeon,34,5,6,(uint16_t)handle)==0);
+    REQUIRE(dm2_v1_skproject_append_record_to(&candidate->dungeon,
+        (uint16_t)handle,NULL,34,5,4,&append) && append.valid);
+    memcpy(record,raw,2);
+    {
+        uint8_t *creature_pool=dm2_v1_record_pool_address_mut(
+            &candidate->record_pools,0x1003);
+        const uint8_t *creature_raw=dm2_v1_dungeon_get_thing_record(
+            &candidate->dungeon,0x1003,NULL,NULL,NULL);
+        REQUIRE(creature_pool && creature_raw);
+        memcpy(creature_pool,creature_raw,2);
+    }
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage=2;
     dm2_v1_runtime_set_position(34,4,8,0);
     timer.ticks_and_map=(34u<<24)|(uint32_t)(dm2_v1_runtime_get_tick_count()+1);
     timer.type=0x1d;timer.value_a=handle;
-    timer.value_b=(int16_t)(5u|(6u<<5)|(2u<<10)|(8u<<12));
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1003,&creature_before));
+    timer.value_b=(int16_t)(5u|(4u<<5)|(2u<<10)|(8u<<12));
     REQUIRE(dm2_v1_runtime_enqueue_source_timer(&timer,0u)==DM2_V1_SOURCE_TIMER_OK);
     dm2_v1_runtime_tick();
     stage=3;
@@ -56,10 +75,18 @@ int main(void)
         if(dm2_v1_runtime_live_missile_timer_receipt(next,&after)) break;
     }
     if(!after.valid){DM2_V1_ProceedTimersReceipt p={0};dm2_v1_runtime_last_proceed_timers_receipt(&p);
-        fprintf(stderr,"diagnostic dispatch=%u reject=%u type=%u/%u raw=%d\n",p.dispatched_count,p.handler_rejected_count,p.type_dispatched_tally[0x1d],p.type_rejected_tally[0x1d],raw!=NULL);}
+        fprintf(stderr,"diagnostic dispatch=%u reject=%u type=%u/%u raw=%d roots=%x/%x energy=%u impact=%d\n",p.dispatched_count,p.handler_rejected_count,p.type_dispatched_tally[0x1d],p.type_rejected_tally[0x1d],raw!=NULL,
+            dm2_v1_dungeon_get_first_thing(dungeon,34,5,4),dm2_v1_dungeon_get_first_thing(dungeon,34,5,5),
+            record[4],dm2_v1_runtime_last_missile_impact_receipt(&impact));}
     REQUIRE(after.valid && after.timer_type==0x1e &&
-        after.map_index==34 && after.map_x==5 && after.map_y==7 &&
-        dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==9);
+        after.map_index==34 && after.map_x==5 && after.map_y==5 &&
+        dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==9 &&
+        dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==9 &&
+        dm2_v1_get_creature_at(pools,dungeon,34,5,4)==0x1003 &&
+        dm2_v1_runtime_creature_record_receipt(0x1003,&creature_after) &&
+        creature_after.hp==creature_before.hp &&
+        creature_after.pending_damage==creature_before.pending_damage &&
+        (!dm2_v1_runtime_last_missile_impact_receipt(&impact) || !impact.valid));
     stage=4;
     dm2_v1_runtime_tick();
     memset(&after,0,sizeof(after));
@@ -68,7 +95,7 @@ int main(void)
         if(dm2_v1_runtime_live_missile_timer_receipt(next,&after)) break;
     }
     REQUIRE(after.valid && after.timer_type==0x1e &&
-        after.map_index==34 && after.map_x==5 && after.map_y==8 &&
+        after.map_index==34 && after.map_x==5 && after.map_y==6 &&
         dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==1 &&
         dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==1);
     ok=1;
