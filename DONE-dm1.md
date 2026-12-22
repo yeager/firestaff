@@ -10413,6 +10413,13 @@ and map10 remain outside this focused normal-resource proof.
 
 ## PC34 first Hall startup frame (2026-12-22)
 
+A fresh DOSBox-X original-media route reaches CHANI's first Hall mirror,
+C040, resurrection and the C007 FOOD/WATER inventory. The mirror viewport
+matches all 30,464 pixels. The leader's yellow name and title now match all
+247 glyph pixels; the full C007 frame differs at 5,746 pixels, down from
+6,156. C040 and the remaining inventory surfaces still differ. See the
+[focused parity report](docs/parity/DM1_PC34_FIRST_MIRROR_INVENTORY_NAME_2026-12-22.md).
+
 The Hall door at `(map0,1,3,N)` now matches the same-archive DOSBox-X
 viewport at all 30,464 RGB pixels after restoring ReDMCSB's mirrored right
 center-door frame. The corridor and first right-turn views also match at all
