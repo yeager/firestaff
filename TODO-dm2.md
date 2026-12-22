@@ -5447,6 +5447,15 @@ exactly (`.codex-scratch/dm2-retained-frame-probe.log`), ruling out retained
 host pixels for those direct-pose draws. The photographed pose and its
 progression state are still unknown; this probe does not exclude a runtime
 overlay, later-map object, or earlier gameplay transition.
+A scratch New Game phase scan then rendered four consecutive ticks for each
+of the same 132 floor-facing poses (528 admitted frames); every frame still
+reported zero item and creature material-plan commands. A separate public
+input route turned east, walked twice and turned south then west from the
+New Game start, reaching map 0 `(3,8,W)` with five accepted commands. Its
+live cave frame lacks the photographed fragments. The repeated root-wall
+art resembles the photos but cannot uniquely identify their tile. These
+checks leave later progression and render state as the next reproduction
+target rather than proving the reported artifact fixed.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
