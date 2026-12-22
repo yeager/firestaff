@@ -2219,6 +2219,8 @@ static M11_Dm1InscriptionHostPresentationReceipt
     s_m11_dm1_inscription_host_presentation_receipt;
 static M11_Dm1UnreadableInscriptionHostPresentationReceipt
     s_m11_dm1_unreadable_inscription_host_presentation_receipt;
+static M11_Dm1ViewportInscriptionDrawFrameReceipt
+    s_m11_dm1_viewport_inscription_draw_frame_receipt;
 /* ReDMCSB DUNVIEW.C F0128:8318-8561 per-square scheduler bridge receipt.
  * Frame-local evidence: republished by every DM1 dungeon-view pass. */
 static M11_Dm1F0128PerSquareSchedulerReceipt
@@ -2235,6 +2237,40 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
            sizeof(s_m11_dm1_inscription_host_presentation_receipt));
     memset(&s_m11_dm1_unreadable_inscription_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_unreadable_inscription_host_presentation_receipt));
+    memset(&s_m11_dm1_viewport_inscription_draw_frame_receipt, 0,
+           sizeof(s_m11_dm1_viewport_inscription_draw_frame_receipt));
+}
+
+static void m11_dm1_note_viewport_inscription_frame(
+    const M11_GameViewState* state)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    if (!state || frame->valid) return;
+    frame->valid = 1;
+    frame->mapIndex = state->world.party.mapIndex;
+    frame->partyX = state->world.party.mapX;
+    frame->partyY = state->world.party.mapY;
+    frame->direction = state->world.party.direction;
+}
+
+static void m11_dm1_note_viewport_inscription_draw(
+    const M11_GameViewState* state, int mapX, int mapY,
+    int textStringIndex, int viewWallIndex)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    m11_dm1_note_viewport_inscription_frame(state);
+    if (!frame->valid || textStringIndex < 0) return;
+    if (frame->count >= M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX) {
+        frame->overflow = 1;
+        return;
+    }
+    frame->entries[frame->count].mapX = mapX;
+    frame->entries[frame->count].mapY = mapY;
+    frame->entries[frame->count].textStringIndex = textStringIndex;
+    frame->entries[frame->count].viewWallIndex = viewWallIndex;
+    ++frame->count;
 }
 
 static void m11_publish_dm1_hoc_mirror_viewport_material(
@@ -71765,6 +71801,7 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
     if (!state || !state->assetsAvailable) {
         return;
     }
+    m11_dm1_note_viewport_inscription_frame(state);
     /* ReDMCSB DUNVIEW.C F0128 draws wall/ornament work square-by-square
      * from distant D3 toward near D1/D0.  Once a center wall-like square is
      * encountered, deeper squares are not visible behind that occluder.  The
@@ -71969,6 +72006,9 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                 }
                 if (isInscription && spec.viewWallIndex != 12 &&
                     inscription.valid && maxHeight > 0) {
+                    m11_dm1_note_viewport_inscription_draw(
+                        state, cell.mapX, cell.mapY,
+                        inscription.textStringIndex, spec.viewWallIndex);
                     /* ReDMCSB DUNVIEW.C F0107:3864-3901: side/depth views
                      * retain original ornament pixels, with TextString line
                      * count selecting only the unreadable box height. */
@@ -92242,6 +92282,11 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         m11_draw_dm1_front_wall_inscription_material(
             state, &viewportReceipt.frontMaterial, framebuffer,
             framebufferWidth, framebufferHeight);
+        if (s_m11_dm1_inscription_host_presentation_receipt.valid)
+            m11_dm1_note_viewport_inscription_draw(
+                state, frontCell.mapX, frontCell.mapY,
+                s_m11_dm1_inscription_host_presentation_receipt.textStringIndex,
+                12);
         if (trace && s_m11_dm1_inscription_host_presentation_receipt.valid) {
             unsigned int afterFNV1a = m11_framebuffer_rect_fnv1a(
                 framebuffer, framebufferWidth, framebufferHeight,
@@ -106442,6 +106487,14 @@ void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
 {
     if (outReceipt) {
         *outReceipt = s_m11_dm1_unreadable_inscription_host_presentation_receipt;
+    }
+}
+
+void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt)
+{
+    if (outReceipt) {
+        *outReceipt = s_m11_dm1_viewport_inscription_draw_frame_receipt;
     }
 }
 

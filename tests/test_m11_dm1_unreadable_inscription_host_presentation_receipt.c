@@ -262,6 +262,7 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                 int fx, fy, rx, ry, partyX, partyY;
                                 M11_Dm1UnreadableInscriptionHostPresentationReceipt receipt;
                                 M11_Dm1UnreadableInscriptionHostPresentationReceipt turnedReceipt;
+                                M11_Dm1ViewportInscriptionDrawFrameReceipt drawFrame;
                                 DM1_WallOrnamentHostMaterialReceiptPc34 material;
                                 DM1_V1_InscriptionHostMaterialReceiptPc34 sourceMaterial;
                                 int turn;
@@ -285,6 +286,24 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                 if (receipt.valid) ++valid_receipts;
                                 if (!receipt.valid || receipt.textStringIndex != textStringIndex) {
                                     continue;
+                                }
+                                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+                                    &drawFrame);
+                                {
+                                    int foundDraw = 0;
+                                    for (int di = 0; di < drawFrame.count; ++di)
+                                        if (drawFrame.entries[di].mapX == x &&
+                                            drawFrame.entries[di].mapY == y &&
+                                            drawFrame.entries[di].textStringIndex == textStringIndex &&
+                                            drawFrame.entries[di].viewWallIndex == receipt.viewWallIndex)
+                                            foundDraw = 1;
+                                    if (!drawFrame.valid || drawFrame.overflow || !foundDraw ||
+                                        drawFrame.mapIndex != mapIndex ||
+                                        drawFrame.partyX != partyX || drawFrame.partyY != partyY ||
+                                        drawFrame.direction != direction) {
+                                        fputs("source F0107 inscription draw frame omitted the actual wall draw\n", stderr);
+                                        return 0;
+                                    }
                                 }
                                 /* Multiple F0107 projection specs can share
                                  * one relative square.  F0128's later
@@ -329,8 +348,22 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                            sizeof(turnedReceipt));
                                     M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
                                         &turnedReceipt);
-                                    if (!turnedReceipt.valid ||
-                                        turnedReceipt.textStringIndex != textStringIndex) {
+                                    M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+                                        &drawFrame);
+                                    if (!drawFrame.valid || drawFrame.overflow ||
+                                        drawFrame.direction != state->world.party.direction) {
+                                        fputs("source inscription draw frame retained a prior tuple\n", stderr);
+                                        return 0;
+                                    }
+                                    int stillDrawn = 0;
+                                    for (int di = 0; di < drawFrame.count; ++di)
+                                        if (drawFrame.entries[di].mapX == x &&
+                                            drawFrame.entries[di].mapY == y &&
+                                            drawFrame.entries[di].textStringIndex == textStringIndex)
+                                            stillDrawn = 1;
+                                    if ((!turnedReceipt.valid ||
+                                         turnedReceipt.textStringIndex != textStringIndex) &&
+                                        !stillDrawn) {
                                         foundDifferentTuple = 1;
                                         break;
                                     }
@@ -338,6 +371,37 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                 if (!foundDifferentTuple) {
                                     state->world.party.direction = direction;
                                     continue;
+                                }
+                                /* The Hall wall TextString is source drawn at
+                                 * the scroll approach, so Modern must retain
+                                 * the source viewport until it binds M648. */
+                                state->world.party.mapIndex = 0;
+                                state->world.party.mapX = 4;
+                                state->world.party.mapY = 14;
+                                state->world.party.direction = 2;
+                                memset(framebuffer, 0, sizeof(framebuffer));
+                                M11_GameView_Draw(state, framebuffer,
+                                                  kFramebufferWidth, kFramebufferHeight);
+                                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+                                    &drawFrame);
+                                if (!drawFrame.valid || drawFrame.overflow ||
+                                    drawFrame.mapIndex != 0 || drawFrame.partyX != 4 ||
+                                    drawFrame.partyY != 14 || drawFrame.direction != 2) {
+                                    fputs("Hall source inscription draw frame was unavailable\n", stderr);
+                                    return 0;
+                                }
+                                {
+                                    int hallDraw = 0;
+                                    for (int di = 0; di < drawFrame.count; ++di)
+                                        if (drawFrame.entries[di].mapX == 5 &&
+                                            drawFrame.entries[di].mapY == 17 &&
+                                            drawFrame.entries[di].textStringIndex ==
+                                                (int)THING_GET_INDEX(0xc86bu))
+                                            hallDraw = 1;
+                                    if (!hallDraw) {
+                                        fputs("Hall wall TextString draw was missing at scroll pose\n", stderr);
+                                        return 0;
+                                    }
                                 }
                                 printf("ok: real PC34 unreadable inscription map=%d wall=(%d,%d) view=%d rel=(%d,%d)\n",
                                        mapIndex, x, y, receipt.viewWallIndex,

@@ -4151,6 +4151,31 @@ typedef struct M11_Dm1UnreadableInscriptionHostPresentationReceipt {
 void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
     M11_Dm1UnreadableInscriptionHostPresentationReceipt* outReceipt);
 
+/* F0107 inscription draws from the latest source viewport frame. This
+ * records actual draw calls in source order, not nearby TextString things. */
+#define M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX 19
+typedef struct M11_Dm1ViewportInscriptionDrawReceipt {
+    int mapX;
+    int mapY;
+    int textStringIndex;
+    int viewWallIndex;
+} M11_Dm1ViewportInscriptionDrawReceipt;
+
+typedef struct M11_Dm1ViewportInscriptionDrawFrameReceipt {
+    int valid;
+    int mapIndex;
+    int partyX;
+    int partyY;
+    int direction;
+    int count;
+    int overflow;
+    M11_Dm1ViewportInscriptionDrawReceipt
+        entries[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
+} M11_Dm1ViewportInscriptionDrawFrameReceipt;
+
+void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt);
+
 /* DM1 V1 F0128 complete per-square source scheduler, live M11 bridge
  * receipt (ReDMCSB DUNVIEW.C F0128:8318-8561 visit order; per-square
  * functions F0676/F0677:6226-6360, F0678/F0679:6837-6899,
