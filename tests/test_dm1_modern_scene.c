@@ -30,6 +30,25 @@ int main(void) {
   }
   assert(albedoDiff&&normalDiff&&roughnessDiff);
  }
+ for(i=0;i<3;i++){
+  int pixel,normalDiff=0,roughnessDiff=0;
+  assert(scene.materials[i+3].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+  assert(scene.materials[i+3].normal.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+  assert(scene.materials[i+3].roughnessMap.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+  assert(memcmp(scene.proceduralObjectNormal[i],second.proceduralObjectNormal[i],
+                sizeof(scene.proceduralObjectNormal[i]))==0);
+  assert(memcmp(scene.proceduralObjectRoughness[i],second.proceduralObjectRoughness[i],
+                sizeof(scene.proceduralObjectRoughness[i]))==0);
+  for(pixel=1;pixel<DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE;pixel++){
+   normalDiff|=scene.proceduralObjectNormal[i][pixel*4]!=
+       scene.proceduralObjectNormal[i][0];
+   roughnessDiff|=scene.proceduralObjectRoughness[i][pixel*4]!=
+       scene.proceduralObjectRoughness[i][0];
+  }
+  assert(normalDiff&&roughnessDiff);
+ }
+ assert(scene.materials[3].roughness<scene.materials[5].roughness);
+ assert(scene.materials[5].roughness<scene.materials[4].roughness);
  for(i=3;i<7;i++) assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
  camera.x=5.5f;camera.z=5.5f;camera.previousX=5.3f;camera.previousZ=5.5f;
  camera.fieldOfViewRadians=1.1f;
@@ -85,6 +104,20 @@ int main(void) {
  assert(dm1_modern_scene_render(&scene,&camera,&frame));
  for(i=0;i<N;i++)sawPrimitive|=frame.materialId[i]==3;
  assert(sawPrimitive);
+ {
+  Dm1ModernMaterial textured=scene.materials[3];
+  float texturedColor[3];
+  for(i=0;i<N&&frame.materialId[i]!=3;i++);
+  assert(i<N);
+  memcpy(texturedColor,&frame.hdrRgb[i*3],sizeof(texturedColor));
+  memset(&scene.materials[3].albedo,0,sizeof(Dm1ModernTexture));
+  memset(&scene.materials[3].normal,0,sizeof(Dm1ModernTexture));
+  memset(&scene.materials[3].roughnessMap,0,sizeof(Dm1ModernTexture));
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  assert(memcmp(texturedColor,&frame.hdrRgb[i*3],sizeof(texturedColor))!=0);
+  scene.materials[3]=textured;
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ }
  scratch=calloc(N*3,sizeof(float));baseline=calloc(N*3,sizeof(float));
  assert(scratch&&baseline);
  memcpy(baseline,frame.hdrRgb,N*3*sizeof(float));

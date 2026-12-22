@@ -16,6 +16,18 @@ firestaff_link_zlib(firestaff_dm1_modern_reviewed PUBLIC)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_reviewed)
 
 if(BUILD_TESTING)
+    add_executable(test_dm1_modern_scene
+        tests/test_dm1_modern_scene.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_scene PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(UNIX)
+        target_link_libraries(test_dm1_modern_scene PRIVATE m)
+    endif()
+    add_test(NAME dm1_modern_scene COMMAND test_dm1_modern_scene)
+    set_tests_properties(dm1_modern_scene PROPERTIES
+        LABELS "dm1;modern;render")
+
   if(FIRESTAFF_HAS_ZLIB)
     add_executable(test_dm1_modern_pbr_assets
         tests/test_dm1_modern_pbr_assets.c

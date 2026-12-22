@@ -1,0 +1,9 @@
+# Optional Modern GL lifecycle audit
+
+The live adapter owns a hidden GL context and restores the caller's context after rendering. A hidden-window regression now checks the caller viewport survives render, repeated frames, and adapter resize. The adapter recreates its backend on output size changes; temporal history is naturally reset with that backend.
+
+The backend now stores its owner context. Material upload, scene render, GPU presentation, and temporal resolve reject a different current context. Destroy on another context releases CPU state without issuing GL calls against unrelated objects. When the original context is still valid, callers should make it current before destroy to release GL objects. If the context was lost, its GL resources are already invalid. The adapter normally binds the owner before destroy and now frees backend CPU state if that bind fails.
+
+Within its dedicated context, the backend changes GL program, framebuffer, viewport, texture bindings, VAO, depth enable, and pack state. It does not restore that context's previous GL state. The live adapter keeps this state isolated from the caller context; direct users must treat the backend context as exclusive. The added focused test rejects wrong-context calls and verifies the adapter preserves caller context and viewport. Context loss while a GL command is in flight is not simulated.
+
+GPU-native LDR presentation is not wired into the live host. The current host uses HDR readback for exposure adaptation and its own HUD composition. The optional source-primitive contact overlay is applied to CPU HDR readback and absent from GPU-native LDR presentation. A live adapter API must preserve exposure, contact behavior, and final HUD pixels before replacing that composition path. CPU postprocess remains the fallback.

@@ -2381,7 +2381,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernScene candidate = scene;
             if (dm1_modern_pbr_assets_bind(&candidate, &previewPbr) &&
                 dm1_modern_hdri_bind(&candidate, &previewHdri)) {
-                scene = candidate;
+                /* The admitted maps and environment have independent lifetime.
+                 * Keep scene-owned object placeholder texture pointers in scene. */
+                memcpy(scene.materials, candidate.materials,
+                       sizeof(scene.materials[0]) * 3);
+                scene.environment = candidate.environment;
                 previewBound = 1;
             }
         }
@@ -2391,9 +2395,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[3].baseColor[0] = 0.56f;
     scene.materials[3].baseColor[1] = 0.45f;
     scene.materials[3].baseColor[2] = 0.30f;
-    scene.materials[3].roughness = 0.65f;
-    scene.materials[4] = scene.materials[3];
-    scene.materials[5] = scene.materials[3];
+    scene.materials[4].baseColor[0] = 0.56f;
+    scene.materials[4].baseColor[1] = 0.45f;
+    scene.materials[4].baseColor[2] = 0.30f;
+    scene.materials[5].baseColor[0] = 0.56f;
+    scene.materials[5].baseColor[1] = 0.45f;
+    scene.materials[5].baseColor[2] = 0.30f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {

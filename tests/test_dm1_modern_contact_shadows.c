@@ -110,6 +110,84 @@ int main(void){
    changed+=cpuBase[pixel*3]-cpu.hdrRgb[pixel*3]>0.0001f;
   if(changed<10)return 12;
  }
+ {
+  uint8_t *cpuLdr=malloc((size_t)N*4),*gpuLdr=malloc((size_t)N*4);
+  uint8_t *cpuPlain=malloc((size_t)N*4),*gpuPlain=malloc((size_t)N*4);
+  double error=0;int pixel,cpuChanged=0,gpuChanged=0,both=0;
+  if(!cpuLdr||!gpuLdr||!cpuPlain||!gpuPlain)return 17;
+  scene.primitiveContactShadowStrength=0.0f;
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+     !dm1_modern_tonemap_rgba8(&gpu,cpuPlain,W*4,1.0f)||
+     !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuPlain,W*4,1.0f,0.0f))return 18;
+  scene.primitiveContactShadowStrength=1.0f;
+  if(!dm1_modern_contact_shadows(&scene,&camera,&gpu)||
+     !dm1_modern_tonemap_rgba8(&gpu,cpuLdr,W*4,1.0f)||
+     !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 19;
+  for(pixel=0;pixel<N;pixel++){
+   int channel,a=0,b=0;
+   for(channel=0;channel<3;channel++){
+    error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+    a|=cpuLdr[pixel*4+channel]!=cpuPlain[pixel*4+channel];
+    b|=gpuLdr[pixel*4+channel]!=gpuPlain[pixel*4+channel];
+   }
+   if(b&&(gpu.materialId[pixel]!=scene.floorMaterialId||
+          gpu.normalXyz[pixel*3+1]<0.9f))return 21;
+   cpuChanged+=a;gpuChanged+=b;both+=a&&b;
+  }
+  printf("GPU native primitive contacts LDR MAE %.3f/255; mask CPU=%d GPU=%d overlap=%d\n",
+   error/(N*3),cpuChanged,gpuChanged,both);
+  if(error/(N*3)>2.0||cpuChanged<10||gpuChanged<10||both<cpuChanged*9/10)return 20;
+  {
+   uint64_t plainNs=0,contactNs=0;int run,kind;
+   for(run=0;run<30;run++){
+    scene.primitiveContactShadowStrength=0.0f;
+    start=SDL_GetTicksNS();
+    if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuPlain,W*4,1.0f,0.0f))return 22;
+    plainNs+=SDL_GetTicksNS()-start;
+    scene.primitiveContactShadowStrength=1.0f;
+    start=SDL_GetTicksNS();
+    if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 23;
+    contactNs+=SDL_GetTicksNS()-start;
+   }
+   printf("GPU native contact present+readback %.3f->%.3f ms\n",
+       plainNs/30000000.0,contactNs/30000000.0);
+   for(kind=DM1_MODERN_CREATURE;kind<=DM1_MODERN_PROJECTILE;kind++){
+    int changed=0;
+    scene.primitives[0].kind=(Dm1ModernPrimitiveKind)kind;
+    scene.primitiveContactShadowStrength=0.0f;
+    if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+       !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuPlain,W*4,1.0f,0.0f))return 24;
+    scene.primitiveContactShadowStrength=1.0f;
+    if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 25;
+    for(pixel=0;pixel<N;pixel++)changed+=gpuPlain[pixel*4]!=gpuLdr[pixel*4];
+    if(changed<10)return 26;
+   }
+   scene.primitives[0].x=9.0f;scene.primitives[0].previousX=9.0f;
+   dm1_modern_scene_set_cell(&scene,8,5,1,0);
+   scene.primitiveContactShadowStrength=0.0f;
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+      !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuPlain,W*4,1.0f,0.0f))return 27;
+   scene.primitiveContactShadowStrength=1.0f;
+   if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 28;
+   if(memcmp(gpuPlain,gpuLdr,(size_t)N*4))return 29;
+   if(!dm1_modern_gl_temporal_resolve(&gl,0.8f,1)||
+      dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 30;
+   dm1_modern_gl_temporal_reset(&gl);
+   scene.primitiveContactShadowStrength=1.0f;
+   scene.primitiveCount=DM1_MODERN_PRIMITIVE_CAPACITY;
+   for(run=0;run<scene.primitiveCount;run++){
+    scene.primitives[run]=scene.primitives[0];
+    scene.primitives[run].x=7.0f;
+    scene.primitives[run].previousX=7.0f;
+   }
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 31;
+   start=SDL_GetTicksNS();
+   if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 32;
+   printf("GPU 128 primitive contacts present+readback %.3f ms\n",
+      (SDL_GetTicksNS()-start)/1000000.0);
+  }
+  free(cpuLdr);free(gpuLdr);free(cpuPlain);free(gpuPlain);
+ }
  free(cpuBase);free(gpuBase);frame_free(&cpu);frame_free(&gpu);
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;

@@ -162,6 +162,47 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
  }
 }
 
+/* Host THING_TYPE maps to material 3 projectile, 4 creature, 5 item.
+ * These neutral maps are visual placeholders, not source sprites. */
+static void generate_object_placeholder_maps(Dm1ModernScene *scene){
+ static const float roughness[3]={0.42f,0.82f,0.66f};
+ int kind,x,y,c;
+ for(kind=0;kind<3;kind++){
+  int material=kind+3;
+  for(y=0;y<DM1_MODERN_PROCEDURAL_TILE_SIZE;y++)
+   for(x=0;x<DM1_MODERN_PROCEDURAL_TILE_SIZE;x++){
+    size_t i=((size_t)y*DM1_MODERN_PROCEDURAL_TILE_SIZE+x)*4;
+    float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
+    float wave=sinf((x+kind*3)*phase)*cosf((y+kind)*phase);
+    float dx=0.035f*cosf((x+kind*3)*phase)*cosf((y+kind)*phase);
+    float dy=-0.035f*sinf((x+kind*3)*phase)*sinf((y+kind)*phase);
+    float normal[3]={-dx,-dy,1.0f};
+    float tint=limit(0.94f+wave*0.035f,0.0f,1.0f);
+    float surface=limit(roughness[kind]+wave*0.045f,0.04f,1.0f);
+    unit(normal);
+    for(c=0;c<3;c++){
+     scene->proceduralObjectAlbedo[kind][i+c]=(uint8_t)(tint*255.0f+0.5f);
+     scene->proceduralObjectNormal[kind][i+c]=(uint8_t)(
+       limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
+     scene->proceduralObjectRoughness[kind][i+c]=(uint8_t)(surface*255.0f+0.5f);
+    }
+    scene->proceduralObjectAlbedo[kind][i+3]=255;
+    scene->proceduralObjectNormal[kind][i+3]=255;
+    scene->proceduralObjectRoughness[kind][i+3]=255;
+   }
+  scene->materials[material].roughness=roughness[kind];
+  scene->materials[material].albedo=(Dm1ModernTexture){
+    scene->proceduralObjectAlbedo[kind],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+    DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+  scene->materials[material].normal=(Dm1ModernTexture){
+    scene->proceduralObjectNormal[kind],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+    DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+  scene->materials[material].roughnessMap=(Dm1ModernTexture){
+    scene->proceduralObjectRoughness[kind],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+    DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+ }
+}
+
 void dm1_modern_scene_init(Dm1ModernScene *s){
  int x,z;
  if(!s)return;
@@ -179,6 +220,7 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->materials[2].baseColor[0]=0.34f;s->materials[2].baseColor[1]=0.32f;s->materials[2].baseColor[2]=0.29f;
  s->materials[2].roughness=0.60f;s->ceilingMaterialId=0;
  generate_procedural_maps(s);
+ generate_object_placeholder_maps(s);
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
  s->atmosphere.color[0]=0.11f;s->atmosphere.color[1]=0.14f;
  s->atmosphere.color[2]=0.20f;s->atmosphere.maxOpacity=0.35f;

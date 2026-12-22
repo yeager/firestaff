@@ -84,6 +84,13 @@ typedef struct Dm1ModernScene {
                                  DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
     uint8_t proceduralSurfaceRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
                                           DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    /* Neutral, class-specific placeholders for source primitives. */
+    uint8_t proceduralObjectAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                     DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralObjectNormal[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                     DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralObjectRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                        DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;

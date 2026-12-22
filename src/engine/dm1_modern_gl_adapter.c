@@ -74,7 +74,7 @@ void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter){
     previous=previous_context();
     if(state->context&&SDL_GL_MakeCurrent(state->window,state->context))
         dm1_modern_gl_destroy(&state->backend);
-    else state->backend.state=NULL;
+    else dm1_modern_gl_destroy(&state->backend);
     if(previous.context==state->context){
         previous.context=NULL;previous.window=NULL;
     }
