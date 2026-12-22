@@ -55,6 +55,7 @@ EXPECTED_CANCEL_EAST_WING_SOUTH_SHA256 = "512deeea4da75536a8457402d7ffcd80c99fa0
 EXPECTED_CANCEL_EAST_WING_SOUTHWEST_SHA256 = "82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9"
 EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256 = "0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43"
 EXPECTED_CANCEL_SOUTH_WEST_END_SHA256 = "4333120cba0ef4821a896b4d82feb2e31e859a3107d5db1c6152811c3d1ddfdf"
+EXPECTED_CANCEL_BUTTON_DOOR_SHA256 = "b0f907e7329130125dffcbb93565b2517ea66979cb874dc301cf376736d4cac9"
 EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_RESURRECT_WAKE_SHA256 = "b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
@@ -373,6 +374,19 @@ def main() -> int:
         raise AssertionError(
             f"Atari Cancel east wing (14,7) full RGB hash {digest} != Hatari "
             f"{EXPECTED_CANCEL_EAST_WING_STEP_2_SHA256}")
+    # From (14,7), the empty party turns north, takes one step, then turns
+    # east and crosses the illusion at (15,6). The authentic map-0 C05 door
+    # at (18,6) has a button but ornament ordinal zero; this full-frame
+    # checkpoint verifies its panel and switch, not a G0196 overlay.
+    button_door = east_wing + ",up,wait20,turn-left,wait20,up,wait20" + \
+        ",turn-right,wait20" + ",up,wait20" * 3
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, button_door,
+        "inactive", "17,6,1")).hexdigest()
+    if digest != EXPECTED_CANCEL_BUTTON_DOOR_SHA256:
+        raise AssertionError(
+            f"Atari Cancel button door (17,6) full RGB hash {digest} "
+            f"!= Hatari {EXPECTED_CANCEL_BUTTON_DOOR_SHA256}")
     # CLIKMENU.C F0366 admits a right turn and three southbound empty-party
     # steps. The original STX frame at (14,10) includes the complete HUD.
     digest = hashlib.sha256(capture_rgb(

@@ -7151,3 +7151,12 @@ English ST 2.1 STX through the production loader. Map 0 and map 1 both
 reported zero ordinary and zero random floor ornaments. This bounds what
 that particular campaign can show; the exceptional F0108 front-wall path
 and natural door ornament pixels remain unverified.
+
+An empty-party original-STX route from the previously matched (14,7)
+passage reaches (17,6) facing the C05 button door at (18,6). Hatari and
+the native boot probe match all 64,000 RGB pixels in the final frame;
+the focused Entrance/Mirror test records the checkpoint and party pose.
+The production loader reads that door's word as `0x0060`, with switch set
+and ornament ordinal zero. The same read-only map scan found
+ornament-ordinal-one doors at map-0 (19,2) and (1,14), which remain the
+natural G0196 visual targets.

@@ -3418,8 +3418,11 @@ The focused original-STX C558 test now also locks the complete G0195/G0196
 floor/door selector arrays used by the production planners to source bytes.
 The original ST 2.1 STX dungeon has zero ordinary floor-ornament entries on
 both maps, so an ordinary floor capture cannot come from that campaign.
-Capture a natural same-pose Hatari door ornament near the map-0 button door,
-and keep the exceptional F0108 front-wall path separate.
+The map-0 button door at (18,6) has ornament ordinal zero; its full-frame
+Hatari match checks the panel and switch only. The original dungeon's
+ornament-ordinal-one doors are at map-0 (19,2) and (1,14). Reach one of
+those for a natural same-pose G0196 raster comparison, and keep the
+exceptional F0108 front-wall path separate.
 
 ## Atari Reincarnate form follow-up
 
