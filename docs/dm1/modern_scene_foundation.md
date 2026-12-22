@@ -1,0 +1,27 @@
+# DM1 modern scene foundation
+
+`dm1_modern_scene` is an optional geometric renderer. It accepts a 32 × 32
+solid-cell map, camera pose, and material IDs matching the builtin
+`m11_v22_material_get()` index order. The caller owns its linear HDR color,
+depth, world-normal, velocity, and material-ID buffers. A deterministic CPU
+reference casts wall, floor, and ceiling geometry into those buffers. The
+classic PC34 bitmap renderer and gameplay state are untouched.
+
+The material contract includes base color, roughness, metallic, and optional
+albedo, normal, and roughness textures. An optional equirectangular linear HDR
+environment provides a directional lookup. The reference shader computes a
+GGX direct-light term, approximate environment diffuse and specular terms,
+distance haze, and an ACES-inspired output transform. Missing textures use
+material constants. The first corridor scene needs no private art assets.
+
+This foundation does not yet include a GPU backend, tangent-space normal
+mapping, geometry for doors/creatures/items, contact shadows, probe or screen
+space reflections, prefiltered environment maps, temporal antialiasing, bloom,
+or motion blur. The velocity buffer supplies camera-motion data for later
+postprocessing; moving objects need their own previous transforms. Dynamic
+resolution and quality settings should precede expensive full-scene effects.
+
+The module is independent of the classic presentation path so emulator pixel
+parity remains an explicit selectable mode. Modern mode integration should
+map dungeon cell types through the existing V2.2 shape/material bridge and
+never change collision, timing, item ownership, or other game state.

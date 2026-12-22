@@ -1,0 +1,31 @@
+#include "dm1_modern_scene.h"
+#include <assert.h>
+#include <math.h>
+#include <stdlib.h>
+int main(void) {
+ enum { W=64,H=48,N=W*H };
+ Dm1ModernScene scene; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
+ unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0;
+ dm1_modern_scene_init(&scene);
+ for(i=3;i<7;i++) assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
+ camera.x=5.5f;camera.z=5.5f;camera.previousX=5.3f;camera.previousZ=5.5f;
+ camera.fieldOfViewRadians=1.1f;
+ frame.width=W;frame.height=H;
+ frame.hdrRgb=calloc(N*3,sizeof(float));frame.depth=calloc(N,sizeof(float));
+ frame.normalXyz=calloc(N*3,sizeof(float));frame.velocityXy=calloc(N*2,sizeof(float));
+ frame.materialId=calloc(N,sizeof(unsigned short));
+ assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
+ assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ assert(dm1_modern_tonemap_rgba8(&frame,rgba,W*4,1.0f));
+ for(i=0;i<N;i++){
+  assert(isfinite(frame.depth[i])&&frame.depth[i]>0.0f);
+  assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.normalXyz[i*3]));
+  assert(isfinite(frame.velocityXy[i*2]));
+  sawWall|=frame.materialId[i]==0;sawFloor|=frame.materialId[i]==1;
+  sawVelocity|=fabsf(frame.velocityXy[i*2])>0.01f;
+  assert(rgba[i*4+3]==255);
+ }
+ assert(sawWall&&sawFloor&&sawVelocity);
+ free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+ free(frame.velocityXy);free(frame.materialId);return 0;
+}

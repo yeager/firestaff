@@ -1,0 +1,83 @@
+#ifndef DM1_MODERN_SCENE_H
+#define DM1_MODERN_SCENE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define DM1_MODERN_GRID_SIZE 32
+#define DM1_MODERN_MATERIAL_CAPACITY 16
+
+typedef struct Dm1ModernTexture {
+    const uint8_t *rgba8;
+    int width;
+    int height;
+    int strideBytes;
+} Dm1ModernTexture;
+
+typedef struct Dm1ModernEnvironment {
+    const float *linearRgb; /* Optional equirectangular HDR image. */
+    int width;
+    int height;
+    int strideFloats;
+} Dm1ModernEnvironment;
+
+typedef struct Dm1ModernMaterial {
+    /* ID matches the builtin m11_v22_material_get() material index. */
+    float baseColor[3];
+    float roughness;
+    float metallic;
+    Dm1ModernTexture albedo;
+    Dm1ModernTexture normal;
+    Dm1ModernTexture roughnessMap;
+} Dm1ModernMaterial;
+
+typedef struct Dm1ModernCamera {
+    float x;
+    float z;
+    float yawRadians;
+    float previousX;
+    float previousZ;
+    float previousYawRadians;
+    float fieldOfViewRadians;
+} Dm1ModernCamera;
+
+typedef struct Dm1ModernScene {
+    uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
+    uint8_t floorMaterialId;
+    uint8_t ceilingMaterialId;
+    float environmentColor[3];
+    Dm1ModernEnvironment environment;
+    float lightDirection[3];
+    float lightColor[3];
+    float lightIntensity;
+} Dm1ModernScene;
+
+typedef struct Dm1ModernFrame {
+    int width;
+    int height;
+    float *hdrRgb;        /* width * height * 3 linear floats */
+    float *depth;         /* width * height, view-space distance */
+    float *normalXyz;     /* width * height * 3 world-space normals */
+    float *velocityXy;    /* width * height * 2 pixel displacement */
+    uint16_t *materialId; /* width * height */
+} Dm1ModernFrame;
+
+void dm1_modern_scene_init(Dm1ModernScene *scene);
+int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
+                              int solid, unsigned materialId);
+int dm1_modern_scene_render(const Dm1ModernScene *scene,
+                            const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame);
+int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
+                             uint8_t *rgba8, int strideBytes, float exposure);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -1,0 +1,188 @@
+#include "dm1_modern_scene.h"
+#include <math.h>
+#include <stddef.h>
+#include <string.h>
+
+static float limit(float x,float a,float b){return x<a?a:(x>b?b:x);}
+static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+static void unit(float a[3]){float d=sqrtf(dot(a,a));if(d>0.00001f){a[0]/=d;a[1]/=d;a[2]/=d;}}
+
+static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
+ int x,y;
+ if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
+ u-=floorf(u);v-=floorf(v);x=(int)(u*t->width);y=(int)(v*t->height);
+ if(x>=t->width)x=t->width-1;
+ if(y>=t->height)y=t->height-1;
+ return t->rgba8+(size_t)y*t->strideBytes+x*4;
+}
+
+static void environment(const Dm1ModernScene *s,const float direction[3],float out[3]){
+ const Dm1ModernEnvironment *e=&s->environment;
+ int x,y,c;
+ if(!e->linearRgb||e->width<1||e->height<1||e->strideFloats<e->width*3){
+  for(c=0;c<3;c++)out[c]=s->environmentColor[c];
+  return;
+ }
+ x=(int)((atan2f(direction[2],direction[0])/6.2831853f+0.5f)*e->width);
+ y=(int)((acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f)*e->height);
+ if(x<0)x=0;
+ if(x>=e->width)x=e->width-1;
+ if(y<0)y=0;
+ if(y>=e->height)y=e->height-1;
+ for(c=0;c<3;c++)out[c]=fmaxf(0.0f,e->linearRgb[(size_t)y*e->strideFloats+x*3+c]);
+}
+
+void dm1_modern_scene_init(Dm1ModernScene *s){
+ int x,z;
+ if(!s)return;
+ memset(s,0,sizeof(*s));
+ for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  s->solid[z][x]=(x==0||z==0||x==DM1_MODERN_GRID_SIZE-1||z==DM1_MODERN_GRID_SIZE-1);
+ s->materials[0].baseColor[0]=0.46f;s->materials[0].baseColor[1]=0.43f;s->materials[0].baseColor[2]=0.38f;
+ s->materials[0].roughness=0.85f;
+ s->materials[1].baseColor[0]=0.28f;s->materials[1].baseColor[1]=0.25f;s->materials[1].baseColor[2]=0.22f;
+ s->materials[1].roughness=0.90f;s->floorMaterialId=1;
+ s->materials[2].baseColor[0]=0.34f;s->materials[2].baseColor[1]=0.32f;s->materials[2].baseColor[2]=0.29f;
+ s->materials[2].roughness=0.90f;s->ceilingMaterialId=2;
+ s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
+ s->lightDirection[0]=0.35f;s->lightDirection[1]=0.75f;s->lightDirection[2]=0.56f;
+ s->lightColor[0]=1.0f;s->lightColor[1]=0.78f;s->lightColor[2]=0.52f;s->lightIntensity=3.0f;
+}
+
+int dm1_modern_scene_set_cell(Dm1ModernScene *s,int x,int z,int solid,unsigned material){
+ if(!s||x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
+    material>=DM1_MODERN_MATERIAL_CAPACITY)return 0;
+ s->solid[z][x]=solid!=0;s->materialId[z][x]=(uint8_t)material;return 1;
+}
+
+static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
+                  const float view[3],float u,float v,float depth,float out[3],float normal[3]){
+ const Dm1ModernMaterial *m=&s->materials[id];
+ const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
+ float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
+ float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
+ float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
+ int c;
+ for(c=0;c<3;c++){
+  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?powf(a[c]/255.0f,2.2f):1.0f);
+  normal[c]=geometryN[c];light[c]=s->lightDirection[c];
+ }
+ if(n){for(c=0;c<3;c++)normal[c]+=(n[c]/127.5f-1.0f)*0.35f;unit(normal);}
+ unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
+ for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
+ unit(reflection);environment(s,normal,envDiffuse);environment(s,reflection,envSpecular);
+ ndotl=limit(dot(normal,light),0.0f,1.0f);ndotv=limit(dot(normal,view),0.001f,1.0f);
+ ndoth=limit(dot(normal,halfway),0.0f,1.0f);vdoth=limit(dot(view,halfway),0.0f,1.0f);
+ alpha2=rough*rough*rough*rough;
+ d=alpha2/(3.14159265f*powf(ndoth*ndoth*(alpha2-1.0f)+1.0f,2.0f));
+ g=(2.0f*ndotv/(ndotv+sqrtf(alpha2+(1.0f-alpha2)*ndotv*ndotv)))*
+   (2.0f*ndotl/(ndotl+sqrtf(alpha2+(1.0f-alpha2)*ndotl*ndotl)+0.0001f));
+ fog=1.0f-expf(-depth*0.025f);
+ for(c=0;c<3;c++){
+  float f0=0.04f*(1.0f-metal)+base[c]*metal;
+  float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
+  float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
+  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl;
+  float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
+      envSpecular[c]*fresnel*(1.0f-rough);
+  out[c]=(direct+ambient)*(1.0f-fog)+s->environmentColor[c]*fog;
+ }
+}
+
+static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
+                      float *hitX,float *hitZ,float n[3],unsigned *material){
+ int cx=(int)floorf(x),cz=(int)floorf(z),sx=dx<0?-1:1,sz=dz<0?-1:1,k;
+ float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+ float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+ float edgeX=(sx>0?cx+1.0f-x:x-cx)*deltaX;
+ float edgeZ=(sz>0?cz+1.0f-z:z-cz)*deltaZ;
+ for(k=0;k<64;k++){
+  float distance;int side;
+  if(edgeX<edgeZ){distance=edgeX;edgeX+=deltaX;cx+=sx;side=0;}
+  else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
+  if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
+  if(s->solid[cz][cx]){
+   *hitX=x+dx*distance;*hitZ=z+dz*distance;
+   n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
+   *material=s->materialId[cz][cx];return distance;
+  }
+ }
+ return 1.0e30f;
+}
+
+static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z,
+                           int width,int height,float *outX,float *outY){
+ float dx=x-camera->previousX,dz=z-camera->previousZ;
+ float fx=cosf(camera->previousYawRadians),fz=sinf(camera->previousYawRadians);
+ float forward=dx*fx+dz*fz,right=-dx*fz+dz*fx;
+ float focal=width/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+ if(forward<=0.01f){*outX=-100000.0f;*outY=-100000.0f;return;}
+ *outX=width*0.5f+right*focal/forward;
+ *outY=height*0.5f-y*focal/forward;
+}
+
+int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame){
+ int px,py;
+ float fx,fz,plane,focal;
+ if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
+    !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
+    !frame->materialId||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
+ for(px=0;px<frame->width;px++){
+  float sx=(2.0f*(px+0.5f)/frame->width-1.0f)*plane;
+  float dx=fx-fz*sx,dz=fz+fx*sx;
+  float hitX=0.0f,hitZ=0.0f,wallN[3],wallDistance;
+  unsigned wallMaterial=0;
+  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,&wallMaterial);
+  for(py=0;py<frame->height;py++){
+   float sy=(frame->height*0.5f-(py+0.5f))/focal;
+   float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
+   unsigned material=wallMaterial;
+   size_t index=(size_t)py*frame->width+px;
+   if(fabsf(sy)>0.00001f&&fabsf(0.5f/sy)<wallDistance){
+    y=sy>0?0.5f:-0.5f;distance=fabsf(0.5f/sy);
+    x=camera->x+dx*distance;z=camera->z+dz*distance;
+    n[0]=n[2]=0.0f;n[1]=sy>0?-1.0f:1.0f;
+    material=sy>0?s->ceilingMaterialId:s->floorMaterialId;
+    u=x;v=z;
+   }else{
+    x=hitX;z=hitZ;y=sy*wallDistance;
+    memcpy(n,wallN,sizeof(n));
+    u=n[0]!=0.0f?z:x;v=y+0.5f;
+   }
+   view[0]=camera->x-x;view[1]=-y;view[2]=camera->z-z;unit(view);
+   if(material>=DM1_MODERN_MATERIAL_CAPACITY)material=0;
+   shade(s,material,n,view,u,v,distance,color,n);
+   previous_pixel(camera,x,y,z,frame->width,frame->height,&prevX,&prevY);
+   frame->hdrRgb[index*3]=color[0];frame->hdrRgb[index*3+1]=color[1];frame->hdrRgb[index*3+2]=color[2];
+   frame->depth[index]=distance;
+   frame->normalXyz[index*3]=n[0];frame->normalXyz[index*3+1]=n[1];frame->normalXyz[index*3+2]=n[2];
+   frame->velocityXy[index*2]=px+0.5f-prevX;frame->velocityXy[index*2+1]=py+0.5f-prevY;
+   frame->materialId[index]=(uint16_t)material;
+  }
+ }
+ return 1;
+}
+
+int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
+                             int strideBytes,float exposure){
+ int x,y,c;
+ if(!frame||!frame->hdrRgb||!rgba8||frame->width<=0||frame->height<=0||
+    strideBytes<frame->width*4||exposure<=0.0f)return 0;
+ for(y=0;y<frame->height;y++){
+  uint8_t *row=rgba8+(size_t)y*strideBytes;
+  for(x=0;x<frame->width;x++){
+   size_t i=(size_t)y*frame->width+x;
+   for(c=0;c<3;c++){
+    float v=fmaxf(0.0f,frame->hdrRgb[i*3+c]*exposure);
+    float mapped=(v*(2.51f*v+0.03f))/(v*(2.43f*v+0.59f)+0.14f);
+    row[x*4+c]=(uint8_t)(powf(limit(mapped,0.0f,1.0f),1.0f/2.2f)*255.0f+0.5f);
+   }
+   row[x*4+3]=255;
+  }
+ }
+ return 1;
+}
