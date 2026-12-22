@@ -15674,7 +15674,10 @@ static int dm2_runtime_step_missile_timer(
             source_index)) {
         goto missile_reject;
     }
-    creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
+    /* SKWINDOS/dm2bye.cpp:3652-3695: a new 0x1D missile skips its
+     * launch-cell collision pass; its first movement still runs below. */
+    creature = timer->type == 0x1du ? DM2_V1_RECORD_HANDLE_NULL :
+        dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
     /* c_tim_proc.cpp:753-813 checks the destination cell after the
      * source moverec has selected the next direction.  A spell fired from
      * the party cell therefore has no creature at (x,y), but must still
@@ -15900,7 +15903,7 @@ static int dm2_runtime_step_missile_timer(
     memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
 
     record_energy = record[4];
-    if ((uint16_t)record_energy <= energy_step) {
+    if (timer->type != 0x1du && (uint16_t)record_energy <= energy_step) {
         if (!dm2_runtime_missile_move_pool_between_tiles(
                 &rt->record_pools, dungeon, map, x, y,
                 map, x, y, missile, missile))
@@ -15912,12 +15915,16 @@ static int dm2_runtime_step_missile_timer(
             dungeon_record[0] = 0xffu; dungeon_record[1] = 0xffu;
         }
     } else {
-        record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
-        record[5] = record[5] >= (uint8_t)energy_step
-            ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
-        if (dungeon_record) {
-            dungeon_record[4] = record[4];
-            dungeon_record[5] = record[5];
+        /* 0x1D only changes the continuation type to 0x1E. Source energy
+         * loss begins when that continuation runs on the following tick. */
+        if (timer->type != 0x1du) {
+            record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
+            record[5] = record[5] >= (uint8_t)energy_step
+                ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
+            if (dungeon_record) {
+                dungeon_record[4] = record[4];
+                dungeon_record[5] = record[5];
+            }
         }
         {
             /* c_tim_proc.cpp:568-753: after the energy write, a normal

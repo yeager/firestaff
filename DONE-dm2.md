@@ -3471,6 +3471,19 @@ new timer ticket, and a dynamic DB15 slot could be confused with a stale raw
 archive record at the same index. The adjacent CAII and cloud unit tests pass.
 This establishes one DOS saved-session lifecycle, not parity on other editions.
 
+## DOS new missile first movement
+
+`SKWINDOS/dm2bye.cpp:3652-3695` handles timer `0x1d` as a first movement:
+it skips launch-cell collision and energy depletion, changes the continuation
+to `0x1e`, and moves the missile. Firestaff now applies the same first-step
+condition. The authentic DOS `SKSAVE3.bak` world with an in-memory DB14
+missile added at map 34 `(5,6)` passes the focused test: the first tick moves
+it to `(5,7)` with energy bytes still 9; the next tick moves it to `(5,8)`
+with both bytes reduced to 1. The reflector and saved Fireball regressions
+also pass. This proves this constructed DOS-world path, not a naturally
+fired missile or executable-level parity. pcrecomp's function catalog has
+not identified a corresponding original executable routine.
+
 ## DOS Spell Reflector missile bounce
 
 `SKWINDOS/dm2bye.cpp:3712-3773` checks the next tile's DB15 subtype

@@ -5549,6 +5549,12 @@ direct-index color handling and clipping against the original resources.
 
 ## Spell Reflector follow-up
 
+The DOS timer `0x1d` first-step energy and empty-path movement rule now
+passes a constructed DB14 fixture in the authentic `SKSAVE3.bak` world.
+Verify a naturally fired creature missile, launch-cell collision behavior,
+and the same rule in other editions. Match a DOS executable trace before
+claiming full timer parity; pcrecomp has not attributed this routine.
+
 The DOS saved-session DB15 subtype `0x0e` creation, one-shot expiry and one
 incoming Fireball bounce now have original-media fixture coverage. Compare
 the bounce and subsequent missile path with a matched original DOS executable
