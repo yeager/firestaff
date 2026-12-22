@@ -133,13 +133,15 @@ int main(void)
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
                     }
-                    if (csb_v22_scene_mesh_build(&snapshot, &mesh) ||
-                        mesh.quad_count != 60) {
-                        fputs("FAIL: unmodelled stair view admitted\n",
+                    if (!csb_v22_scene_mesh_build(&snapshot, &mesh) ||
+                        mesh.quad_count != 78) {
+                        fputs("FAIL: original closed-door view mesh\n",
                               stderr);
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
                     }
+                    printf("original door-view mesh: quads=%d\n",
+                           mesh.quad_count);
                     {
                         CSB_V22_SceneSnapshot isolated = snapshot;
                         CSB_V22_SceneSnapshot fakewall_isolated = snapshot;
@@ -150,6 +152,26 @@ int main(void)
                             ++types[snapshot.cells[i].square_type];
                             if (snapshot.cells[i].square_type == 6) {
                                 fakewall_square = i;
+                            }
+                            if (snapshot.cells[i].square_type == 3) {
+                                if (snapshot.cells[i].raw_square != 96 ||
+                                    csb_v1_dungeon_f0155_get_stairs_exit_direction_pc34(
+                                        &dungeon, level,
+                                        snapshot.cells[i].map_x,
+                                        snapshot.cells[i].map_y) != 1) {
+                                    fputs("FAIL: original stair source state\n",
+                                          stderr);
+                                    csb_v1_dungeon_free(&dungeon);
+                                    return 1;
+                                }
+                                printf("door-view stair: square=%d map=%d,%d raw=%d exit=%d\n",
+                                       i, snapshot.cells[i].map_x,
+                                       snapshot.cells[i].map_y,
+                                       snapshot.cells[i].raw_square,
+                                       csb_v1_dungeon_f0155_get_stairs_exit_direction_pc34(
+                                           &dungeon, level,
+                                           snapshot.cells[i].map_x,
+                                           snapshot.cells[i].map_y));
                             }
                         }
                         printf("door view types: wall=%d corridor=%d pit=%d stairs=%d door=%d teleporter=%d fakewall=%d other=%d\n",

@@ -113,6 +113,46 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
                 }
             }
+        } else if (geometry_type == 3 &&
+                   ((cell->raw_square >> 3) & 1) !=
+                       (snapshot->party_direction & 1)) {
+            /* ReDMCSB DUNGEON.C F0172:2693-2696 chooses front stairs
+             * from the orientation bit and reads the up bit (0x04).
+             * Four unit-height treads are a V2.2 geometric interpretation
+             * of that source state; source raster parity is not implied. */
+            int step;
+            float previous = 0.0f;
+            float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
+            for (step = 0; step < 4; ++step) {
+                float z0 = near_z - (float)step * 0.25f;
+                float z1 = z0 - 0.25f;
+                float height = sign * (float)(step + 1) * 0.25f;
+                const float tread[4][3] = {
+                    {left, height, z0}, {right, height, z0},
+                    {right, height, z1}, {left, height, z1}
+                };
+                const float n_tread[3] = {0, 1, 0};
+                add_quad(&next, square, CSB_V22_MESH_STAIR_TREAD,
+                         n_tread, tread);
+                if (sign > 0) {
+                    const float riser[4][3] = {
+                        {left, previous, z0}, {right, previous, z0},
+                        {right, height, z0}, {left, height, z0}
+                    };
+                    const float n_riser[3] = {0, 0, 1};
+                    add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                             n_riser, riser);
+                } else {
+                    const float riser[4][3] = {
+                        {right, height, z0}, {left, height, z0},
+                        {left, previous, z0}, {right, previous, z0}
+                    };
+                    const float n_riser[3] = {0, 0, -1};
+                    add_quad(&next, square, CSB_V22_MESH_STAIR_RISER,
+                             n_riser, riser);
+                }
+                previous = height;
+            }
         } else {
             return 0;
         }

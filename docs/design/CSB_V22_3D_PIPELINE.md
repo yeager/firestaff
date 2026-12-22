@@ -43,11 +43,15 @@ FM Towns start views produce 60 quads from 11 walls and eight corridors.
 Closed door state 4 now emits a two-sided panel, oriented by the source
 square's door-direction bit; other door states remain rejected. The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
-the complete original view is still rejected because it also contains a
-stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
+the complete original view now produces 78 quads, including a front-facing
+down stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
 until the open bit is set, then to corridor geometry; this topology is now
 represented in the mesh. This geometry is not connected to a GPU draw path,
 source textures, lights or collision/hit zones.
+Front-facing stairs use the source up flag and orientation test to build four
+treads and risers. The number and dimensions of steps are a V2.2 modelling
+choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
+geometry, landing continuity and the next-map connection remain open.
 
 ## Required render path
 

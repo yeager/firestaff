@@ -7399,8 +7399,8 @@ ceiling quads with consistent outward normals and source-square references.
 The local test checks all quad normals against vertex winding, spatial
 placement and rejection without changing the prior mesh. Both original
 FM Towns dungeon files produce 60 quads for the initial 11-wall,
-eight-corridor view. The complete closed-door source view still contains
-an unmodelled stair cell. No GPU frame, texture or
+eight-corridor view. The closed-door source view is now covered by the
+front-stair model below. No GPU frame, texture or
 interactive 3D rendering is proven.
 
 ## V2.2 closed-door panel
@@ -7410,8 +7410,8 @@ side axis, using the original square orientation bit and party direction.
 The focused test checks both orientations and vertex winding; partial/open
 and destroyed door states remain unavailable. In both original FM Towns
 dungeons, the closed D1C door at (7,15) builds when its authentic square is
-isolated from the surrounding scene. That full view also contains a stair,
-so it remains rejected. This is geometry admission only, not a
+isolated from the surrounding scene. Its full source view is now covered by
+the front-stair model below. This is geometry admission only, not a
 rendered or animated door parity check.
 
 ## V2.2 fake-wall topology
@@ -7420,5 +7420,17 @@ Following ReDMCSB `DUNGEON.C` F0172:2651-2670, a type-6 fake wall now uses
 wall geometry until its source open bit is set, then corridor floor and
 ceiling geometry. Local checks cover both states. The original FM Towns
 door view includes one fake wall; its authentic square byte builds with the
-expected topology when isolated from other cells. The full view still needs
-stair geometry and all source ornaments before it can be rendered.
+expected topology when isolated from other cells. All source ornaments
+remain to be represented before visual parity can be judged.
+
+## V2.2 front stair geometry
+
+ReDMCSB `DUNGEON.C` F0172 supplies the front/side classification and up bit
+for a stair. Front stairs now emit four treads and risers, ascending or
+descending one unit across the cell. The focused C test checks both height
+directions, outward normals and side-stair rejection. In both original FM
+Towns dungeons, the closed-door view's D2C stair has raw square 96 and
+F0155 exit direction 1. The complete source view now builds 78 quads in
+each edition. Step count and shape are V2.2 geometry choices; this proves
+source state selection and bounded mesh generation, not rendered stair
+appearance, motion, or level-transition parity.

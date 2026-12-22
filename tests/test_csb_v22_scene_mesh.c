@@ -17,9 +17,14 @@ static void check_winding(const CSB_V22_SceneMesh *mesh)
         float cross[3] = {ab[1] * ac[2] - ab[2] * ac[1],
                           ab[2] * ac[0] - ab[0] * ac[2],
                           ab[0] * ac[1] - ab[1] * ac[0]};
-        assert(cross[0] == quad->normal[0]);
-        assert(cross[1] == quad->normal[1]);
-        assert(cross[2] == quad->normal[2]);
+        int axis;
+        for (axis = 0; axis < 3; ++axis) {
+            if (quad->normal[axis] == 0.0f) {
+                assert(cross[axis] == 0.0f);
+            } else {
+                assert(cross[axis] * quad->normal[axis] > 0.0f);
+            }
+        }
     }
 }
 
@@ -72,6 +77,22 @@ int main(void)
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quad_count == 38);
     assert(mesh.quads[28].surface == CSB_V22_MESH_FLOOR);
+    snapshot.cells[14].square_type = 3;
+    snapshot.cells[14].raw_square = (3 << 5) | 8;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 44);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_STAIR_TREAD);
+    assert(mesh.quads[28].vertices[0].y == -0.25f);
+    assert(mesh.quads[34].vertices[0].y == -1.0f);
+    check_winding(&mesh);
+    snapshot.cells[14].raw_square |= 4;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quads[34].vertices[0].y == 1.0f);
+    check_winding(&mesh);
+    before = mesh;
+    snapshot.cells[14].raw_square &= ~8;
+    assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }
