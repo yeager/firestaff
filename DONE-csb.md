@@ -7688,3 +7688,16 @@ changed pixels. Its door capture matches the corrected legacy probe pixel
 for pixel in both editions. This verifies a reusable offscreen renderer and
 the repaired diagnostic binding, not live M11 integration, visual parity or
 real-time performance.
+
+## V2.2 reusable GL palette texture refresh
+
+The isolated renderer now refreshes source albedo, estimated detail and
+source-image environment textures in its existing GL context. ReDMCSB
+`DUNVIEW.C` F0093:1996-2020 and F0128:2805-2814 change the dungeon palette;
+the CPU material builder remains responsible for interpreting those values.
+English and Japanese original-media GPU runs reject a shortened environment
+buffer without changing the frame, change 252,763 of 256,000 door pixels
+under a synthetic valid inversion of all RGB6 registers, and restore the
+original frame exactly after uploading the base materials again. This proves
+the refresh path, not live palette timing, source-accurate transitions or
+frame-time performance.

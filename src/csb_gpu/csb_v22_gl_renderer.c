@@ -259,6 +259,43 @@ failed:
     return 0;
 }
 
+int csb_v22_gl_renderer_update_materials(
+    CSB_V22_GLRenderer *renderer,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count)
+{
+    CSB_V22_GLState *state;
+    size_t i;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
+        !detail_rgba || detail_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
+        !environment_rgb || environment_count < CSB_V22_ENV_FLOATS)
+        return 0;
+    for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
+        if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f ||
+            environment_rgb[i] > 1.0f) return 0;
+    /* ReDMCSB DUNVIEW.C F0093:1996-2020 and F0128:2805-2814 change the
+     * active dungeon palette. The CPU builder regenerates source pixels;
+     * keep the three GPU samplers in sync before the next scene draw. */
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, state->albedo);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                    GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, state->detail);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                    GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, state->environment);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
+                    GL_RGB, GL_FLOAT, environment_rgb);
+    return glGetError() == GL_NO_ERROR;
+}
+
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const float view_projection[16], uint8_t *output_rgba,

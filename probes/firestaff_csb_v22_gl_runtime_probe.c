@@ -86,6 +86,7 @@ int main(int argc, char **argv)
     CSB_V1_RuntimeProfile *runtime = NULL;
     CSB_V1_BootProfile *profile = NULL;
     CSB_V22_LiveMaterialF31 *material = NULL;
+    CSB_V22_LiveMaterialF31 *recolored = NULL;
     CSB_V22_GLRenderer renderer = {0};
     CSB_V22_DrawPacket packet;
     SDL_Window *window = NULL;
@@ -94,9 +95,10 @@ int main(int argc, char **argv)
     uint8_t *first = NULL, *second = NULL;
     uint8_t palette[256][3];
     float environment[CSB_V22_ENV_FLOATS];
+    float recolored_environment[CSB_V22_ENV_FLOATS];
     float view_projection[16] = {0};
     size_t graphics_size = 0, executable_size = 0;
-    size_t pixels, i, changed = 0, transitions = 0;
+    size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int ok = 0;
@@ -172,8 +174,45 @@ int main(int argc, char **argv)
             transitions += memcmp(first + i, first + i - 4u, 3u) != 0;
     }
     if (changed < 1000u || transitions < 10000u) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu\n",
-           quads, entrance_quads, changed, transitions);
+    runtime->party_x = 8;
+    runtime->party_y = 15;
+    runtime->party_dir = 3;
+    for (i = 0; i < 16u * 3u; ++i)
+        ((uint8_t *)palette)[i] = 63u - ((uint8_t *)palette)[i];
+    if (!csb_v22_live_material_build_f31(
+            profile, (const uint8_t (*)[3])palette, &recolored) ||
+        !csb_v22_source_environment_build(
+            recolored->albedo_rgba, sizeof(recolored->albedo_rgba),
+            recolored->rects, recolored_environment, CSB_V22_ENV_FLOATS) ||
+        !build_packet(runtime, recolored, &packet, &quads) ||
+        csb_v22_gl_renderer_update_materials(
+            &renderer, recolored->albedo_rgba,
+            sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+            sizeof(recolored->detail_rgba), recolored_environment,
+            CSB_V22_ENV_FLOATS - 1u) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_renderer_update_materials(
+            &renderer, recolored->albedo_rgba,
+            sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+            sizeof(recolored->detail_rgba), recolored_environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        palette_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (palette_changed < 1000u ||
+        !csb_v22_gl_renderer_update_materials(
+            &renderer, material->albedo_rgba,
+            sizeof(material->albedo_rgba), material->detail_rgba,
+            sizeof(material->detail_rgba), environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu restored=yes\n",
+           quads, entrance_quads, changed, transitions, palette_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
@@ -183,6 +222,7 @@ cleanup:
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
     csb_v22_live_material_free_f31(material);
+    csb_v22_live_material_free_f31(recolored);
     csb_v1_dungeon_free(&dungeon);
     free(first); free(second); free(profile); free(runtime);
     free(graphics); free(executable);

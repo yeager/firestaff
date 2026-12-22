@@ -203,6 +203,15 @@ The old probe had accidentally rebound its HDR color target on texture unit
 1, replacing the estimated normal/roughness atlas. This invalidated previous
 quantitative lighting/detail comparisons, but not the source decoding and
 topology checks. The module has no live M11 connection or frame-time result.
+The renderer can now re-upload its albedo, detail and environment textures
+when the active palette changes, without recreating the GL context. This
+follows ReDMCSB `DUNVIEW.C` F0093:1996-2020 and F0128:2805-2814, while the
+CPU source builder still owns palette interpretation. On both original F31
+editions, a synthetic valid inversion of all sixteen RGB6 registers changes
+252,763 of 256,000 door pixels; a short environment buffer is rejected with
+an unchanged frame, and restoring the original materials restores the exact
+original frame. This tests GPU updates and input rejection, not live palette
+timing, source-accurate palette transitions or frame-time cost.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

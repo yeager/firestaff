@@ -19,6 +19,14 @@ int csb_v22_gl_renderer_create(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Re-upload a complete source-derived material set after the active dungeon
+ * palette changes. Requires the same current context as create/draw. */
+int csb_v22_gl_renderer_update_materials(
+    CSB_V22_GLRenderer *renderer,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(
