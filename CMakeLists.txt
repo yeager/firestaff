@@ -70597,6 +70597,12 @@ if(BUILD_TESTING AND UNIX)
     set_tests_properties(dm2_v1_loose_owner_real_media PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 420
         LABELS "dm2;real-media;cli;menu;startup;ownership;skip-safe")
+    add_test(NAME dm2_v1_dos_loose_language_owner_real_media
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_dos_loose_language_owner_real_media.sh
+            $<TARGET_FILE:firestaff> "${FIRESTAFF_WORKSPACE_DATA_DIR}")
+    set_tests_properties(dm2_v1_dos_loose_language_owner_real_media PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 90
+        LABELS "dm2;dos;real-media;menu;startup;ownership;skip-safe")
     set(FIRESTAFF_CSB_AMIGA35_ENGLISH_LOOSE_MEDIA "" CACHE PATH
         "Original CSB Amiga 3.5 English loose files for startup package verification")
     if(NOT FIRESTAFF_CSB_AMIGA_MULTI_LOOSE_MEDIA)

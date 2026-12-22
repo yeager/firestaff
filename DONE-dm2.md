@@ -3733,3 +3733,12 @@ GRAPHICSSET 1 (fallback) and 5 (custom table), draws at controlled light
 local palettes, raw7 and action tables.
 This verifies the two material transactions; it does not establish a
 same-pose original-executable pixel match for GRAPHICSSET 5.
+
+2026-12-22 DM2 DOS selected loose-language ownership isolation: The existing
+four-platform loose-owner test reaches its authentic DOS cases locally but
+stops when staging the available Macintosh BIN/CUE archive as a loose pair.
+The DOS English/French menu-selection scenario now has a separate CTest entry.
+With both original DOS archives staged only in test scratch, it verifies the
+French graphics handoff, French runtime hash, and first-level load while the
+English file is present beside it. This is a startup ownership check under
+SDL dummy, not a native display or input parity result.

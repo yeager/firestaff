@@ -3707,12 +3707,11 @@ M12 startup coverage gap; native M5 Retina/input verification remains open.
 - Bind renderer/HUD V2.2 material, clipping and outdoor routes to original
   GDAT/capture evidence; synthetic V2.2 art is allowed only as a fixture.
 
-2026-10-15 source-only menu ownership audit: selected loose DM2 graphics are
-reduced to their parent in `M11_GameView_OpenSelectedMenuEntry`; DM2 boot scans
-that root with PC English priority without enforcing the selected graphics hash.
-Reproduce with authentic renamed EN/French graphics and shared dungeon, then
-preserve the explicit selected file and validate boot profile ownership. No
-runtime reproduction yet; complete DM1 work remains the priority.
+2026-10-15 menu ownership audit: the selected loose-file issue was reproduced
+and fixed on 2026-10-25 (see the verified result above). A dedicated DOS
+English/French menu-ownership regression now exercises that result independently
+of the four-platform loose-owner matrix. Native display and input parity remain
+open beyond this SDL dummy startup check.
 2026-10-26 FM Towns squad HUD: SKProject's
 `SKWINSPX/src/v4/skguidrw.cpp::DRAW_SQUAD_POS_INTERFACE` draws the F5
 formation background and overlays champion icons without clearing each
