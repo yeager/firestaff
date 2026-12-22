@@ -160,8 +160,9 @@ recruitment, or any of the other mirror views.
 ## First mirror click and candidate status row
 
 The same original DOSBox-X route clicked the visible mirror at `(112,83)`.
-Firestaff's menu route reached the same visible candidate command panel with
-one provisional champion. Its top status row was absent because the PC34
+Its capture one second later shows a normal champion inventory. Firestaff's
+menu route at that click shows the candidate command panel with one provisional
+champion. Its top status row was absent because the PC34
 ownership receipt rejected a party with one candidate and no confirmed
 leader. ReDMCSB `REVIVE.C F0280:353` opens that candidate's inventory before
 `F0282` confirms the first leader; `CHAMDRAW.C F0296:1208-1210` treats the
@@ -169,11 +170,15 @@ candidate and inventory ordinals as separate inputs. The ownership receipt
 now admits `activeChampionIndex == -1` only while a candidate ordinal is
 present. Its focused test also rejects a leaderless party without a candidate.
 
-The same-archive 320×200 capture after that change reduced full-frame RGB
-differences from **4,778 to 3,785 of 64,000**. The HUD diagnostic changed
-from `pc34-top-row-atomic-consume-rejected` to `pc34-top-row-presented`.
-The 224×136 inventory viewport still differs at **1,885 of 30,464** pixels;
-the candidate inventory body and right-side controls remain to be matched.
-These are paired visible frames, not a proof of internal original state or
-complete mirror interaction parity. All captures and original media stayed
-in local ignored scratch space.
+A second DOSBox-X capture held the mouse button down on the same mirror and
+recorded the original C040 candidate panel before release. Its subsequent
+frames remained byte-identical; the multi-frame health gate rejected those
+duplicates, but the held-button frame itself is the authenticated original
+candidate-phase screenshot. Against it, the Firestaff change reduced
+full-frame RGB differences from **4,711 to 3,718 of 64,000**. The HUD
+diagnostic changed from `pc34-top-row-atomic-consume-rejected` to
+`pc34-top-row-presented`. The 224×136 candidate viewport still differs at
+**1,818 of 30,464** pixels, principally in the inventory body; the right
+controls also differ. This is a same-phase visible comparison, not a proof of
+internal original state or complete mirror interaction parity. All captures
+and original media stayed in local ignored scratch space.
