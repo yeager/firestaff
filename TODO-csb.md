@@ -232,11 +232,13 @@ CPU costs. The PCs are specific to the tested executable. ReDMCSB
 delay inferred from this run would not establish timing parity on other
 hardware or editions. The host now schedules Atari ST door-opening composites
 at a rounded 160 ms after the first step, preserving the 20 ms PAL cadence
-for the rest of startup. This predicts about 4.64 s across 29 visible step
-intervals, close to the captured approximately 4.56 s. A new paired
-wall-clock recording and measurements on other Atari configurations remain
-open. The fixed host interval cannot reproduce the original run's 120–219 ms
-step variation.
+for the rest of startup. An instrumented normal SDL run with the original
+STX measured 4.641 s from step 1 to 30 across 29 intervals, versus the
+earlier Hatari recording's approximately 4.56 s between the corresponding
+visible apertures. The host trace's 30 consecutive intervals from step 1
+to 31 were 160–161 ms. A new paired video capture and measurements on other
+Atari configurations remain open. The fixed host interval cannot reproduce
+the original run's 120–219 ms step variation.
 
 ## Atari F0349 held-food route
 

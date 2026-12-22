@@ -7114,3 +7114,10 @@ settings. The original-STX Entrance/Mirror frame test also passes, confirming
 that the selected door and later dungeon rasters remain unchanged. Exact
 wall-clock parity for a full new recording and other Atari configurations
 remains open in `TODO-csb.md`.
+
+A temporary diagnostic build logged `SDL_GetTicks()` only when the live
+original-STX door step changed. The normal SDL script entered all 31 steps;
+its 30 consecutive intervals were 160–161 ms, and step 1 to 30 took
+4.641 s. This verifies the actual host scheduling with original media,
+without asserting that Hatari's variable per-step timing is reproduced.
+The diagnostic source, executable, and log stayed outside the repository.
