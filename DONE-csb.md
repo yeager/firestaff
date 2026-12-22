@@ -6417,6 +6417,19 @@ checksum is 32-bit on this host. The unmodified tool reported spurious
 memory differences. No game media or tool copy was committed. This proves
 only isolated instruction lifting, not CSB runtime or visual parity.
 
+A wider read-only check used the original (not working) PC-9801 3.1 HDM,
+SHA-256 `df448f45fd6481c274091eb8a5a55d32f9da88bdc5779e4a6d0d97b10db7576a`.
+Its FAT12 `CSB.EXE` is 14,680 bytes with a 512-byte MZ header and a
+14,168-byte load module (SHA-256
+`9c511b7fef32c4b66abad7c0647a1608379ac676d5a4498ce1999c4ab3ad5738`).
+On the first 0x400 load-module bytes, a temporary pcrecomp `difftest16.py`
+copy compared 170 distinct testable instructions across 16 vectors each:
+2,720 Unicorn/C pairs agreed. The copy used a 32-bit memory checksum and
+excluded `mov dx, cs`, whose apparent disagreement is caused by Unicorn's
+required nonzero code segment versus the isolated C harness's zero segment.
+The unmodified pcrecomp tool remains unfixed. No PC-9801 execution path,
+video output or Firestaff frame was established by this check.
+
 ## CSB Atari Entrance C004 original-frame strips
 
 The Atari F0797 Entrance micro dungeon now bypasses scheduled F0115 Thing

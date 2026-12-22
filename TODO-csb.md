@@ -3245,10 +3245,12 @@ A current build on the dedicated host and a matched menu frame are still
 needed. The local PC-9801 archives contain raw tracks or HDM disk images,
 not a directly supplied executable for pcrecomp's 16-bit differential test.
 
-The pcrecomp PC-9801 spot check covers six isolated instructions from
-`CSB.EXE`'s entry region. Full executable reconstruction, PC-9801 video
-output, and a matched Firestaff frame remain open. The temporary checksum
-fix should be made in pcrecomp itself before relying on unmodified runs.
+The pcrecomp PC-9801 spot check now covers 170 isolated instructions and
+2,720 Unicorn/C vector pairs from the first 0x400 load-module bytes of
+the original HDM's `CSB.EXE`. Full executable reconstruction, PC-9801
+video output and a matched Firestaff frame remain open. The temporary
+checksum correction and code-segment harness exclusion belong in pcrecomp
+itself before relying on unmodified runs.
 
 The stable Hatari PNG contains an exact 2x enlargement of a 320x200 game
 surface at rectangle `(96,58)-(736,458)`. All 64,000 two-by-two blocks
