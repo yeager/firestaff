@@ -3243,3 +3243,10 @@ colors and SHA-256 `efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b
 for the raw 320x200 RGB bytes. This is the reference surface for a later
 same-phase Firestaff pixel comparison. The derived image remains only in
 transient memory, outside Git.
+
+In the current source, `M11_GameView_Draw` clears the full Atari Entrance
+frame when `m11_csb_present_atari_st_entrance` fails. That helper can fail
+while decoding C002/C003/C004, installing the decoded assets, or drawing
+the F0797 micro viewport. The older binary's black capture alone does not
+identify which gate failed. A current original-STX draw probe should record
+the exact failure before changing the fallback or asserting parity.
