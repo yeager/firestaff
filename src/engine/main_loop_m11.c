@@ -2001,6 +2001,8 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
     const CSB_V1_BootProfile *csbProfile =
         gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT
             ? (const CSB_V1_BootProfile *)gameView->csbBootProfile : NULL;
+    /* ReDMCSB ENTRANCE.C F0441:845-854 shows F20E's pointer only after
+     * F0439 has drawn and faded the Entrance page. */
     const int csbAtariEntrancePointerHidden =
         gameView && gameView->active && csbProfile &&
         (csbProfile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -2010,7 +2012,8 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
             gameView->csbState.startup_entrance_opening_active,
             gameView->csbState.startup_entrance_opening_step,
             gameView->csbState.startup_entrance_credits_active,
-            gameView->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE);
+            gameView->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
+            gameView->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE);
 
     shouldHide = M11_GameView_CsbAtariCursorReady(gameView) ||
         csbAtariEntrancePointerHidden ||

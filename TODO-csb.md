@@ -3312,5 +3312,7 @@ including the revealed F0797 viewport. In a read-only comparison across the
 normal-speed Hatari sequence, 42 of 50 frames matched a native opening step
 at all 64,000 pixels. Four intermediate screenshots had 39–289 mismatched
 pixels and scanline seams; four early screenshots preceded a stable moving
-step. A complete current-source build, scanline transition behavior, pointer
-raster, fade cadence and first live dungeon frame remain open.
+step. The closed native frame now also matches the original pointer raster
+at (251,51), giving a full 64,000-pixel match. A complete current-source
+build, scanline transition behavior, pointer motion across input and fades,
+fade cadence and first live dungeon frame remain open.

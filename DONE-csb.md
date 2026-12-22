@@ -6405,6 +6405,16 @@ preceded a stable moving-door step. The regression now checks the first,
 middle and final moving steps. Timing and the intermediate scanline writes
 remain open.
 
+ReDMCSB `ENTRANCE.C` F0441:830 resets the Atari pointer to (251,51) before
+the Entrance wait and F0441:845-854 shows it after the F0439 fade. The native
+presenter now uses the original GRAPHICS.DAT item 562 arrow at that position,
+and the host cursor is hidden while the source cursor or fade owns the page.
+The original-media cursor decode test passed. The closed native screenshot
+now matches Hatari at all 64,000 RGB pixels, including the 10x16 pointer box;
+its RGB SHA-256 is
+`efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b81ab`.
+The regression checks the full closed image plus opening steps 1, 13 and 31.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari

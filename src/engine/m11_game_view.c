@@ -17906,6 +17906,11 @@ static int m11_csb_complete_atari_st_runtime_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_source_step =
         csb_v1_startup_entrance_wait_stage_pc34();
     state->csbState.startup_entrance_frame = 0;
+    /* ReDMCSB ENTRANCE.C F0441:830 resets the F20E pointer before the
+     * interactive Entrance wait, even if it moved during the title. */
+    state->pointerX = 251;
+    state->pointerY = 51;
+    state->pointerPositionKnown = 1;
     state->csbAtariStRuntimeHandoffComplete = 1;
     m11_sync_csb_state_from_boot_profile(state, profile);
     /* ReDMCSB ANIM.C main lines 2100-2130 finishes its palette curtain and
@@ -85737,10 +85742,20 @@ static int s_csb_st_cursor_valid;
 int M11_GameView_CsbAtariCursorReady(const M11_GameViewState* state)
 {
     const CSB_V1_BootProfile *p;
-    if (!state || !state->active || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        !state->pointerPositionKnown || state->csbAtariStHeldChampionIconOrdinal ||
+    int entrance_active;
+    if (!state) return 0;
+    entrance_active = state->csbState.startup_entrance_active;
+    if (!state->active || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        (!entrance_active && !state->pointerPositionKnown) ||
+        state->csbAtariStHeldChampionIconOrdinal ||
         state->csbState.startup_title_active ||
-        state->csbState.startup_entrance_active ||
+        (entrance_active && m11_csb_atari_st_entrance_pointer_hidden(
+            entrance_active, state->csbState.startup_entrance_opening_active,
+            state->csbState.startup_entrance_opening_step,
+            state->csbState.startup_entrance_credits_active,
+            state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)) ||
+        (entrance_active &&
+         state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE) ||
         !(p = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         (p->variant_id != CSB_V1_VARIANT_ST20_EN &&
          p->variant_id != CSB_V1_VARIANT_ST21_EN) ||
@@ -85764,15 +85779,23 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     int type, inventory, x, y;
     if (!fb || !M11_GameView_CsbAtariCursorReady(s)) return 0;
     p = (const CSB_V1_BootProfile *)s->csbBootProfile;
+    /* ReDMCSB ENTRANCE.C F0441:830 places F20E's arrow at (251,51).
+     * IO.C F0073 uses the G0042 arrow from GRAPHICS.DAT item 562.
+     * A boot probe has no host mouse event, so use the source position until
+     * an actual pointer motion establishes one. */
+    x = s->csbState.startup_entrance_active && !s->pointerPositionKnown
+        ? 251 : s->pointerX;
+    y = s->csbState.startup_entrance_active && !s->pointerPositionKnown
+        ? 51 : s->pointerY;
     inventory = s->inventoryPanelActive ? m11_inventory_champion_index(s) + 1 : 0;
-    type = csb_st_cursor_type(s->pointerX, s->pointerY, p->runtime.champion_count,
+    type = csb_st_cursor_type(x, y, p->runtime.champion_count,
         inventory, p->runtime.leader_index,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
     if (type == CSB_ST_CURSOR_OBJECT) return 0;
     pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
-    for (y = 0; y < 16; ++y) for (x = 0; x < 16; ++x) {
-        int dx = s->pointerX+x, dy = s->pointerY+y;
-        unsigned char color = pixels[y*16+x];
+    for (int row = 0; row < 16; ++row) for (int column = 0; column < 16; ++column) {
+        int dx = x + column, dy = y + row;
+        unsigned char color = pixels[row * 16 + column];
         if (color != 12 && dx >= 0 && dx < w && dy >= 0 && dy < h)
             fb[dy*w+dx] = color;
     }
