@@ -39,6 +39,7 @@ EXPECTED_CANDIDATE_CANCEL_SHA256 = "2d18c161bb6b3d4f831ab078173b8516762153acd1b8
 EXPECTED_CANCEL_RIGHT_TURN_SHA256 = "be590d23d629b5e8b0f26f93e7a9d866faa2f0c57c5be41eae681f9fe02846a2"
 EXPECTED_CANCEL_CORRIDOR_SHA256 = "bdb88b4f89ed30d27fabfe952087dfb14aedca150137fa803d56a1caff2ff137"
 EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256 = "37611bfbc254b4cb725a6a18be9ce7f1427bec66d6ba6b3c48d385e168717fe6"
+EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
@@ -295,6 +296,16 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # COMMAND.C F0380:2344-2352 closes inventory and switches to the C146
+    # wake input list. The original resting frame uses the arrow pointer.
+    rest = capture_rgb(executable, media, scratch, 0,
+                       resurrect_script + ",key:f1,wait20,click:588:120,wait20,move:585:120,wait20",
+                       "inactive")
+    digest = hashlib.sha256(rest).hexdigest()
+    if digest != EXPECTED_RESURRECT_REST_SHA256:
+        raise AssertionError(
+            f"Atari resting full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_REST_SHA256}")
     # The front mirror blocks F0366's forward move. G0459's right turn
     # then changes the live dungeon view with the new champion present.
     blocked = capture_rgb(executable, media, scratch, 0,

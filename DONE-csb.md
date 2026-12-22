@@ -6749,3 +6749,16 @@ SHA-256 values were
 and `37611bfbc254b4cb725a6a18be9ce7f1427bec66d6ba6b3c48d385e168717fe6`.
 The original-media regression retains the final right-turn frame. Other
 branches and interactions remain open.
+## Atari rest pointer and full frame
+
+ReDMCSB `COMMAND.C` F0380:2344-2352 closes the champion inventory, sets
+resting mode and switches the mouse input to the C146 wake list. Hatari's
+first stable rest frame after Resurrect and the inventory C145 click shows
+the arrow pointer. The native Atari renderer had kept the dungeon hand,
+leaving 143 differing RGB pixels while the HUD and rest text matched.
+Forcing the original arrow during rest and aligning the pointer hotspot
+at source (195,40) gives a complete 64,000/64,000 RGB pixel match with
+original STX media, SHA-256
+`669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66`.
+The original-media regression checks this complete rest frame. Wake-up,
+rest timing and other pointer positions remain open.

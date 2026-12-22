@@ -85900,7 +85900,10 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
     /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
      * opens the candidate C040 panel after a mirror click. */
-    if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
+    /* ReDMCSB COMMAND.C F0380:2344-2352 switches C145 rest to the
+     * C146 wake input list. The original Atari rest frame keeps the arrow
+     * over the former rest icon, not the dungeon interaction hand. */
+    if (s->resting || s->candidateMirrorPanelActive || s->candidateMirrorRenameActive)
         type = CSB_ST_CURSOR_ARROW;
     if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive ||
         p->runtime.champion_count > 0) {
