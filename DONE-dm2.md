@@ -2204,6 +2204,16 @@ path when the source sample resolves. The original-media New Game test checks
 one request per successful food or charged-water event. It does not prove
 queue acceptance, audible playback or that every edition binds this sound.
 
+SKProject `SKWINDOS/src/c_sfx.cpp:345-373` passes GEN1/GEN2 sound
+arguments as category, field, index when searching the source sound table.
+Firestaff stores GDAT rows as category, index, field, so the GEN adapters now
+swap the final two values at lookup. The focused queue test covers both GEN
+paths; the original DOS GDAT test resolves the retail food/water fallback
+`(0x16, 0xfe, 0x83)` through GEN2. A live New Game diagnostic observed a
+mouth request reaching the playback backend on maps 8, 11 and 24, with one
+voice accepted and no backend-unavailable flag. This is not a recorded
+speaker-output comparison or cross-platform proof.
+
 ## DM2 push/pull failed-lift sound timing (2026-12-19)
 
 SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's

@@ -97,7 +97,7 @@ int main(void)
     /* ── GEN1 gate order (c_sfx.cpp:156-169) ── */
     /* map gate: delay > 0 with foreign map rejects before anything else */
     env.current_map = 9;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 0, 10, 11, 12, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 0, 10, 11, 12, 1,
                                          &env, &r) == 0);
     assert(r.rejected_map_gate);
     env.current_map = 2;
@@ -108,48 +108,48 @@ int main(void)
     assert(r.rejected_query_miss);
 
     /* unresolved sample: (4,5,6) queued with w_00 == -1 */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 4, 5, 6, 0, 10, 11, 12, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 4, 6, 5, 0, 10, 11, 12, 1,
                                          &env, &r) == 0);
     assert(r.rejected_sample_unresolved);
 
     /* facing > 3: source leaves vw_18/vw_1c uninitialised; fail-closed */
     env.facing = 4;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 0, 10, 11, 12, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 0, 10, 11, 12, 1,
                                          &env, &r) == 0);
     assert(r.rejected_facing_unproven);
     env.facing = 0;
 
     /* distance > 1 without an occlusion probe: fail-closed */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 0, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 0, 10, 12, 13, 1,
                                          &env, &r) == 0);
     assert(r.rejected_occlusion_unavailable);
 
     /* occlusion probe blocked (wordrg18 < 0) */
     env.occlusion_probe = probe_blocked;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 0, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 0, 10, 12, 13, 1,
                                          &env, &r) == 0);
     assert(r.rejected_occlusion_blocked);
 
     /* ── facing rotation, all four cases (c_sfx.cpp:183-207) ── */
     env.occlusion_probe = probe_near; /* no rescale: 0 > dist is false */
     /* case 0: vw_18 = x-px, vw_1c = py-y */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 13, 1,
                                          &env, &r) == 1);
     assert(r.queued_positional && r.x == 2 && r.y == -3);
     assert(r.priority == 3 && r.volume == 10 && r.sample_id == 7);
     /* case 1: vw_18 = y-py, vw_1c = x-px */
     env.facing = 1;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 13, 1,
                                          &env, &r) == 1);
     assert(r.x == 3 && r.y == 2);
     /* case 2: vw_18 = px-x, vw_1c = y-py */
     env.facing = 2;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 13, 1,
                                          &env, &r) == 1);
     assert(r.x == -2 && r.y == 3);
     /* case 3: vw_18 = py-y, vw_1c = px-x */
     env.facing = 3;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 13, 1,
                                          &env, &r) == 1);
     assert(r.x == -3 && r.y == -2);
     env.facing = 0;
@@ -157,18 +157,18 @@ int main(void)
 
     /* ── change detection (c_sfx.cpp:223-238) ── */
     /* same proven sample 7 + same rotated pos (2,-3) => suppressed */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 13, 1,
                                          &env, &r) == 0);
     assert(r.rejected_duplicate);
     /* same position but a different proven sample queues fine */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 8, 9, 3, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 9, 8, 3, 10, 12, 13, 1,
                                          &env, &r) == 1);
     assert(r.sample_id == 11);
     assert(st.positional_count == 5);
 
     /* ── volume halving (c_sfx.cpp:170-171) ── */
     env.half_volume = 1;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 8, 9, 3, 10, 14, 15, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 9, 8, 3, 10, 14, 15, 1,
                                          &env, &r) == 1);
     assert(r.volume == 5);
     env.half_volume = 0;
@@ -178,36 +178,36 @@ int main(void)
      * factor=(4<<10)/3=1365; vw_18=(2*1365+0x200)>>10=3;
      * vw_1c=-((1*1365+0x200)>>10)=-1 */
     env.occlusion_probe = probe_far;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 3, 10, 12, 11, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 3, 10, 12, 11, 1,
                                          &env, &r) == 1);
     assert(r.occlusion_scaled && r.occlusion_distance == 4);
     assert(r.x == 3 && r.y == -1);
     /* negative x rescale: x=8,y=11 => vw_18=-2, vw_1c=-1 */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 8, 9, 3, 10, 8, 11, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 9, 8, 3, 10, 8, 11, 1,
                                          &env, &r) == 1);
     assert(r.x == -3 && r.y == -1);
     env.occlusion_probe = probe_near;
 
     /* ── immediate queue (argw3 < 0), cap 6 (c_sfx.cpp:216-222) ── */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 1, 10, 11, 10, -1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 1, 10, 11, 10, -1,
                                          &env, &r) == 1);
     assert(r.queued_immediate && st.immediate_count == 1);
 
     /* ── scratch immediate play (argw3 == 0, c_sfx.cpp:297) ── */
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 2, 10, 11, 11, 0,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 2, 10, 11, 11, 0,
                                          &env, &r) == 1);
     assert(r.play_sound_requested);
     assert(st.positional_count == 8); /* scratch write did not increment */
 
     /* ── GEN2 remap (c_sfx.cpp:334-345) ── */
-    /* (1,2,3) exists, so the subtype 3 replaces fallback 99. The
-     * existing sample 7 at the same position is a duplicate. */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 2, 99, 3, 12, 13, 1, 3,
+    /* Stored (category,index,field) (1,2,3) exists, so source alternate
+     * index 2 replaces fallback 99. The existing sample is a duplicate. */
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 3, 99, 2, 12, 13, 1, 3,
                                          10, &env, &r) == 0);
     assert(r.rejected_duplicate);
-    /* (3,1,99) is absent; the fixed class 2 stays 1 and fallback class 3
-     * stays 4, resolving the existing (3,1,4) sample. */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 1, 4, 99, 20, 20, 1, 5,
+    /* Stored (3,99,4) is absent; source field 4 stays fixed and
+     * fallback index 1 resolves the existing (3,1,4) sample. */
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 4, 1, 99, 20, 20, 1, 5,
                                          10, &env, &r) == 1);
     assert(r.queued_positional && r.sample_id == 12 &&
            r.priority == 5 && r.volume == 10);
@@ -215,21 +215,21 @@ int main(void)
     /* ── delayed path (c_sfx.cpp:300-330) ── */
     env.map_origin_dx = 1;
     env.map_origin_dy = -2;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 6, 30, 40, 50, 2,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 6, 30, 40, 50, 2,
                                          &env, &r) == 1);
     assert(r.delayed_slot_reserved && r.delayed_slot_index == 0);
     assert(r.timer_queue_pending);
     assert(r.timer_type == 0x15 && r.timer_actor == 6 && r.timer_a == 0);
     assert(r.timer_mticks == 1000 + 2 - 1);
     assert(st.delayed[0].l_00 == 1);
-    assert(st.delayed[0].barr_04[0] == 1 && st.delayed[0].barr_04[1] == 2);
-    assert(st.delayed[0].barr_04[2] == 3 && st.delayed[0].barr_04[3] == 2);
+    assert(st.delayed[0].barr_04[0] == 1 && st.delayed[0].barr_04[1] == 3);
+    assert(st.delayed[0].barr_04[2] == 2 && st.delayed[0].barr_04[3] == 2);
     assert(st.delayed[0].w_0a == 6 && st.delayed[0].w_0c == 30);
     /* fill the remaining delayed slots, then reject */
     for (int i = 1; i < 8; ++i)
-        assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 6, 30, 40, 50,
+        assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 6, 30, 40, 50,
                                              2, &env, &r) == 1);
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 6, 30, 40, 50, 2,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 6, 30, 40, 50, 2,
                                          &env, &r) == 0);
     assert(r.rejected_delayed_full);
     env.map_origin_dx = 0;
@@ -237,13 +237,13 @@ int main(void)
 
     /* ── positional cap (c_sfx.cpp:164-165) ── */
     while (st.positional_count < DM2_V1_SOUND_POSITIONAL_CAP) {
-        assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 8, 9, 1, 10, 30, 30,
+        assert(dm2_v1_sound_queue_noise_gen1(&st, 7, 9, 8, 1, 10, 30, 30,
                                              1, &env, &r) == 1);
         /* change detection suppresses identical repeats; shift position */
         env.party_y--;
     }
     env.party_y = 10;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 0, 10, 11, 12, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 0, 10, 11, 12, 1,
                                          &env, &r) == 0);
     assert(r.rejected_positional_full);
 
@@ -341,9 +341,9 @@ int main(void)
     /* Post-DM2_482b_0684 source state; see the equivalent note above. */
     st.ssound[0].w_00 = 7;
     st.ssound[0].w_05 = 0x1234;
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 4, 10, 12, 13, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 4, 10, 12, 13, 1,
                                          &env, &r) == 1);
-    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 2, 3, 2, 10, 14, 15, 1,
+    assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 2, 10, 14, 15, 1,
                                          &env, &r) == 1);
     assert(st.positional_count == 2);
     assert(dm2_v1_sound_queue_sound8_flush(&st, 0, &pr) == 1);

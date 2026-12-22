@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
+- Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
 - Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.
 - Match the skproject GEN2 sound wrapper's class selection for DM2 sound requests.
 - Restore the Atari CSB Entrance image and its original pointer, then draw the first live dungeon frame after the doors open. The closed frame, opening steps 1, 13 and 31, the first stable dungeon frame and the first forward move match Hatari at all 64,000 RGB pixels.

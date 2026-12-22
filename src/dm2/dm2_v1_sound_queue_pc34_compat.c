@@ -130,7 +130,9 @@ uint16_t dm2_v1_sound_queue_query_entry_index(
     const DM2_V1_SoundQueueState *state,
     int8_t cls1, int8_t cls2, int8_t cls3)
 {
-    /* DM2_QUERY_SND_ENTRY_INDEX, c_sound.cpp:664-673. */
+    /* GDAT storage order is category, index, field. SKWINDOS/src/c_sfx.cpp:
+     * 345-373 calls this lookup with category, field, index; GEN1/GEN2
+     * adapt that source call order before querying the stored entries. */
     if (!state) return 0;
     for (uint16_t i = 0; i < state->ssound_count; ++i) {
         const DM2_V1_SoundSsoundEntry *e =
@@ -368,7 +370,7 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
     }
     /* c_sfx.cpp:166-169: the runtime queue must already own the class. */
     query_index =
-        dm2_v1_sound_queue_query_entry_index(state, cls1, cls2, cls3);
+        dm2_v1_sound_queue_query_entry_index(state, cls1, cls3, cls2);
     if (query_index == 0u) {
         receipt.rejected_query_miss = 1;
         if (out_receipt) *out_receipt = receipt;
@@ -582,8 +584,8 @@ int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
     /* SKWINDOS/src/c_sfx.cpp:337-343 keeps cls2 fixed and substitutes
      * cls_alt for cls3 only when that exact sound entry is present. */
     int8_t effective_cls3 = cls3;
-    if (dm2_v1_sound_queue_query_entry_index(state, cls1, cls2,
-                                              cls_alt) != 0u)
+    if (dm2_v1_sound_queue_query_entry_index(state, cls1, cls_alt,
+                                              cls2) != 0u)
         effective_cls3 = cls_alt;
     return dm2_v1_sound_queue_noise_gen1(state, cls1, cls2, effective_cls3,
                                          priority, volume, x, y, delay_mode,

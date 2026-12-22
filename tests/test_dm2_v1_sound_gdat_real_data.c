@@ -176,6 +176,39 @@ int main(void)
     /* ── Bind verified GDAT loader ── */
     dm2_v1_sound_bind_gdat_loader(&loader, 1);
 
+    /* DOS food/water GEN2 calls supply (category, field, fallback index,
+     * hero index). The retail fallback is GDAT (0x16,0xfe,0x02,0x83), whose
+     * stored index/field bytes must be queried in the source call order. */
+    {
+        DM2_V1_GdatSoundEntryReceipt mouth_entry;
+        DM2_V1_SoundQueueState mouth_queue;
+        DM2_V1_SoundQueueEnv mouth_env;
+        DM2_V1_SoundQueueReceipt mouth_sound;
+        uint16_t mouth_index = 0u;
+        memset(&mouth_entry, 0, sizeof(mouth_entry));
+        assert(dm2_v1_gdat_sound_entry_receipt(&loader, 0x16, 0xfe, 0x83,
+                                                0, 0, &mouth_entry) == 1);
+        assert(mouth_entry.accepted && mouth_entry.raw_length > 2u);
+        dm2_v1_sound_queue_state_init(&mouth_queue, 1u);
+        assert(dm2_v1_sound_queue_sound9(&mouth_queue, 0x16, (int8_t)0xfe,
+                                         (int8_t)0x83, -1,
+                                         &mouth_index) == 1);
+        assert(mouth_index == 1u);
+        mouth_queue.ssound[0].w_00 = 0;
+        mouth_queue.ssound[0].w_05 = (int16_t)mouth_entry.raw_index;
+        memset(&mouth_env, 0, sizeof(mouth_env));
+        mouth_env.current_map = 0;
+        mouth_env.gate_map_a = 0;
+        mouth_env.facing = 0;
+        memset(&mouth_sound, 0, sizeof(mouth_sound));
+        assert(dm2_v1_sound_queue_noise_gen2(&mouth_queue, 0x16,
+               (int8_t)0x83, (int8_t)0xfe, 14, 0, 0, 0, 0x96, 0x80,
+               &mouth_env, &mouth_sound) == 1);
+        assert(mouth_sound.valid && mouth_sound.play_sound_requested &&
+               mouth_sound.sample_id == 0 && mouth_sound.priority == 0x96 &&
+               mouth_sound.volume == 0x80);
+    }
+
     /* c_gdatfile.cpp::DM2_482b_0684 may bind a queue entry only after DYN4
      * owns its exact raw block. This uses the actual G1 champion selector,
      * never a caller-supplied raw index or a disk-expanded copy. */

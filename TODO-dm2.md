@@ -5557,6 +5557,10 @@ sound wrapper's class selection and trailing argument mapping now follow
 the DOS cloud, ornate, wall, hero, shooter, merchant and consumption callers
 have source-matched argument order. Verify their actual sound entry selection,
 timer admission and audible output in live scenes across supported editions.
+GEN1/GEN2 now translate source field/index order to the stored GDAT order;
+the retail DOS food/water fallback resolves and a live diagnostic reached the
+playback backend, but audible output and other sound classes still need
+same-scene capture against the DOS original.
 The DOS moneybox and push/pull fixtures currently stop before their sound
 paths because their saved record prerequisites are absent in the loaded
 fixture; repair those fixtures independently before using them as sound proof.
