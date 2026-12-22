@@ -160,6 +160,19 @@ states still require a classic or CPU fallback. The backend requires a current
 SDL_GL 3.3 context and remains a renderable foundation rather than a complete
 AAA pipeline.
 
+One static creature study is available to the optional GPU path: source
+creature type 1, the ReDMCSB swamp slime. The caller must set
+`Dm1ModernPrimitive.sourceCreatureType` from the source group record. A
+reproducible generator in `tools/dm1_modern_generate_study_mesh.py` bakes the
+repository's reviewed `swamp-slime.glb` into bounded positions, normals,
+vertex colours, triangle indices, and per-vertex roughness. The GPU scales it
+to the source primitive's placement and dimensions and writes the same depth,
+material ID, normal, and velocity attachments as other geometry. Other types
+still use the reviewed sprite or neutral billboard. The study is a static
+rest pose without animation, normal texture, or authored distance variants;
+its vertex normals and four GLB material roughness factors drive the PBR
+shader. It does not replace source gameplay or authenticated classic art.
+
 For source-class doors, the GPU stone jamb extends beyond the tile by a
 camera-distance-dependent amount. This matches the CPU ray marcher, which
 advances an oblique door hit from the tile entry face to its center; it is a

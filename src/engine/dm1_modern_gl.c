@@ -81,6 +81,11 @@ typedef struct GlVertex {
  float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;
  float tint,spriteLayer,previousX,previousY,previousZ;
 } GlVertex;
+
+/* ReDMCSB CHAMPION.H C001_CREATURE_TYPE_SWAMP_SLIME. This static study is
+ * generated reproducibly from assets-v2/creatures/modern3d/.../swamp-slime.glb. */
+#define DM1_SOURCE_SWAMP_SLIME 1
+#include "dm1_modern_swamp_slime.inc"
 typedef struct GlState {
  GlApi gl;
  GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
@@ -235,12 +240,12 @@ static const char fragment_shader[]=
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
- " vec3 mapNormal=texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
+ " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " vec3 bitangent=cross(n,tangent); n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
- " float rough=clamp(texture(roughnessMaps,vec3(vUv,layer)).r,0.04,1.0);\n"
- " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=vColor*albedo;\n"
+ " float rough=clamp(vSpriteLayer< -1.5?vProperties.x:texture(roughnessMaps,vec3(vUv,layer)).r,0.04,1.0);\n"
+ " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=vSpriteLayer< -1.5?vColor:vColor*albedo;\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -586,6 +591,39 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  return 1;
 }
 
+static int append_swamp_slime(const Dm1ModernScene *scene,
+                              const Dm1ModernCamera *camera,
+                              const Dm1ModernPrimitive *p,VertexList *list){
+ const size_t count=sizeof(swampSlimeIndices)/sizeof(swampSlimeIndices[0]);
+ float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
+ float rightX=-forwardZ,rightZ=forwardX;
+ float previousForwardX=cosf(camera->previousYawRadians);
+ float previousForwardZ=sinf(camera->previousYawRadians);
+ float previousRightX=-previousForwardZ,previousRightZ=previousForwardX;
+ size_t i;
+ if(list->count+(int)count>list->capacity)return 0;
+ for(i=0;i<count;i++){
+  const Dm1StudyVertex *source=&swampSlimeVertices[swampSlimeIndices[i]];
+  float localX=source->x/32767.0f*p->width*0.5f;
+  float localY=source->y/32767.0f*p->height*0.5f;
+  float localZ=source->z/32767.0f*p->width*0.5f;
+  float normalX=source->nx/32767.0f,normalZ=source->nz/32767.0f;
+  GlVertex v=vertex(scene,p->materialId,
+      p->x+rightX*localX+forwardX*localZ,p->y+localY,
+      p->z+rightZ*localX+forwardZ*localZ,
+      rightX*normalX+forwardX*normalZ,source->ny/32767.0f,
+      rightZ*normalX+forwardZ*normalZ);
+  v.r=source->r/255.0f;v.g=source->g/255.0f;v.b=source->b/255.0f;
+  v.roughness=source->roughness/255.0f;v.metallic=0.0f;
+  v.spriteLayer=-2.0f;
+  v.previousX=p->previousX+previousRightX*localX+previousForwardX*localZ;
+  v.previousY=p->previousY+localY;
+  v.previousZ=p->previousZ+previousRightZ*localX+previousForwardZ*localZ;
+  list->data[list->count++]=v;
+ }
+ return 1;
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list){
  float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
@@ -601,6 +639,10 @@ static int build_primitives(const Dm1ModernScene *scene,
               p->sprite.strideBytes>=p->sprite.width*4?(float)i:-1.0f;
   if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
    return 0;
+  if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
+   if(!append_swamp_slime(scene,camera,p,list))return 0;
+   continue;
+  }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
  p->y+(height)*halfHeight,p->z+rightZ*(side)*halfWidth,nx,0.0f,nz)
   a=PV(-1,-1);b=PV(1,-1);c=PV(1,1);d=PV(-1,1);

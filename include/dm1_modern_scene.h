@@ -68,6 +68,7 @@ typedef struct Dm1ModernPrimitive {
     float previousX,previousY,previousZ;
     float width,height;
     uint8_t materialId;
+    uint8_t sourceCreatureType; /* ReDMCSB creature ID; used only when kind is creature. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
 } Dm1ModernPrimitive;
 

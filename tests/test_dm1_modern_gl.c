@@ -300,6 +300,21 @@ int main(void){
   opaqueColor=frame.hdrRgb[center*3];
   opaqueVelocity=frame.velocityXy[center*2];
   assert(opaqueVelocity<0.0f&&reference.velocityXy[center*2]<0.0f);
+  scene.primitives[0].sourceCreatureType=1; /* ReDMCSB swamp slime. */
+  {
+   int meshPixels=0;
+   float nearest=30.0f,farthest=0.0f,lowNormal=1.0f,highNormal=-1.0f;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   for(i=0;i<N;i++)if(frame.materialId[i]==3){
+    meshPixels++;
+    nearest=fminf(nearest,frame.depth[i]);farthest=fmaxf(farthest,frame.depth[i]);
+    lowNormal=fminf(lowNormal,frame.normalXyz[i*3]);
+    highNormal=fmaxf(highNormal,frame.normalXyz[i*3]);
+   }
+   assert(meshPixels>20&&nearest<1.0f&&farthest>nearest+0.01f);
+   assert(highNormal-lowNormal>0.1f);
+  }
+  scene.primitives[0].sourceCreatureType=0; /* Other types retain billboard fallback. */
   scene.primitives[0].sprite=(Dm1ModernTexture){transparent,1,1,4};
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
   assert(frame.materialId[center]==2&&fabsf(frame.hdrRgb[center*3]-opaqueColor)>0.0001f);
