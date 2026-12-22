@@ -128,8 +128,10 @@ That probe preceded the party-transition sound-map fix below. A fresh
 temporary probe now reaches sound lookup with current and audible map 20,
 then returns `rejected_query_miss=1` for the retail New Game hero type 14.
 The 15 mounted sound entries cover hero types 0–13 and 15, with no type 14
-entry. No delayed sound timer is admitted by this fixture. Check the original
-executable's binding and intended fallback before calling the silence parity;
+entry. A direct read-only query of the mounted original GDAT also finds no
+sound entry for category `0x16`, hero index 14, field `0x82`. No delayed sound
+timer is admitted by this fixture. Check the original executable's fallback
+before calling the silence parity;
 actual sample playback remains unverified.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
