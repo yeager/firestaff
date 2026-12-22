@@ -5723,8 +5723,19 @@ Inventory and held-chest icons now use the shared source blitter. Verify complet
 The shared Macintosh C8/U8 direct-index blitter is present, but no live
 original-media inventory object with that format has been checked. The
 retail map-24 `0xa01d` pickup now verifies a C4 local-palette icon in live
-M11 (DONE-dm2.md). Find a C8/U8 item and compare its clipping and color
-indices against the original resource and a matched executable frame.
+M11 (DONE-dm2.md). A scratch census of the same authenticated Mac archive
+placed each of its 747 DB5–DB10 record handles in an in-memory hero slot and
+resolved the source inventory icon. All 747 returned an icon identity; 744
+had a loadable image, and all 744 used 4-bit pixels. The three remaining
+icons had no admitted image. A separate metadata scan of image fields
+`0x18`–`0x37` for those record-derived category/type pairs found no 8-bit
+image. The 8-bit hits from an unrestricted record scan were DB4 creature
+handles, not inventory items. The task-local probe and log are under
+`.codex-scratch/dm2-mac-c8-census.*`. This sampled one runtime tick and slot
+and does not prove every animated mode or alternate Mac edition. Find a
+genuine C8/U8 item in another authenticated edition or state before asking
+for a live inventory-object pixel comparison; a C8 character-sheet glyph is
+already verified separately.
 The source click-slot callbacks now pass an isolated high-bit round trip
 using that retail Mac record and the authenticated item-fit table (DONE-dm2.md).
 The Mac UI still uses the separate boot slot transaction. A private DOS
