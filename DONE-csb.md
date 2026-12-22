@@ -6871,6 +6871,18 @@ Hatari capture. The complete original-STX Entrance/Mirror regression passed.
 This verifies a changing seed reaches the recruit bars, but does not prove
 the host clock produces the same TOS `Random()` value or call history.
 
+## Atari live SDL Mirror admission
+
+The normal SDL game loop now has a separate original-STX regression for the
+first Mirror Resurrect. It waits for the real title-to-Entrance and
+Entrance-to-runtime transitions, moves to the front mirror, and confirms
+the candidate through normal click dispatch. The debug state reaches one
+champion with the first recruit as leader. Its complete 320x200 frame matches
+the original Hatari Resurrect capture at all 64,000 RGB pixels, SHA-256
+`e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4`.
+This verifies the live frontend route in addition to the deterministic boot
+probe; later champions and physical display input remain open.
+
 ## Atari C027 Escape input list
 
 ReDMCSB `REVIVE.C` F0281:599-604 installs the C027 keyboard list from
