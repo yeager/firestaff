@@ -249,6 +249,44 @@ int main(void){
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
   assert(reference.materialId[center]==2&&frame.materialId[center]==2);
   assert(fabsf(reference.depth[center]-frame.depth[center])<0.03f);
+  {
+   int mismatches=0,shared=0;
+   float depthError=0.0f;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   assert(mismatches<N/50&&shared>N/2&&depthError/shared<0.03f);
+  }
+  dm1_modern_scene_init(&scene);
+  assert(dm1_modern_scene_set_cell(&scene,1,2,1,2));
+  scene.sourceClass[2][1]=4;
+  camera.x=1.5f;camera.z=3.5f;camera.yawRadians=-1.57079633f;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  {
+   int mismatches=0,shared=0;
+   float depthError=0.0f;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   assert(mismatches<N/100&&shared>N/2&&depthError/shared<0.03f);
+  }
+  dm1_modern_scene_init(&scene);
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  scene.sourceClass[5][8]=4;
+  camera.x=5.5f;camera.z=5.5f;camera.yawRadians=0.0f;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
   p.kind=DM1_MODERN_CREATURE;p.x=6.5f;p.z=5.5f;
   p.previousX=6.5f;p.previousZ=5.6f;
   p.width=0.5f;p.height=0.8f;p.materialId=3;

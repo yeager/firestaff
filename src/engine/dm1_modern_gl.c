@@ -560,10 +560,18 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  float dx=camera->x-(x+0.5f),dz=camera->z-(z+0.5f);
  int axis=fabsf(dx)>=fabsf(dz)?0:1;
  float sign=(axis==0?dx:dz)>=0.0f?1.0f:-1.0f;
+ float entryDistance=fmaxf(0.5f,fabsf(axis==0?dx:dz)-0.5f);
+ float side=axis==0?camera->z-z:camera->x-x;
+ float leftWing=fmaxf(0.0f,fminf(1.0f,side))*0.5f/entryDistance;
+ float rightWing=fmaxf(0.0f,fminf(1.0f,1.0f-side))*0.5f/entryDistance;
 #define DQ(id,u0,u1,y0,y1,tint,advance) \
  if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
  DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.035f);
  DQ(0,0.87f,1.0f,-0.5f,0.5f,1.0f,0.035f);
+ /* The CPU marcher advances an oblique door hit to the cell center. Its
+  * stone jamb therefore extends beyond the source cell in screen space. */
+ DQ(0,-leftWing,0.0f,-0.5f,0.5f,1.0f,0.035f);
+ DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.035f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.035f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.035f);
  DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);

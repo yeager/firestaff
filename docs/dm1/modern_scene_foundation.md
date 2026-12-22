@@ -160,6 +160,11 @@ states still require a classic or CPU fallback. The backend requires a current
 SDL_GL 3.3 context and remains a renderable foundation rather than a complete
 AAA pipeline.
 
+For source-class doors, the GPU stone jamb extends beyond the tile by a
+camera-distance-dependent amount. This matches the CPU ray marcher, which
+advances an oblique door hit from the tile entry face to its center; it is a
+view-dependent parity measure rather than physical door geometry.
+
 The CPU reference now builds the same radial depth map when a point light is
 active, so wall contact occlusion can be compared on both paths. An optional
 `pointShadowSoftnessRadians` samples three angular directions around the
