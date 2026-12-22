@@ -3622,3 +3622,12 @@ capture reduced mean absolute channel error from 12.39 to 5.57. The
 original capture has unaligned ticks and no indexed-pixel dump, so this
 does not establish pixel-perfect parity or identify the user's later
 photographed cave pose.
+
+2026-12-22 DM2 DOS wall/object screenshot regression on high-DPI SDL:
+The boot-probe screenshot now arrives as an exact nearest-neighbor 640x400
+BMP on this machine. The test verifies every 2x block before reducing it to
+the 320x200 source coordinates; it still accepts native 320x200 captures.
+The start and forward viewport hashes were updated for the source-lit wall
+ornaments, and the blue-face threshold admits their darker original-media
+pixels. The four-pose original-media presentation check passes. This guards
+the current Firestaff draw path, not pixel parity with the DOS executable.

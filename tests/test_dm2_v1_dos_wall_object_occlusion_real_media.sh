@@ -77,7 +77,7 @@ from pathlib import Path
 import struct
 import sys
 
-def crop_digest(directory, box):
+def read_frame(directory):
     frames = list((Path(sys.argv[1]) / directory).glob('*.bmp'))
     if len(frames) != 1:
         raise SystemExit(f'FAIL: expected one presented DOS {directory} frame')
@@ -90,16 +90,33 @@ def crop_digest(directory, box):
     compression = struct.unpack_from('<I', blob, 30)[0]
     height = abs(signed_height)
     stride = ((width * bits + 31) // 32) * 4
-    if (width, height, bits, compression) != (320, 200, 24, 0) or \
+    if (width, height, bits, compression) not in ((320, 200, 24, 0),
+                                                   (640, 400, 24, 0)) or \
             offset + stride * height != len(blob):
         raise SystemExit('FAIL: invalid DOS corridor capture geometry')
+    scale = width // 320
+    def raw_pixel(x, y):
+        row = height - 1 - y if signed_height > 0 else y
+        pos = offset + row * stride + x * 3
+        return blob[pos:pos + 3]
+    if scale == 2:
+        # SDL may save a doubled drawable on a high-DPI display. Require
+        # exact 2x nearest-neighbor pixels before reducing to source size.
+        for y in range(200):
+            for x in range(320):
+                color = raw_pixel(x * 2, y * 2)
+                if any(raw_pixel(x * 2 + dx, y * 2 + dy) != color
+                       for dx, dy in ((1, 0), (0, 1), (1, 1))):
+                    raise SystemExit('FAIL: DOS capture is not exact 2x')
+    return lambda x, y: raw_pixel(x * scale, y * scale)
+
+def crop_digest(directory, box):
+    pixel = read_frame(directory)
     rgb = bytearray()
     x0, y0, x1, y1 = box
     for y in range(y0, y1):
-        row = height - 1 - y if signed_height > 0 else y
         for x in range(x0, x1):
-            pos = offset + row * stride + x * 3
-            blue, green, red = blob[pos:pos + 3]
+            blue, green, red = pixel(x, y)
             rgb.extend((red, green, blue))
     return sha256(rgb).hexdigest()
 
@@ -109,9 +126,9 @@ def crop_digest(directory, box):
 # authentic-media Firestaff regression, not original-executable pixel parity.
 expected = {
     'start': ((40, 50, 100, 115),
-              '1146d741a008402396032e2e76ff36156bcf2dfc4ee21b1e3ba0b967a3d1e897'),
+              '2062fa5ba5c1483516c88f4780a2ddda8a992a86af11babc655421523a7b303a'),
     'forward': ((40, 70, 100, 130),
-                '1306cee80c516f7a0defc835631c7bb8d6961da4035b8dfe9f83633de440694f'),
+                'a72ddc603faecee5efc547ee685cd88c1d7232c1a5be03da8cc47a9ae026e09d'),
 }
 for pose, (box, digest) in expected.items():
     actual = crop_digest(pose, box)
@@ -121,31 +138,20 @@ for pose, (box, digest) in expected.items():
 # overdraw outside the small near-left crops, and future wall/object changes
 # can affect the center or right side without changing those crops.
 viewport = {
-    'start': '45e4ce97d2bb1657511dd4b1dd3e776805ddc9d64dc69c9cbf79ecdb38e949ac',
-    'forward': 'cd70945569b2fb7d8b7debfaee5ee92290bc3ef6120dd78419e8b7acd261a583',
+    'start': '03c994990364f1b4401bb5da76c43d06d76c341e055d1236e6e86c26c5fdc587',
+    'forward': '2f5f8f38127a2a6d0f57632f7bec0d687c3c4b364c00450e2ae6d2c10a3fd72b',
 }
 for pose, digest in viewport.items():
     actual = crop_digest(pose, (0, 40, 224, 176))
     if actual != digest:
         raise SystemExit(f'FAIL: DOS {pose} dungeon viewport changed: {actual}')
 for pose, minimum in [('far_machine', 70), ('machine', 150)]:
-    frames = list((Path(sys.argv[1]) / pose).glob('*.bmp'))
-    if len(frames) != 1:
-        raise SystemExit(f'FAIL: expected one presented DOS {pose} frame')
-    blob = frames[0].read_bytes()
-    offset = struct.unpack_from('<I', blob, 10)[0]
-    width, signed_height = struct.unpack_from('<Ii', blob, 18)
-    bits = struct.unpack_from('<H', blob, 28)[0]
-    if (width, abs(signed_height), bits) != (320, 200, 24):
-        raise SystemExit(f'FAIL: invalid DOS {pose} capture geometry')
-    stride = ((width * bits + 31) // 32) * 4
+    pixel = read_frame(pose)
     blue = 0
     for y in range(55, 164):
-        row = 199 - y if signed_height > 0 else y
         for x in range(160, 224):
-            pos = offset + row * stride + x * 3
-            b, g, r = blob[pos:pos + 3]
-            if b > r * 1.35 and b > g * 1.08 and b > 85:
+            b, g, r = pixel(x, y)
+            if b > r * 1.35 and b > g * 1.08 and b > 75:
                 blue += 1
     if blue < minimum:
         raise SystemExit(f'FAIL: DOS {pose} front face missing: {blue} blue pixels')
