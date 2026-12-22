@@ -9,27 +9,16 @@ import struct
 import subprocess
 import sys
 import tempfile
+from typing import Optional
 
 
-EXPECTED_RGB_SHA256 = "ebf5781f7bd589f189b4931813fee31230961db7ded6f4e7428fe4845a9a7d6d"
+EXPECTED_CLOSED_SHA256 = "ebf5781f7bd589f189b4931813fee31230961db7ded6f4e7428fe4845a9a7d6d"
+EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302"
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: test_csb_atari_entrance_original_frame.py FIRESTAFF")
-    executable = Path(sys.argv[1])
-    media = Path(os.environ.get(
-        "FIRESTAFF_CSB_ATARI_STX",
-        str(Path.home() / ".firestaff/data/csb/Chaos Strikes Back.stx"),
-    ))
-    if not executable.is_file() or not media.exists():
-        print("SKIP: Firestaff executable or original Atari STX media unavailable")
-        return 77
-
-    scratch = Path(os.environ.get(
-        "FIRESTAFF_TEST_SCRATCH", str(Path.home() / ".codex-scratch"),
-    ))
-    scratch.mkdir(parents=True, exist_ok=True)
+def capture_digest(executable: Path, media: Path, scratch: Path,
+                   frames: int, script: Optional[str], phase: str,
+                   exclude_pointer: bool) -> str:
     with tempfile.TemporaryDirectory(prefix="csb-atari-entrance-", dir=scratch) as capture:
         env = os.environ.copy()
         env.update({
@@ -38,13 +27,17 @@ def main() -> int:
             "FIRESTAFF_AUTOTEST_SCREENSHOT_DIR": capture,
         })
         env.pop("FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS", None)
-        result = subprocess.run([
+        command = [
             str(executable), "--game", "csb", "--platform", "atari-st",
-            "--data-dir", str(media), "--boot-probe", "--boot-probe-frames", "180",
+            "--data-dir", str(media), "--boot-probe", "--boot-probe-frames", str(frames),
             "--duration", "0", "--no-music",
-        ], env=env, text=True, capture_output=True, timeout=60, check=False)
+        ]
+        if script is not None:
+            command.extend(("--script", script))
+        result = subprocess.run(command, env=env, text=True, capture_output=True,
+                                timeout=60, check=False)
         output = result.stdout + result.stderr
-        if result.returncode or "phase=csb-entrance-4" not in output:
+        if result.returncode or f"phase={phase} " not in output:
             raise AssertionError(f"native original-STX Entrance boot failed:\n{output}")
         screenshots = glob.glob(os.path.join(capture, "*.bmp"))
         if len(screenshots) != 1:
@@ -67,16 +60,42 @@ def main() -> int:
     for y in range(200):
         row = 199 - y if signed_height > 0 else y
         for x in range(320):
-            # The original Hatari mouse pointer covers this 10x16 rectangle.
-            if 251 <= x <= 260 and 51 <= y <= 66:
+            # The original closed frame has a pointer in this 10x16 rectangle.
+            if exclude_pointer and 251 <= x <= 260 and 51 <= y <= 66:
                 continue
             start = offset + row * stride + x * 3
             blue, green, red = data[start:start + 3]
             rgb.extend((red, green, blue))
-    digest = hashlib.sha256(rgb).hexdigest()
-    if digest != EXPECTED_RGB_SHA256:
-        raise AssertionError(f"Entrance RGB hash {digest} != Hatari {EXPECTED_RGB_SHA256}")
-    print("Atari Entrance: 63,840 original Hatari RGB pixels match outside pointer")
+    return hashlib.sha256(rgb).hexdigest()
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: test_csb_atari_entrance_original_frame.py FIRESTAFF")
+    executable = Path(sys.argv[1])
+    media = Path(os.environ.get(
+        "FIRESTAFF_CSB_ATARI_STX",
+        str(Path.home() / ".firestaff/data/csb/Chaos Strikes Back.stx"),
+    ))
+    if not executable.is_file() or not media.exists():
+        print("SKIP: Firestaff executable or original Atari STX media unavailable")
+        return 77
+
+    scratch = Path(os.environ.get(
+        "FIRESTAFF_TEST_SCRATCH", str(Path.home() / ".codex-scratch"),
+    ))
+    scratch.mkdir(parents=True, exist_ok=True)
+    cases = (
+        (180, None, "csb-entrance-4", True, EXPECTED_CLOSED_SHA256),
+        (0, "wait180,click:813:156,wait32", "csb-entrance-opening-13",
+         False, EXPECTED_OPEN_STEP_13_SHA256),
+    )
+    for frames, script, phase, exclude_pointer, expected in cases:
+        digest = capture_digest(executable, media, scratch, frames, script,
+                                phase, exclude_pointer)
+        if digest != expected:
+            raise AssertionError(f"{phase} RGB hash {digest} != Hatari {expected}")
+    print("Atari Entrance: closed 63,840 and opening-step-13 64,000 Hatari RGB pixels match")
     return 0
 
 

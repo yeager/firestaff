@@ -6387,8 +6387,16 @@ original pointer's 10x16 rectangle. The original-media regression passed on
 the changed executable and failed on the older unfixed executable. The focused
 Entrance viewport test, original STX C002-C004 decode check, and current
 source compilation also passed. This verifies the closed frame and the fix's
-regression boundary; opening-phase and complete current-build parity remain
-open in `TODO-csb.md`.
+regression boundary; complete current-build parity remains open in
+`TODO-csb.md`.
+
+A second original-STX boot probe applied `wait180,click:813:156,wait32` and
+reported `csb-entrance-opening-13`. Its native 320x200 RGB image matched the
+same step in Hatari at all 64,000 pixels, including the exposed F0797 viewport;
+both images have SHA-256
+`f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302`.
+The focused original-media regression now checks this opening step alongside
+the closed frame. Other steps and source timing remain open.
 
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
