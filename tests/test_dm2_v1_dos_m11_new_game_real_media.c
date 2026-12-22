@@ -88,10 +88,10 @@ static int dos_teleporter_test_randbit(void *user)
     return 0;
 }
 
-/* Authenticated WALL_GFX/91 and DOS action table. The D1 front ornament
+/* Authenticated WALL_GFX images and DOS action table. The D1 front ornament
  * follows SKWINDOS/dm2byf.cpp:3798-3806 and dm2bya.cpp:3494-3520. */
 static int dos_wall_ornament_local_palette_light_check(
-    DM2_V1_BootProfile *boot, int graphicsset)
+    DM2_V1_BootProfile *boot, int graphicsset, uint8_t wall_gfx)
 {
     uint8_t frames[2][DM2_VP_WIDTH * DM2_VP_HEIGHT];
     uint8_t base_palette[16], base_map[256], lit_palette[256];
@@ -105,16 +105,20 @@ static int dos_wall_ornament_local_palette_light_check(
     const uint8_t *raw7 = NULL;
     size_t raw7_size = 0u;
     uint32_t palette_hash = 0u;
-    int has_custom;
+    int has_custom, palette_count;
     int checked = 0, changed = 0;
 
     if (!boot || !(loader = dm2_v1_boot_asset_loader(boot)) ||
         !dm2_v1_boot_interface_action_table(boot, &table) ||
-        !dm2_v1_wall_ornament_material_receipt(loader, 91u, 1u, &material) ||
+        !dm2_v1_wall_ornament_material_receipt(
+            loader, wall_gfx, 1u, &material) ||
         !dm2_v1_asset_load_image_local_palette(loader,
-            DM2_GDAT_CATEGORY_WALL_GFX, 91u, 1u,
-            base_palette, &palette_hash) || !palette_hash ||
-        material.decoded_format != DM2_IMG_FMT_IMG9) return 0;
+            DM2_GDAT_CATEGORY_WALL_GFX, wall_gfx, 1u,
+            base_palette, &palette_hash) || !palette_hash) return 0;
+    palette_count = material.decoded_format == DM2_IMG_FMT_IMG9 ? 256 : 16;
+    if (wall_gfx == 91u && palette_count != 256) return 0;
+    if (wall_gfx == 5u && material.decoded_format != DM2_IMG_FMT_IMG3)
+        return 0;
     has_custom = dm2_v1_query_gdat_entry_if_loadable(loader,
         DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
         DM2_GDAT_ENTRY_TYPE_RAW7, 1, &custom_light);
@@ -125,12 +129,14 @@ static int dos_wall_ornament_local_palette_light_check(
             DM2_GDAT_ENTRY_TYPE_RAW7, 1, &raw7_size);
         if (!raw7 || raw7_size != 256u) return 0;
     }
-    for (int color = 0; color < 256; ++color) {
-        base_map[color] = has_custom ? raw7[color] : (uint8_t)color;
+    for (int color = 0; color < palette_count; ++color) {
+        uint8_t source_color = palette_count == 256 ?
+            (uint8_t)color : base_palette[color];
+        base_map[color] = has_custom ? raw7[source_color] : source_color;
         lit_palette[color] = base_map[color];
     }
     if (!dm2_v1_interface_action_table_remap_palette(
-            &table, lit_palette, 256u, 10u,
+            &table, lit_palette, (uint32_t)palette_count, 10u,
             (int16_t)material.colorkey, -1)) return 0;
     for (int light = 0; light <= 1; ++light) {
         uint8_t *frame = frames[light];
@@ -143,13 +149,13 @@ static int dos_wall_ornament_local_palette_light_check(
         dm2_v1_viewport_set_asset_loader(&viewport, loader);
         viewport.asset_profile = boot;
         viewport.squares[DM2_SQ_D1C].square_type = DM2_SQUARE_WALL;
-        viewport.squares[DM2_SQ_D1C].wall_ornate_gfx_index = 91u;
+        viewport.squares[DM2_SQ_D1C].wall_ornate_gfx_index = wall_gfx;
         plan.valid = 1;
         plan.ornament_count = 1;
         plan.ornaments[0].view_square = DM2_SQ_D1C;
         plan.ornaments[0].light_distance = 1u;
         plan.ornaments[0].gdat_index =
-            dm2_v1_viewport_wall_gfx_map_chip_graphic_index(91u);
+            dm2_v1_viewport_wall_gfx_map_chip_graphic_index(wall_gfx);
         plan.ornaments[0].image_field = 1u;
         plan.ornaments[0].colorkey = material.colorkey;
         plan.ornaments[0].dst_rect = (DM2_V1_ViewportRect){16, 16, 48, 48};
@@ -179,7 +185,7 @@ static int dos_wall_ornament_local_palette_light_check(
             uint8_t before = frames[0][pos], after = frames[1][pos];
             int matched = 0;
             if (before == 0x5au && after == 0x5au) continue;
-            for (int color = 0; color < 256; ++color)
+            for (int color = 0; color < palette_count; ++color)
                 if (before == base_map[color] &&
                     after == lit_palette[color]) matched = 1;
             if (!matched) {
@@ -6049,9 +6055,13 @@ int main(int argc, char **argv)
         return 1;
     }
     if (!dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 1) ||
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 91u) ||
         !dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 5)) {
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 91u) ||
+        !dos_wall_ornament_local_palette_light_check(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 5u) ||
+        !dos_wall_ornament_local_palette_light_check(
+            (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 5u)) {
         fputs("FAIL: DOS wall ornament local palette did not follow c_light\n",
               stderr);
         M11_GameView_Shutdown(&view);

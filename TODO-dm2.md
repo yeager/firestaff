@@ -5403,8 +5403,9 @@ pcrecomp `skull-functions.json` catalog still has no confirmed semantic
 match for this routine. Compare aligned original indexed pixels and the
 other distance/material branches before claiming full dungeon parity.
 The authenticated DOS GRAPHICSSET-5 category-8/type-7 branch now applies its
-raw7 table before scene-light remapping (DONE-dm2.md). Other editions and
-image formats still need source-pose comparisons.
+raw7 table before scene-light remapping (DONE-dm2.md). The DOS 4-bit and
+8-bit material paths have focused framebuffer checks; other editions,
+fields and distances still need source-pose comparisons.
 A scratch replay of the eight walked New Game poses from `(1,8,N)` through
 `(2,4,N)`, followed by sixteen stable frames, returned zero source static
 object delivery plans and zero item GDAT blits on every frame. Its wall
