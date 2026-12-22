@@ -6997,6 +6997,16 @@ SHA-256 `5399eb7bfe5be8b249fbf7437c3b85aff151930961d1b8beaf4795452b4e6a6d`.
 The focused table test and full Entrance/Mirror original-media route pass.
 Other wall ornaments and later dungeon cells remain open.
 
+## Atari post-Cancel south passage
+
+After the corrected east-wall frame at (14,7), the empty party can turn
+right and walk three cells south under ReDMCSB `CLIKMENU.C` F0366. Hatari
+and the native original-STX boot probe match at the turn and each step.
+The focused regression retains the final (14,10) full-frame checkpoint,
+SHA-256 `512deeea4da75536a8457402d7ffcd80c99fa043be632110642ff672f3d3fec7`.
+This verifies the selected route and 64,000 RGB pixels, not the next cells
+or other interactions.
+
 ## Atari ST CHAOS title zoom sampling
 
 ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both

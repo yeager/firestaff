@@ -3391,7 +3391,8 @@ Hatari frames at all 64,000 RGB pixels. The east side passage after the
 third corridor step matches at (10,6), and the route through (13,7)
 matches in the full original STX frame. The next step at (14,7) also matches
 after restoring the Atari G0198 D3 ornament color table. The focused
-original-media route checks both full frames. Compare later dungeon routes,
+original-media route checks both full frames and the south passage through
+(14,10). Compare later dungeon routes,
 other ornaments and mouse hotspots after other actions before claiming
 complete parity.
 
