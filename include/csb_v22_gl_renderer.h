@@ -71,6 +71,11 @@ int csb_v22_gl_renderer_draw_with_actors(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
 
+/* Number of actor aspect uploads after creation; repeated source images use
+ * the renderer's bounded, exact-byte GPU texture cache. */
+uint64_t csb_v22_gl_renderer_actor_upload_count(
+    const CSB_V22_GLRenderer *renderer);
+
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer);
 
 #endif

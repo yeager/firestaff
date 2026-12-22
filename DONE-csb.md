@@ -7895,3 +7895,15 @@ empty F0162 list, matching ReDMCSB `DUNGEON.C` F0162 and the existing CSB
 loader. Focused original-media tests confirm the near-edge view retains two
 real map-1 Thing candidates in both F31 editions: group `0x1003` has three
 mummies and group `0x1006` has two.
+
+## V2.2 bounded actor texture cache
+
+The isolated GL renderer now keeps eight source actor aspect textures in
+bounded GPU storage with exact-byte CPU copies for lookup. Repeated images
+reuse the existing texture; a changed palette or aspect byte gets a new
+upload. English and Japanese F31 GPU probes render the five live-positioned
+mummies with only two actor texture uploads (front and side across the probe)
+and verify that an identical second frame adds no uploads and has identical
+pixels. A one-byte change triggers exactly one upload; restoring the byte
+restores the original frame. This verifies cache identity and invalidation,
+not an end-to-end frame-time budget or moving-actor throughput.

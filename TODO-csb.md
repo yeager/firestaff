@@ -3614,17 +3614,18 @@ admitting it as the V2.2 renderer.
 The optional offscreen benchmark covers one static original F31 door view
 with synchronous readback. Measure moving scenes, palette updates, complete
 geometry/effects and M11 composition before assigning a real-time budget.
-The new source Thing collector finds a real C04 mummy group in F31 map 1.
-Resolve its F0115 cells, aspect and native GRAPHICS.DAT image, then render
-and compare the group in an authenticated view; extend to all group/object/
-projectile/explosion classes before enabling V2.2 gameplay.
+The source Thing collector finds two C04 mummy groups in the map-1 diagnostic
+view. Compare their 3D presentation against authenticated game frames;
+extend to all group, object, projectile and explosion classes before
+enabling V2.2 gameplay.
 The viewport currently rejects any scene with unresolved Thing candidates.
 Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
 Map-1 F0195 activation now feeds five source-cell positions from two groups
 and their edition-specific aspects into a GPU diagnostic in both F31 editions.
-Cache the aspect textures and measure moving-scene performance. Verify
-movement and attacks after runtime ticks, then resolve F0115 occlusion and
+The bounded aspect cache avoids repeated uploads in a static F31 probe.
+Measure moving-scene performance and verify movement and attacks after
+runtime ticks. Resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated viewport still
 gates Thing scenes, and the GPU diagnostic does not establish source draw
 ordering or actor visibility through doors and walls.

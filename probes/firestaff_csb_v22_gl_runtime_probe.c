@@ -128,6 +128,7 @@ int main(int argc, char **argv)
     size_t actor_changed = 0;
     size_t group_changed = 0;
     size_t active_changed = 0;
+    uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
@@ -496,8 +497,28 @@ int main(int argc, char **argv)
     for (i = 0; i < pixels; i += 4)
         active_changed += memcmp(first + i, second + i, 3u) != 0;
     if (active_changed < 100u) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+    cached_uploads = csb_v22_gl_renderer_actor_upload_count(&renderer);
+    memcpy(saved, second, pixels);
+    if (!csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, active_actor_count,
+            view_projection, second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0 ||
+        csb_v22_gl_renderer_actor_upload_count(&renderer) != cached_uploads)
+        goto cleanup;
+    active_rgba[0][0] ^= 1u;
+    if (!csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, active_actor_count,
+            view_projection, second, pixels, WIDTH * 4) ||
+        csb_v22_gl_renderer_actor_upload_count(&renderer) !=
+            cached_uploads + 1u) goto cleanup;
+    active_rgba[0][0] ^= 1u;
+    if (!csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, active_actor_count,
+            view_projection, second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
+           (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed, actor_changed,
            group_changed, active_changed);
