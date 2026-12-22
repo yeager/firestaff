@@ -16,6 +16,7 @@ EXPECTED_CLOSED_SHA256 = "efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d40992
 EXPECTED_OPEN_STEP_1_SHA256 = "6350a646f3863ab3fd7b9fa55adcbb9e3283b7f0f0626e8627a89f10bc6a72d3"
 EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302"
 EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
+EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -98,14 +99,15 @@ def main() -> int:
         if digest != expected:
             raise AssertionError(f"{phase} RGB hash {digest} != Hatari {expected}")
     # STARTUP2.C returns from F0441 and admits the live F0435 dungeon here.
-    # The former native frame was black apart from the source cursor.
+    # Hatari's stable first dungeon frame has the pointer at source (251, 51).
     runtime = capture_rgb(executable, media, scratch, 0,
                           "wait180,click:753:153,wait52", "inactive")
-    painted = sum(runtime[i:i + 3] != b"\x00\x00\x00"
-                  for i in range(0, len(runtime), 3))
-    if painted < 28000:
-        raise AssertionError(f"first live Atari dungeon frame painted only {painted} pixels")
-    print("Atari Entrance: four frames match Hatari; first live dungeon frame is painted")
+    digest = hashlib.sha256(runtime).hexdigest()
+    if digest != EXPECTED_FIRST_DUNGEON_SHA256:
+        raise AssertionError(
+            f"first live Atari dungeon RGB hash {digest} != Hatari "
+            f"{EXPECTED_FIRST_DUNGEON_SHA256}")
+    print("Atari Entrance: four opening frames and first dungeon frame match Hatari")
     return 0
 
 

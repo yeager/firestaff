@@ -180,8 +180,8 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     size_t destination_size)
 {
     size_t required_size;
-    int copy_x = 0;
     int copy_width;
+    int source_x = 0;
     int y;
 
     if (!source || !destination ||
@@ -199,11 +199,18 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1 &&
         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1) {
         if (width != 128 || height != 51) return 0;
+        /* ReDMCSB DUNVIEW.C F0128:2389-2395 copies the flipped
+         * 128-pixel D3 bitmap from x=11 into destination x=0..115.
+         * The remaining 12 pixels retain the flesh fill. */
+        source_x = 11;
+        copy_width = 116;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1) {
         if (width != 144 || height != 71) return 0;
-        copy_x = 16;
-        copy_width = width - copy_x;
+        /* F0128:2397-2403 copies flipped D2 source x=8..143 into
+         * destination x=0..135, retaining flesh at x=136..143. */
+        source_x = 8;
+        copy_width = 136;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1) {
         if (width != 256 || height != 111) return 0;
@@ -219,7 +226,7 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
         int x;
         memset(destination_row, 10, (size_t)width);
         for (x = 0; x < copy_width; ++x)
-            destination_row[copy_x + x] = source_row[width - 1 - x];
+            destination_row[x] = source_row[width - 1 - source_x - x];
     }
     return 1;
 }

@@ -3315,17 +3315,17 @@ pixels and scanline seams; four early screenshots preceded a stable moving
 step. The closed native frame now also matches the original pointer raster
 at (251,51), giving a full 64,000-pixel match. A complete current-source
 build, scanline transition behavior, pointer motion across input and fades,
-fade cadence and complete live dungeon parity remain open. The first live
-dungeon frame now draws after the step-32 handoff. With the pointer at the
-same position as Hatari, 62,103 of 64,000 pixels match; 1,897 differences
-remain in two wall regions at x=60..163, y=53..123. Determine whether the
-live wall material order or source state causes those differences before
-claiming a matched dungeon viewport.
+fade cadence and complete live dungeon parity remain open. The first stable
+live frame now matches Hatari at all 64,000 RGB pixels after correcting the
+D3 and D2 flipped source crops. Compare later dungeon poses, wall sets,
+movement, interactions and pointer locations against matching emulator
+captures before claiming complete live dungeon parity.
 
 ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
 the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493
 confirm the relative coordinate mapping. A transient original-STX trial
 forcing the nonflipped Atari wall variant reduced the first-frame match from
 62,103 to 59,486 pixels, so that variant alone does not explain the two wall
-regions. No source or media was changed by the trial. Inspect the D3L/D3R
-surface placement and original per-square material state next.
+regions. No source or media was changed by the trial. The actual mismatch
+was the Atari F0128 D3/D2 flipped source crop, now covered by the first
+live frame original-media regression.

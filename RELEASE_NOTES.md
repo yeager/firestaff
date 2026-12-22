@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Restore the Atari CSB Entrance image and its original pointer, then draw the first live dungeon frame after the doors open. The closed frame and opening steps 1, 13 and 31 match Hatari at all 64,000 RGB pixels; two wall regions in the live frame still differ.
+- Restore the Atari CSB Entrance image and its original pointer, then draw the first live dungeon frame after the doors open. The closed frame, opening steps 1, 13 and 31, and the first stable dungeon frame match Hatari at all 64,000 RGB pixels.
 - Schedule DM2 creature thinking from the creature cell after a retail WIELD hit, so pending damage reaches HP naturally.
 - Fix extra line breaks in CSB Amiga messages when a space at the right edge ends the message or precedes a newline.
 - Show a recently upgraded DM1 skill in green in the eye panel until the empty-hand eye release.

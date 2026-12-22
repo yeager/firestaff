@@ -6427,6 +6427,19 @@ wall regions at x=60..163, y=53..123. The original-media regression now
 requires the first live frame to paint at least 28,000 pixels; it does not
 assert complete runtime visual parity.
 
+ReDMCSB `DUNVIEW.C` F0128:2389-2403 fills the flipped Atari D3/D2 wall
+surfaces with flesh, then copies 116 pixels from source x=11 for D3 and
+136 pixels from source x=8 for D2. The native source crops now follow those
+positions. The focused CSBWin layout unit test passes with boundary pixels
+for both surfaces. A transient executable linked only the changed CSB
+graphics object with the already verified current presenter objects; its
+original-STX first live frame matches the stable Hatari capture at all
+64,000 RGB pixels, SHA-256
+`0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a`.
+The original-media regression now checks this full frame as well as four
+Entrance frames and passes locally. This proves one matched stable pose,
+palette, pointer and wall set; later poses and interactions remain open.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari
