@@ -53,6 +53,7 @@ EXPECTED_CANCEL_EAST_WING_STEP_1_SHA256 = "039797376b0d668becf219501010a980d73be
 EXPECTED_CANCEL_EAST_WING_STEP_2_SHA256 = "5399eb7bfe5be8b249fbf7437c3b85aff151930961d1b8beaf4795452b4e6a6d"
 EXPECTED_CANCEL_EAST_WING_SOUTH_SHA256 = "512deeea4da75536a8457402d7ffcd80c99fa043be632110642ff672f3d3fec7"
 EXPECTED_CANCEL_EAST_WING_SOUTHWEST_SHA256 = "82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9"
+EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256 = "0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43"
 EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_RESURRECT_WAKE_SHA256 = "b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
@@ -386,6 +387,15 @@ def main() -> int:
         raise AssertionError(
             f"Atari Cancel southwest passage (13,12) full RGB hash {digest} "
             f"!= Hatari {EXPECTED_CANCEL_EAST_WING_SOUTHWEST_SHA256}")
+    # F0366:180 admits two more south steps to (13,14), then blocks forward
+    # movement at the wall. The original STX frame is stable after both.
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, southwest + ",up,wait20" * 4,
+        "inactive")).hexdigest()
+    if digest != EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256:
+        raise AssertionError(
+            f"Atari Cancel south end (13,14) full RGB hash {digest} "
+            f"!= Hatari {EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256}")
     # F0282 C162 resets the candidate ordinal, so clicking the mirror again
     # must restore the same C040 panel and disabled HUD, with no stale party.
     reopened = capture_rgb(executable, media, scratch, 0,

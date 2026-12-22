@@ -7017,6 +7017,16 @@ the final (13,12) full-frame checkpoint, SHA-256
 `82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9`.
 Later cells and other interactions remain open.
 
+## Atari post-Cancel south end
+
+ReDMCSB `CLIKMENU.C` F0366:180 moves the empty party twice south from
+(13,12) to (13,14), then blocks two further forward commands at the wall.
+The original STX Hatari and native boot-probe frames match all 64,000 RGB
+pixels at (13,13), (13,14), and after both blocked commands. The focused
+original-media regression retains the final (13,14) frame, SHA-256
+`0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43`.
+Other turns and interactions remain open.
+
 ## Atari ST CHAOS title zoom sampling
 
 ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both
