@@ -1870,12 +1870,14 @@ saved hero stats, equipment, RNG and party pose unchanged. Public movement
 goes north once and west ten times to `(5,9)`, then turns south to face the
 saved DB4 `0x1003` at `(5,10)`. Hero 0's WIELD command hits for two pending
 damage; aggregate skill 0 XP rises from 21728 to 21730. The creature has
-160 HP before the hit. No natural think timer consumed its pending damage
-during the next 20 runtime ticks, so the test invokes the normal DB4 think
-producer explicitly; one tick then changes HP to 158 and clears pending
-damage. The focused original-media CTest passes locally. This proves a
-continuous retail movement/input hit and the separate HP consumer, while
-natural creature scheduling and original-executable input parity remain open.
+160 HP before the hit. DOS `SKW_ATTACK_CREATURE` passes the creature cell to
+CAII allocation, which queues its first think timer. The runtime WIELD
+bridge had passed the party cell instead, leaving the new CAII slot without
+a timer. After correcting that handoff, one natural think tick changes HP
+to 158 and clears pending damage, with no test-only timer scheduling. All
+four DOS WIELD original-media tests pass locally. This proves the continuous
+saved-party route and its damage/XP postconditions; original-executable
+input timing and full combat parity remain open.
 
 ## DM2 DOS wall creature generator (2026-12-19)
 

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Schedule DM2 creature thinking from the creature cell after a retail WIELD hit, so pending damage reaches HP naturally.
 - Fix extra line breaks in CSB Amiga messages when a space at the right edge ends the message or precedes a newline.
 - Show a recently upgraded DM1 skill in green in the eye panel until the empty-hand eye release.
 - Match one same-phase DM1 PC 3.4 mirror candidate C040 frame against the original DOS capture at all 64,000 RGB pixels, including empty inventory slots and the action and spell controls.

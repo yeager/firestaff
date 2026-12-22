@@ -32913,8 +32913,11 @@ static int dm2_runtime_attack_creature_at(
     {
         int source_attack_completed = dm2_v1_combat_attack_creature_source(
             &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-            &rt->session_rng, map, (unsigned long)rt->tick_count, x, y,
-            target_x, target_y, &calculation, &attack,
+            /* SKWINDOS/dm2byf.cpp:5343 and 6315-6357 pass the DB4 cell
+             * to ATTACK_CREATURE's x/y allocation and think producer.
+             * The party cell is only the vector target for its reaction. */
+            &rt->session_rng, map, (unsigned long)rt->tick_count,
+            target_x, target_y, x, y, &calculation, &attack,
             dm2_runtime_wield_attack_epilogue, rt);
         /* Save calculator evidence before interpreting the later CAII result.
          * A declined CAII event does not erase a valid combat miss receipt. */

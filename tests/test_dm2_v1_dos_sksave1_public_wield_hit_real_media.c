@@ -1,6 +1,5 @@
 /* Authentic DOS SKSAVE1 public movement to a live DB4 and retail WIELD hit.
- * The explicit think producer at the end isolates the still-open natural
- * scheduling gap; it does not change the save, party pose, stats or RNG. */
+ * Source CAII allocation must schedule the natural think that applies HP. */
 
 #include "dm2_v1_boot.h"
 #include "dm2_v1_creature.h"
@@ -36,11 +35,10 @@ int main(void)
     DM2_V1_EngageCommandReceipt attack;
     DM2_V1_RuntimeWieldAttackReceipt wield;
     DM2_V1_RuntimeCreatureRecordReceipt before, pending, after;
-    DM2_V1_CreatureScheduleReceipt schedule;
     DM2_V1_RuntimeCreatureDamageReceipt wound;
     int16_t creature = 0;
     int32_t xp_before = 0, xp_after = 0;
-    int explicit_think = 0;
+    int observed_tick = 0;
     int ok = 0;
 
 #define REQUIRE(condition, message) do { \
@@ -57,7 +55,6 @@ int main(void)
     memset(&before, 0, sizeof(before));
     memset(&pending, 0, sizeof(pending));
     memset(&after, 0, sizeof(after));
-    memset(&schedule, 0, sizeof(schedule));
     memset(&wound, 0, sizeof(wound));
     REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) &&
             launch.profile, "DOS launch");
@@ -86,7 +83,7 @@ int main(void)
             creature == 0x1003,
             "south-facing live target");
     REQUIRE(dm2_v1_runtime_creature_record_receipt(creature, &before) &&
-            before.hp == 160 &&
+            before.hp == 160 && before.caii_slot == 0xffu &&
             dm2_v1_runtime_get_source_hero_skill_exp(0, 0, &xp_before),
             "retail pre-hit HP and XP");
     for (int cycle = 0; cycle < 4 &&
@@ -105,32 +102,30 @@ int main(void)
     REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, 0, &xp_after) &&
             xp_after - xp_before == 2 &&
             dm2_v1_runtime_creature_record_receipt(creature, &pending) &&
-            pending.hp == before.hp && pending.pending_damage == 2,
+            pending.hp == before.hp && pending.pending_damage == 2 &&
+            pending.caii_slot != 0xffu,
             "WIELD XP and pending damage");
 
-    /* A future source timer binding may consume the pending damage without
-     * help. For the current saved session, use the normal authenticated
-     * DB4 producer only if the natural tick path has not done so. */
-    for (int tick = 0; tick < 20; ++tick) dm2_v1_runtime_tick();
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(creature, &pending),
-            "post-tick creature receipt");
-    if (pending.hp == before.hp && pending.pending_damage == 2) {
-        explicit_think = 1;
-        REQUIRE(dm2_v1_runtime_schedule_creature_at(11, 5, 10, &schedule) &&
-                schedule.valid && schedule.enqueued,
-                "explicit source creature-think producer");
+    /* SKWINDOS/dm2byf.cpp:2271-2338 calls SKW_1c9a_0cf7 during the
+     * first CAII allocation. No test-only timer producer is invoked. */
+    for (int tick = 0; tick < 20; ++tick) {
         dm2_v1_runtime_tick();
+        REQUIRE(dm2_v1_runtime_creature_record_receipt(creature, &after),
+                "natural post-tick creature receipt");
+        if (after.hp == before.hp - 2 && after.pending_damage == 0) {
+            observed_tick = tick + 1;
+            break;
+        }
     }
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(creature, &after) &&
+    REQUIRE(observed_tick > 0 &&
             after.hp == before.hp - 2 && after.pending_damage == 0 &&
             dm2_v1_runtime_last_creature_damage_receipt(&wound) &&
             wound.valid && wound.wound_applied &&
             wound.creature_record == creature &&
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "source think HP postcondition");
-    printf("PASS: public SKSAVE1 route WIELD hit; DB4 HP %u -> %u after %s think, XP %d -> %d\n",
-           before.hp, after.hp, explicit_think ? "explicit" : "natural",
-           xp_before, xp_after);
+    printf("PASS: public SKSAVE1 route WIELD hit; DB4 HP %u -> %u after %d natural think tick(s), XP %d -> %d\n",
+           before.hp, after.hp, observed_tick, xp_before, xp_after);
     ok = 1;
 cleanup:
     dm2_v1_boot_startup_launch_cleanup(&launch);

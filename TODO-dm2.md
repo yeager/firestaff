@@ -5508,14 +5508,14 @@ did not alter the archive.
 2026-12-22 public WIELD follow-up: SKSAVE1.dat reaches its map-11 DB4
 `0x1003` with one north and ten west public moves, followed by a left turn.
 Saved retail hero stats and RNG yield a two-damage WIELD hit and two aggregate
-skill-0 XP. The pending damage is not consumed by a natural think timer in
-20 runtime ticks; explicit scheduling consumes it and lowers DB4 HP 160 to
-158. SKProject DOS `SKWINDOS/dm2byf.cpp::SKW_ATTACK_CREATURE`
-(6315–6447) returns before its `SKW_1c9a_0cf7` think producer when the
-pending damage is below DB4 HP under the matching source branch. Check the
-original DOS executable's timer state and the
-saved DB4/CAII timer slot before attributing this pending-damage behavior
-to Firestaff or claiming a fully automatic HP postcondition.
+skill-0 XP. The WIELD bridge's CAII allocation previously received the
+party cell instead of the creature cell, so its first source think timer
+could not be queued. The corrected call follows SKProject DOS
+`SKWINDOS/dm2byf.cpp::SKW_ATTACK_CREATURE` (6315–6357) and
+`SKW_ALLOC_CAII_TO_CREATURE` (2271–2338); one natural think tick now lowers
+DB4 HP 160 to 158. The focused original-media test verifies this route.
+Compare the same input sequence and timer timing with the original DOS
+executable before claiming complete combat parity.
 
 - Compare the complete active DOS squad composition against a matched original
   frame. The isolated aura raster passes original EN/FR resource comparisons.
