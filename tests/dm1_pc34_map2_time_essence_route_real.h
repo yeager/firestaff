@@ -253,6 +253,17 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
  }
  TIME_REQUIRE(dm1time_screamer153_rations_recovered||recoveredFood>0,
   "actual Screamer food remains available for the return route");
+ if(extraApple) {
+  TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,8,26,0),"ordinary movement reaches the source-owned spare Screamer Slice floor");
+  unsigned short before=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,8,26);
+  TIME_REQUIRE(before!=THING_NONE&&before!=THING_ENDOFLIST&&THING_GET_TYPE(before)==THING_TYPE_JUNK&&
+   s->world.things->junks[THING_GET_INDEX(before)].type==33&&dm1cavern_owners(s,before)==1&&
+   M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(before&0x3fff)&&dm1gem_store(s,fb),
+   "ordinary floor pickup and inventory storage transfer one real spare Screamer Slice");
+  fprintf(stderr,"TIME_SPARE_SLICE thing%04x tick%u owners%d\n",before,s->world.gameTick,dm1cavern_owners(s,before));
+  TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,14,28,1),"ordinary return to the proven meal square retains the original normal-resource feeding target");
+ }
  /* ReDMCSB CHAMPION.C F0331:2254+ applies food effects on native ticks.
   * This return walk requires positive food, while the assisted rest route
   * retains the existing controller target of 512. */

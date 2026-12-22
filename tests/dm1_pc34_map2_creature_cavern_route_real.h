@@ -806,7 +806,11 @@ static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
         unsigned short food=THING_NONE;int owner=-1,slot=-1;
         for(int hero=0;hero<3&&owner<0;hero++)for(int inv=0;inv<CHAMPION_SLOT_COUNT;inv++) {
             unsigned short t=s->world.party.champions[hero].inventory[inv];
-            if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0)
+            /* Reserve the uniquely carried original Apple for the map 3
+             * arrival; a source-owned Screamer Slice pays this map 1 meal. */
+            if(t!=THING_NONE&&(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")||
+                s->world.party.mapIndex!=1||(t&0x3fff)!=0x28ea)&&
+                THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0)
                 {food=t;owner=hero;slot=inv;break;}
         }
         if(owner>=0) {

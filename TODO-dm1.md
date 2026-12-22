@@ -15,9 +15,11 @@ Current main replay check (2026-12-22): a one-tick ordinary wait at the cleared
 map1 Screamer food stop passes the map2 Creature Cavern guard and second Gold
 checkpoint. A bounded native REST behind the Time Is Of The Essence switch
 then clears the live guard, crosses SET7, passes fourth Gold and its exit, and
-reaches map3 in two original-media replays. The focused northwest profile now
-stops at the map3 first-play Apple requirement, tick23977, `(30,31,N)`,
-HP9/71/28: the original Apple was eaten by the earlier Time route at tick23329.
+reaches map3 in two original-media replays. A public detour collects an
+original map1 Screamer Slice for the Time route meal and preserves the unique
+Apple through the map3 first-play check in two original-media replays. The
+focused northwest profile now stops at the live map3 Rockpile frontier,
+tick24439, `(28,30,W)`, HP0/71/30, with CHANI dead.
 The older map3 Teowand/Worm and map8 six-plate receipts below remain historical
 route evidence, not a passing end-to-end regression on current main. See the
 focused profile and `docs/dm1/dm1_pc34_map2_guard_current_main_trace.md`.
