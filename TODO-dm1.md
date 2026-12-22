@@ -7896,3 +7896,17 @@ the admitted PC 3.4, Amiga 3.6, X68000 and PC-98 graphics identities.
 ReDMCSB `CHAMPION.C F0304:981` also enables it for Amiga 3.1/3.3/3.5;
 bind those editions after their package identities are admitted, and verify
 level-up and eye-release presentation with original media beyond PC 3.4.
+
+### Assisted PC34 northwest approach after Vexirk73 refuge (2026-12-22)
+
+The bounded continuous original-media continuation described in DONE-dm1.md
+reached the spent fireball field exit `(21,3,E)` at tick 44901 with explicit
+early combat HP and later test-assisted combat resources. The northwest planner
+initially found a live route, but ordinary movement stopped at map8 `(19,1,E)`
+at tick 44910, HP102/122/5. Its live path then closed while terrain remained
+passable. Group74, the original Skeleton Key carrier, stayed alive at `(0,0)`
+with 50 HP; group75 stood at `(12,2)` with 195 HP. The unique original chest
+and Green Gem remained owned once each. Find a bounded public-input way around
+the moving group before claiming continuous chamber entry or key acquisition
+from this refuge route. WUUF's 5 HP makes any lure or wait unsafe without an
+explicitly verified resource tactic.
