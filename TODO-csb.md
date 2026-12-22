@@ -46,8 +46,9 @@ Escape frame match Hatari at all 64,000 RGB pixels. The first complete
 instruction frame at party (9,2), runtime tick 1 also matches Hatari at
 all 64,000 pixels. A settled expired-text frame at the same pose also matches
 Hatari at all 64,000 pixels. One intermediate C015 scroll surface matches
-Hatari at all 8,960 pixels; the complete cadence and exact expiry edge remain
-open.
+Hatari at all 8,960 pixels. The boot-probe `wait69`/`wait70` transition
+matches the intermediate and cleared Hatari surfaces respectively; the
+ordinary SDL loop's complete visible cadence remains open.
 
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original

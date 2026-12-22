@@ -19,6 +19,7 @@ EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216
 EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a"
 EXPECTED_FIRST_MOVE_SHA256 = "155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55"
 EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256 = "11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91"
+EXPECTED_ENTRANCE_TEXT_CLEARED_SHA256 = "010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7"
 EXPECTED_MIRROR_D3_SHA256 = "6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add420b1bb2ad61f63"
 EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805"
 EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074"
@@ -196,6 +197,18 @@ def main() -> int:
         raise AssertionError(
             f"Atari C015 intermediate RGB hash {digest} != Hatari "
             f"{EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256}")
+    # TEXT.C F0044 clears the original instruction at its row expiry. The
+    # boot-probe transition is bounded by these two scripted wait counts;
+    # Hatari's settled cleared C015 surface supplies the second reference.
+    for frames, expected in ((69, EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256),
+                             (70, EXPECTED_ENTRANCE_TEXT_CLEARED_SHA256)):
+        text_frame = capture_rgb(executable, media, scratch, 0,
+                                 "wait180,click:753:153,wait52,up,wait20,up,wait" +
+                                 str(frames), "inactive")
+        digest = region_sha256(text_frame, 0, 172, 320, 200)
+        if digest != expected:
+            raise AssertionError(
+                f"Atari C015 wait{frames} RGB hash {digest} != Hatari {expected}")
     # DEFS.H M615=121 for ST20/ST21; the Champion Mirror side bitmap
     # becomes visible at D3, D2 and D1 during forward movement.
     for steps, expected in ((6, EXPECTED_MIRROR_D3_SHA256),

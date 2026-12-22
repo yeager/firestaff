@@ -45,3 +45,9 @@ The native original-STX boot probe reproduces all 8,960 RGB pixels of that
 surface after the second scripted step and one wait frame. This checks one
 scroll raster stage; the capture methods do not establish equal VBlank counts
 or the complete cadence.
+
+In the boot probe, the same intermediate surface remains through `wait69`;
+`wait70` clears C015 to the original Hatari settled surface, SHA-256
+`010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`
+for the 320x28 area. This bounds the scripted expiry transition. It does not
+show the intervening Hatari scroll stages in the ordinary SDL loop.

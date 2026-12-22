@@ -6961,6 +6961,10 @@ probe match one intermediate 320x28 message surface at all 8,960 RGB pixels,
 SHA-256 `11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91`.
 The focused Entrance regression checks this raster stage. The two captures
 were not synchronized to the same VBlank, so cadence remains open.
+The boot-probe original-media regression also brackets the C015 expiry:
+`wait69` retains that original intermediate surface and `wait70` matches
+Hatari's cleared 8,960-pixel surface. This verifies the scripted boundary,
+not the visible timing of every intermediate scroll frame.
 
 ## Atari post-Cancel side corridor
 
