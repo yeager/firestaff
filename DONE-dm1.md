@@ -1,3 +1,13 @@
+## PC34 complete graphics record decode (2026-12-22)
+
+`m11_dm1_full_graphics_asset_audit_pc34` passed locally against the installed
+original DOS 3.4 archive. It classified all 713 GRAPHICS.DAT records and
+decoded all 543 bitmap records in memory: 0 suspicious bitmaps, 35 special
+records, 4 empty records and 131 zero-sized placeholders. The combined pixel
+digest was `e6f52374ebb6ba51`. This verifies record coverage and decoding;
+matching DOS scene composition and other DM1 editions require separate
+runtime evidence.
+
 ## PC34 normal-resource profile excludes assists (2026-12-22)
 
 The campaign executable now rejects a normal-resource profile combined with
