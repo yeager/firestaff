@@ -3321,8 +3321,11 @@ pixels after correcting the D3 and D2 flipped source crops. Compare later
 dungeon poses, wall sets, interactions and pointer locations against matching
 emulator captures before claiming complete live dungeon parity. After the
 second forward move, both paths display the authentic C02 utility message,
-but their captured text scroll stages differ. Match source VBlank and game
-tick timing before asserting complete message-area parity at that pose.
+but their captured text scroll stages differ. The source C015 model using
+the original font exactly matches the stable Hatari message area after 21
+VBlanks; the fast native boot probe captures the earlier 7–14 VBlank stage.
+Compare later dungeon poses and message expiration with matched clocks before
+claiming complete live message-area parity.
 
 ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
 the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493

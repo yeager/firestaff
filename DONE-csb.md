@@ -6451,6 +6451,16 @@ The native probe shows two of the message's three lines at its terminal
 frame. These captures prove the first move and message source, while the
 second move's source VBlank timing remains open.
 
+A read-only C015 timing probe used the original Atari font retained by the
+native original-STX runtime and the exact C02 utility text decoded from that
+disk. ReDMCSB `TEXT.C` F0045/F0046 and Atari VBLANK.C scroll the staged row
+one scanline per VBlank. After 21 modeled VBlanks, the probe's complete
+320x28 message-area pixel occupancy matches the normal-speed Hatari capture
+at all 8,960 pixels. The native fast boot probe's two-line area matches the
+same model at VBlanks 7–14, also at all 8,960 pixels. The initial text
+difference was capture timing, not a missing C02 event. Later message
+expiration and gameplay poses remain unverified.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari
