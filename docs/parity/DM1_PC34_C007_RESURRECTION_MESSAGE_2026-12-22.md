@@ -27,8 +27,18 @@ and C007. That stale-message capture differed by 455 pixels and lacked the
 
 With the fast route, the presented C007 frame differs by **229 of 64,000**
 RGB pixels. Of these, 177 lie in the pointer region `(50,0)`–`(69,24)`;
-the remaining 52 are confined to the FOOD and WATER bar tips at
-`x=192..197,y=102..109` and `x=191..193,y=125..132`. No current source
-change was needed for the message. An earlier isolated indexed-frame
+the remaining 52 are the FOOD and WATER bar tips at
+`x=192..197,y=102..109` and `x=191..193,y=125..132`. The original bar
+widths are 79 and 78 pixels; the current app's are 83 and 79 pixels. Both
+use the source `PANEL.C:F0344` and `COORD.C:F0637` width calculation.
+`REVIVE.C:F0280` lines 184–185 initializes each champion's Food and Water
+to `1500 + M003_RANDOM(256)`. All four observed widths map to possible
+values in that range, so these pixels do not establish a bar drawing error.
+Changing only the 28 pre-resurrection movement waits from 30 to 45 to 60
+frames left both bar tips unchanged. Waiting 60 frames after resurrection
+matched the original WATER width but left FOOD different. A source change
+to force either captured length would discard the original random state.
+
+No current source change was needed for the message or bars. An earlier isolated indexed-frame
 comparison counted 4,982 differences; the current presented-frame result
 supersedes that count for the upstream app.

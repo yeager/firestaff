@@ -10689,7 +10689,10 @@ message through M11's C015 text state with six-pixel M653 cells. A fresh
 current-upstream presented-frame comparison confirms all 211 green glyph
 pixels, the full C015 area, and the movement hatch match the original.
 The C007 frame differs by 229 of 64,000 RGB pixels, including 177 pointer
-pixels and 52 pixels at the FOOD and WATER bar tips. See
+pixels and 52 pixels at the FOOD/WATER bar tips. ReDMCSB initializes both
+needs with random values at resurrection; the bar lengths in both captures
+are possible from that source rule, so no bar drawing change is warranted.
+See
 `docs/parity/DM1_PC34_C007_RESURRECTION_MESSAGE_2026-12-22.md`.
 
 ## PC34 first mirror C040 emulator parity (2026-12-22)
