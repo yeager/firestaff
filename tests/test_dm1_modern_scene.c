@@ -49,6 +49,24 @@ int main(void) {
   assert(rgba[i*4+3]==255);
  }
  assert(sawWall&&sawFloor&&sawVelocity);
+ {
+  float stoneCenter=frame.hdrRgb[((H/2)*W+W/2)*3];
+  int left=W,right=-1,x;
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  scene.sourceClass[5][8]=4;
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  assert(frame.materialId[(H/2)*W+W/2]==2);
+  assert(frame.hdrRgb[((H/2)*W+W/2)*3]<stoneCenter*0.5f);
+  for(x=0;x<W;x++)if(frame.materialId[(H/2)*W+x]==2){
+   if(x<left)left=x;
+   if(x>right)right=x;
+  }
+  assert(left>0&&right<W-1&&right-left>4);
+  assert(frame.materialId[(H/2)*W+left-1]==0);
+  assert(frame.materialId[(H/2)*W+right+1]==0);
+  scene.sourceClass[5][8]=0;
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,0));
+ }
  plainDepth=frame.depth[(H-1)*W+W/2];
  scene.sourceClass[5][6]=2;
  assert(dm1_modern_scene_render(&scene,&camera,&frame));

@@ -19,6 +19,10 @@
 #include "theron_v1_track02_raw_media_intake.h"
 #include "firestaff_theron_media_classify.h"
 #include "theron_v1_native_zip.h"
+#ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_gl_adapter.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +34,17 @@
 unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
+
+#ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+static Dm1ModernGlAdapter dm1ModernGlAdapter;
+
+static int render_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
+                                 const Dm1ModernCamera *camera,
+                                 uint64_t materialRevision,Dm1ModernFrame *frame){
+    return dm1_modern_gl_adapter_render((Dm1ModernGlAdapter *)user,scene,camera,
+                                         materialRevision,frame);
+}
+#endif
 
 static void usage(FILE* out, const char* prog, int developer) {
     if (!developer) {
@@ -1510,7 +1525,14 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+#ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+    dm1_modern_backend_register(render_dm1_modern_gl,&dm1ModernGlAdapter);
+#endif
     int rc = M11_PhaseA_Run(&opts);
+#ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+    dm1_modern_backend_register(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&dm1ModernGlAdapter);
+#endif
     if (rc != 0) {
         fprintf(stderr, "firestaff: phase-a run failed (rc=%d)\n", rc);
         return 1;

@@ -134,7 +134,17 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
- if(n){for(c=0;c<3;c++)normal[c]+=(n[c]/127.5f-1.0f)*0.35f;unit(normal);}
+ if(n){
+  float tangent[3]={0.0f,0.0f,0.0f},bitangent[3],mapped[3];
+  if(fabsf(geometryN[1])>0.5f||fabsf(geometryN[0])<=0.5f)tangent[0]=1.0f;
+  else tangent[2]=1.0f;
+  bitangent[0]=geometryN[1]*tangent[2]-geometryN[2]*tangent[1];
+  bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
+  bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
+  for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
+  for(c=0;c<3;c++)normal[c]=tangent[c]*mapped[0]+bitangent[c]*mapped[1]+geometryN[c]*mapped[2];
+  unit(normal);
+ }
  unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
  for(c=0;c<3;c++)point[c]=s->pointLightPosition[c]-position[c];
  pointDistance=sqrtf(dot(point,point));
@@ -167,7 +177,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
 }
 
 static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
-                      float *hitX,float *hitZ,float n[3],unsigned *material){
+                      float *hitX,float *hitZ,float n[3],unsigned *material,
+                      int *isDoor,float *doorLocal){
  int cx=(int)floorf(x),cz=(int)floorf(z),sx=dx<0?-1:1,sz=dz<0?-1:1,k;
  float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
  float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
@@ -179,9 +190,11 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
   if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
   if(s->solid[cz][cx]){
-   if(s->sourceClass[cz][cx]==4)
+   *isDoor=s->sourceClass[cz][cx]==4;
+   if(*isDoor)
     distance+=side==0?0.5f*deltaX:0.5f*deltaZ;
    *hitX=x+dx*distance;*hitZ=z+dz*distance;
+   *doorLocal=side==0?*hitZ-cz:*hitX-cx;
    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
    *material=s->materialId[cz][cx];return distance;
   }
@@ -196,8 +209,8 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
  float forward=dx*fx+dz*fz,right=-dx*fz+dz*fx;
  float focal=width/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
  if(forward<=0.01f){*outX=-100000.0f;*outY=-100000.0f;return;}
- *outX=width*0.5f+right*focal/forward;
- *outY=height*0.5f-y*focal/forward;
+ *outX=width*0.5f+right*focal/forward+camera->previousJitterX;
+ *outY=height*0.5f-y*focal/forward+camera->previousJitterY;
 }
 
 static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
@@ -212,8 +225,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
   float centerX,centerY,previousX,previousY,halfWidth,halfHeight;
   int left,right,top,bottom,x,y;
   if(distance<=0.05f)continue;
-  centerX=frame->width*0.5f+side*focal/distance;
-  centerY=frame->height*0.5f-p->y*focal/distance;
+  centerX=frame->width*0.5f+side*focal/distance+camera->jitterX;
+  centerY=frame->height*0.5f-p->y*focal/distance+camera->jitterY;
   halfWidth=p->width*focal/(2.0f*distance);
   halfHeight=p->height*focal/(2.0f*distance);
   if(halfWidth<0.5f||halfHeight<0.5f)continue;
@@ -263,13 +276,16 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
  for(px=0;px<frame->width;px++){
-  float sx=(2.0f*(px+0.5f)/frame->width-1.0f)*plane;
+  float sx=(2.0f*(px+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
   float dx=fx-fz*sx,dz=fz+fx*sx;
   float hitX=0.0f,hitZ=0.0f,wallN[3]={0.0f,0.0f,0.0f},wallDistance;
   unsigned wallMaterial=0;
-  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,&wallMaterial);
+  int wallIsDoor=0;
+  float doorLocal=0.0f;
+  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,
+                        &wallMaterial,&wallIsDoor,&doorLocal);
   for(py=0;py<frame->height;py++){
-   float sy=(frame->height*0.5f-(py+0.5f))/focal;
+   float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;
    float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
    unsigned material=wallMaterial;
    size_t index=(size_t)py*frame->width+px;
@@ -303,9 +319,31 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    view[0]=camera->x-x;view[1]=-y;view[2]=camera->z-z;unit(view);
    if(material>=DM1_MODERN_MATERIAL_CAPACITY)material=0;
+   if(wallIsDoor&&material==wallMaterial&&fabsf(distance-wallDistance)<0.0001f){
+    float edge=fminf(doorLocal,1.0f-doorLocal);
+    int stone=edge<0.13f||y>0.34f||y< -0.43f;
+    if(stone){
+     material=0;
+     /* Stone jamb and lintel stand slightly proud of the inset leaves. */
+     distance=fmaxf(0.01f,distance-0.035f);
+    }else material=2;
+   }
    {
     float position[3]={x,y,z};
     shade(s,material,n,view,position,u,v,distance,color,n);
+   }
+   if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
+    float seam=fabsf(doorLocal-0.5f);
+    float leafEdge=fminf(doorLocal-0.13f,0.87f-doorLocal);
+    float dark=0.12f;
+    int c;
+    if(seam<0.012f||leafEdge<0.012f)dark=0.035f;
+    else if(seam<0.025f||leafEdge<0.030f)dark=0.07f;
+    /* Two iron bands and paired round handles remain visible in low light. */
+    if(fabsf(y-0.22f)<0.014f||fabsf(y+0.20f)<0.014f)dark=0.20f;
+    if((fabsf(doorLocal-0.43f)<0.018f||fabsf(doorLocal-0.57f)<0.018f)&&
+       fabsf(y)<0.026f)dark=0.72f;
+    for(c=0;c<3;c++)color[c]*=dark;
    }
    previous_pixel(camera,x,y,z,frame->width,frame->height,&prevX,&prevY);
    frame->hdrRgb[index*3]=color[0];frame->hdrRgb[index*3+1]=color[1];frame->hdrRgb[index*3+2]=color[2];
@@ -316,6 +354,61 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
   }
  }
  draw_primitives(s,camera,frame,fx,fz,focal);
+ return 1;
+}
+
+void dm1_modern_exposure_reset(Dm1ModernExposure *state){
+ if(state)state->valid=0;
+}
+
+int dm1_modern_exposure_update(const Dm1ModernFrame *frame,
+                                Dm1ModernExposure *state,
+                                const Dm1ModernExposureSettings *settings,
+                                float deltaSeconds){
+ enum { BINS=64 };
+ unsigned histogram[BINS]={0};
+ unsigned count=0,lower,upper,cumulative=0;
+ double weighted=0.0,weight=0.0;
+ int x,y,bin;
+ float target,factor;
+ if(!frame||!frame->hdrRgb||frame->width<1||frame->height<1||
+    !state||!settings||!isfinite(deltaSeconds)||deltaSeconds<0.0f||
+    !isfinite(settings->middleGray)||settings->middleGray<=0.0f||
+    !isfinite(settings->minimum)||settings->minimum<=0.0f||
+    !isfinite(settings->maximum)||settings->maximum<settings->minimum||
+    !isfinite(settings->adaptationRate)||settings->adaptationRate<0.0f)return 0;
+ for(y=0;y<frame->height;y+=2)for(x=0;x<frame->width;x+=2){
+  size_t pixel=((size_t)y*frame->width+x)*3;
+  float r=frame->hdrRgb[pixel],g=frame->hdrRgb[pixel+1],b=frame->hdrRgb[pixel+2];
+  float luminance=0.2126f*r+0.7152f*g+0.0722f*b;
+  float logLuminance;
+  if(!isfinite(luminance))continue;
+  logLuminance=log2f(fmaxf(luminance,0.000244140625f));
+  bin=(int)floorf((logLuminance+12.0f)*(BINS/20.0f));
+  if(bin<0)bin=0;
+  if(bin>=BINS)bin=BINS-1;
+  histogram[bin]++;count++;
+ }
+ if(!count)return 0;
+ lower=count/20;upper=count-lower;
+ for(bin=0;bin<BINS;bin++){
+  unsigned start=cumulative>lower?cumulative:lower;
+  unsigned end=cumulative+histogram[bin]<upper?cumulative+histogram[bin]:upper;
+  if(end>start){
+   double logCenter=-12.0+((double)bin+0.5)*(20.0/BINS);
+   weighted+=logCenter*(end-start);weight+=end-start;
+  }
+  cumulative+=histogram[bin];
+ }
+ if(weight<=0.0)return 0;
+ target=limit(settings->middleGray/exp2f((float)(weighted/weight)),
+              settings->minimum,settings->maximum);
+ if(!state->valid||!isfinite(state->value)||state->value<=0.0f){
+  state->value=target;state->valid=1;return 1;
+ }
+ factor=1.0f-expf(-settings->adaptationRate*fminf(deltaSeconds,1.0f));
+ state->value=limit(state->value+(target-state->value)*factor,
+                    settings->minimum,settings->maximum);
  return 1;
 }
 
@@ -398,10 +491,43 @@ void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history){
  if(history)history->valid=0;
 }
 
+static float halton(uint32_t index,uint32_t base){
+ float result=0.0f,factor=1.0f/base;
+ while(index){result+=(index%base)*factor;index/=base;factor/=base;}
+ return result;
+}
+
+void dm1_modern_halton_jitter(uint32_t frameIndex,float *x,float *y){
+ uint32_t sample=frameIndex%8u+1u;
+ if(x)*x=halton(sample,2u)-0.5f;
+ if(y)*y=halton(sample,3u)-0.5f;
+}
+
+void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameIndex){
+ if(!camera)return;
+ camera->previousJitterX=camera->jitterX;
+ camera->previousJitterY=camera->jitterY;
+ dm1_modern_halton_jitter(frameIndex,&camera->jitterX,&camera->jitterY);
+}
+
+static void temporal_horizontal_extrema(const Dm1ModernFrame *frame,int y,
+                                         float *minimum,float *maximum){
+ int x,c;
+ const float *row=frame->hdrRgb+(size_t)y*frame->width*3;
+ for(x=0;x<frame->width;x++)for(c=0;c<3;c++){
+  float lo=row[x*3+c],hi=lo,value;
+  if(x>0){value=row[(x-1)*3+c];if(value<lo)lo=value;if(value>hi)hi=value;}
+  if(x+1<frame->width){value=row[(x+1)*3+c];if(value<lo)lo=value;if(value>hi)hi=value;}
+  minimum[x*3+c]=lo;maximum[x*3+c]=hi;
+ }
+}
+
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratch,float historyWeight){
  int x,y,c,nx,ny;
+ enum { FAST_WIDTH=512 };
+ float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
  size_t pixels;
  float weight=limit(historyWeight,0.0f,0.98f);
  if(!frame||!history||!scratch||!frame->hdrRgb||!frame->depth||
@@ -411,9 +537,15 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
  pixels=(size_t)frame->width*frame->height;
+ if(frame->width<=FAST_WIDTH){
+  temporal_horizontal_extrema(frame,0,rowMinimum[0],rowMaximum[0]);
+  if(frame->height>1)
+   temporal_horizontal_extrema(frame,1,rowMinimum[1],rowMaximum[1]);
+ }
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float blend=0.0f;
+  float minimum[3],maximum[3];
   int previousX=(int)floorf(x-frame->velocityXy[i*2]+0.5f);
   int previousY=(int)floorf(y-frame->velocityXy[i*2+1]+0.5f);
   size_t previous=0;
@@ -428,16 +560,37 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
    if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
     blend=weight;
   }
-  for(c=0;c<3;c++){
-   float minimum=frame->hdrRgb[i*3+c],maximum=minimum,prior;
-   for(ny=y-1;ny<=y+1;ny++)for(nx=x-1;nx<=x+1;nx++){
-    float value;
-    if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
-    value=frame->hdrRgb[((size_t)ny*frame->width+nx)*3+c];
-    if(value<minimum)minimum=value;
-    if(value>maximum)maximum=value;
+  if(frame->width<=FAST_WIDTH){
+   if(x==0&&y+1>=2&&y+1<frame->height)
+    temporal_horizontal_extrema(frame,y+1,rowMinimum[(y+1)%3],rowMaximum[(y+1)%3]);
+   for(c=0;c<3;c++){
+    size_t offset=(size_t)x*3+c;
+    minimum[c]=rowMinimum[y%3][offset];maximum[c]=rowMaximum[y%3][offset];
+    if(y>0){
+     float lo=rowMinimum[(y-1)%3][offset],hi=rowMaximum[(y-1)%3][offset];
+     if(lo<minimum[c])minimum[c]=lo;
+     if(hi>maximum[c])maximum[c]=hi;
+    }
+    if(y+1<frame->height){
+     float lo=rowMinimum[(y+1)%3][offset],hi=rowMaximum[(y+1)%3][offset];
+     if(lo<minimum[c])minimum[c]=lo;
+     if(hi>maximum[c])maximum[c]=hi;
+    }
    }
-   prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum,maximum):0.0f;
+  }else{
+   for(c=0;c<3;c++)minimum[c]=maximum[c]=frame->hdrRgb[i*3+c];
+   for(ny=y>0?y-1:y;ny<frame->height&&ny<=y+1;ny++)
+    for(nx=x>0?x-1:x;nx<frame->width&&nx<=x+1;nx++){
+     size_t neighbor=((size_t)ny*frame->width+nx)*3;
+     for(c=0;c<3;c++){
+      float value=frame->hdrRgb[neighbor+c];
+      if(value<minimum[c])minimum[c]=value;
+      if(value>maximum[c])maximum[c]=value;
+     }
+    }
+  }
+  for(c=0;c<3;c++){
+   float prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum[c],maximum[c]):0.0f;
    scratch[i*3+c]=frame->hdrRgb[i*3+c]*(1.0f-blend)+prior*blend;
   }
  }

@@ -198,10 +198,11 @@ static const char vertex_shader[]=
  "layout(location=2) in vec3 baseColor; layout(location=3) in vec3 properties;\n"
  "layout(location=4) in vec2 uv;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
+ "uniform vec2 jitterClip;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
- " gl_Position=vec4(right/(aspect*tanHalf),position.y/tanHalf,\n"
+ " gl_Position=vec4(right/tanHalf+jitterClip.x*f,position.y*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f; }\n";
 
@@ -214,6 +215,7 @@ static const char fragment_shader[]=
  "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
  "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
+ "uniform vec2 previousJitter;\n"
  "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
  "uniform sampler2D environmentMap;\n"
@@ -251,8 +253,9 @@ static const char fragment_shader[]=
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
- " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*aspect*tanHalf),\n"
- " 0.5+vWorldPosition.y/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
+ " 0.5+vWorldPosition.y*aspect/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " prevPixel+=previousJitter;\n"
  " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
@@ -500,11 +503,6 @@ static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
  return 1;
 }
 
-static int exposed(const Dm1ModernScene *scene,int x,int z){
- return x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
-        !scene->solid[z][x];
-}
-
 /* A radial depth map is sufficient for the full-height static wall/door cells. */
 static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
                              float dx,float dz,float radius){
@@ -543,7 +541,8 @@ static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
 }
 
-static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
+static int build_vertices(const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,VertexList *list){
  int x,z;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++){
@@ -552,16 +551,19 @@ static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
   float bottom=-0.5f,top=0.5f;
   if(id>=DM1_MODERN_MATERIAL_CAPACITY)id=0;
   if(scene->solid[z][x]){
-   if(exposed(scene,x-1,z)&&!quad(list,V(id,left,bottom,front,-1,0,0),
+   /* The CPU marcher starts at the next cell boundary even when the party
+    * stands in a solid source cell. Do not shade that cell's exit face. */
+   if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
+   if(!quad(list,V(id,left,bottom,front,-1,0,0),
       V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
       V(id,left,top,front,-1,0,0)))return 0;
-   if(exposed(scene,x+1,z)&&!quad(list,V(id,right,bottom,back,1,0,0),
+   if(!quad(list,V(id,right,bottom,back,1,0,0),
       V(id,right,bottom,front,1,0,0),V(id,right,top,front,1,0,0),
       V(id,right,top,back,1,0,0)))return 0;
-   if(exposed(scene,x,z-1)&&!quad(list,V(id,right,bottom,front,0,0,-1),
+   if(!quad(list,V(id,right,bottom,front,0,0,-1),
       V(id,left,bottom,front,0,0,-1),V(id,left,top,front,0,0,-1),
       V(id,right,top,front,0,0,-1)))return 0;
-   if(exposed(scene,x,z+1)&&!quad(list,V(id,left,bottom,back,0,0,1),
+   if(!quad(list,V(id,left,bottom,back,0,0,1),
       V(id,right,bottom,back,0,0,1),V(id,right,top,back,0,0,1),
       V(id,left,top,back,0,0,1)))return 0;
   }else{
@@ -662,7 +664,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.capacity=65536;
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
- if(!build_vertices(scene,&list))goto finish;
+ if(!build_vertices(scene,camera,&list))goto finish;
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
@@ -681,6 +683,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform2(g,state->program,"previousCameraXZ",camera->previousX,camera->previousZ);
  uniform2(g,state->program,"previousCameraForward",cosf(camera->previousYawRadians),sinf(camera->previousYawRadians));
  uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
+ uniform2(g,state->program,"jitterClip",2.0f*camera->jitterX/state->width,
+          -2.0f*camera->jitterY/state->height);
+ uniform2(g,state->program,"previousJitter",camera->previousJitterX,
+          -camera->previousJitterY);
  uniform1(g,state->program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
  uniform1(g,state->program,"aspect",(float)state->width/state->height);
  uniform3(g,state->program,"lightDirection",scene->lightDirection);

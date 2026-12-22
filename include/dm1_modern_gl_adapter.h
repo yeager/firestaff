@@ -1,0 +1,31 @@
+#ifndef DM1_MODERN_GL_ADAPTER_H
+#define DM1_MODERN_GL_ADAPTER_H
+
+#include "dm1_modern_scene.h"
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct Dm1ModernGlAdapter {
+    void *state;
+    int unavailable;
+} Dm1ModernGlAdapter;
+
+/* Requires SDL video on the calling thread. Lazily owns a hidden GL context.
+ * Returns 0 on any failure so the caller can render with the CPU reference.
+ * Increment materialRevision when texture pixels, environment, or material
+ * constants change. Grid/camera/light changes are read every frame. */
+int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
+                                 const Dm1ModernScene *scene,
+                                 const Dm1ModernCamera *camera,
+                                 uint64_t materialRevision,
+                                 Dm1ModernFrame *frame);
+void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -33,6 +33,10 @@
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_reviewed_assets.h"
+#include "dm1_modern_scene_bridge.h"
+#include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
@@ -2077,19 +2081,57 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
-/* Optional geometric viewport preview. The source framebuffer still owns
- * input, objects, and every HUD pixel; unsupported states use the normal path. */
+/* Optional geometric viewport preview. The source world owns input and thing
+ * chains, and the source framebuffer owns every HUD pixel. Unsupported visual
+ * states use the normal presentation path. */
+static int m11_dm1_modern_source_cell_occluded(
+    const struct DungeonMapTiles_Compat* tiles,
+    const struct DungeonMapDesc_Compat* map,
+    int fromX, int fromZ, int targetX, int targetZ) {
+    int dx = targetX - fromX, dz = targetZ - fromZ;
+    int steps = (abs(dx) > abs(dz) ? abs(dx) : abs(dz)) * 16;
+    int i;
+    /* A diagonal thing may remain partially visible around a corner. */
+    if (dx && dz) return 0;
+    for (i = 1; i < steps; ++i) {
+        int x = (int)floorf(fromX + 0.5f + dx * (float)i / steps);
+        int z = (int)floorf(fromZ + 0.5f + dz * (float)i / steps);
+        unsigned char square;
+        unsigned element;
+        if ((x == fromX && z == fromZ) || (x == targetX && z == targetZ))
+            continue;
+        if (x < 0 || z < 0 || x >= map->width || z >= map->height) return 1;
+        square = tiles->squareData[x * map->height + z];
+        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (element == DUNGEON_ELEMENT_WALL ||
+            (element == DUNGEON_ELEMENT_DOOR && (square & 7) != 0 &&
+             (square & 7) != 5)) return 1;
+    }
+    return 0;
+}
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
+    static float historyHdr[W * H * 3], historyDepth[W * H];
+    static float historyNormals[W * H * 3];
+    static Dm1ModernTemporalHistory history = {
+        W, H, historyHdr, historyDepth, historyNormals, 0
+    };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
+    static int previousEligible;
+    static int previousGpu;
+    static uint32_t jitterFrame;
+    static Dm1ModernReviewedAssets reviewedAssets;
+    static char reviewedManifest[FSP_PATH_MAX];
+    static int reviewedAttempted, reviewedCount, previousReviewedBound;
+    static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
@@ -2097,8 +2139,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonDatState_Compat* dungeon;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
-    int mapIndex, x, z, direction;
+    int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int reviewedBound = 0;
+    int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
+    const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
+    int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
         (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
@@ -2111,8 +2158,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     tiles = &dungeon->tiles[mapIndex];
     if (!tiles->squareData || map->width < 1 || map->height < 1 ||
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
-    /* Until doors, pits, fields and things have geometric instances, keep
-     * source presentation whenever one is near enough to affect the view. */
+    if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
+        view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    {
+        unsigned char partySquare = tiles->squareData[
+            view->world.party.mapX * map->height + view->world.party.mapY];
+        unsigned partyElement = (partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if ((partyElement == DUNGEON_ELEMENT_TELEPORTER && (partySquare & 0x08)) ||
+            partyElement == DUNGEON_ELEMENT_FAKEWALL) return 0;
+    }
+    /* Keep source presentation for nearby visual states without a supported
+     * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
         static const int stepX[4] = { 0, 1, 0, -1 };
         static const int stepZ[4] = { -1, 0, 1, 0 };
@@ -2124,9 +2180,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         unsigned char square;
         unsigned element;
         if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
+        if (m11_dm1_modern_source_cell_occluded(tiles, map,
+            view->world.party.mapX, view->world.party.mapY, x, z)) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
-        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
+        if (element == DUNGEON_ELEMENT_DOOR && (square & 7) >= 1 &&
+            (square & 7) <= 3) return 0;
+        if ((square & DUNGEON_SQUARE_MASK_THING_LIST) && !view->world.things)
+            return 0;
+        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR &&
+            element != DUNGEON_ELEMENT_PIT && element != DUNGEON_ELEMENT_STAIRS &&
+            element != DUNGEON_ELEMENT_DOOR &&
+            !(element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)))
             return 0;
         if (view->world.things) {
             unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -2135,20 +2200,143 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
-                if (type != THING_TYPE_SENSOR) return 0;
+                /* Some source sensors own visible floor or wall ornaments. */
+                if (type == THING_TYPE_SENSOR) return 0;
+                if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
+                    (!view->world.things->doors ||
+                     THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
+                     view->world.things->doors[THING_GET_INDEX(thing)].button)) return 0;
+                if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                    !(type == THING_TYPE_TELEPORTER &&
+                      element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
+                    type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
+                    type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
+                    type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
+                    type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE) return 0;
+                /* Wall alcove objects need a wall-facing source placement. */
+                if (element == DUNGEON_ELEMENT_WALL)
+                    return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
             if (link == 64) return 0;
         }
     }
     dm1_modern_scene_init(&scene);
+    {
+        const DM1_V22_RealArtRuntimeGate_PC34* gate =
+            &view->dm1ModernRealArtGate;
+        if (gate->admitted && gate->manifest_path[0]) {
+            if (!reviewedAttempted ||
+                strcmp(reviewedManifest, gate->manifest_path) != 0) {
+                reviewedCount = dm1_modern_reviewed_assets_load(
+                    &reviewedAssets, gate);
+                snprintf(reviewedManifest, sizeof(reviewedManifest), "%s",
+                         gate->manifest_path);
+                reviewedAttempted = 1;
+                ++materialsRevision;
+            }
+            if (reviewedCount > 0)
+                reviewedBound = dm1_modern_scene_bind_v22_materials(
+                    &scene, dm1_modern_reviewed_texture, &reviewedAssets);
+        }
+        if (reviewedBound != previousReviewedBound) ++materialsRevision;
+        previousReviewedBound = reviewedBound;
+    }
+    scene.materials[3].baseColor[0] = 0.56f;
+    scene.materials[3].baseColor[1] = 0.45f;
+    scene.materials[3].baseColor[2] = 0.30f;
+    scene.materials[3].roughness = 0.65f;
+    scene.materials[4] = scene.materials[3];
+    scene.materials[5] = scene.materials[3];
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {
             unsigned char square = tiles->squareData[x * map->height + z];
-            solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) == DUNGEON_ELEMENT_WALL;
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            unsigned sourceClass = element == DUNGEON_ELEMENT_PIT ?
+                ((square & 0x08) ? 2 : 1) :
+                element == DUNGEON_ELEMENT_STAIRS ? 3 :
+                element == DUNGEON_ELEMENT_DOOR ?
+                (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
+                (element == DUNGEON_ELEMENT_CORRIDOR ||
+                 element == DUNGEON_ELEMENT_TELEPORTER) ? 1 : 0;
+            solid = sourceClass == 0 || sourceClass == 4;
+            (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
+                                             sourceClass == 4 ? 3 : 0);
+            scene.sourceClass[z][x] = (uint8_t)sourceClass;
+            continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+        static const int stepX[4] = { 0, 1, 0, -1 };
+        static const int stepZ[4] = { -1, 0, 1, 0 };
+        const struct DungeonThings_Compat* things = view->world.things;
+        int d = view->world.party.direction & 3;
+        int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
+        int forward = dx * stepX[d] + dz * stepZ[d];
+        int side = dx * -stepZ[d] + dz * stepX[d];
+        unsigned short thing;
+        int link;
+        if (!things || forward <= 0 || forward > 5 || abs(side) > forward + 1)
+            continue;
+        thing = F0511_DUNGEON_GetSquareFirstThing_Compat(dungeon, things, mapIndex, x, z);
+        for (link = 0; link < 64 && thing != THING_NONE &&
+             thing != THING_ENDOFLIST; ++link) {
+            unsigned type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+            unsigned char square = tiles->squareData[x * map->height + z];
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            Dm1ModernPrimitive primitive;
+            int count = 1, slot;
+            if (type == THING_TYPE_SENSOR ||
+                (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
+                (type == THING_TYPE_TELEPORTER &&
+                 element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08))) {
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            memset(&primitive, 0, sizeof(primitive));
+            primitive.kind = DM1_MODERN_ITEM;
+            primitive.width = primitive.height = 0.30f;
+            primitive.y = -0.33f;
+            primitive.materialId = 5;
+            if (type == THING_TYPE_GROUP) {
+                if (!things->groups || index >= (unsigned)things->groupCount) return 0;
+                count = things->groups[index].count + 1;
+                if (count < 1 || count > 4) return 0;
+                primitive.kind = DM1_MODERN_CREATURE;
+                primitive.width = 0.55f; primitive.height = 0.85f;
+                primitive.y = -0.03f; primitive.materialId = 4;
+            } else if (type == THING_TYPE_PROJECTILE) {
+                if (!things->projectiles || index >= (unsigned)things->projectileCount) return 0;
+                primitive.kind = DM1_MODERN_PROJECTILE;
+                primitive.width = primitive.height = 0.20f;
+                primitive.y = 0.0f; primitive.materialId = 3;
+            } else if (!((type == THING_TYPE_WEAPON && things->weapons && index < (unsigned)things->weaponCount) ||
+                         (type == THING_TYPE_ARMOUR && things->armours && index < (unsigned)things->armourCount) ||
+                         (type == THING_TYPE_SCROLL && things->scrolls && index < (unsigned)things->scrollCount) ||
+                         (type == THING_TYPE_POTION && things->potions && index < (unsigned)things->potionCount) ||
+                         (type == THING_TYPE_CONTAINER && things->containers && index < (unsigned)things->containerCount) ||
+                         (type == THING_TYPE_JUNK && things->junks && index < (unsigned)things->junkCount))) return 0;
+            for (slot = 0; slot < count; ++slot) {
+                unsigned groupCells = type == THING_TYPE_GROUP ?
+                    things->groups[index].cells : 0;
+                unsigned cell = type == THING_TYPE_GROUP ?
+                    (groupCells == 0xFFu ? 4u : (groupCells >> (2 * slot)) & 3u) :
+                    THING_GET_CELL(thing);
+                if (type == THING_TYPE_GROUP && !things->groups[index].health[slot]) continue;
+                primitive.x = x + (cell == 4 ? 0.5f :
+                    (cell == 1 || cell == 2) ? 0.72f : 0.28f);
+                primitive.z = z + (cell == 4 ? 0.5f :
+                    cell >= 2 ? 0.72f : 0.28f);
+                primitive.previousX = primitive.x;
+                primitive.previousY = primitive.y;
+                primitive.previousZ = primitive.z;
+                if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
+            }
+            thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+        }
+        if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
     camera.x = view->world.party.mapX + 0.5f;
@@ -2158,7 +2346,48 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
-    if (!dm1_modern_scene_render(&scene, &camera, &frame) ||
+    camera.jitterX = camera.jitterY = 0.0f;
+    camera.previousJitterX = camera.previousJitterY = 0.0f;
+    if (taa) {
+        if (!wasEligible || previousMap != mapIndex ||
+            previous.x != camera.x || previous.z != camera.z ||
+            previous.yawRadians != camera.yawRadians) {
+            dm1_modern_temporal_reset(&history);
+            jitterFrame = 0;
+        }
+        camera.jitterX = previous.jitterX;
+        camera.jitterY = previous.jitterY;
+        dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
+        if (!history.valid) {
+            camera.previousJitterX = camera.jitterX;
+            camera.previousJitterY = camera.jitterY;
+        }
+    } else {
+        dm1_modern_temporal_reset(&history);
+        jitterFrame = 0;
+    }
+    /* The GPU path currently has no source object billboards or centered
+     * door slab. Route those cells through the complete CPU scene renderer. */
+    gpuEligible = scene.primitiveCount == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    if (gpuEligible) for (z = 0; z < map->height; ++z)
+        for (x = 0; x < map->width; ++x) {
+            int dx = x - view->world.party.mapX;
+            int dz = z - view->world.party.mapY;
+            int forward = dx * (int[]){0,1,0,-1}[direction] +
+                          dz * (int[]){-1,0,1,0}[direction];
+            int side = dx * (int[]){1,0,-1,0}[direction] +
+                       dz * (int[]){0,1,0,-1}[direction];
+            if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
+                scene.sourceClass[z][x] == 4) gpuEligible = 0;
+        }
+    if (gpuEligible)
+        usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                           materialsRevision, &frame);
+    if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
+    if ((taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f)) ||
         !dm1_modern_postprocess(&frame, scratch, &fx) ||
         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
         !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
@@ -2168,7 +2397,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                viewport + z * W * 4, W * 4);
     previous = camera;
     previousMap = mapIndex;
-    return M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousGpu = usedGpu;
+    return previousEligible;
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,

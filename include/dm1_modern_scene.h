@@ -50,6 +50,8 @@ typedef struct Dm1ModernCamera {
     float previousZ;
     float previousYawRadians;
     float fieldOfViewRadians;
+    float jitterX,jitterY;                 /* Current pixel offset, right/down. */
+    float previousJitterX,previousJitterY; /* Previous frame's pixel offset. */
 } Dm1ModernCamera;
 
 typedef struct Dm1ModernPrimitive {
@@ -106,6 +108,18 @@ typedef struct Dm1ModernPostFx {
     float contactAoStrength;  /* 0..1, screen-space depth approximation */
 } Dm1ModernPostFx;
 
+typedef struct Dm1ModernExposure {
+    float value;
+    int valid;
+} Dm1ModernExposure;
+
+typedef struct Dm1ModernExposureSettings {
+    float middleGray;      /* Linear scene luminance target, e.g. 0.18. */
+    float minimum;         /* Minimum output exposure. */
+    float maximum;         /* Maximum output exposure. */
+    float adaptationRate;  /* Exponential approach rate per second. */
+} Dm1ModernExposureSettings;
+
 typedef struct Dm1ModernTemporalHistory {
     int width;
     int height;
@@ -125,9 +139,20 @@ int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernFrame *frame);
 int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
                              uint8_t *rgba8, int strideBytes, float exposure);
+/* Optional shared HDR eye adaptation. Samples every other pixel in each axis,
+ * trims the lowest/highest 5% of a 64-bin log-luminance histogram, and updates
+ * caller-owned exposure. Reset on camera cuts or when changing scenes. */
+void dm1_modern_exposure_reset(Dm1ModernExposure *state);
+int dm1_modern_exposure_update(const Dm1ModernFrame *frame,
+                                Dm1ModernExposure *state,
+                                const Dm1ModernExposureSettings *settings,
+                                float deltaSeconds);
 int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
                             const Dm1ModernPostFx *settings);
 void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history);
+/* Eight-sample Halton sequence centered on the pixel. Index starts at zero. */
+void dm1_modern_halton_jitter(uint32_t frameIndex,float *x,float *y);
+void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameIndex);
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratchHdrRgb, float historyWeight);

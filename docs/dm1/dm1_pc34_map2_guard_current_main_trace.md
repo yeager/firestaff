@@ -193,3 +193,63 @@ cooldown idle at T28389, party `(0,8,S)`, HP11/0/13. The full focused profile
 returned 1. This shorter lure does not establish a safe group37 bypass and
 was discarded. Local replay log:
 `.codex-scratch/map3-prisoner-direct-stair-trial/run-hiivw6d4/run.log`.
+
+A later bounded source-paid movement trial kept the northern waypoints and
+delayed the resident-combat fallback from blocked attempt 3 to attempt 12.
+Group37 vacated `(6,6)` for `(6,5)` at T27924, but the party stayed at
+`(9,7,S)` through attempts 3–12, T27924–T27933: the source edge planner
+found no safe progression. Subsequent public combat drew group37 as far as
+`(0,0)` but did not open a usable stair path; IAIDO died on an attempted
+Katana action at T28830, party `(1,0,W)`, HP14/0/7. This candidate also
+returned 1 from the exact profile and was discarded. Local replay log:
+`.codex-scratch/map3-prisoner-extended-lure/run-7r_v9ncq/run.log`.
+
+At T27924 the read-only original-media neighbor census from `(9,7)` found
+exactly two source-passable first moves toward the free `(6,6)` waypoint.
+Input 1 goes to unoccupied corridor `(9,8)`, nearest live group distance 3,
+terrain-only distance to goal 31. Input 2 goes to unoccupied corridor `(9,6)`,
+nearest live group distance 1, terrain-only distance 29. Inputs 6 and 5
+are blocked by source movement. The current safety rule excludes `(9,6)`
+because it is adjacent to a live group, leaving the retreat `(9,8)` as
+the only safe edge. The unchanged exact profile exits 1 at T29312,
+`(0,9)`, HP19/17/0. Local receipt:
+`.codex-scratch/map3-prisoner-neighbor-census/run-kat8lj3z/run.log`.
+
+A bounded actual-input trial took the otherwise excluded source-passable
+edge `(9,7,S)` to `(9,6,S)` at T27924–27925. The public input was accepted,
+the party took no immediate damage (HP22/35/32), and group33 stood at
+`(10,6)` while groups34/36/37 stood at `(0,6)`/`(7,5)`/`(6,5)`.
+The next controller decision at T27926 had nearest distance 1 and could
+not safely proceed toward `(6,6)`. Its subsequent group34 combat ended
+with IAIDO dead at T28497, party `(4,3,W)`, HP15/0/20. The full focused
+profile returned 1; the conditional step was discarded. Local receipt:
+`.codex-scratch/map3-prisoner-contact-step/run-wqsuiwp6/run.log`.
+
+That same exact replay supplies a source-paid local attack receipt after
+the contact step. At T27926 group33 is original type15, count two, active
+HP147+152 (299), adjacent at `(10,6)` to the party at `(9,6)`.
+WUUF has one mana in the nearby inventory census. The existing combat
+controller consumes the prepared Vi, faces east and executes an ordinary
+Katana action at T27928. It accepts 15 damage, leaves group33 count two
+with no lethal or repel event, and sets Katana cooldown 19. One such action
+cannot clear the 299-HP occupant; the subsequent route remains unsafe.
+## Pre-prisoner food allocation trial
+
+The original-media allocation trial confirmed WUUF consumes Thing287e at
+T27120, food -353 to 637. At T27360 pit-barrier REST the party food is
+-243/343/389, versus -243/1333/-586 before the change. The finite Vi
+phase still passes at T27419. The full focused profile advances beyond
+WUUF's old T29312 death and stops at T30348, map3 `(0,4,N)`, HP30/37/48:
+group34 recovery reports no affordable native Vi exit, with another group
+two squares away and IAIDO stamina 71. The profile returns 1; map4 is not
+verified. Local replay: `.codex-scratch/map3-prisoner-wuuf-food/run-rd0gw_e8/run.log`.
+
+## T30310 native recovery timing trial
+
+A bounded original-media trial shortened the next F0331 recovery phase from
+26 to eight public idle ticks at `(3,3,N)`. At T30318 IAIDO still had
+stamina 78/812, so the existing due-pulse receipt correctly rejected the
+phase before any stair handoff; HP was 29/37/48 and the full profile returned
+1. The source pulse is aligned to the next 64-tick boundary, so this shorter
+wait did not fund recovery. The conditional timing change was discarded.
+Local replay: `.codex-scratch/map3-prisoner-rest8/run-8dxein8o/run.log`.

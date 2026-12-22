@@ -534,6 +534,13 @@ done:
 #endif
 }
 
+int dm1_v22_decode_png_rgba(const char* path,int* width,int* height,
+                            void** pixels,size_t* pixelBytes){
+    if(!path||!width||!height||!pixels||!pixelBytes)return 0;
+    *width=*height=0;*pixels=NULL;*pixelBytes=0;
+    return png_decode_rgba(path,width,height,pixels,pixelBytes);
+}
+
 /* Attempt to load a single asset file (PNG or TGA) from disk.
  * This is the low-level file load used within the fallback chain.
  *

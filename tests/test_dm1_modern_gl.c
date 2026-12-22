@@ -47,6 +47,58 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  assert(dm1_modern_gl_create(&backend,W,H));
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ {
+  Dm1ModernFrame reference={0};
+  int mismatch=0,compared=0;
+  float error=0.0f,colorError=0.0f;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  for(i=0;i<N;i++){
+   mismatch+=reference.materialId[i]!=frame.materialId[i];
+   if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f){
+    error+=fabsf(reference.depth[i]-frame.depth[i]);compared++;
+    colorError+=fabsf(reference.hdrRgb[i*3]-frame.hdrRgb[i*3]);
+    colorError+=fabsf(reference.hdrRgb[i*3+1]-frame.hdrRgb[i*3+1]);
+    colorError+=fabsf(reference.hdrRgb[i*3+2]-frame.hdrRgb[i*3+2]);
+   }
+  }
+  assert(mismatch<N/100&&compared>N/2&&error/compared<0.03f);
+  assert(colorError/(compared*3)<0.012f);
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
+ {
+  Dm1ModernFrame reference={0};
+  size_t center=(H/2)*W+W/2;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,1,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,1,0));
+  camera.x=1.5f;camera.z=3.5f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(fabsf(reference.depth[center]-0.5f)<0.01f);
+  assert(fabsf(reference.depth[center]-frame.depth[center])<0.01f);
+  assert(fabsf(reference.hdrRgb[center*3]-frame.hdrRgb[center*3])<0.01f);
+  assert(reference.normalXyz[center*3]<-0.8f&&frame.normalXyz[center*3]<-0.8f);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,0,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,0,0));
+  camera.x=5.5f;camera.z=5.5f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
  for(i=0;i<N;i++){
   assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.depth[i]));
   sawWall|=frame.materialId[i]==0&&frame.depth[i]<30.0f;
@@ -56,6 +108,16 @@ int main(void){
              fabsf(frame.normalXyz[i*3+2])>0.5f;
  }
  assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
+ {
+  Dm1ModernExposure exposure={0};
+  Dm1ModernExposureSettings exposureSettings={0.18f,0.25f,4.0f,4.0f};
+  unsigned char ldr[N*4];
+  assert(dm1_modern_exposure_update(&frame,&exposure,&exposureSettings,1.0f/60.0f));
+  assert(exposure.valid&&isfinite(exposure.value));
+  assert(dm1_modern_tonemap_rgba8(&frame,ldr,W*4,exposure.value));
+  dm1_modern_exposure_reset(&exposure);
+  assert(!exposure.valid);
+ }
  history.width=W;history.height=H;
  history.hdrRgb=calloc(N*3,sizeof(float));history.depth=calloc(N,sizeof(float));
  history.normalXyz=calloc(N*3,sizeof(float));scratch=calloc(N*3,sizeof(float));
@@ -125,6 +187,13 @@ int main(void){
    litGain+=fmaxf(0.0f,frame.hdrRgb[i*3]-shadowed[i]);
   assert(litGain>1.0f);
  }
+ camera.previousX=camera.x;camera.previousZ=camera.z;
+ camera.previousYawRadians=camera.yawRadians;
+ camera.jitterX=0.25f;camera.jitterY=-0.25f;
+ camera.previousJitterX=0.0f;camera.previousJitterY=0.0f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2]-0.25f)<0.06f);
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2+1]+0.25f)<0.06f);
  {
   Dm1ModernPostFx post={0};
   post.contactAoStrength=0.5f;
