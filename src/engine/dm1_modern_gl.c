@@ -221,6 +221,7 @@ static const char fragment_shader[]=
  "uniform sampler2D environmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
+ "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
@@ -245,8 +246,13 @@ static const char fragment_shader[]=
  " float falloff=1.0-pointDistance/pointRadius;\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
  " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
- " float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
- " float visibility=length(radial)<=blocker+0.035?1.0:0.0;\n"
+ " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
+ " float visibility=0.0; float radialDistance=length(radial);\n"
+ " if(softness>0.0){for(int tap=-1;tap<=1;tap++){\n"
+ " float blocker=texture(pointShadowMap,vec2(angle+float(tap)*softness,0.5)).r;\n"
+ " visibility+=radialDistance<=blocker+0.035?1.0:0.0;}visibility/=3.0;}\n"
+ " else{float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
+ " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
  " linear+=base*(1.0-metal)*pointColor*pointIntensity*falloff*falloff*\n"
  " max(dot(n,pointVector/pointDistance),0.0)*visibility/3.14159265; }\n"
  " float fog=1.0-exp(-vDepth*0.025); hdrColor=vec4(mix(linear,environmentColor,fog),1.0);\n"
@@ -524,7 +530,7 @@ static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
 }
 
 static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
- enum { BINS=512 };
+ enum { BINS=DM1_MODERN_POINT_SHADOW_BINS };
  float depth[BINS],radius=fmaxf(0.1f,scene->pointLightRadius);
  int i;
  GlApi *g=&state->gl;
@@ -696,6 +702,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"pointColor",scene->pointLightColor);
  uniform1(g,state->program,"pointIntensity",scene->pointLightIntensity);
  uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
+ uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);

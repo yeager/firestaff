@@ -1,5 +1,13 @@
 # Unreleased development notes
 
+- Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,
+  nearby object billboards, reviewed texture binding, and an optional GPU
+  renderer. Add opt-in temporal filtering and HDR exposure controls. The
+  original-media west view agrees closely between CPU and GPU; complete scene
+  coverage, final artwork, and campaign verification remain open.
+- Advance the original-media DM1 PC34 normal-resource route by feeding the
+  existing prisoner ration to WUUF. The verified replay now reaches tick
+  30348; the later prisoner corridor remains blocked by a nearby group.
 - Identify DM2 V2 door panels through the mounted GDAT image entry and mark
   missing images unresolved in the live scene.
 - Carry the mounted DM2 map's door graphics slot into the V2 live scene so

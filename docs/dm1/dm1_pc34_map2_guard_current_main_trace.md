@@ -253,3 +253,15 @@ phase before any stair handoff; HP was 29/37/48 and the full profile returned
 1. The source pulse is aligned to the next 64-tick boundary, so this shorter
 wait did not fund recovery. The conditional timing change was discarded.
 Local replay: `.codex-scratch/map3-prisoner-rest8/run-8dxein8o/run.log`.
+
+## T30336 stair handoff edge trace
+
+A read-only original-media replay recorded four public source edges after
+the stair path opened: `(3,3,N)` to `(2,3,N)` at T30336–37 (nearest live group
+3), `(2,3)` to `(1,3)` at T30339–40 (nearest 2), `(1,3)` to `(0,3)` at
+T30342–43 (nearest 2), and `(0,3)` to `(0,4)` at T30345–46 (nearest 2).
+Group36 remained `(0,1)` after each edge. At T30348 it moved to `(0,2)`
+while the party at `(0,4,N)` had HP30/37/48 and no safe recovery exit.
+Source movement gates account for the two ticks between edges. No alternate
+action was inferred from this trace alone. Local log:
+`.codex-scratch/map3-prisoner-handoff-trace/run-o3bdoy3l/run.log`.

@@ -140,6 +140,18 @@ projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
 3.3 context and remains a renderable foundation rather than a complete AAA
 pipeline.
 
+The CPU reference now builds the same radial depth map when a point light is
+active, so wall contact occlusion can be compared on both paths. An optional
+`pointShadowSoftnessRadians` samples three angular directions around the
+receiver; zero keeps the original hard shadow. This is a bounded penumbra
+filter, not a physical area-light integration: it cannot resolve vertical
+occluder shape or dynamic object shadows. A focused hidden-GL test verifies
+that a wall blocks floor illumination and that CPU/GPU softness deltas agree.
+On the local 448 × 272 CPU corridor benchmark, 30 point-lit frames measured
+0.31 seconds before the CPU shadow and 0.35 seconds with 0.08-radian softness.
+The 320 × 200 offscreen GPU 50-frame timing rounded to 0.07 seconds both
+before and after; that coarse result does not establish a GPU cost ceiling.
+
 The GL projection uses the same horizontal field-of-view convention as the
 CPU reference. A same-scene 448 × 272 corridor check found zero material-ID
 mismatches across 121,856 pixels and negligible depth error. This verifies
