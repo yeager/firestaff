@@ -10440,3 +10440,15 @@ source mana 5→1 on one original-flask Lo Vi, healing CHANI to HP20.
 Ordinary movement then reaches the original six-plate entry `(16,3,N)`
 at tick34593, HP20/19/13. The original chest `0x2405` and Green Gem
 `0x2848` each retain one owner. Plate activation and passage remain open.
+
+## Normal PC34 first six-plate activation (2026-12-21)
+
+A focused continuous original-media replay with the normal-resource,
+Door98, direct-plate and `FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIRST_PLATE_ONLY=1`
+flags exits 0. An original carried item `0x2802` moves through ordinary
+inventory input into the leader hand. A rendered floor click drops it on
+the empty first plate at map8 `(18,3)`, activating original sensor261.
+The party immediately strafes south to `(17,4,E)` and the native first
+plate launches a fireball by tick34599. All three champions remain alive
+at HP20/19/13; item, chest `0x2405` and Green Gem `0x2848` each have one
+owner. The remaining five plates and field exit remain open.

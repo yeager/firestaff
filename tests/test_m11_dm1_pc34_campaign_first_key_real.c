@@ -5784,6 +5784,7 @@ int main(void)
         int map9 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY") != NULL;
         int returned = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY") != NULL;
         int directPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DIRECT_PLATE_ONLY") != NULL;
+        int firstPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIRST_PLATE_ONLY") != NULL;
         if (directPlate) {
             unsigned start = state.world.gameTick;
             unsigned hp = state.world.party.champions[0].hp.current;
@@ -5802,6 +5803,62 @@ int main(void)
                     dm1cavern_owners(&state, 0x2405u) == 1 &&
                     dm1cavern_owners(&state, 0x2848u) == 1,
                     "ordinary direct movement reaches the original six-plate entry");
+            if (firstPlate) {
+                static const unsigned short candidates[] = {
+                    0x2802u, 0x1827u, 0x287bu, 0x1810u, 0x1441u, 0x5455u,
+                    0x6802u, 0x6405u, 0x688eu, 0x5827u, 0x687bu, 0x144au
+                };
+                unsigned short weight = THING_NONE;
+                for (size_t n = 0; n < sizeof(candidates) / sizeof(candidates[0]) && weight == THING_NONE; n++)
+                    for (int hero = 0; hero < state.world.party.championCount && weight == THING_NONE; hero++)
+                        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; slot++)
+                            if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == candidates[n] &&
+                                dm1cavern_owners(&state, candidates[n]) == 1) { weight = candidates[n]; break; }
+                REQUIRE(weight != THING_NONE && dm1fd_walk_to_square(&state, 8, 17, 3) &&
+                        dm1cavern_face(&state, 1) && dm1cavern_wait_step_gate(&state) &&
+                        dm1gem_retrieve(&state, frame, weight),
+                        "ordinary inventory input prepares an original carried plate weight");
+                int fx = -1, fy = -1, element = -1, items = -1, summary = -1;
+                REQUIRE(M11_GameView_ProbeViewportFloorItemCounts(&state, 1, 0, &fx, &fy,
+                        &element, &items, &summary) && fx == 18 && fy == 3 && items == 0 &&
+                        state.world.things->sensors[261].sensorType == 1 &&
+                        state.world.things->sensors[261].effect == DM1_EFFECT_SET,
+                        "the original first plate is empty and owns the launcher sensor");
+                M11_GameView_Draw(&state, frame, 320, 200);
+                uint32_t dropTick = state.world.gameTick;
+                REQUIRE(dm1heal_click(&state, frame, 120, 133) &&
+                        state.world.gameTick == dropTick + 1 &&
+                        chain_has(&state, 8, 18, 3, weight) &&
+                        dm1cavern_owners(&state, weight) == 1 &&
+                        M11_GameView_HandleInput(&state, M12_MENU_INPUT_STRAFE_RIGHT) != M11_GAME_INPUT_IGNORED &&
+                        pose(&state, 8, 17, 4, 1) && dm1iron_party_alive(&state),
+                        "public floor drop arms the first plate and south strafe clears its fireball row");
+                int launched = 0;
+                for (int wait = 0; wait < 32 && !launched && dm1iron_party_alive(&state); wait++) {
+                    for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; slot++) {
+                        const struct ProjectileInstance_Compat *p = &state.world.projectiles.entries[slot];
+                        launched |= p->reserved3 && p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                                    p->launchedAtTick >= (int)dropTick;
+                    }
+                    if (!launched) REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                        "native first-plate launcher advances while the party stays off its row");
+                }
+                REQUIRE(launched && pose(&state, 8, 17, 4, 1) &&
+                        chain_has(&state, 8, 18, 3, weight) &&
+                        dm1cavern_owners(&state, weight) == 1 &&
+                        dm1cavern_owners(&state, 0x2405u) == 1 &&
+                        dm1cavern_owners(&state, 0x2848u) == 1 && dm1iron_party_alive(&state),
+                        "first original plate launches a native fireball with all heroes and objects intact");
+                fprintf(stderr, "Map8 normal first plate item%04x T%u pose%d:%d,%d,d%d HP%u/%u/%u owners%d/%d/%d\n",
+                    weight, state.world.gameTick, state.world.party.mapIndex,
+                    state.world.party.mapX, state.world.party.mapY, state.world.party.direction,
+                    state.world.party.champions[0].hp.current,
+                    state.world.party.champions[1].hp.current,
+                    state.world.party.champions[2].hp.current,
+                    dm1cavern_owners(&state, weight),
+                    dm1cavern_owners(&state, 0x2405u),
+                    dm1cavern_owners(&state, 0x2848u));
+            }
             fprintf(stderr, "Map8 normal direct plate entry T%u->%u pose%d:%d,%d,d%d HP%u/%u/%u WUUFmana%u->%u chestOwner%d gemOwner%d\n",
                 start, state.world.gameTick, state.world.party.mapIndex,
                 state.world.party.mapX, state.world.party.mapY, state.world.party.direction,
@@ -5829,7 +5886,7 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (directPlate ? (pose(&state, 8, 16, 3, 0) &&
+            (directPlate ? ((firstPlate ? pose(&state, 8, 17, 4, 1) : pose(&state, 8, 16, 3, 0)) &&
                             dm1cavern_owners(&state, 0x2405u) == 1 &&
                             dm1cavern_owners(&state, 0x2848u) == 1) :
              returned ? (pose(&state, 8, 10, 4, 0) &&
@@ -5870,8 +5927,10 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(directPlate ? (verified ? "PASS normal-resource PC34 direct six-plate entry" :
-                                      "FAIL normal-resource PC34 direct six-plate entry") :
+        puts(firstPlate ? (verified ? "PASS normal-resource PC34 first plate fireball" :
+                                     "FAIL normal-resource PC34 first plate fireball") :
+             directPlate ? (verified ? "PASS normal-resource PC34 direct six-plate entry" :
+                                       "FAIL normal-resource PC34 direct six-plate entry") :
              returned ? (verified ? "PASS normal-resource PC34 reciprocal map8 return" :
                                    "FAIL normal-resource PC34 reciprocal map8 return") :
              map9 ? (verified ? "PASS normal-resource PC34 native map9 stair arrival" :
