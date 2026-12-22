@@ -17,8 +17,9 @@ typedef struct CSB_V22_AtlasRect {
 } CSB_V22_AtlasRect;
 
 /* In-memory source albedo atlas for floor, ceiling, D1C wall, door-set-0
- * panel, visible/invisible D1C pit and teleporter field images, in
- * CSB_V22_F31Surface order. Field color 10 becomes transparent alpha.
+ * panel, visible/invisible D1C pit, teleporter field and masked destroyed
+ * door images, in CSB_V22_F31Surface order. Door and field color 10 become
+ * transparent alpha; the source C15 mask also cuts holes in destroyed doors.
  * Pixels are sRGB8 for GPU upload
  * as GL_SRGB8_ALPHA8 or an equivalent sRGB format. The input palette may be
  * replaced per live F0093/VBlank state; no image data is cached to disk. */

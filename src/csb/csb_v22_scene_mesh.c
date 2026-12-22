@@ -187,6 +187,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
         } else if (geometry_type == 1 || geometry_type == 5 ||
                    (geometry_type == 4 &&
                     (cell->door_state == 0 || cell->door_state == 4 ||
+                     cell->door_state == 5 ||
                      (cell->door_state >= 1 && cell->door_state <= 3 &&
                       (cell->door_vertical == 0 ||
                        cell->door_vertical == 1))))) {
@@ -251,7 +252,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                 /* F31 F0111:4307-4336 shifts the vertical door zone by
                  * state. Quarter-height motion is a V2.2 interpretation;
                  * retain the lower bitmap portion when clipping at y=1. */
-                float bottom = (float)(4 - cell->door_state) * 0.25f;
+                float bottom = cell->door_state >= 4 ? 0.0f :
+                    (float)(4 - cell->door_state) * 0.25f;
                 float top_uv = 1.0f - bottom;
                 /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
                  * panel. F0172 classifies the door as side-facing when
@@ -269,9 +271,15 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     const float n_a[3] = {-1, 0, 0};
                     const float n_b[3] = {1, 0, 0};
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_a, side_a);
+                    if (cell->door_state == 5)
+                        next.quads[next.quad_count - 1].surface =
+                            CSB_V22_MESH_DOOR_DESTROYED;
                     next.quads[next.quad_count - 1].vertices[2].v = top_uv;
                     next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_b, side_b);
+                    if (cell->door_state == 5)
+                        next.quads[next.quad_count - 1].surface =
+                            CSB_V22_MESH_DOOR_DESTROYED;
                     next.quads[next.quad_count - 1].vertices[2].v = top_uv;
                     next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                 } else {
@@ -287,9 +295,15 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     const float n_front[3] = {0, 0, 1};
                     const float n_back[3] = {0, 0, -1};
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_front, front);
+                    if (cell->door_state == 5)
+                        next.quads[next.quad_count - 1].surface =
+                            CSB_V22_MESH_DOOR_DESTROYED;
                     next.quads[next.quad_count - 1].vertices[2].v = top_uv;
                     next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
+                    if (cell->door_state == 5)
+                        next.quads[next.quad_count - 1].surface =
+                            CSB_V22_MESH_DOOR_DESTROYED;
                     next.quads[next.quad_count - 1].vertices[2].v = top_uv;
                     next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                 }

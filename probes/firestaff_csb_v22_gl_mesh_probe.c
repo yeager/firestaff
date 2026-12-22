@@ -206,10 +206,11 @@ int main(int argc, char **argv)
          strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit") &&
          strcmp(argv[4], "moving-door") &&
          strcmp(argv[4], "split-door") &&
+         strcmp(argv[4], "destroyed-door") &&
          strcmp(argv[4], "side-stair") &&
          strcmp(argv[4], "teleporter") &&
          strcmp(argv[4], "hidden-teleporter"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|side-stair|pit|invisible-pit|teleporter|hidden-teleporter [capture.ppm]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|destroyed-door|side-stair|pit|invisible-pit|teleporter|hidden-teleporter [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -262,6 +263,13 @@ int main(int argc, char **argv)
             (snapshot.cells[3].raw_square & ~7) | 3;
         snapshot.cells[3].door_state = 3;
         snapshot.cells[3].door_vertical = 0;
+    }
+    if (!strcmp(argv[4], "destroyed-door")) {
+        /* Reuse the authentic F31 D1C door square, changing only the
+         * state bits. Source F0111:4301-4302 applies the C15 mask. */
+        snapshot.cells[3].raw_square =
+            (snapshot.cells[3].raw_square & ~7) | 5;
+        snapshot.cells[3].door_state = 5;
     }
     if (!strcmp(argv[4], "side-stair")) {
         /* Use the authentic F31 stair byte (map 0, 6,15) at the D1C cell

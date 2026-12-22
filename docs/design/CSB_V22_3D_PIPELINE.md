@@ -19,16 +19,16 @@ bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
 normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
-`csb_v22_fmtowns_material_from_graphics` now decodes seven source item families
+`csb_v22_fmtowns_material_from_graphics` now decodes eight source material slots
 from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97,
-door-set-0 D1C panel 248, visible/invisible D1C pits 55/61, and teleporter
-field 76. The base
+door-set-0 D1C panel 248, visible/invisible D1C pits 55/61, teleporter
+field 76 and a destroyed D1C panel derived from 248 with mask 439. The base
 LIGHT palette is scanned from the original F31 executable with the source
 G8151 signature and six-row
 validation. The English and Japanese original-media tests check dimensions,
 palette values, color variation and conservative material defaults. F0093
 dynamic color replacements, later wall/floor/door sets and reviewed texture
-UVs remain open. The seven images are bound in the separate GPU probe below.
+UVs remain open. The eight slots are bound in the separate GPU probe below.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
@@ -68,8 +68,12 @@ panels, each displaced by a quarter of its half-span per state. Front and
 side orientations are covered locally. Both F31 startup dungeons have four
 vertical doors and no split door, so the split GPU pose overrides the
 authentic door metadata and cannot establish original visual parity.
-Destroyed state 5 remains rejected; source F0111's zone placement and mask still
-need modelling. The tested
+Destroyed state 5 now uses the same two-sided panel geometry with a distinct
+source-masked material. ReDMCSB `DUNVIEW.C` F0111:4301-4302 applies the C15
+mask before the final color-10-transparent door blit. Original F31 item 439
+is a 96x88 two-color mask; 3,270 pixels are transparent color 9 and 5,178
+are cutting color 10. The alpha atlas preserves the source mask per pixel.
+The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view now produces 78 quads, including a front-facing
 down stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
@@ -119,13 +123,13 @@ original F31 startup maps contain no teleporter square.
 
 `probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
 context and draws the source-derived entrance or west-door mesh with depth
-testing and face culling. It decodes the seven source bitmap families and
+testing and face culling. It decodes the eight source material slots and
 packs their sRGB albedo into a bounded 512x256 atlas in RAM and uploads it
 as an sRGB GPU texture. On this host, Mesa 4.6 rendered 360 vertices for the
 English and Japanese entrance views and 468 for the closed-door views. The
-English and Japanese original-media tests each find 63,558 opaque atlas
-pixels. GPU readback records 36,610 horizontal color transitions for the
-entrance and 30,057 for the door view, confirming that source image detail
+English and Japanese original-media tests each find 61,634 opaque atlas
+pixels. GPU readback records 75,310 horizontal color transitions for the
+entrance and 67,861 for the English closed-door view, confirming source detail
 reaches the framebuffer. The 90-degree vertical diagnostic camera
 approximates the Hatari west-door width. This tests source texture delivery,
 not that the 3D mode runs in M11. The original bitmap views are already
@@ -137,16 +141,13 @@ budget is verified.
 
 `csb_v22_fmtowns_estimate_detail_atlas` computes a tangent-space normal and
 roughness estimate from local linear-light differences in each original
-bitmap, staying inside the seven source rectangles. The English and Japanese
-original-media tests cover all 63,558 admitted pixels and find 30,936 with
+bitmap, staying inside the eight source rectangles. The English and Japanese
+original-media tests cover all 61,634 admitted pixels and find 31,543 with
 non-flat estimates. These are artistic estimates from already perspective-projected
 color images, not physical measurements or authored source maps. The GPU
 probe now samples both atlases and applies a direct-light dielectric GGX
 BRDF to every mesh surface, followed by a bounded filmic curve. The English
-and Japanese door probes each draw 468 vertices and record 57,219 horizontal
-color transitions; the entrance probes draw 360 and record 67,142. A capture
-comparison against the prior unlit texture probe finds 252,568 changed
-pixels out of 256,000 in the English door view. This establishes that the
+and Japanese door probes each draw 468 vertices. This establishes that the
 estimated detail and lighting affect the GPU image, not physical fidelity.
 The scene pass now writes linear radiance to an RGBA16F color attachment,
 with depth in a separate renderbuffer. A full-screen pass applies the filmic
@@ -172,10 +173,16 @@ English captures differ in 5,373 of 256,000 pixels. This confirms GPU
 delivery and source mask handling, not a live teleporter event, animation or
 emulator parity.
 
+The destroyed-door diagnostic changes only state bits on the authentic F31
+D1C door square. English and Japanese source-media GPU runs draw 468 vertices;
+the English closed and destroyed captures differ in 11,869 of 256,000 pixels.
+The destroyed capture was inspected and shows a hole through the panel. This
+proves mask delivery, not a live destruction event or emulator parity.
+
 `csb_v22_draw_packet_build` now translates every admitted mesh surface into
 interleaved position, source-atlas UV and world normal triangles outside the
 probe. It checks atlas bounds, UVs and surface class before atomically
-publishing the packet. A focused local test covers all ten surface classes
+publishing the packet. A focused local test covers all eleven surface classes
 and invalid inputs. The GPU probe now consumes this packet; English and
 Japanese original-media runs still draw 360/468 vertices for entrance/door
 and 498/456 for synthetic visible/invisible pit poses. This is a reusable

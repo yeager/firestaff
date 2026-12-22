@@ -1,5 +1,6 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,8 +30,8 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 
 int main(int argc, char **argv)
 {
-    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32};
-    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32};
+    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96};
+    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32, 88};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
     CSB_V22_MaterialPixel *pixels;
@@ -107,15 +108,32 @@ int main(int argc, char **argv)
         for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
             opaque += atlas[index] == 255;
         }
-        if (opaque != 63558u) {
+        if (opaque != 61634u) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
         {
             size_t transparent = 0;
+            size_t door_transparent = 0;
+            size_t destroyed_transparent = 0;
+            uint8_t door_indexed[96u * 88u];
+            uint8_t mask_indexed[96u * 88u];
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
             size_t x;
             size_t y;
+            if (!csb_v1_fmtowns_graphics_decode_item(
+                    graphics, graphics_size, 248u, door_indexed,
+                    sizeof(door_indexed), &receipt) ||
+                receipt.width != 96 || receipt.height != 88 ||
+                !csb_v1_fmtowns_graphics_decode_item(
+                    graphics, graphics_size, 439u, mask_indexed,
+                    sizeof(mask_indexed), &receipt) ||
+                receipt.width != 96 || receipt.height != 88) {
+                fputs("FAIL: original source door and C15 mask\n", stderr);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                return 1;
+            }
             for (y = 100; y < 132; ++y) {
                 for (x = 410; x < 442; ++x) {
                     transparent += atlas[(y * CSB_V22_F31_ATLAS_WIDTH + x) * 4u + 3u] == 0;
@@ -123,6 +141,33 @@ int main(int argc, char **argv)
             }
             if (transparent != 930u) {
                 fprintf(stderr, "FAIL: original field transparency %zu\n", transparent);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                return 1;
+            }
+            for (y = 0; y < 88; ++y) {
+                for (x = 0; x < 96; ++x) {
+                    size_t source = (87u - y) * 96u + x;
+                    int door_alpha = atlas[((y + 100u) *
+                        CSB_V22_F31_ATLAS_WIDTH + x + 163u) * 4u + 3u];
+                    int destroyed_alpha = atlas[((y + 134u) *
+                        CSB_V22_F31_ATLAS_WIDTH + x + 410u) * 4u + 3u];
+                    door_transparent += door_alpha == 0;
+                    destroyed_transparent += destroyed_alpha == 0;
+                    if ((door_alpha == 0) != (door_indexed[source] == 10u) ||
+                        (destroyed_alpha == 0) !=
+                            (door_indexed[source] == 10u ||
+                             mask_indexed[source] == 10u)) {
+                        fputs("FAIL: C15 mask differs from source pixels\n",
+                              stderr);
+                        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                        return 1;
+                    }
+                }
+            }
+            if (door_transparent != 3974u ||
+                destroyed_transparent != 6398u) {
+                fputs("FAIL: original door or destroyed mask transparency\n",
+                      stderr);
                 free(graphics); free(executable); free(pixels); free(atlas); free(detail);
                 return 1;
             }
@@ -170,7 +215,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        if (estimated != 63558u || changed_normal < 1000u ||
+        if (estimated != 61634u || changed_normal < 1000u ||
             changed_roughness < 1000u) {
             fputs("FAIL: original source detail lacks variation\n", stderr);
             return 1;

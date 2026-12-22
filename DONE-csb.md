@@ -7625,3 +7625,18 @@ English and Japanese F31 original-media tests exercise the entrance and
 closed-door poses through a runtime profile, obtaining 60 and 78 quads, and
 check atomic rejection of an invalid direction. This prepares the live scene
 boundary; M11 has not yet connected it to the playable viewport.
+
+## V2.2 original destroyed-door mask
+
+ReDMCSB `DUNVIEW.C` F0111:4301-4302 applies the C15 destroyed mask before
+the final color-10-transparent door blit. The 3D atlas now decodes original
+F31 item 439 and combines its color-10 cutout with door image 248; ordinary
+door color-10 transparency is preserved too. The mesh admits source state 5
+with a separately tagged two-sided panel. Local mesh and draw-packet tests
+pass. English and Japanese F31 original-media tests match all 8,448 mask
+pixels, with 4,474 ordinary-door and 2,050 destroyed-door opaque pixels.
+Setting state 5 on the authentic F31 D1C door byte preserves a 40-quad
+isolated scene in both editions. Synthetic GPU destroyed-door poses draw
+468 vertices in both languages; the English closed/destroyed captures differ
+in 11,869 pixels and the hole was inspected. A live destruction event,
+source animation and emulator appearance parity remain open.

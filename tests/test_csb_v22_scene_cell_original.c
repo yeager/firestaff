@@ -340,6 +340,21 @@ int main(void)
                             csb_v1_dungeon_free(&dungeon);
                             return 1;
                         }
+                        isolated.cells[3].raw_square =
+                            (isolated.cells[3].raw_square & ~7) | 5;
+                        isolated.cells[3].door_state = 5;
+                        if (!csb_v22_scene_mesh_build(&isolated, &mesh) ||
+                            mesh.quad_count != 40 ||
+                            mesh.quads[8].surface !=
+                                CSB_V22_MESH_DOOR_DESTROYED ||
+                            mesh.quads[9].surface !=
+                                CSB_V22_MESH_DOOR_DESTROYED ||
+                            mesh.quads[8].vertices[0].y != 0.0f) {
+                            fputs("FAIL: destroyed original door cell mesh\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
                     }
                     printf("original D1C door: level=%d pos=%d,%d state=%d vertical=%d\n",
                            level, door_x, door_y, raw & 7,
