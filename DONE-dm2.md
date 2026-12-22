@@ -3926,5 +3926,14 @@ uses the raw indexed pixel before the local 16-color translation, as V1 does.
 The original-media DOS door-plan test checks every converted pixel and rejects
 a corrupted hash or short buffer; a separate raw-key fixture distinguishes
 color-key comparison before and after palette translation. The test uses an
-explicit diagnostic RGB palette, not a live M11 frame. GPU upload and visible
-panel placement remain unverified.
+explicit diagnostic RGB palette, not a live M11 frame. Visible panel placement
+remains unverified.
+
+## DM2 V2 door image GPU upload
+
+The optional SDL GPU module can transfer the validated RGBA8 door image to an
+sRGB sampled texture at load time. A local offscreen Vulkan test uploads a
+synthetic two-by-two command, downloads the texture and matches all 16 bytes.
+The transfer waits for a fence before staging memory is released. This proves
+the upload path on that local backend, not a sampled panel, original-media
+GPU image, live palette snapshot or full platform coverage.

@@ -95,6 +95,8 @@ at distances 2 and 3. A bounded RGBA8 intake now expands a V1 source-owned
 door command with its local palette, raw-pixel color key and an explicit M11
 RGB8 palette snapshot. The DOS GDAT door-plan test checks every converted
 pixel against the source command, with separate raw-key and corrupt-receipt
-cases. This is a CPU material boundary; no GPU texture upload, panel geometry,
-same-frame palette capture or playable viewport is established. Field-zero
+cases. An opt-in SDL GPU upload now creates an sRGB sampled texture and waits
+for a transfer fence; an offscreen two-by-two test reads back identical bytes.
+That GPU test uses a synthetic source command. No sampled panel, same-frame
+palette capture or playable viewport is established. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.

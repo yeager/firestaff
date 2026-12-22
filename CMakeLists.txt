@@ -8606,6 +8606,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_smooth_movement.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_finished_art_material_gate_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_inplace_draw_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_modern_assets_pc34.c"
@@ -8636,12 +8637,27 @@ endif()
 # not replace the source-bound indexed DM2 renderer or affect gameplay.
 option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototype" OFF)
 if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
-    add_library(firestaff_dm2_v2_gpu_scene STATIC src/dm2/dm2_v2_gpu_scene.c)
+    add_library(firestaff_dm2_v2_gpu_scene STATIC
+        src/dm2/dm2_v2_gpu_scene.c
+        src/dm2/dm2_v2_gpu_door_material.c)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3)
+    target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3
+        PRIVATE firestaff_dm2_v2)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2_gpu_scene PRIVATE -Wall -Wextra -Werror)
     endif()
+    add_executable(test_dm2_v2_gpu_door_material
+        tests/test_dm2_v2_gpu_door_material.c)
+    target_include_directories(test_dm2_v2_gpu_door_material PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v2_gpu_door_material PRIVATE
+        firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 SDL3::SDL3)
+    add_test(NAME dm2_v2_gpu_door_material
+        COMMAND test_dm2_v2_gpu_door_material)
+    set_tests_properties(dm2_v2_gpu_door_material PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen"
+        LABELS "dm2;gpu;door;offscreen;skip-safe")
 endif()
 
 if(Python3_EXECUTABLE)

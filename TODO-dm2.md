@@ -5818,7 +5818,9 @@ DOS doors directly selecting image fields 1 and 2. Verify the source
 field-zero fallback at those distances, then decode and upload the selected
 image through a bounded GPU material intake. The CPU RGBA8 intake now preserves
 the source command's raw colorkey and local-to-scene palette mapping. Connect
-it to a same-frame M11 palette snapshot, GPU texture upload and sampled panel;
+it to a same-frame M11 palette snapshot and sampled panel. An opt-in,
+load-time SDL GPU upload and synthetic offscreen byte readback pass locally;
+add source-owned caching and avoid a fence wait during active frames;
 match the source crop, placement and intermediate-state split/vertical motion
 to SKProject before using it in a playable viewport.
 
