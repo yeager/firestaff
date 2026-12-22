@@ -49,3 +49,11 @@ lines 330–346 then computes the cooldown from each living champion's
 the current post-stamina timing step follows the PC34 ordering. The old map 8
 checkpoint is useful route evidence, but its clock and RNG trajectory do not
 validate the current-main campaign or justify removing that timing step.
+
+A bounded timing trial added six ordinary native idle ticks at the cleared
+Screamer food stop `(22,29,N)` before the first meal. It matched the older
+food tick 8659 and next Vi tick 9214, but the Vi power was 90 rather than
+the older 89. Group 0 spawned later at tick 9806 with two creatures, HP
+24/22, and IAIDO died at tick 10516, party `(13,11,S)`, HP 62/0/26. The
+extra source-paid wait did not reproduce the old RNG path or solve map 2;
+its trial code was reverted.
