@@ -315,6 +315,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename Backspace RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_BACKSPACE_MASKED_SHA256}")
+    # F0281 accepts a physical Backspace as well as C027's on-screen
+    # Backspace. Both routes erase T and reproduce the Hatari surface.
+    keyed_erased = capture_rgb(executable, media, scratch, 0,
+                               rename_at_script + ",key:backspace,wait20", "inactive")
+    digest = masked_pointer_sha256(keyed_erased, (184, 107, 206, 149),
+                                   (125, 145, 145, 169))
+    if digest != EXPECTED_RENAME_BACKSPACE_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari keyed Backspace RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_BACKSPACE_MASKED_SHA256}")
     # REVIVE.C F0281 accepts OK once the name is nonempty. The original
     # Atari and native hand pointers land a few pixels apart after the
     # panel closes; the remaining dungeon and champion HUD must match.

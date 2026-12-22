@@ -12794,6 +12794,7 @@ static int m11_script_keycode_from_name(const char* name) {
     if (strcmp(name, "home") == 0) return SDLK_HOME;
     if (strcmp(name, "end") == 0) return SDLK_END;
     if (strcmp(name, "enter") == 0 || strcmp(name, "return") == 0) return SDLK_RETURN;
+    if (strcmp(name, "backspace") == 0) return SDLK_BACKSPACE;
     if (strcmp(name, "kp-enter") == 0) return SDLK_KP_ENTER;
     if (strcmp(name, "kp-1") == 0 || strcmp(name, "kp1") == 0) return SDLK_KP_1;
     if (strcmp(name, "kp-2") == 0 || strcmp(name, "kp2") == 0) return SDLK_KP_2;

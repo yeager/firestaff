@@ -6645,3 +6645,9 @@ using `key:return` then clicking `T` matches the Hatari title frame outside
 the pointer area, with the same masked RGB SHA-256 as the on-screen control:
 `5bebb87b5f1f2285d415858ae90dfed2c1060d7098ad61743f05b54b40bba06f`.
 Exact pointer placement, a physical keyboard trial and later edits remain open.
+The boot-probe grammar now accepts `key:backspace` and routes it through the
+same SDL rename keydown handler. The former grammar rejected the token.
+With original STX media, `AT` followed by scripted Backspace matches the
+on-screen C027 Backspace and the original Hatari image outside pointer
+positions; the masked RGB SHA-256 is
+`b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff`.
