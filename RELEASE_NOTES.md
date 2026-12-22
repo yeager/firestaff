@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Add an optional DM2 V2 SDL3 GPU scene prototype with a depth-tested direct-lit cube; the playable dungeon remains on the existing renderer.
 - Apply nonlethal DM2 hero wounds after the source tick and manage their five-tick damage timers.
 - Verify that the first west command after the Atari CSB map 1 stair is blocked by a creature group in both Hatari and Firestaff; combat timing remains open.
 - Verify the original Atari CSB two-champion route through the west stair to map 1 at (5,12) west in both Hatari and Firestaff; combat timing remains open.

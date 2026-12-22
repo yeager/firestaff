@@ -3792,3 +3792,11 @@ unit and timer-dispatch tests also pass locally. The poison HUD fixture now
 uses the portrait event's already-open character sheet instead of toggling
 it closed. This does not verify natural combat damage, lethal defeat,
 damage-number raster or other platforms.
+
+2026-12-22 optional DM2 V2 GPU foundation: the isolated SDL3 GPU scene target
+builds locally with `-Werror`. Its GLSL shaders compile to SPIR-V with local
+glslangValidator 16.4.0; a headless Vulkan render to a 64x64 color target and
+GPU readback yielded 1024 pixels differing from the clear color. This proves
+the depth-tested, direct-lit cube path runs on the local Vulkan backend. It is
+not connected to the playable viewport and does not prove scene parity or
+the requested full rendering effects.

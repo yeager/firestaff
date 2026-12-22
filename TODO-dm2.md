@@ -5763,6 +5763,17 @@ flask handle (DONE-dm2.md). Natural acquisition and casting in a public DOS
 route, the Macintosh spell path, and a matched original-executable trace
 remain open.
 
+## DM2 V2 3D rendering
+
+The optional SDL3 GPU scene prototype compiles and renders a direct-lit cube
+on the local Vulkan backend. It is not connected to the playable DM2 V2
+viewport. Complete the read-only authenticated geometry and object bridge,
+material texture intake, HDR environment and reflections, shadow/contact
+shadow passes, HDR postprocessing, temporal AA and motion vectors, UI
+composition, platform shader formats and GPU performance tiers described in
+`docs/design/DM2_V2_GPU_PIPELINE.md`. Preserve the source-bound 2D viewport
+and gameplay timing while qualifying each stage with actual render captures.
+
 ## Spell Reflector follow-up
 
 The DOS timer `0x1d` first-step energy and launch-cell collision bypass now

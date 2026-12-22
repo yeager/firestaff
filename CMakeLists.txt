@@ -8604,6 +8604,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_runtime.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_smooth_movement.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_finished_art_material_gate_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_inplace_draw_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_modern_assets_pc34.c"
@@ -8627,6 +8628,18 @@ if(DM2_V2_SOURCES)
     firestaff_link_zlib(firestaff_dm2_v2 PUBLIC)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2 PRIVATE -Wall -Wextra -O2)
+    endif()
+endif()
+
+# The experimental 3D viewport is an optional presentation module. It does
+# not replace the source-bound indexed DM2 renderer or affect gameplay.
+option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototype" OFF)
+if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    add_library(firestaff_dm2_v2_gpu_scene STATIC src/dm2/dm2_v2_gpu_scene.c)
+    target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(firestaff_dm2_v2_gpu_scene PRIVATE -Wall -Wextra -Werror)
     endif()
 endif()
 

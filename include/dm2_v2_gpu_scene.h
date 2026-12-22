@@ -1,0 +1,50 @@
+#ifndef FIRESTAFF_DM2_V2_GPU_SCENE_H
+#define FIRESTAFF_DM2_V2_GPU_SCENE_H
+
+#include <SDL3/SDL_gpu.h>
+#include <stddef.h>
+
+/* Optional V2 scene pass. The caller owns the GPU device, command buffer,
+ * color target and compiled shaders. V1 gameplay and indexed HUD stay separate.
+ * The supplied shaders must use the uniform layout in shaders/dm2_v2_scene.*. */
+typedef struct DM2_V2_GPUScene {
+    SDL_GPUDevice *device;
+    SDL_GPUGraphicsPipeline *pipeline;
+    SDL_GPUTexture *depth;
+    unsigned width;
+    unsigned height;
+} DM2_V2_GPUScene;
+
+typedef struct DM2_V2_GPUSceneShaders {
+    const void *vertex_code;
+    size_t vertex_size;
+    const void *fragment_code;
+    size_t fragment_size;
+    SDL_GPUShaderFormat format;
+    const char *entrypoint;
+} DM2_V2_GPUSceneShaders;
+
+typedef struct DM2_V2_GPUSceneFrame {
+    /* Column-major view-projection matrix, compatible with the GLSL source. */
+    float view_projection[16];
+    /* Material: linear RGB albedo, metallic, roughness, exposure. */
+    float albedo_metallic[4];
+    float roughness_exposure[4];
+    float camera_position[4];
+    float light_position_intensity[4];
+    float light_color[4];
+} DM2_V2_GPUSceneFrame;
+
+/* Returns zero on unsupported GPU format, missing shaders, or allocation
+ * failure. Color format must match the target passed to draw. */
+int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
+    unsigned width, unsigned height, SDL_GPUTextureFormat color_format,
+    const DM2_V2_GPUSceneShaders *shaders);
+void dm2_v2_gpu_scene_destroy(DM2_V2_GPUScene *scene);
+/* Records one depth-tested 36-vertex cube into the caller's command buffer.
+ * The caller submits the command buffer. No V1 state is mutated. */
+int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame);
+
+#endif

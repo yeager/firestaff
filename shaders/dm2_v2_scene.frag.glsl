@@ -1,0 +1,47 @@
+#version 450
+// A single direct-light GGX baseline. No textures, HDRI, or shadow map yet.
+// SDL GPU SPIR-V fragment uniforms use set 3, binding 0.
+layout(set = 3, binding = 0) uniform MaterialLight {
+    vec4 albedo_metallic;
+    vec4 roughness_exposure;
+    vec4 camera_position;
+    vec4 light_position_intensity;
+    vec4 light_color;
+} scene;
+layout(location = 0) in vec3 world_position;
+layout(location = 1) in vec3 world_normal;
+layout(location = 0) out vec4 out_color;
+const float PI = 3.14159265359;
+
+void main() {
+    vec3 n = normalize(world_normal);
+    vec3 v = normalize(scene.camera_position.xyz - world_position);
+    vec3 to_light = scene.light_position_intensity.xyz - world_position;
+    float distance2 = max(dot(to_light, to_light), 0.01);
+    vec3 l = normalize(to_light);
+    vec3 h = normalize(v + l);
+    float nl = max(dot(n, l), 0.0);
+    float nv = max(dot(n, v), 0.001);
+    float nh = max(dot(n, h), 0.0);
+    float vh = max(dot(v, h), 0.0);
+    float metallic = clamp(scene.albedo_metallic.w, 0.0, 1.0);
+    float roughness = clamp(scene.roughness_exposure.x, 0.04, 1.0);
+    float alpha = roughness * roughness;
+    float a2 = alpha * alpha;
+    float denom = nh * nh * (a2 - 1.0) + 1.0;
+    float d = a2 / max(PI * denom * denom, 0.0001);
+    float k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
+    float g = nv / (nv * (1.0 - k) + k) *
+              nl / (nl * (1.0 - k) + k);
+    vec3 albedo = clamp(scene.albedo_metallic.rgb, 0.0, 1.0);
+    vec3 f0 = mix(vec3(0.04), albedo, metallic);
+    vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+    vec3 specular = d * g * f / max(4.0 * nv * nl, 0.001);
+    vec3 diffuse = (1.0 - f) * (1.0 - metallic) * albedo / PI;
+    vec3 radiance = scene.light_color.rgb *
+        (scene.light_position_intensity.w / distance2);
+    vec3 linear_color = (diffuse + specular) * radiance * nl;
+    float exposure = max(scene.roughness_exposure.y, 0.0);
+    vec3 mapped = vec3(1.0) - exp(-linear_color * exposure);
+    out_color = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);
+}
