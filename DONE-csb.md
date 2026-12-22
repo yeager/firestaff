@@ -7343,3 +7343,6 @@ before the stair. The debug log records later forward inputs queued during
 movement cooldown. These captures cannot answer what the normal SDL loop
 draws after party death; the route needs feedback from the live party pose
 instead of fixed scripted delays.
+Increasing the scripted delay from 20 to 40 frames immediately before the
+previously dropped west step produced a different stop at map 0 (10,13)
+after 105 seconds. The extra delay did not yield a reliable live route.
