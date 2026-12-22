@@ -3379,9 +3379,16 @@ corridor steps now match stable Hatari frames at all 64,000 RGB pixels.
 The first Cancel result, reopened mirror candidate, blocked forward command,
 right turn, five corridor steps and the corridor-end right turn match stable
 Hatari frames at all 64,000 RGB pixels. The east side passage after the
-third corridor step also matches at (10,6). Compare other dungeon routes and
-mouse hotspots after other
-actions before claiming complete parity.
+third corridor step matches at (10,6), and the route through (13,7)
+matches in the full original STX frame. At (14,7), the stable Hatari and
+native frames differ at 18 RGB pixels within x192-203, y70-83 on the F1
+wall (native light gray, Hatari dark gray). The native F1 wall uses original
+graphic 86, and temporary source tracing found the differing native pixels
+already in that base bitmap; later wall ornament drawing does not touch them.
+Forcing either F1 horizontal flip did not resolve the isolated difference.
+Compare the original bitmap expansion and wall overlay source before changing
+graphic data or claiming parity at (14,7). Compare other dungeon routes and
+mouse hotspots after other actions before claiming complete parity.
 ## Atari Reincarnate form follow-up
 
 The first C027 Reincarnate form, `A` and name-to-title Return frames now match

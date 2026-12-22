@@ -6950,3 +6950,13 @@ three northbound steps. ReDMCSB CLIKMENU.C F0366 admits the turn and
 movement. The original STX Hatari and native original-media frames at
 (10,6) match at all 64,000 RGB pixels. This verifies that route and
 presentation, not later rooms or other dungeon branches.
+
+## Atari post-Cancel east passage checkpoint
+
+ReDMCSB `CLIKMENU.C` F0366 admits the empty party's continued movement from
+the post-Cancel side corridor through (13,7). An original STX Hatari capture
+and the native original-media regression match the entire 320x200 frame at
+(13,7), SHA-256
+`039797376b0d668becf219501010a980d73be8ba65a2c49afe2ab10ba5bfd0a6`.
+The focused Entrance and Mirror original-media test passed with this checkpoint.
+The next step at (14,7) has an unresolved 18-pixel F1 wall difference.
